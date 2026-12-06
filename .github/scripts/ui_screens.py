@@ -37,9 +37,9 @@ def shot(name):
     labels = []
     for n in nodes(xml):
         lab = (n.get('text') or n.get('content-desc') or '').strip()
-        if lab and n.get('clickable') == 'true':
-            labels.append(lab[:40])
-    print('shot', base, 'clickable:', ' | '.join(labels[:40]), flush=True)
+        if lab:
+            labels.append(('*' if n.get('clickable') == 'true' else '') + lab[:40])
+    print('shot', base, 'labels:', ' | '.join(labels[:50]), flush=True)
     return xml
 
 
@@ -59,9 +59,13 @@ def center(n):
     return (x1 + x2) // 2, (y1 + y2) // 2
 
 
+def norm(label):
+    return re.sub(r'^[^\w]+|[^\w]+$', '', label.strip())
+
+
 def tap_text(xml, patterns):
     for n in nodes(xml):
-        label = (n.get('text') or n.get('content-desc') or '').strip()
+        label = norm(n.get('text') or n.get('content-desc') or '')
         if label and any(re.fullmatch(p, label, re.I) for p in patterns):
             c = center(n)
             if c:
@@ -71,8 +75,20 @@ def tap_text(xml, patterns):
     return None
 
 
+def dismiss_anr():
+    # emulador sem GPU é lento: diálogos "não está respondendo" do sistema atrapalham as capturas
+    for _ in range(3):
+        adb('shell', 'uiautomator', 'dump', '/sdcard/ui.xml')
+        xml = adb('exec-out', 'cat', '/sdcard/ui.xml', out=True)
+        if b"isn't responding" not in xml and b'not responding' not in xml:
+            return
+        tap_text(xml, [r'wait', r'aguardar'])
+        time.sleep(2)
+
+
 def settle(s=2.5):
     time.sleep(s)
+    dismiss_anr()
 
 
 apk = sys.argv[2]
@@ -80,9 +96,10 @@ adb('install', '-r', '-g', apk, check=True)
 for perm in ('android.permission.READ_MEDIA_AUDIO', 'android.permission.POST_NOTIFICATIONS'):
     adb('shell', 'pm', 'grant', PKG, perm)
 adb('shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1')
-settle(8)
+time.sleep(20)
+settle(2)
 
-ADVANCE = [r'(?:next|continue|continuar|pr[oó]ximo|avan[cç]ar|get started|come[cç]ar|done|concluir|'
+ADVANCE = [r"(?:let'?s go|vamos l[aá]|next|continue|continuar|pr[oó]ximo|avan[cç]ar|get started|come[cç]ar|done|concluir|"
            r'finish|finalizar|skip|pular|allow|permitir|ok|aceitar|accept|got it|entendi)']
 for i in range(14):
     xml = shot(f'start-{i}')
