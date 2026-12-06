@@ -34,7 +34,12 @@ def shot(name):
     xml = adb('exec-out', 'cat', '/sdcard/ui.xml', out=True)
     with open(base + '.xml', 'wb') as fh:
         fh.write(xml)
-    print('shot', base, flush=True)
+    labels = []
+    for n in nodes(xml):
+        lab = (n.get('text') or n.get('content-desc') or '').strip()
+        if lab and n.get('clickable') == 'true':
+            labels.append(lab[:40])
+    print('shot', base, 'clickable:', ' | '.join(labels[:40]), flush=True)
     return xml
 
 

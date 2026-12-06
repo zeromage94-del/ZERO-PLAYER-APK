@@ -55,6 +55,13 @@ jobs:
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: python3 .github/scripts/ui_screens.py ui-shots "$(cat apk_path.txt)" zp-test.flac
+      - name: Print reduced screenshots (base64) for review
+        if: always()
+        run: |
+          for f in ui-shots/*.png; do
+            ffmpeg -v error -y -i "$f" -vf scale=480:-1 -q:v 6 "${f%.png}.jpg"
+            echo "ZPSHOT-BEGIN $(basename "${f%.png}")"; base64 -w0 "${f%.png}.jpg"; echo; echo "ZPSHOT-END"
+          done
       - uses: actions/upload-artifact@v7
         if: always()
         with:
