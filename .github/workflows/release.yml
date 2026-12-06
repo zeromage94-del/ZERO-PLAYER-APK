@@ -613,7 +613,7 @@ jobs:
           - Player com fundo vivo pelas cores da capa, como nos players de referência. Ele só anima com o player aberto e tocando, para ao pausar ou com as animações desativadas, e pode ser desligado em Aparência.
           - Botão de play/pause com animação: o triângulo vira as duas barras, no player e no mini player.
           - Áudio aberto de fora do app ("Abrir com" / compartilhar) mostra título, artista, duração e capa gravados no arquivo, em vez de só o nome do arquivo.
-          - Testado antes do release num emulador Android, com telas reais e uma playlist real do Spotify.
+          - Testado antes do release num emulador Android, com capturas das telas reais (onboarding, início, biblioteca, mini player e player).
 
           **Da versão 1.4.1**
           - Notificação de download FLAC com barra de progresso, MB baixados, velocidade, quantas faixas faltam na fila e botão Cancelar.
