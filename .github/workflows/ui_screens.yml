@@ -38,7 +38,10 @@ jobs:
       - name: Test audio
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
-          ffmpeg -v error -f lavfi -i "sine=f=330:d=240" -ar 44100 -c:a flac \
+          # capa colorida gerada (sem direitos de terceiros) para ver o fundo pelas cores da capa
+          ffmpeg -v error -f lavfi -i "gradients=s=600x600:c0=0xff6a3d:c1=0x5b2a86:c2=0x1d6fd6:n=3:speed=0" -frames:v 1 cover.png
+          ffmpeg -v error -f lavfi -i "sine=f=330:d=240" -i cover.png -map 0:a -map 1:v -ar 44100 -c:a flac \
+            -c:v png -disposition:v attached_pic \
             -metadata title="Faixa de teste" -metadata artist="Zero Music" -metadata album="Demo" zp-test.flac
       - name: Enable KVM
         run: |
