@@ -28,8 +28,12 @@ def adb(*args, check=False, out=False):
 def shot(name):
     step[0] += 1
     base = os.path.join(OUT, f'{step[0]:02d}-{name}')
+    png = adb('exec-out', 'screencap', '-p', out=True)
+    if len(png) < 1000:
+        print('shot', base, 'FALHOU (emulador sem resposta)', flush=True)
+        return b''
     with open(base + '.png', 'wb') as fh:
-        fh.write(adb('exec-out', 'screencap', '-p', out=True))
+        fh.write(png)
     adb('shell', 'uiautomator', 'dump', '/sdcard/ui.xml')
     xml = adb('exec-out', 'cat', '/sdcard/ui.xml', out=True)
     with open(base + '.xml', 'wb') as fh:
@@ -101,7 +105,7 @@ adb('install', '-r', '-g', apk, check=True)
 for perm in ('android.permission.READ_MEDIA_AUDIO', 'android.permission.POST_NOTIFICATIONS'):
     adb('shell', 'pm', 'grant', PKG, perm)
 adb('shell', 'am', 'start', '-n', f'{PKG}/moe.rukamori.archivetune.MainActivity')
-time.sleep(20)
+time.sleep(30)
 settle(2)
 
 ADVANCE = [r"(?:let'?s go|start listening|come[cç]ar a ouvir|vamos l[aá]|next|continue|continuar|pr[oó]ximo|avan[cç]ar|get started|come[cç]ar|done|concluir|"
@@ -115,6 +119,7 @@ for i in range(14):
 # telas principais pela barra de navegação (rótulos variam: tenta vários)
 TABS = [('home', [r'home', r'in[ií]cio']), ('explore', [r'explore', r'explorar']),
         ('library', [r'library', r'biblioteca'])]
+time.sleep(10)   # abertura (splash) do app termina antes das abas
 for name, pats in TABS:
     xml = shot(f'before-{name}')
     if tap_text(xml, pats):
