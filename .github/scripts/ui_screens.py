@@ -143,3 +143,25 @@ shot('player-paused')
 adb('shell', 'input', 'keyevent', 'BACK')
 settle(2)
 shot('after-back')
+
+# playlist real (YouTube Music, tela inicial): toca, abre o player e confere que o tempo avança
+adb('shell', 'input', 'keyevent', 'KEYCODE_MEDIA_STOP')
+xml = shot('real-before-home')
+tap_text(xml, [r'home', r'in[ií]cio'])
+settle(4)
+xml = shot('real-home')
+if tap_text(xml, [r'play', r'tocar', r'reproduzir']):
+    settle(15)
+    xml = shot('real-after-play')
+    tap_text(xml, [r'mini album art'])
+    settle(4)
+
+
+def times(xml):
+    return [n.get('text') for n in nodes(xml) if re.fullmatch(r'\d+:\d\d', (n.get('text') or '').strip())]
+
+
+a = times(shot('real-player'))
+time.sleep(8)
+b = times(shot('real-player-later'))
+print('REAL_PLAYBACK', 'avançou' if a and b and a[0] != b[0] else 'NAO avançou', a, b, flush=True)
