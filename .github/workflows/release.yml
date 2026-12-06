@@ -608,7 +608,14 @@ jobs:
           - `app-gms-mobile-universal-release.apk`: funciona em qualquer celular (arquivo maior).
           - `app-foss-*`: variante sem serviços do Google (sem Chromecast).
 
-          **Novidades desta versão (1.4.1)**
+          **Novidades desta versão (1.4.2)**
+          - Nova identidade ZERO como padrão: preto profundo, grafite e dourado. As suas escolhas de tema (dinâmico pela capa, paletas, claro, preto puro) continuam valendo, e a paleta "ZERO" fica em Aparência › Paleta de cores.
+          - Player com fundo vivo pelas cores da capa, como nos players de referência. Ele só anima com o player aberto e tocando, para ao pausar ou com as animações desativadas, e pode ser desligado em Aparência.
+          - Botão de play/pause com animação: o triângulo vira as duas barras, no player e no mini player.
+          - Áudio aberto de fora do app ("Abrir com" / compartilhar) mostra título, artista, duração e capa gravados no arquivo, em vez de só o nome do arquivo.
+          - Testado antes do release num emulador Android, com capturas das telas reais (onboarding, início, biblioteca, mini player e player).
+
+          **Da versão 1.4.1**
           - Notificação de download FLAC com barra de progresso, MB baixados, velocidade, quantas faixas faltam na fila e botão Cancelar.
           - Downloads que falharam ficam agrupados numa notificação só, com o botão "Tentar de novo" para todos.
           - Downloads retomam do ponto onde pararam quando a conexão cai (se o servidor permitir).

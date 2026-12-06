@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.CircularWavyProgressIndicator
@@ -39,6 +37,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import moe.rukamori.archivetune.R
+import moe.rukamori.archivetune.ui.component.PlayPauseMorphIcon
 import moe.rukamori.archivetune.ui.haptics.rememberYumaHaptics
 import moe.rukamori.archivetune.ui.player.player_0.buttons.PlayerAction
 import moe.rukamori.archivetune.ui.state.PlayerUiState
@@ -79,8 +78,6 @@ fun PlayerTransportControls(
         animationSpec = tween(500),
         label = "AccentPaletteColor"
     )
-
-    val playPauseIcon = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow
 
     val isShuffleActive = state.shuffleState != "off"
     val shuffleColor = if (isShuffleActive) animatedAccentColor else Color.White.copy(alpha = 0.5f)
@@ -199,11 +196,11 @@ fun PlayerTransportControls(
                             color = Color(0xFF121212),
                         )
                     } else {
-                        Image(
-                            painter = rememberVectorPainter(playPauseIcon),
+                        PlayPauseMorphIcon(
+                            isPlaying = isPlaying,
+                            color = Color(0xFF121212),
                             contentDescription = stringResource(R.string.play_pause),
                             modifier = Modifier.size(CenterIconSize),
-                            colorFilter = ColorFilter.tint(Color(0xFF121212)),
                         )
                     }
                 }

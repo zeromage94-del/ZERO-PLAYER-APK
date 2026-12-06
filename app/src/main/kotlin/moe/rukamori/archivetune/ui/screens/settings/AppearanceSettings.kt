@@ -27,6 +27,7 @@ import moe.rukamori.archivetune.constants.CustomFontNameKey
 import moe.rukamori.archivetune.constants.CustomFontUriKey
 import moe.rukamori.archivetune.constants.DarkModeKey
 import moe.rukamori.archivetune.constants.DefaultOpenTabKey
+import moe.rukamori.archivetune.constants.DefaultDynamicTheme
 import moe.rukamori.archivetune.constants.DynamicThemeKey
 import moe.rukamori.archivetune.constants.FontPreferenceKey
 import moe.rukamori.archivetune.constants.LibraryFilter
@@ -56,7 +57,7 @@ fun AppearanceSettings(navController: NavController) {
     val (dynamicTheme, onDynamicThemeChange) =
         rememberPreference(
             DynamicThemeKey,
-            defaultValue = true,
+            defaultValue = DefaultDynamicTheme,
         )
     val (randomThemeOnStartup, onRandomThemeOnStartupChange) =
         rememberPreference(
@@ -66,7 +67,7 @@ fun AppearanceSettings(navController: NavController) {
     val (darkMode, onDarkModeChange) =
         rememberEnumPreference(
             DarkModeKey,
-            defaultValue = DarkMode.AUTO,
+            defaultValue = DarkMode.DEFAULT,
         )
     val (pureBlack, onPureBlackChange) = rememberPreference(PureBlackKey, defaultValue = false)
     val (splashOverlayEnabled, onSplashOverlayEnabledChange) =

@@ -28,6 +28,11 @@ val CustomThemeColorKey = stringPreferencesKey("customThemeColor")
 val RandomThemeOnStartupKey = booleanPreferencesKey("randomThemeOnStartup")
 val DarkModeKey = stringPreferencesKey("darkMode")
 val PureBlackKey = booleanPreferencesKey("pureBlack")
+
+// Padrões da identidade ZERO (preto + grafite + dourado). Só valem enquanto o usuário não escolheu
+// outra coisa em Aparência: o que já foi salvo continua valendo.
+const val DefaultDynamicTheme = false
+const val DefaultCustomThemeColor = "zero"
 val DisableAnimationsKey = booleanPreferencesKey("disableAnimations")
 val DetectCopiedLinksKey = booleanPreferencesKey("detectCopiedLinks")
 val DisablePlayerCoverAnimationsKey = booleanPreferencesKey("disablePlayerCoverAnimations")

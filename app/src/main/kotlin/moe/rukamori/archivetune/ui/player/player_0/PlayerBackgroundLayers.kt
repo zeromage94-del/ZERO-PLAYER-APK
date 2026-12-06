@@ -34,6 +34,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import kotlin.math.abs
+import moe.rukamori.archivetune.LocalAnimationsDisabled
 import moe.rukamori.archivetune.ui.component.LikeBurstState
 import moe.rukamori.archivetune.ui.player.ambient.AmbientBackdrop
 import moe.rukamori.archivetune.ui.player.ambient.FollowPicture
@@ -55,6 +56,7 @@ fun PlayerBackgroundLayers(
     onAction: (PlayerAction) -> Unit = {},
 ) {
     val currentState by rememberUpdatedState(state)
+    val animationsDisabled = LocalAnimationsDisabled.current
     val currentCanvasState by rememberUpdatedState(canvasState)
     val currentExpansionProvider by rememberUpdatedState(expansionFractionProvider)
     val currentLyricsProvider by rememberUpdatedState(lyricsFractionProvider)
@@ -151,7 +153,8 @@ fun PlayerBackgroundLayers(
             AmbientBackdrop(
                 colors = ambientColors,
                 modifier = Modifier.fillMaxSize(),
-                running = isLayerOnScreen,
+                // só anima com o player visível e tocando; com animações desativadas fica parado
+                running = isLayerOnScreen && state.isPlaying && !animationsDisabled,
             )
             if (glowTransition > 0.01f) {
                 Spacer(

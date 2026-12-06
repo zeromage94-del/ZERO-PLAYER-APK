@@ -30,6 +30,12 @@ enum class DarkMode {
     ON,
     OFF,
     AUTO,
+    ;
+
+    companion object {
+        /** Identidade ZERO: fundo preto por padrão (o usuário ainda pode escolher claro ou automático). */
+        val DEFAULT = ON
+    }
 }
 
 enum class NavigationTab {
@@ -41,9 +47,9 @@ enum class NavigationTab {
 
 @Immutable
 data class AppearanceSettingsUiState(
-    val dynamicTheme: Boolean = true,
+    val dynamicTheme: Boolean = false,
     val randomThemeOnStartup: Boolean = false,
-    val darkMode: DarkMode = DarkMode.AUTO,
+    val darkMode: DarkMode = DarkMode.DEFAULT,
     val useDarkTheme: Boolean = false,
     val pureBlack: Boolean = false,
     val splashOverlayEnabled: Boolean = true,

@@ -347,6 +347,8 @@
     <string name="custom_font_desc">Escolha uma fonte .ttf</string>
     <string name="custom_font_invalid">Escolha um arquivo de fonte .ttf</string>
     <string name="color_palette">Paleta de cores</string>
+    <string name="zero_palette_title">ZERO</string>
+    <string name="zero_palette_subtitle">Preto profundo, grafite e dourado — a identidade do Zero Player</string>
     <string name="customize_theme_colors">Escolha as cores do tema do app</string>
     <string name="palette_default">Padrão</string>
     <string name="palette_ocean_blue">Azul oceano</string>

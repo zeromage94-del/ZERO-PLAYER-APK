@@ -24,6 +24,7 @@ import moe.rukamori.archivetune.playback.PlayerConnection
 import moe.rukamori.archivetune.ui.theme.ColorSaver
 import moe.rukamori.archivetune.ui.theme.DefaultThemeColor
 import moe.rukamori.archivetune.ui.theme.ThemeSeedPalette
+import moe.rukamori.archivetune.ui.theme.ZeroTheme
 import moe.rukamori.archivetune.ui.theme.ThemeSeedPaletteCodec
 import moe.rukamori.archivetune.ui.theme.extractSeedColor
 import moe.rukamori.archivetune.ui.theme.getCachedSeedColor
@@ -59,6 +60,8 @@ fun rememberDynamicThemeColor(
                 } catch (e: Exception) {
                     DefaultThemeColor
                 }
+            } else if (customThemeColorValue == ZeroTheme.PREFERENCE_VALUE) {
+                ZeroTheme.Gold
             } else {
                 customThemeSeedPalette?.primary ?: DefaultThemeColor
             }

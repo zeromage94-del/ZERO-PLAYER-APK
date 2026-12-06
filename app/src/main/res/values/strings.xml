@@ -414,6 +414,8 @@
     <string name="custom_font_desc">Pick a .ttf font</string>
     <string name="custom_font_invalid">Pick a .ttf font file</string>
     <string name="color_palette">Color Palette</string>
+    <string name="zero_palette_title">ZERO</string>
+    <string name="zero_palette_subtitle">Deep black, graphite and gold — the Zero Player identity</string>
     <string name="customize_theme_colors">Choose your app theme colors</string>
     <string name="palette_default">Default</string>
     <string name="palette_ocean_blue">Ocean Blue</string>

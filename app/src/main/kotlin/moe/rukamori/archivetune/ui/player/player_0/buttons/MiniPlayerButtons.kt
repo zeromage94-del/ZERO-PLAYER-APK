@@ -10,11 +10,11 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -25,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import moe.rukamori.archivetune.R
+import moe.rukamori.archivetune.ui.component.PlayPauseMorphIcon
 import moe.rukamori.archivetune.ui.utils.bounceClick
 import moe.rukamori.archivetune.ui.state.PlayerUiState
 
@@ -60,7 +61,8 @@ fun MiniPlayerButtons(
     val sideIconSize  : Dp = if (isLarge) SideIconLarge  else SideIconNormal
     val centerBoxSize : Dp = if (isLarge) CenterBoxLarge else CenterBoxNormal
     val centerIconSize: Dp = if (isLarge) CenterIconLarge else CenterIconNormal
-    val playOffset    : Dp = if (!state.isPlaying && isLarge) PlayOffsetLarge else 0.dp
+    // acompanha o morph do ícone: o triângulo fica opticamente centrado, as barras não
+    val playOffset by animateDpAsState(if (!state.isPlaying && isLarge) PlayOffsetLarge else 0.dp, label = "PlayOffset")
 
     Row(
         modifier = modifier,
@@ -88,7 +90,6 @@ fun MiniPlayerButtons(
         }
 
         // ── Play / Pause ──────────────────────────────────────────────────────
-        val playPauseIcon = if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow
         Box(
             modifier = Modifier
                 .size(centerBoxSize)
@@ -100,13 +101,13 @@ fun MiniPlayerButtons(
                 },
             contentAlignment = Alignment.Center,
         ) {
-            Image(
-                painter = rememberVectorPainter(playPauseIcon),
+            PlayPauseMorphIcon(
+                isPlaying = state.isPlaying,
+                color = Color.White,
                 contentDescription = stringResource(R.string.play_pause),
                 modifier = Modifier
                     .size(centerIconSize)
                     .offset(x = playOffset),
-                colorFilter = ColorFilter.tint(Color.White),
             )
         }
 

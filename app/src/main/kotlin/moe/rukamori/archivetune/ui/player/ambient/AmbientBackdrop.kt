@@ -45,12 +45,14 @@ fun rememberAmbientClock(running: Boolean = true): () -> Float {
     val time = remember { mutableFloatStateOf(0f) }
     LaunchedEffect(running) {
         if (!running) return@LaunchedEffect
+        // continua de onde parou: pausar e retomar (música pausada, player fechado) não dá salto
+        val resumeFrom = time.floatValue
         var startNanos = -1L
         while (isActive) {
             withInfiniteAnimationFrameNanos { nanos ->
                 if (startNanos < 0L) startNanos = nanos
                 val elapsedSec = (nanos - startNanos) / 1_000_000_000f
-                time.floatValue = elapsedSec % LoopSeconds
+                time.floatValue = (resumeFrom + elapsedSec) % LoopSeconds
             }
         }
     }
