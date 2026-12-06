@@ -104,7 +104,7 @@ adb('shell', 'am', 'start', '-n', f'{PKG}/moe.rukamori.archivetune.MainActivity'
 time.sleep(20)
 settle(2)
 
-ADVANCE = [r"(?:let'?s go|vamos l[aá]|next|continue|continuar|pr[oó]ximo|avan[cç]ar|get started|come[cç]ar|done|concluir|"
+ADVANCE = [r"(?:let'?s go|start listening|come[cç]ar a ouvir|vamos l[aá]|next|continue|continuar|pr[oó]ximo|avan[cç]ar|get started|come[cç]ar|done|concluir|"
            r'finish|finalizar|skip|pular|allow|permitir|ok|aceitar|accept|got it|entendi)']
 for i in range(14):
     xml = shot(f'start-{i}')
