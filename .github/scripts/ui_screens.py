@@ -92,10 +92,15 @@ def settle(s=2.5):
 
 
 apk = sys.argv[2]
+# o launcher do emulador (sem GPU) trava e cobre a tela com diálogos de ANR: o app é aberto direto,
+# então o launcher não é necessário durante as capturas
+adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1')
+adb('shell', 'pm', 'disable-user', '--user', '0', 'com.google.android.apps.nexuslauncher')
+adb('shell', 'am', 'force-stop', 'com.google.android.apps.nexuslauncher')
 adb('install', '-r', '-g', apk, check=True)
 for perm in ('android.permission.READ_MEDIA_AUDIO', 'android.permission.POST_NOTIFICATIONS'):
     adb('shell', 'pm', 'grant', PKG, perm)
-adb('shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1')
+adb('shell', 'am', 'start', '-n', f'{PKG}/moe.rukamori.archivetune.MainActivity')
 time.sleep(20)
 settle(2)
 
