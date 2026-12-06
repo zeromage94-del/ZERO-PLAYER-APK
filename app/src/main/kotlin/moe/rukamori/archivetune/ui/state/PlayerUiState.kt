@@ -71,7 +71,7 @@ data class PlayerUiState(
     val isImmersiveEnabled: Boolean = false,
     val showCodecInfo: Boolean = false,
     val isAlbumCoverGlowEnabled: Boolean = false,
-    val isLiveBackgroundEnabled: Boolean = false,
+    val isLiveBackgroundEnabled: Boolean = true,
     val codecInfo: String = "",
     val coverDrawable: android.graphics.drawable.Drawable? = null,
     val isSheetCollapseRequested: Boolean = false,

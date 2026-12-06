@@ -137,7 +137,8 @@ class SettingsRepositoryImpl @Inject constructor(
     }
 
     override fun isLiveBackgroundEnabled(): Boolean =
-        prefs.getBoolean("live_background_enabled", false)
+        // fundo vivo pelas cores da capa é o padrão da identidade ZERO (pode ser desligado em Aparência)
+        prefs.getBoolean("live_background_enabled", true)
 
     override fun setLiveBackgroundEnabled(enabled: Boolean) {
         prefs.edit().putBoolean("live_background_enabled", enabled).apply()
