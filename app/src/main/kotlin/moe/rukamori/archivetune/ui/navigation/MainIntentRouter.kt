@@ -14,6 +14,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata.MEDIA_TYPE_MUSIC
 import androidx.navigation.NavHostController
 import kotlinx.coroutines.Dispatchers
+import moe.rukamori.archivetune.localmedia.ExternalAudioTags
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -53,14 +54,19 @@ class MainIntentRouter(
     private val playerConnection: PlayerConnection?
         get() = serviceBinding.playerConnection
 
+    /** Lê as tags do arquivo (thread de IO); sem tags, o título é o nome do arquivo, como antes. */
     fun toExternalAudioMediaItem(uri: Uri): MediaItem {
         val mediaId = uri.toString()
-        val title = IntentParser.resolveExternalAudioTitle(activity, uri)
+        val tags = ExternalAudioTags.read(activity, uri)
+        val title = tags.title ?: IntentParser.resolveExternalAudioTitle(activity, uri)
+        val artists = ExternalAudioTags.splitArtists(tags.artist)
         val metadata = moe.rukamori.archivetune.models.MediaMetadata(
             id = mediaId,
             title = title,
-            artists = emptyList(),
-            duration = -1,
+            artists = artists.map { moe.rukamori.archivetune.models.MediaMetadata.Artist(id = null, name = it) },
+            duration = tags.durationSec,
+            thumbnailUrl = tags.artworkUri,
+            // álbum sem ID no catálogo: vai só para o media3 (notificação), não para o banco
         )
         return MediaItem.Builder()
             .setMediaId(mediaId)
@@ -69,6 +75,9 @@ class MainIntentRouter(
             .setMediaMetadata(
                 androidx.media3.common.MediaMetadata.Builder()
                     .setTitle(title)
+                    .setArtist(artists.joinToString(", ").ifEmpty { null })
+                    .setAlbumTitle(tags.album)
+                    .setArtworkUri(tags.artworkUri?.let(Uri::parse))
                     .setIsPlayable(true)
                     .setMediaType(MEDIA_TYPE_MUSIC)
                     .build()
@@ -180,10 +189,14 @@ class MainIntentRouter(
                 playPendingVoiceSearchIfReady()
             }
             is ParsedIntentAction.ExternalAudio -> {
-                val mediaItems = action.uris.map { uri -> toExternalAudioMediaItem(uri) }
-                pendingDeepLinkQueue = ListQueue(items = mediaItems)
                 startMusicServiceSafely()
-                playPendingDeepLinkQueueIfReady()
+                activity.lifecycleScope.launch {
+                    val mediaItems = withContext(Dispatchers.IO) {
+                        action.uris.map { uri -> toExternalAudioMediaItem(uri) }
+                    }
+                    pendingDeepLinkQueue = ListQueue(items = mediaItems)
+                    playPendingDeepLinkQueueIfReady()
+                }
             }
             is ParsedIntentAction.TogetherJoin,
             is ParsedIntentAction.Login,

@@ -132,7 +132,7 @@ adb('shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-t', 'audio/fla
     '-d', 'file:///sdcard/Music/zp-test.flac', '-n', f'{PKG}/moe.rukamori.archivetune.MainActivity')
 settle(6)
 xml = shot('after-open-audio')
-for pat in ([r'.*zp-test.*'], [r'.*mini.*'],):
+for pat in ([r'.*zp-test.*', r'faixa de teste'], [r'mini album art'],):
     if tap_text(xml, pat):
         break
 settle(3)
