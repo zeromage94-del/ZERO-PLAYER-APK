@@ -31,6 +31,9 @@ import moe.rukamori.archivetune.constants.AppFontPreference
 import moe.rukamori.archivetune.constants.CustomFontUriKey
 import moe.rukamori.archivetune.ui.component.CopiedLinkPrompt
 import moe.rukamori.archivetune.constants.CustomThemeColorKey
+import moe.rukamori.archivetune.constants.DefaultCustomThemeColor
+import moe.rukamori.archivetune.constants.DefaultDynamicTheme
+import moe.rukamori.archivetune.ui.theme.ZeroTheme
 import moe.rukamori.archivetune.constants.DarkModeKey
 import moe.rukamori.archivetune.constants.DisableAnimationsKey
 import moe.rukamori.archivetune.constants.DynamicThemeKey
@@ -102,9 +105,9 @@ fun YumaApp(
     val bottomSheetPageState = remember { BottomSheetPageState() }
     val menuState = remember { MenuState() }
 
-    val enableDynamicTheme by rememberPreference(DynamicThemeKey, defaultValue = true)
-    val customThemeColorValue by rememberPreference(CustomThemeColorKey, defaultValue = "default")
-    val darkTheme by rememberEnumPreference(DarkModeKey, defaultValue = DarkMode.AUTO)
+    val enableDynamicTheme by rememberPreference(DynamicThemeKey, defaultValue = DefaultDynamicTheme)
+    val customThemeColorValue by rememberPreference(CustomThemeColorKey, defaultValue = DefaultCustomThemeColor)
+    val darkTheme by rememberEnumPreference(DarkModeKey, defaultValue = DarkMode.DEFAULT)
     val defaultDisableAnimations = remember(activity) { activity.applicationContext.isLowRamDevice() }
     val disableAnimations by rememberPreference(
         DisableAnimationsKey,
@@ -209,6 +212,7 @@ fun YumaApp(
         disableAnimations = disableAnimations,
         fontPreference = fontPreference,
         customFontUri = customFontUri,
+        zeroIdentity = !enableDynamicTheme && customThemeColorValue == ZeroTheme.PREFERENCE_VALUE,
     ) {
         LaunchedEffect(useDarkTheme) {
             systemBarController.setSystemBarAppearance(useDarkTheme)

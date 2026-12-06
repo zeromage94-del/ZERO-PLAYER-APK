@@ -21,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.painterResource
@@ -30,6 +31,8 @@ import androidx.navigation.NavController
 import moe.rukamori.archivetune.LocalPlayerAwareWindowInsets
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.constants.CustomThemeColorKey
+import moe.rukamori.archivetune.constants.DefaultCustomThemeColor
+import moe.rukamori.archivetune.ui.theme.ZeroTheme
 import moe.rukamori.archivetune.ui.component.IconButton
 import moe.rukamori.archivetune.ui.screens.settings.components.YumaSettingsScaffold
 import moe.rukamori.archivetune.ui.theme.ThemePreviews
@@ -55,7 +58,7 @@ val TargetAccentColors = listOf(
 fun PalettePickerScreen(navController: NavController) {
     val (customThemeColor, onCustomThemeColorChange) = rememberPreference(
         CustomThemeColorKey,
-        defaultValue = "#ED5564"
+        defaultValue = DefaultCustomThemeColor
     )
 
     YumaSettingsScaffold(
@@ -73,6 +76,11 @@ fun PalettePickerScreen(navController: NavController) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = 16.dp)
+            )
+
+            ZeroPaletteOption(
+                selected = customThemeColor == ZeroTheme.PREFERENCE_VALUE,
+                onClick = { onCustomThemeColorChange(ZeroTheme.PREFERENCE_VALUE) },
             )
 
             Column(
@@ -117,6 +125,57 @@ fun PalettePickerScreen(navController: NavController) {
                     }
                 }
             }
+        }
+    }
+}
+
+/** Paleta ZERO (preto + grafite + dourado): a identidade padrão do app. */
+@Composable
+private fun ZeroPaletteOption(selected: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 20.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(ZeroTheme.Graphite)
+            .border(
+                width = if (selected) 2.dp else 1.dp,
+                color = if (selected) ZeroTheme.Gold else Color.White.copy(alpha = 0.08f),
+                shape = RoundedCornerShape(20.dp),
+            )
+            .clickable(onClick = onClick)
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .background(Brush.linearGradient(listOf(ZeroTheme.GoldSoft, ZeroTheme.Gold, ZeroTheme.GoldDeep)))
+                .border(3.dp, ZeroTheme.Black, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (selected) {
+                Icon(
+                    painter = painterResource(R.drawable.check),
+                    contentDescription = null,
+                    tint = ZeroTheme.Black,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.zero_palette_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = ZeroTheme.Ink,
+            )
+            Text(
+                text = stringResource(R.string.zero_palette_subtitle),
+                style = MaterialTheme.typography.bodySmall,
+                color = ZeroTheme.InkSoft,
+            )
         }
     }
 }
