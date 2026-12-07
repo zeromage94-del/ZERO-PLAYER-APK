@@ -71,7 +71,12 @@ Versão 1.4.4 (versionCode 16). O release sai sozinho quando o PR for mesclado n
   - `CoroutineWorker` devolvia o `ListenableFuture` imediatamente, permitindo que o WorkManager disparasse até 200 workers simultâneos competindo por banda/notificações, e `PlaylistDownloadCoordinator.cancel` cancelava 308 works na thread principal.
   - Corrigido: `downloadLimiter.withPermit` (adaptativo 2..4) agora envolve toda a fase ativa do download (`setForeground` + resolução + transferência + gravação), `App` limita `setMaxSchedulerLimit(20)`, `SpotifyPlaylistScreen` conta como `Baixando` apenas os slots ativos (`active = true`), e `cancel()` roda em `Dispatchers.IO`.
 - **Resultados reais medidos no `zp35` (após correção):**
-  - `PlaylistBench` (1ª execução, 313 músicas, MP3 320, `direct_qobuz`): **identificação total = 567 ms (2 ms/faixa)**, **1ª faixa na fila = 209 ms**, `queued=308`, `already_downloaded=5`, `not_found=0`, `heap=56 MB`.
+  - Comparativo real `PlaylistBench` (mesma playlist de 313 músicas no `zp35`):
+    - **Antes (`mode=legacy`, YouTube):** `identified_ms=5647` (18 ms/faixa), `first_queued_ms=412`, `not_found=3`, `heap=55 MB`.
+    - **Depois (`mode=direct_qobuz`, ISRC direto):** `identified_ms=567` (2 ms/faixa — **10× mais rápido** mesmo com cache quente), `first_queued_ms=209`, `not_found=0`, `heap=56 MB`.
+  - Diálogo com estimativa real de espaço (`~9,33 GB` FLAC / `~2,62 GB` MP3 320 para 313 faixas) e painel ao vivo (`12,3 MB/s`, `Média: 3,4 MB/s`, `74,6 MB / ~2,15 GB`, `Restante: ~2m 51s`, `Identificadas: 313/313`, `Baixando: 4`) validados no emulador.
+  - Auditoria offline também limpa arquivos `.part` abandonados (> 1h) na pasta privada de cache.
+  - Testes: `flaccore` 67/0 falhas, `app` 652/0 falhas (21 ignorados); APKs `fossMobileX86_64Debug` e `fossMobileX86_64Release` compilados com 0 warnings nos arquivos modificados.
   - `QbdlxSource`: correspondências exatas com **`conf=1,00`** via ISRC.
   - Painel de progresso ao vivo: `Baixando: 4` (máximo exato de 4 paralelos), **8,7 MB/s**, 17 MP3s concluídos em 25 s (141,8 MB) e **52 concluídos (431,4 MB)** em menos de 1 min, ETA real na tela.
   - Retomada + deduplicação (`PlaylistBench` 2ª execução): **830 ms (3 ms/faixa)**, `already_downloaded=55`, `already_queued=256`, `queued=2`, **0 duplicatas**.

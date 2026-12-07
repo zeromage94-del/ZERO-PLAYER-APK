@@ -157,6 +157,9 @@ fun LibraryCheckSection() {
                     Text("${currentAudit.checked} faixas marcadas como offline verificadas", style = MaterialTheme.typography.titleSmall)
                     Text("• Íntegras: ${currentAudit.valid}")
                     Text("• Registros órfãos corrigidos: ${currentAudit.repaired}")
+                    if (currentAudit.stalePartFilesRemoved > 0) {
+                        Text("• Temporários (.part) antigos removidos: ${currentAudit.stalePartFilesRemoved}")
+                    }
                     if (currentAudit.orphanedTitles.isNotEmpty()) {
                         Text(" ")
                         Text("Corrigidas (sem arquivo válido no disco):", style = MaterialTheme.typography.titleSmall)

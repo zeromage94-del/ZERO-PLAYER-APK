@@ -180,5 +180,51 @@ class PlaylistDownloadProgressStateTest {
         assertEquals("~1h 05m", PlaylistDownloadProgressCalculator.formatEta(3900))
         assertTrue(PlaylistDownloadProgressCalculator.formatBytes(1_500_000_000L).endsWith("GB"))
         assertTrue(PlaylistDownloadProgressCalculator.formatSpeed(5_242_880L).endsWith("MB/s"))
+        assertEquals(
+            300L * PlaylistDownloadProgressCalculator.ESTIMATED_MP3_BYTES_PER_TRACK,
+            PlaylistDownloadProgressCalculator.estimatePlaylistBytes(300, PlaylistDownloadFormat.MP3_320),
+        )
+    }
+
+    @Test
+    fun `cancelled playlist reports CANCELLED state and average speed is computed over elapsed duration`() {
+        val cancelledJob = PlaylistDownloadJob(
+            playlistId = "p_cancel",
+            format = PlaylistDownloadFormat.FLAC,
+            total = 10,
+            processed = 10,
+            trackedIds = listOf("s1", "s2"),
+            phase = PlaylistDownloadPhase.CANCELLED,
+            startedAtMs = 1_000L,
+        )
+        val snapCancelled = PlaylistDownloadProgressCalculator.compute(
+            job = cancelledJob,
+            trackStates = mapOf(
+                "s1" to TrackDownloadSnapshot("s1", "A", TrackTransferState.CANCELLED),
+                "s2" to TrackDownloadSnapshot("s2", "B", TrackTransferState.CANCELLED),
+            ),
+            nowElapsedMs = 11_000L,
+        )
+        assertEquals(PlaylistOfflineStatus.CANCELLED, snapCancelled.status)
+
+        val avgJob = PlaylistDownloadJob(
+            playlistId = "p_avg",
+            format = PlaylistDownloadFormat.MP3_320,
+            total = 2,
+            processed = 2,
+            trackedIds = listOf("s1", "s2"),
+            phase = PlaylistDownloadPhase.QUEUED,
+            startedAtMs = 1_000L,
+        )
+        val snapAvg = PlaylistDownloadProgressCalculator.compute(
+            job = avgJob,
+            trackStates = mapOf(
+                "s1" to TrackDownloadSnapshot("s1", "A", TrackTransferState.SUCCEEDED, bytesDownloaded = 10_000_000L),
+                "s2" to TrackDownloadSnapshot("s2", "B", TrackTransferState.DOWNLOADING, bytesDownloaded = 5_000_000L, bytesTotal = 10_000_000L, speedBytesPerSec = 2_000_000L),
+            ),
+            nowElapsedMs = 11_000L, // 10 segundos decorridos, 15 MB transferidos -> 1,5 MB/s média
+        )
+        assertEquals(1_500_000L, snapAvg.averageSpeedBytesPerSec)
+        assertEquals(20_000_000L, snapAvg.estimatedTotalBytes)
     }
 }

@@ -25,6 +25,7 @@ data class OfflineAuditReport(
     val valid: Int,
     val repaired: Int,
     val orphanedTitles: List<String>,
+    val stalePartFilesRemoved: Int = 0,
 )
 
 /**
@@ -66,9 +67,16 @@ object OfflineConsistencyAuditor {
         completedYoutubeIds: Set<String>,
     ): OfflineAuditReport = withContext(Dispatchers.IO) {
         val appContext = context.applicationContext
+        val stalePartRemoved = cleanStalePartFiles(appContext)
         val downloadedSongs = database.allSongs().first().filter { it.song.dateDownload != null }
         if (downloadedSongs.isEmpty()) {
-            return@withContext OfflineAuditReport(checked = 0, valid = 0, repaired = 0, orphanedTitles = emptyList())
+            return@withContext OfflineAuditReport(
+                checked = 0,
+                valid = 0,
+                repaired = 0,
+                orphanedTitles = emptyList(),
+                stalePartFilesRemoved = stalePartRemoved,
+            )
         }
 
         val healthyFileNames = collectHealthyAudioFileNames(appContext)
@@ -99,7 +107,22 @@ object OfflineConsistencyAuditor {
             valid = downloadedSongs.size - orphaned.size,
             repaired = orphaned.size,
             orphanedTitles = orphaned.map { it.title },
+            stalePartFilesRemoved = stalePartRemoved,
         )
+    }
+
+    /** Remove arquivos `.part` abandonados (> 1h sem modificação) na pasta de cache privada de downloads. */
+    private fun cleanStalePartFiles(context: Context): Int {
+        val dir = File(context.cacheDir, "flac_download")
+        if (!dir.isDirectory) return 0
+        val cutoffMs = System.currentTimeMillis() - 3_600_000L
+        var removed = 0
+        for (file in dir.listFiles().orEmpty()) {
+            if (file.isFile && file.name.endsWith(".part") && file.lastModified() < cutoffMs) {
+                if (file.delete()) removed++
+            }
+        }
+        return removed
     }
 
     private suspend fun collectHealthyAudioFileNames(context: Context): List<String> {

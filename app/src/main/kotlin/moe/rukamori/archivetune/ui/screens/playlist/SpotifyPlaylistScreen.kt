@@ -230,7 +230,11 @@ fun SpotifyPlaylistScreen(
                     )
                 }
             }
-        PlaylistDownloadProgressCalculator.compute(job, trackStates)
+        PlaylistDownloadProgressCalculator.compute(
+            job = job,
+            trackStates = trackStates,
+            nowElapsedMs = android.os.SystemClock.elapsedRealtime(),
+        )
     }
 
     val offlineStatus = remember(tracks.size, downloadSnapshot) {
