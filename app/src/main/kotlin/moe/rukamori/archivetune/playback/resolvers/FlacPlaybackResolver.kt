@@ -32,6 +32,36 @@ internal fun MusicService.resolveFlacPlaybackDataSpec(
     lowDataEnabled: Boolean,
     isMeteredConnection: Boolean,
 ): DataSpec? {
+    // Local-First: se o arquivo FLAC ou MP3 já existe íntegro no disco, toca direto (0 ms de rede, funciona offline).
+    val localDataSpec = runCatching {
+        runBlocking(Dispatchers.IO) {
+            var song = database.song(mediaId).firstOrNull()
+            if (song == null) {
+                val metadata = (dataSpec.customData as? MediaMetadata)
+                    ?: withContext(Dispatchers.Main) {
+                        player.currentMediaItem?.takeIf { it.mediaId == mediaId }?.metadata
+                            ?: player.findNextMediaItemById(mediaId)?.metadata
+                    }
+                if (metadata != null) song = createTransientSongFromMedia(metadata)
+            }
+            val s = song ?: return@runBlocking null
+            val artistStr = s.artists.mapNotNull { it.name.takeIf(String::isNotBlank) }.joinToString(", ")
+            val albumStr = s.song.albumName.orEmpty()
+            val local = moe.rukamori.archivetune.download.FlacDownloader.findHealthyLocalAudio(
+                context = this@resolveFlacPlaybackDataSpec,
+                title = s.song.title,
+                artist = artistStr,
+                album = albumStr,
+            ) ?: return@runBlocking null
+            Timber.tag("FLAC_PLAYBACK").i(
+                "Local-First hit: '%s' -> %s (%s-bit/%s Hz)",
+                s.song.title, local.codec, local.bitsPerSample ?: "-", local.sampleRateHz ?: "-",
+            )
+            dataSpec.buildUpon().setUri(local.uri).build()
+        }
+    }.getOrNull()
+    if (localDataSpec != null) return localDataSpec
+
     val losslessResult = if (!shouldBypassFlac && currentSource == PlaybackSource.FLAC) {
         val isOffline = connectivityManager.activeNetwork == null
 

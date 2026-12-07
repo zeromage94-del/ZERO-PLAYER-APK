@@ -91,6 +91,15 @@ Versão 1.4.4 (versionCode 16). O release sai sozinho quando o PR for mesclado n
 - **UX & Animações (`SpotifyPlaylistDownloadUi.kt`):** espaço livre (`StatFs`) + alerta automático de espaço insuficiente no diálogo **"Baixar playlist completa"**, barra de progresso suave com `animateFloatAsState` (350 ms) e botão **"Retomar"** em 1 toque.
 - **Testes:** `flaccore` 67/0 falhas, `app` 652/0 falhas (21 ignorados).
 
+### Rodada v1.4.7 (cache Qobuz, Local-First, persistência do painel, bateria adaptativa e .m3u8)
+- **Cache LRU de busca Qobuz (`QbdlxQobuzSource.kt`):** até 1.024 correspondências por ISRC/metadados em memória (elimina buscas repetidas em retentativas e streaming).
+- **Reprodução `Local-First` automática (`FlacPlaybackResolver.kt`, `FlacDownloader.kt`):** toca arquivos FLAC/MP3 locais íntegros em 0 ms (inclusive sem internet / modo avião).
+- **Persistência do `PlaylistDownloadJob` em disco (`PlaylistDownloadCoordinator.kt`):** salva/restaura `playlist_download_jobs.json` ao reabrir o app.
+- **Painel 100% isolado (`SpotifyPlaylistDownloadPanelHost`):** `gfxinfo` no `zp35` caiu de **75,03% (`v1.4.5`) → 57,69% (`v1.4.6`) → 46,90% (`v1.4.7`)** de janky frames durante scroll!
+- **Perfil de bateria adaptativo (`FlacDownloadWorker.kt`):** reduz automaticamente para 2 slots quando bateria ≤ 20% fora da tomada.
+- **Exportação `.m3u8` relativa (`PlaylistM3uExporter.kt`):** compatível com o Zero Music PC.
+- **Testes:** `flaccore` 67/0 falhas, `app` 653/0 falhas (21 ignorados).
+
 ## 2. Pendente (por prioridade)
 1. **Testes finais em aparelho físico:** Bluetooth/tela de bloqueio, áudio ouvido no alto-falante/fone, playlist completa de 300 faixas em FLAC (o emulador `zp35` só tinha ~1,5 GB livres) e YouTube Music Premium (256 kbps).
 2. **Mesclar o PR #13 na `main`** para publicar o release assinado (GitHub Actions).

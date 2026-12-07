@@ -152,6 +152,66 @@ object FlacDownloader {
         return false
     }
 
+    data class LocalAudioMatch(
+        val uri: Uri,
+        val codec: String,
+        val bitsPerSample: Int?,
+        val sampleRateHz: Int?,
+        val sizeBytes: Long,
+    )
+
+    /**
+     * Local-First playback: localiza um arquivo FLAC ou MP3 íntegro já baixado no aparelho
+     * (pasta padrão ou SAF) para tocar imediatamente sem rede (0 ms de latência, funciona offline).
+     */
+    suspend fun findHealthyLocalAudio(
+        context: Context,
+        title: String,
+        artist: String,
+        album: String,
+    ): LocalAudioMatch? {
+        val appContext = context.applicationContext
+        val treeUriString = appContext.dataStore.getAsync(DownloadLocationUriKey, "")
+        val folderAlbum = folderAlbumName(album, null)
+        val treeUri = treeUriString.takeIf { it.isNotEmpty() }?.let { Uri.parse(it) }
+        if (treeUri != null) {
+            val saf = SafDirectoryManager(appContext)
+            val albumDir = saf.getOrCreateAlbumDirectory(treeUri, artist, folderAlbum) ?: return null
+            val files = albumDir.listFiles()
+            val names = files.mapNotNull { it.name }
+            val flacMatch = LibraryCheck.findExisting(title, names)?.let { name -> files.firstOrNull { it.name == name } }
+            if (flacMatch != null && flacMatch.exists()) {
+                val header = readHeaderBytes { appContext.contentResolver.openInputStream(flacMatch.uri) }
+                val info = LibraryCheck.parseStreamInfo(header)
+                if (LibraryCheck.isHealthy(flacMatch.length(), header) && info != null) {
+                    return LocalAudioMatch(flacMatch.uri, "flac", info.bitsPerSample, info.sampleRate, flacMatch.length())
+                }
+            }
+            val mp3Match = files.firstOrNull { f -> f.name?.let { LibraryCheck.isMp3Of(title, it) } == true }
+            if (mp3Match != null && mp3Match.exists() && mp3Match.length() >= LibraryCheck.MIN_AUDIO_BYTES) {
+                return LocalAudioMatch(mp3Match.uri, "mp3", null, 44100, mp3Match.length())
+            }
+            return null
+        }
+        val musicDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
+        val albumDir = File(File(File(musicDir, "YumaPlayer"), sanitizeFileName(artist)), sanitizeFileName(folderAlbum))
+        if (!albumDir.isDirectory) return null
+        val files = albumDir.listFiles() ?: return null
+        val flacMatch = LibraryCheck.findExisting(title, files.map { it.name })?.let { File(albumDir, it) }
+        if (flacMatch != null && flacMatch.exists()) {
+            val header = readHeaderBytes { flacMatch.inputStream() }
+            val info = LibraryCheck.parseStreamInfo(header)
+            if (LibraryCheck.isHealthy(flacMatch.length(), header) && info != null) {
+                return LocalAudioMatch(Uri.fromFile(flacMatch), "flac", info.bitsPerSample, info.sampleRate, flacMatch.length())
+            }
+        }
+        val mp3Match = files.firstOrNull { LibraryCheck.isMp3Of(title, it.name) }
+        if (mp3Match != null && mp3Match.exists() && mp3Match.length() >= LibraryCheck.MIN_AUDIO_BYTES) {
+            return LocalAudioMatch(Uri.fromFile(mp3Match), "mp3", null, 44100, mp3Match.length())
+        }
+        return null
+    }
+
     private fun readHeaderBytes(open: () -> InputStream?): ByteArray =
         try {
             open()?.use { input ->

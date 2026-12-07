@@ -39,6 +39,14 @@ class QbdlxQobuzSource(
 
     private val logger = FlacLogger(TAG)
 
+    // Cache LRU em memória de correspondências (ISRC ou artista|título|duração -> faixa Qobuz).
+    // Evita repetir chamadas track/search em retentativas, re-downloads e reprodução.
+    private val searchCacheLock = Any()
+    private val searchCache = object : LinkedHashMap<String, Pair<QbdlxTrack, Float>>(256, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<QbdlxTrack, Float>>?): Boolean =
+            size > SEARCH_CACHE_MAX_SIZE
+    }
+
     val id: String = SOURCE_ID
 
     /**
@@ -85,6 +93,10 @@ class QbdlxQobuzSource(
         bypassRateLimit: Boolean,
     ): Triple<QbdlxTrack, Float, String>? {
         var token = credentialStore.activeToken() ?: return null
+        val cacheKey = buildSearchCacheKey(query)
+        synchronized(searchCacheLock) { searchCache[cacheKey] }?.let { (cachedTrack, cachedConf) ->
+            return Triple(cachedTrack, cachedConf, token)
+        }
         val tried = mutableSetOf<String>()
         var guard = 0
         while (guard++ < MAX_TOKEN_ATTEMPTS) {
@@ -100,6 +112,7 @@ class QbdlxQobuzSource(
                         .maxByOrNull { it.second }
                     if (match != null) {
                         val t = match.first
+                        synchronized(searchCacheLock) { searchCache[cacheKey] = t to match.second }
                         // Prova de que o áudio é a música pedida: pedido × escolhido, sem dados de conta.
                         logger.i(
                             "match '${query.title}' (${query.durationMs?.div(1000) ?: "?"}s) -> " +
@@ -118,6 +131,12 @@ class QbdlxQobuzSource(
             }
         }
         return null
+    }
+
+    private fun buildSearchCacheKey(query: TrackQuery): String {
+        val isrc = query.isrc?.trim()?.uppercase()?.takeIf { it.isNotEmpty() }
+        if (isrc != null) return "isrc:$isrc"
+        return "txt:${query.artist.trim().lowercase()}|${query.title.trim().lowercase()}|${query.durationMs?.div(1000) ?: 0}"
     }
 
     /**
@@ -274,5 +293,6 @@ class QbdlxQobuzSource(
          * ponytail: fixed cap; tried-set already guarantees termination.
          */
         private const val MAX_TOKEN_ATTEMPTS = 6
+        private const val SEARCH_CACHE_MAX_SIZE = 1024
     }
 }

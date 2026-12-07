@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.Uri
+import android.os.BatteryManager
 import android.os.Build
 import android.os.Environment
 import android.util.LruCache
@@ -27,6 +28,8 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.constants.DownloadLocationUriKey
@@ -76,17 +79,31 @@ class FlacDownloadWorker(
         val startedAtMs = android.os.SystemClock.elapsedRealtime()
 
         // Aguarda um dos 4 slots ativos (concorrência adaptativa 2..4) ANTES de abrir rede/disco/notificação.
-        // Sem isso, o WorkManager dispara dezenas de CoroutineWorkers simultâneos competindo por banda e CPU.
-        return@withContext downloadLimiter.withPermit {
-            currentCoroutineContext().ensureActive()
-            createNotificationChannel()
-            queuedOthers = countQueuedOthers()
-            currentTitle = title
-            setProgress(workDataOf("active" to true, "done" to 0L, "total" to -1L, "speed" to 0L))
-            runCatching { setForeground(createForegroundInfo(title)) }
-            doDownloadWithPermit(songId, title, artist, album, wantsMp3, startedAtMs)
+        // Em bateria baixa (<= 20% fora do carregador), limita a 2 slots para evitar aquecimento e drenagem.
+        val lowBattery = isLowBatteryUnplugged()
+        val executeWithSlot: suspend () -> Result = {
+            downloadLimiter.withPermit {
+                currentCoroutineContext().ensureActive()
+                createNotificationChannel()
+                queuedOthers = countQueuedOthers()
+                currentTitle = title
+                setProgress(workDataOf("active" to true, "done" to 0L, "total" to -1L, "speed" to 0L))
+                runCatching { setForeground(createForegroundInfo(title)) }
+                doDownloadWithPermit(songId, title, artist, album, wantsMp3, startedAtMs)
+            }
+        }
+        return@withContext if (lowBattery) {
+            lowBatterySemaphore.withPermit { executeWithSlot() }
+        } else {
+            executeWithSlot()
         }
     }
+
+    private fun isLowBatteryUnplugged(): Boolean = runCatching {
+        val bm = context.getSystemService(BatteryManager::class.java) ?: return false
+        val pct = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        !bm.isCharging && pct in 1..20
+    }.getOrDefault(false)
 
     private suspend fun doDownloadWithPermit(
         songId: String,
@@ -631,6 +648,8 @@ class FlacDownloadWorker(
 
         // Concorrência adaptativa para Qobuz (4 simultâneos; cai para 2 se houver 429/5xx).
         private val downloadLimiter = AdaptiveLimiter(min = 2, max = 4, initial = 4)
+        // Redução suave para 2 slots quando a bateria está <= 20% fora do carregador.
+        private val lowBatterySemaphore = Semaphore(2)
 
         @Volatile private var lastQueueCountAtMs: Long = 0L
         @Volatile private var cachedQueueCount: Int = 0

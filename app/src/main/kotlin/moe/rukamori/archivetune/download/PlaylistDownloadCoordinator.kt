@@ -21,6 +21,8 @@ import moe.rukamori.archivetune.spotify.SpotifyPlaybackResolver
 import moe.rukamori.archivetune.spotify.models.SpotifyTrack
 import moe.rukamori.archivetune.ui.screens.playlist.spotify.PlaylistTrackEvent
 import moe.rukamori.archivetune.ui.screens.playlist.spotify.SpotifyPlaylistDownload
+import org.json.JSONArray
+import org.json.JSONObject
 import timber.log.Timber
 import java.io.File
 
@@ -79,6 +81,29 @@ object PlaylistDownloadCoordinator {
     private val _jobs = MutableStateFlow<Map<String, PlaylistDownloadJob>>(emptyMap())
     val jobs: StateFlow<Map<String, PlaylistDownloadJob>> = _jobs.asStateFlow()
 
+    @Volatile private var loadedFromDisk = false
+
+    /** Restaura pedidos salvos em disco ao reabrir o app (para o painel continuar acompanhando o WorkManager). */
+    fun ensureLoaded(context: Context) {
+        if (loadedFromDisk) return
+        synchronized(this) {
+            if (loadedFromDisk) return
+            loadedFromDisk = true
+            val appContext = context.applicationContext
+            scope.launch {
+                val restored = loadJobsFromDisk(appContext)
+                if (restored.isNotEmpty()) {
+                    _jobs.update { current -> restored + current }
+                }
+            }
+        }
+    }
+
+    private fun persistAsync(appContext: Context) {
+        val snapshot = _jobs.value
+        scope.launch { saveJobsToDisk(appContext, snapshot) }
+    }
+
     /** false = já tem um pedido identificando esta playlist. */
     @Synchronized
     fun start(
@@ -97,6 +122,7 @@ object PlaylistDownloadCoordinator {
         }
         val total = tracks.distinctBy { it.id }.size
         _jobs.update { it + (playlistId to PlaylistDownloadJob(playlistId, format, total)) }
+        persistAsync(appContext)
         running[playlistId] = scope.launch {
             val t0 = SystemClock.elapsedRealtime()
             try {
@@ -112,6 +138,7 @@ object PlaylistDownloadCoordinator {
                     val job = map[playlistId] ?: return@update map
                     map + (playlistId to job.copy(phase = PlaylistDownloadPhase.QUEUED, identifiedAtMs = now))
                 }
+                persistAsync(appContext)
                 val job = _jobs.value[playlistId]
                 val rt = Runtime.getRuntime()
                 val modeLabel = when {
@@ -173,6 +200,7 @@ object PlaylistDownloadCoordinator {
         val job = _jobs.value[playlistId] ?: return
         val appContext = context.applicationContext
         _jobs.update { map -> map + (playlistId to job.copy(phase = PlaylistDownloadPhase.CANCELLED)) }
+        persistAsync(appContext)
         val trackedSnapshot = job.trackedIds.toList()
         scope.launch {
             val workManager = WorkManager.getInstance(appContext)
@@ -232,9 +260,97 @@ object PlaylistDownloadCoordinator {
 
     /** Some com o painel de um pedido que já terminou ou foi cancelado. */
     @Synchronized
-    fun dismiss(playlistId: String) {
+    fun dismiss(playlistId: String, context: Context? = null) {
         if (running[playlistId]?.isActive == true) return
         running.remove(playlistId)
         _jobs.update { it - playlistId }
+        if (context != null) persistAsync(context.applicationContext)
     }
+
+    private fun jobsFile(appContext: Context): File = File(appContext.filesDir, "playlist_download_jobs.json")
+
+    private fun saveJobsToDisk(appContext: Context, jobs: Map<String, PlaylistDownloadJob>) {
+        runCatching {
+            val arr = JSONArray()
+            for (job in jobs.values) {
+                val obj = JSONObject()
+                obj.put("playlistId", job.playlistId)
+                obj.put("format", job.format.name)
+                obj.put("total", job.total)
+                obj.put("processed", job.processed)
+                obj.put("notFound", job.notFound)
+                obj.put("alreadyDownloaded", job.alreadyDownloaded)
+                obj.put("alreadyQueued", job.alreadyQueued)
+                obj.put("phase", if (job.phase == PlaylistDownloadPhase.IDENTIFYING) PlaylistDownloadPhase.QUEUED.name else job.phase.name)
+                val idsArr = JSONArray()
+                job.trackedIds.forEach { idsArr.put(it) }
+                obj.put("trackedIds", idsArr)
+                val metaObj = JSONObject()
+                for ((k, v) in job.trackedMeta) {
+                    metaObj.put(
+                        k,
+                        JSONObject()
+                            .put("title", v.title)
+                            .put("artist", v.artist)
+                            .put("album", v.album),
+                    )
+                }
+                obj.put("trackedMeta", metaObj)
+                arr.put(obj)
+            }
+            val target = jobsFile(appContext)
+            val tmp = File(target.parentFile, "${target.name}.tmp")
+            tmp.writeText(arr.toString())
+            tmp.renameTo(target)
+        }
+    }
+
+    private fun loadJobsFromDisk(appContext: Context): Map<String, PlaylistDownloadJob> =
+        runCatching {
+            val file = jobsFile(appContext)
+            if (!file.isFile) return emptyMap()
+            val arr = JSONArray(file.readText())
+            buildMap {
+                for (i in 0 until arr.length()) {
+                    val obj = arr.getJSONObject(i)
+                    val pid = obj.getString("playlistId")
+                    val fmt = runCatching { PlaylistDownloadFormat.valueOf(obj.getString("format")) }
+                        .getOrDefault(PlaylistDownloadFormat.FLAC)
+                    val phase = runCatching { PlaylistDownloadPhase.valueOf(obj.getString("phase")) }
+                        .getOrDefault(PlaylistDownloadPhase.QUEUED)
+                    val idsArr = obj.optJSONArray("trackedIds")
+                    val ids = buildList {
+                        if (idsArr != null) {
+                            for (j in 0 until idsArr.length()) add(idsArr.getString(j))
+                        }
+                    }
+                    val metaObj = obj.optJSONObject("trackedMeta")
+                    val meta = buildMap {
+                        if (metaObj != null) {
+                            val keys = metaObj.keys()
+                            while (keys.hasNext()) {
+                                val k = keys.next()
+                                val m = metaObj.getJSONObject(k)
+                                put(k, TrackedDownloadMeta(k, m.optString("title"), m.optString("artist"), m.optString("album")))
+                            }
+                        }
+                    }
+                    put(
+                        pid,
+                        PlaylistDownloadJob(
+                            playlistId = pid,
+                            format = fmt,
+                            total = obj.optInt("total", ids.size),
+                            processed = obj.optInt("processed", ids.size),
+                            notFound = obj.optInt("notFound", 0),
+                            alreadyDownloaded = obj.optInt("alreadyDownloaded", 0),
+                            alreadyQueued = obj.optInt("alreadyQueued", 0),
+                            trackedIds = ids,
+                            trackedMeta = meta,
+                            phase = phase,
+                        ),
+                    )
+                }
+            }
+        }.getOrDefault(emptyMap())
 }
