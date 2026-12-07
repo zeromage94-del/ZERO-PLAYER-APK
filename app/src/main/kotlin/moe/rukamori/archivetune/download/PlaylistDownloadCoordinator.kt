@@ -172,17 +172,20 @@ object PlaylistDownloadCoordinator {
         running.remove(playlistId)?.cancel()
         val job = _jobs.value[playlistId] ?: return
         val appContext = context.applicationContext
-        val workManager = WorkManager.getInstance(appContext)
-        for (id in job.trackedIds) {
-            if (job.format == PlaylistDownloadFormat.YOUTUBE) {
-                // Remover um download concluído apagaria a música baixada: só os pendentes saem.
-                if (id in completedYoutubeIds) continue
-                DownloadService.sendRemoveDownload(appContext, ExoDownloadService::class.java, id, false)
-            } else {
-                workManager.cancelUniqueWork("flac_download_$id")
+        _jobs.update { map -> map + (playlistId to job.copy(phase = PlaylistDownloadPhase.CANCELLED)) }
+        val trackedSnapshot = job.trackedIds.toList()
+        scope.launch {
+            val workManager = WorkManager.getInstance(appContext)
+            for (id in trackedSnapshot) {
+                if (job.format == PlaylistDownloadFormat.YOUTUBE) {
+                    // Remover um download concluído apagaria a música baixada: só os pendentes saem.
+                    if (id in completedYoutubeIds) continue
+                    DownloadService.sendRemoveDownload(appContext, ExoDownloadService::class.java, id, false)
+                } else {
+                    workManager.cancelUniqueWork("flac_download_$id")
+                }
             }
         }
-        _jobs.update { map -> map + (playlistId to job.copy(phase = PlaylistDownloadPhase.CANCELLED)) }
     }
 
     /** Cancela uma única faixa pendente da playlist (não apaga se já concluiu). */

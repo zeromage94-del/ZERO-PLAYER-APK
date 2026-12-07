@@ -195,7 +195,9 @@ fun SpotifyPlaylistScreen(
                     val title = job.trackedMeta[id]?.title.orEmpty()
                     val transferState = when (info?.state) {
                         androidx.work.WorkInfo.State.SUCCEEDED -> TrackTransferState.SUCCEEDED
-                        androidx.work.WorkInfo.State.RUNNING -> TrackTransferState.DOWNLOADING
+                        androidx.work.WorkInfo.State.RUNNING ->
+                            if (info.progress.getBoolean("active", false)) TrackTransferState.DOWNLOADING
+                            else TrackTransferState.QUEUED
                         androidx.work.WorkInfo.State.FAILED -> TrackTransferState.FAILED
                         androidx.work.WorkInfo.State.CANCELLED -> TrackTransferState.CANCELLED
                         androidx.work.WorkInfo.State.ENQUEUED,

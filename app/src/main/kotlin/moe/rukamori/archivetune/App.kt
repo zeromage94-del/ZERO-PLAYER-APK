@@ -77,6 +77,7 @@ class App :
         get() = Configuration.Builder()
             .setExecutor(workManagerExecutor)
             .setTaskExecutor(workManagerExecutor)
+            .setMaxSchedulerLimit(20)
             .build()
 
     internal val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
