@@ -56,9 +56,10 @@ object AiTextService {
                 systemPrompt = "You are a health check endpoint. Reply with OK only.",
                 userPrompt = "Reply exactly OK.",
                 temperature = 0.0,
-                maxTokens = 32,
+                maxTokens = 256,
             ).trim()
-        if (!response.equals("OK", ignoreCase = true)) {
+        val cleaned = response.trim().trimEnd('.', '!', ' ')
+        if (!cleaned.equals("OK", ignoreCase = true) && !cleaned.uppercase().contains("OK")) {
             throw AiServiceException("AI API returned an unexpected test response")
         }
     }
@@ -316,7 +317,7 @@ object AiTextService {
             AiProvider.CHATGPT -> "gpt-4o"
             AiProvider.GEMINI -> "gemini-3.5-flash"
             AiProvider.CLAUDE -> "claude-3-haiku-20240307"
-            AiProvider.OPENROUTER -> "openrouter/auto"
+            AiProvider.OPENROUTER -> "openrouter/free"
             AiProvider.CUSTOM -> throw AiServiceException("No AI model configured")
             AiProvider.NONE -> throw AiServiceException("AI provider is disabled")
         }
@@ -387,7 +388,7 @@ object AiTextService {
         val raw = response.bodyAsText()
         if (response.status.value !in 200..299) throw apiException(response.status.value, raw)
         val data = JSONObject(raw).optJSONArray("data") ?: return emptyList()
-        return buildList {
+        val models = buildList {
             for (i in 0 until data.length()) {
                 val obj = data.optJSONObject(i) ?: continue
                 val id = obj.optString("id").takeIf { it.isNotBlank() } ?: continue
@@ -397,6 +398,8 @@ object AiTextService {
         }.sortedWith(
             compareBy<AiModelOption, String>(String.CASE_INSENSITIVE_ORDER) { it.displayName },
         )
+        val freeRouter = AiModelOption(id = "openrouter/free", displayName = "OpenRouter Free Router (Gratuito)")
+        return listOf(freeRouter) + models.filterNot { it.id == "openrouter/free" }
     }
 
     private fun openRouterHeaders(): Map<String, String> =
