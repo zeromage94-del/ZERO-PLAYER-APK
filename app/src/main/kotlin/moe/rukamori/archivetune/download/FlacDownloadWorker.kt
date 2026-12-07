@@ -192,9 +192,12 @@ class FlacDownloadWorker(
             return Result.failure()
         }
 
-        // 3) Baixa para um arquivo temporário privado: um download interrompido nunca aparece na biblioteca.
-        val tmpDir = File(context.cacheDir, "flac_download").apply { mkdirs() }
-        val tmp = File(tmpDir, "${id}.part")
+        // 3) Baixa para um arquivo temporário oculto na PRÓPRIA pasta de destino local (evita lotar /data
+        // e permite renameTo atômico sem cópia dupla para MP3). Em SAF, prefere externalCacheDir.
+        val tmpDir =
+            localAlbumDir
+                ?: File(context.externalCacheDir ?: context.cacheDir, "flac_download").apply { mkdirs() }
+        val tmp = File(tmpDir, ".${id}.part")
         if (tmp.exists()) tmp.delete() // começa limpo; a retomada por Range acontece dentro de downloadResilient
         return try {
             // 3b) Baixa com retomada por Range e novas tentativas internas contra a MESMA URL já
@@ -267,7 +270,11 @@ class FlacDownloadWorker(
                     ?.let { File(localAlbumDir, it) }?.delete()
                 val file = File(localAlbumDir, "$baseName.$ext")
                 try {
-                    FileOutputStream(file).use { o -> writeFinal(tmp, o, container, tags, cover) }
+                    if (container != "flac" && tmp.renameTo(file)) {
+                        // MP3/M4A/OGG na mesma partição: rename atômico sem cópia dupla!
+                    } else {
+                        FileOutputStream(file).use { o -> writeFinal(tmp, o, container, tags, cover) }
+                    }
                 } catch (e: Exception) {
                     file.delete()
                     throw e
@@ -275,7 +282,7 @@ class FlacDownloadWorker(
                 savedPath = file.absolutePath
             }
             entryPoint.database().update(song.song.copy(dateDownload = LocalDateTime.now()))
-            val savedBytes = tmp.length()
+            val savedBytes = if (tmp.exists()) tmp.length() else File(savedPath).takeIf { savedPath.isNotEmpty() && it.exists() }?.length() ?: 0L
             val elapsedMs = android.os.SystemClock.elapsedRealtime() - startedAtMs
             Timber.tag("DownloadBench").i(
                 "saved '%s' %s %d bytes in %d ms (%.2f MB/s)",
@@ -616,6 +623,10 @@ class FlacDownloadWorker(
         // Cache LRU de capas em memória (até 8 MB): evita baixar a mesma capa várias vezes numa playlist/álbum.
         private val coverCache = object : LruCache<String, ByteArray>(8 * 1024 * 1024) {
             override fun sizeOf(key: String, value: ByteArray): Int = value.size
+        }
+
+        fun clearCoverCache() {
+            coverCache.evictAll()
         }
 
         // Concorrência adaptativa para Qobuz (4 simultâneos; cai para 2 se houver 429/5xx).

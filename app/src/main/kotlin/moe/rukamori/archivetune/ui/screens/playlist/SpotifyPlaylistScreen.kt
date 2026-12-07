@@ -63,6 +63,10 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.LocalPlayerAwareWindowInsets
@@ -160,82 +164,94 @@ fun SpotifyPlaylistScreen(
         downloadJob?.takeIf { it.phase == PlaylistDownloadPhase.IDENTIFYING }
             ?.let { "${it.processed}/${it.total}" }
 
-    // Observa estados em tempo real do WorkManager (Qobuz) e do DownloadManager (YouTube) para o painel.
-    val qobuzWorkInfos by remember(context) {
-        androidx.work.WorkManager.getInstance(context).getWorkInfosByTagFlow(FlacDownloader.TAG)
-    }.collectAsStateWithLifecycle(initialValue = emptyList())
-    val youtubeDownloads by downloadUtil.downloads.collectAsStateWithLifecycle()
-
-    val downloadSnapshot = remember(downloadJob, qobuzWorkInfos, youtubeDownloads) {
-        val job = downloadJob ?: return@remember null
-        val trackStates: Map<String, TrackDownloadSnapshot> =
-            if (job.format == PlaylistDownloadFormat.YOUTUBE) {
-                job.trackedIds.associateWith { id ->
-                    val dl = youtubeDownloads[id]
-                    val title = job.trackedMeta[id]?.title.orEmpty()
-                    val transferState = when (dl?.state) {
-                        androidx.media3.exoplayer.offline.Download.STATE_COMPLETED -> TrackTransferState.SUCCEEDED
-                        androidx.media3.exoplayer.offline.Download.STATE_DOWNLOADING -> TrackTransferState.DOWNLOADING
-                        androidx.media3.exoplayer.offline.Download.STATE_FAILED -> TrackTransferState.FAILED
-                        androidx.media3.exoplayer.offline.Download.STATE_REMOVING -> TrackTransferState.CANCELLED
-                        else -> if (job.phase == PlaylistDownloadPhase.CANCELLED) TrackTransferState.CANCELLED else TrackTransferState.QUEUED
-                    }
-                    TrackDownloadSnapshot(
-                        songId = id,
-                        title = title,
-                        state = transferState,
-                        bytesDownloaded = dl?.bytesDownloaded ?: 0L,
-                        bytesTotal = dl?.contentLength ?: -1L,
-                    )
-                }
-            } else {
-                val byId = SpotifyPlaylistDownload.qobuzStates(qobuzWorkInfos)
-                job.trackedIds.associateWith { id ->
-                    val info = byId[id]
-                    val title = job.trackedMeta[id]?.title.orEmpty()
-                    val transferState = when (info?.state) {
-                        androidx.work.WorkInfo.State.SUCCEEDED -> TrackTransferState.SUCCEEDED
-                        androidx.work.WorkInfo.State.RUNNING ->
-                            if (info.progress.getBoolean("active", false)) TrackTransferState.DOWNLOADING
-                            else TrackTransferState.QUEUED
-                        androidx.work.WorkInfo.State.FAILED -> TrackTransferState.FAILED
-                        androidx.work.WorkInfo.State.CANCELLED -> TrackTransferState.CANCELLED
-                        androidx.work.WorkInfo.State.ENQUEUED,
-                        androidx.work.WorkInfo.State.BLOCKED,
-                        -> TrackTransferState.QUEUED
-                        null -> if (job.phase == PlaylistDownloadPhase.CANCELLED) TrackTransferState.CANCELLED else TrackTransferState.QUEUED
-                    }
-                    val bytes = when (transferState) {
-                        TrackTransferState.SUCCEEDED -> info?.outputData?.getLong(FlacDownloader.OUT_BYTES, 0L) ?: 0L
-                        TrackTransferState.DOWNLOADING -> info?.progress?.getLong("done", 0L) ?: 0L
-                        else -> 0L
-                    }
-                    val totalBytes = if (transferState == TrackTransferState.DOWNLOADING) {
-                        info?.progress?.getLong("total", -1L) ?: -1L
+    // Calcula o snapshot do painel FORA da Main Thread (Dispatchers.Default + conflate + distinctUntilChanged)
+    // para evitar recomposições 8x/s na tela inteira durante downloads de 300+ faixas.
+    val playlistIdKey = playlist?.id
+    val downloadSnapshot by remember(context, playlistIdKey, downloadUtil) {
+        if (playlistIdKey == null) {
+            kotlinx.coroutines.flow.flowOf(null)
+        } else {
+            val workFlow = androidx.work.WorkManager.getInstance(context)
+                .getWorkInfosByTagFlow(FlacDownloader.TAG)
+                .conflate()
+            combine(
+                PlaylistDownloadCoordinator.jobs.map { it[playlistIdKey] }.distinctUntilChanged(),
+                workFlow,
+                downloadUtil.downloads,
+            ) { job, qobuzWorkInfos, youtubeDownloads ->
+                if (job == null) return@combine null
+                val trackStates: Map<String, TrackDownloadSnapshot> =
+                    if (job.format == PlaylistDownloadFormat.YOUTUBE) {
+                        job.trackedIds.associateWith { id ->
+                            val dl = youtubeDownloads[id]
+                            val title = job.trackedMeta[id]?.title.orEmpty()
+                            val transferState = when (dl?.state) {
+                                androidx.media3.exoplayer.offline.Download.STATE_COMPLETED -> TrackTransferState.SUCCEEDED
+                                androidx.media3.exoplayer.offline.Download.STATE_DOWNLOADING -> TrackTransferState.DOWNLOADING
+                                androidx.media3.exoplayer.offline.Download.STATE_FAILED -> TrackTransferState.FAILED
+                                androidx.media3.exoplayer.offline.Download.STATE_REMOVING -> TrackTransferState.CANCELLED
+                                else -> if (job.phase == PlaylistDownloadPhase.CANCELLED) TrackTransferState.CANCELLED else TrackTransferState.QUEUED
+                            }
+                            TrackDownloadSnapshot(
+                                songId = id,
+                                title = title,
+                                state = transferState,
+                                bytesDownloaded = dl?.bytesDownloaded ?: 0L,
+                                bytesTotal = dl?.contentLength ?: -1L,
+                            )
+                        }
                     } else {
-                        -1L
+                        val byId = SpotifyPlaylistDownload.qobuzStates(qobuzWorkInfos)
+                        job.trackedIds.associateWith { id ->
+                            val info = byId[id]
+                            val title = job.trackedMeta[id]?.title.orEmpty()
+                            val transferState = when (info?.state) {
+                                androidx.work.WorkInfo.State.SUCCEEDED -> TrackTransferState.SUCCEEDED
+                                androidx.work.WorkInfo.State.RUNNING ->
+                                    if (info.progress.getBoolean("active", false)) TrackTransferState.DOWNLOADING
+                                    else TrackTransferState.QUEUED
+                                androidx.work.WorkInfo.State.FAILED -> TrackTransferState.FAILED
+                                androidx.work.WorkInfo.State.CANCELLED -> TrackTransferState.CANCELLED
+                                androidx.work.WorkInfo.State.ENQUEUED,
+                                androidx.work.WorkInfo.State.BLOCKED,
+                                -> TrackTransferState.QUEUED
+                                null -> if (job.phase == PlaylistDownloadPhase.CANCELLED) TrackTransferState.CANCELLED else TrackTransferState.QUEUED
+                            }
+                            val bytes = when (transferState) {
+                                TrackTransferState.SUCCEEDED -> info?.outputData?.getLong(FlacDownloader.OUT_BYTES, 0L) ?: 0L
+                                TrackTransferState.DOWNLOADING -> info?.progress?.getLong("done", 0L) ?: 0L
+                                else -> 0L
+                            }
+                            val totalBytes = if (transferState == TrackTransferState.DOWNLOADING) {
+                                info?.progress?.getLong("total", -1L) ?: -1L
+                            } else {
+                                -1L
+                            }
+                            val speed = if (transferState == TrackTransferState.DOWNLOADING) {
+                                info?.progress?.getLong("speed", 0L) ?: 0L
+                            } else {
+                                0L
+                            }
+                            TrackDownloadSnapshot(
+                                songId = id,
+                                title = title,
+                                state = transferState,
+                                bytesDownloaded = bytes,
+                                bytesTotal = totalBytes,
+                                speedBytesPerSec = speed,
+                            )
+                        }
                     }
-                    val speed = if (transferState == TrackTransferState.DOWNLOADING) {
-                        info?.progress?.getLong("speed", 0L) ?: 0L
-                    } else {
-                        0L
-                    }
-                    TrackDownloadSnapshot(
-                        songId = id,
-                        title = title,
-                        state = transferState,
-                        bytesDownloaded = bytes,
-                        bytesTotal = totalBytes,
-                        speedBytesPerSec = speed,
-                    )
-                }
+                PlaylistDownloadProgressCalculator.compute(
+                    job = job,
+                    trackStates = trackStates,
+                    nowElapsedMs = android.os.SystemClock.elapsedRealtime(),
+                )
             }
-        PlaylistDownloadProgressCalculator.compute(
-            job = job,
-            trackStates = trackStates,
-            nowElapsedMs = android.os.SystemClock.elapsedRealtime(),
-        )
-    }
+                .flowOn(Dispatchers.Default)
+                .distinctUntilChanged()
+        }
+    }.collectAsStateWithLifecycle(initialValue = null)
 
     val offlineStatus = remember(tracks.size, downloadSnapshot) {
         PlaylistDownloadProgressCalculator.resolveOfflineStatus(
@@ -419,6 +435,19 @@ fun SpotifyPlaylistScreen(
                                         playlistId = playlistId,
                                         failedSongIds = snap.failedSongIds,
                                     )
+                                },
+                                onResume = {
+                                    val db = database
+                                    if (db != null && tracks.isNotEmpty()) {
+                                        PlaylistDownloadCoordinator.start(
+                                            context = context,
+                                            database = db,
+                                            playlistId = playlistId,
+                                            tracks = tracks,
+                                            alreadyDownloadedIds = downloadUtil.completedDownloadIds.value,
+                                            format = snap.format,
+                                        )
+                                    }
                                 },
                                 onDismiss = {
                                     PlaylistDownloadCoordinator.dismiss(playlistId)

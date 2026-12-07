@@ -23,6 +23,7 @@ import moe.rukamori.archivetune.ui.main.LocalDatabase
 import moe.rukamori.archivetune.ui.main.LocalPlayerConnection
 import moe.rukamori.archivetune.ui.menu.enqueueSpotifyTrack
 import moe.rukamori.archivetune.ui.screens.playlist.isResolvedAs
+import moe.rukamori.archivetune.ui.utils.resize
 import moe.rukamori.archivetune.utils.isTrackLiked
 import moe.rukamori.archivetune.utils.rememberPreference
 
@@ -44,7 +45,7 @@ internal fun SpotifyPlaylistTrackRow(
         YumaTrackRow(
             title = track.name,
             subtitle = track.artists.joinToString { it.name },
-            thumbnailUrl = SpotifyMapper.getTrackThumbnailMedium(track),
+            thumbnailUrl = SpotifyMapper.getTrackThumbnailMedium(track)?.resize(160, 160),
             durationMs = track.durationMs.toLong(),
             isExplicit = track.explicit,
             onClick = onClick,

@@ -1,6 +1,10 @@
 package moe.rukamori.archivetune.ui.screens.playlist.spotify
 
+import android.os.Environment
+import android.os.StatFs
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -62,6 +66,11 @@ internal fun PlaylistDownloadFormatDialog(
         else -> initialFormat
     }
     var selected by remember(safeInitial) { mutableStateOf(safeInitial) }
+    val freeBytes = remember { availableDownloadBytes() }
+    val selectedEstimatedBytes = remember(trackCount, selected) {
+        PlaylistDownloadProgressCalculator.estimatePlaylistBytes(trackCount, selected)
+    }
+    val lowSpaceWarning = freeBytes != null && selectedEstimatedBytes > freeBytes
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -81,11 +90,26 @@ internal fun PlaylistDownloadFormatDialog(
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                val freeLabel = freeBytes?.let { " · Espaço livre: ${PlaylistDownloadProgressCalculator.formatBytes(it)}" }.orEmpty()
                 Text(
-                    text = "\"$playlistName\" · $trackCount músicas. Faixas já baixadas ou na fila serão puladas automaticamente.",
+                    text = "\"$playlistName\" · $trackCount músicas$freeLabel. Faixas já baixadas ou na fila serão puladas.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (lowSpaceWarning && freeBytes != null) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = "Atenção: o tamanho estimado (~${PlaylistDownloadProgressCalculator.formatBytes(selectedEstimatedBytes)}) pode superar o espaço livre (${PlaylistDownloadProgressCalculator.formatBytes(freeBytes)}). Considere MP3 320 kbps ou liberar espaço.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        )
+                    }
+                }
 
                 if (canDownloadQobuz) {
                     val flacEst = PlaylistDownloadProgressCalculator.formatBytes(
@@ -193,6 +217,7 @@ internal fun SpotifyPlaylistDownloadPanel(
     onCancelAll: () -> Unit,
     onCancelTrack: (String) -> Unit,
     onRetryFailed: () -> Unit,
+    onResume: (() -> Unit)? = null,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -203,6 +228,11 @@ internal fun SpotifyPlaylistDownloadPanel(
         PlaylistDownloadFormat.MP3_320 -> "MP3 320"
         PlaylistDownloadFormat.YOUTUBE -> "YouTube"
     }
+    val smoothProgress by animateFloatAsState(
+        targetValue = snapshot.progressFraction,
+        animationSpec = tween(durationMillis = 350),
+        label = "playlist_download_progress",
+    )
     val pct = (snapshot.progressFraction * 100f).toInt().coerceIn(0, 100)
     val etaText = PlaylistDownloadProgressCalculator.formatEta(snapshot.estimatedRemainingSeconds)
 
@@ -264,7 +294,7 @@ internal fun SpotifyPlaylistDownloadPanel(
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             } else {
                 LinearProgressIndicator(
-                    progress = { snapshot.progressFraction },
+                    progress = { smoothProgress },
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -347,6 +377,14 @@ internal fun SpotifyPlaylistDownloadPanel(
                 if (snapshot.canRetry) {
                     FilledTonalButton(onClick = onRetryFailed) {
                         Text("Tentar erros (${snapshot.failedSongIds.size})")
+                    }
+                }
+                if (onResume != null &&
+                    !snapshot.canCancel &&
+                    (snapshot.status == PlaylistOfflineStatus.CANCELLED || snapshot.status == PlaylistOfflineStatus.PARTIAL)
+                ) {
+                    FilledTonalButton(onClick = onResume) {
+                        Text("Retomar")
                     }
                 }
                 if (snapshot.canCancel) {
@@ -459,3 +497,13 @@ internal fun playlistStatusLabel(status: PlaylistOfflineStatus): String = when (
     PlaylistOfflineStatus.FAILED -> "Com falhas"
     PlaylistOfflineStatus.CANCELLED -> "Cancelada"
 }
+
+private fun availableDownloadBytes(): Long? =
+    runCatching {
+        val yumaDir = java.io.File(
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC),
+            "YumaPlayer",
+        )
+        val target = if (yumaDir.exists()) yumaDir else Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
+        StatFs(target.path).availableBytes
+    }.getOrNull()

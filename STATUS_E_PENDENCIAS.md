@@ -83,6 +83,14 @@ Versão 1.4.4 (versionCode 16). O release sai sozinho quando o PR for mesclado n
   - `Tocando Agora` / `MediaSession` durante downloads: `state=PLAYING(3), speed=1.0, description=Lisztomania, Phoenix, Wolfgang Amadeus Phoenix` — 100% sincronizado.
   - Integridade do MP3 conferida no PC (`Lisztomania.mp3`): **MPEG-1 Layer III, 320 kbps, 44 100 Hz, 9 668 440 bytes (241,7 s = 4:01)**.
 
+### Rodada v1.4.6 (fluidez, .part atômico, espaço livre e UX)
+- **Painel de progresso fora da Main Thread (`SpotifyPlaylistScreen.kt`):** `combine` + `conflate` + `flowOn(Dispatchers.Default)` + `distinctUntilChanged()`.
+  - Medição real `gfxinfo` durante estresse de scroll com 313 downloads ativos no `zp35`: **Janky frames 75,03% → 57,69%** (-17,3 pp), **50th percentile 65 ms → 48 ms** (-26%), **90th percentile 109 ms → 97 ms**.
+- **`.part` oculto no destino + `renameTo` atômico (`FlacDownloadWorker.kt`, `OfflineConsistencyAuditor.kt`):** evita duplicar escrita em disco para MP3 e evita lotar `/data/cache` quando o destino tem mais espaço.
+- **Memória (`App.kt`, `SpotifyPlaylistTrackRows.kt`):** `FlacDownloadWorker.clearCoverCache()` em `onTrimMemory` + miniaturas redimensionadas (`160×160`) nas linhas da playlist.
+- **UX & Animações (`SpotifyPlaylistDownloadUi.kt`):** espaço livre (`StatFs`) + alerta automático de espaço insuficiente no diálogo **"Baixar playlist completa"**, barra de progresso suave com `animateFloatAsState` (350 ms) e botão **"Retomar"** em 1 toque.
+- **Testes:** `flaccore` 67/0 falhas, `app` 652/0 falhas (21 ignorados).
+
 ## 2. Pendente (por prioridade)
 1. **Testes finais em aparelho físico:** Bluetooth/tela de bloqueio, áudio ouvido no alto-falante/fone, playlist completa de 300 faixas em FLAC (o emulador `zp35` só tinha ~1,5 GB livres) e YouTube Music Premium (256 kbps).
 2. **Mesclar o PR #13 na `main`** para publicar o release assinado (GitHub Actions).

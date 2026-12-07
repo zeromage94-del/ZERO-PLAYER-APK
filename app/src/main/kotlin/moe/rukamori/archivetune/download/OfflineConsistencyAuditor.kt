@@ -111,17 +111,23 @@ object OfflineConsistencyAuditor {
         )
     }
 
-    /** Remove arquivos `.part` abandonados (> 1h sem modificação) na pasta de cache privada de downloads. */
+    /** Remove arquivos `.part` abandonados (> 1h sem modificação) nas pastas de cache e de destino local. */
     private fun cleanStalePartFiles(context: Context): Int {
-        val dir = File(context.cacheDir, "flac_download")
-        if (!dir.isDirectory) return 0
         val cutoffMs = System.currentTimeMillis() - 3_600_000L
         var removed = 0
-        for (file in dir.listFiles().orEmpty()) {
-            if (file.isFile && file.name.endsWith(".part") && file.lastModified() < cutoffMs) {
-                if (file.delete()) removed++
+        fun sweep(dir: File?) {
+            if (dir == null || !dir.isDirectory) return
+            for (file in dir.listFiles().orEmpty()) {
+                if (file.isDirectory) {
+                    if (file.name != "_Revisar (Zero Player)") sweep(file)
+                } else if (file.isFile && file.name.endsWith(".part") && file.lastModified() < cutoffMs) {
+                    if (file.delete()) removed++
+                }
             }
         }
+        sweep(File(context.cacheDir, "flac_download"))
+        context.externalCacheDir?.let { sweep(File(it, "flac_download")) }
+        sweep(File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "YumaPlayer"))
         return removed
     }
 
