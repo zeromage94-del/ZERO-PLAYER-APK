@@ -2481,4 +2481,9 @@
     <string name="copied_link_dismiss">Dismiss</string>
     <string name="detect_copied_links">Detect copied links</string>
     <string name="detect_copied_links_desc">When you come back to the app with a YouTube or YouTube Music link copied, offer to open it</string>
+    <string name="pure_sound">Pure sound</string>
+    <string name="pure_sound_desc">Plays the music exactly as the source sends it, at the highest quality: no equalizer, effects, normalization, skip silence, transitions, speed changes or data saver.</string>
+    <string name="download_playlist">Download playlist</string>
+    <string name="download_playlist_queued">%1$d songs added to downloads</string>
+    <string name="download_playlist_queued_partial">%1$d songs added to downloads; %2$d not found on YouTube Music</string>
 </resources>

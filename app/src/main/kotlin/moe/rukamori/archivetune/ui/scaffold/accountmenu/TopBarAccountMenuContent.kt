@@ -146,13 +146,6 @@ internal fun TopBarAccountMenuContent(
     )
 
     TopBarDropdownMenuItem(
-        icon = painterResource(R.drawable.newspaper),
-        title = stringResource(R.string.news),
-        badge = hasUnreadNews,
-        onClick = onNavigateNews,
-    )
-
-    TopBarDropdownMenuItem(
         icon = painterResource(R.drawable.new_release),
         title = stringResource(R.string.new_release_albums),
         onClick = onNavigateNewRelease,

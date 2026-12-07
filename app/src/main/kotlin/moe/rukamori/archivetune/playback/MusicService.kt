@@ -127,6 +127,11 @@ import moe.rukamori.archivetune.constants.PlaybackSource
 import moe.rukamori.archivetune.constants.PlayerStreamClient
 import moe.rukamori.archivetune.constants.PreferUsbDacKey
 import moe.rukamori.archivetune.constants.TransitionMode
+import moe.rukamori.archivetune.constants.DefaultPureSound
+import moe.rukamori.archivetune.constants.PureSoundAppliedKey
+import moe.rukamori.archivetune.constants.PureSoundKey
+import moe.rukamori.archivetune.playback.audio.PureSound
+import moe.rukamori.archivetune.playback.audio.applyPureSound
 import moe.rukamori.archivetune.constants.TransitionModeKey
 import moe.rukamori.archivetune.constants.UsbPassthroughKey
 import moe.rukamori.archivetune.db.MusicDatabase
@@ -286,6 +291,42 @@ class MusicService :
                 playerVolume.value = it.playerVolume
             }
         }
+    }
+
+    /**
+     * Liga/desliga o "Som puro". Ligar desliga equalizador, efeitos, normalização, pular silêncio,
+     * transições e economia de dados, volta velocidade/tom a 1x e pede a qualidade máxima.
+     */
+    fun setPureSound(enabled: Boolean) {
+        if (!enabled) {
+            scope.launch { dataStore.edit { it[PureSoundKey] = false } }
+            return
+        }
+        scope.launch {
+            dataStore.edit { it.applyPureSound() }
+        }
+        audioLabStore.clearPassBlockers()
+        if (playerEngineHolder.isLocalPlayerInitialized) {
+            localPlayer.playbackParameters = PlaybackParameters.DEFAULT
+        }
+    }
+
+    /** Aplica o som puro uma vez nas instalações que já existiam e mantém o interruptor honesto. */
+    private fun observePureSound() {
+        scope.launch {
+            val prefs = dataStore.data.first()
+            if (prefs[PureSoundAppliedKey] != true && (prefs[PureSoundKey] ?: DefaultPureSound)) {
+                setPureSound(true)
+            }
+        }
+        val labSound = audioLabStore.state.map { LabSound.of(it) }
+        combine(dataStore.data, labSound) { prefs, lab ->
+            (prefs[PureSoundKey] ?: DefaultPureSound) && prefs[PureSoundAppliedKey] == true && PureSound.brokenBy(prefs, lab)
+        }.distinctUntilChanged()
+            .collect(scope) { broken ->
+                // o usuário ligou um efeito por conta própria: o som deixa de ser puro, e o interruptor mostra isso
+                if (broken) dataStore.edit { it[PureSoundKey] = false }
+            }
     }
 
     val canRestorePassBlockers: Flow<Boolean> by lazy {
@@ -943,6 +984,7 @@ class MusicService :
     }
 
     private fun observeAudioPassSettings() {
+        observePureSound()
         val labSound = audioLabStore.state.map { LabSound.of(it) }
         combine(dataStore.data, labSound, playerVolume) { prefs, lab, volume ->
             passBlockersOf(prefs, lab, volume)

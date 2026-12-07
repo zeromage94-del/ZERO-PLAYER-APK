@@ -43,12 +43,6 @@ internal fun buildAboutUiModel(
             labelResId = R.string.about_content_desc_github,
             url = "https://github.com/MuwMx/YumaPlayer",
         ),
-        AboutLinkUiModel(
-            id = "donate",
-            iconResId = R.drawable.ic_coffe,
-            labelResId = R.string.about_content_desc_donate,
-            url = "https://ko-fi.com/muwmix",
-        ),
     ),
     leadDeveloper = TeamMember(
         avatarUrl = "https://avatars.githubusercontent.com/u/138480557?v=4",

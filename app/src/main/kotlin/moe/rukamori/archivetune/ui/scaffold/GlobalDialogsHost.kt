@@ -58,7 +58,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
-import androidx.datastore.preferences.core.edit
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.exoplayer.offline.Download
@@ -67,17 +66,11 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.BuildConfig
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.app.init.SplashGate
 import moe.rukamori.archivetune.constants.AppBarHeight
-import moe.rukamori.archivetune.constants.HasPressedStarKey
-import moe.rukamori.archivetune.constants.LaunchCountKey
-import moe.rukamori.archivetune.constants.RemindAfterKey
 import moe.rukamori.archivetune.constants.UpdateChannel
 import moe.rukamori.archivetune.defaultUpdateChannel
 import moe.rukamori.archivetune.innertube.models.SongItem
@@ -93,7 +86,6 @@ import moe.rukamori.archivetune.ui.component.LocalMenuState
 import moe.rukamori.archivetune.ui.component.MarkdownText
 import moe.rukamori.archivetune.ui.component.NetworkStatusBanner
 import moe.rukamori.archivetune.ui.component.SineWaveLine
-import moe.rukamori.archivetune.ui.component.StarDialog
 import moe.rukamori.archivetune.ui.component.YumaMascot
 import moe.rukamori.archivetune.ui.component.YumaMood
 import moe.rukamori.archivetune.ui.main.LocalDownloadUtil
@@ -102,9 +94,6 @@ import moe.rukamori.archivetune.ui.menu.YouTubeSongMenu
 import moe.rukamori.archivetune.ui.utils.sendRemoveDownloads
 import moe.rukamori.archivetune.utils.UpdateNotificationManager
 import moe.rukamori.archivetune.utils.Updater
-import moe.rukamori.archivetune.utils.dataStore
-import moe.rukamori.archivetune.utils.get
-import moe.rukamori.archivetune.utils.reportException
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -335,75 +324,6 @@ fun BoxScope.GlobalDialogsHost(
         ) {
             bottomSheetPageState.show(updateSheetContent)
         }
-    }
-
-    var showStarDialog by remember { mutableStateOf(false) }
-
-    LaunchedEffect(Unit) {
-        delay(3000.milliseconds)
-
-        val (newCount, hasPressed, remindAfter) =
-            withContext(Dispatchers.IO) {
-                val current = context.dataStore[LaunchCountKey] ?: 0
-                val updated = current + 1
-                context.dataStore.edit { prefs ->
-                    prefs[LaunchCountKey] = updated
-                }
-                val hp = context.dataStore[HasPressedStarKey] ?: false
-                val ra = context.dataStore[RemindAfterKey] ?: 3
-                Triple(updated, hp, ra)
-            }
-
-        if (!hasPressed && newCount >= remindAfter) {
-            var waited = 0L
-            val waitStep = 500L
-            val maxWait = 30_000L
-            while (bottomSheetPageState.isVisible && waited < maxWait) {
-                delay(waitStep.milliseconds)
-                waited += waitStep
-            }
-            showStarDialog = true
-        }
-    }
-
-    if (showStarDialog) {
-        val deferStarPrompt: () -> Unit = {
-            coroutineScope.launch {
-                try {
-                    val launch = withContext(Dispatchers.IO) { context.dataStore[LaunchCountKey] ?: 0 }
-                    withContext(Dispatchers.IO) {
-                        context.dataStore.edit { prefs ->
-                            prefs[RemindAfterKey] = launch + 20
-                        }
-                    }
-                } catch (e: Exception) {
-                    reportException(e)
-                } finally {
-                    showStarDialog = false
-                }
-            }
-        }
-
-        StarDialog(
-            onDismissRequest = deferStarPrompt,
-            onSupport = {
-                coroutineScope.launch {
-                    try {
-                        withContext(Dispatchers.IO) {
-                            context.dataStore.edit { prefs ->
-                                prefs[HasPressedStarKey] = true
-                                prefs[RemindAfterKey] = Int.MAX_VALUE
-                            }
-                        }
-                    } catch (e: Exception) {
-                        reportException(e)
-                    } finally {
-                        showStarDialog = false
-                    }
-                }
-            },
-            onLater = deferStarPrompt,
-        )
     }
 
     BottomSheetMenu(

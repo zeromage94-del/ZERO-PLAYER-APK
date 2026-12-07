@@ -150,7 +150,6 @@ internal fun DownloadTabs(
                                 when (tab) {
                                     DownloadLibraryTab.DOWNLOADED -> R.drawable.offline
                                     DownloadLibraryTab.PROGRESS -> R.drawable.download
-                                    DownloadLibraryTab.TIDAL -> R.drawable.queue_music
                                 },
                             ),
                             contentDescription = null,
@@ -163,7 +162,6 @@ internal fun DownloadTabs(
                                 when (tab) {
                                     DownloadLibraryTab.DOWNLOADED -> R.string.filter_downloaded
                                     DownloadLibraryTab.PROGRESS -> R.string.download_in_progress
-                                    DownloadLibraryTab.TIDAL -> R.string.tidal_convert_tab
                                 },
                             ),
                             style = MaterialTheme.typography.labelLarge,

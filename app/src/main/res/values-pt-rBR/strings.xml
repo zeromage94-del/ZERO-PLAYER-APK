@@ -1698,4 +1698,9 @@
     <string name="copied_link_dismiss">Ignorar</string>
     <string name="detect_copied_links">Detectar link copiado</string>
     <string name="detect_copied_links_desc">Ao voltar para o app com um link do YouTube ou YouTube Music copiado, oferece abri-lo</string>
+    <string name="pure_sound">Som puro</string>
+    <string name="pure_sound_desc">Toca a música exatamente como a fonte envia, na qualidade máxima: sem equalizador, efeitos, normalização, pular silêncio, transições, mudança de velocidade ou economia de dados.</string>
+    <string name="download_playlist">Baixar playlist</string>
+    <string name="download_playlist_queued">%1$d músicas na fila de download</string>
+    <string name="download_playlist_queued_partial">%1$d músicas na fila de download; %2$d não encontradas no YouTube Music</string>
 </resources>
