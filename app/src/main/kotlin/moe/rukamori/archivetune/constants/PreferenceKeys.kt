@@ -957,3 +957,4 @@ val SponsorBlockCategoriesKey = stringSetPreferencesKey("sponsorBlockCategories"
 val SponsorBlockApiUrlKey = stringPreferencesKey("sponsorBlockApiUrl")
 
 val AddonRepositoriesKey = stringPreferencesKey("addonRepositories")
+val DeviceAudioProfilesKey = stringPreferencesKey("deviceAudioProfiles")

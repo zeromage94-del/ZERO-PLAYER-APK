@@ -68,6 +68,7 @@ import moe.rukamori.archivetune.LocalPlayerAwareWindowInsets
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.constants.ShowSpotifyPlaylistsKey
 import moe.rukamori.archivetune.db.entities.Song
+import moe.rukamori.archivetune.download.LocalIntegrityReport
 import moe.rukamori.archivetune.spotify.SpotifyAccountViewModel
 import moe.rukamori.archivetune.ui.component.DefaultDialog
 import moe.rukamori.archivetune.ui.component.PreferenceEntry
@@ -114,6 +115,7 @@ fun BackupAndRestore(
     var showLanSyncDialog by rememberSaveable { mutableStateOf(false) }
     var lanSyncUrl by rememberSaveable { mutableStateOf("") }
     var lanSyncBusy by remember { mutableStateOf(false) }
+    var integrityReport by remember { mutableStateOf<LocalIntegrityReport?>(null) }
     var pendingBackupCategories by remember { mutableStateOf(BackupCategory.entries.toSet()) }
     var pendingRestoreCategories by remember { mutableStateOf(BackupCategory.entries.toSet()) }
     var pendingRestoreUri by remember { mutableStateOf<Uri?>(null) }
@@ -243,6 +245,19 @@ fun BackupAndRestore(
                         onClick = { showLanSyncDialog = true },
                     )
                 }
+
+                item {
+                    PreferenceEntry(
+                        title = { Text(stringResource(R.string.integrity_check_title)) },
+                        description = stringResource(R.string.integrity_check_subtitle),
+                        icon = { Icon(painterResource(R.drawable.storage), null) },
+                        onClick = {
+                            coroutineScope.launch {
+                                integrityReport = viewModel.inspectLocalDownloadsIntegrity(context)
+                            }
+                        },
+                    )
+                }
             }
         }
 
@@ -318,6 +333,29 @@ fun BackupAndRestore(
                     enabled = !lanSyncBusy,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                TextButton(
+                    enabled = !lanSyncBusy,
+                    onClick = {
+                        lanSyncBusy = true
+                        coroutineScope.launch {
+                            val discovered = viewModel.discoverLanSyncPc()
+                            lanSyncBusy = false
+                            discovered.onSuccess { peer ->
+                                lanSyncUrl = peer.url
+                                snackbarHostState.showSnackbar(
+                                    context.getString(R.string.lan_sync_detected_pc, peer.deviceName),
+                                )
+                            }.onFailure { err ->
+                                snackbarHostState.showSnackbar(
+                                    context.getString(R.string.lan_sync_error, err.message ?: "PC não encontrado"),
+                                )
+                            }
+                        }
+                    },
+                    shapes = ButtonDefaults.shapes(),
+                ) {
+                    Text(stringResource(R.string.lan_sync_detect_button))
+                }
                 if (lanSyncBusy) {
                     Text(
                         text = stringResource(R.string.lan_sync_connecting),
@@ -326,6 +364,49 @@ fun BackupAndRestore(
                     )
                 }
             }
+        }
+    }
+
+    integrityReport?.let { report ->
+        DefaultDialog(
+            onDismiss = { integrityReport = null },
+            title = { Text(stringResource(R.string.integrity_check_title)) },
+            buttons = {
+                if (report.orphanPartFiles.isNotEmpty()) {
+                    TextButton(
+                        onClick = {
+                            coroutineScope.launch {
+                                val removed = viewModel.cleanupLocalOrphanParts(report.orphanPartFiles)
+                                integrityReport = null
+                                snackbarHostState.showSnackbar(
+                                    context.getString(R.string.integrity_check_cleaned, removed),
+                                )
+                            }
+                        },
+                        shapes = ButtonDefaults.shapes(),
+                    ) {
+                        Text(stringResource(R.string.integrity_check_clean_parts))
+                    }
+                }
+                TextButton(
+                    onClick = { integrityReport = null },
+                    shapes = ButtonDefaults.shapes(),
+                ) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            },
+        ) {
+            Text(
+                text = stringResource(
+                    R.string.integrity_check_summary,
+                    report.scannedAudioCount,
+                    report.zeroByteFiles.size,
+                    report.corruptHeaderFiles.size,
+                    report.orphanPartFiles.size,
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 

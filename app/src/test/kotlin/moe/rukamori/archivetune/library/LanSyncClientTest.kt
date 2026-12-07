@@ -5,10 +5,32 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.BufferedReader
 import java.io.InputStreamReader
+import java.net.DatagramPacket
+import java.net.DatagramSocket
 import java.net.ServerSocket
 import kotlin.concurrent.thread
 
 class LanSyncClientTest {
+
+    @Test
+    fun discoverPcOnLanFindsLoopbackUdpResponder() {
+        DatagramSocket(0).use { server ->
+            val port = server.localPort
+            server.soTimeout = 3000
+            val responder = thread(start = true) {
+                val buf = ByteArray(256)
+                val pkt = DatagramPacket(buf, buf.size)
+                server.receive(pkt)
+                val reply = """{"app":"ZeroMusicSync","version":1,"url":"http://192.168.0.22:8765/sync?token=777888","token":"777888","deviceName":"DESKTOP-ZERO"}""".toByteArray()
+                server.send(DatagramPacket(reply, reply.size, pkt.address, pkt.port))
+            }
+            val peer = LanSyncClient.discoverPcOnLan(timeoutMs = 2000, port = port, targetHost = "127.0.0.1").getOrThrow()
+            responder.join(2000)
+            assertEquals("http://192.168.0.22:8765/sync?token=777888", peer.url)
+            assertEquals("777888", peer.token)
+            assertEquals("DESKTOP-ZERO", peer.deviceName)
+        }
+    }
 
     @Test
     fun normalizeLanSyncUrlAddsSchemePathAndToken() {

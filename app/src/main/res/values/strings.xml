@@ -2519,4 +2519,15 @@
     <string name="lan_sync_pull_success">Synced from PC: %1$d new favorite(s), %2$d playlist(s)</string>
     <string name="lan_sync_push_success">Sent %1$d favorite(s) and %2$d playlist(s) to PC</string>
     <string name="lan_sync_error">Wi-Fi sync failed: %1$s</string>
+    <string name="lan_sync_detect_button">Auto-detect PC on Wi-Fi</string>
+    <string name="lan_sync_detected_pc">Found %1$s on local network</string>
+    <string name="integrity_check_title">Check local downloads integrity</string>
+    <string name="integrity_check_subtitle">Detect 0-byte files, corrupt headers and orphan .part files</string>
+    <string name="integrity_check_summary">Scanned %1$d audio file(s):\n• Empty (0 bytes): %2$d\n• Corrupt headers: %3$d\n• Orphan .part files: %4$d</string>
+    <string name="integrity_check_clean_parts">Clean orphan .part files</string>
+    <string name="integrity_check_cleaned">Removed %1$d orphan temporary file(s)</string>
+    <string name="device_profiles_title">Auto audio profile per device</string>
+    <string name="device_profiles_subtitle">Automatically apply Pure Audio or keep EQ/DSP when switching outputs</string>
+    <string name="device_profile_pure">Pure Audio</string>
+    <string name="device_profile_custom">EQ / DSP</string>
 </resources>

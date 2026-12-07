@@ -4,15 +4,27 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
 import java.io.IOException
+import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.InetAddress
 import java.net.URI
 import java.util.concurrent.TimeUnit
+
+data class DiscoveredPcPeer(
+    val url: String,
+    val token: String,
+    val deviceName: String,
+)
 
 /**
  * Cliente HTTP leve para sincronização direta via Wi-Fi local (LAN) com o Zero Music PC.
  * Usa o formato aberto ZeroMusicSync v1 (sem tokens de streaming ou credenciais).
  */
 object LanSyncClient {
+    const val DISCOVERY_UDP_PORT = 47821
+    private val discoveryProbeBytes = "ZERO_SYNC_DISCOVER".toByteArray(Charsets.UTF_8)
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
 
     private val client: OkHttpClient by lazy {
@@ -44,6 +56,33 @@ object LanSyncClient {
         val portPart = if (uri.port > 0) ":${uri.port}" else ""
         val queryPart = if (query != null) "?$query" else ""
         return "${uri.scheme.lowercase()}://$host$portPart$basePath$queryPart"
+    }
+
+    fun discoverPcOnLan(
+        timeoutMs: Int = 2500,
+        port: Int = DISCOVERY_UDP_PORT,
+        targetHost: String = "255.255.255.255",
+    ): Result<DiscoveredPcPeer> = runCatching {
+        DatagramSocket().use { sock ->
+            sock.broadcast = true
+            sock.soTimeout = timeoutMs
+            val addr = InetAddress.getByName(targetHost)
+            val probe = DatagramPacket(discoveryProbeBytes, discoveryProbeBytes.size, addr, port)
+            sock.send(probe)
+            val buf = ByteArray(1024)
+            val resp = DatagramPacket(buf, buf.size)
+            sock.receive(resp)
+            val raw = String(resp.data, 0, resp.length, Charsets.UTF_8)
+            val obj = JSONObject(raw)
+            require(obj.optString("app") == "ZeroMusicSync") { "Resposta inválida na rede local." }
+            val url = obj.optString("url").trim()
+            require(url.isNotEmpty()) { "Endereço do PC ausente na resposta." }
+            DiscoveredPcPeer(
+                url = url,
+                token = obj.optString("token").trim(),
+                deviceName = obj.optString("deviceName").trim().ifBlank { "Zero Music PC" },
+            )
+        }
     }
 
     fun pullFromPc(rawUrl: String, optionalToken: String = ""): Result<PortableSyncBundle> = runCatching {

@@ -20,12 +20,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +52,7 @@ import moe.rukamori.archivetune.constants.AudioQualityKey
 import moe.rukamori.archivetune.constants.AutomixEnabledKey
 import moe.rukamori.archivetune.constants.CrossfadeDurationKey
 import moe.rukamori.archivetune.constants.CrossfadeEnabledKey
+import moe.rukamori.archivetune.constants.DeviceAudioProfilesKey
 import moe.rukamori.archivetune.constants.EnableLosslessKey
 import moe.rukamori.archivetune.constants.LosslessProviderOrderKey
 import moe.rukamori.archivetune.constants.PlaybackSource
@@ -61,6 +64,8 @@ import moe.rukamori.archivetune.constants.TransitionMode
 import moe.rukamori.archivetune.constants.TransitionModeKey
 import moe.rukamori.archivetune.playback.audio.AudioOutputs
 import moe.rukamori.archivetune.playback.audio.AudioSignalPathState
+import moe.rukamori.archivetune.playback.audio.DeviceAudioProfileMap
+import moe.rukamori.archivetune.playback.audio.DeviceAudioProfileMode
 import moe.rukamori.archivetune.ui.component.ActionPromptDialog
 import moe.rukamori.archivetune.ui.main.LocalPlayerConnection
 import moe.rukamori.archivetune.ui.screens.settings.components.YumaSettingsScaffold
@@ -97,6 +102,20 @@ fun AudioLabScreen(
     val (crossfadeDurationSeconds) = rememberPreference(CrossfadeDurationKey, defaultValue = 5f)
     val (automixEnabled, onAutomixEnabledChange) = rememberPreference(AutomixEnabledKey, defaultValue = false)
     val (transitionMode, onTransitionModeChange) = rememberEnumPreference(TransitionModeKey, defaultValue = TransitionMode.OFF)
+    val (deviceProfilesRaw, onDeviceProfilesRawChange) = rememberPreference(DeviceAudioProfilesKey, defaultValue = "")
+    val deviceProfiles = remember(deviceProfilesRaw) { DeviceAudioProfileMap.parse(deviceProfilesRaw) }
+
+    LaunchedEffect(signalPath.output.deviceKind, deviceProfiles) {
+        if (isPlaying && deviceProfiles.modeFor(signalPath.output.deviceKind) == DeviceAudioProfileMode.PURE_AUDIO) {
+            if (state.eq.enabled || state.stage.enabled || state.reverb.enabled || state.loudness.enabled || state.spatial.enabled || state.eightD.enabled) {
+                viewModel.resetAllFx()
+            }
+            if (audioNormalization) onAudioNormalizationChange(false)
+            if (crossfadeEnabled) onCrossfadeEnabledChange(false)
+            if (automixEnabled) onAutomixEnabledChange(false)
+            if (transitionMode != TransitionMode.OFF) onTransitionModeChange(TransitionMode.OFF)
+        }
+    }
 
     ListenToAudioTap(active = isPlaying)
 
@@ -242,6 +261,77 @@ fun AudioLabScreen(
                             stringResource(R.string.pure_audio_button)
                         },
                     )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(SettingsDimensions.SectionSpacing))
+
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = SettingsDimensions.ScreenHorizontalPadding),
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.device_profiles_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = stringResource(R.string.device_profiles_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                val deviceTargets = listOf(
+                    AudioSignalPathState.OutputDeviceKind.USB_DAC to "USB DAC",
+                    AudioSignalPathState.OutputDeviceKind.BLUETOOTH to "Bluetooth",
+                    AudioSignalPathState.OutputDeviceKind.WIRED to "Com fio",
+                    AudioSignalPathState.OutputDeviceKind.SPEAKER to "Alto-falante",
+                )
+                deviceTargets.forEach { (kind, label) ->
+                    val currentMode = deviceProfiles.modeFor(kind)
+                    val isPure = currentMode == DeviceAudioProfileMode.PURE_AUDIO
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = if (signalPath.output.deviceKind == kind) "$label •" else label,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = if (signalPath.output.deviceKind == kind) FontWeight.Bold else FontWeight.Normal,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(
+                                selected = isPure,
+                                onClick = {
+                                    onDeviceProfilesRawChange(
+                                        deviceProfiles.withMode(kind, DeviceAudioProfileMode.PURE_AUDIO).serialize(),
+                                    )
+                                },
+                                label = { Text(stringResource(R.string.device_profile_pure)) },
+                            )
+                            FilterChip(
+                                selected = !isPure,
+                                onClick = {
+                                    onDeviceProfilesRawChange(
+                                        deviceProfiles.withMode(kind, DeviceAudioProfileMode.CUSTOM_FX).serialize(),
+                                    )
+                                },
+                                label = { Text(stringResource(R.string.device_profile_custom)) },
+                            )
+                        }
+                    }
                 }
             }
         }

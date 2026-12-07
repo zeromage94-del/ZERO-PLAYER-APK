@@ -39,7 +39,10 @@ import moe.rukamori.archivetune.db.entities.Song
 import moe.rukamori.archivetune.db.entities.SongEntity
 import moe.rukamori.archivetune.extensions.div
 import moe.rukamori.archivetune.extensions.zipInputStream
+import moe.rukamori.archivetune.download.LocalIntegrityReport
+import moe.rukamori.archivetune.download.LocalLibraryIntegrityChecker
 import moe.rukamori.archivetune.extensions.zipOutputStream
+import moe.rukamori.archivetune.library.DiscoveredPcPeer
 import moe.rukamori.archivetune.library.LanSyncClient
 import moe.rukamori.archivetune.library.PortableSyncBundle
 import moe.rukamori.archivetune.library.PortableSyncPlaylist
@@ -804,6 +807,43 @@ class BackupRestoreViewModel
                         errorMessage = context.getString(R.string.restore_corrupted),
                     )
                 }
+            }
+
+        suspend fun discoverLanSyncPc(): Result<DiscoveredPcPeer> =
+            withContext(Dispatchers.IO) {
+                LanSyncClient.discoverPcOnLan()
+            }
+
+        suspend fun inspectLocalDownloadsIntegrity(context: Context): LocalIntegrityReport =
+            withContext(Dispatchers.IO) {
+                val roots = buildList {
+                    context.getExternalFilesDir(android.os.Environment.DIRECTORY_MUSIC)?.let { add(it) }
+                    runCatching {
+                        android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_MUSIC)
+                    }.getOrNull()?.let { add(it) }
+                }.distinctBy { it.absolutePath }
+                var scanned = 0
+                val zeros = mutableListOf<java.io.File>()
+                val corrupts = mutableListOf<java.io.File>()
+                val parts = mutableListOf<java.io.File>()
+                roots.forEach { dir ->
+                    val r = LocalLibraryIntegrityChecker.inspectDirectory(dir)
+                    scanned += r.scannedAudioCount
+                    zeros.addAll(r.zeroByteFiles)
+                    corrupts.addAll(r.corruptHeaderFiles)
+                    parts.addAll(r.orphanPartFiles)
+                }
+                LocalIntegrityReport(
+                    scannedAudioCount = scanned,
+                    zeroByteFiles = zeros,
+                    corruptHeaderFiles = corrupts,
+                    orphanPartFiles = parts,
+                )
+            }
+
+        suspend fun cleanupLocalOrphanParts(files: List<java.io.File>): Int =
+            withContext(Dispatchers.IO) {
+                LocalLibraryIntegrityChecker.cleanupOrphanPartFiles(files)
             }
 
         suspend fun pushLanSyncToPc(rawUrl: String): Result<Pair<Int, Int>> =

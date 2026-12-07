@@ -2514,4 +2514,15 @@
     <string name="lan_sync_pull_success">Sincronizado do PC: %1$d favorito(s) novo(s), %2$d playlist(s)</string>
     <string name="lan_sync_push_success">Enviado(s) %1$d favorito(s) e %2$d playlist(s) ao PC</string>
     <string name="lan_sync_error">Falha na sincronização Wi-Fi: %1$s</string>
+    <string name="lan_sync_detect_button">Detectar PC na rede Wi-Fi</string>
+    <string name="lan_sync_detected_pc">%1$s encontrado na rede local</string>
+    <string name="integrity_check_title">Verificar integridade dos downloads</string>
+    <string name="integrity_check_subtitle">Detecta arquivos de 0 bytes, cabeçalhos corrompidos e .part órfãos</string>
+    <string name="integrity_check_summary">Verificados %1$d arquivo(s) de áudio:\n• Vazios (0 bytes): %2$d\n• Cabeçalhos corrompidos: %3$d\n• Arquivos .part órfãos: %4$d</string>
+    <string name="integrity_check_clean_parts">Limpar .part órfãos</string>
+    <string name="integrity_check_cleaned">%1$d arquivo(s) temporário(s) removido(s)</string>
+    <string name="device_profiles_title">Perfil automático por dispositivo</string>
+    <string name="device_profiles_subtitle">Aplica Áudio Puro ou mantém EQ/DSP automaticamente ao trocar a saída</string>
+    <string name="device_profile_pure">Áudio Puro</string>
+    <string name="device_profile_custom">EQ / DSP</string>
 </resources>
