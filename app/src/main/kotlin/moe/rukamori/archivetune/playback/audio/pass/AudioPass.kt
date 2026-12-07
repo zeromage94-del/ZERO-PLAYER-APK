@@ -103,7 +103,10 @@ class AudioPass(context: Context, private val outputs: AudioOutputs) {
     private val takesLossy: Boolean get() = mode == AudioPassMode.DIRECT_USB
 
     fun wantsFloat(source: Format?): Boolean =
-        engaged && (takesLossy || isLossless(source)) && (source?.pcmEncoding?.let { PassPcm.sourceBits(it, it) > 16 } ?: true)
+        engaged &&
+            !isSamsungVendorFloatQuirk() &&
+            (takesLossy || isLossless(source)) &&
+            (source?.pcmEncoding?.let { PassPcm.sourceBits(it, it) > 16 } ?: true)
 
     @Synchronized
     internal fun canTake(format: Format, source: Format?, requester: Any): Boolean {
@@ -275,6 +278,14 @@ class AudioPass(context: Context, private val outputs: AudioOutputs) {
         private const val FloorDb = -80.0
 
         private val LosslessTypes = setOf(MimeTypes.AUDIO_FLAC, MimeTypes.AUDIO_ALAC, MimeTypes.AUDIO_RAW, MimeTypes.AUDIO_WAV)
+
+        /**
+         * Samsung Codec2 audio decoders (c2.sec.*) can echo pcm-encoding=ENCODING_PCM_FLOAT
+         * while emitting 16-bit integer PCM when MediaCodecAudioRenderer injects
+         * KEY_PCM_ENCODING=ENCODING_PCM_FLOAT. Never request float decoder output on Samsung.
+         */
+        internal fun isSamsungVendorFloatQuirk(manufacturer: String? = Build.MANUFACTURER): Boolean =
+            manufacturer?.equals("samsung", ignoreCase = true) == true
 
         fun isLossless(source: Format?): Boolean = source?.sampleMimeType in LosslessTypes
 

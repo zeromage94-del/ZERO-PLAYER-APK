@@ -51,7 +51,11 @@ class PrecisionSink(
     private var dither = 0x2545F491
 
     override fun getFormatSupport(format: Format): Int {
-        if (format.pcmEncoding == C.ENCODING_PCM_FLOAT && MimeTypes.AUDIO_RAW == format.sampleMimeType && (!outputs.floatAllowed || format.channelCount > 2)) {
+        // Never advertise SINK_FORMAT_SUPPORTED_DIRECTLY for ENCODING_PCM_FLOAT on the standard
+        // Android mixer path: doing so triggers MediaCodecAudioRenderer to request
+        // KEY_PCM_ENCODING=ENCODING_PCM_FLOAT (4) from vendor MediaCodec decoders (such as
+        // Samsung c2.sec.*), which can output 16-bit PCM while reporting float encoding.
+        if (format.pcmEncoding == C.ENCODING_PCM_FLOAT && MimeTypes.AUDIO_RAW == format.sampleMimeType) {
             return AudioSink.SINK_FORMAT_SUPPORTED_WITH_TRANSCODING
         }
         return super.getFormatSupport(format)
@@ -83,7 +87,6 @@ class PrecisionSink(
         val reworked = nextResampler != null || hiRes
         val nextEncoding = when {
             !reworked -> encoding
-            configuredAllowed -> C.ENCODING_PCM_FLOAT
             else -> C.ENCODING_PCM_16BIT
         }
         val handed = if (reworked) {
@@ -95,6 +98,17 @@ class PrecisionSink(
         inspector?.onProcessing(nextResampler, dithered = reworked && nextEncoding == C.ENCODING_PCM_16BIT)
 
         if (handed == handedFormat && nextResampler === resampler) return
+
+        timber.log.Timber.tag("AudioPipelineDiag").i(
+            "precisionSink inEnc=%d outEnc=%d inRate=%dHz outRate=%dHz ch=%d resampler=%s dither=%s",
+            encoding,
+            handed.pcmEncoding,
+            format.sampleRate,
+            handed.sampleRate,
+            format.channelCount,
+            nextResampler != null,
+            reworked && nextEncoding == C.ENCODING_PCM_16BIT,
+        )
 
         processing = reworked
         outEncoding = nextEncoding

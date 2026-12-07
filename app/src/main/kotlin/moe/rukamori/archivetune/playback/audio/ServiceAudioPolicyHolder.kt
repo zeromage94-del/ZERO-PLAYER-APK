@@ -93,7 +93,7 @@ class ServiceAudioPolicyHolder(
     val normalizeFactor = MutableStateFlow(1f)
     val audioNormalizationFactorCache: ConcurrentHashMap<String, Float>
         get() = moe.rukamori.archivetune.playback.audio.audioNormalizationFactorCache
-    var audioNormalizationEnabled: Boolean = true
+    var audioNormalizationEnabled: Boolean = false
     val maxSafeGainFactor: Float = AudioPolicyConstants.MAX_AUDIO_NORMALIZATION_FACTOR
 
     var isAudioEffectSessionOpened: Boolean = false

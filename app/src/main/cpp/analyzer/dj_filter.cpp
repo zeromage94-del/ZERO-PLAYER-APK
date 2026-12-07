@@ -98,8 +98,13 @@ Java_moe_rukamori_archivetune_audiodsp_DjFilterAudioProcessor_processDirectBuffe
         jdouble gain,
         jdoubleArray filter_state_array
 ) {
-    auto* in_bytes = static_cast<const uint8_t*>(env->GetDirectBufferAddress(input_buf)) + input_pos;
-    auto* out_bytes = static_cast<uint8_t*>(env->GetDirectBufferAddress(output_buf)) + output_pos;
+    auto* raw_in = env->GetDirectBufferAddress(input_buf);
+    auto* raw_out = env->GetDirectBufferAddress(output_buf);
+    if (!raw_in || !raw_out || frames <= 0 || channels <= 0) {
+        return;
+    }
+    auto* in_bytes = static_cast<const uint8_t*>(raw_in) + input_pos;
+    auto* out_bytes = static_cast<uint8_t*>(raw_out) + output_pos;
 
     jdouble* state_ptr = env->GetDoubleArrayElements(filter_state_array, nullptr);
 

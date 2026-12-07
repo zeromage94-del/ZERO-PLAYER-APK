@@ -210,10 +210,12 @@ class AudioOutputs(private val context: Context) {
     companion object {
         private const val Tag = "AudioOutputs"
 
-        val MediaAttributes: AudioAttributes = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_MEDIA)
-            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-            .build()
+        val MediaAttributes: AudioAttributes by lazy {
+            AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                .build()
+        }
 
         fun kindOf(type: Int): Kind? = when (type) {
             AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> Kind.PHONE

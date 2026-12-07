@@ -888,6 +888,11 @@ class MusicService :
                     }
 
                     override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
+                        timber.log.Timber.tag("AudioPipelineDiag").i(
+                            "playbackParameters speed=%.3f pitch=%.3f",
+                            playbackParameters.speed,
+                            playbackParameters.pitch,
+                        )
                         if (::crossmixDirector.isInitialized && transitionMode == TransitionMode.CROSSMIX) {
                             crossmixDirector.onPlaybackParametersChanged()
                         }
@@ -991,7 +996,9 @@ class MusicService :
         }.distinctUntilChanged()
             .collect(scope) { blockers ->
                 _passBlockers.value = blockers
-                audioOutputs.floatAllowed = PassBlocker.EQUALIZER !in blockers && PassBlocker.AUDIO_FX !in blockers
+                // Keep float PCM disabled on the standard Android AudioTrack/MediaCodec path to
+                // avoid OEM MediaCodec KEY_PCM_ENCODING=ENCODING_PCM_FLOAT format-mismatch corruption.
+                audioOutputs.floatAllowed = false
             }
 
         combine(dataStore.data, passBlockers) { prefs, blockers ->

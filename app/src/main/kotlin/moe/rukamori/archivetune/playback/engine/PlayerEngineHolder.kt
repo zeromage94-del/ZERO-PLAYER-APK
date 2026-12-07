@@ -270,7 +270,14 @@ class PlayerEngineHolder {
             ): AudioSink {
                 val defaultAudioSink = DefaultAudioSink
                     .Builder(context)
-                    .setEnableFloatOutput(audioOutputs != null && audioPass != null)
+                    // Never force ENCODING_PCM_FLOAT on the standard Android AudioTrack path:
+                    // advertising SINK_FORMAT_SUPPORTED_DIRECTLY for PCM_FLOAT causes Media3's
+                    // MediaCodecAudioRenderer to inject KEY_PCM_ENCODING=ENCODING_PCM_FLOAT (4)
+                    // into vendor MediaCodec decoders (notably Samsung c2.sec.*), which can emit
+                    // 16-bit integer PCM while reporting pcm-encoding=4 (2x speed + severe
+                    // asymmetric clipping/hiss). It also causes DefaultAudioSink to skip the
+                    // entire AudioProcessorChain (including SonicAudioProcessor).
+                    .setEnableFloatOutput(false)
                     .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
                     .setAudioProcessorChain(
                         DefaultAudioSink.DefaultAudioProcessorChain(
@@ -323,9 +330,45 @@ class PlayerEngineHolder {
                         audioSink,
                     ) {
                         override fun onInputFormatChanged(formatHolder: FormatHolder): DecoderReuseEvaluation? {
-                            songs?.sourceFormat = formatHolder.format
-                            streamInspector?.onSourceFormatChanged(formatHolder.format)
+                            val fmt = formatHolder.format
+                            songs?.sourceFormat = fmt
+                            streamInspector?.onSourceFormatChanged(fmt)
+                            if (fmt != null) {
+                                timber.log.Timber.tag("AudioPipelineDiag").i(
+                                    "sourceFormat mime=%s codec=%s rate=%dHz ch=%d pcmEnc=%d bitrate=%d",
+                                    fmt.sampleMimeType,
+                                    fmt.codecs ?: "-",
+                                    fmt.sampleRate,
+                                    fmt.channelCount,
+                                    fmt.pcmEncoding,
+                                    fmt.bitrate,
+                                )
+                            }
                             return super.onInputFormatChanged(formatHolder)
+                        }
+
+                        override fun onOutputFormatChanged(
+                            format: Format,
+                            mediaFormat: android.media.MediaFormat?,
+                        ) {
+                            val reportedEnc = if (mediaFormat != null && mediaFormat.containsKey(android.media.MediaFormat.KEY_PCM_ENCODING)) {
+                                runCatching { mediaFormat.getInteger(android.media.MediaFormat.KEY_PCM_ENCODING) }.getOrNull()
+                            } else {
+                                null
+                            }
+                            timber.log.Timber.tag("AudioPipelineDiag").i(
+                                "decoderOutput mime=%s codec=%s rate=%dHz ch=%d mediaFmtPcmEnc=%s",
+                                format.sampleMimeType,
+                                codecInfo?.name ?: "-",
+                                mediaFormat?.takeIf { it.containsKey(android.media.MediaFormat.KEY_SAMPLE_RATE) }
+                                    ?.let { runCatching { it.getInteger(android.media.MediaFormat.KEY_SAMPLE_RATE) }.getOrNull() }
+                                    ?: format.sampleRate,
+                                mediaFormat?.takeIf { it.containsKey(android.media.MediaFormat.KEY_CHANNEL_COUNT) }
+                                    ?.let { runCatching { it.getInteger(android.media.MediaFormat.KEY_CHANNEL_COUNT) }.getOrNull() }
+                                    ?: format.channelCount,
+                                reportedEnc?.toString() ?: "default(16bit)",
+                            )
+                            super.onOutputFormatChanged(format, mediaFormat)
                         }
                     },
                 )
