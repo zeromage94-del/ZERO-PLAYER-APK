@@ -268,6 +268,7 @@ enum class LastFmProvider {
 val PlaybackSourceKey = stringPreferencesKey("playbackSource")
 val FlacStreamingQualityKey = stringPreferencesKey("flacStreamingQuality")
 val FlacDownloadQualityKey = stringPreferencesKey("flacDownloadQuality")
+val PlaylistDownloadFormatKey = stringPreferencesKey("playlistDownloadFormat")
 val FlacDownloadWifiOnlyKey = booleanPreferencesKey("flacDownloadWifiOnly")
 val FlacDownloadChargingOnlyKey = booleanPreferencesKey("flacDownloadChargingOnly")
 val AudioQualityKey = stringPreferencesKey("audioQuality")

@@ -9,6 +9,7 @@ package moe.rukamori.archivetune.ui.screens.playlist.spotify
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -53,13 +54,18 @@ internal fun SpotifyPlaylistControls(
     val syncLabel = stringResource(R.string.spotify_reload_playlist)
     val playLabel = stringResource(R.string.play)
     val shuffleLabel = stringResource(R.string.shuffle)
-    val downloadLabel = stringResource(R.string.download_playlist)
+    val downloadLabel = "Baixar playlist completa"
 
-    Row(
+    Column(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
         Box(
             modifier =
                 Modifier
@@ -157,12 +163,14 @@ internal fun SpotifyPlaylistControls(
                 modifier = Modifier.size(SettingsDimensions.RowIconInnerSize),
             )
         }
+        }
 
         if (onDownload != null) {
             Box(
                 modifier =
                     Modifier
-                        .size(48.dp)
+                        .fillMaxWidth()
+                        .height(44.dp)
                         .yumaClickable(
                             pressedScale = SettingsAnimations.PressScale,
                             enabled = hasTracks && downloadProgress == null,
@@ -179,19 +187,25 @@ internal fun SpotifyPlaylistControls(
                         },
                 contentAlignment = Alignment.Center,
             ) {
-                if (downloadProgress != null) {
-                    Text(
-                        text = downloadProgress,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
-                    )
-                } else {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                    modifier = Modifier.padding(horizontal = 14.dp),
+                ) {
                     Icon(
                         painter = painterResource(R.drawable.download),
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(SettingsDimensions.RowIconInnerSize),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = if (downloadProgress != null) "Identificando… $downloadProgress" else downloadLabel,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }

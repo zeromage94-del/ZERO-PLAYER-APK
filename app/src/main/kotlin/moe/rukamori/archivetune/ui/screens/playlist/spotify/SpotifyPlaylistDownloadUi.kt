@@ -1,0 +1,443 @@
+package moe.rukamori.archivetune.ui.screens.playlist.spotify
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import moe.rukamori.archivetune.R
+import moe.rukamori.archivetune.download.PlaylistDownloadFormat
+import moe.rukamori.archivetune.download.PlaylistDownloadProgressCalculator
+import moe.rukamori.archivetune.download.PlaylistDownloadSnapshot
+import moe.rukamori.archivetune.download.PlaylistOfflineStatus
+import moe.rukamori.archivetune.download.TrackTransferState
+
+@Composable
+internal fun PlaylistDownloadFormatDialog(
+    playlistName: String,
+    trackCount: Int,
+    canDownloadQobuz: Boolean,
+    initialFormat: PlaylistDownloadFormat,
+    onDismiss: () -> Unit,
+    onConfirm: (PlaylistDownloadFormat) -> Unit,
+) {
+    val safeInitial = if (!canDownloadQobuz && initialFormat != PlaylistDownloadFormat.YOUTUBE) {
+        PlaylistDownloadFormat.YOUTUBE
+    } else {
+        initialFormat
+    }
+    var selected by remember(safeInitial) { mutableStateOf(safeInitial) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            Icon(
+                painter = painterResource(R.drawable.download),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+            )
+        },
+        title = {
+            Text(
+                text = "Baixar playlist completa",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "\"$playlistName\" · $trackCount músicas. Faixas já baixadas ou na fila serão puladas automaticamente.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                FormatOptionCard(
+                    title = "FLAC (Melhor qualidade)",
+                    subtitle = if (canDownloadQobuz) {
+                        "Lossless original do Qobuz (CD / Hi-Res), sem conversão."
+                    } else {
+                        "Conecte sua conta Qobuz na Central de Serviços para usar FLAC."
+                    },
+                    selected = selected == PlaylistDownloadFormat.FLAC,
+                    enabled = canDownloadQobuz,
+                    onClick = { selected = PlaylistDownloadFormat.FLAC },
+                )
+
+                FormatOptionCard(
+                    title = "MP3 320 kbps",
+                    subtitle = if (canDownloadQobuz) {
+                        "MP3 320 kbps nativo do Qobuz (menor espaço, sem conversão)."
+                    } else {
+                        "Conecte sua conta Qobuz na Central de Serviços para usar MP3 320."
+                    },
+                    selected = selected == PlaylistDownloadFormat.MP3_320,
+                    enabled = canDownloadQobuz,
+                    onClick = { selected = PlaylistDownloadFormat.MP3_320 },
+                )
+
+                FormatOptionCard(
+                    title = "YouTube Music",
+                    subtitle = "Áudio original do YouTube Music (Opus/AAC).",
+                    selected = selected == PlaylistDownloadFormat.YOUTUBE,
+                    enabled = true,
+                    onClick = { selected = PlaylistDownloadFormat.YOUTUBE },
+                )
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onConfirm(selected) }) {
+                Text("Baixar agora")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancelar")
+            }
+        },
+    )
+}
+
+@Composable
+private fun FormatOptionCard(
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+        },
+        border = BorderStroke(
+            width = if (selected) 1.5.dp else 1.dp,
+            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .alpha(if (enabled) 1f else 0.55f)
+            .clickable(enabled = enabled, onClick = onClick),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            RadioButton(
+                selected = selected,
+                onClick = if (enabled) onClick else null,
+                enabled = enabled,
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun SpotifyPlaylistDownloadPanel(
+    snapshot: PlaylistDownloadSnapshot,
+    onCancelAll: () -> Unit,
+    onCancelTrack: (String) -> Unit,
+    onRetryFailed: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var showQueueDetails by remember { mutableStateOf(false) }
+    val statusText = playlistStatusLabel(snapshot.status)
+    val formatText = when (snapshot.format) {
+        PlaylistDownloadFormat.FLAC -> "FLAC"
+        PlaylistDownloadFormat.MP3_320 -> "MP3 320"
+        PlaylistDownloadFormat.YOUTUBE -> "YouTube"
+    }
+    val pct = (snapshot.progressFraction * 100f).toInt().coerceIn(0, 100)
+    val etaText = PlaylistDownloadProgressCalculator.formatEta(snapshot.estimatedRemainingSeconds)
+
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(
+                        painter = painterResource(
+                            when (snapshot.status) {
+                                PlaylistOfflineStatus.COMPLETED -> R.drawable.offline
+                                PlaylistOfflineStatus.FAILED -> R.drawable.error
+                                else -> R.drawable.download
+                            },
+                        ),
+                        contentDescription = null,
+                        tint = when (snapshot.status) {
+                            PlaylistOfflineStatus.COMPLETED -> MaterialTheme.colorScheme.primary
+                            PlaylistOfflineStatus.FAILED -> MaterialTheme.colorScheme.error
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Text(
+                        text = "$statusText · $formatText",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Text(
+                    text = "$pct%",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+
+            if (snapshot.status == PlaylistOfflineStatus.PROCESSING && snapshot.progressFraction <= 0f) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            } else {
+                LinearProgressIndicator(
+                    progress = { snapshot.progressFraction },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            // Métricas de transferência em tempo real
+            if (snapshot.speedBytesPerSec > 0L || snapshot.bytesTransferred > 0L || etaText != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (snapshot.speedBytesPerSec > 0L) {
+                        Text(
+                            text = PlaylistDownloadProgressCalculator.formatSpeed(snapshot.speedBytesPerSec),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    if (snapshot.bytesTransferred > 0L) {
+                        Text(
+                            text = PlaylistDownloadProgressCalculator.formatBytes(snapshot.bytesTransferred),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (etaText != null) {
+                        Text(
+                            text = "Restante: $etaText",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+
+            // Contadores detalhados
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                MetricPill("Total: ${snapshot.total}")
+                MetricPill("Baixadas: ${snapshot.totalCompleted}")
+                if (snapshot.identifying > 0) MetricPill("Identificando: ${snapshot.identifying}")
+                if (snapshot.downloading > 0) MetricPill("Baixando: ${snapshot.downloading}")
+                if (snapshot.queued > 0) MetricPill("Na fila: ${snapshot.queued}")
+                if (snapshot.totalErrors > 0) {
+                    MetricPill(
+                        text = "Erros: ${snapshot.totalErrors}",
+                        isError = true,
+                    )
+                }
+            }
+
+            // Ações do painel
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (snapshot.activeTracks.isNotEmpty()) {
+                    TextButton(onClick = { showQueueDetails = !showQueueDetails }) {
+                        Text(if (showQueueDetails) "Ocultar fila" else "Ver fila (${snapshot.activeTracks.size})")
+                    }
+                }
+                Spacer(modifier = Modifier.weight(1f))
+                if (snapshot.canRetry) {
+                    FilledTonalButton(onClick = onRetryFailed) {
+                        Text("Tentar erros (${snapshot.failedSongIds.size})")
+                    }
+                }
+                if (snapshot.canCancel) {
+                    OutlinedButton(onClick = onCancelAll) {
+                        Text("Cancelar tudo")
+                    }
+                }
+                if (snapshot.canDismiss) {
+                    TextButton(onClick = onDismiss) {
+                        Text("Fechar")
+                    }
+                }
+            }
+
+            AnimatedVisibility(visible = showQueueDetails && snapshot.activeTracks.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                    snapshot.activeTracks.take(12).forEach { track ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = track.title.ifBlank { track.songId },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                val sub = when (track.state) {
+                                    TrackTransferState.DOWNLOADING -> buildString {
+                                        append("Baixando")
+                                        if (track.bytesTotal > 0L) {
+                                            val p = ((track.bytesDownloaded * 100) / track.bytesTotal).toInt().coerceIn(0, 100)
+                                            append(" · $p%")
+                                        }
+                                        if (track.speedBytesPerSec > 0L) {
+                                            append(" · ${PlaylistDownloadProgressCalculator.formatSpeed(track.speedBytesPerSec)}")
+                                        }
+                                    }
+                                    TrackTransferState.QUEUED -> "Na fila"
+                                    else -> ""
+                                }
+                                if (sub.isNotEmpty()) {
+                                    Text(
+                                        text = sub,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                            IconButton(
+                                onClick = { onCancelTrack(track.songId) },
+                                modifier = Modifier.size(32.dp),
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.close),
+                                    contentDescription = "Cancelar faixa",
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                        }
+                    }
+                    if (snapshot.activeTracks.size > 12) {
+                        Text(
+                            text = "+${snapshot.activeTracks.size - 12} faixas na fila…",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MetricPill(
+    text: String,
+    isError: Boolean = false,
+) {
+    Surface(
+        shape = RoundedCornerShape(999.dp),
+        color = if (isError) {
+            MaterialTheme.colorScheme.errorContainer
+        } else {
+            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
+        },
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (isError) {
+                MaterialTheme.colorScheme.onErrorContainer
+            } else {
+                MaterialTheme.colorScheme.onSecondaryContainer
+            },
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+        )
+    }
+}
+
+internal fun playlistStatusLabel(status: PlaylistOfflineStatus): String = when (status) {
+    PlaylistOfflineStatus.NOT_DOWNLOADED -> "Não baixada"
+    PlaylistOfflineStatus.PROCESSING -> "Em processamento"
+    PlaylistOfflineStatus.QUEUED -> "Na fila"
+    PlaylistOfflineStatus.DOWNLOADING -> "Baixando"
+    PlaylistOfflineStatus.PARTIAL -> "Parcialmente baixada"
+    PlaylistOfflineStatus.COMPLETED -> "Baixada completamente"
+    PlaylistOfflineStatus.FAILED -> "Com falhas"
+}

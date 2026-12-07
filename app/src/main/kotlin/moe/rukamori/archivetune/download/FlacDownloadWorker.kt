@@ -10,6 +10,7 @@ import android.content.pm.ServiceInfo
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.util.LruCache
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -35,16 +36,20 @@ import moe.rukamori.archivetune.db.entities.ArtistEntity
 import moe.rukamori.archivetune.db.entities.Song
 import moe.rukamori.archivetune.db.entities.SongEntity
 import moe.rukamori.archivetune.extensions.toEnum
+import moe.rukamori.archivetune.spotify.AdaptiveLimiter
 import moe.rukamori.archivetune.utils.dataStore
 import moe.rukamori.archivetune.utils.getAsync
+import okhttp3.ConnectionPool
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.HttpURLConnection
-import java.net.URL
 import java.time.LocalDateTime
+import java.util.concurrent.TimeUnit
 import timber.log.Timber
 
 class FlacDownloadWorker(
@@ -124,7 +129,7 @@ class FlacDownloadWorker(
                     LibraryCheck.existingIsAdequate(info, requestedBits, 44100)
                 ) {
                     entryPoint.database().update(song.song.copy(dateDownload = LocalDateTime.now()))
-                    return@withContext Result.success()
+                    return@withContext Result.success(workDataOf(FlacDownloader.OUT_BYTES to match.length(), FlacDownloader.OUT_EXT to "flac"))
                 }
             }
         } else if (localAlbumDir != null) {
@@ -137,31 +142,37 @@ class FlacDownloadWorker(
                     LibraryCheck.existingIsAdequate(info, requestedBits, 44100)
                 ) {
                     entryPoint.database().update(song.song.copy(dateDownload = LocalDateTime.now()))
-                    return@withContext Result.success()
+                    return@withContext Result.success(workDataOf(FlacDownloader.OUT_BYTES to match.length(), FlacDownloader.OUT_EXT to "flac"))
                 }
             }
         }
 
         // 1b) MP3 320 pedido e o MP3 já está na pasta (um FLAC íntegro já foi aceito acima).
         if (wantsMp3) {
-            val existingMp3 = when {
+            val existingMp3Bytes: Long? = when {
                 safAlbumDir != null -> safAlbumDir.listFiles()
                     .firstOrNull { f -> f.name?.let { LibraryCheck.isMp3Of(title, it) } == true }
-                    ?.takeIf { it.length() >= LibraryCheck.MIN_AUDIO_BYTES }
+                    ?.length()
+                    ?.takeIf { it >= LibraryCheck.MIN_AUDIO_BYTES }
                 localAlbumDir != null -> localAlbumDir.listFiles()
                     ?.firstOrNull { LibraryCheck.isMp3Of(title, it.name) }
-                    ?.takeIf { it.length() >= LibraryCheck.MIN_AUDIO_BYTES }
+                    ?.length()
+                    ?.takeIf { it >= LibraryCheck.MIN_AUDIO_BYTES }
                 else -> null
             }
-            if (existingMp3 != null) {
+            if (existingMp3Bytes != null) {
                 entryPoint.database().update(song.song.copy(dateDownload = LocalDateTime.now()))
-                return@withContext Result.success()
+                return@withContext Result.success(workDataOf(FlacDownloader.OUT_BYTES to existingMp3Bytes, FlacDownloader.OUT_EXT to "mp3"))
             }
         }
 
-        // 2) Só agora consulta a fonte: evita ir à rede quando a faixa já está na biblioteca.
+        // 2) Só agora consulta a fonte (com concorrência adaptativa): evita ir à rede quando a faixa já está na biblioteca.
         val resolver = entryPoint.losslessStreamResolver()
-        val streamUrl = if (wantsMp3) resolver.resolveFormat(song, FlacDownloader.FORMAT_MP3_320) else resolver.resolve(song, quality)
+        val streamUrl = downloadLimiter.withPermit {
+            val resolved = if (wantsMp3) resolver.resolveFormat(song, FlacDownloader.FORMAT_MP3_320) else resolver.resolve(song, quality)
+            downloadLimiter.report(success = resolved != null)
+            resolved
+        }
         if (streamUrl == null) {
             showDownloadError(title)
             return@withContext Result.failure()
@@ -194,6 +205,10 @@ class FlacDownloadWorker(
             val header = readHeader { tmp.inputStream() }
             val container = FlacMetadataWriter.sniffContainer(header)
             if (container == "flac" && !LibraryCheck.isHealthy(tmp.length(), header)) {
+                showDownloadError(title)
+                return@withContext Result.failure()
+            }
+            if (container == "mp3" && tmp.length() < LibraryCheck.MIN_AUDIO_BYTES) {
                 showDownloadError(title)
                 return@withContext Result.failure()
             }
@@ -314,12 +329,18 @@ class FlacDownloadWorker(
         }
     }
 
-    /** Quantos outros downloads FLAC estão na fila (para "mais N na fila"). */
-    private suspend fun countQueuedOthers(): Int =
-        runCatching {
+    /** Quantos outros downloads FLAC estão na fila (cache curto de 2s para não martelar o SQLite em lotes). */
+    private suspend fun countQueuedOthers(): Int {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - lastQueueCountAtMs < 2_000L) return cachedQueueCount
+        val count = runCatching {
             WorkManager.getInstance(context).getWorkInfosByTagFlow(FlacDownloader.TAG).first()
                 .count { it.id != id && !it.state.isFinished }
         }.getOrDefault(0)
+        cachedQueueCount = count
+        lastQueueCountAtMs = now
+        return count
+    }
 
     private suspend fun countFailed(): Int =
         runCatching {
@@ -328,80 +349,77 @@ class FlacDownloadWorker(
         }.getOrDefault(0)
 
     /**
-     * Baixa [streamUrl] para [tmp] de forma resiliente, SEM recomeçar do zero a cada tropeço:
-     * retoma por HTTP Range contra a mesma URL já resolvida, repete em quedas de conexão e em
-     * status transitórios (429/5xx), e nunca dá por concluído um arquivo menor que o tamanho
-     * anunciado. Esgotadas as tentativas internas, devolve RETRY para o WorkManager reagendar
-     * (aí a URL é resolvida de novo, do começo).
+     * Baixa [streamUrl] para [tmp] de forma resiliente com pool de conexões HTTP (OkHttp),
+     * SEM recomeçar do zero a cada tropeço: retoma por HTTP Range contra a mesma URL já resolvida,
+     * repete em quedas de conexão e em status transitórios (429/5xx), e nunca dá por concluído um
+     * arquivo menor que o tamanho anunciado.
      */
     private suspend fun downloadResilient(streamUrl: String, tmp: File): DlResult {
         var attempt = 0
         while (true) {
             val existing = if (tmp.exists()) tmp.length() else 0L
-            var conn: HttpURLConnection? = null
             try {
-                conn = (URL(streamUrl).openConnection() as HttpURLConnection).apply {
-                    setRequestProperty("User-Agent", DOWNLOAD_USER_AGENT)
-                    setRequestProperty("Referer", "https://music.youtube.com/")
-                    if (existing > 0L) setRequestProperty("Range", "bytes=$existing-")
-                    connectTimeout = 10_000
-                    readTimeout = 30_000
-                }
-                conn.connect()
-                val code = conn.responseCode
-                if (code in RETRYABLE_STATUS) {
-                    if (++attempt > MAX_INTERNAL_RETRIES) return DlResult.RETRY
-                    backoff(attempt)
-                    continue
-                }
-                val append: Boolean
-                val total: Long
-                when (code) {
-                    HttpURLConnection.HTTP_PARTIAL -> {
-                        append = true
-                        total = parseTotal(conn, existing)
-                    }
-                    HttpURLConnection.HTTP_OK -> {
-                        append = false
-                        total = conn.contentLengthLong
-                        if (existing > 0L) tmp.delete() // servidor ignorou o Range: recomeça o arquivo
-                    }
-                    416 -> { // Range inválido/fora de faixa: descarta o parcial e recomeça limpo
-                        tmp.delete()
+                val request = Request.Builder()
+                    .url(streamUrl)
+                    .header("User-Agent", DOWNLOAD_USER_AGENT)
+                    .header("Referer", "https://music.youtube.com/")
+                    .apply { if (existing > 0L) header("Range", "bytes=$existing-") }
+                    .build()
+                httpClient.newCall(request).execute().use { response ->
+                    val code = response.code
+                    if (code in RETRYABLE_STATUS) {
+                        downloadLimiter.report(success = false)
                         if (++attempt > MAX_INTERNAL_RETRIES) return DlResult.RETRY
                         backoff(attempt)
                         continue
                     }
-                    else -> return DlResult.FAIL
+                    val append: Boolean
+                    val total: Long
+                    when (code) {
+                        HttpURLConnection.HTTP_PARTIAL -> {
+                            append = true
+                            total = parseTotal(response.header("Content-Range"), response.body?.contentLength() ?: -1L, existing)
+                        }
+                        HttpURLConnection.HTTP_OK -> {
+                            append = false
+                            total = response.body?.contentLength() ?: -1L
+                            if (existing > 0L) tmp.delete() // servidor ignorou o Range: recomeça o arquivo
+                        }
+                        416 -> { // Range inválido/fora de faixa: descarta o parcial e recomeça limpo
+                            tmp.delete()
+                            if (++attempt > MAX_INTERNAL_RETRIES) return DlResult.RETRY
+                            backoff(attempt)
+                            continue
+                        }
+                        else -> return DlResult.FAIL
+                    }
+                    val body = response.body ?: return DlResult.RETRY
+                    FileOutputStream(tmp, append).use { out ->
+                        body.byteStream().use { input -> copyWithProgress(input, out, existing.takeIf { append } ?: 0L, total) }
+                    }
+                    val got = tmp.length()
+                    if (total > 0L && got < total) {
+                        // Caiu no meio: retoma de onde parou na próxima volta.
+                        if (++attempt > MAX_INTERNAL_RETRIES) return DlResult.RETRY
+                        backoff(attempt)
+                        continue
+                    }
+                    downloadLimiter.report(success = true)
+                    return DlResult.OK
                 }
-                FileOutputStream(tmp, append).use { out ->
-                    conn.inputStream.use { input -> copyWithProgress(input, out, existing.takeIf { append } ?: 0L, total) }
-                }
-                val got = tmp.length()
-                if (total > 0L && got < total) {
-                    // Caiu no meio: retoma de onde parou na próxima volta.
-                    if (++attempt > MAX_INTERNAL_RETRIES) return DlResult.RETRY
-                    backoff(attempt)
-                    continue
-                }
-                return DlResult.OK
             } catch (e: IOException) {
                 // Mantém o .part para retomar por Range na próxima volta.
                 if (++attempt > MAX_INTERNAL_RETRIES) return DlResult.RETRY
                 backoff(attempt)
-            } finally {
-                conn?.disconnect()
             }
         }
     }
 
     /** Tamanho total do recurso: do cabeçalho Content-Range (resposta 206) ou, na falta, do Content-Length. */
-    private fun parseTotal(conn: HttpURLConnection, existing: Long): Long {
-        val fromRange =
-            conn.getHeaderField("Content-Range")?.substringAfterLast('/', "")?.trim()?.toLongOrNull()
+    private fun parseTotal(contentRange: String?, contentLength: Long, existing: Long): Long {
+        val fromRange = contentRange?.substringAfterLast('/', "")?.trim()?.toLongOrNull()
         if (fromRange != null && fromRange > 0L) return fromRange
-        val cl = conn.contentLengthLong
-        return if (cl > 0L) existing + cl else -1L
+        return if (contentLength > 0L) existing + contentLength else -1L
     }
 
     /** Espera progressiva com pequena variação, entre tentativas internas de download. */
@@ -427,23 +445,22 @@ class FlacDownloadWorker(
         }
     }
 
-    /** Capa em boa resolução (o YouTube Music aceita pedir o tamanho na URL). Falha = sem capa. */
+    /** Capa em boa resolução com cache LRU em memória (evita baixar a mesma capa em todas as faixas de um álbum). */
     private fun fetchCover(url: String?): ByteArray? {
         if (url.isNullOrBlank() || !url.startsWith("http")) return null
         val big = url.replace(Regex("=w\\d+-h\\d+[^/]*$"), "=w1200-h1200")
-        var conn: HttpURLConnection? = null
+        coverCache.get(big)?.let { return it }
         return try {
-            conn = (URL(big).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 8_000
-                readTimeout = 15_000
+            val req = Request.Builder().url(big).build()
+            httpClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return null
+                val bytes = resp.body?.bytes() ?: return null
+                val valid = bytes.takeIf { it.size in 1..(8 * 1024 * 1024) && FlacMetadataWriter.imageMime(it) != null }
+                if (valid != null) coverCache.put(big, valid)
+                valid
             }
-            if (conn.responseCode != HttpURLConnection.HTTP_OK) return null
-            val bytes = conn.inputStream.use { it.readBytes() }
-            bytes.takeIf { it.size in 1..(8 * 1024 * 1024) && FlacMetadataWriter.imageMime(it) != null }
         } catch (_: Exception) {
             null
-        } finally {
-            conn?.disconnect()
         }
     }
 
@@ -571,5 +588,26 @@ class FlacDownloadWorker(
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
         // Status HTTP transitórios que merecem nova tentativa (rede/limite), não falha imediata.
         val RETRYABLE_STATUS = setOf(408, 425, 429, 500, 502, 503, 504)
+
+        // Pool compartilhado de conexões HTTP/TLS para downloads e capas (reutiliza sockets em lotes grandes).
+        private val httpClient: OkHttpClient by lazy {
+            OkHttpClient.Builder()
+                .connectionPool(ConnectionPool(8, 2, TimeUnit.MINUTES))
+                .connectTimeout(10, TimeUnit.SECONDS)
+                .readTimeout(30, TimeUnit.SECONDS)
+                .retryOnConnectionFailure(true)
+                .build()
+        }
+
+        // Cache LRU de capas em memória (até 8 MB): evita baixar a mesma capa várias vezes numa playlist/álbum.
+        private val coverCache = object : LruCache<String, ByteArray>(8 * 1024 * 1024) {
+            override fun sizeOf(key: String, value: ByteArray): Int = value.size
+        }
+
+        // Concorrência adaptativa para Qobuz (4 simultâneos; cai para 2 se houver 429/5xx).
+        private val downloadLimiter = AdaptiveLimiter(min = 2, max = 4, initial = 4)
+
+        @Volatile private var lastQueueCountAtMs: Long = 0L
+        @Volatile private var cachedQueueCount: Int = 0
     }
 }

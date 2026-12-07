@@ -18,10 +18,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.R
+import moe.rukamori.archivetune.download.FlacDownloaderEntryPoint
 import moe.rukamori.archivetune.download.LibraryReport
 import moe.rukamori.archivetune.download.LibraryScanner
+import moe.rukamori.archivetune.download.OfflineAuditReport
+import moe.rukamori.archivetune.download.OfflineConsistencyAuditor
+import moe.rukamori.archivetune.ui.main.LocalDownloadUtil
 import moe.rukamori.archivetune.ui.component.ActionPromptDialog
 import moe.rukamori.archivetune.ui.component.PreferenceEntry
 import moe.rukamori.archivetune.ui.component.PreferenceGroup
@@ -36,8 +41,10 @@ fun LibraryCheckSection() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val scanner = remember(context) { LibraryScanner(context.applicationContext) }
+    val downloadUtil = LocalDownloadUtil.current
     var running by remember { mutableStateOf(false) }
     var report by remember { mutableStateOf<LibraryReport?>(null) }
+    var auditReport by remember { mutableStateOf<OfflineAuditReport?>(null) }
     var progress by remember { mutableStateOf("") }
 
     val (wifiOnly, onWifiOnly) = rememberPreference(FlacDownloadWifiOnlyKey, false)
@@ -103,6 +110,64 @@ fun LibraryCheckSection() {
                 },
             )
         }
+        item {
+            PreferenceEntry(
+                title = { Text(if (running) "Verificando…" else "Auditar consistência offline") },
+                description = "Confere se todas as músicas marcadas como baixadas têm arquivo íntegro no aparelho e corrige registros órfãos no banco.",
+                icon = { Icon(painterResource(R.drawable.offline), contentDescription = null) },
+                isEnabled = !running,
+                onClick = {
+                    running = true
+                    scope.launch {
+                        val db = runCatching {
+                            EntryPointAccessors.fromApplication(
+                                context.applicationContext,
+                                FlacDownloaderEntryPoint::class.java,
+                            ).database()
+                        }.getOrNull()
+                        auditReport = if (db != null) {
+                            runCatching {
+                                OfflineConsistencyAuditor.auditAndRepair(
+                                    context = context.applicationContext,
+                                    database = db,
+                                    completedYoutubeIds = downloadUtil.completedDownloadIds.value,
+                                )
+                            }.getOrNull()
+                        } else {
+                            null
+                        }
+                        running = false
+                        if (auditReport == null) {
+                            Toast.makeText(context, "Não foi possível auditar o banco offline", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                },
+            )
+        }
+    }
+
+    auditReport?.let { currentAudit ->
+        ActionPromptDialog(
+            title = "Consistência offline",
+            onDismiss = { auditReport = null },
+            onCancel = { auditReport = null },
+            onConfirm = { auditReport = null },
+            content = {
+                Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                    Text("${currentAudit.checked} faixas marcadas como offline verificadas", style = MaterialTheme.typography.titleSmall)
+                    Text("• Íntegras: ${currentAudit.valid}")
+                    Text("• Registros órfãos corrigidos: ${currentAudit.repaired}")
+                    if (currentAudit.orphanedTitles.isNotEmpty()) {
+                        Text(" ")
+                        Text("Corrigidas (sem arquivo válido no disco):", style = MaterialTheme.typography.titleSmall)
+                        currentAudit.orphanedTitles.take(30).forEach { title -> Text("• $title") }
+                    } else {
+                        Text(" ")
+                        Text("Banco 100% consistente com os arquivos baixados.", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            },
+        )
     }
 
     val current = report ?: return

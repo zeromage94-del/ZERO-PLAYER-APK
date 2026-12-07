@@ -71,6 +71,14 @@ import moe.rukamori.archivetune.ui.main.LocalPlayerConnection
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.constants.AppBarHeight
 import moe.rukamori.archivetune.constants.DisableBlurKey
+import moe.rukamori.archivetune.constants.PlaylistDownloadFormatKey
+import moe.rukamori.archivetune.download.FlacDownloader
+import moe.rukamori.archivetune.download.PlaylistDownloadCoordinator
+import moe.rukamori.archivetune.download.PlaylistDownloadFormat
+import moe.rukamori.archivetune.download.PlaylistDownloadPhase
+import moe.rukamori.archivetune.download.PlaylistDownloadProgressCalculator
+import moe.rukamori.archivetune.download.TrackDownloadSnapshot
+import moe.rukamori.archivetune.download.TrackTransferState
 import moe.rukamori.archivetune.extensions.togglePlayPause
 import moe.rukamori.archivetune.models.MediaMetadata
 import moe.rukamori.archivetune.playlistcopy.PlaylistCopySource
@@ -96,6 +104,8 @@ import moe.rukamori.archivetune.ui.menu.SpotifyTrackMenu
 import moe.rukamori.archivetune.ui.scaffold.HeaderHazeBackdrop
 import moe.rukamori.archivetune.ui.scaffold.rememberHeaderScrollProgress
 import moe.rukamori.archivetune.ui.menu.PlaylistCopyDialog
+import moe.rukamori.archivetune.ui.screens.playlist.spotify.PlaylistDownloadFormatDialog
+import moe.rukamori.archivetune.ui.screens.playlist.spotify.SpotifyPlaylistDownloadPanel
 import moe.rukamori.archivetune.ui.screens.playlist.spotify.SpotifyPlaylistHeader
 import moe.rukamori.archivetune.ui.screens.playlist.spotify.spotifyPlaylistTrackRows
 import moe.rukamori.archivetune.ui.screens.playlist.spotify.SpotifyPlaylistDownload
@@ -132,16 +142,107 @@ fun SpotifyPlaylistScreen(
     val hazeState = remember { HazeState() }
     val downloadUtil = LocalDownloadUtil.current
     val canDownloadFlac = moe.rukamori.archivetune.utils.rememberCanDownloadFlac()
+    val (savedFormatName, setSavedFormatName) = rememberPreference(
+        PlaylistDownloadFormatKey,
+        defaultValue = if (canDownloadFlac) PlaylistDownloadFormat.FLAC.name else PlaylistDownloadFormat.YOUTUBE.name,
+    )
+    val savedFormat = remember(savedFormatName, canDownloadFlac) {
+        runCatching { PlaylistDownloadFormat.valueOf(savedFormatName) }.getOrElse {
+            if (canDownloadFlac) PlaylistDownloadFormat.FLAC else PlaylistDownloadFormat.YOUTUBE
+        }
+    }
+    var showDownloadFormatDialog by rememberSaveable { mutableStateOf(false) }
+
     // O pedido vive no coordenador (fora da tela): sair da playlist não cancela mais a identificação.
-    val downloadJobs by moe.rukamori.archivetune.download.PlaylistDownloadCoordinator.jobs.collectAsStateWithLifecycle()
+    val downloadJobs by PlaylistDownloadCoordinator.jobs.collectAsStateWithLifecycle()
     val downloadJob = playlist?.id?.let { downloadJobs[it] }
     val downloadProgress: String? =
-        downloadJob?.takeIf { it.phase == moe.rukamori.archivetune.download.PlaylistDownloadPhase.IDENTIFYING }
+        downloadJob?.takeIf { it.phase == PlaylistDownloadPhase.IDENTIFYING }
             ?.let { "${it.processed}/${it.total}" }
+
+    // Observa estados em tempo real do WorkManager (Qobuz) e do DownloadManager (YouTube) para o painel.
+    val qobuzWorkInfos by remember(context) {
+        androidx.work.WorkManager.getInstance(context).getWorkInfosByTagFlow(FlacDownloader.TAG)
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val youtubeDownloads by downloadUtil.downloads.collectAsStateWithLifecycle()
+
+    val downloadSnapshot = remember(downloadJob, qobuzWorkInfos, youtubeDownloads) {
+        val job = downloadJob ?: return@remember null
+        val trackStates: Map<String, TrackDownloadSnapshot> =
+            if (job.format == PlaylistDownloadFormat.YOUTUBE) {
+                job.trackedIds.associateWith { id ->
+                    val dl = youtubeDownloads[id]
+                    val title = job.trackedMeta[id]?.title.orEmpty()
+                    val transferState = when (dl?.state) {
+                        androidx.media3.exoplayer.offline.Download.STATE_COMPLETED -> TrackTransferState.SUCCEEDED
+                        androidx.media3.exoplayer.offline.Download.STATE_DOWNLOADING -> TrackTransferState.DOWNLOADING
+                        androidx.media3.exoplayer.offline.Download.STATE_FAILED -> TrackTransferState.FAILED
+                        androidx.media3.exoplayer.offline.Download.STATE_REMOVING -> TrackTransferState.CANCELLED
+                        else -> if (job.phase == PlaylistDownloadPhase.CANCELLED) TrackTransferState.CANCELLED else TrackTransferState.QUEUED
+                    }
+                    TrackDownloadSnapshot(
+                        songId = id,
+                        title = title,
+                        state = transferState,
+                        bytesDownloaded = dl?.bytesDownloaded ?: 0L,
+                        bytesTotal = dl?.contentLength ?: -1L,
+                    )
+                }
+            } else {
+                val byId = SpotifyPlaylistDownload.qobuzStates(qobuzWorkInfos)
+                job.trackedIds.associateWith { id ->
+                    val info = byId[id]
+                    val title = job.trackedMeta[id]?.title.orEmpty()
+                    val transferState = when (info?.state) {
+                        androidx.work.WorkInfo.State.SUCCEEDED -> TrackTransferState.SUCCEEDED
+                        androidx.work.WorkInfo.State.RUNNING -> TrackTransferState.DOWNLOADING
+                        androidx.work.WorkInfo.State.FAILED -> TrackTransferState.FAILED
+                        androidx.work.WorkInfo.State.CANCELLED -> TrackTransferState.CANCELLED
+                        androidx.work.WorkInfo.State.ENQUEUED,
+                        androidx.work.WorkInfo.State.BLOCKED,
+                        -> TrackTransferState.QUEUED
+                        null -> if (job.phase == PlaylistDownloadPhase.CANCELLED) TrackTransferState.CANCELLED else TrackTransferState.QUEUED
+                    }
+                    val bytes = when (transferState) {
+                        TrackTransferState.SUCCEEDED -> info?.outputData?.getLong(FlacDownloader.OUT_BYTES, 0L) ?: 0L
+                        TrackTransferState.DOWNLOADING -> info?.progress?.getLong("done", 0L) ?: 0L
+                        else -> 0L
+                    }
+                    val totalBytes = if (transferState == TrackTransferState.DOWNLOADING) {
+                        info?.progress?.getLong("total", -1L) ?: -1L
+                    } else {
+                        -1L
+                    }
+                    val speed = if (transferState == TrackTransferState.DOWNLOADING) {
+                        info?.progress?.getLong("speed", 0L) ?: 0L
+                    } else {
+                        0L
+                    }
+                    TrackDownloadSnapshot(
+                        songId = id,
+                        title = title,
+                        state = transferState,
+                        bytesDownloaded = bytes,
+                        bytesTotal = totalBytes,
+                        speedBytesPerSec = speed,
+                    )
+                }
+            }
+        PlaylistDownloadProgressCalculator.compute(job, trackStates)
+    }
+
+    val offlineStatus = remember(tracks.size, downloadSnapshot) {
+        PlaylistDownloadProgressCalculator.resolveOfflineStatus(
+            totalTracks = tracks.size,
+            offlineCount = 0,
+            snapshot = downloadSnapshot,
+        )
+    }
+
     var announcedJob by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(downloadJob?.phase, downloadJob?.startedAtMs) {
         val job = downloadJob ?: return@LaunchedEffect
-        if (job.phase != moe.rukamori.archivetune.download.PlaylistDownloadPhase.QUEUED || announcedJob == job.startedAtMs) return@LaunchedEffect
+        if (job.phase != PlaylistDownloadPhase.QUEUED || announcedJob == job.startedAtMs) return@LaunchedEffect
         announcedJob = job.startedAtMs
         val queued = job.trackedIds.size - job.alreadyQueued
         val message = buildString {
@@ -160,21 +261,8 @@ fun SpotifyPlaylistScreen(
         android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
     }
     val downloadPlaylist: () -> Unit = {
-        val db = database
-        val id = playlist?.id
-        if (db != null && id != null && tracks.isNotEmpty() && downloadProgress == null) {
-            moe.rukamori.archivetune.download.PlaylistDownloadCoordinator.start(
-                context,
-                db,
-                id,
-                tracks,
-                alreadyDownloadedIds = downloadUtil.completedDownloadIds.value,
-                format = if (canDownloadFlac) {
-                    moe.rukamori.archivetune.download.PlaylistDownloadFormat.FLAC
-                } else {
-                    moe.rukamori.archivetune.download.PlaylistDownloadFormat.YOUTUBE
-                },
-            )
+        if (database != null && playlist != null && tracks.isNotEmpty() && downloadProgress == null) {
+            showDownloadFormatDialog = true
         }
     }
     val systemBarsTopPadding = WindowInsets.systemBars.asPaddingValues().calculateTopPadding()
@@ -295,7 +383,42 @@ fun SpotifyPlaylistScreen(
                             onShuffle = { playPlaylist(shuffled = true) },
                             onDownload = downloadPlaylist,
                             downloadProgress = downloadProgress,
+                            offlineStatus = offlineStatus,
                         )
+                    }
+                }
+                downloadSnapshot?.let { snap ->
+                    playlist?.id?.let { playlistId ->
+                        item(key = "download_panel") {
+                            SpotifyPlaylistDownloadPanel(
+                                snapshot = snap,
+                                onCancelAll = {
+                                    PlaylistDownloadCoordinator.cancel(
+                                        context = context,
+                                        playlistId = playlistId,
+                                        completedYoutubeIds = downloadUtil.completedDownloadIds.value,
+                                    )
+                                },
+                                onCancelTrack = { songId ->
+                                    PlaylistDownloadCoordinator.cancelTrack(
+                                        context = context,
+                                        playlistId = playlistId,
+                                        songId = songId,
+                                        completedYoutubeIds = downloadUtil.completedDownloadIds.value,
+                                    )
+                                },
+                                onRetryFailed = {
+                                    PlaylistDownloadCoordinator.retryFailed(
+                                        context = context,
+                                        playlistId = playlistId,
+                                        failedSongIds = snap.failedSongIds,
+                                    )
+                                },
+                                onDismiss = {
+                                    PlaylistDownloadCoordinator.dismiss(playlistId)
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -490,6 +613,33 @@ fun SpotifyPlaylistScreen(
             },
             scrollBehavior = null,
         )
+
+        if (showDownloadFormatDialog) {
+            playlist?.let { currentPlaylist ->
+                PlaylistDownloadFormatDialog(
+                    playlistName = currentPlaylist.name,
+                    trackCount = tracks.distinctBy { it.id }.size,
+                    canDownloadQobuz = canDownloadFlac,
+                    initialFormat = savedFormat,
+                    onDismiss = { showDownloadFormatDialog = false },
+                    onConfirm = { chosenFormat ->
+                        showDownloadFormatDialog = false
+                        setSavedFormatName(chosenFormat.name)
+                        val db = database
+                        if (db != null) {
+                            PlaylistDownloadCoordinator.start(
+                                context = context,
+                                database = db,
+                                playlistId = currentPlaylist.id,
+                                tracks = tracks,
+                                alreadyDownloadedIds = downloadUtil.completedDownloadIds.value,
+                                format = chosenFormat,
+                            )
+                        }
+                    },
+                )
+            }
+        }
 
         if (showCopyDialog) {
             playlist?.let { currentPlaylist ->

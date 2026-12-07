@@ -18,11 +18,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.constants.DownloadLocationUriKey
 import moe.rukamori.archivetune.constants.FlacDownloadChargingOnlyKey
+import moe.rukamori.archivetune.constants.FlacDownloadQualityKey
 import moe.rukamori.archivetune.constants.FlacDownloadWifiOnlyKey
+import moe.rukamori.archivetune.constants.FlacQuality
+import moe.rukamori.archivetune.extensions.toEnum
 import moe.rukamori.archivetune.utils.PreferenceStore
 import moe.rukamori.archivetune.utils.dataStore
 import moe.rukamori.archivetune.utils.getAsync
 import java.io.File
+import java.io.InputStream
 
 object FlacDownloader {
     /** Tag comum a todos os downloads FLAC: fila, contagem e "Tentar de novo". */
@@ -86,6 +90,84 @@ object FlacDownloader {
         WorkManager.getInstance(context).enqueueUniqueWork("flac_download_$songId", ExistingWorkPolicy.KEEP, request)
     }
 
+    /** Cancela o download de uma única faixa sem apagar arquivos já concluídos. */
+    fun cancelTrack(context: Context, songId: String) {
+        WorkManager.getInstance(context.applicationContext).cancelUniqueWork("flac_download_$songId")
+    }
+
+    /**
+     * Confere rapidamente no disco (pasta padrão ou SAF) se a faixa já existe íntegra na qualidade
+     * pedida, evitando enfileirar um Worker só para descobrir que o arquivo já estava lá.
+     */
+    suspend fun hasHealthyLocalFile(
+        context: Context,
+        title: String,
+        artist: String,
+        album: String,
+        wantsMp3: Boolean,
+        safDirectoryManager: SafDirectoryManager? = null,
+    ): Boolean {
+        val appContext = context.applicationContext
+        val treeUriString = appContext.dataStore.getAsync(DownloadLocationUriKey, "")
+        val quality = appContext.dataStore.getAsync(FlacDownloadQualityKey, FlacQuality.HI_RES.name)
+            .toEnum(FlacQuality.HI_RES)
+        val requestedBits = if (quality == FlacQuality.CD) 16 else 24
+        val folderAlbum = folderAlbumName(album, null)
+        val treeUri = treeUriString.takeIf { it.isNotEmpty() }?.let { Uri.parse(it) }
+        if (treeUri != null) {
+            val saf = safDirectoryManager ?: SafDirectoryManager(appContext)
+            val albumDir = saf.getOrCreateAlbumDirectory(treeUri, artist, folderAlbum) ?: return false
+            val files = albumDir.listFiles()
+            val names = files.mapNotNull { it.name }
+            val flacMatch = LibraryCheck.findExisting(title, names)?.let { name -> files.firstOrNull { it.name == name } }
+            if (flacMatch != null && flacMatch.exists()) {
+                val header = readHeaderBytes { appContext.contentResolver.openInputStream(flacMatch.uri) }
+                val info = LibraryCheck.parseStreamInfo(header)
+                if (LibraryCheck.isHealthy(flacMatch.length(), header) &&
+                    LibraryCheck.existingIsAdequate(info, requestedBits, 44100)
+                ) return true
+            }
+            if (wantsMp3) {
+                val mp3Match = files.firstOrNull { f -> f.name?.let { LibraryCheck.isMp3Of(title, it) } == true }
+                if (mp3Match != null && mp3Match.length() >= LibraryCheck.MIN_AUDIO_BYTES) return true
+            }
+            return false
+        }
+        val musicDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
+        val albumDir = File(File(File(musicDir, "YumaPlayer"), sanitizeFileName(artist)), sanitizeFileName(folderAlbum))
+        if (!albumDir.isDirectory) return false
+        val files = albumDir.listFiles() ?: return false
+        val flacMatch = LibraryCheck.findExisting(title, files.map { it.name })?.let { File(albumDir, it) }
+        if (flacMatch != null && flacMatch.exists()) {
+            val header = readHeaderBytes { flacMatch.inputStream() }
+            val info = LibraryCheck.parseStreamInfo(header)
+            if (LibraryCheck.isHealthy(flacMatch.length(), header) &&
+                LibraryCheck.existingIsAdequate(info, requestedBits, 44100)
+            ) return true
+        }
+        if (wantsMp3) {
+            val mp3Match = files.firstOrNull { LibraryCheck.isMp3Of(title, it.name) }
+            if (mp3Match != null && mp3Match.length() >= LibraryCheck.MIN_AUDIO_BYTES) return true
+        }
+        return false
+    }
+
+    private fun readHeaderBytes(open: () -> InputStream?): ByteArray =
+        try {
+            open()?.use { input ->
+                val buf = ByteArray(42)
+                var read = 0
+                while (read < buf.size) {
+                    val n = input.read(buf, read, buf.size - read)
+                    if (n <= 0) break
+                    read += n
+                }
+                buf.copyOf(read)
+            } ?: ByteArray(0)
+        } catch (_: Exception) {
+            ByteArray(0)
+        }
+
     fun deleteFlac(
         context: Context,
         songId: String,
@@ -113,10 +195,14 @@ object FlacDownloader {
                 for (albumName in albumNames) {
                     if (deleted) break
                     val albumDir = safDirectoryManager.getOrCreateAlbumDirectory(treeUri, artist, albumName) ?: continue
-                    val fileName = "${sanitizeFileName(title)}.flac"
-                    val existingFile = albumDir.findFile(fileName)
+                    val files = albumDir.listFiles()
+                    val existingFile =
+                        albumDir.findFile("${sanitizeFileName(title)}.flac")
+                            ?: albumDir.findFile("${sanitizeFileName(title)}.mp3")
+                            ?: LibraryCheck.findExisting(title, files.mapNotNull { it.name })?.let { albumDir.findFile(it) }
+                            ?: files.firstOrNull { f -> f.name?.let { LibraryCheck.isMp3Of(title, it) } == true }
                     if (existingFile != null && existingFile.exists()) {
-                        targetPath = existingFile.uri.path ?: fileName
+                        targetPath = existingFile.uri.path ?: existingFile.name.orEmpty()
                         deleted = existingFile.delete()
                     }
                 }
@@ -126,8 +212,14 @@ object FlacDownloader {
                 val yumaDir = File(musicDir, "YumaPlayer")
                 val artistDir = File(yumaDir, sanitizeFileName(artist))
                 for (albumName in albumNames) {
-                    val file = File(File(artistDir, sanitizeFileName(albumName)), "${sanitizeFileName(title)}.flac")
-                    if (file.exists()) {
+                    val dir = File(artistDir, sanitizeFileName(albumName))
+                    val files = dir.listFiles().orEmpty()
+                    val file =
+                        File(dir, "${sanitizeFileName(title)}.flac").takeIf { it.exists() }
+                            ?: File(dir, "${sanitizeFileName(title)}.mp3").takeIf { it.exists() }
+                            ?: LibraryCheck.findExisting(title, files.map { it.name })?.let { File(dir, it) }
+                            ?: files.firstOrNull { LibraryCheck.isMp3Of(title, it.name) }
+                    if (file != null && file.exists()) {
                         targetPath = file.absolutePath
                         deleted = file.delete()
                         break

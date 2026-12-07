@@ -11,6 +11,7 @@ import android.app.Application
 import android.content.Context
 import android.os.Build
 import androidx.datastore.preferences.core.edit
+import androidx.work.Configuration
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -53,14 +54,30 @@ import moe.rukamori.archivetune.utils.potoken.BotGuardTokenGenerator
 import timber.log.Timber
 import java.io.File
 import java.util.*
+import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 @HiltAndroidApp
 class App :
     Application(),
+    Configuration.Provider,
     SingletonImageLoader.Factory {
     @Inject internal lateinit var syncUtils: dagger.Lazy<SyncUtils>
     @Inject lateinit var deviceGraphicsClassifier: DeviceGraphicsClassifier
+
+    private val workManagerExecutor by lazy {
+        val threadIndex = AtomicInteger(1)
+        Executors.newFixedThreadPool(WORK_MANAGER_CONCURRENCY) { runnable ->
+            Thread(runnable, "zero-wm-${threadIndex.getAndIncrement()}").apply { isDaemon = true }
+        }
+    }
+
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder()
+            .setExecutor(workManagerExecutor)
+            .setTaskExecutor(workManagerExecutor)
+            .build()
 
     internal val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -174,6 +191,8 @@ class App :
     override fun newImageLoader(context: PlatformContext): ImageLoader = createAppImageLoader(context)
 
     companion object {
+        private const val WORK_MANAGER_CONCURRENCY = 4
+
         lateinit var instance: App
             private set
 

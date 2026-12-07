@@ -38,6 +38,14 @@ enum class PlaylistDownloadFormat(val qobuzFormatId: Int?) {
 
 enum class PlaylistDownloadPhase { IDENTIFYING, QUEUED, CANCELLED }
 
+/** Metadados mínimos de uma faixa acompanhada pelo painel (cancelamento/nova tentativa individual). */
+data class TrackedDownloadMeta(
+    val songId: String,
+    val title: String,
+    val artist: String,
+    val album: String,
+)
+
 /** Pedido de "baixar playlist" em andamento (ou o último que terminou), por playlist. */
 data class PlaylistDownloadJob(
     val playlistId: String,
@@ -49,6 +57,8 @@ data class PlaylistDownloadJob(
     val alreadyQueued: Int = 0,
     /** Músicas que este pedido colocou (ou achou) na fila: o painel acompanha cada uma. */
     val trackedIds: List<String> = emptyList(),
+    /** Metadados por songId para exibir nome/cancelar/retentar faixas individuais. */
+    val trackedMeta: Map<String, TrackedDownloadMeta> = emptyMap(),
     val phase: PlaylistDownloadPhase = PlaylistDownloadPhase.IDENTIFYING,
     val startedAtMs: Long = SystemClock.elapsedRealtime(),
     val firstQueuedAtMs: Long? = null,
@@ -104,10 +114,15 @@ object PlaylistDownloadCoordinator {
                 }
                 val job = _jobs.value[playlistId]
                 val rt = Runtime.getRuntime()
+                val modeLabel = when {
+                    SpotifyPlaybackResolver.legacyBatchForBenchmark -> "legacy"
+                    format != PlaylistDownloadFormat.YOUTUBE -> "direct_qobuz"
+                    else -> "adaptive"
+                }
                 Timber.tag("PlaylistBench").i(
                     "playlist=%s format=%s mode=%s tracks=%d identified_ms=%d first_queued_ms=%s " +
                         "queued=%d not_found=%d already_downloaded=%d already_queued=%d ms_per_track=%.0f heap_used_mb=%d",
-                    playlistId.takeLast(6), format, if (SpotifyPlaybackResolver.legacyBatchForBenchmark) "legacy" else "adaptive",
+                    playlistId.takeLast(6), format, modeLabel,
                     total, now - t0, job?.firstQueuedAtMs?.let { (it - t0).toString() } ?: "-",
                     result.queued, result.notFound, result.alreadyDownloaded, result.alreadyQueued,
                     (now - t0).toDouble() / total.coerceAtLeast(1),
@@ -132,12 +147,14 @@ object PlaylistDownloadCoordinator {
                 is PlaylistTrackEvent.Queued -> job.copy(
                     processed = processed,
                     trackedIds = job.trackedIds + event.songId,
+                    trackedMeta = job.trackedMeta + (event.songId to TrackedDownloadMeta(event.songId, event.title, event.artist, event.album)),
                     firstQueuedAtMs = job.firstQueuedAtMs ?: SystemClock.elapsedRealtime(),
                 )
                 is PlaylistTrackEvent.AlreadyQueued -> job.copy(
                     processed = processed,
                     alreadyQueued = job.alreadyQueued + 1,
                     trackedIds = job.trackedIds + event.songId,
+                    trackedMeta = job.trackedMeta + (event.songId to TrackedDownloadMeta(event.songId, event.title, event.artist, event.album)),
                 )
                 is PlaylistTrackEvent.AlreadyDownloaded -> job.copy(processed = processed, alreadyDownloaded = job.alreadyDownloaded + 1)
                 is PlaylistTrackEvent.NotFound -> job.copy(processed = processed, notFound = job.notFound + 1)
@@ -166,6 +183,48 @@ object PlaylistDownloadCoordinator {
             }
         }
         _jobs.update { map -> map + (playlistId to job.copy(phase = PlaylistDownloadPhase.CANCELLED)) }
+    }
+
+    /** Cancela uma única faixa pendente da playlist (não apaga se já concluiu). */
+    fun cancelTrack(context: Context, playlistId: String, songId: String, completedYoutubeIds: Set<String> = emptySet()) {
+        val job = _jobs.value[playlistId] ?: return
+        val appContext = context.applicationContext
+        if (job.format == PlaylistDownloadFormat.YOUTUBE) {
+            if (songId !in completedYoutubeIds) {
+                DownloadService.sendRemoveDownload(appContext, ExoDownloadService::class.java, songId, false)
+            }
+        } else {
+            FlacDownloader.cancelTrack(appContext, songId)
+        }
+    }
+
+    /** Reenfileira faixas que falharam neste pedido de playlist. */
+    fun retryFailed(context: Context, playlistId: String, failedSongIds: List<String>) {
+        val job = _jobs.value[playlistId] ?: return
+        if (failedSongIds.isEmpty()) return
+        val appContext = context.applicationContext
+        val workManager = WorkManager.getInstance(appContext)
+        for (songId in failedSongIds) {
+            val meta = job.trackedMeta[songId] ?: continue
+            if (job.format == PlaylistDownloadFormat.YOUTUBE) {
+                val request = androidx.media3.exoplayer.offline.DownloadRequest
+                    .Builder(songId, android.net.Uri.parse(songId))
+                    .setCustomCacheKey(songId)
+                    .setData(meta.title.toByteArray())
+                    .build()
+                DownloadService.sendAddDownload(appContext, ExoDownloadService::class.java, request, false)
+            } else {
+                workManager.cancelUniqueWork("flac_download_$songId")
+                FlacDownloader.downloadFlac(
+                    appContext,
+                    meta.songId,
+                    meta.title,
+                    meta.artist,
+                    meta.album,
+                    formatId = job.format.qobuzFormatId,
+                )
+            }
+        }
     }
 
     /** Some com o painel de um pedido que já terminou ou foi cancelado. */
