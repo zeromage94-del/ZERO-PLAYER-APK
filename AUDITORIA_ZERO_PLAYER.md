@@ -40,3 +40,39 @@ O usuário autorizou melhorar os motores de download. O limite da primeira rodad
 - `FlacDownloadWorker`: queda de conexão / timeout (`IOException`) agora resulta em `Result.retry()` com o backoff do WorkManager, até 5 tentativas, em vez de falhar o download no primeiro tropeço de rede. (A verificação de `Content-Length` e de integridade da primeira rodada continua.)
 
 Testado: as partes puras em Kotlin seguem passando no harness JVM; o worker (depende de Android) só compila no CI. **Não** testado em aparelho.
+
+## Terceira rodada — versão 1.4.4 (vídeos 152132/152133/152134)
+
+Ponto de restauração: tag `restauracao-antes-1.4.4` (commit 6239a8cf). Nenhum dado do usuário (biblioteca, banco, playlists, logins) é apagado ou migrado nesta versão.
+
+### Diagnóstico dos vídeos (gravados na 1.4.2)
+
+| Evidência no vídeo | Problema | Causa técnica | Arquivo responsável | Correção |
+|---|---|---|---|---|
+| Descrição de playlist do Spotify com `<a href=spotify:playlist:…>` na tela | HTML cru na interface | Descrição da API usada sem tratamento | `spotifycore/.../parser/SpotifyHomeParser.kt`, `SpotifyPlaylistParser.kt`, `api/SpotifyPlaylistQueryApi.kt` | Novo `SpotifyText.plain()` (remove tags, decodifica entidades), com teste |
+| Cookie do YouTube (`__Secure-…`) legível nas configurações | Segredo exposto na tela | `previewSecureValue` mostrava o começo do cookie | `ui/screens/settings/account/AccountContract.kt` | Prévia mascarada: só tamanho e 4 últimos caracteres |
+| Fonte "Monochrome" na qualidade de áudio | Proxy de TIDAL sem conta (contorna a restrição de acesso da plataforma) | Resolvedor Monochrome no registro de fontes lossless | `flaccore/.../monochrome/*`, `streaming/MonochromeStreamResolver.kt`, `di/AppModule.kt`, telas de Audio Lab | Removido por completo; ordem padrão só `qbdlx` (conta Qobuz do usuário) e addons |
+| Aba/itens TIDAL | Código TIDAL problemático | Canvas do TIDAL com token embutido no build | `canvas/TidalCanvasProvider.kt`, `App.kt`, `app/build.gradle.kts` | Fonte TIDAL do Canvas e `CANVAS_TIDAL_TOKEN` removidos (o resto do TIDAL Android já saiu na 1.4.3) |
+| Normalização ligada nas configurações | Som alterado por padrão | `AudioNormalizationKey` e `LowDataModeKey` liam `?: true` | `PureSound.kt`, `PassBlockers.kt`, `MusicService.kt`, `PlayerContract.kt`, `PlayerSettings.kt` e outros | Padrão `false` em todos os leitores; teste `PureSoundTest` atualizado |
+| Textos em inglês ("Downloading", "Recently played", "Audio Quality & Sources") | App fora de pt-BR | Strings sem tradução na 1.4.2 | `values-pt-rBR/strings.xml` | Já traduzidos na 1.4.3; conferido: 0 strings faltando em pt-BR |
+| Mini player cobrindo itens de lista e formulários | Sobreposição | Mini player fixo em telas de formulário | `ui/` (1.4.3) | Já corrigido na 1.4.3; conferido no emulador que fica acima da barra de navegação sem cobrir menus |
+| "Dessincronia" letra/música | Só atraso até a próxima faixa começar | Não é dessincronia real do relógio de áudio | — | Nenhuma mudança (não reproduzido como bug) |
+| Contagem de faixas mudando (69 → 63 → 31) | Contagem varia durante o carregamento paginado da playlist | Contador mostra o total parcial | — | Registrado como pendente (não reproduzido sem login Spotify) |
+| "Download failed", 0%, 0 B/s | Downloads falhando | Não reproduzido: sem conta Qobuz/YouTube no ambiente de teste | — | **Pendente** — precisa de conta real para reproduzir |
+| Configurações do Qobuz em inglês falando de "token pool" | Texto confuso; não existe pool embutido nesta build | Só o token colado pelo usuário é usado | `PlayerLosslessSection.kt` | Campos limpam espaços colados; validação real na Central de serviços |
+
+### Mudanças novas
+- **Central de serviços** (`settings/services`): estado real de YouTube Music, Spotify e Qobuz; botão que valida a conta Qobuz chamando `user/get` do próprio Qobuz e mostra nome, plano, país e qualidade liberada (Hi-Res, lossless ou só lossy). Nenhum token aparece.
+- **Links do Spotify** (`utils/SpotifyLinks.kt`): links de playlist/álbum colados na busca, no aviso de link copiado ou compartilhados para o app abrem a tela certa. Corrigido o fechamento do app com link aberto a frio ("Navigation graph has not been set").
+
+### Testes reais (emulador Android 15 x86_64, build fossMobile debug)
+- Testes unitários do app: 641 executados, 0 falhas (21 ignorados). spotifycore, flaccore e canvas: passando. Zero-Music-PC: 162 passando.
+- Reprodução real pelo YouTube Music ("Pumped Up Kicks", itag 140 AAC): AudioTrack em 44 100 Hz, 16 bits, estéreo, velocidade 1.0; medido 0,9997× tempo real em 20 s pelos frames do AudioFlinger, ou seja, **sem aceleração**. O emulador roda sem saída de som, então o chiado não foi avaliado de ouvido.
+- Link `https://open.spotify.com/playlist/…?si=…` com o app fechado: abre a tela da playlist sem crash (mostra "Spotify não está conectado", esperado sem login).
+- Central de serviços: abre em pt-BR com os três serviços e nenhum segredo visível.
+
+### Não testado (sem credenciais no ambiente)
+- Qobuz com conta real: download, qualidade verificada (formato, taxa, bits). O app só usa a conta do próprio usuário e nunca converte lossy para FLAC.
+- Download de playlist do Spotify ponta a ponta e a causa do "Download failed".
+- Não se promete bit-perfect: o Android pode reamostrar na saída do mixer.
+- Observação: o seletor de formato registrou 640 000 bps para o itag 140 e o preferiu ao Opus 251; não alterado nesta versão.

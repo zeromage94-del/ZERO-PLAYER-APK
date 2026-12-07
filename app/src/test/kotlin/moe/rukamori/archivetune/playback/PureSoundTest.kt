@@ -19,9 +19,9 @@ import org.junit.Test
 
 class PureSoundTest {
     @Test
-    fun `instalacao nova tem normalizacao e economia de dados ligadas, entao nao e som puro`() {
-        // sem nada salvo, o app usa normalização ligada e economia de dados ligada
-        assertTrue(PureSound.brokenBy(mutablePreferencesOf(), LabSound()))
+    fun `instalacao nova ja e som puro, sem normalizacao nem economia de dados`() {
+        // sem nada salvo, normalização e economia de dados ficam desligadas: nada altera o som
+        assertFalse(PureSound.brokenBy(mutablePreferencesOf(), LabSound()))
     }
 
     @Test

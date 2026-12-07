@@ -46,12 +46,16 @@ object SpotifyPlaybackResolver {
 
     private const val BACKGROUND_SPACING_MS = 2_500L
 
+    // Download de playlist pedido pelo usuário: algumas buscas ao mesmo tempo, com pausa curta.
+    private const val USER_BATCH_SPACING_MS = 400L
+
     private val matcher = TrackMatcher()
     private val scorer = SpotifySearchScorer(matcher)
 
     private val searchSemaphore = Semaphore(4)
     private val upcomingSemaphore = Semaphore(2)
     private val backgroundSemaphore = Semaphore(1)
+    private val userBatchSemaphore = Semaphore(3)
     private val playingSearches = AtomicInteger(0)
     private val upcomingSearches = AtomicInteger(0)
 
@@ -389,6 +393,11 @@ object SpotifyPlaybackResolver {
                                 upcomingSearches.decrementAndGet()
                             }
                         }
+                    MatchPriority.USER_BATCH ->
+                        userBatchSemaphore.withPermit {
+                            while (playingSearches.get() > 0) delay(YIELD_MS)
+                            searchOneByOne().also { delay(USER_BATCH_SPACING_MS) }
+                        }
                     MatchPriority.BACKGROUND ->
                         backgroundSemaphore.withPermit {
                             while (playingSearches.get() > 0 || upcomingSearches.get() > 0) delay(BACKGROUND_YIELD_MS)
@@ -475,6 +484,9 @@ enum class MatchPriority {
     UPCOMING,
 
     BACKGROUND,
+
+    /** Download de playlist pedido pelo usuário: mais rápido que BACKGROUND, cede para o que está tocando. */
+    USER_BATCH,
 }
 
 private enum class SearchMode { SONGS, SUMMARY }

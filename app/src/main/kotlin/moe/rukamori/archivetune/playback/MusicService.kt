@@ -1043,7 +1043,7 @@ class MusicService :
         val dspFlow = combine(
             audioLabStore.state,
             audioLabStore.bypassed,
-            dataStore.data.map { it[AudioNormalizationKey] ?: true }.distinctUntilChanged(),
+            dataStore.data.map { it[AudioNormalizationKey] ?: false }.distinctUntilChanged(),
             isMixing,
         ) { labState, bypassed, normalizeAudio, mixing ->
             SignalDspTelemetry(labState, bypassed, normalizeAudio, mixing)

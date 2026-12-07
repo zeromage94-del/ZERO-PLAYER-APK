@@ -39,28 +39,6 @@ class CanvasFacadeContractTest {
         }
     }
 
-    @Test
-    fun tidalBlankTokenFallsBackToDefaultWithoutThrowing() {
-        TidalCanvasProvider.initialize(null)
-        TidalCanvasProvider.initialize("   ")
-        TidalCanvasProvider.initialize("custom-test-token")
-        TidalCanvasProvider.initialize(null)
-    }
-
-    @Test
-    fun tidalVerticalSelectionThroughFacadeSkipsNetwork() {
-        runBlocking {
-            val result =
-                ArchiveTuneCanvas.getBySongArtist(
-                    song = "Test Track",
-                    artist = "Test Artist",
-                    source = CanvasSource.TIDAL,
-                    requireVertical = true,
-                )
-            assertNull(result)
-        }
-    }
-
     @Test(expected = CancellationException::class)
     fun getBySongArtistPropagatesExternalCancellation() {
         runBlocking {
@@ -122,7 +100,7 @@ class CanvasFacadeContractTest {
         val squareArtwork =
             CanvasArtwork(
                 name = "Square Track",
-                videoUrl = "https://resources.tidal.com/videos/123/1280x1280.mp4",
+                videoUrl = "https://example.com/videos/123/1280x1280.mp4",
             )
         assertTrue(squareArtwork.hasUsableCanvasAnimation(requireVertical = false))
         assertFalse(squareArtwork.hasUsableCanvasAnimation(requireVertical = true))
@@ -130,7 +108,7 @@ class CanvasFacadeContractTest {
         val verticalArtwork =
             CanvasArtwork(
                 name = "Vertical Track",
-                videoUrl = "https://resources.tidal.com/videos/123/1280x1280.mp4",
+                videoUrl = "https://example.com/videos/123/1280x1280.mp4",
                 videoUrlVertical = "https://example.com/vertical.mp4",
             )
         assertTrue(verticalArtwork.hasUsableCanvasAnimation(requireVertical = false))
@@ -242,7 +220,7 @@ class CanvasFacadeContractTest {
                 name = "Save Your Tears",
                 artist = "The Weeknd",
                 videoUrl = "https://example.com/video.mp4",
-                source = CanvasSource.TIDAL,
+                source = CanvasSource.SPOTIFY,
             )
         val attributedAppleMusic =
             acceptSongCandidate(

@@ -22,6 +22,11 @@ sealed interface QbdlxResolveResult {
 class QbdlxAuthException(val status: Int, message: String? = null) : RuntimeException(message)
 /** Thrown on any other non-2xx / network failure — transient, do NOT mark dead. */
 class QbdlxApiException(val status: Int, message: String? = null) : RuntimeException(message)
+/** O Qobuz recusou a assinatura do pedido: o App Secret não combina com o App ID. */
+class QbdlxSignatureException(val appId: String, internal val secret: String) :
+    RuntimeException("Qobuz recusou a assinatura (App Secret não combina com o App ID)") {
+    override fun toString(): String = "QbdlxSignatureException(appId=$appId)"
+}
 
 class QbdlxApiClient(
     private val config: FlacConfig,
@@ -39,7 +44,7 @@ class QbdlxApiClient(
     /** Search the Qobuz catalog. Throws [QbdlxAuthException] on 401, [QbdlxApiException] otherwise. */
     suspend fun search(query: String, token: String, limit: Int = 10): List<QbdlxTrack> =
         withContext(Dispatchers.IO) {
-            if (appId.isEmpty()) appId = config.qbdlxAppId()
+            appId = config.qbdlxAppId().ifEmpty { appId }
             val url = "$baseUrl/api.json/0.2/catalog/search".toHttpUrl().newBuilder()
                 .addQueryParameter("query", query)
                 .addQueryParameter("type", "tracks")
@@ -53,7 +58,45 @@ class QbdlxApiClient(
     /** Resolve a track id to a signed FLAC URL, classified. */
     suspend fun getFileUrl(trackId: Long, formatId: Int, token: String): QbdlxResolveResult =
         withContext(Dispatchers.IO) {
-            if (appId.isEmpty()) appId = config.qbdlxAppId()
+            var attempts = 0
+            var result: QbdlxResolveResult? = null
+            while (result == null) {
+                try {
+                    result = getFileUrlOnce(trackId, formatId, token)
+                } catch (e: QbdlxSignatureException) {
+                    // Secret errado: tenta o próximo candidato, se houver; senão o erro sobe claro.
+                    if (attempts++ < MAX_SECRET_ROTATIONS &&
+                        signingResolver.rotateSecretAfterRejection(e.appId, e.secret)
+                    ) {
+                        logger.w("assinatura recusada pelo Qobuz; tentando o próximo App Secret")
+                    } else {
+                        throw e
+                    }
+                }
+            }
+            result
+        }
+
+    /**
+     * Confere se App ID + App Secret assinam pedidos aceitos pelo Qobuz: busca uma faixa qualquer
+     * do catálogo e pede a URL dela. true = assinatura aceita; false = recusada (secret errado).
+     * Lança [QbdlxAuthException] se o token não for aceito.
+     */
+    suspend fun checkSigning(token: String): Boolean =
+        withContext(Dispatchers.IO) {
+            val track = search("Daft Punk Get Lucky", token, limit = 1).firstOrNull()
+                ?: throw QbdlxApiException(0, "catálogo vazio")
+            try {
+                getFileUrl(track.id, 6, token)
+                true
+            } catch (e: QbdlxSignatureException) {
+                false
+            }
+        }
+
+    private suspend fun getFileUrlOnce(trackId: Long, formatId: Int, token: String): QbdlxResolveResult =
+        withContext(Dispatchers.IO) {
+            appId = config.qbdlxAppId().ifEmpty { appId }
             // Sign with THIS token's own (app_id, app_secret): the pool spans more
             // than one app_id and a connected account carries its own pair. Sign
             // with the wrong secret and Qobuz returns a 30-second preview, not FLAC.
@@ -69,12 +112,41 @@ class QbdlxApiClient(
                 .addQueryParameter("request_sig", sig)
                 .addQueryParameter("intent", "stream")
                 .build()
-            val raw = get(url.toString(), token, appIdHeader = signing.appId)
+            val raw = try {
+                get(url.toString(), token, appIdHeader = signing.appId)
+            } catch (e: QbdlxApiException) {
+                if (e.status == 400 && e.message.orEmpty().contains("request_sig", ignoreCase = true)) {
+                    throw QbdlxSignatureException(signing.appId, signing.appSecret)
+                }
+                throw e
+            }
             val result = classify(json.decodeFromString<QbdlxFileUrl>(raw))
             if (result is QbdlxResolveResult.TokenDead) {
                 logger.w("getFileUrl classified TokenDead for track=$trackId fmt=$formatId; raw=${raw.take(300)}")
             }
             result
+        }
+
+    /**
+     * Valida o token do próprio usuário: devolve nome, país e o que a assinatura permite
+     * (lossless / hi-res), direto da resposta do Qobuz. Lança [QbdlxAuthException] se o token
+     * não for aceito.
+     */
+    suspend fun account(token: String): QbdlxAccountInfo =
+        withContext(Dispatchers.IO) {
+            appId = config.qbdlxAppId().ifEmpty { appId }
+            val url = "$baseUrl/api.json/0.2/user/get".toHttpUrl().newBuilder()
+                .addQueryParameter("app_id", appId)
+                .build()
+            val user = json.decodeFromString<QbdlxUser>(get(url.toString(), token))
+            val params = user.credential?.parameters
+            QbdlxAccountInfo(
+                name = user.displayName?.takeIf { it.isNotBlank() } ?: user.login.orEmpty(),
+                country = user.countryCode,
+                plan = params?.shortLabel ?: user.credential?.label,
+                lossless = params?.losslessStreaming == true || params?.hiresStreaming == true,
+                hiRes = params?.hiresStreaming == true,
+            )
         }
 
     private fun classify(f: QbdlxFileUrl): QbdlxResolveResult {
@@ -141,6 +213,7 @@ class QbdlxApiClient(
 
     private companion object {
         const val TAG = "QbdlxApiClient"
+        const val MAX_SECRET_ROTATIONS = 8
         const val ORIGIN = "https://www.qobuz.com"
         const val UA = "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Mobile Safari/537.36"
     }

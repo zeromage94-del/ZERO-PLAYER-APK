@@ -125,6 +125,9 @@ internal fun NavGraphBuilder.settingsNavigationRoutes(
     composable("settings/discord") {
         DiscordSettings(navController)
     }
+    composable("settings/services") {
+        moe.rukamori.archivetune.ui.screens.settings.services.ServicesCenterScreen(navController)
+    }
     composable("settings/integration") {
         IntegrationScreen(navController)
     }

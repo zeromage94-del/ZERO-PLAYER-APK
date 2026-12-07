@@ -59,7 +59,7 @@ fun PreferenceGroupScope.FlacTokenInputs(
             title = { Text(stringResource(R.string.qobuz_app_id)) },
             icon = { Icon(painterResource(R.drawable.lock), null) },
             value = qobuzAppId,
-            onValueChange = onQobuzAppIdChange,
+            onValueChange = { onQobuzAppIdChange(it.filterNot(Char::isWhitespace)) },
             isMasked = true,
         )
     }
@@ -68,7 +68,7 @@ fun PreferenceGroupScope.FlacTokenInputs(
             title = { Text(stringResource(R.string.qobuz_app_secret)) },
             icon = { Icon(painterResource(R.drawable.lock), null) },
             value = qobuzAppSecret,
-            onValueChange = onQobuzAppSecretChange,
+            onValueChange = { onQobuzAppSecretChange(it.filterNot(Char::isWhitespace)) },
             isMasked = true,
         )
     }
@@ -77,7 +77,7 @@ fun PreferenceGroupScope.FlacTokenInputs(
             title = { Text(stringResource(R.string.qobuz_user_auth_token)) },
             icon = { Icon(painterResource(R.drawable.lock), null) },
             value = qobuzUserAuthToken,
-            onValueChange = onQobuzUserAuthTokenChange,
+            onValueChange = { onQobuzUserAuthTokenChange(it.filterNot(Char::isWhitespace)) },
             isMasked = true,
         )
     }

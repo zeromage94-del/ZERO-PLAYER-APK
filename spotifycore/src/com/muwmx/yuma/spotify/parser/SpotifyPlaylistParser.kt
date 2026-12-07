@@ -34,7 +34,7 @@ internal object SpotifyPlaylistParser {
         return SpotifyPlaylist(
             id = playlistId,
             name = data.str("name") ?: "",
-            description = data.str("description"),
+            description = SpotifyText.plain(data.str("description")),
             images = parseGqlPlaylistImages(data.obj("images")),
             owner =
                 SpotifyPlaylistOwner(
@@ -82,7 +82,7 @@ internal object SpotifyPlaylistParser {
         return SpotifyPlaylist(
             id = uri.substringAfterLast(":"),
             name = data.str("name") ?: "",
-            description = data.str("description"),
+            description = SpotifyText.plain(data.str("description")),
             images = parseGqlPlaylistImages(data.obj("images")),
             owner =
                 SpotifyPlaylistOwner(

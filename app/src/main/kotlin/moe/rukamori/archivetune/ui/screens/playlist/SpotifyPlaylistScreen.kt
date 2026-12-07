@@ -66,6 +66,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.LocalPlayerAwareWindowInsets
+import moe.rukamori.archivetune.ui.main.LocalDownloadUtil
 import moe.rukamori.archivetune.ui.main.LocalPlayerConnection
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.constants.AppBarHeight
@@ -130,19 +131,33 @@ fun SpotifyPlaylistScreen(
     val lazyListState = rememberLazyListState()
     val hazeState = remember { HazeState() }
     var downloadProgress by remember { mutableStateOf<String?>(null) }
+    val downloadUtil = LocalDownloadUtil.current
     val downloadPlaylist: () -> Unit = {
         val db = database
         if (db != null && tracks.isNotEmpty() && downloadProgress == null) {
             downloadProgress = "0/${tracks.size}"
             scope.launch {
-                val result = SpotifyPlaylistDownload.start(context, db, tracks) { done, total ->
+                val result = SpotifyPlaylistDownload.start(
+                    context,
+                    db,
+                    tracks,
+                    alreadyDownloadedIds = downloadUtil.completedDownloadIds.value,
+                ) { done, total ->
                     downloadProgress = "$done/$total"
                 }
                 downloadProgress = null
-                val message = if (result.notFound == 0) {
-                    context.getString(R.string.download_playlist_queued, result.queued)
-                } else {
-                    context.getString(R.string.download_playlist_queued_partial, result.queued, result.notFound)
+                val message = buildString {
+                    append(
+                        if (result.notFound == 0) {
+                            context.getString(R.string.download_playlist_queued, result.queued)
+                        } else {
+                            context.getString(R.string.download_playlist_queued_partial, result.queued, result.notFound)
+                        },
+                    )
+                    if (result.alreadyDownloaded > 0) {
+                        append(" ")
+                        append(context.getString(R.string.download_playlist_already, result.alreadyDownloaded))
+                    }
                 }
                 android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
             }

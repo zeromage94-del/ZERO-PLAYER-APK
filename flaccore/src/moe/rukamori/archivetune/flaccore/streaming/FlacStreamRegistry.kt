@@ -13,8 +13,7 @@ import moe.rukamori.archivetune.flaccore.model.TrackQuery
  */
 class FlacStreamRegistry(
     private val qbdlx: suspend (TrackQuery, Int) -> FlacStreamUrl?,
-    private val monochrome: (suspend (TrackQuery, Int) -> FlacStreamUrl?)? = null,
-    private val providerOrder: suspend () -> List<String> = { listOf("monochrome", "qbdlx") },
+    private val providerOrder: suspend () -> List<String> = { listOf("qbdlx") },
     private val dynamicResolvers: suspend () -> Map<String, suspend (TrackQuery, Int) -> FlacStreamUrl?> = { emptyMap() },
 ) {
     private val logger = FlacLogger(TAG)
@@ -24,7 +23,6 @@ class FlacStreamRegistry(
         val dynamic = dynamicResolvers()
         val available = buildMap<String, suspend (TrackQuery, Int) -> FlacStreamUrl?> {
             put("qbdlx", qbdlx)
-            monochrome?.let { put("monochrome", it) }
             putAll(dynamic)
         }
 

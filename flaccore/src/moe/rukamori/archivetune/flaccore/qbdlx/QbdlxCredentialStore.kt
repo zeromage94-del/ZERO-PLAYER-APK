@@ -45,11 +45,31 @@ class QbdlxCredentialStore(
     internal var primaryAppSecret: String = ""
     internal var appSecretsRaw: String = ""
 
+    // O campo App Secret aceita vários secrets separados por vírgula (como o qobuz-dl guarda):
+    // o player web do Qobuz traz alguns e só um combina com o App ID. Usa-se o primeiro e, se o
+    // Qobuz recusar a assinatura, passa-se ao próximo ([rotateSecretAfterRejection]).
+    @Volatile
+    private var secretIndex = 0
+
+    internal suspend fun primarySecretCandidates(): List<String> =
+        config.qbdlxAppSecret().split(Regex("[,;\\s]+")).map { it.trim() }.filter { it.isNotEmpty() }
+
+    // Relido a cada uso: o usuário pode trocar App ID/Secret nas configurações sem reiniciar o app.
     private suspend fun ensureConfigLoaded() {
-        if (primaryAppId.isEmpty()) {
-            primaryAppId = config.qbdlxAppId()
-            primaryAppSecret = config.qbdlxAppSecret()
-        }
+        primaryAppId = config.qbdlxAppId()
+        val candidates = primarySecretCandidates()
+        if (secretIndex >= candidates.size) secretIndex = 0
+        primaryAppSecret = candidates.getOrElse(secretIndex) { "" }
+    }
+
+    override suspend fun rotateSecretAfterRejection(appId: String, rejectedSecret: String): Boolean {
+        ensureConfigLoaded()
+        if (appId != primaryAppId || rejectedSecret != primaryAppSecret) return false
+        val candidates = primarySecretCandidates()
+        if (secretIndex + 1 >= candidates.size) return false
+        secretIndex += 1
+        primaryAppSecret = candidates[secretIndex]
+        return true
     }
 
     /**

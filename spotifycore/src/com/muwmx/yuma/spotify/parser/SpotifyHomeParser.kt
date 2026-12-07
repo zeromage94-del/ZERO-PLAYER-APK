@@ -83,7 +83,7 @@ internal object SpotifyHomeParser {
             uri = uri,
             id = uri.substringAfterLast(":"),
             name = data.str("name") ?: "",
-            description = data.str("description"),
+            description = SpotifyText.plain(data.str("description")),
             format = data.str("format"),
             totalCount = data.obj("content")?.int("totalCount") ?: 0,
             imageUrl = imageUrl,

@@ -27,4 +27,10 @@ data class QbdlxSigning(val appId: String, val appSecret: String)
  */
 fun interface QbdlxSigningResolver {
     suspend fun signingFor(token: String): QbdlxSigning
+
+    /**
+     * O Qobuz recusou a assinatura (HTTP 400 "request_sig") feita com [rejectedSecret].
+     * Quem tem mais de um secret candidato troca para o próximo e devolve true para tentar de novo.
+     */
+    suspend fun rotateSecretAfterRejection(appId: String, rejectedSecret: String): Boolean = false
 }

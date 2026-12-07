@@ -19,7 +19,7 @@ class CanvasSourceTest {
         assertEquals(CanvasSource.BETTER_LYRICS, CanvasSource.fromString("BETTER_LYRICS"))
         assertEquals(CanvasSource.BETTER_LYRICS, CanvasSource.fromString("better_lyrics"))
         assertEquals(CanvasSource.APPLE_MUSIC, CanvasSource.fromString(" apple_music "))
-        assertEquals(CanvasSource.TIDAL, CanvasSource.fromString("Tidal"))
+        assertEquals(CanvasSource.ALL, CanvasSource.fromString("Tidal"))
         assertEquals(CanvasSource.SPOTIFY, CanvasSource.fromString("spotify"))
         assertEquals(CanvasSource.ALL, CanvasSource.fromString("ALL"))
     }
@@ -37,15 +37,14 @@ class CanvasSourceTest {
     fun acceptsValidatesProviderMembership() {
         assertTrue(CanvasSource.ALL.accepts(CanvasSource.BETTER_LYRICS))
         assertTrue(CanvasSource.ALL.accepts(CanvasSource.APPLE_MUSIC))
-        assertTrue(CanvasSource.ALL.accepts(CanvasSource.TIDAL))
         assertTrue(CanvasSource.ALL.accepts(CanvasSource.SPOTIFY))
         assertTrue(CanvasSource.ALL.accepts(null))
         assertFalse(CanvasSource.ALL.accepts(CanvasSource.ALL))
 
-        assertTrue(CanvasSource.TIDAL.accepts(CanvasSource.TIDAL))
-        assertFalse(CanvasSource.TIDAL.accepts(CanvasSource.APPLE_MUSIC))
-        assertFalse(CanvasSource.TIDAL.accepts(CanvasSource.BETTER_LYRICS))
-        assertFalse(CanvasSource.TIDAL.accepts(null))
+        assertTrue(CanvasSource.SPOTIFY.accepts(CanvasSource.SPOTIFY))
+        assertFalse(CanvasSource.SPOTIFY.accepts(CanvasSource.APPLE_MUSIC))
+        assertFalse(CanvasSource.SPOTIFY.accepts(CanvasSource.BETTER_LYRICS))
+        assertFalse(CanvasSource.SPOTIFY.accepts(null))
 
         assertFalse(CanvasSource.APPLE_MUSIC.accepts(null))
         assertFalse(CanvasSource.BETTER_LYRICS.accepts(null))

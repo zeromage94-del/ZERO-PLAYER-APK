@@ -44,7 +44,6 @@ import moe.rukamori.archivetune.constants.AutomixEnabledKey
 import moe.rukamori.archivetune.constants.CrossfadeDurationKey
 import moe.rukamori.archivetune.constants.CrossfadeEnabledKey
 import moe.rukamori.archivetune.constants.EnableLosslessKey
-import moe.rukamori.archivetune.constants.EnableMonochromeKey
 import moe.rukamori.archivetune.constants.LosslessProviderOrderKey
 import moe.rukamori.archivetune.constants.PlaybackSource
 import moe.rukamori.archivetune.constants.PlaybackSourceKey
@@ -77,8 +76,7 @@ fun AudioLabScreen(
     val (audioQuality) = rememberEnumPreference(AudioQualityKey, defaultValue = AudioQuality.AUTO)
     val (enableLossless) = rememberPreference(EnableLosslessKey, defaultValue = false)
     val (playbackSource) = rememberEnumPreference(PlaybackSourceKey, defaultValue = PlaybackSource.YT_MUSIC)
-    val (enableMonochrome) = rememberPreference(EnableMonochromeKey, defaultValue = true)
-    val (providerOrderRaw) = rememberPreference(LosslessProviderOrderKey, defaultValue = "monochrome,qbdlx")
+    val (providerOrderRaw) = rememberPreference(LosslessProviderOrderKey, defaultValue = "qbdlx")
     val (qobuzAppId) = rememberPreference(QobuzAppIdKey, defaultValue = "")
     val (qobuzAppSecret) = rememberPreference(QobuzAppSecretKey, defaultValue = "")
     val (qobuzUserAuthToken) = rememberPreference(QobuzUserAuthTokenKey, defaultValue = "")
@@ -224,7 +222,6 @@ fun AudioLabScreen(
 
         val losslessEnabled = enableLossless || playbackSource == PlaybackSource.FLAC
         val qobuzReady = qobuzAppId.isNotBlank() && qobuzAppSecret.isNotBlank() && qobuzUserAuthToken.isNotBlank()
-        val monochromeLabel = stringResource(R.string.provider_monochrome)
         val qobuzLabel = stringResource(R.string.provider_qobuz)
         val ytMusicLabel = stringResource(R.string.provider_yt_music)
         val activeLosslessProviders = providerOrderRaw
@@ -232,7 +229,6 @@ fun AudioLabScreen(
             .map { it.trim() }
             .mapNotNull { id ->
                 when (id) {
-                    "monochrome" -> if (enableMonochrome) monochromeLabel else null
                     "qbdlx" -> if (qobuzReady) qobuzLabel else null
                     else -> null
                 }

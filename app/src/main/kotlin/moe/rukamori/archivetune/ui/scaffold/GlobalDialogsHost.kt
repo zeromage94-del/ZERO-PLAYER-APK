@@ -97,6 +97,8 @@ import moe.rukamori.archivetune.utils.Updater
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.milliseconds
 
+private const val BATCH_GRACE_MS = 5_000L
+
 @Composable
 fun BoxScope.GlobalDialogsHost(
     navController: NavController,
@@ -122,6 +124,9 @@ fun BoxScope.GlobalDialogsHost(
 
     LaunchedEffect(activeDownloadIds) {
         if (activeDownloadIds.isEmpty()) {
+            // Playlists entram na fila uma faixa por vez: espera um pouco antes de zerar o lote,
+            // senão o aviso recomeça em "0 de 1" a cada faixa.
+            delay(BATCH_GRACE_MS)
             batchTrackedIds = emptySet()
             activeSessionDismissed = false
         } else {
@@ -136,7 +141,8 @@ fun BoxScope.GlobalDialogsHost(
     val downloadPopupState =
         remember(downloads, activeDownloadIds, batchTrackedIds, activeSessionDismissed, batchSummary) {
             when {
-                activeDownloadIds.isNotEmpty() && !activeSessionDismissed -> {
+                !activeSessionDismissed &&
+                    (activeDownloadIds.isNotEmpty() || (batchTrackedIds.isNotEmpty() && batchSummary == null)) -> {
                     val trackedIds = batchTrackedIds + activeDownloadIds
                     val totalCount = trackedIds.size.coerceAtLeast(1)
                     var finishedCount = 0

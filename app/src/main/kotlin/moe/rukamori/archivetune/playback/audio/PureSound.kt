@@ -34,7 +34,7 @@ object PureSound {
 
     /** O usuário escolheu um efeito (ou economia de dados) depois de ligar o som puro. */
     fun brokenBy(prefs: Preferences, lab: LabSound): Boolean =
-        blockers(prefs, lab).isNotEmpty() || (prefs[LowDataModeKey] ?: true)
+        blockers(prefs, lab).isNotEmpty() || (prefs[LowDataModeKey] ?: false)
 }
 
 /** Aplica o som puro nas preferências (os efeitos do Audio Lab são desligados à parte). */

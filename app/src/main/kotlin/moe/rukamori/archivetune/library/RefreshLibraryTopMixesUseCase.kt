@@ -9,7 +9,12 @@ package moe.rukamori.archivetune.library
 import android.content.Context
 import com.google.common.collect.ImmutableList
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import moe.rukamori.archivetune.ai.AiServiceConfig
 import moe.rukamori.archivetune.ai.AiTextService
 import moe.rukamori.archivetune.constants.AiApiKeyKey
@@ -240,15 +245,18 @@ private data class ValidatedTopMixSong(
         get() = ytmSong.toMediaMetadata()
 }
 
+// Até 100 buscas no YouTube Music: em sequência levavam 1–2 minutos. Em paralelo (limitado),
+// mantendo a ordem original do histórico.
+private const val YtmValidationParallelism = 8
+
 private suspend fun List<Song>.validateWithYtm(): List<ValidatedTopMixSong> {
     val localSongs = distinctBy { it.id }
-    return buildList {
-        localSongs.forEach { song ->
-            val validatedSong = song.validateWithYtm()
-            if (validatedSong != null) {
-                add(validatedSong)
-            }
-        }
+    val permits = Semaphore(YtmValidationParallelism)
+    return coroutineScope {
+        localSongs
+            .map { song -> async { permits.withPermit { song.validateWithYtm() } } }
+            .awaitAll()
+            .filterNotNull()
     }
 }
 

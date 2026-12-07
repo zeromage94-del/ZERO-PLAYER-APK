@@ -112,7 +112,7 @@ fun PlayerSettings(navController: NavController) {
     )
     val (lowDataMode, onLowDataModeChange) = rememberPreference(
         LowDataModeKey,
-        defaultValue = true,
+        defaultValue = false,
     )
     val (pureSound) = rememberPreference(PureSoundKey, defaultValue = DefaultPureSound)
     val playerService = LocalPlayerConnection.current?.service
@@ -127,7 +127,7 @@ fun PlayerSettings(navController: NavController) {
     )
     val (audioNormalization, onAudioNormalizationChange) = rememberPreference(
         AudioNormalizationKey,
-        defaultValue = true,
+        defaultValue = false,
     )
     val (autoSkipNextOnError, onAutoSkipNextOnErrorChange) = rememberPreference(
         AutoSkipNextOnErrorKey,

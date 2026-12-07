@@ -65,7 +65,7 @@ class CanvasCacheSourceIsolationTest {
             )
         index.persistEntry(tempDir, appleEntry)
 
-        assertNull(index.get("apple_track", source = CanvasSource.TIDAL))
+        assertNull(index.get("apple_track", source = CanvasSource.SPOTIFY))
 
         val untaggedArtwork =
             CanvasArtwork(
@@ -85,7 +85,7 @@ class CanvasCacheSourceIsolationTest {
             )
         index.persistEntry(tempDir, legacyEntry)
 
-        assertNull(index.get("legacy_track", source = CanvasSource.TIDAL))
+        assertNull(index.get("legacy_track", source = CanvasSource.SPOTIFY))
         assertNull(index.get("legacy_track", source = CanvasSource.APPLE_MUSIC))
 
         assertEquals(CanvasSource.APPLE_MUSIC, index.getEntry("apple_track")?.artwork?.source)
@@ -120,7 +120,7 @@ class CanvasCacheSourceIsolationTest {
         assertTrue(file.exists())
         assertNotNull(index.getEntry("track_b"))
 
-        val removedDifferent = index.removeIfDifferentSource("track_b", CanvasSource.TIDAL)
+        val removedDifferent = index.removeIfDifferentSource("track_b", CanvasSource.SPOTIFY)
         assertTrue(removedDifferent)
         assertFalse(file.exists())
         assertNull(index.getEntry("track_b"))
@@ -146,7 +146,7 @@ class CanvasCacheSourceIsolationTest {
             )
         index.persistEntry(tempDir, entry)
 
-        assertNull(index.getCurrentPlayable("track_c", requiredSource = CanvasSource.TIDAL))
+        assertNull(index.getCurrentPlayable("track_c", requiredSource = CanvasSource.SPOTIFY))
         assertNull(index.getCurrentPlayable("track_c", requiredSource = CanvasSource.BETTER_LYRICS))
     }
 
@@ -170,14 +170,14 @@ class CanvasCacheSourceIsolationTest {
             downloader.downloadArtworkInBackground(
                 directory = tempDir,
                 mediaId = mediaId,
-                artwork = CanvasArtwork(source = CanvasSource.TIDAL),
+                artwork = CanvasArtwork(source = CanvasSource.SPOTIFY),
             )
 
             val replacedJob = downloader.getJob(mediaId)
             assertNotNull(replacedJob)
-            assertEquals(CanvasSource.TIDAL, downloader.getSource(mediaId))
+            assertEquals(CanvasSource.SPOTIFY, downloader.getSource(mediaId))
             assertTrue(initialJob!!.isCancelled)
-            assertTrue(downloader.isJobCurrent(mediaId, replacedJob!!, CanvasSource.TIDAL))
+            assertTrue(downloader.isJobCurrent(mediaId, replacedJob!!, CanvasSource.SPOTIFY))
             assertFalse(downloader.isJobCurrent(mediaId, initialJob, CanvasSource.APPLE_MUSIC))
 
             testScheduler.advanceUntilIdle()
@@ -202,7 +202,7 @@ class CanvasCacheSourceIsolationTest {
                 target = target,
                 fileName = fileName,
                 job = cancelledJob,
-                expectedSource = CanvasSource.TIDAL,
+                expectedSource = CanvasSource.SPOTIFY,
             )
         assertNull(resultCancelled)
         assertFalse(target.exists())
@@ -217,7 +217,7 @@ class CanvasCacheSourceIsolationTest {
                 target = target,
                 fileName = fileName,
                 job = unregisteredJob,
-                expectedSource = CanvasSource.TIDAL,
+                expectedSource = CanvasSource.SPOTIFY,
             )
         assertNull(resultMismatched)
         assertFalse(target.exists())
@@ -228,7 +228,7 @@ class CanvasCacheSourceIsolationTest {
     fun commitEntryAtomicallySuppressesStaleOrCancelledJob() {
         val downloader = CanvasVideoDownloader(index)
         val mediaId = "track_f"
-        val artwork = CanvasArtwork(source = CanvasSource.TIDAL, name = "Track F")
+        val artwork = CanvasArtwork(source = CanvasSource.SPOTIFY, name = "Track F")
         val entry =
             CanvasCacheEntry(
                 mediaId = mediaId,
@@ -245,7 +245,7 @@ class CanvasCacheSourceIsolationTest {
                 mediaId = mediaId,
                 entry = entry,
                 job = cancelledJob,
-                expectedSource = CanvasSource.TIDAL,
+                expectedSource = CanvasSource.SPOTIFY,
                 directory = tempDir,
             )
         assertFalse(persistedCancelled)
@@ -257,7 +257,7 @@ class CanvasCacheSourceIsolationTest {
                 mediaId = mediaId,
                 entry = entry,
                 job = unregisteredJob,
-                expectedSource = CanvasSource.TIDAL,
+                expectedSource = CanvasSource.SPOTIFY,
                 directory = tempDir,
             )
         assertFalse(persistedMismatched)

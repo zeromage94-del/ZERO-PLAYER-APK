@@ -827,9 +827,8 @@
     <string name="canvas_source">Источник Canvas</string>
     <string name="canvas_better_lyrics">BetterLyrics</string>
     <string name="canvas_apple_music">Apple Music</string>
-    <string name="canvas_tidal">TIDAL</string>
     <string name="canvas_source_all">Все</string>
-    <string name="canvas_source_all_desc">Сначала BetterLyrics, затем Apple Music и TIDAL</string>
+    <string name="canvas_source_all_desc">Сначала BetterLyrics, затем Apple Music</string>
     <string name="canvas_provider_health">Состояние источников</string>
     <string name="canvas_health_not_checked">Не проверено</string>
     <string name="canvas_health_checking">Проверка…</string>
@@ -1687,8 +1686,6 @@
     <string name="quick_picks_hero_rolling">Выбираем…</string>
     <string name="quick_picks_hero_roll_again">Ещё раз</string>
     <string name="quick_picks_hero_roll_result">Твой трек</string>
-    <string name="monochrome_config_subtitle">Поддерживает только стриминг FLAC. Скачивание файлов FLAC требует Qobuz.</string>
-    <string name="monochrome_streaming_notice">Monochrome поддерживает только стриминг FLAC. Для скачивания файлов FLAC необходимо настроить Qobuz.</string>
 
     <!-- Audio Pass -->
     <string name="audiopass_hub_title">Audio Pass</string>
