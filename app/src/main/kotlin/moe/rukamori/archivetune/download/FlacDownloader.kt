@@ -28,6 +28,19 @@ object FlacDownloader {
     /** Tag comum a todos os downloads FLAC: fila, contagem e "Tentar de novo". */
     const val TAG = "flac_download"
 
+    /** Formato pedido explicitamente ao worker (Data key); ausente = FLAC na qualidade das configurações. */
+    const val KEY_FORMAT_ID = "formatId"
+
+    /** Tag "song:<id>" em cada pedido: o painel da playlist acompanha cada música pela fila. */
+    const val SONG_TAG_PREFIX = "song:"
+
+    /** Saída do worker: bytes gravados e extensão real do arquivo (flac/mp3). */
+    const val OUT_BYTES = "bytes"
+    const val OUT_EXT = "ext"
+
+    /** format_id do Qobuz para MP3 320 kbps — o arquivo que o próprio Qobuz entrega, sem conversão. */
+    const val FORMAT_MP3_320 = 5
+
     /**
      * Nome da pasta do álbum. O player nem sempre sabe o álbum na hora de pedir o download
      * (vinha vazio e virava a pasta "untitled"); aí vale o álbum salvo na biblioteca, e só sem
@@ -42,6 +55,7 @@ object FlacDownloader {
         title: String,
         artist: String,
         album: String,
+        formatId: Int? = null,
     ) {
         val data =
             Data.Builder()
@@ -49,6 +63,7 @@ object FlacDownloader {
                 .putString("title", title)
                 .putString("artist", artist)
                 .putString("album", album)
+                .apply { if (formatId != null) putInt(KEY_FORMAT_ID, formatId) }
                 .build()
 
         // Preferências do usuário: só no Wi-Fi e/ou só carregando (cache em memória, sem travar a tela)
@@ -65,6 +80,7 @@ object FlacDownloader {
                 .setConstraints(constraints)
                 .setInputData(data)
                 .addTag(TAG)
+                .addTag(SONG_TAG_PREFIX + songId)
                 .build()
 
         WorkManager.getInstance(context).enqueueUniqueWork("flac_download_$songId", ExistingWorkPolicy.KEEP, request)

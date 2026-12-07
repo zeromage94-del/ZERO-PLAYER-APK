@@ -130,39 +130,51 @@ fun SpotifyPlaylistScreen(
     val tracks = state.tracks
     val lazyListState = rememberLazyListState()
     val hazeState = remember { HazeState() }
-    var downloadProgress by remember { mutableStateOf<String?>(null) }
     val downloadUtil = LocalDownloadUtil.current
     val canDownloadFlac = moe.rukamori.archivetune.utils.rememberCanDownloadFlac()
+    // O pedido vive no coordenador (fora da tela): sair da playlist não cancela mais a identificação.
+    val downloadJobs by moe.rukamori.archivetune.download.PlaylistDownloadCoordinator.jobs.collectAsStateWithLifecycle()
+    val downloadJob = playlist?.id?.let { downloadJobs[it] }
+    val downloadProgress: String? =
+        downloadJob?.takeIf { it.phase == moe.rukamori.archivetune.download.PlaylistDownloadPhase.IDENTIFYING }
+            ?.let { "${it.processed}/${it.total}" }
+    var announcedJob by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(downloadJob?.phase, downloadJob?.startedAtMs) {
+        val job = downloadJob ?: return@LaunchedEffect
+        if (job.phase != moe.rukamori.archivetune.download.PlaylistDownloadPhase.QUEUED || announcedJob == job.startedAtMs) return@LaunchedEffect
+        announcedJob = job.startedAtMs
+        val queued = job.trackedIds.size - job.alreadyQueued
+        val message = buildString {
+            append(
+                if (job.notFound == 0) {
+                    context.getString(R.string.download_playlist_queued, queued)
+                } else {
+                    context.getString(R.string.download_playlist_queued_partial, queued, job.notFound)
+                },
+            )
+            if (job.alreadyDownloaded > 0) {
+                append(" ")
+                append(context.getString(R.string.download_playlist_already, job.alreadyDownloaded))
+            }
+        }
+        android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+    }
     val downloadPlaylist: () -> Unit = {
         val db = database
-        if (db != null && tracks.isNotEmpty() && downloadProgress == null) {
-            downloadProgress = "0/${tracks.size}"
-            scope.launch {
-                val result = SpotifyPlaylistDownload.start(
-                    context,
-                    db,
-                    tracks,
-                    alreadyDownloadedIds = downloadUtil.completedDownloadIds.value,
-                    asFlac = canDownloadFlac,
-                ) { done, total ->
-                    downloadProgress = "$done/$total"
-                }
-                downloadProgress = null
-                val message = buildString {
-                    append(
-                        if (result.notFound == 0) {
-                            context.getString(R.string.download_playlist_queued, result.queued)
-                        } else {
-                            context.getString(R.string.download_playlist_queued_partial, result.queued, result.notFound)
-                        },
-                    )
-                    if (result.alreadyDownloaded > 0) {
-                        append(" ")
-                        append(context.getString(R.string.download_playlist_already, result.alreadyDownloaded))
-                    }
-                }
-                android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
-            }
+        val id = playlist?.id
+        if (db != null && id != null && tracks.isNotEmpty() && downloadProgress == null) {
+            moe.rukamori.archivetune.download.PlaylistDownloadCoordinator.start(
+                context,
+                db,
+                id,
+                tracks,
+                alreadyDownloadedIds = downloadUtil.completedDownloadIds.value,
+                format = if (canDownloadFlac) {
+                    moe.rukamori.archivetune.download.PlaylistDownloadFormat.FLAC
+                } else {
+                    moe.rukamori.archivetune.download.PlaylistDownloadFormat.YOUTUBE
+                },
+            )
         }
     }
     val systemBarsTopPadding = WindowInsets.systemBars.asPaddingValues().calculateTopPadding()

@@ -140,4 +140,36 @@ class QobuzCandidateMatcherTest {
     @Test fun `MIN_CONFIDENCE threshold value is preserved`() {
         assertEquals(0.5f, QobuzCandidateMatcher.MIN_CONFIDENCE, 0.0001f)
     }
+
+    private fun score(queryTitle: String, candTitle: String, candVersion: String? = null) =
+        QobuzCandidateMatcher.confidence(
+            query = TrackQuery(artist = "Drake", title = queryTitle, durationMs = 200_000),
+            candTitle = candTitle,
+            candArtist = "Drake",
+            candIsrc = null,
+            candDurationSec = 200,
+            candStreamable = true,
+            candVersion = candVersion,
+        )
+
+    @Test fun `versao ao vivo no campo version do Qobuz e recusada`() {
+        assertEquals(0f, score("Quebec", "Quebec", candVersion = "Live"), 0.0001f)
+    }
+
+    @Test fun `remix entre parenteses e recusado mesmo com titulo igual depois do normalize`() {
+        assertEquals(0f, score("Quebec", "Quebec (Remix)"), 0.0001f)
+        assertEquals(0f, score("Quebec", "Quebec - Sped Up"), 0.0001f)
+        assertEquals(0f, score("Quebec", "Quebec (Acoustic Version)"), 0.0001f)
+        assertEquals(0f, score("Quebec", "Quebec", candVersion = "Instrumental"), 0.0001f)
+    }
+
+    @Test fun `quando o pedido e a versao ao vivo so a versao ao vivo serve`() {
+        assertEquals(0f, score("Quebec (Live)", "Quebec"), 0.0001f)
+        assertTrue(score("Quebec (Live)", "Quebec", candVersion = "Live") >= QobuzCandidateMatcher.MIN_CONFIDENCE)
+    }
+
+    @Test fun `remaster e titulo com a palavra live continuam aceitos`() {
+        assertEquals(1f, score("Quebec", "Quebec", candVersion = "Remastered 2024"), 0.0001f)
+        assertEquals(1f, score("Live Your Life", "Live Your Life"), 0.0001f)
+    }
 }

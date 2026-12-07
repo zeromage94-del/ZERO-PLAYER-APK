@@ -96,6 +96,26 @@ class QbdlxApiClientTest {
         assertTrue(r is QbdlxResolveResult.TokenDead)
     }
 
+    @Test fun `MP3 320 pedido e entregue completo vira Ok mp3`() = runTest {
+        server.enqueue(MockResponse().setBody("""{"url":"https://cdn/file.mp3","format_id":5,"sampling_rate":44.1,"sample":false}"""))
+        val r = client.getFileUrl(trackId = 42, formatId = 5, token = "tok")
+        val ok = r as QbdlxResolveResult.Ok
+        assertEquals("mp3", ok.codec)
+        assertEquals(44100, ok.sampleRateHz)
+    }
+
+    @Test fun `MP3 320 pedido mas so previa de 30 s nao conta como download`() = runTest {
+        server.enqueue(MockResponse().setBody("""{"url":"https://cdn/file?range=20-30","format_id":5,"sample":true}"""))
+        val r = client.getFileUrl(trackId = 42, formatId = 5, token = "tok")
+        assertTrue(r is QbdlxResolveResult.TokenDead)
+    }
+
+    @Test fun `FLAC pedido e Qobuz devolve MP3 nao e chamado de FLAC`() = runTest {
+        server.enqueue(MockResponse().setBody("""{"url":"https://cdn/file.mp3","format_id":5,"sample":false}"""))
+        val r = client.getFileUrl(trackId = 42, formatId = 6, token = "tok")
+        assertTrue(r is QbdlxResolveResult.TokenDead)
+    }
+
     @Test fun `getFileUrl RegionLocked when restricted with no usable url`() = runTest {
         server.enqueue(MockResponse().setBody("""{"format_id":6,"restrictions":[{"code":"TrackRestrictedByRights"}]}"""))
         val r = client.getFileUrl(trackId = 42, formatId = 27, token = "tok")

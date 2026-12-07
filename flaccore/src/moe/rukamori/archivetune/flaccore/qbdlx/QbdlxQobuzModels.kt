@@ -19,6 +19,8 @@ data class QbdlxTrackList(val items: List<QbdlxTrack> = emptyList())
 data class QbdlxTrack(
     val id: Long = 0,
     val title: String = "",
+    /** "Live", "Remix", "Acoustic", "Remastered 2011"... — o Qobuz põe a versão fora do título. */
+    val version: String? = null,
     val isrc: String? = null,
     val duration: Int = 0,                        // seconds
     val streamable: Boolean = true,

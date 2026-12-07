@@ -625,6 +625,11 @@ jobs:
           - Importar playlist por link (Central de serviços): cole um link do Spotify ou do YouTube Music.
           - Mix diário mais rápido com IA configurada (validação em paralelo).
           - Secrets e tokens ficam mascarados também durante a edição. Rótulo de qualidade máxima do YouTube honesto (~160 kbps; 256 kbps só com Premium).
+          - Qobuz não troca mais a música por remix, ao vivo, acústica, instrumental ou sped up (antes o texto entre parênteses era ignorado na comparação).
+          - "Baixar playlist" continua rodando ao sair da tela da playlist (antes a identificação parava no meio), não enfileira de novo o que já está na fila e busca as faixas com limite adaptativo (4 a 6 ao mesmo tempo, recua sozinho se o serviço reclamar).
+          - Baixar uma playlist inteira não mostra mais um aviso por faixa: o progresso fica na notificação.
+          - Base pronta para MP3 320 kbps do próprio Qobuz (sem conversão); a escolha de formato na tela ainda não foi ligada.
+          - O link assinado do FLAC não aparece mais nos logs.
 
           **Da versão 1.4.3**
           - Som puro: novo interruptor em Configurações › Player, ligado por padrão. A música sai como a fonte envia, na qualidade máxima: sem equalizador, efeitos, normalização, pular silêncio, transições, mudança de velocidade ou economia de dados. Velocidade e tom voltam a 1x. Se você ligar algum efeito depois, o interruptor desliga sozinho para mostrar que o som deixou de ser puro.

@@ -36,6 +36,7 @@ object QobuzCandidateMatcher {
         candIsrc: String?,
         candDurationSec: Int,
         candStreamable: Boolean,
+        candVersion: String? = null,
     ): Float {
         if (!candStreamable) return 0f
 
@@ -46,6 +47,14 @@ object QobuzCandidateMatcher {
             queryIsrc.equals(candidateIsrc, ignoreCase = true)
         ) {
             return 0.95f
+        }
+
+        // Versão diferente (ao vivo, remix, acústica, instrumental, sped up...) é outra música para
+        // quem ouve: a tela mostraria a faixa pedida tocando outra gravação. O normalize() abaixo
+        // apaga o que está entre parênteses, então a checagem usa o texto completo + o campo
+        // "version" do Qobuz, antes de qualquer pontuação.
+        if (versionMarkers(query.title) != versionMarkers("$candTitle ${candVersion.orEmpty()}")) {
+            return 0f
         }
 
         val titleSim = jaccard(normalize(query.title), normalize(candTitle))
@@ -85,6 +94,25 @@ object QobuzCandidateMatcher {
     }
 
     // ── Pure-function helpers ────────────────────────────────────────────
+
+    private val VERSION_MARKERS: List<Pair<String, Regex>> = listOf(
+        "live" to Regex("""\b(live|ao vivo|en vivo|unplugged)\b"""),
+        "remix" to Regex("""\b(remix|remixed|rmx|bootleg|vip mix)\b"""),
+        "acoustic" to Regex("""\b(acoustic|acústic[oa]|acustic[oa])\b"""),
+        "instrumental" to Regex("""\b(instrumental|karaoke|backing track)\b"""),
+        "speed" to Regex("""\b(sped[ -]?up|speed up|slowed|nightcore|reverb)\b"""),
+        "acapella" to Regex("""\b(a ?cappella|acapella)\b"""),
+        "demo" to Regex("""\bdemo\b"""),
+    )
+
+    /**
+     * Quais marcas de "outra versão" aparecem no texto. "Remastered" e "Radio Edit" ficam de fora
+     * de propósito: é a mesma gravação (a diferença de duração já é tratada à parte).
+     */
+    fun versionMarkers(text: String): Set<String> {
+        val lower = text.lowercase()
+        return VERSION_MARKERS.filter { (_, regex) -> regex.containsMatchIn(lower) }.mapTo(HashSet()) { it.first }
+    }
 
     /**
      * Lowercase + strip parenthetical content, "feat./featuring"

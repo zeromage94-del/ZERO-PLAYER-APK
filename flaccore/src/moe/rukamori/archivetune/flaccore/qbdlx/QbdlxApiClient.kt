@@ -120,9 +120,14 @@ class QbdlxApiClient(
                 }
                 throw e
             }
-            val result = classify(json.decodeFromString<QbdlxFileUrl>(raw))
+            val file = json.decodeFromString<QbdlxFileUrl>(raw)
+            val result = classify(file, formatId)
             if (result is QbdlxResolveResult.TokenDead) {
-                logger.w("getFileUrl classified TokenDead for track=$trackId fmt=$formatId; raw=${raw.take(300)}")
+                // Sem a URL (ela carrega a assinatura do download): só o que explica a recusa.
+                logger.w(
+                    "getFileUrl classified TokenDead for track=$trackId fmt=$formatId; " +
+                        "got fmt=${file.formatId} sample=${file.sample} restrictions=${file.restrictions.map { it.code }}",
+                )
             }
             result
         }
@@ -149,9 +154,18 @@ class QbdlxApiClient(
             )
         }
 
-    private fun classify(f: QbdlxFileUrl): QbdlxResolveResult {
-        val dead = f.sample || f.formatId == 5 ||
+    private fun classify(f: QbdlxFileUrl, requestedFormat: Int): QbdlxResolveResult {
+        val unauthenticated = f.sample ||
             f.restrictions.any { it.code.equals("UserUnauthenticated", ignoreCase = true) }
+        if (requestedFormat == MP3_320_FORMAT_ID) {
+            // MP3 320 pedido de propósito: só vale o arquivo completo que o próprio Qobuz entrega
+            // nesse formato (nunca uma prévia de 30 s, nunca algo convertido).
+            if (unauthenticated) return QbdlxResolveResult.TokenDead
+            if (f.url.isNullOrBlank() || f.formatId != MP3_320_FORMAT_ID) return QbdlxResolveResult.RegionLocked
+            return QbdlxResolveResult.Ok(f.url, "mp3", 0, (f.samplingRate * 1000f).toInt())
+        }
+        // FLAC pedido e o Qobuz devolveu MP3 (fmt 5) = a conta/token não libera lossless.
+        val dead = unauthenticated || f.formatId == MP3_320_FORMAT_ID
         if (dead) return QbdlxResolveResult.TokenDead
         if (f.url.isNullOrBlank() || f.formatId < 6) return QbdlxResolveResult.RegionLocked
         // formatId >= 6 here (5 already returned TokenDead) → always FLAC.
@@ -214,6 +228,8 @@ class QbdlxApiClient(
     private companion object {
         const val TAG = "QbdlxApiClient"
         const val MAX_SECRET_ROTATIONS = 8
+        /** Qobuz format_id do MP3 320 kbps (6 = FLAC 16/44,1; 7 e 27 = Hi-Res). */
+        const val MP3_320_FORMAT_ID = 5
         const val ORIGIN = "https://www.qobuz.com"
         const val UA = "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Mobile Safari/537.36"
     }

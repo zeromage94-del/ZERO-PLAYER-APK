@@ -16,4 +16,7 @@ data class StreamUrl(
 
 interface LosslessStreamResolver {
     suspend fun resolve(song: Song, quality: FlacQuality): StreamUrl?
+
+    /** Pede um format_id específico do Qobuz (ex.: 5 = MP3 320). null = a fonte não oferece. */
+    suspend fun resolveFormat(song: Song, formatId: Int): StreamUrl? = null
 }

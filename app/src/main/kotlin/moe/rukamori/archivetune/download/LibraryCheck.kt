@@ -41,6 +41,13 @@ object LibraryCheck {
     fun sameTrack(a: String, b: String): Boolean =
         normalizedKey(a).isNotEmpty() && normalizedKey(a) == normalizedKey(b) && versionTags(a) == versionTags(b)
 
+    /** Abaixo disso um "MP3" é cabeçalho ou prévia, não a faixa. */
+    const val MIN_AUDIO_BYTES = 200_000L
+
+    /** [fileName] é o MP3 desta faixa (mesmo título e mesma versão)? */
+    fun isMp3Of(title: String, fileName: String): Boolean =
+        fileName.endsWith(".mp3", ignoreCase = true) && sameTrack(title, fileName.substringBeforeLast('.'))
+
     /** Procura entre os nomes de arquivo já existentes um que seja a mesma faixa. */
     fun findExisting(title: String, fileNames: Collection<String>): String? =
         fileNames.firstOrNull { name ->

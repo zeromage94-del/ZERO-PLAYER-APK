@@ -65,7 +65,7 @@ internal fun MusicService.resolveFlacPlaybackDataSpec(
                     val formatKey = formatIdForSource(mediaId, PlaybackSource.FLAC)
 
                     if (result != null) {
-                        Timber.tag("FLAC_PLAYBACK").i("FLAC resolved successfully: origin=${result.origin}, url=${result.url}")
+                        Timber.tag("FLAC_PLAYBACK").i("FLAC resolved successfully: origin=${result.origin}, ${result.bitsPerSample ?: "?"}-bit/${result.sampleRateHz ?: "?"} Hz")
                         if (enableMemoryCache) {
                             losslessUrlCache.put(formatKey, result)
                         }

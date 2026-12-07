@@ -56,6 +56,15 @@ object SpotifyPlaybackResolver {
     private val upcomingSemaphore = Semaphore(2)
     private val backgroundSemaphore = Semaphore(1)
     private val userBatchSemaphore = Semaphore(3)
+
+    /** Buscas de "baixar playlist": limite adaptativo (4 → até 6; cai para 2 com erro). */
+    private val userBatchLimiter = AdaptiveLimiter(min = 2, max = 6, initial = 4)
+
+    /**
+     * Só para medir antes × depois no mesmo APK (build debug): true volta ao modo antigo,
+     * 3 buscas fixas com 400 ms de pausa.
+     */
+    @Volatile var legacyBatchForBenchmark: Boolean = false
     private val playingSearches = AtomicInteger(0)
     private val upcomingSearches = AtomicInteger(0)
 
@@ -394,9 +403,20 @@ object SpotifyPlaybackResolver {
                             }
                         }
                     MatchPriority.USER_BATCH ->
-                        userBatchSemaphore.withPermit {
-                            while (playingSearches.get() > 0) delay(YIELD_MS)
-                            searchOneByOne().also { delay(USER_BATCH_SPACING_MS) }
+                        if (legacyBatchForBenchmark) {
+                            userBatchSemaphore.withPermit {
+                                while (playingSearches.get() > 0) delay(YIELD_MS)
+                                searchOneByOne().also { delay(USER_BATCH_SPACING_MS) }
+                            }
+                        } else {
+                            userBatchLimiter.withPermit {
+                                // Quem está tocando agora sempre passa na frente do lote.
+                                while (playingSearches.get() > 0) delay(YIELD_MS)
+                                searchOneByOne().also {
+                                    userBatchLimiter.report(success = failedSearches.get() == 0)
+                                    delay(userBatchLimiter.spacingMs)
+                                }
+                            }
                         }
                     MatchPriority.BACKGROUND ->
                         backgroundSemaphore.withPermit {

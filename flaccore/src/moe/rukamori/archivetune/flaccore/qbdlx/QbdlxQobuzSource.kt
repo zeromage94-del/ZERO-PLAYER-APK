@@ -98,7 +98,16 @@ class QbdlxQobuzSource(
                         .map { it to confidence(query, it) }
                         .filter { it.second >= QobuzCandidateMatcher.MIN_CONFIDENCE }
                         .maxByOrNull { it.second }
-                    if (match != null) return Triple(match.first, match.second, token)
+                    if (match != null) {
+                        val t = match.first
+                        // Prova de que o áudio é a música pedida: pedido × escolhido, sem dados de conta.
+                        logger.i(
+                            "match '${query.title}' (${query.durationMs?.div(1000) ?: "?"}s) -> " +
+                                "'${t.title}${t.version?.let { " [$it]" }.orEmpty()}' by '${t.performer?.name.orEmpty()}' " +
+                                "(${t.duration}s) conf=${"%.2f".format(match.second)}",
+                        )
+                        return Triple(t, match.second, token)
+                    }
                 }
                 return null // searched all terms, no match (search itself succeeded)
             } catch (e: QbdlxAuthException) {
@@ -219,6 +228,7 @@ class QbdlxQobuzSource(
         QobuzCandidateMatcher.confidence(
             query = query,
             candTitle = candidate.title,
+            candVersion = candidate.version,
             candArtist = candidate.performer?.name.orEmpty(),
             candIsrc = candidate.isrc,
             candDurationSec = candidate.duration,

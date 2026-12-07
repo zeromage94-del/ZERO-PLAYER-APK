@@ -13,7 +13,9 @@ import javax.inject.Singleton
 class FlacCoreLosslessStreamResolver @Inject constructor(
     private val registry: FlacStreamRegistry
 ) : LosslessStreamResolver {
-    override suspend fun resolve(song: Song, quality: FlacQuality): StreamUrl? {
+    override suspend fun resolve(song: Song, quality: FlacQuality): StreamUrl? = resolveFormat(song, quality.streamQuality)
+
+    override suspend fun resolveFormat(song: Song, formatId: Int): StreamUrl? {
         val artistName = song.artists.mapNotNull { it.name.takeIf(String::isNotBlank) }.joinToString(", ")
         val query = TrackQuery(
             artist = artistName,
@@ -24,7 +26,7 @@ class FlacCoreLosslessStreamResolver @Inject constructor(
             explicit = song.song.explicit
         )
         
-        val flacUrl = registry.resolve(query, quality.streamQuality) ?: return null
+        val flacUrl = registry.resolve(query, formatId) ?: return null
         
         return StreamUrl(
             url = flacUrl.url,
