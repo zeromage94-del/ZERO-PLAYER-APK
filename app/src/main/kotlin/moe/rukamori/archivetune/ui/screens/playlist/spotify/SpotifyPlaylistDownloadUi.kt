@@ -56,10 +56,10 @@ internal fun PlaylistDownloadFormatDialog(
     onDismiss: () -> Unit,
     onConfirm: (PlaylistDownloadFormat) -> Unit,
 ) {
-    val safeInitial = if (!canDownloadQobuz && initialFormat != PlaylistDownloadFormat.YOUTUBE) {
-        PlaylistDownloadFormat.YOUTUBE
-    } else {
-        initialFormat
+    val safeInitial = when {
+        !canDownloadQobuz -> PlaylistDownloadFormat.YOUTUBE
+        initialFormat == PlaylistDownloadFormat.YOUTUBE -> PlaylistDownloadFormat.FLAC
+        else -> initialFormat
     }
     var selected by remember(safeInitial) { mutableStateOf(safeInitial) }
 
@@ -87,37 +87,31 @@ internal fun PlaylistDownloadFormatDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
 
-                FormatOptionCard(
-                    title = "FLAC (Melhor qualidade)",
-                    subtitle = if (canDownloadQobuz) {
-                        "Lossless original do Qobuz (CD / Hi-Res), sem conversão."
-                    } else {
-                        "Conecte sua conta Qobuz na Central de Serviços para usar FLAC."
-                    },
-                    selected = selected == PlaylistDownloadFormat.FLAC,
-                    enabled = canDownloadQobuz,
-                    onClick = { selected = PlaylistDownloadFormat.FLAC },
-                )
+                if (canDownloadQobuz) {
+                    FormatOptionCard(
+                        title = "FLAC (Melhor qualidade)",
+                        subtitle = "Lossless original do Qobuz (CD / Hi-Res), sem conversão.",
+                        selected = selected == PlaylistDownloadFormat.FLAC,
+                        enabled = true,
+                        onClick = { selected = PlaylistDownloadFormat.FLAC },
+                    )
 
-                FormatOptionCard(
-                    title = "MP3 320 kbps",
-                    subtitle = if (canDownloadQobuz) {
-                        "MP3 320 kbps nativo do Qobuz (menor espaço, sem conversão)."
-                    } else {
-                        "Conecte sua conta Qobuz na Central de Serviços para usar MP3 320."
-                    },
-                    selected = selected == PlaylistDownloadFormat.MP3_320,
-                    enabled = canDownloadQobuz,
-                    onClick = { selected = PlaylistDownloadFormat.MP3_320 },
-                )
-
-                FormatOptionCard(
-                    title = "YouTube Music",
-                    subtitle = "Áudio original do YouTube Music (Opus/AAC).",
-                    selected = selected == PlaylistDownloadFormat.YOUTUBE,
-                    enabled = true,
-                    onClick = { selected = PlaylistDownloadFormat.YOUTUBE },
-                )
+                    FormatOptionCard(
+                        title = "MP3 320 kbps",
+                        subtitle = "MP3 320 kbps nativo do Qobuz (menor espaço, sem conversão).",
+                        selected = selected == PlaylistDownloadFormat.MP3_320,
+                        enabled = true,
+                        onClick = { selected = PlaylistDownloadFormat.MP3_320 },
+                    )
+                } else {
+                    FormatOptionCard(
+                        title = "YouTube Music (sem licença Qobuz)",
+                        subtitle = "Conecte uma conta Qobuz na Central de Serviços para baixar em FLAC ou MP3 320 kbps.",
+                        selected = selected == PlaylistDownloadFormat.YOUTUBE,
+                        enabled = true,
+                        onClick = { selected = PlaylistDownloadFormat.YOUTUBE },
+                    )
+                }
             }
         },
         confirmButton = {

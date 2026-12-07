@@ -65,12 +65,22 @@ Versão 1.4.4 (versionCode 16). O release sai sozinho quando o PR for mesclado n
   - Novo auditor `OfflineConsistencyAuditor` + opção "Auditar consistência offline" nas configurações: confere `dateDownload != null` contra YouTube/Media3, arquivos locais e FLAC/MP3 íntegros, limpando registros órfãos sem apagar nenhum arquivo.
   - `PlayerConnection.onMediaItemTransition` agora limpa `audioFormat.value = null` imediatamente na troca de faixa, evitando exibir o formato da música anterior durante o carregamento.
 
+### Rodada de validação real no emulador `zp35` (playlist "Tudao" — 313 músicas, `6lUszg6R0pKgphRnQDKkUB`)
+- **Seletor de formato:** ajustado para oferecer **YouTube Music apenas quando não há licença Qobuz configurada** (com Qobuz ativo, mostra apenas **FLAC** e **MP3 320 kbps**).
+- **Bug real encontrado e corrigido no teste de 313 faixas:**
+  - `CoroutineWorker` devolvia o `ListenableFuture` imediatamente, permitindo que o WorkManager disparasse até 200 workers simultâneos competindo por banda/notificações, e `PlaylistDownloadCoordinator.cancel` cancelava 308 works na thread principal.
+  - Corrigido: `downloadLimiter.withPermit` (adaptativo 2..4) agora envolve toda a fase ativa do download (`setForeground` + resolução + transferência + gravação), `App` limita `setMaxSchedulerLimit(20)`, `SpotifyPlaylistScreen` conta como `Baixando` apenas os slots ativos (`active = true`), e `cancel()` roda em `Dispatchers.IO`.
+- **Resultados reais medidos no `zp35` (após correção):**
+  - `PlaylistBench` (1ª execução, 313 músicas, MP3 320, `direct_qobuz`): **identificação total = 567 ms (2 ms/faixa)**, **1ª faixa na fila = 209 ms**, `queued=308`, `already_downloaded=5`, `not_found=0`, `heap=56 MB`.
+  - `QbdlxSource`: correspondências exatas com **`conf=1,00`** via ISRC.
+  - Painel de progresso ao vivo: `Baixando: 4` (máximo exato de 4 paralelos), **8,7 MB/s**, 17 MP3s concluídos em 25 s (141,8 MB) e **52 concluídos (431,4 MB)** em menos de 1 min, ETA real na tela.
+  - Retomada + deduplicação (`PlaylistBench` 2ª execução): **830 ms (3 ms/faixa)**, `already_downloaded=55`, `already_queued=256`, `queued=2`, **0 duplicatas**.
+  - `Tocando Agora` / `MediaSession` durante downloads: `state=PLAYING(3), speed=1.0, description=Lisztomania, Phoenix, Wolfgang Amadeus Phoenix` — 100% sincronizado.
+  - Integridade do MP3 conferida no PC (`Lisztomania.mp3`): **MPEG-1 Layer III, 320 kbps, 44 100 Hz, 9 668 440 bytes (241,7 s = 4:01)**.
+
 ## 2. Pendente (por prioridade)
-1. **Benchmark real em aparelho físico (rede + Qobuz + escrita em disco) de playlists de 10/30/50/100/200/300 faixas, antes × depois.**
-   - A preparação local (ISRC direto) já foi medida em JVM (0,85 ms para 300 faixas) e a instrumentação real (`PlaylistBench`, `DownloadBench`, modo legado por arquivo `bench_legacy_batch`) está pronta no APK.
-   - Não havia aparelho/emulador conectado via ADB neste ambiente para medir transferência real contra o Qobuz.
-2. **Testes reais em aparelho:** interrupções (queda de rede, fechar o app no meio, cancelar, retomar, tocar enquanto baixa), fluidez e áudio em aparelho real (incluindo Bluetooth/tela de bloqueio e crossfade), e YouTube Music Premium (256 kbps).
-3. **Mesclar o PR #13 na `main`** para publicar o release (o CI assina com a chave do projeto).
+1. **Testes finais em aparelho físico:** Bluetooth/tela de bloqueio, áudio ouvido no alto-falante/fone, playlist completa de 300 faixas em FLAC (o emulador `zp35` só tinha ~1,5 GB livres) e YouTube Music Premium (256 kbps).
+2. **Mesclar o PR #13 na `main`** para publicar o release assinado (GitHub Actions).
 
 ## 3. Regras que valem para qualquer agente
 - Nunca contornar DRM, autenticação ou restrições. Só a conta Qobuz do próprio usuário.

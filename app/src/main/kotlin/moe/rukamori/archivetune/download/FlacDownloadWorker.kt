@@ -75,10 +75,27 @@ class FlacDownloadWorker(
         val wantsMp3 = requestedFormatId == FlacDownloader.FORMAT_MP3_320
         val startedAtMs = android.os.SystemClock.elapsedRealtime()
 
-        createNotificationChannel()
-        queuedOthers = countQueuedOthers()
-        setForeground(createForegroundInfo(title))
-        currentTitle = title
+        // Aguarda um dos 4 slots ativos (concorrência adaptativa 2..4) ANTES de abrir rede/disco/notificação.
+        // Sem isso, o WorkManager dispara dezenas de CoroutineWorkers simultâneos competindo por banda e CPU.
+        return@withContext downloadLimiter.withPermit {
+            currentCoroutineContext().ensureActive()
+            createNotificationChannel()
+            queuedOthers = countQueuedOthers()
+            currentTitle = title
+            setProgress(workDataOf("active" to true, "done" to 0L, "total" to -1L, "speed" to 0L))
+            runCatching { setForeground(createForegroundInfo(title)) }
+            doDownloadWithPermit(songId, title, artist, album, wantsMp3, startedAtMs)
+        }
+    }
+
+    private suspend fun doDownloadWithPermit(
+        songId: String,
+        title: String,
+        artist: String,
+        album: String,
+        wantsMp3: Boolean,
+        startedAtMs: Long,
+    ): Result {
 
         val treeUriString = context.dataStore.getAsync(DownloadLocationUriKey, "")
 
@@ -106,7 +123,7 @@ class FlacDownloadWorker(
         val treeUri = treeUriString.takeIf { it.isNotEmpty() }?.let { Uri.parse(it) }
         val safAlbumDir =
             if (treeUri != null) {
-                safDirectoryManager.getOrCreateAlbumDirectory(treeUri, artist, folderAlbum) ?: return@withContext Result.failure()
+                safDirectoryManager.getOrCreateAlbumDirectory(treeUri, artist, folderAlbum) ?: return Result.failure()
             } else {
                 null
             }
@@ -129,7 +146,7 @@ class FlacDownloadWorker(
                     LibraryCheck.existingIsAdequate(info, requestedBits, 44100)
                 ) {
                     entryPoint.database().update(song.song.copy(dateDownload = LocalDateTime.now()))
-                    return@withContext Result.success(workDataOf(FlacDownloader.OUT_BYTES to match.length(), FlacDownloader.OUT_EXT to "flac"))
+                    return Result.success(workDataOf(FlacDownloader.OUT_BYTES to match.length(), FlacDownloader.OUT_EXT to "flac"))
                 }
             }
         } else if (localAlbumDir != null) {
@@ -142,7 +159,7 @@ class FlacDownloadWorker(
                     LibraryCheck.existingIsAdequate(info, requestedBits, 44100)
                 ) {
                     entryPoint.database().update(song.song.copy(dateDownload = LocalDateTime.now()))
-                    return@withContext Result.success(workDataOf(FlacDownloader.OUT_BYTES to match.length(), FlacDownloader.OUT_EXT to "flac"))
+                    return Result.success(workDataOf(FlacDownloader.OUT_BYTES to match.length(), FlacDownloader.OUT_EXT to "flac"))
                 }
             }
         }
@@ -162,34 +179,31 @@ class FlacDownloadWorker(
             }
             if (existingMp3Bytes != null) {
                 entryPoint.database().update(song.song.copy(dateDownload = LocalDateTime.now()))
-                return@withContext Result.success(workDataOf(FlacDownloader.OUT_BYTES to existingMp3Bytes, FlacDownloader.OUT_EXT to "mp3"))
+                return Result.success(workDataOf(FlacDownloader.OUT_BYTES to existingMp3Bytes, FlacDownloader.OUT_EXT to "mp3"))
             }
         }
 
-        // 2) Só agora consulta a fonte (com concorrência adaptativa): evita ir à rede quando a faixa já está na biblioteca.
+        // 2) Só agora consulta a fonte: já estamos dentro do slot ativo do downloadLimiter.
         val resolver = entryPoint.losslessStreamResolver()
-        val streamUrl = downloadLimiter.withPermit {
-            val resolved = if (wantsMp3) resolver.resolveFormat(song, FlacDownloader.FORMAT_MP3_320) else resolver.resolve(song, quality)
-            downloadLimiter.report(success = resolved != null)
-            resolved
-        }
+        val streamUrl = if (wantsMp3) resolver.resolveFormat(song, FlacDownloader.FORMAT_MP3_320) else resolver.resolve(song, quality)
+        downloadLimiter.report(success = streamUrl != null)
         if (streamUrl == null) {
             showDownloadError(title)
-            return@withContext Result.failure()
+            return Result.failure()
         }
 
         // 3) Baixa para um arquivo temporário privado: um download interrompido nunca aparece na biblioteca.
         val tmpDir = File(context.cacheDir, "flac_download").apply { mkdirs() }
         val tmp = File(tmpDir, "${id}.part")
         if (tmp.exists()) tmp.delete() // começa limpo; a retomada por Range acontece dentro de downloadResilient
-        try {
+        return try {
             // 3b) Baixa com retomada por Range e novas tentativas internas contra a MESMA URL já
             // resolvida: quedas de conexão e status transitórios (429/5xx) não recomeçam do zero,
             // e um arquivo menor que o tamanho anunciado nunca é dado por concluído.
             when (downloadResilient(streamUrl.url, tmp)) {
                 DlResult.OK -> Unit
                 DlResult.RETRY ->
-                    return@withContext if (runAttemptCount < MAX_NETWORK_ATTEMPTS) {
+                    return if (runAttemptCount < MAX_NETWORK_ATTEMPTS) {
                         Result.retry()
                     } else {
                         showDownloadError(title)
@@ -197,7 +211,7 @@ class FlacDownloadWorker(
                     }
                 DlResult.FAIL -> {
                     showDownloadError(title)
-                    return@withContext Result.failure()
+                    return Result.failure()
                 }
             }
 
@@ -206,15 +220,15 @@ class FlacDownloadWorker(
             val container = FlacMetadataWriter.sniffContainer(header)
             if (container == "flac" && !LibraryCheck.isHealthy(tmp.length(), header)) {
                 showDownloadError(title)
-                return@withContext Result.failure()
+                return Result.failure()
             }
             if (container == "mp3" && tmp.length() < LibraryCheck.MIN_AUDIO_BYTES) {
                 showDownloadError(title)
-                return@withContext Result.failure()
+                return Result.failure()
             }
             if (container == "desconhecido") {
                 showDownloadError(title)
-                return@withContext Result.failure()
+                return Result.failure()
             }
             val ext = if (container == "flac") "flac" else container
             val mime = when (ext) {
@@ -238,7 +252,7 @@ class FlacDownloadWorker(
                 safAlbumDir.listFiles().mapNotNull { it.name }
                     .let { LibraryCheck.findExisting(title, it) }
                     ?.let { safAlbumDir.findFile(it) }?.delete()
-                val file = safAlbumDir.createFile(mime, "$baseName.$ext") ?: return@withContext Result.failure()
+                val file = safAlbumDir.createFile(mime, "$baseName.$ext") ?: return Result.failure()
                 try {
                     val out = context.contentResolver.openOutputStream(file.uri) ?: error("Sem acesso à pasta")
                     out.use { o -> writeFinal(tmp, o, container, tags, cover) }
@@ -290,7 +304,7 @@ class FlacDownloadWorker(
             throw e // cancelado pelo usuário (botão Cancelar): não é erro
         } catch (e: Exception) {
             showDownloadError(title)
-            return@withContext Result.failure()
+            return Result.failure()
         } finally {
             tmp.delete()
             safDirectoryManager.clearCache()
@@ -323,7 +337,7 @@ class FlacDownloadWorker(
                 lastBytes = done
                 lastSpeedAt = now
                 lastUiAt = now
-                setProgress(workDataOf("done" to done, "total" to total, "speed" to speed))
+                setProgress(workDataOf("active" to true, "done" to done, "total" to total, "speed" to speed))
                 runCatching { setForeground(createForegroundInfo(currentTitle, done, total, speed)) }
             }
         }
