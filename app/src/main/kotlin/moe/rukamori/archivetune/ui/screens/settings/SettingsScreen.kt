@@ -115,11 +115,11 @@ fun SettingsScreen(
             SettingsUpdateBanner(
                 latestVersion = latestVersionName,
                 onClick = {
-                    if (BuildConfig.DISTRIBUTION == "gms") {
+                    if (BuildConfig.DISTRIBUTION == "gms" || BuildConfig.DISTRIBUTION == "foss") {
                         navController.navigate("settings/update")
                     } else {
                         val releaseUrl = Updater.getLatestDownloadUrl().ifBlank {
-                            "https://github.com/zeromage94-del/ZERO-PLAYER/releases/latest"
+                            "https://github.com/zeromage94-del/ZERO-PLAYER-APK/releases/latest"
                         }
                         try {
                             uriHandler.openUri(releaseUrl)

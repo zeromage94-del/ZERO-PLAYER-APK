@@ -44,7 +44,7 @@ fun UpdateScreen(
     autostart: Boolean = false,
 ) {
     val context = LocalContext.current; val uriHandler = LocalUriHandler.current; val coroutineScope = rememberCoroutineScope()
-    val (enableUpdateNotification, onEnableUpdateNotificationChange) = rememberPreference(EnableUpdateNotificationKey, defaultValue = false)
+    val (enableUpdateNotification, onEnableUpdateNotificationChange) = rememberPreference(EnableUpdateNotificationKey, defaultValue = true)
     val (updateChannel, onUpdateChannelChange) = rememberEnumPreference(UpdateChannelKey, defaultValue = defaultUpdateChannel)
 
     var commits by remember { mutableStateOf<List<GitCommit>>(emptyList()) }
@@ -66,7 +66,7 @@ fun UpdateScreen(
     var updateSheetError by remember { mutableStateOf<String?>(null) }
     var updateDownloadProgress by remember { mutableStateOf<Float?>(null) }
     var updateDownloadJob by remember { mutableStateOf<Job?>(null) }
-    val useInAppUpdateInstaller = BuildConfig.DISTRIBUTION == "gms"
+    val useInAppUpdateInstaller = BuildConfig.DISTRIBUTION == "gms" || BuildConfig.DISTRIBUTION == "foss"
     val snackbarHostState = remember { SnackbarHostState() }
 
     var hasNotificationPermission by remember {
@@ -167,7 +167,7 @@ fun UpdateScreen(
         onDownloadApk = { if (!useInAppUpdateInstaller) openUpdateUrl(downloadUrl) else installUpdate(downloadUrl) },
         onCheckForUpdate = handleCheckForUpdate,
         onOpenChangelog = { navController.navigate("settings/changelog?channel=$updateChannel") },
-        onOpenAllReleases = { openUpdateUrl("https://github.com/zeromage94-del/ZERO-PLAYER/releases") },
+        onOpenAllReleases = { openUpdateUrl("https://github.com/zeromage94-del/ZERO-PLAYER-APK/releases") },
         latestCommit = latestCommit, onInstallNightly = { installUpdate(Updater.getLatestDownloadUrl()) },
         commits = commits, isLoadingCommits = isLoadingCommits, isExpanded = isExpanded, rotationAngle = rotationAngle,
         onToggleExpanded = { isExpanded = !isExpanded }, onCommitClick = { commit -> uriHandler.openUri(commit.url) },

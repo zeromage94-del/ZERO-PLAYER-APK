@@ -31,6 +31,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -110,6 +111,9 @@ fun BackupAndRestore(
     var showRestoreValidationError by rememberSaveable { mutableStateOf(false) }
     var restoreValidationErrorMessage by remember { mutableStateOf("") }
     var showSpotifyLogin by rememberSaveable { mutableStateOf(false) }
+    var showLanSyncDialog by rememberSaveable { mutableStateOf(false) }
+    var lanSyncUrl by rememberSaveable { mutableStateOf("") }
+    var lanSyncBusy by remember { mutableStateOf(false) }
     var pendingBackupCategories by remember { mutableStateOf(BackupCategory.entries.toSet()) }
     var pendingRestoreCategories by remember { mutableStateOf(BackupCategory.entries.toSet()) }
     var pendingRestoreUri by remember { mutableStateOf<Uri?>(null) }
@@ -230,8 +234,100 @@ fun BackupAndRestore(
                         onClick = { importPlaylistFromCsv.launch(CSV_MIME_TYPES) },
                     )
                 }
+
+                item {
+                    PreferenceEntry(
+                        title = { Text(stringResource(R.string.lan_sync_title)) },
+                        description = stringResource(R.string.lan_sync_subtitle),
+                        icon = { Icon(painterResource(R.drawable.sync), null) },
+                        onClick = { showLanSyncDialog = true },
+                    )
+                }
             }
         }
+
+    if (showLanSyncDialog) {
+        DefaultDialog(
+            onDismiss = { if (!lanSyncBusy) showLanSyncDialog = false },
+            title = { Text(stringResource(R.string.lan_sync_title)) },
+            buttons = {
+                TextButton(
+                    enabled = !lanSyncBusy && lanSyncUrl.isNotBlank(),
+                    onClick = {
+                        lanSyncBusy = true
+                        coroutineScope.launch {
+                            val res = viewModel.pullLanSyncFromPc(lanSyncUrl)
+                            lanSyncBusy = false
+                            res.onSuccess { (bundle, songs) ->
+                                showLanSyncDialog = false
+                                importedSongs.clear()
+                                importedSongs.addAll(songs)
+                                if (importedSongs.isNotEmpty()) {
+                                    showChoosePlaylistDialogOnline = true
+                                }
+                                snackbarHostState.showSnackbar(
+                                    context.getString(R.string.lan_sync_pull_success, bundle.favorites.size, bundle.playlists.size),
+                                )
+                            }.onFailure { err ->
+                                snackbarHostState.showSnackbar(
+                                    context.getString(R.string.lan_sync_error, err.message ?: "erro"),
+                                )
+                            }
+                        }
+                    },
+                    shapes = ButtonDefaults.shapes(),
+                ) {
+                    Text(stringResource(R.string.lan_sync_pull_button))
+                }
+                TextButton(
+                    enabled = !lanSyncBusy && lanSyncUrl.isNotBlank(),
+                    onClick = {
+                        lanSyncBusy = true
+                        coroutineScope.launch {
+                            val res = viewModel.pushLanSyncToPc(lanSyncUrl)
+                            lanSyncBusy = false
+                            res.onSuccess { (favCount, plCount) ->
+                                showLanSyncDialog = false
+                                snackbarHostState.showSnackbar(
+                                    context.getString(R.string.lan_sync_push_success, favCount, plCount),
+                                )
+                            }.onFailure { err ->
+                                snackbarHostState.showSnackbar(
+                                    context.getString(R.string.lan_sync_error, err.message ?: "erro"),
+                                )
+                            }
+                        }
+                    },
+                    shapes = ButtonDefaults.shapes(),
+                ) {
+                    Text(stringResource(R.string.lan_sync_push_button))
+                }
+            },
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = stringResource(R.string.lan_sync_subtitle),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = lanSyncUrl,
+                    onValueChange = { lanSyncUrl = it },
+                    label = { Text(stringResource(R.string.lan_sync_url_label)) },
+                    singleLine = true,
+                    enabled = !lanSyncBusy,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (lanSyncBusy) {
+                    Text(
+                        text = stringResource(R.string.lan_sync_connecting),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+        }
+    }
 
     if (showBackupOptionsDialog) {
         BackupOptionsDialog(

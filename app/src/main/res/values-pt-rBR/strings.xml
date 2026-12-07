@@ -2500,4 +2500,18 @@
     <string name="service_qobuz_quality_lossy">Só MP3: este plano não permite FLAC</string>
     <string name="service_qobuz_permissions">Só a sua própria conta Qobuz é usada. A qualidade mostrada vem da resposta do Qobuz; faixas que o seu plano ou região não liberam aparecem como indisponíveis.</string>
     <string name="settings_services_subtitle">YouTube Music, Spotify e Qobuz num lugar só</string>
+    <string name="pure_audio_card_title">Diagnóstico &amp; Modo Áudio Puro</string>
+    <string name="pure_audio_button">Áudio Puro (1 toque)</string>
+    <string name="pure_audio_active_badge">Áudio Puro Ativo</string>
+    <string name="pure_audio_applied_toast">Áudio Puro ativado: EQ, DSP, normalização e crossfade desativados</string>
+    <string name="pure_audio_idle_summary">Sem faixa tocando · toque para zerar DSP e normalização</string>
+    <string name="lan_sync_title">Sincronizar via Wi-Fi com Zero Music PC</string>
+    <string name="lan_sync_subtitle">Puxe ou envie favoritos e playlists direto na mesma rede Wi-Fi</string>
+    <string name="lan_sync_url_label">Endereço do PC (ex.: http://192.168.0.10:8765/sync?token=123456)</string>
+    <string name="lan_sync_pull_button">Puxar do PC</string>
+    <string name="lan_sync_push_button">Enviar ao PC</string>
+    <string name="lan_sync_connecting">Sincronizando via Wi-Fi…</string>
+    <string name="lan_sync_pull_success">Sincronizado do PC: %1$d favorito(s) novo(s), %2$d playlist(s)</string>
+    <string name="lan_sync_push_success">Enviado(s) %1$d favorito(s) e %2$d playlist(s) ao PC</string>
+    <string name="lan_sync_error">Falha na sincronização Wi-Fi: %1$s</string>
 </resources>

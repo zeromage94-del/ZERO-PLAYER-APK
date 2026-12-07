@@ -53,8 +53,8 @@ object AppUpdateInstaller {
         url: String,
         onProgress: (Progress) -> Unit,
     ): Result<Unit> {
-        if (BuildConfig.DISTRIBUTION != "gms") {
-            return Result.failure(IllegalStateException("In-app updates are only available for GMS builds"))
+        if (BuildConfig.DISTRIBUTION != "gms" && BuildConfig.DISTRIBUTION != "foss") {
+            return Result.failure(IllegalStateException("In-app updates are only available for GMS/FOSS builds"))
         }
 
         return try {

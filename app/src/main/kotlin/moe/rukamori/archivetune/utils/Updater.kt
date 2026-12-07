@@ -53,8 +53,9 @@ private data class ReleasesNetworkResult(
 object Updater {
     private val client = HttpClient()
     private const val ReleaseCacheCheckIntervalMs: Long = 6 * 60 * 60 * 1000L
-    private const val StableReleaseBaseUrl = "https://github.com/zeromage94-del/ZERO-PLAYER/releases"
-    private const val CanaryReleaseBaseUrl = "https://github.com/zeromage94-del/ZERO-PLAYER/releases"
+    internal const val GITHUB_REPO = "zeromage94-del/ZERO-PLAYER-APK"
+    internal const val StableReleaseBaseUrl = "https://github.com/$GITHUB_REPO/releases"
+    private const val CanaryReleaseBaseUrl = "https://github.com/$GITHUB_REPO/releases"
     private val GitHubCanaryReleasesEtagKey = stringPreferencesKey("github_canary_releases_etag")
     private val GitHubCanaryReleasesJsonKey = stringPreferencesKey("github_canary_releases_json")
     private val GitHubCanaryReleasesLastCheckedAtKey = longPreferencesKey("github_canary_releases_last_checked_at")
@@ -74,7 +75,7 @@ object Updater {
                 }
 
     private val canDownloadUpdatesDirectly: Boolean
-        get() = BuildConfig.DISTRIBUTION == "gms"
+        get() = BuildConfig.DISTRIBUTION == "gms" || BuildConfig.DISTRIBUTION == "foss"
 
     private val artifactPrefix: String
         get() =
@@ -400,7 +401,7 @@ object Updater {
         cachedEtag: String?,
         isCanary: Boolean = false,
     ): ReleasesNetworkResult {
-        val repo = if (isCanary) "zeromage94-del/ZERO-PLAYER" else "zeromage94-del/ZERO-PLAYER"
+        val repo = GITHUB_REPO
         val response: HttpResponse =
             client.get("https://api.github.com/repos/$repo/releases?per_page=$perPage") {
                 headers {
@@ -608,9 +609,9 @@ object Updater {
     ): Result<List<GitCommit>> =
         runCatching {
             val url = if (branch.isNotBlank()) {
-                "https://api.github.com/repos/zeromage94-del/ZERO-PLAYER/commits?sha=$branch&per_page=$count"
+                "https://api.github.com/repos/$GITHUB_REPO/commits?sha=$branch&per_page=$count"
             } else {
-                "https://api.github.com/repos/zeromage94-del/ZERO-PLAYER/commits?per_page=$count"
+                "https://api.github.com/repos/$GITHUB_REPO/commits?per_page=$count"
             }
             val response = client.get(url) {
                 headers {

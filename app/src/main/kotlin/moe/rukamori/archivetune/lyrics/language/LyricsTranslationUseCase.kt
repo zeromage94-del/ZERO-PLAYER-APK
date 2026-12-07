@@ -37,7 +37,13 @@ interface LyricsTranslationUseCase {
 class LyricsTranslationUseCaseImpl @Inject constructor(
     @ApplicationContext private val context: Context,
 ) : LyricsTranslationUseCase {
+    private val aiDiskCache by lazy { AiLyricsDiskCache(context.cacheDir) }
+
     override suspend fun translateAi(lyrics: String, targetLanguage: String): String = withContext(Dispatchers.IO) {
+        val resolvedTarget = targetLanguage.ifBlank { "ENGLISH" }
+        aiDiskCache.get(lyrics, resolvedTarget)?.let { cached ->
+            return@withContext cached
+        }
         val prefs = context.dataStore.data.first()
         val config = AiServiceConfig(
             provider = prefs[AiProviderKey].toEnum(AiProvider.NONE),
@@ -52,8 +58,9 @@ class LyricsTranslationUseCaseImpl @Inject constructor(
         val translatedLyrics = AiLyricsTranslator().translate(
             config = config,
             lyrics = lyrics,
-            targetLanguage = targetLanguage.ifBlank { "ENGLISH" },
+            targetLanguage = resolvedTarget,
         )
+        aiDiskCache.put(lyrics, resolvedTarget, translatedLyrics)
         context.dataStore.edit { settings ->
             settings[AiApiValidationStatusKey] = AiApiValidationStatus.SUCCESS.name
         }

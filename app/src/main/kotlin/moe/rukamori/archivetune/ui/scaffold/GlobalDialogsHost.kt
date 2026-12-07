@@ -250,7 +250,7 @@ fun BoxScope.GlobalDialogsHost(
         androidx.compose.material3.Button(
             onClick = {
                 bottomSheetPageState.dismiss()
-                if (BuildConfig.DISTRIBUTION.equals("gms", ignoreCase = true)) {
+                if (BuildConfig.DISTRIBUTION.equals("gms", ignoreCase = true) || BuildConfig.DISTRIBUTION.equals("foss", ignoreCase = true)) {
                     navController.navigate("settings/update?autostart=1") {
                         launchSingleTop = true
                     }
@@ -258,11 +258,11 @@ fun BoxScope.GlobalDialogsHost(
                     val releaseUrl =
                         if (latestUpdateChannel == UpdateChannel.DAILY_NIGHTLY) {
                             Updater.getLatestCanaryDownloadUrl().ifBlank {
-                                "https://github.com/zeromage94-del/ZERO-PLAYER/releases/latest"
+                                "https://github.com/zeromage94-del/ZERO-PLAYER-APK/releases/latest"
                             }
                         } else {
                             Updater.getLatestDownloadUrl().ifBlank {
-                                "https://github.com/zeromage94-del/ZERO-PLAYER/releases/latest"
+                                "https://github.com/zeromage94-del/ZERO-PLAYER-APK/releases/latest"
                             }
                         }
                     try {

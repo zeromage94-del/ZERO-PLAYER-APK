@@ -2505,4 +2505,18 @@
     <string name="service_qobuz_quality_lossy">MP3 only: this plan does not allow FLAC</string>
     <string name="service_qobuz_permissions">Only your own Qobuz account is used. The quality shown comes from the Qobuz response; tracks your plan or region does not allow are reported as unavailable.</string>
     <string name="settings_services_subtitle">YouTube Music, Spotify and Qobuz in one place</string>
+    <string name="pure_audio_card_title">Audio Diagnostics &amp; Pure Mode</string>
+    <string name="pure_audio_button">Pure Audio (1 tap)</string>
+    <string name="pure_audio_active_badge">Pure Audio Active</string>
+    <string name="pure_audio_applied_toast">Pure Audio active: EQ, DSP, normalization and crossfade disabled</string>
+    <string name="pure_audio_idle_summary">No active playback · tap to reset DSP &amp; normalization</string>
+    <string name="lan_sync_title">Wi-Fi Sync with Zero Music PC</string>
+    <string name="lan_sync_subtitle">Pull or send favorites &amp; playlists directly over local Wi-Fi</string>
+    <string name="lan_sync_url_label">PC Address (e.g. http://192.168.0.10:8765/sync?token=123456)</string>
+    <string name="lan_sync_pull_button">Pull from PC</string>
+    <string name="lan_sync_push_button">Send to PC</string>
+    <string name="lan_sync_connecting">Syncing over Wi-Fi…</string>
+    <string name="lan_sync_pull_success">Synced from PC: %1$d new favorite(s), %2$d playlist(s)</string>
+    <string name="lan_sync_push_success">Sent %1$d favorite(s) and %2$d playlist(s) to PC</string>
+    <string name="lan_sync_error">Wi-Fi sync failed: %1$s</string>
 </resources>

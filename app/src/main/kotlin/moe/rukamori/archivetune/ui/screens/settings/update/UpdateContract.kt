@@ -14,7 +14,7 @@ import moe.rukamori.archivetune.defaultUpdateChannel
 import moe.rukamori.archivetune.utils.GitCommit
 
 internal object UpdateContract {
-    const val GITHUB_RELEASES_URL = "https://github.com/zeromage94-del/ZERO-PLAYER/releases"
+    const val GITHUB_RELEASES_URL = "https://github.com/zeromage94-del/ZERO-PLAYER-APK/releases"
     const val CHANGELOG_ROUTE_PREFIX = "settings/changelog?channel="
     const val AUTOSTART_ARG_KEY = "autostart"
     const val DOWNLOAD_ARG_KEY = "download"
@@ -33,7 +33,7 @@ data class UpdateUiState(
     val isUpdateAvailable: Boolean = false,
     val isCheckingForUpdate: Boolean = false,
     val isDownloadReady: Boolean = false,
-    val enableUpdateNotification: Boolean = false,
+    val enableUpdateNotification: Boolean = true,
     val commits: List<GitCommit> = emptyList(),
     val isLoadingCommits: Boolean = true,
     val isExpanded: Boolean = true,

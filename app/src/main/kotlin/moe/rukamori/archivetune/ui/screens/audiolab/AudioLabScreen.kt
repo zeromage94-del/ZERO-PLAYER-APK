@@ -8,6 +8,7 @@
 
 package moe.rukamori.archivetune.ui.screens.audiolab
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,17 +17,22 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -38,6 +44,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.audiodsp.AudioLabEqPresets
 import moe.rukamori.archivetune.audiodsp.AudioLabSoundProfiles
+import moe.rukamori.archivetune.constants.AudioNormalizationKey
 import moe.rukamori.archivetune.constants.AudioQuality
 import moe.rukamori.archivetune.constants.AudioQualityKey
 import moe.rukamori.archivetune.constants.AutomixEnabledKey
@@ -53,6 +60,7 @@ import moe.rukamori.archivetune.constants.QobuzUserAuthTokenKey
 import moe.rukamori.archivetune.constants.TransitionMode
 import moe.rukamori.archivetune.constants.TransitionModeKey
 import moe.rukamori.archivetune.playback.audio.AudioOutputs
+import moe.rukamori.archivetune.playback.audio.AudioSignalPathState
 import moe.rukamori.archivetune.ui.component.ActionPromptDialog
 import moe.rukamori.archivetune.ui.main.LocalPlayerConnection
 import moe.rukamori.archivetune.ui.screens.settings.components.YumaSettingsScaffold
@@ -80,10 +88,15 @@ fun AudioLabScreen(
     val (qobuzAppId) = rememberPreference(QobuzAppIdKey, defaultValue = "")
     val (qobuzAppSecret) = rememberPreference(QobuzAppSecretKey, defaultValue = "")
     val (qobuzUserAuthToken) = rememberPreference(QobuzUserAuthTokenKey, defaultValue = "")
-    val (crossfadeEnabled) = rememberPreference(CrossfadeEnabledKey, defaultValue = false)
+    val context = LocalContext.current
+    val signalPath by remember(playerConnection) {
+        playerConnection?.service?.audioSignalPath ?: MutableStateFlow(AudioSignalPathState())
+    }.collectAsStateWithLifecycle(AudioSignalPathState())
+    val (audioNormalization, onAudioNormalizationChange) = rememberPreference(AudioNormalizationKey, defaultValue = false)
+    val (crossfadeEnabled, onCrossfadeEnabledChange) = rememberPreference(CrossfadeEnabledKey, defaultValue = false)
     val (crossfadeDurationSeconds) = rememberPreference(CrossfadeDurationKey, defaultValue = 5f)
-    val (automixEnabled) = rememberPreference(AutomixEnabledKey, defaultValue = false)
-    val (transitionMode) = rememberEnumPreference(TransitionModeKey, defaultValue = TransitionMode.OFF)
+    val (automixEnabled, onAutomixEnabledChange) = rememberPreference(AutomixEnabledKey, defaultValue = false)
+    val (transitionMode, onTransitionModeChange) = rememberEnumPreference(TransitionModeKey, defaultValue = TransitionMode.OFF)
 
     ListenToAudioTap(active = isPlaying)
 
@@ -135,6 +148,103 @@ fun AudioLabScreen(
             onNavigateFx = { navController.navigate("settings/audio_lab/fx") },
             modifier = Modifier.padding(horizontal = SettingsDimensions.ScreenHorizontalPadding),
         )
+
+        Spacer(Modifier.height(SettingsDimensions.SectionSpacing))
+
+        val isPureAudioActive =
+            !state.eq.enabled &&
+                !state.stage.enabled &&
+                activeFxCount == 0 &&
+                !audioNormalization &&
+                !crossfadeEnabled &&
+                !automixEnabled &&
+                transitionMode == TransitionMode.OFF
+
+        val diagSummary = remember(signalPath, isPureAudioActive, isPlaying) {
+            val sr = signalPath.decoder.sampleRateHz.takeIf { it > 0 } ?: signalPath.source.sampleRateHz
+            val bits = signalPath.decoder.bitDepth.takeIf { it > 0 } ?: signalPath.source.bitsPerSample
+            val codec = signalPath.source.codec.ifBlank { if (signalPath.source.isLossless) "FLAC" else "" }
+            val outName = signalPath.output.deviceName.ifBlank { signalPath.output.deviceKind.name }
+            val dspCount = signalPath.dsp.activeProcessors.size
+            if (sr > 0) {
+                val srKhz = String.format(java.util.Locale.getDefault(), "%.1f kHz", sr / 1000.0)
+                val bitLabel = if (bits > 0) "${bits}-bit" else if (signalPath.decoder.isFloat) "32-bit float" else "PCM"
+                val dspLabel = if (dspCount == 0) "Bypass/Puro" else "$dspCount DSP"
+                listOfNotNull(
+                    codec.takeIf { it.isNotBlank() },
+                    "$bitLabel / $srKhz",
+                    outName,
+                    dspLabel,
+                ).joinToString(" · ")
+            } else {
+                ""
+            }
+        }
+
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = SettingsDimensions.ScreenHorizontalPadding),
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.pure_audio_card_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    if (isPureAudioActive) {
+                        Text(
+                            text = stringResource(R.string.pure_audio_active_badge),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+                Text(
+                    text = diagSummary.ifBlank { stringResource(R.string.pure_audio_idle_summary) },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Button(
+                    onClick = {
+                        viewModel.resetAllFx()
+                        onAudioNormalizationChange(false)
+                        onCrossfadeEnabledChange(false)
+                        onAutomixEnabledChange(false)
+                        onTransitionModeChange(TransitionMode.OFF)
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.pure_audio_applied_toast),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    },
+                    enabled = !isPureAudioActive,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = if (isPureAudioActive) {
+                            stringResource(R.string.pure_audio_active_badge)
+                        } else {
+                            stringResource(R.string.pure_audio_button)
+                        },
+                    )
+                }
+            }
+        }
 
         Spacer(Modifier.height(SettingsDimensions.SectionSpacing))
 
