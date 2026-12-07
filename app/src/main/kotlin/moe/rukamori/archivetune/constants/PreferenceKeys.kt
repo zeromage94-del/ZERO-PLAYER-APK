@@ -389,6 +389,13 @@ val AudioPassModeKey = stringPreferencesKey("audioPassMode")
 val AudioPassFixedVolumeKey = booleanPreferencesKey("audioPassFixedVolume")
 val AudioPassRestoreKey = stringPreferencesKey("audioPassRestore")
 
+/** "Som puro": sem efeitos, normalização, transições ou mudança de velocidade; qualidade máxima. */
+val PureSoundKey = booleanPreferencesKey("pureSound")
+const val DefaultPureSound = true
+
+/** Marca que o "Som puro" já foi aplicado uma vez nesta instalação (migração da 1.4.3). */
+val PureSoundAppliedKey = booleanPreferencesKey("pureSoundApplied")
+
 enum class AudioPassMode(val minSdk: Int) {
     SONG_RATE(34),
     BIT_PERFECT(34),

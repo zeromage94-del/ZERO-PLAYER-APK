@@ -50,6 +50,8 @@ internal fun SpotifyPlaylistHeader(
     onReload: () -> Unit,
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
+    onDownload: (() -> Unit)? = null,
+    downloadProgress: String? = null,
     modifier: Modifier = Modifier,
 ) {
     val hasArtwork = !thumbnailUrl.isNullOrBlank()
@@ -151,6 +153,8 @@ internal fun SpotifyPlaylistHeader(
             onReload = onReload,
             onPlay = onPlay,
             onShuffle = onShuffle,
+            onDownload = onDownload,
+            downloadProgress = downloadProgress,
         )
     }
 }

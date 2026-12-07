@@ -608,7 +608,14 @@ jobs:
           - `app-gms-mobile-universal-release.apk`: funciona em qualquer celular (arquivo maior).
           - `app-foss-*`: variante sem serviços do Google (sem Chromecast).
 
-          **Novidades desta versão (1.4.2)**
+          **Novidades desta versão (1.4.3)**
+          - Som puro: novo interruptor em Configurações › Player, ligado por padrão. A música sai como a fonte envia, na qualidade máxima: sem equalizador, efeitos, normalização, pular silêncio, transições, mudança de velocidade ou economia de dados. Velocidade e tom voltam a 1x. Se você ligar algum efeito depois, o interruptor desliga sozinho para mostrar que o som deixou de ser puro.
+          - Mini player sai da frente nas telas de configuração, conta e login (onde cobria campos e botões) e volta ao sair delas.
+          - Botão "Baixar playlist" nas playlists do Spotify: coloca na fila de download as músicas encontradas no YouTube Music e avisa quantas não foram encontradas.
+          - App todo em português do Brasil, incluindo a retrospectiva e os widgets.
+          - Removidos: as funções TIDAL do Android (login, conversão e sincronização), o pedido de estrela, os links de doação e as notícias.
+
+          **Da versão 1.4.2**
           - Nova identidade ZERO como padrão: preto profundo, grafite e dourado. As suas escolhas de tema (dinâmico pela capa, paletas, claro, preto puro) continuam valendo, e a paleta "ZERO" fica em Aparência › Paleta de cores.
           - Player com fundo vivo pelas cores da capa, como nos players de referência. Ele só anima com o player aberto e tocando, para ao pausar ou com as animações desativadas, e pode ser desligado em Aparência.
           - Botão de play/pause com animação: o triângulo vira as duas barras, no player e no mini player.

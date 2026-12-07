@@ -3,6 +3,8 @@ package moe.rukamori.archivetune.ui.player.host
 import android.view.Window
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -14,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -132,11 +135,24 @@ fun PlayerOverlayHost(
         bottomNavigationBarHeight = bottomNavigationBarHeight,
     )
 
+    // Em telas de configuração e login o mini player só atrapalha (cobre campos e botões):
+    // ele desliza para fora e volta ao sair delas. Com o player aberto nada muda.
+    val hideMiniPlayer = MiniPlayerRoutes.hides(navBackStackEntry?.destination?.route) && !isPlayerExpandedForZIndex
+    val miniPlayerHideFraction by animateFloatAsState(
+        targetValue = if (hideMiniPlayer) 1f else 0f,
+        animationSpec = if (disableAnimations) snap() else tween(durationMillis = 220),
+        label = "MiniPlayerHide",
+    )
+
     Box(modifier = modifier) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .zIndex(if (isPlayerExpandedForZIndex) 2f else 0f),
+                .zIndex(if (isPlayerExpandedForZIndex) 2f else 0f)
+                .graphicsLayer {
+                    translationY = miniPlayerHideFraction * 160.dp.toPx()
+                    alpha = 1f - miniPlayerHideFraction
+                },
         ) {
             ScopedPlayerSheet(
                 playerViewModel = playerViewModel,
@@ -178,5 +194,13 @@ fun PlayerOverlayHost(
             handlePrimaryNavigationClick = handlePrimaryNavigationClick,
             onSearchItemDoubleClick = onSearchItemDoubleClick,
         )
+    }
+}
+
+/** Telas em que o mini player sai da frente. */
+internal object MiniPlayerRoutes {
+    fun hides(route: String?): Boolean {
+        if (route == null) return false
+        return route == "settings" || route.startsWith("settings/") || route.startsWith("login") || route == "account"
     }
 }

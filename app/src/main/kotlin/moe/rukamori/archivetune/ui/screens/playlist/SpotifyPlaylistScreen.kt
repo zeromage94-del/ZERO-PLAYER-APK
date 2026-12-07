@@ -97,6 +97,7 @@ import moe.rukamori.archivetune.ui.scaffold.rememberHeaderScrollProgress
 import moe.rukamori.archivetune.ui.menu.PlaylistCopyDialog
 import moe.rukamori.archivetune.ui.screens.playlist.spotify.SpotifyPlaylistHeader
 import moe.rukamori.archivetune.ui.screens.playlist.spotify.spotifyPlaylistTrackRows
+import moe.rukamori.archivetune.ui.screens.playlist.spotify.SpotifyPlaylistDownload
 import moe.rukamori.archivetune.ui.utils.backToMain
 import moe.rukamori.archivetune.ui.utils.resize
 import moe.rukamori.archivetune.utils.rememberPreference
@@ -128,6 +129,25 @@ fun SpotifyPlaylistScreen(
     val tracks = state.tracks
     val lazyListState = rememberLazyListState()
     val hazeState = remember { HazeState() }
+    var downloadProgress by remember { mutableStateOf<String?>(null) }
+    val downloadPlaylist: () -> Unit = {
+        val db = database
+        if (db != null && tracks.isNotEmpty() && downloadProgress == null) {
+            downloadProgress = "0/${tracks.size}"
+            scope.launch {
+                val result = SpotifyPlaylistDownload.start(context, db, tracks) { done, total ->
+                    downloadProgress = "$done/$total"
+                }
+                downloadProgress = null
+                val message = if (result.notFound == 0) {
+                    context.getString(R.string.download_playlist_queued, result.queued)
+                } else {
+                    context.getString(R.string.download_playlist_queued_partial, result.queued, result.notFound)
+                }
+                android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     val systemBarsTopPadding = WindowInsets.systemBars.asPaddingValues().calculateTopPadding()
 
     val showTopBarTitle by remember {
@@ -244,6 +264,8 @@ fun SpotifyPlaylistScreen(
                             onReload = { viewModel.reload() },
                             onPlay = { playPlaylist() },
                             onShuffle = { playPlaylist(shuffled = true) },
+                            onDownload = downloadPlaylist,
+                            downloadProgress = downloadProgress,
                         )
                     }
                 }

@@ -47,10 +47,13 @@ internal fun SpotifyPlaylistControls(
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
     modifier: Modifier = Modifier,
+    onDownload: (() -> Unit)? = null,
+    downloadProgress: String? = null,
 ) {
     val syncLabel = stringResource(R.string.spotify_reload_playlist)
     val playLabel = stringResource(R.string.play)
     val shuffleLabel = stringResource(R.string.shuffle)
+    val downloadLabel = stringResource(R.string.download_playlist)
 
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -153,6 +156,45 @@ internal fun SpotifyPlaylistControls(
                 tint = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.size(SettingsDimensions.RowIconInnerSize),
             )
+        }
+
+        if (onDownload != null) {
+            Box(
+                modifier =
+                    Modifier
+                        .size(48.dp)
+                        .yumaClickable(
+                            pressedScale = SettingsAnimations.PressScale,
+                            enabled = hasTracks && downloadProgress == null,
+                            onClick = onDownload,
+                        )
+                        .yumaGlassCard(
+                            shape = CircleShape,
+                            backgroundColor = LocalYumaColors.current.glassBackground,
+                        )
+                        .clip(CircleShape)
+                        .semantics(mergeDescendants = true) {
+                            contentDescription = downloadProgress ?: downloadLabel
+                            role = Role.Button
+                        },
+                contentAlignment = Alignment.Center,
+            ) {
+                if (downloadProgress != null) {
+                    Text(
+                        text = downloadProgress,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                    )
+                } else {
+                    Icon(
+                        painter = painterResource(R.drawable.download),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(SettingsDimensions.RowIconInnerSize),
+                    )
+                }
+            }
         }
     }
 }

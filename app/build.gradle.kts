@@ -53,8 +53,8 @@ android {
     applicationId = "com.zeromage.zeroplayer"
         minSdk = 26
         targetSdk = 37
-        versionCode = 14
-        versionName = "1.4.2"
+        versionCode = 15
+        versionName = "1.4.3"
 
         manifestPlaceholders["appName"] = "@string/app_name"
 
@@ -395,7 +395,6 @@ implementation(libs.androidx.foundation.layout)
     implementation(project(":canvas"))
     implementation(project(":shazamkit"))
     implementation(project(":spotifycore"))
-    implementation(project(":tidalsync"))
     implementation(project(":moriextractor"))
     implementation(project(":morideobfuscator"))
     implementation(project(":morideobfuscator-quickjs"))

@@ -69,6 +69,12 @@ import moe.rukamori.archivetune.constants.TransitionModeKey
 import moe.rukamori.archivetune.constants.QobuzAppIdKey
 import moe.rukamori.archivetune.constants.QobuzAppSecretKey
 import moe.rukamori.archivetune.constants.QobuzUserAuthTokenKey
+import moe.rukamori.archivetune.constants.DefaultPureSound
+import moe.rukamori.archivetune.utils.dataStore
+import moe.rukamori.archivetune.utils.PreferenceStore
+import moe.rukamori.archivetune.ui.main.LocalPlayerConnection
+import moe.rukamori.archivetune.constants.PureSoundKey
+import moe.rukamori.archivetune.playback.audio.applyPureSound
 import moe.rukamori.archivetune.constants.SkipSilenceKey
 import moe.rukamori.archivetune.constants.StopMusicOnTaskClearKey
 import moe.rukamori.archivetune.constants.WakelockKey
@@ -108,6 +114,13 @@ fun PlayerSettings(navController: NavController) {
         LowDataModeKey,
         defaultValue = true,
     )
+    val (pureSound) = rememberPreference(PureSoundKey, defaultValue = DefaultPureSound)
+    val playerService = LocalPlayerConnection.current?.service
+    val onPureSoundChange: (Boolean) -> Unit = { enabled ->
+        playerService?.setPureSound(enabled) ?: PreferenceStore.launchEdit(context.dataStore) {
+            if (enabled) applyPureSound() else this[PureSoundKey] = false
+        }
+    }
     val (skipSilence, onSkipSilenceChange) = rememberPreference(
         SkipSilenceKey,
         defaultValue = false,
@@ -211,6 +224,7 @@ fun PlayerSettings(navController: NavController) {
         flacDownloadQuality = flacDownloadQuality,
         audioQuality = audioQuality,
         lowDataMode = lowDataMode,
+        pureSound = pureSound,
         skipSilence = skipSilence,
         audioNormalization = audioNormalization,
         autoSkipNextOnError = autoSkipNextOnError,
@@ -237,6 +251,7 @@ fun PlayerSettings(navController: NavController) {
         folderPickerLauncher,
         onEqualizerClick,
         onAutomixTransitionDurationChangeStr,
+        playerService,
     ) {
         PlayerSettingsUiActions(
             onNavigateUp = navController::navigateUp,
@@ -247,6 +262,7 @@ fun PlayerSettings(navController: NavController) {
             onFlacDownloadQualityChange = onFlacDownloadQualityChange,
             onAudioQualityChange = onAudioQualityChange,
             onLowDataModeChange = onLowDataModeChange,
+            onPureSoundChange = onPureSoundChange,
             onSkipSilenceChange = onSkipSilenceChange,
             onAudioNormalizationChange = onAudioNormalizationChange,
             onAutoSkipNextOnErrorChange = onAutoSkipNextOnErrorChange,

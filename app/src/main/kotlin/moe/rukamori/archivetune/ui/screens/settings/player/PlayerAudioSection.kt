@@ -29,6 +29,15 @@ internal fun PlayerAudioSection(
     ) {
         item {
             SwitchPreference(
+                title = { Text(stringResource(R.string.pure_sound)) },
+                description = stringResource(R.string.pure_sound_desc),
+                icon = { Icon(painterResource(R.drawable.graphic_eq), null) },
+                checked = state.pureSound,
+                onCheckedChange = actions.onPureSoundChange,
+            )
+        }
+        item {
+            SwitchPreference(
                 title = { Text(stringResource(R.string.skip_silence)) },
                 icon = { Icon(painterResource(R.drawable.skip_next), null) },
                 checked = state.skipSilence,
