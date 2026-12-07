@@ -1385,6 +1385,9 @@
     <string name="downloads_load_failed">Couldn’t load downloads</string>
     <string name="download_action_failed">Couldn’t update the download</string>
     <string name="download_failed_state">Download failed</string>
+    <string name="download_collection_progress">Downloading %1$d of %2$d</string>
+    <string name="download_collection_progress_with_failures">Downloading %1$d of %2$d · %3$d failed</string>
+    <string name="retry_failed_downloads">Retry failed</string>
     <string name="search_downloads">Search downloads</string>
     <string name="no_matching_downloads">No matching downloads</string>
     <string name="remove_download_confirm">Are you sure you want to remove this downloaded item? This action cannot be undone.</string>

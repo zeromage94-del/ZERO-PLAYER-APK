@@ -201,6 +201,8 @@ class DownloadLibraryViewModel
 
         fun pause(entry: DownloadEntryUiModel) = runAction(entry.id) { manageDownloads.pause(entry.songIds) }
         fun resume(entry: DownloadEntryUiModel) = runAction(entry.id) { manageDownloads.resume(entry.songIds) }
+        fun retryFailed(entry: DownloadEntryUiModel) = runAction("retry:${entry.id}") { manageDownloads.retryFailed(entry.songIds) }
+        fun retryFailed(songIds: Collection<String>) = runAction("retry:batch") { manageDownloads.retryFailed(songIds) }
         fun remove(entry: DownloadEntryUiModel) = runAction(entry.id) { manageDownloads.remove(entry.songIds) }
         fun pause(section: DownloadSectionUiModel) = runAction("section:${section.mediaType}") { manageDownloads.pause(section.songIds) }
         fun resume(section: DownloadSectionUiModel) = runAction("section:${section.mediaType}") { manageDownloads.resume(section.songIds) }

@@ -75,6 +75,8 @@ internal fun DownloadSections(
     onResumeSection: (DownloadSectionUiModel) -> Unit,
     onRemoveSection: (DownloadSectionUiModel) -> Unit,
     onRequestRemoveSection: (DownloadSectionUiModel) -> Unit,
+    onRetryFailedEntry: (DownloadEntryUiModel) -> Unit = onResumeEntry,
+    onRetryAllFailed: (Collection<String>) -> Unit = {},
 ) {
     var expandedItemIds by remember { mutableStateOf(emptySet<String>()) }
     if (sections.isEmpty()) {
@@ -125,6 +127,13 @@ internal fun DownloadSections(
                 sections.firstOrNull { it.mediaType == DownloadMediaType.SONG }?.speedBytesPerSecond
                     ?: sections.sumOf { it.speedBytesPerSecond }
             val allPaused = activeEntries.isNotEmpty() && activeEntries.all { it.paused }
+            val failedSongIds =
+                sections
+                    .filter { it.mediaType == DownloadMediaType.SONG }
+                    .flatMap { section -> section.entries.filter { it.failed }.flatMap { it.songIds } }
+                    .ifEmpty {
+                        activeEntries.filter { it.failedCount > 0 }.flatMap { it.songIds }
+                    }.distinct()
 
             item(
                 key = "in_progress_status_bar",
@@ -134,8 +143,10 @@ internal fun DownloadSections(
                     songCount = uniqueSongCount,
                     speedBytesPerSecond = totalSpeedBytesPerSecond,
                     allPaused = allPaused,
+                    hasFailedSongs = failedSongIds.isNotEmpty(),
                     onPauseAll = { sections.forEach(onPauseSection) },
                     onResumeAll = { sections.forEach(onResumeSection) },
+                    onRetryAllFailed = { onRetryAllFailed(failedSongIds) },
                     onCancelAll = { sections.forEach(onRemoveSection) },
                     modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp).animateItem(),
                 )
@@ -162,7 +173,8 @@ internal fun DownloadSections(
                     onPause = { onPauseEntry(entry) },
                     onResume = { onResumeEntry(entry) },
                     onRemove = { onRemoveEntry(entry) },
-                    modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp).animateItem(),
+                    onRetryFailed = { onRetryFailedEntry(entry) },
+                    modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp),
                 )
             }
         } else {
@@ -256,8 +268,10 @@ private fun DownloadInProgressStatusBar(
     songCount: Int,
     speedBytesPerSecond: Long,
     allPaused: Boolean,
+    hasFailedSongs: Boolean,
     onPauseAll: () -> Unit,
     onResumeAll: () -> Unit,
+    onRetryAllFailed: () -> Unit,
     onCancelAll: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -295,6 +309,13 @@ private fun DownloadInProgressStatusBar(
             )
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (hasFailedSongs) {
+                    YdsHeaderActionButton(
+                        icon = R.drawable.replay,
+                        contentDescription = stringResource(R.string.retry_failed_downloads),
+                        onClick = onRetryAllFailed,
+                    )
+                }
                 YdsHeaderActionButton(
                     icon = if (allPaused) R.drawable.play else R.drawable.pause,
                     contentDescription = stringResource(

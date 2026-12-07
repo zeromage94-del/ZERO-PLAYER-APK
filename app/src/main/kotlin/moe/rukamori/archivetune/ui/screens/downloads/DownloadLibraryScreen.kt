@@ -296,6 +296,8 @@ private fun DownloadPager(
             onResumeSection = viewModel::resume,
             onRemoveSection = viewModel::remove,
             onRequestRemoveSection = viewModel::requestRemove,
+            onRetryFailedEntry = viewModel::retryFailed,
+            onRetryAllFailed = viewModel::retryFailed,
         )
     }
 }

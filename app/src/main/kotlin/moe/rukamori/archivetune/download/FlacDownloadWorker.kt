@@ -90,6 +90,7 @@ class FlacDownloadWorker(
                 currentTitle = title
                 setProgress(workDataOf("active" to true, "done" to 0L, "total" to -1L, "speed" to 0L))
                 runCatching { setForeground(createForegroundInfo(title)) }
+                lastForegroundNotifyNs.set(System.nanoTime())
                 downloadPhaseWithPermit(songId, title, artist, album, wantsMp3)
             }
         }
@@ -411,11 +412,12 @@ class FlacDownloadWorker(
     private var currentTitle: String = ""
     private var queuedOthers: Int = 0
 
-    /** Copia o stream atualizando a notificação (no máximo ~2x por segundo) e respeitando o Cancelar. */
+    /** Copia o stream atualizando progresso local (500ms) e notificação foreground limitada globalmente (evita shedding do Android). */
     private suspend fun copyWithProgress(input: InputStream, out: OutputStream, start: Long, total: Long) {
         val buf = ByteArray(64 * 1024)
         var done = start
         var lastUiAt = 0L
+        var lastFgAt = System.nanoTime()
         var lastBytes = start
         var lastSpeedAt = System.nanoTime()
         var speed = 0L
@@ -433,7 +435,13 @@ class FlacDownloadWorker(
                 lastSpeedAt = now
                 lastUiAt = now
                 setProgress(workDataOf("active" to true, "done" to done, "total" to total, "speed" to speed))
-                runCatching { setForeground(createForegroundInfo(currentTitle, done, total, speed)) }
+                val lastGlobal = lastForegroundNotifyNs.get()
+                if (shouldEmitForegroundUpdate(now, lastFgAt, lastGlobal) &&
+                    lastForegroundNotifyNs.compareAndSet(lastGlobal, now)
+                ) {
+                    lastFgAt = now
+                    runCatching { setForeground(createForegroundInfo(currentTitle, done, total, speed)) }
+                }
             }
         }
     }
@@ -726,5 +734,20 @@ class FlacDownloadWorker(
 
         @Volatile private var lastQueueCountAtMs: Long = 0L
         @Volatile private var cachedQueueCount: Int = 0
+        private const val FOREGROUND_PER_WORKER_INTERVAL_NS = 2_000_000_000L
+        private const val FOREGROUND_GLOBAL_INTERVAL_NS = 500_000_000L
+        private val lastForegroundNotifyNs = java.util.concurrent.atomic.AtomicLong(Long.MIN_VALUE)
     }
+}
+
+internal fun shouldEmitForegroundUpdate(
+    nowNs: Long,
+    lastWorkerAtNs: Long,
+    lastGlobalAtNs: Long,
+    perWorkerIntervalNs: Long = 2_000_000_000L,
+    globalIntervalNs: Long = 500_000_000L,
+): Boolean {
+    val workerElapsed = if (lastWorkerAtNs == Long.MIN_VALUE) perWorkerIntervalNs else nowNs - lastWorkerAtNs
+    val globalElapsed = if (lastGlobalAtNs == Long.MIN_VALUE) globalIntervalNs else nowNs - lastGlobalAtNs
+    return workerElapsed >= perWorkerIntervalNs && globalElapsed >= globalIntervalNs
 }

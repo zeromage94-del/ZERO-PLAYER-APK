@@ -39,6 +39,8 @@ interface DownloadRepository {
 
     fun resume(songIds: Collection<String>)
 
+    fun retryFailed(songIds: Collection<String>)
+
     fun remove(songIds: Collection<String>)
 }
 
@@ -112,6 +114,22 @@ class Media3DownloadRepository
                             NO_STOP_REASON,
                             true,
                         )
+                }
+            }
+        }
+
+        override fun retryFailed(songIds: Collection<String>) {
+            songIds.distinct().forEach { songId ->
+                val download = downloadUtil.downloads.value[songId] ?: return@forEach
+                if (download.state == Download.STATE_FAILED) {
+                    SpotifyPlaceholders.clearUnmatched(songId)
+                    DownloadService.sendAddDownload(
+                        context,
+                        ExoDownloadService::class.java,
+                        download.request,
+                        NO_STOP_REASON,
+                        true,
+                    )
                 }
             }
         }

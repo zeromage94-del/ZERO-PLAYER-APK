@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -32,6 +33,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import moe.rukamori.archivetune.R
@@ -151,6 +153,9 @@ private fun GlassPermissionRow(
                 fontFamily = LocalArchiveTuneFontFamily.current,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 16.sp),
             )
             Spacer(modifier = Modifier.height(SettingsDimensions.SegmentedRowSpacing))
             Text(
@@ -227,7 +232,10 @@ private fun PermissionStatusAction(
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onPrimary,
                 fontSize = 13.sp,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                maxLines = 1,
+                softWrap = false,
+                autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 13.sp),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             )
         }
     } else {
@@ -248,6 +256,9 @@ private fun PermissionStatusAction(
                 fontFamily = LocalArchiveTuneFontFamily.current,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 12.sp,
+                maxLines = 1,
+                softWrap = false,
+                autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 12.sp),
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
             )
         }

@@ -40,7 +40,56 @@ data class DownloadEntryUiModel(
     val downloadState: Int? = null,
     val failureReason: DownloadFailureReason? = null,
     val children: List<DownloadEntryUiModel> = emptyList(),
+    val completedCount: Int = 0,
+    val failedCount: Int = 0,
+    val isCollection: Boolean = songIds.size > 1,
 )
+
+internal data class AggregateDownloadStatus(
+    val isCollection: Boolean,
+    val completedCount: Int,
+    val failedCount: Int,
+    val hasActiveWork: Boolean,
+    val failed: Boolean,
+    val paused: Boolean,
+)
+
+internal fun computeAggregateDownloadStatus(states: List<Int>): AggregateDownloadStatus {
+    val isCollection = states.size > 1
+    val completedCount = states.count { it == Download.STATE_COMPLETED }
+    val activeStates =
+        states.filter {
+            it == Download.STATE_QUEUED ||
+                it == Download.STATE_DOWNLOADING ||
+                it == Download.STATE_RESTARTING ||
+                it == Download.STATE_STOPPED ||
+                it == Download.STATE_FAILED
+        }
+    val failedCount = activeStates.count { it == Download.STATE_FAILED }
+    val hasActiveWork =
+        activeStates.any {
+            it == Download.STATE_QUEUED ||
+                it == Download.STATE_DOWNLOADING ||
+                it == Download.STATE_RESTARTING
+        }
+    val failed =
+        if (isCollection) {
+            failedCount > 0 && !hasActiveWork
+        } else {
+            activeStates.any { it == Download.STATE_FAILED }
+        }
+    val paused =
+        activeStates.isNotEmpty() &&
+            activeStates.all { it == Download.STATE_STOPPED || it == Download.STATE_FAILED }
+    return AggregateDownloadStatus(
+        isCollection = isCollection,
+        completedCount = completedCount,
+        failedCount = failedCount,
+        hasActiveWork = hasActiveWork,
+        failed = failed,
+        paused = paused,
+    )
+}
 
 @Immutable
 data class DownloadSectionUiModel(
@@ -79,6 +128,8 @@ class ManageDownloadsUseCase
         fun pause(songIds: Collection<String>) = repository.pause(songIds)
 
         fun resume(songIds: Collection<String>) = repository.resume(songIds)
+
+        fun retryFailed(songIds: Collection<String>) = repository.retryFailed(songIds)
 
         fun remove(songIds: Collection<String>) = repository.remove(songIds)
 
@@ -137,6 +188,7 @@ class ManageDownloadsUseCase
                         downloads = snapshot.downloads,
                         failureReasons = snapshot.failureReasons,
                         speeds = speeds,
+                        sortByStartTime = false,
                     ).takeIf { it.isNotEmpty() }?.let {
                         add(DownloadSectionUiModel(DownloadMediaType.SONG, it))
                     }
@@ -174,6 +226,7 @@ class ManageDownloadsUseCase
                         downloads = snapshot.downloads,
                         failureReasons = snapshot.failureReasons,
                         speeds = speeds,
+                        sortByStartTime = true,
                     ).takeIf { it.isNotEmpty() }?.let {
                         add(DownloadSectionUiModel(DownloadMediaType.SONG, it))
                     }
@@ -241,8 +294,9 @@ class ManageDownloadsUseCase
                         failureReasons = failureReasons,
                         speeds = speeds,
                         children = children,
+                        sortByStartTime = !requireCompleted,
                     )
-                }.sortedByDescending { entry -> entry.songIds.maxOfOrNull { downloads[it]?.updateTimeMs ?: 0L } ?: 0L }
+                }.sortedByDescending { entry -> entry.modifiedAtMs }
 
         private fun buildAlbumEntries(
             snapshot: DownloadRepositorySnapshot,
@@ -298,8 +352,9 @@ class ManageDownloadsUseCase
                         failureReasons = failureReasons,
                         speeds = speeds,
                         children = children,
+                        sortByStartTime = !requireCompleted,
                     )
-                }.sortedByDescending { entry -> entry.songIds.maxOfOrNull { downloads[it]?.updateTimeMs ?: 0L } ?: 0L }
+                }.sortedByDescending { entry -> entry.modifiedAtMs }
 
         private fun buildSongEntries(
             songIds: Set<String>,
@@ -307,6 +362,7 @@ class ManageDownloadsUseCase
             downloads: Map<String, Download>,
             failureReasons: Map<String, DownloadFailureReason>,
             speeds: Map<String, Long>,
+            sortByStartTime: Boolean = false,
         ): List<DownloadEntryUiModel> =
             songIds
                 .mapNotNull { songId ->
@@ -331,8 +387,9 @@ class ManageDownloadsUseCase
                         downloads = downloads,
                         failureReasons = failureReasons,
                         speeds = speeds,
+                        sortByStartTime = sortByStartTime,
                     )
-                }.sortedByDescending { downloads[it.songIds.single()]?.updateTimeMs ?: 0L }
+                }.sortedByDescending { it.modifiedAtMs }
 
         private fun buildEntry(
             id: String,
@@ -347,10 +404,12 @@ class ManageDownloadsUseCase
             failureReasons: Map<String, DownloadFailureReason>,
             speeds: Map<String, Long>,
             children: List<DownloadEntryUiModel> = emptyList(),
+            sortByStartTime: Boolean = false,
         ): DownloadEntryUiModel {
             val entries = songIds.mapNotNull(downloads::get)
             val activeEntries = entries.filter { it.isVisibleInProgress() }
             val singleDownload = songIds.singleOrNull()?.let(downloads::get)
+            val status = computeAggregateDownloadStatus(entries.map(Download::state))
             val failureReason =
                 if (singleDownload != null) {
                     if (singleDownload.state == Download.STATE_FAILED) {
@@ -358,10 +417,12 @@ class ManageDownloadsUseCase
                     } else {
                         null
                     }
-                } else {
+                } else if (status.failed) {
                     activeEntries
                         .filter { it.state == Download.STATE_FAILED }
                         .firstNotNullOfOrNull { failureReasons[it.request.id] }
+                } else {
+                    null
                 }
             val progress =
                 songIds
@@ -392,15 +453,23 @@ class ManageDownloadsUseCase
                 durationSeconds = durationSeconds,
                 songIds = songIds,
                 totalCount = songIds.size,
-                modifiedAtMs = entries.maxOfOrNull(Download::updateTimeMs) ?: 0L,
+                modifiedAtMs =
+                    if (sortByStartTime) {
+                        entries.maxOfOrNull(Download::startTimeMs) ?: 0L
+                    } else {
+                        entries.maxOfOrNull(Download::updateTimeMs) ?: 0L
+                    },
                 progress = progress,
                 percent = (progress * 100f).roundToInt().coerceIn(0, 100),
                 speedBytesPerSecond = activeEntries.sumOf { speeds[it.request.id] ?: 0L },
-                paused = activeEntries.isNotEmpty() && activeEntries.all { it.state.isPausedState() },
-                failed = activeEntries.any { it.state == Download.STATE_FAILED },
+                paused = status.paused,
+                failed = status.failed,
                 downloadState = singleDownload?.state,
                 failureReason = failureReason,
                 children = children,
+                completedCount = status.completedCount,
+                failedCount = status.failedCount,
+                isCollection = status.isCollection,
             )
         }
 

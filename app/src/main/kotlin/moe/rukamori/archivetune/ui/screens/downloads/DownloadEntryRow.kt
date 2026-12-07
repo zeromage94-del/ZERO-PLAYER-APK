@@ -65,6 +65,7 @@ internal fun DownloadEntry(
     modifier: Modifier = Modifier,
     isExpanded: Boolean = false,
     onExpandToggle: () -> Unit = {},
+    onRetryFailed: () -> Unit = onResume,
 ) {
     val colors = LocalYumaColors.current
 
@@ -128,11 +129,48 @@ internal fun DownloadEntry(
                 }
 
                 if (inProgress) {
-                    if (entry.failed) {
+                    if (entry.isCollection) {
+                        val statusText =
+                            when {
+                                entry.failedCount > 0 && !entry.failed ->
+                                    stringResource(
+                                        R.string.download_collection_progress_with_failures,
+                                        entry.completedCount,
+                                        entry.totalCount,
+                                        entry.failedCount,
+                                    )
+                                entry.failed ->
+                                    stringResource(
+                                        R.string.download_batch_mixed_counts,
+                                        entry.completedCount,
+                                        entry.failedCount,
+                                    )
+                                else ->
+                                    stringResource(
+                                        R.string.download_collection_progress,
+                                        entry.completedCount,
+                                        entry.totalCount,
+                                    )
+                            }
+                        Text(
+                            text = statusText,
+                            style = MaterialTheme.typography.labelSmall,
+                            color =
+                                if (entry.failed) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    } else if (entry.failed) {
                         Text(
                             text = stringResource(entry.failureReason.labelRes()),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.error,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     Row(
@@ -198,14 +236,23 @@ internal fun DownloadEntry(
                         }
                     }
                 } else {
-                    YdsHeaderActionButton(
-                        icon = if (entry.paused) R.drawable.play else R.drawable.pause,
-                        contentDescription =
-                            stringResource(
-                                if (entry.paused) R.string.resume_download else R.string.pause_download,
-                            ),
-                        onClick = if (entry.paused) onResume else onPause,
-                    )
+                    if (entry.failedCount > 0) {
+                        YdsHeaderActionButton(
+                            icon = R.drawable.replay,
+                            contentDescription = stringResource(R.string.retry_failed_downloads),
+                            onClick = onRetryFailed,
+                        )
+                    }
+                    if (!entry.failed || entry.isCollection) {
+                        YdsHeaderActionButton(
+                            icon = if (entry.paused) R.drawable.play else R.drawable.pause,
+                            contentDescription =
+                                stringResource(
+                                    if (entry.paused) R.string.resume_download else R.string.pause_download,
+                                ),
+                            onClick = if (entry.paused) onResume else onPause,
+                        )
+                    }
                 }
                 YdsHeaderActionButton(
                     icon = if (inProgress) R.drawable.close else R.drawable.delete,

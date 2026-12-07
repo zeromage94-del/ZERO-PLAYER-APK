@@ -176,7 +176,7 @@ object FlacDownloader {
         val treeUri = treeUriString.takeIf { it.isNotEmpty() }?.let { Uri.parse(it) }
         if (treeUri != null) {
             val saf = SafDirectoryManager(appContext)
-            val albumDir = saf.getOrCreateAlbumDirectory(treeUri, artist, folderAlbum) ?: return null
+            val albumDir = saf.findAlbumDirectory(treeUri, artist, folderAlbum) ?: return null
             val files = albumDir.listFiles()
             val names = files.mapNotNull { it.name }
             val flacMatch = LibraryCheck.findExisting(title, names)?.let { name -> files.firstOrNull { it.name == name } }

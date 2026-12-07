@@ -45,6 +45,21 @@ class SafDirectoryManager(private val context: Context) {
     }
 
     /**
+     * Read-only lookup for [PickedFolder]/[Artist]/[Album] without creating empty folders.
+     */
+    suspend fun findAlbumDirectory(
+        baseTreeUri: Uri,
+        artist: String,
+        album: String,
+    ): DocumentFile? = withContext(Dispatchers.IO) {
+        val rootDir = runCatching {
+            DocumentFile.fromTreeUri(context, baseTreeUri)?.takeIf { it.exists() }
+        }.getOrNull() ?: return@withContext null
+        val artistDir = rootDir.findFile(sanitizeFileName(artist))?.takeIf { it.isDirectory } ?: return@withContext null
+        artistDir.findFile(sanitizeFileName(album))?.takeIf { it.isDirectory }
+    }
+
+    /**
      * Gets the root directory from the tree URI.
      * Handles SecurityException and clears the saved preference if access is revoked (Constraint C6).
      */

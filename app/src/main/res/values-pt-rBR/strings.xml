@@ -2000,6 +2000,9 @@
     <string name="downloads_load_failed">Não foi possível carregar os downloads</string>
     <string name="download_action_failed">Não foi possível atualizar o download</string>
     <string name="download_failed_state">Falha no download</string>
+    <string name="download_collection_progress">Baixando %1$d de %2$d</string>
+    <string name="download_collection_progress_with_failures">Baixando %1$d de %2$d · %3$d falharam</string>
+    <string name="retry_failed_downloads">Tentar falhas novamente</string>
     <string name="search_downloads">Procurar nos downloads</string>
     <string name="no_matching_downloads">Nenhum download encontrado</string>
     <string name="remove_download_confirm">Remover este item baixado? Não dá para desfazer.</string>
