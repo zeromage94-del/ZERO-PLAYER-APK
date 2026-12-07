@@ -157,6 +157,22 @@ class MainIntentRouter(
             .onFailure { reportException(it) }
     }
 
+    /**
+     * Com o app fechado, o link chega antes de o NavHost montar o grafo e navigate() lança
+     * IllegalArgumentException ("Navigation graph has not been set"). Espera o grafo (até 10 s).
+     */
+    private fun navigateWhenReady(navController: NavHostController, route: String) {
+        activity.lifecycleScope.launch {
+            repeat(200) {
+                if (runCatching { navController.graph }.isSuccess) {
+                    navController.navigate(route) { launchSingleTop = true }
+                    return@launch
+                }
+                delay(50)
+            }
+        }
+    }
+
     fun handleIntent(
         intent: Intent?,
         navController: NavHostController,
@@ -164,10 +180,17 @@ class MainIntentRouter(
         if (intent == null) return
 
         intent.getStringExtra("navigate_to")?.takeIf { it.isNotBlank() }?.let { route ->
-            navController.navigate(route) {
-                launchSingleTop = true
-            }
+            navigateWhenReady(navController, route)
             intent.removeExtra("navigate_to")
+            return
+        }
+
+        // Link de playlist/álbum do Spotify (aberto, compartilhado, colado ou copiado): abre a tela
+        // da playlist, onde dá para ver as faixas e baixar.
+        val spotifyLink = moe.rukamori.archivetune.utils.SpotifyLinks.find(intent.dataString)
+            ?: moe.rukamori.archivetune.utils.SpotifyLinks.find(intent.getStringExtra(Intent.EXTRA_TEXT))
+        if (spotifyLink != null) {
+            navigateWhenReady(navController, spotifyLink.route)
             return
         }
 

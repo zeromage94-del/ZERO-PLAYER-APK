@@ -43,6 +43,14 @@ fun buildSettingsGroups(
                             onClick = { navController.navigate("settings/account") },
                         ),
                         SettingsItem(
+                            key = "services",
+                            icon = painterResource(R.drawable.lock),
+                            title = stringResource(R.string.services_center_title),
+                            subtitle = stringResource(R.string.settings_services_subtitle),
+                            accentColor = MaterialTheme.colorScheme.tertiary,
+                            onClick = { navController.navigate("settings/services") },
+                        ),
+                        SettingsItem(
                             key = "ai_integration",
                             icon = painterResource(R.drawable.ai),
                             title = stringResource(R.string.ai_integration),

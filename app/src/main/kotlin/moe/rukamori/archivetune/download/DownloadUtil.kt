@@ -43,6 +43,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -177,6 +178,35 @@ class DownloadUtil
         private val batchCompletedIds = mutableSetOf<String>()
         private val batchFailedIds = mutableSetOf<String>()
         private val batchMatchFailedIds = mutableSetOf<String>()
+
+        // O DownloadManager só avisa mudanças de estado; o percentual durante o download é lido aqui.
+        private var progressPollJob: Job? = null
+
+        // Playlists entram na fila uma faixa por vez: a fila fica vazia por instantes entre elas.
+        // O resumo do lote só fecha depois que a fila fica parada de verdade.
+        private var batchSummaryJob: Job? = null
+
+        private fun ensureProgressPolling() {
+            if (progressPollJob?.isActive == true) return
+            progressPollJob =
+                downloadScope.launch(Dispatchers.Main) {
+                    while (true) {
+                        val current = downloadManager.currentDownloads
+                        val running = current.filter { it.state == Download.STATE_DOWNLOADING }
+                        if (running.isEmpty() && current.none { it.state == Download.STATE_QUEUED || it.state == Download.STATE_RESTARTING }) {
+                            break
+                        }
+                        if (running.isNotEmpty()) {
+                            downloads.update { map ->
+                                map.toMutableMap().apply {
+                                    running.forEach { put(it.request.id, it.toProgressSnapshot()) }
+                                }
+                            }
+                        }
+                        delay(PROGRESS_POLL_INTERVAL_MS)
+                    }
+                }
+        }
 
         fun dismissBatchSummary() {
             _batchSummary.value = null
@@ -320,6 +350,13 @@ class DownloadUtil
                                     set(downloadId, snapshot)
                                 }
                             }
+                            if (download.state == Download.STATE_QUEUED ||
+                                download.state == Download.STATE_DOWNLOADING ||
+                                download.state == Download.STATE_RESTARTING
+                            ) {
+                                batchSummaryJob?.cancel()
+                                ensureProgressPolling()
+                            }
                             if (download.state == Download.STATE_COMPLETED) {
                                 completedDownloadIds.update { it + downloadId }
                                 clearFailureReason(downloadId)
@@ -361,6 +398,15 @@ class DownloadUtil
                         }
 
                         override fun onIdle(downloadManager: DownloadManager) {
+                            batchSummaryJob?.cancel()
+                            batchSummaryJob =
+                                downloadScope.launch(Dispatchers.Main) {
+                                    delay(BATCH_SETTLE_MS)
+                                    if (downloadManager.isIdle) publishBatchSummary()
+                                }
+                        }
+
+                        private fun publishBatchSummary() {
                             val summary =
                                 synchronized(batchLock) {
                                     val completed = batchCompletedIds.size
@@ -700,6 +746,8 @@ class DownloadUtil
         companion object {
             private const val TAG = "DownloadUtil"
             private const val DEFAULT_MAX_PARALLEL_DOWNLOADS = 3
+            private const val PROGRESS_POLL_INTERVAL_MS = 500L
+            private const val BATCH_SETTLE_MS = 4_000L
             // Higher retry count so a flaky connection on a large FLAC is retried
             // several times before the download is marked failed.
             private const val DEFAULT_MIN_RETRY_COUNT = 5

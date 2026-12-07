@@ -35,7 +35,6 @@ internal val SupportedCanvasSources = listOf(
     CanvasSource.SPOTIFY,
     CanvasSource.BETTER_LYRICS,
     CanvasSource.APPLE_MUSIC,
-    CanvasSource.TIDAL,
 )
 
 internal val CanvasCacheLimits = listOf(0, 64, 128, 256, 512, 1024, 2048, 4096, 8192, -1)
@@ -85,7 +84,6 @@ internal fun CanvasHealthSection(
 ) {
     val betterLyricsTitle = stringResource(R.string.canvas_better_lyrics)
     val appleMusicTitle = stringResource(R.string.canvas_apple_music)
-    val tidalTitle = stringResource(R.string.canvas_tidal)
     val spotifyTitle = stringResource(R.string.canvas_spotify)
 
     PreferenceGroup(title = stringResource(R.string.canvas_provider_health)) {
@@ -127,13 +125,6 @@ internal fun CanvasHealthSection(
             )
         }
 
-        if (selectedSource.accepts(CanvasSource.TIDAL)) {
-            canvasHealthItem(
-                title = tidalTitle,
-                health = health.tidal,
-                iconRes = R.drawable.music_note,
-            )
-        }
     }
 }
 
@@ -223,7 +214,6 @@ internal fun CanvasCacheSection(
 internal fun CanvasSource.labelResource(): Int = when (this) {
     CanvasSource.BETTER_LYRICS -> R.string.canvas_better_lyrics
     CanvasSource.APPLE_MUSIC -> R.string.canvas_apple_music
-    CanvasSource.TIDAL -> R.string.canvas_tidal
     CanvasSource.ALL -> R.string.canvas_source_all
     CanvasSource.SPOTIFY -> R.string.canvas_spotify
 }

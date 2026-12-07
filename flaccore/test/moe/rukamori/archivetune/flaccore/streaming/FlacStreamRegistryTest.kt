@@ -32,29 +32,29 @@ class FlacStreamRegistryTest {
     }
 
     @Test
-    fun `monochrome prioritized when providerOrder specifies monochrome first`() = runTest {
-        val monoUrl = FlacStreamUrl("mono_url", 0, origin = "monochrome")
+    fun `addon prioritized when providerOrder specifies addon first`() = runTest {
+        val monoUrl = FlacStreamUrl("addon_url", 0, origin = "addon")
         val qbdlxUrl = FlacStreamUrl("qbdlx_url", 0, origin = "qbdlx")
 
         val registry = FlacStreamRegistry(
             qbdlx = { _, _ -> qbdlxUrl },
-            monochrome = { _, _ -> monoUrl },
-            providerOrder = { listOf("monochrome", "qbdlx") },
+            dynamicResolvers = { mapOf("addon" to { _: TrackQuery, _: Int -> monoUrl }) },
+            providerOrder = { listOf("addon", "qbdlx") },
         )
 
         val result = registry.resolve(query, quality)
-        assertEquals("monochrome", result?.origin)
+        assertEquals("addon", result?.origin)
     }
 
     @Test
     fun `qbdlx prioritized when providerOrder specifies qbdlx first`() = runTest {
-        val monoUrl = FlacStreamUrl("mono_url", 0, origin = "monochrome")
+        val monoUrl = FlacStreamUrl("addon_url", 0, origin = "addon")
         val qbdlxUrl = FlacStreamUrl("qbdlx_url", 0, origin = "qbdlx")
 
         val registry = FlacStreamRegistry(
             qbdlx = { _, _ -> qbdlxUrl },
-            monochrome = { _, _ -> monoUrl },
-            providerOrder = { listOf("qbdlx", "monochrome") },
+            dynamicResolvers = { mapOf("addon" to { _: TrackQuery, _: Int -> monoUrl }) },
+            providerOrder = { listOf("qbdlx", "addon") },
         )
 
         val result = registry.resolve(query, quality)
@@ -67,8 +67,8 @@ class FlacStreamRegistryTest {
 
         val registry = FlacStreamRegistry(
             qbdlx = { _, _ -> qbdlxUrl },
-            monochrome = { _, _ -> null },
-            providerOrder = { listOf("monochrome", "qbdlx") },
+            dynamicResolvers = { mapOf("addon" to { _: TrackQuery, _: Int -> null }) },
+            providerOrder = { listOf("addon", "qbdlx") },
         )
 
         val result = registry.resolve(query, quality)
@@ -79,7 +79,7 @@ class FlacStreamRegistryTest {
     fun `returns null if all return null`() = runTest {
         val registry = FlacStreamRegistry(
             qbdlx = { _, _ -> null },
-            monochrome = { _, _ -> null },
+            dynamicResolvers = { mapOf("addon" to { _: TrackQuery, _: Int -> null }) },
         )
 
         val result = registry.resolve(query, quality)

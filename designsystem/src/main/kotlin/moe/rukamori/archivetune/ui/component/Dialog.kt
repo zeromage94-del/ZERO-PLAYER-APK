@@ -63,6 +63,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
@@ -351,6 +352,9 @@ fun TextFieldDialog(
     extraContent: (@Composable () -> Unit)? = null,
     isMasked: Boolean = false,
 ) {
+    // Segredos (tokens, secrets, cookies) não aparecem em texto aberto nem durante a edição.
+    val visualTransformation =
+        if (isMasked && visualTransformation == VisualTransformation.None) PasswordVisualTransformation() else visualTransformation
     val legacyFieldState = remember { mutableStateOf(initialTextFieldValue) }
     val focusRequester = remember { FocusRequester() }
 

@@ -126,7 +126,6 @@ class App :
         CipherBootstrap.init(this, CipherEngineType.QUICKJS)
         ArchiveTuneCanvas.initialize(
             bearerToken = BuildConfig.CANVAS_BEARER_TOKEN,
-            tidalToken = BuildConfig.CANVAS_TIDAL_TOKEN,
         )
         SpotifyCanvasProvider.initialize(
             provider = {

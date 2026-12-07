@@ -2,6 +2,7 @@ package moe.rukamori.archivetune.flaccore.qobuz
 
 import moe.rukamori.archivetune.flaccore.model.TrackQuery
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /*
@@ -57,7 +58,7 @@ class QobuzCandidateMatcherTest {
         assertEquals(1.0f, score, 0.0001f)
     }
 
-    @Test fun `dramatic duration mismatch downweights to 0_3`() {
+    @Test fun `dramatic duration mismatch is rejected`() {
         val score = QobuzCandidateMatcher.confidence(
             query = TrackQuery(
                 artist = "John Frusciante",
@@ -67,10 +68,43 @@ class QobuzCandidateMatcherTest {
             candTitle = "Murderers",
             candArtist = "John Frusciante",
             candIsrc = null,
-            candDurationSec = 200, // 25% drift → 0.3 factor
+            candDurationSec = 200, // 25% drift → rejeitada
             candStreamable = true,
         )
-        assertEquals(0.3f, score, 0.0001f)
+        assertEquals(0f, score, 0.0001f)
+    }
+
+    @Test fun `19 percent longer cut is rejected (real case 4m05 vs 4m52)`() {
+        val score = QobuzCandidateMatcher.confidence(
+            query = TrackQuery(
+                artist = "Gotye",
+                title = "Somebody That I Used To Know (feat. Kimbra)",
+                durationMs = 245_000,
+            ),
+            candTitle = "Somebody That I Used To Know (feat. Kimbra)",
+            candArtist = "Gotye",
+            candIsrc = null,
+            candDurationSec = 292,
+            candStreamable = true,
+        )
+        assertTrue(score < QobuzCandidateMatcher.MIN_CONFIDENCE)
+    }
+
+    @Test fun `same ISRC is accepted even with different duration`() {
+        val score = QobuzCandidateMatcher.confidence(
+            query = TrackQuery(
+                artist = "Gotye",
+                title = "Somebody That I Used To Know",
+                durationMs = 245_000,
+                isrc = "AUZS21100013",
+            ),
+            candTitle = "Somebody That I Used To Know",
+            candArtist = "Gotye",
+            candIsrc = "AUZS21100013",
+            candDurationSec = 292,
+            candStreamable = true,
+        )
+        assertTrue(score >= QobuzCandidateMatcher.MIN_CONFIDENCE)
     }
 
     @Test fun `non-streamable candidate scores 0`() {
@@ -105,5 +139,37 @@ class QobuzCandidateMatcherTest {
 
     @Test fun `MIN_CONFIDENCE threshold value is preserved`() {
         assertEquals(0.5f, QobuzCandidateMatcher.MIN_CONFIDENCE, 0.0001f)
+    }
+
+    private fun score(queryTitle: String, candTitle: String, candVersion: String? = null) =
+        QobuzCandidateMatcher.confidence(
+            query = TrackQuery(artist = "Drake", title = queryTitle, durationMs = 200_000),
+            candTitle = candTitle,
+            candArtist = "Drake",
+            candIsrc = null,
+            candDurationSec = 200,
+            candStreamable = true,
+            candVersion = candVersion,
+        )
+
+    @Test fun `versao ao vivo no campo version do Qobuz e recusada`() {
+        assertEquals(0f, score("Quebec", "Quebec", candVersion = "Live"), 0.0001f)
+    }
+
+    @Test fun `remix entre parenteses e recusado mesmo com titulo igual depois do normalize`() {
+        assertEquals(0f, score("Quebec", "Quebec (Remix)"), 0.0001f)
+        assertEquals(0f, score("Quebec", "Quebec - Sped Up"), 0.0001f)
+        assertEquals(0f, score("Quebec", "Quebec (Acoustic Version)"), 0.0001f)
+        assertEquals(0f, score("Quebec", "Quebec", candVersion = "Instrumental"), 0.0001f)
+    }
+
+    @Test fun `quando o pedido e a versao ao vivo so a versao ao vivo serve`() {
+        assertEquals(0f, score("Quebec (Live)", "Quebec"), 0.0001f)
+        assertTrue(score("Quebec (Live)", "Quebec", candVersion = "Live") >= QobuzCandidateMatcher.MIN_CONFIDENCE)
+    }
+
+    @Test fun `remaster e titulo com a palavra live continuam aceitos`() {
+        assertEquals(1f, score("Quebec", "Quebec", candVersion = "Remastered 2024"), 0.0001f)
+        assertEquals(1f, score("Live Your Life", "Live Your Life"), 0.0001f)
     }
 }

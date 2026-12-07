@@ -178,7 +178,7 @@ object SpotifyPlaylistQueryApi {
             SpotifyPlaylist(
                 id = playlistId,
                 name = playlist.str("name") ?: "",
-                description = playlist.str("description"),
+                description = moe.rukamori.archivetune.spotify.parser.SpotifyText.plain(playlist.str("description")),
                 images = images,
                 owner =
                     SpotifyPlaylistOwner(

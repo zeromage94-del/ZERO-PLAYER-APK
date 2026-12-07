@@ -48,7 +48,7 @@ fun passBlockersOf(prefs: Preferences, lab: LabSound, playerVolume: Float): Set<
     if (lab.eq) add(PassBlocker.EQUALIZER)
     if (lab.reverb || lab.loudness || lab.spatial || lab.mono || lab.eightD || lab.stage) add(PassBlocker.AUDIO_FX)
     if (playerVolume < 0.999f) add(PassBlocker.VOLUME)
-    if (prefs[AudioNormalizationKey] ?: true) add(PassBlocker.NORMALIZATION)
+    if (prefs[AudioNormalizationKey] ?: false) add(PassBlocker.NORMALIZATION)
     if (abs(lab.speed - 1f) > 0.001f || abs(lab.pitch - 1f) > 0.001f) add(PassBlocker.SPEED)
     if (prefs[CrossfadeEnabledKey] ?: false) add(PassBlocker.TRANSITIONS)
     if (prefs[SkipSilenceKey] ?: false) add(PassBlocker.SILENCE_OR_HAPTICS)

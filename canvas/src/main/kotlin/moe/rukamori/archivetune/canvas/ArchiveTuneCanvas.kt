@@ -36,10 +36,8 @@ object ArchiveTuneCanvas {
 
     fun initialize(
         bearerToken: String?,
-        tidalToken: String? = null,
     ) {
         this.bearerToken = bearerToken?.trim()?.takeIf { it.isNotEmpty() }
-        TidalCanvasProvider.initialize(tidalToken)
     }
 
     private val json =
@@ -82,7 +80,6 @@ object ArchiveTuneCanvas {
         timeoutMs: Long = PROVIDER_TIMEOUT_MS,
         block: suspend () -> CanvasArtwork?,
     ): CanvasArtwork? {
-        if (provider == CanvasSource.TIDAL && requireVertical) return null
         return try {
             withTimeoutOrNull(timeoutMs) {
                 block()
@@ -136,13 +133,11 @@ object ArchiveTuneCanvas {
                 CanvasSource.SPOTIFY -> listOf(CanvasSource.SPOTIFY)
                 CanvasSource.BETTER_LYRICS -> listOf(CanvasSource.BETTER_LYRICS)
                 CanvasSource.APPLE_MUSIC -> listOf(CanvasSource.APPLE_MUSIC)
-                CanvasSource.TIDAL -> listOf(CanvasSource.TIDAL)
                 CanvasSource.ALL ->
                     listOf(
                         CanvasSource.SPOTIFY,
                         CanvasSource.BETTER_LYRICS,
                         CanvasSource.APPLE_MUSIC,
-                        CanvasSource.TIDAL,
                     )
             }
 
@@ -153,7 +148,6 @@ object ArchiveTuneCanvas {
                         CanvasSource.SPOTIFY -> SpotifyCanvasProvider.getBySongArtist(song, artist)
                         CanvasSource.BETTER_LYRICS -> fetchBetterLyricsSong(song, artist, storefront)
                         CanvasSource.APPLE_MUSIC -> AppleMusicProvider.getBySongArtist(song, artist, null, storefront)
-                        CanvasSource.TIDAL -> TidalCanvasProvider.getBySongArtist(song, artist, storefront)
                         CanvasSource.ALL -> null
                     }
                 }
@@ -186,7 +180,7 @@ object ArchiveTuneCanvas {
                 CanvasSource.BETTER_LYRICS -> listOf(CanvasSource.BETTER_LYRICS)
                 CanvasSource.APPLE_MUSIC -> listOf(CanvasSource.APPLE_MUSIC)
                 CanvasSource.ALL -> listOf(CanvasSource.BETTER_LYRICS, CanvasSource.APPLE_MUSIC)
-                CanvasSource.TIDAL, CanvasSource.SPOTIFY -> emptyList()
+                CanvasSource.SPOTIFY -> emptyList()
             }
 
         for (provider in providersToTry) {
@@ -226,7 +220,7 @@ object ArchiveTuneCanvas {
                 CanvasSource.BETTER_LYRICS -> listOf(CanvasSource.BETTER_LYRICS)
                 CanvasSource.APPLE_MUSIC -> listOf(CanvasSource.APPLE_MUSIC)
                 CanvasSource.ALL -> listOf(CanvasSource.BETTER_LYRICS, CanvasSource.APPLE_MUSIC)
-                CanvasSource.TIDAL, CanvasSource.SPOTIFY -> emptyList()
+                CanvasSource.SPOTIFY -> emptyList()
             }
 
         for (provider in providersToTry) {

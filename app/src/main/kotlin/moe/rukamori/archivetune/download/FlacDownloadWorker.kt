@@ -45,6 +45,7 @@ import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.time.LocalDateTime
+import timber.log.Timber
 
 class FlacDownloadWorker(
     private val context: Context,
@@ -64,6 +65,10 @@ class FlacDownloadWorker(
         val title = inputData.getString("title") ?: return@withContext Result.failure()
         val artist = inputData.getString("artist") ?: return@withContext Result.failure()
         val album = inputData.getString("album") ?: return@withContext Result.failure()
+        // Formato pedido explicitamente (ex.: MP3 320 na tela da playlist); -1 = qualidade FLAC das configurações.
+        val requestedFormatId = inputData.getInt(FlacDownloader.KEY_FORMAT_ID, -1)
+        val wantsMp3 = requestedFormatId == FlacDownloader.FORMAT_MP3_320
+        val startedAtMs = android.os.SystemClock.elapsedRealtime()
 
         createNotificationChannel()
         queuedOthers = countQueuedOthers()
@@ -82,6 +87,8 @@ class FlacDownloadWorker(
                     artists = listOf(ArtistEntity(id = artist, name = artist)),
                 )
 
+        val folderAlbum = FlacDownloader.folderAlbumName(album, song.song.albumName)
+
         val quality =
             context.dataStore.getAsync(FlacDownloadQualityKey, FlacQuality.HI_RES.name).toEnum(FlacQuality.HI_RES)
 
@@ -94,14 +101,14 @@ class FlacDownloadWorker(
         val treeUri = treeUriString.takeIf { it.isNotEmpty() }?.let { Uri.parse(it) }
         val safAlbumDir =
             if (treeUri != null) {
-                safDirectoryManager.getOrCreateAlbumDirectory(treeUri, artist, album) ?: return@withContext Result.failure()
+                safDirectoryManager.getOrCreateAlbumDirectory(treeUri, artist, folderAlbum) ?: return@withContext Result.failure()
             } else {
                 null
             }
         val localAlbumDir =
             if (treeUri == null) {
                 val musicDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
-                File(File(File(musicDir, "YumaPlayer"), sanitizeFileName(artist)), sanitizeFileName(album)).also {
+                File(File(File(musicDir, "YumaPlayer"), sanitizeFileName(artist)), sanitizeFileName(folderAlbum)).also {
                     if (!it.exists()) it.mkdirs()
                 }
             } else {
@@ -135,8 +142,26 @@ class FlacDownloadWorker(
             }
         }
 
+        // 1b) MP3 320 pedido e o MP3 já está na pasta (um FLAC íntegro já foi aceito acima).
+        if (wantsMp3) {
+            val existingMp3 = when {
+                safAlbumDir != null -> safAlbumDir.listFiles()
+                    .firstOrNull { f -> f.name?.let { LibraryCheck.isMp3Of(title, it) } == true }
+                    ?.takeIf { it.length() >= LibraryCheck.MIN_AUDIO_BYTES }
+                localAlbumDir != null -> localAlbumDir.listFiles()
+                    ?.firstOrNull { LibraryCheck.isMp3Of(title, it.name) }
+                    ?.takeIf { it.length() >= LibraryCheck.MIN_AUDIO_BYTES }
+                else -> null
+            }
+            if (existingMp3 != null) {
+                entryPoint.database().update(song.song.copy(dateDownload = LocalDateTime.now()))
+                return@withContext Result.success()
+            }
+        }
+
         // 2) Só agora consulta a fonte: evita ir à rede quando a faixa já está na biblioteca.
-        val streamUrl = entryPoint.losslessStreamResolver().resolve(song, quality)
+        val resolver = entryPoint.losslessStreamResolver()
+        val streamUrl = if (wantsMp3) resolver.resolveFormat(song, FlacDownloader.FORMAT_MP3_320) else resolver.resolve(song, quality)
         if (streamUrl == null) {
             showDownloadError(title)
             return@withContext Result.failure()
@@ -221,12 +246,22 @@ class FlacDownloadWorker(
                 savedPath = file.absolutePath
             }
             entryPoint.database().update(song.song.copy(dateDownload = LocalDateTime.now()))
-            withContext(Dispatchers.Main) {
-                val msg = context.getString(R.string.flac_download_saved, savedPath) +
-                    if (container != "flac") " (${ext.uppercase()})" else ""
-                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+            val savedBytes = tmp.length()
+            val elapsedMs = android.os.SystemClock.elapsedRealtime() - startedAtMs
+            Timber.tag("DownloadBench").i(
+                "saved '%s' %s %d bytes in %d ms (%.2f MB/s)",
+                title, ext, savedBytes, elapsedMs, savedBytes / 1_048_576.0 / (elapsedMs.coerceAtLeast(1) / 1000.0),
+            )
+            // Numa playlist inteira um aviso por faixa vira centenas de Toasts: com outras na fila,
+            // o progresso fica na notificação e na tela de downloads.
+            if (queuedOthers == 0) {
+                withContext(Dispatchers.Main) {
+                    val msg = context.getString(R.string.flac_download_saved, savedPath) +
+                        if (container != "flac") " (${ext.uppercase()})" else ""
+                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                }
             }
-            Result.success()
+            Result.success(androidx.work.workDataOf(FlacDownloader.OUT_BYTES to savedBytes, FlacDownloader.OUT_EXT to ext))
         } catch (e: IOException) {
             // Queda de conexão / timeout: retenta (com backoff do WorkManager) até um limite,
             // em vez de falhar o download de vez no primeiro tropeço de rede.
@@ -273,7 +308,7 @@ class FlacDownloadWorker(
                 lastBytes = done
                 lastSpeedAt = now
                 lastUiAt = now
-                setProgress(workDataOf("done" to done, "total" to total))
+                setProgress(workDataOf("done" to done, "total" to total, "speed" to speed))
                 runCatching { setForeground(createForegroundInfo(currentTitle, done, total, speed)) }
             }
         }

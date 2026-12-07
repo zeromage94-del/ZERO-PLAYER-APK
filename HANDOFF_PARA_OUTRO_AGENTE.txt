@@ -1,0 +1,116 @@
+PASSAGEM DE TRABALHO: ZERO PLAYER (APP ANDROID DE MÚSICA)
+Data: 07/12/2026
+
+=====================================================================
+O QUE O DONO DO PROJETO QUER (LEIA PRIMEIRO)
+=====================================================================
+O dono quer MUDAR E MELHORAR os motores de download atuais do app.
+Isso já está decidido e autorizado. Não questione, não peça confirmação
+e não proponha manter como está: faça a mudança para melhor.
+
+As prioridades dele, nesta ordem:
+  1. Baixar uma playlist INTEIRA (até 300 faixas) o mais rápido possível,
+     em FLAC ou em MP3 320 kbps, pela conta Qobuz dele.
+  2. Ver o progresso de cada playlist: quantas foram identificadas,
+     baixadas, estão na fila ou deram erro, além de velocidade, ETA e cancelar.
+  3. "Tocando Agora" sempre mostrando a música que está realmente tocando.
+  4. App fluido, sem crash, em português do Brasil.
+
+Os limites abaixo não estão em discussão. Eles são do próprio dono e
+continuam valendo:
+  - Usar só a conta Qobuz do próprio dono. Não contornar DRM, login
+    ou restrições de nenhuma plataforma.
+  - Nunca converter MP3/AAC/Opus em FLAC e chamar de original. Nunca
+    salvar uma prévia de 30 s como se fosse a música.
+  - Nunca colocar tokens, cookies, App ID ou App Secret em código, log,
+    commit ou tela. Os valores reais estão só no aparelho/emulador dele.
+  - Não inventar resultado de teste. Não esconder erro com catch genérico.
+  - Preservar a biblioteca, o banco, as playlists e os logins dele.
+
+=====================================================================
+ONDE ESTÁ O CÓDIGO
+=====================================================================
+Repositório: github.com/zeromage94-del/ZERO-PLAYER-APK
+Branch de trabalho: claude/auditoria-1.4.4 (PR #13, ainda não mesclado)
+Pasta local: C:\Users\Zero\Desktop\CLAUDE TESTES\ZERO-PLAYER-APK
+App: Kotlin + Jetpack Compose + Hilt + Media3/ExoPlayer, versão 1.4.4
+(versionCode 16). Pacote debug: com.zeromage.zeroplayer.debug
+Release: sai sozinho (GitHub Actions) quando um push na "main" altera
+app/build.gradle.kts. Mesclar o PR #13 publica a 1.4.4.
+
+Relatório completo do que já foi feito e do que falta:
+  ZERO-PLAYER-APK\STATUS_E_PENDENCIAS.md      (estado atual e pendências)
+  ZERO-PLAYER-APK\AUDITORIA_ZERO_PLAYER.md    (histórico, testes reais)
+
+=====================================================================
+COMO OS DOWNLOADS FUNCIONAM HOJE (OS MOTORES A MELHORAR)
+=====================================================================
+Motor 1: FLAC / MP3 320 pelo Qobuz (WorkManager)
+  - app/.../download/FlacDownloader.kt
+      downloadFlac(...) enfileira um trabalho único "flac_download_<id>"
+      com as tags "flac_download" e "song:<id>". O parâmetro formatId=5
+      pede MP3 320.
+  - app/.../download/FlacDownloadWorker.kt
+      1) confere se o arquivo já existe; 2) resolve a URL no Qobuz;
+      3) baixa para .part com retomada por Range; 4) confere o cabeçalho;
+      5) grava tags e capa. Publica progresso (done, total, speed) e devolve
+      bytes/ext. Loga "DownloadBench".
+  - flaccore/.../qbdlx/QbdlxQobuzSource.kt     busca e escolha da faixa
+  - flaccore/.../qobuz/QobuzCandidateMatcher.kt nota de semelhança
+      (título, artista, duração e versão; ISRC igual = 0,95)
+  - flaccore/.../qbdlx/QbdlxApiClient.kt       assinatura e getFileUrl
+      (format_id 5 = MP3 320; 6 = FLAC 16/44,1; 7 e 27 = Hi-Res)
+
+Motor 2: YouTube Music (Media3 DownloadManager)
+  - app/.../download/DownloadUtil.kt e playback/ExoDownloadService.kt
+      Baixa Opus/AAC como vem, sem conversão. Fica no cache interno, e
+      DownloadExporter.kt copia para uma pasta.
+
+Download de playlist do Spotify (o gargalo principal)
+  - app/.../download/PlaylistDownloadCoordinator.kt (novo)
+      Roda fora da tela, deduplica, permite cancelar e loga "PlaylistBench".
+  - app/.../ui/screens/playlist/spotify/SpotifyPlaylistDownload.kt
+      Cada faixa do Spotify é buscada no YouTube Music (para ter um ID de
+      música na biblioteca) e então vai para o Motor 1 ou o Motor 2.
+  - app/.../spotify/SpotifyPlaybackResolver.kt + AdaptiveLimiter.kt
+      As buscas do lote rodam de 4 a 6 ao mesmo tempo e recuam sozinhas
+      quando há erro. Resultados ficam salvos na tabela spotify_match, então
+      a segunda vez é instantânea.
+
+Por que ainda é lento para 300 faixas e o que fazer
+  - Para FLAC/MP3, toda faixa passa primeiro por uma busca no YouTube,
+    que é desnecessária para o áudio. Melhoria principal: ir do Spotify
+    direto ao Qobuz pelo ISRC e criar o registro da música na biblioteca
+    sem depender do YouTube.
+  - Os downloads do WorkManager usam o executor padrão (poucas threads).
+    Configure um executor próprio com concorrência limitada e ajustável.
+  - Falta a tela: diálogo "BAIXAR PLAYLIST COMPLETA" com escolha de formato
+    (FLAC / MP3 320 / YouTube, salva em preferência) e painel de progresso
+    por playlist. Os dados já existem em
+    PlaylistDownloadCoordinator.jobs + WorkManager por tag "song:<id>".
+  - Falta o benchmark real 10/30/50/100/200/300 antes × depois. No build
+    debug, o arquivo files/bench_legacy_batch liga o modo antigo de busca
+    para comparar no mesmo APK.
+
+=====================================================================
+COMO COMPILAR E TESTAR (WINDOWS, GIT BASH)
+=====================================================================
+  JAVA_HOME="/c/Program Files/Eclipse Adoptium/jdk-21.0.13.10002-hotspot"
+  ANDROID_HOME="$LOCALAPPDATA/Android/Sdk"
+  ./gradlew.bat :flaccore:test :app:testFossMobileX86_64DebugUnitTest
+  ./gradlew.bat :app:assembleFossMobileX86_64Debug   (ou ...Release)
+Último resultado: flaccore 67 testes / 0 falhas; app 644 / 0 falhas.
+
+Emulador (AVD "zp35"): fecha durante builds do Gradle e às vezes sozinho
+(exit 139, falha gráfica do próprio emulador). Desligue-o antes de compilar.
+Ele tem só cerca de 4 GB livres, então 300 faixas em FLAC não cabem;
+para medir playlists grandes, use um celular real ou MP3 320.
+
+=====================================================================
+ESTADO EM UMA FRASE
+=====================================================================
+FLAC real funciona (48/50 de uma playlist, verificado no PC). A troca de
+versão no Qobuz que fazia tocar/baixar "outra música" foi corrigida. A base
+para MP3 320, o download de playlist em segundo plano e o progresso por
+faixa está pronta. Faltam a tela de escolha de formato, o painel de
+progresso, o atalho Spotify→Qobuz por ISRC e o benchmark real.

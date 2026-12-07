@@ -406,7 +406,7 @@ class MusicServiceLifecycle(
 
         scope.launch {
             delegate.dataStore.data
-                .map { it[LowDataModeKey] ?: true }
+                .map { it[LowDataModeKey] ?: false }
                 .collect { delegate.isLowDataEnabled = it }
         }
 
@@ -569,7 +569,7 @@ class MusicServiceLifecycle(
                 .distinctUntilChanged(),
             delegate.currentFormat,
             delegate.dataStore.data
-                .map { it[AudioNormalizationKey] ?: true }
+                .map { it[AudioNormalizationKey] ?: false }
                 .distinctUntilChanged(),
         ) { mediaId, format, normalizeAudio ->
             normalizeAudio to delegate.resolveAudioNormalizationFactor(mediaId, format, normalizeAudio)

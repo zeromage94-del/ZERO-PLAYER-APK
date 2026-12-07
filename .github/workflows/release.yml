@@ -608,7 +608,30 @@ jobs:
           - `app-gms-mobile-universal-release.apk`: funciona em qualquer celular (arquivo maior).
           - `app-foss-*`: variante sem serviços do Google (sem Chromecast).
 
-          **Novidades desta versão (1.4.3)**
+          **Novidades desta versão (1.4.4)**
+          - Som puro de verdade numa instalação nova: normalização de volume e economia de dados agora vêm desligadas por padrão (antes vinham ligadas, alterando o volume das faixas).
+          - Removido o Monochrome (proxy de TIDAL sem conta) e a fonte de Canvas do TIDAL. Lossless agora vem só da sua própria conta Qobuz.
+          - Nova Central de serviços (Configurações): mostra se YouTube Music, Spotify e Qobuz estão conectados e valida a conta Qobuz direto no Qobuz (plano, país e qualidade liberada). Nenhum token aparece na tela.
+          - Cookie do YouTube Music fica mascarado nas configurações (só o tamanho e os 4 últimos caracteres).
+          - Links do Spotify: colar ou compartilhar um link de playlist/álbum (open.spotify.com, com ou sem ?si=) abre a tela certa no app. Corrigido o fechamento do app ao abrir um link com o app fechado.
+          - Descrições de playlists do Spotify sem HTML cru (links e códigos como &amp; apareciam na tela).
+          - Campos do Qobuz removem espaços e quebras de linha coladas por engano.
+          - FLAC pelo Qobuz corrigido: o App Secret aceita vários valores separados por vírgula e o app acha sozinho o que funciona (antes, um secret errado fazia todo FLAC falhar). A Central de serviços mostra se a assinatura foi aceita. Testado com conta real: 48 de 50 faixas de uma playlist baixadas em FLAC de verdade (16/44,1 até 24/96), conferidas no PC.
+          - "Baixar playlist" baixa em FLAC quando a fonte FLAC e o Qobuz estão configurados; senão, no melhor formato do YouTube Music. Busca das faixas em paralelo (muito mais rápida) e sem baixar de novo o que já existe.
+          - Qobuz não troca mais a música por outra versão: duração muito diferente (ex.: 4:05 contra 4:52) é recusada.
+          - FLAC sem álbum conhecido não vai mais para a pasta "untitled".
+          - Aviso de download mostra o progresso real (antes travava em "0 de 1 · 0%").
+          - Exportar downloads para uma pasta (Downloads › ícone de pasta): copia os arquivos como foram baixados, sem conversão.
+          - Importar playlist por link (Central de serviços): cole um link do Spotify ou do YouTube Music.
+          - Mix diário mais rápido com IA configurada (validação em paralelo).
+          - Secrets e tokens ficam mascarados também durante a edição. Rótulo de qualidade máxima do YouTube honesto (~160 kbps; 256 kbps só com Premium).
+          - Qobuz não troca mais a música por remix, ao vivo, acústica, instrumental ou sped up (antes o texto entre parênteses era ignorado na comparação).
+          - "Baixar playlist" continua rodando ao sair da tela da playlist (antes a identificação parava no meio), não enfileira de novo o que já está na fila e busca as faixas com limite adaptativo (4 a 6 ao mesmo tempo, recua sozinho se o serviço reclamar).
+          - Baixar uma playlist inteira não mostra mais um aviso por faixa: o progresso fica na notificação.
+          - Base pronta para MP3 320 kbps do próprio Qobuz (sem conversão); a escolha de formato na tela ainda não foi ligada.
+          - O link assinado do FLAC não aparece mais nos logs.
+
+          **Da versão 1.4.3**
           - Som puro: novo interruptor em Configurações › Player, ligado por padrão. A música sai como a fonte envia, na qualidade máxima: sem equalizador, efeitos, normalização, pular silêncio, transições, mudança de velocidade ou economia de dados. Velocidade e tom voltam a 1x. Se você ligar algum efeito depois, o interruptor desliga sozinho para mostrar que o som deixou de ser puro.
           - Mini player sai da frente nas telas de configuração, conta e login (onde cobria campos e botões) e volta ao sair delas.
           - Botão "Baixar playlist" nas playlists do Spotify: coloca na fila de download as músicas encontradas no YouTube Music e avisa quantas não foram encontradas.

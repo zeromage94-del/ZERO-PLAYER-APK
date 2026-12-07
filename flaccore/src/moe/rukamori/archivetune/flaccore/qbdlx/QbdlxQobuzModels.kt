@@ -19,6 +19,8 @@ data class QbdlxTrackList(val items: List<QbdlxTrack> = emptyList())
 data class QbdlxTrack(
     val id: Long = 0,
     val title: String = "",
+    /** "Live", "Remix", "Acoustic", "Remastered 2011"... — o Qobuz põe a versão fora do título. */
+    val version: String? = null,
     val isrc: String? = null,
     val duration: Int = 0,                        // seconds
     val streamable: Boolean = true,
@@ -44,3 +46,37 @@ data class QbdlxFileUrl(
 )
 
 @Serializable data class QbdlxRestriction(val code: String = "")
+
+// ── user/get (validação da conta do próprio usuário) ───────────────────
+@Serializable
+data class QbdlxUser(
+    val id: Long = 0,
+    @SerialName("display_name") val displayName: String? = null,
+    val login: String? = null,
+    @SerialName("country_code") val countryCode: String? = null,
+    val credential: QbdlxCredential? = null,
+)
+
+@Serializable
+data class QbdlxCredential(
+    val label: String? = null,
+    val parameters: QbdlxCredentialParameters? = null,
+)
+
+@Serializable
+data class QbdlxCredentialParameters(
+    @SerialName("short_label") val shortLabel: String? = null,
+    @SerialName("lossy_streaming") val lossyStreaming: Boolean? = null,
+    @SerialName("lossless_streaming") val losslessStreaming: Boolean? = null,
+    @SerialName("hires_streaming") val hiresStreaming: Boolean? = null,
+    @SerialName("hires_purchases_streaming") val hiresPurchasesStreaming: Boolean? = null,
+)
+
+/** Resumo verificado da conta: o que a assinatura realmente permite. */
+data class QbdlxAccountInfo(
+    val name: String,
+    val country: String?,
+    val plan: String?,
+    val lossless: Boolean,
+    val hiRes: Boolean,
+)

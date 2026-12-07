@@ -163,10 +163,10 @@ fun hasVisibleSecureDetails(
     poToken: String,
 ): Boolean = innerTubeCookie.isNotBlank() || visitorData.isNotBlank() || dataSyncId.isNotBlank() || poToken.isNotBlank()
 
+/** Prévia de um segredo (cookie/token): nunca mostra o conteúdo, só o tamanho e os 4 últimos caracteres. */
 fun previewSecureValue(value: String): String {
-    val normalized = value.replace("\n", " ").replace("\r", " ").trim()
-    if (normalized.length <= 76) {
-        return normalized
-    }
-    return normalized.take(52) + "\u2025" + normalized.takeLast(18)
+    val normalized = value.filterNot { it == '\n' || it == '\r' }.trim()
+    if (normalized.isEmpty()) return ""
+    val tail = if (normalized.length > 12) normalized.takeLast(4) else ""
+    return "•".repeat(12) + tail + " (" + normalized.length + ")"
 }

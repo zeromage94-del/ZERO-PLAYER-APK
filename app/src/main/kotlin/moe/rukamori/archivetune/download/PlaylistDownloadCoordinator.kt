@@ -1,0 +1,178 @@
+package moe.rukamori.archivetune.download
+
+import android.content.Context
+import android.os.SystemClock
+import androidx.media3.exoplayer.offline.DownloadService
+import androidx.work.WorkManager
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import moe.rukamori.archivetune.BuildConfig
+import moe.rukamori.archivetune.db.MusicDatabase
+import moe.rukamori.archivetune.playback.ExoDownloadService
+import moe.rukamori.archivetune.spotify.SpotifyPlaybackResolver
+import moe.rukamori.archivetune.spotify.models.SpotifyTrack
+import moe.rukamori.archivetune.ui.screens.playlist.spotify.PlaylistTrackEvent
+import moe.rukamori.archivetune.ui.screens.playlist.spotify.SpotifyPlaylistDownload
+import timber.log.Timber
+import java.io.File
+
+/** Formato escolhido em "Baixar playlist completa". Só o que a fonte entrega de verdade. */
+enum class PlaylistDownloadFormat(val qobuzFormatId: Int?) {
+    /** FLAC do Qobuz, na qualidade FLAC das configurações (CD / Hi-Res / máxima). */
+    FLAC(null),
+
+    /** MP3 320 kbps do próprio Qobuz (format_id 5), sem conversão. */
+    MP3_320(FlacDownloader.FORMAT_MP3_320),
+
+    /** Áudio do YouTube Music como ele vem (Opus/AAC), sem conversão. */
+    YOUTUBE(null),
+}
+
+enum class PlaylistDownloadPhase { IDENTIFYING, QUEUED, CANCELLED }
+
+/** Pedido de "baixar playlist" em andamento (ou o último que terminou), por playlist. */
+data class PlaylistDownloadJob(
+    val playlistId: String,
+    val format: PlaylistDownloadFormat,
+    val total: Int,
+    val processed: Int = 0,
+    val notFound: Int = 0,
+    val alreadyDownloaded: Int = 0,
+    val alreadyQueued: Int = 0,
+    /** Músicas que este pedido colocou (ou achou) na fila: o painel acompanha cada uma. */
+    val trackedIds: List<String> = emptyList(),
+    val phase: PlaylistDownloadPhase = PlaylistDownloadPhase.IDENTIFYING,
+    val startedAtMs: Long = SystemClock.elapsedRealtime(),
+    val firstQueuedAtMs: Long? = null,
+    val identifiedAtMs: Long? = null,
+)
+
+/**
+ * Dono dos pedidos "baixar playlist": roda fora da tela (sair da playlist não cancela mais a
+ * identificação pela metade), não deixa o mesmo pedido rodar duas vezes e permite cancelar tudo.
+ * Os downloads em si ficam nas filas persistentes (WorkManager / DownloadManager), que sobrevivem
+ * a fechar o app; só a identificação vive aqui — se o app morrer no meio, pedir de novo pula o que
+ * já foi para a fila ou já foi baixado.
+ */
+object PlaylistDownloadCoordinator {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val running = HashMap<String, Job>()
+
+    private val _jobs = MutableStateFlow<Map<String, PlaylistDownloadJob>>(emptyMap())
+    val jobs: StateFlow<Map<String, PlaylistDownloadJob>> = _jobs.asStateFlow()
+
+    /** false = já tem um pedido identificando esta playlist. */
+    @Synchronized
+    fun start(
+        context: Context,
+        database: MusicDatabase,
+        playlistId: String,
+        tracks: List<SpotifyTrack>,
+        alreadyDownloadedIds: Set<String>,
+        format: PlaylistDownloadFormat,
+    ): Boolean {
+        if (running[playlistId]?.isActive == true) return false
+        val appContext = context.applicationContext
+        if (BuildConfig.DEBUG) {
+            // Medição antes × depois no mesmo APK: o arquivo liga o modo antigo de busca.
+            SpotifyPlaybackResolver.legacyBatchForBenchmark = File(appContext.filesDir, "bench_legacy_batch").exists()
+        }
+        val total = tracks.distinctBy { it.id }.size
+        _jobs.update { it + (playlistId to PlaylistDownloadJob(playlistId, format, total)) }
+        running[playlistId] = scope.launch {
+            val t0 = SystemClock.elapsedRealtime()
+            try {
+                val result = SpotifyPlaylistDownload.start(
+                    appContext,
+                    database,
+                    tracks,
+                    alreadyDownloadedIds = alreadyDownloadedIds,
+                    format = format,
+                ) { event -> onEvent(playlistId, event) }
+                val now = SystemClock.elapsedRealtime()
+                _jobs.update { map ->
+                    val job = map[playlistId] ?: return@update map
+                    map + (playlistId to job.copy(phase = PlaylistDownloadPhase.QUEUED, identifiedAtMs = now))
+                }
+                val job = _jobs.value[playlistId]
+                val rt = Runtime.getRuntime()
+                Timber.tag("PlaylistBench").i(
+                    "playlist=%s format=%s mode=%s tracks=%d identified_ms=%d first_queued_ms=%s " +
+                        "queued=%d not_found=%d already_downloaded=%d already_queued=%d ms_per_track=%.0f heap_used_mb=%d",
+                    playlistId.takeLast(6), format, if (SpotifyPlaybackResolver.legacyBatchForBenchmark) "legacy" else "adaptive",
+                    total, now - t0, job?.firstQueuedAtMs?.let { (it - t0).toString() } ?: "-",
+                    result.queued, result.notFound, result.alreadyDownloaded, result.alreadyQueued,
+                    (now - t0).toDouble() / total.coerceAtLeast(1),
+                    (rt.totalMemory() - rt.freeMemory()) / 1_048_576,
+                )
+            } catch (e: CancellationException) {
+                _jobs.update { map ->
+                    val job = map[playlistId] ?: return@update map
+                    map + (playlistId to job.copy(phase = PlaylistDownloadPhase.CANCELLED))
+                }
+                throw e
+            }
+        }
+        return true
+    }
+
+    private fun onEvent(playlistId: String, event: PlaylistTrackEvent) {
+        _jobs.update { map ->
+            val job = map[playlistId] ?: return@update map
+            val processed = job.processed + 1
+            val updated = when (event) {
+                is PlaylistTrackEvent.Queued -> job.copy(
+                    processed = processed,
+                    trackedIds = job.trackedIds + event.songId,
+                    firstQueuedAtMs = job.firstQueuedAtMs ?: SystemClock.elapsedRealtime(),
+                )
+                is PlaylistTrackEvent.AlreadyQueued -> job.copy(
+                    processed = processed,
+                    alreadyQueued = job.alreadyQueued + 1,
+                    trackedIds = job.trackedIds + event.songId,
+                )
+                is PlaylistTrackEvent.AlreadyDownloaded -> job.copy(processed = processed, alreadyDownloaded = job.alreadyDownloaded + 1)
+                is PlaylistTrackEvent.NotFound -> job.copy(processed = processed, notFound = job.notFound + 1)
+            }
+            map + (playlistId to updated)
+        }
+    }
+
+    /**
+     * Cancela a playlist inteira: para a identificação e tira da fila os downloads que este pedido
+     * colocou e que ainda não terminaram. O que já foi baixado fica.
+     */
+    @Synchronized
+    fun cancel(context: Context, playlistId: String, completedYoutubeIds: Set<String> = emptySet()) {
+        running.remove(playlistId)?.cancel()
+        val job = _jobs.value[playlistId] ?: return
+        val appContext = context.applicationContext
+        val workManager = WorkManager.getInstance(appContext)
+        for (id in job.trackedIds) {
+            if (job.format == PlaylistDownloadFormat.YOUTUBE) {
+                // Remover um download concluído apagaria a música baixada: só os pendentes saem.
+                if (id in completedYoutubeIds) continue
+                DownloadService.sendRemoveDownload(appContext, ExoDownloadService::class.java, id, false)
+            } else {
+                workManager.cancelUniqueWork("flac_download_$id")
+            }
+        }
+        _jobs.update { map -> map + (playlistId to job.copy(phase = PlaylistDownloadPhase.CANCELLED)) }
+    }
+
+    /** Some com o painel de um pedido que já terminou ou foi cancelado. */
+    @Synchronized
+    fun dismiss(playlistId: String) {
+        if (running[playlistId]?.isActive == true) return
+        running.remove(playlistId)
+        _jobs.update { it - playlistId }
+    }
+}

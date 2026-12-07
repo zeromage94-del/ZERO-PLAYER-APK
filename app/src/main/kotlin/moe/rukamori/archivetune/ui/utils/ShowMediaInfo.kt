@@ -301,7 +301,6 @@ fun ShowMediaInfoContent(
             MediaInfoExternalLink("YouTube Music", "https://music.youtube.com/watch?v=$videoId"),
             MediaInfoExternalLink("Spotify", "https://open.spotify.com/search/$encodedQuery"),
             MediaInfoExternalLink("Apple Music", "https://music.apple.com/search?term=$encodedQuery"),
-            MediaInfoExternalLink("Tidal", "https://listen.tidal.com/search?q=$encodedQuery"),
         )
     }
 

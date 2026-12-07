@@ -25,7 +25,6 @@ import moe.rukamori.archivetune.canvas.AppleMusicProvider
 import moe.rukamori.archivetune.canvas.ArchiveTuneCanvas
 import moe.rukamori.archivetune.canvas.CanvasSource
 import moe.rukamori.archivetune.canvas.SpotifyCanvasProvider
-import moe.rukamori.archivetune.canvas.TidalCanvasProvider
 import moe.rukamori.archivetune.constants.ArchiveTuneCanvasKey
 import moe.rukamori.archivetune.constants.CanvasSourceKey
 import moe.rukamori.archivetune.constants.MaxCanvasCacheSizeKey
@@ -97,7 +96,6 @@ class CanvasSettingsRepository @Inject constructor(
                 return@withContext CanvasHealthStatus(
                     betterLyrics = CanvasHealth.OFFLINE,
                     appleMusic = CanvasHealth.OFFLINE,
-                    tidal = CanvasHealth.OFFLINE,
                     spotify = CanvasHealth.OFFLINE,
                 )
             }
@@ -117,13 +115,6 @@ class CanvasSettingsRepository @Inject constructor(
                         null
                     }
 
-                val tidal =
-                    if (selectedSource.accepts(CanvasSource.TIDAL)) {
-                        async { checkProvider { TidalCanvasProvider.isHealthy() } }
-                    } else {
-                        null
-                    }
-
                 val spotify =
                     if (selectedSource.accepts(CanvasSource.SPOTIFY)) {
                         async { checkProvider { SpotifyCanvasProvider.isHealthy() } }
@@ -134,7 +125,6 @@ class CanvasSettingsRepository @Inject constructor(
                 CanvasHealthStatus(
                     betterLyrics = betterLyrics?.await() ?: CanvasHealth.NOT_SELECTED,
                     appleMusic = appleMusic?.await() ?: CanvasHealth.NOT_SELECTED,
-                    tidal = tidal?.await() ?: CanvasHealth.NOT_SELECTED,
                     spotify = spotify?.await() ?: CanvasHealth.NOT_SELECTED,
                 )
             }

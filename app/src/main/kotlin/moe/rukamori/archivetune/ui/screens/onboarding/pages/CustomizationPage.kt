@@ -204,7 +204,7 @@ internal fun CustomizationPage(
                 item {
                     SwitchPreference(
                         title = { Text(stringResource(R.string.enable_lossless)) },
-                        description = stringResource(R.string.monochrome_streaming_notice),
+                        description = stringResource(R.string.lossless_needs_qobuz),
                         icon = { Icon(painterResource(R.drawable.album), null) },
                         checked = enableLossless || playbackSource == PlaybackSource.FLAC,
                         onCheckedChange = { enabled ->

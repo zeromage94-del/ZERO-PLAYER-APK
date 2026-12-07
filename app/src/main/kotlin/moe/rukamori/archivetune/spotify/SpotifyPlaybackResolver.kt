@@ -46,12 +46,25 @@ object SpotifyPlaybackResolver {
 
     private const val BACKGROUND_SPACING_MS = 2_500L
 
+    // Download de playlist pedido pelo usuário: algumas buscas ao mesmo tempo, com pausa curta.
+    private const val USER_BATCH_SPACING_MS = 400L
+
     private val matcher = TrackMatcher()
     private val scorer = SpotifySearchScorer(matcher)
 
     private val searchSemaphore = Semaphore(4)
     private val upcomingSemaphore = Semaphore(2)
     private val backgroundSemaphore = Semaphore(1)
+    private val userBatchSemaphore = Semaphore(3)
+
+    /** Buscas de "baixar playlist": limite adaptativo (4 → até 6; cai para 2 com erro). */
+    private val userBatchLimiter = AdaptiveLimiter(min = 2, max = 6, initial = 4)
+
+    /**
+     * Só para medir antes × depois no mesmo APK (build debug): true volta ao modo antigo,
+     * 3 buscas fixas com 400 ms de pausa.
+     */
+    @Volatile var legacyBatchForBenchmark: Boolean = false
     private val playingSearches = AtomicInteger(0)
     private val upcomingSearches = AtomicInteger(0)
 
@@ -389,6 +402,22 @@ object SpotifyPlaybackResolver {
                                 upcomingSearches.decrementAndGet()
                             }
                         }
+                    MatchPriority.USER_BATCH ->
+                        if (legacyBatchForBenchmark) {
+                            userBatchSemaphore.withPermit {
+                                while (playingSearches.get() > 0) delay(YIELD_MS)
+                                searchOneByOne().also { delay(USER_BATCH_SPACING_MS) }
+                            }
+                        } else {
+                            userBatchLimiter.withPermit {
+                                // Quem está tocando agora sempre passa na frente do lote.
+                                while (playingSearches.get() > 0) delay(YIELD_MS)
+                                searchOneByOne().also {
+                                    userBatchLimiter.report(success = failedSearches.get() == 0)
+                                    delay(userBatchLimiter.spacingMs)
+                                }
+                            }
+                        }
                     MatchPriority.BACKGROUND ->
                         backgroundSemaphore.withPermit {
                             while (playingSearches.get() > 0 || upcomingSearches.get() > 0) delay(BACKGROUND_YIELD_MS)
@@ -475,6 +504,9 @@ enum class MatchPriority {
     UPCOMING,
 
     BACKGROUND,
+
+    /** Download de playlist pedido pelo usuário: mais rápido que BACKGROUND, cede para o que está tocando. */
+    USER_BATCH,
 }
 
 private enum class SearchMode { SONGS, SUMMARY }

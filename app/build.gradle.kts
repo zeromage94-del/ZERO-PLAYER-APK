@@ -53,8 +53,8 @@ android {
     applicationId = "com.zeromage.zeroplayer"
         minSdk = 26
         targetSdk = 37
-        versionCode = 15
-        versionName = "1.4.3"
+        versionCode = 16
+        versionName = "1.4.4"
 
         manifestPlaceholders["appName"] = "@string/app_name"
 
@@ -95,12 +95,6 @@ android {
                 ?: System.getenv("CANVAS_BEARER_TOKEN")
                 ?: ""
         buildConfigField("String", "CANVAS_BEARER_TOKEN", "\"$canvasBearerToken\"")
-
-        val canvasTidalToken =
-            localProperties.getProperty("CANVAS_TIDAL_TOKEN")
-                ?: System.getenv("CANVAS_TIDAL_TOKEN")
-                ?: ""
-        buildConfigField("String", "CANVAS_TIDAL_TOKEN", "\"$canvasTidalToken\"")
 
         val extractorBearer =
             localProperties.getProperty("EXTRACTOR_BEARER")

@@ -37,14 +37,12 @@ import moe.rukamori.archivetune.constants.AudioQuality
 import moe.rukamori.archivetune.constants.AudioQualityKey
 import moe.rukamori.archivetune.constants.DownloadLocationUriKey
 import moe.rukamori.archivetune.constants.EnableLosslessKey
-import moe.rukamori.archivetune.constants.EnableMonochromeKey
 import moe.rukamori.archivetune.constants.EnableQobuzKey
 import moe.rukamori.archivetune.constants.FlacDownloadQualityKey
 import moe.rukamori.archivetune.constants.FlacQuality
 import moe.rukamori.archivetune.constants.FlacStreamingQualityKey
 import moe.rukamori.archivetune.constants.LosslessProviderOrderKey
 import moe.rukamori.archivetune.constants.MemoryCacheToggleKey
-import moe.rukamori.archivetune.constants.MonochromeServersKey
 import moe.rukamori.archivetune.constants.PlaybackSource
 import moe.rukamori.archivetune.constants.PlaybackSourceKey
 import moe.rukamori.archivetune.constants.QobuzAppIdKey
@@ -70,10 +68,8 @@ fun AudioQualitySourcesScreen(
     val addonsState by addonsViewModel.uiState.collectAsStateWithLifecycle()
     val (enableLossless, onEnableLosslessChange) = rememberPreference(EnableLosslessKey, false)
     val (playbackSource, onPlaybackSourceChange) = rememberEnumPreference(PlaybackSourceKey, PlaybackSource.YT_MUSIC)
-    val (enableMonochrome, onEnableMonochromeChange) = rememberPreference(EnableMonochromeKey, true)
-    val (monochromeServers, onMonochromeServersChange) = rememberPreference(MonochromeServersKey, "")
     val (enableQobuz, onEnableQobuzChange) = rememberPreference(EnableQobuzKey, true)
-    val (providerOrderRaw, onProviderOrderRawChange) = rememberPreference(LosslessProviderOrderKey, "monochrome,qbdlx")
+    val (providerOrderRaw, onProviderOrderRawChange) = rememberPreference(LosslessProviderOrderKey, "qbdlx")
     val (audioQuality, onAudioQualityChange) = rememberEnumPreference(AudioQualityKey, AudioQuality.AUTO)
     val (flacStreamingQuality, onFlacStreamingQualityChange) = rememberEnumPreference(FlacStreamingQualityKey, FlacQuality.CD)
     val (flacDownloadQuality, onFlacDownloadQualityChange) = rememberEnumPreference(FlacDownloadQualityKey, FlacQuality.HI_RES)
@@ -103,20 +99,9 @@ fun AudioQualitySourcesScreen(
     val addonIds = remember(addonsState.addons) { addonsState.addons.map { it.id } }
     val providerOrder = remember(providerOrderRaw, addonIds) { normalizeProviderOrder(providerOrderRaw, addonIds) }
     val addonItems = rememberAddonProviderItems(addonsState.addons, addonsState.probeStates, losslessEnabled)
-    val customRelayCount = remember(monochromeServers) { parseRelayServers(monochromeServers).size }
     val qobuzReady = qobuzAppId.isNotBlank() && qobuzAppSecret.isNotBlank() && qobuzUserAuthToken.isNotBlank()
     val flacFolderPath = remember(downloadLocationUri, context) { resolveFolderPath(context, downloadLocationUri) }
 
-    val monochromeUi = ProviderItemUi(
-        id = "monochrome",
-        name = stringResource(R.string.provider_monochrome),
-        status = when {
-            !enableMonochrome -> stringResource(R.string.provider_status_monochrome_disabled)
-            customRelayCount > 0 -> stringResource(R.string.provider_status_monochrome_relays, customRelayCount)
-            else -> stringResource(R.string.provider_status_monochrome_default)
-        },
-        active = losslessEnabled && enableMonochrome,
-    )
     val qobuzUi = ProviderItemUi(
         id = "qbdlx",
         name = stringResource(R.string.provider_qobuz),
@@ -139,7 +124,6 @@ fun AudioQualitySourcesScreen(
             order = providerOrder,
             providerUi = { id ->
                 when (id) {
-                    "monochrome" -> monochromeUi
                     "qbdlx" -> qobuzUi
                     else -> addonItems[id] ?: ProviderItemUi(id, id, "", losslessEnabled)
                 }
@@ -218,21 +202,9 @@ fun AudioQualitySourcesScreen(
                 }
             }
         }
-        if (losslessEnabled && !(enableQobuz && qobuzReady)) {
-            Text(
-                text = stringResource(R.string.monochrome_streaming_notice),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(
-                    horizontal = SettingsDimensions.SectionHeaderHorizontalPadding,
-                    vertical = SettingsDimensions.SectionHeaderBottomPadding,
-                ),
-            )
-        }
         }
 
         when (activeSheet) {
-            "monochrome" -> MonochromeConfigSheet(enableMonochrome, onEnableMonochromeChange, monochromeServers, onMonochromeServersChange) { activeSheet = null }
             "qbdlx" -> QobuzConfigSheet(enableQobuz, onEnableQobuzChange, qobuzAppId, onQobuzAppIdChange, qobuzAppSecret, onQobuzAppSecretChange, qobuzUserAuthToken, onQobuzUserAuthTokenChange) { activeSheet = null }
             else -> AddonSheetHost(
                 activeSheet = activeSheet,

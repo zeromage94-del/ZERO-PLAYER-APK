@@ -166,7 +166,7 @@ internal fun MusicService.persistPlaybackFormat(
     audioNormalizationFactorCache[mediaId] = resolvedNormalizationFactor
     scope.launch {
         if (currentMediaMetadata.value?.id == mediaId &&
-            dataStore.get(AudioNormalizationKey, true)
+            dataStore.get(AudioNormalizationKey, false)
         ) {
             normalizeFactor.value = resolvedNormalizationFactor
         }

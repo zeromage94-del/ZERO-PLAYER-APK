@@ -48,7 +48,10 @@ fun ScaffoldSearchResults(
                 query = query.text,
                 onQueryChange = onQueryChange,
                 navController = navController,
-                onSearch = { onlineQuery -> navController.navigate(onlineSearchResultRoute(onlineQuery)) },
+                onSearch = { onlineQuery ->
+                    val spotifyLink = moe.rukamori.archivetune.utils.SpotifyLinks.find(onlineQuery)
+                    navController.navigate(spotifyLink?.route ?: onlineSearchResultRoute(onlineQuery))
+                },
                 onDismiss = onDismiss,
                 pureBlack = pureBlack,
             )

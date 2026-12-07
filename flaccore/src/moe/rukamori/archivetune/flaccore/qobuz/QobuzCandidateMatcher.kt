@@ -36,6 +36,7 @@ object QobuzCandidateMatcher {
         candIsrc: String?,
         candDurationSec: Int,
         candStreamable: Boolean,
+        candVersion: String? = null,
     ): Float {
         if (!candStreamable) return 0f
 
@@ -46,6 +47,14 @@ object QobuzCandidateMatcher {
             queryIsrc.equals(candidateIsrc, ignoreCase = true)
         ) {
             return 0.95f
+        }
+
+        // Versão diferente (ao vivo, remix, acústica, instrumental, sped up...) é outra música para
+        // quem ouve: a tela mostraria a faixa pedida tocando outra gravação. O normalize() abaixo
+        // apaga o que está entre parênteses, então a checagem usa o texto completo + o campo
+        // "version" do Qobuz, antes de qualquer pontuação.
+        if (versionMarkers(query.title) != versionMarkers("$candTitle ${candVersion.orEmpty()}")) {
+            return 0f
         }
 
         val titleSim = jaccard(normalize(query.title), normalize(candTitle))
@@ -70,11 +79,14 @@ object QobuzCandidateMatcher {
             if (queryMs <= 0 || candDurationSec <= 0) return@run 1.0f
             val candidateMs = candDurationSec * 1000L
             val drift = abs(queryMs - candidateMs).toDouble() / queryMs.toDouble()
+            // Sem ISRC igual, duração muito diferente é outra versão (estendida, ao vivo, edit):
+            // baixar isso como se fosse a faixa pedida é trocar a música. Medido no app real:
+            // 4:05 (YouTube) contra 4:52 (Qobuz) passava com 0.6 e baixava a versão errada.
             when {
                 drift < 0.05 -> 1.0f      // <5% off — same recording almost certainly
-                drift < 0.10 -> 0.85f     // 5-10% — typical compression-vs-original variance
-                drift < 0.20 -> 0.6f      // 10-20% — possibly different cut
-                else -> 0.3f              // dramatic mismatch (live vs studio etc.)
+                drift < 0.08 -> 0.85f     // 5-8% — silêncio/fade diferente entre lançamentos
+                drift < 0.12 -> 0.55f     // 8-12% — só passa com título e artista exatos
+                else -> 0f                // ≥12% — outra versão: rejeitada
             }
         }
 
@@ -82,6 +94,25 @@ object QobuzCandidateMatcher {
     }
 
     // ── Pure-function helpers ────────────────────────────────────────────
+
+    private val VERSION_MARKERS: List<Pair<String, Regex>> = listOf(
+        "live" to Regex("""\b(live|ao vivo|en vivo|unplugged)\b"""),
+        "remix" to Regex("""\b(remix|remixed|rmx|bootleg|vip mix)\b"""),
+        "acoustic" to Regex("""\b(acoustic|acústic[oa]|acustic[oa])\b"""),
+        "instrumental" to Regex("""\b(instrumental|karaoke|backing track)\b"""),
+        "speed" to Regex("""\b(sped[ -]?up|speed up|slowed|nightcore|reverb)\b"""),
+        "acapella" to Regex("""\b(a ?cappella|acapella)\b"""),
+        "demo" to Regex("""\bdemo\b"""),
+    )
+
+    /**
+     * Quais marcas de "outra versão" aparecem no texto. "Remastered" e "Radio Edit" ficam de fora
+     * de propósito: é a mesma gravação (a diferença de duração já é tratada à parte).
+     */
+    fun versionMarkers(text: String): Set<String> {
+        val lower = text.lowercase()
+        return VERSION_MARKERS.filter { (_, regex) -> regex.containsMatchIn(lower) }.mapTo(HashSet()) { it.first }
+    }
 
     /**
      * Lowercase + strip parenthetical content, "feat./featuring"

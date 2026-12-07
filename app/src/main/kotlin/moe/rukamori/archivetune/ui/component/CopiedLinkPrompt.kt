@@ -43,6 +43,7 @@ import kotlinx.coroutines.delay
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.constants.DetectCopiedLinksKey
 import moe.rukamori.archivetune.utils.CopiedLinks
+import moe.rukamori.archivetune.utils.SpotifyLinks
 import moe.rukamori.archivetune.utils.rememberPreference
 
 private const val PROMPT_VISIBLE_MS = 12_000L
@@ -85,6 +86,10 @@ fun CopiedLinkPrompt(
         if (key.isEmpty() || key == lastSeen) return@LaunchedEffect
         lastSeen = key
         found = CopiedLinks.find(text)
+            ?: SpotifyLinks.find(text)?.let { link ->
+                val url = "https://open.spotify.com/" + (if (link.kind == SpotifyLinks.Kind.ALBUM) "album/" else "playlist/") + link.id
+                CopiedLinks.Found(url, if (link.kind == SpotifyLinks.Kind.ALBUM) CopiedLinks.Kind.ALBUM else CopiedLinks.Kind.PLAYLIST)
+            }
     }
 
     LaunchedEffect(found) {
