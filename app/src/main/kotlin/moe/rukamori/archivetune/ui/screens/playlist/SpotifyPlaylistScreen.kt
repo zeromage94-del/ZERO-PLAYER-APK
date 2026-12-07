@@ -319,7 +319,7 @@ fun SpotifyPlaylistScreen(
                             systemBarsTopPadding = systemBarsTopPadding,
                             hasTracks = tracks.isNotEmpty(),
                             headerProgress = headerProgress,
-                            disableBlur = disableBlur,
+                            disableBlur = disableBlur || lazyListState.isScrollInProgress,
                             onReload = { viewModel.reload() },
                             onPlay = { playPlaylist() },
                             onShuffle = { playPlaylist(shuffled = true) },
@@ -342,16 +342,8 @@ fun SpotifyPlaylistScreen(
             }
 
             if (state.isLoading && tracks.isEmpty()) {
-                item(key = "loading") {
-                    Box(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .height(160.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        CircularWavyProgressIndicator()
-                    }
+                items(count = 8, key = { idx -> "skeleton_$idx" }) {
+                    moe.rukamori.archivetune.ui.screens.playlist.spotify.PlaylistTrackSkeletonRow()
                 }
             }
 
@@ -752,6 +744,13 @@ private fun SpotifyPlaylistDownloadPanelHost(
                 context = context,
                 playlistId = playlistId,
                 failedSongIds = snap.failedSongIds,
+            )
+        },
+        onRetryTrack = { songId ->
+            PlaylistDownloadCoordinator.retryFailed(
+                context = context,
+                playlistId = playlistId,
+                failedSongIds = listOf(songId),
             )
         },
         onResume = {

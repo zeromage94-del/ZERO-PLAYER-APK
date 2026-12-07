@@ -57,6 +57,24 @@ internal fun MusicService.resolveFlacPlaybackDataSpec(
                 "Local-First hit: '%s' -> %s (%s-bit/%s Hz)",
                 s.song.title, local.codec, local.bitsPerSample ?: "-", local.sampleRateHz ?: "-",
             )
+            // Registra o formato real lido do arquivo local para o selo "FLAC Offline / MP3 320 Offline" no Tocando Agora.
+            val formatKey = formatIdForSource(mediaId, PlaybackSource.FLAC)
+            database.transaction {
+                upsert(
+                    moe.rukamori.archivetune.db.entities.FormatEntity(
+                        id = formatKey,
+                        itag = 0,
+                        mimeType = if (local.codec == "flac") "audio/flac" else "audio/mpeg",
+                        codecs = local.codec,
+                        bitrate = if (local.codec == "mp3") 320_000 else 0,
+                        sampleRate = local.sampleRateHz,
+                        contentLength = local.sizeBytes,
+                        loudnessDb = null,
+                        playbackUrl = "local_offline",
+                        bitsPerSample = local.bitsPerSample,
+                    ),
+                )
+            }
             dataSpec.buildUpon().setUri(local.uri).build()
         }
     }.getOrNull()

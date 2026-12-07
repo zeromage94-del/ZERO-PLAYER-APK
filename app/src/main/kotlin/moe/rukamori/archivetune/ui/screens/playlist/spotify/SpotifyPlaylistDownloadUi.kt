@@ -3,11 +3,17 @@ package moe.rukamori.archivetune.ui.screens.playlist.spotify
 import android.os.Environment
 import android.os.StatFs
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -217,11 +223,13 @@ internal fun SpotifyPlaylistDownloadPanel(
     onCancelAll: () -> Unit,
     onCancelTrack: (String) -> Unit,
     onRetryFailed: () -> Unit,
+    onRetryTrack: ((String) -> Unit)? = null,
     onResume: (() -> Unit)? = null,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showQueueDetails by remember { mutableStateOf(false) }
+    var showFailedDetails by remember { mutableStateOf(false) }
     val statusText = playlistStatusLabel(snapshot.status)
     val formatText = when (snapshot.format) {
         PlaylistDownloadFormat.FLAC -> "FLAC"
@@ -369,8 +377,19 @@ internal fun SpotifyPlaylistDownloadPanel(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (snapshot.activeTracks.isNotEmpty()) {
-                    TextButton(onClick = { showQueueDetails = !showQueueDetails }) {
+                    TextButton(onClick = {
+                        showQueueDetails = !showQueueDetails
+                        if (showQueueDetails) showFailedDetails = false
+                    }) {
                         Text(if (showQueueDetails) "Ocultar fila" else "Ver fila (${snapshot.activeTracks.size})")
+                    }
+                }
+                if (snapshot.failedTracks.isNotEmpty() && onRetryTrack != null) {
+                    TextButton(onClick = {
+                        showFailedDetails = !showFailedDetails
+                        if (showFailedDetails) showQueueDetails = false
+                    }) {
+                        Text(if (showFailedDetails) "Ocultar erros" else "Ver erros (${snapshot.failedTracks.size})")
                     }
                 }
                 Spacer(modifier = Modifier.weight(1f))
@@ -457,6 +476,76 @@ internal fun SpotifyPlaylistDownloadPanel(
                     }
                 }
             }
+
+            AnimatedVisibility(visible = showFailedDetails && snapshot.failedTracks.isNotEmpty() && onRetryTrack != null) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                    snapshot.failedTracks.take(12).forEach { track ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = track.title.ifBlank { track.songId },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(onClick = { onRetryTrack?.invoke(track.songId) }) {
+                                Text("Tentar")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Linha skeleton animada (shimmer leve) exibida enquanto a playlist carrega do Spotify. */
+@Composable
+internal fun PlaylistTrackSkeletonRow(modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "skeleton_shimmer")
+    val alpha by transition.animateFloat(
+        initialValue = 0.25f,
+        targetValue = 0.55f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 700),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "skeleton_alpha",
+    )
+    val placeholderColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = alpha)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .background(placeholderColor, RoundedCornerShape(10.dp)),
+        )
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.68f)
+                    .height(14.dp)
+                    .background(placeholderColor, RoundedCornerShape(6.dp)),
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.42f)
+                    .height(11.dp)
+                    .background(placeholderColor, RoundedCornerShape(6.dp)),
+            )
         }
     }
 }

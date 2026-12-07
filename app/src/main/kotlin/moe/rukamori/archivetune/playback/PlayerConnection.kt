@@ -130,8 +130,12 @@ class PlayerConnection(
             mediaMetadata,
             service.currentPlaybackSourceFlow,
             service.actualPlaybackSources,
-        ) { metadata, selectedSource, actualSources ->
+            currentFormat,
+        ) { metadata, selectedSource, actualSources, format ->
             val id = metadata?.id ?: return@combine ""
+            if (format?.playbackUrl == "local_offline") {
+                return@combine if (format.codecs.equals("mp3", ignoreCase = true)) "MP3 320 Offline" else "FLAC Offline"
+            }
             val actual = actualSources[id] ?: return@combine ""
             when {
                 actual == PlaybackSource.FLAC -> "FLAC"

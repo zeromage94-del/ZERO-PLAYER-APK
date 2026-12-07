@@ -100,6 +100,15 @@ Versão 1.4.4 (versionCode 16). O release sai sozinho quando o PR for mesclado n
 - **Exportação `.m3u8` relativa (`PlaylistM3uExporter.kt`):** compatível com o Zero Music PC.
 - **Testes:** `flaccore` 67/0 falhas, `app` 653/0 falhas (21 ignorados).
 
+### Rodada v1.4.8 (pipeline rede×disco, selo Offline, blur adaptativo, Skeleton e teste caótico)
+- **Pipeline desacoplado rede × disco (`FlacDownloadWorker.kt`):** libera o slot de rede (`downloadLimiter`) assim que o download termina e grava tags/capa FLAC em `diskWriteSemaphore(2)`.
+- **Selo `FLAC Offline` / `MP3 320 Offline` (`FlacPlaybackResolver.kt`, `PlayerConnection.kt`):** grava `FormatEntity` real do arquivo local no hit `Local-First`.
+- **Fluidez & UX (`SpotifyPlaylistScreen.kt`, `SpotifyPlaylistDownloadUi.kt`):** blur adaptativo (`disableBlur || lazyListState.isScrollInProgress`), Skeleton shimmer ao carregar playlists e lista expansível de erros com botão individual **"Tentar"**.
+- **Teste caótico humano real no `zp35` (clique duplo + cancelar + reabrir + download + play + 5 pulos + exportar `.m3u8` + Back + Home + voltar + scroll rápido):**
+  - `gfxinfo`: **Janky frames 75,03% (`v1.4.5`) → 57,69% (`v1.4.6`) → 46,90% (`v1.4.7`) → 32,59% (`v1.4.8`)** (-42,44 pp!), **50th: 44 ms**, **90th: 69 ms**, **99th: 150 ms**.
+  - `playlist_download_jobs.json` (33 KB) persistido, `Tudao.m3u8` exportado, `MediaSession` sincronizado (`PLAYING`, `speed=1.0`), **0 crashes / 0 ANRs**.
+  - Testes: `flaccore` 67/0 falhas, `app` 653/0 falhas (21 ignorados).
+
 ## 2. Pendente (por prioridade)
 1. **Testes finais em aparelho físico:** Bluetooth/tela de bloqueio, áudio ouvido no alto-falante/fone, playlist completa de 300 faixas em FLAC (o emulador `zp35` só tinha ~1,5 GB livres) e YouTube Music Premium (256 kbps).
 2. **Mesclar o PR #13 na `main`** para publicar o release assinado (GitHub Actions).
