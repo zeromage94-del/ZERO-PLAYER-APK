@@ -10,6 +10,8 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
+import dagger.hilt.android.EntryPointAccessors
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -25,6 +27,14 @@ import java.io.File
 object FlacDownloader {
     /** Tag comum a todos os downloads FLAC: fila, contagem e "Tentar de novo". */
     const val TAG = "flac_download"
+
+    /**
+     * Nome da pasta do álbum. O player nem sempre sabe o álbum na hora de pedir o download
+     * (vinha vazio e virava a pasta "untitled"); aí vale o álbum salvo na biblioteca, e só sem
+     * nenhum dos dois a faixa vai para "Singles".
+     */
+    fun folderAlbumName(album: String, libraryAlbum: String?): String =
+        album.ifBlank { libraryAlbum.orEmpty() }.ifBlank { "Singles" }
 
     fun downloadFlac(
         context: Context,
@@ -75,11 +85,18 @@ object FlacDownloader {
             val treeUriString = context.dataStore.getAsync(DownloadLocationUriKey, "")
             var deleted = false
             var targetPath = ""
+            val libraryAlbum = runCatching {
+                EntryPointAccessors.fromApplication(context.applicationContext, FlacDownloaderEntryPoint::class.java)
+                    .database().song(songId).first()?.song?.albumName
+            }.getOrNull()
+            // Pasta atual e a antiga (álbum vazio → "untitled"), para apagar downloads de versões anteriores.
+            val albumNames = listOf(folderAlbumName(album, libraryAlbum), album).distinct()
             if (treeUriString.isNotEmpty()) {
                 val treeUri = Uri.parse(treeUriString)
                 val safDirectoryManager = SafDirectoryManager(context)
-                val albumDir = safDirectoryManager.getOrCreateAlbumDirectory(treeUri, artist, album)
-                if (albumDir != null) {
+                for (albumName in albumNames) {
+                    if (deleted) break
+                    val albumDir = safDirectoryManager.getOrCreateAlbumDirectory(treeUri, artist, albumName) ?: continue
                     val fileName = "${sanitizeFileName(title)}.flac"
                     val existingFile = albumDir.findFile(fileName)
                     if (existingFile != null && existingFile.exists()) {
@@ -92,11 +109,13 @@ object FlacDownloader {
                 val musicDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
                 val yumaDir = File(musicDir, "YumaPlayer")
                 val artistDir = File(yumaDir, sanitizeFileName(artist))
-                val albumDir = File(artistDir, sanitizeFileName(album))
-                val file = File(albumDir, "${sanitizeFileName(title)}.flac")
-                if (file.exists()) {
-                    targetPath = file.absolutePath
-                    deleted = file.delete()
+                for (albumName in albumNames) {
+                    val file = File(File(artistDir, sanitizeFileName(albumName)), "${sanitizeFileName(title)}.flac")
+                    if (file.exists()) {
+                        targetPath = file.absolutePath
+                        deleted = file.delete()
+                        break
+                    }
                 }
             }
             if (deleted) {

@@ -38,6 +38,8 @@ data class ServicesSnapshot(
     val qobuzEnabled: Boolean = true,
     val qobuzHasAppId: Boolean = false,
     val qobuzHasAppSecret: Boolean = false,
+    /** Quantos App Secrets foram colados (só a contagem; o conteúdo nunca sai daqui). */
+    val qobuzSecretCount: Int = 0,
     val qobuzHasToken: Boolean = false,
 ) {
     val qobuzConfigured: Boolean get() = qobuzHasAppId && qobuzHasAppSecret && qobuzHasToken
@@ -69,6 +71,7 @@ class ServicesCenterViewModel @Inject constructor(
                 qobuzEnabled = p[EnableQobuzKey] ?: true,
                 qobuzHasAppId = !p[QobuzAppIdKey].isNullOrBlank(),
                 qobuzHasAppSecret = !p[QobuzAppSecretKey].isNullOrBlank(),
+                qobuzSecretCount = p[QobuzAppSecretKey].orEmpty().split(Regex("[,;\\s]+")).count { it.isNotBlank() },
                 qobuzHasToken = !p[QobuzUserAuthTokenKey].isNullOrBlank(),
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ServicesSnapshot())

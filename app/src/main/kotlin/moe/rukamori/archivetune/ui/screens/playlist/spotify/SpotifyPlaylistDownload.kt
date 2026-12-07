@@ -11,6 +11,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.db.MusicDatabase
+import moe.rukamori.archivetune.download.FlacDownloader
 import moe.rukamori.archivetune.playback.ExoDownloadService
 import moe.rukamori.archivetune.spotify.MatchPriority
 import moe.rukamori.archivetune.spotify.SpotifyPlaybackResolver
@@ -40,6 +41,9 @@ object SpotifyPlaylistDownload {
         database: MusicDatabase,
         tracks: List<SpotifyTrack>,
         alreadyDownloadedIds: Set<String> = emptySet(),
+        // Com a fonte FLAC e o Qobuz configurados, cada faixa vai para o download FLAC (Qobuz);
+        // o worker FLAC pula sozinho o que já está baixado com qualidade suficiente.
+        asFlac: Boolean = false,
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
     ): SpotifyPlaylistDownloadResult = withContext(Dispatchers.IO) {
         val appContext = context.applicationContext
@@ -62,7 +66,19 @@ object SpotifyPlaylistDownload {
                     }
                     when {
                         metadata == null -> notFound.incrementAndGet()
-                        metadata.id in alreadyDownloadedIds || !queuedIds.add(metadata.id) -> skipped.incrementAndGet()
+                        !queuedIds.add(metadata.id) -> skipped.incrementAndGet()
+                        asFlac -> {
+                            database.transaction { insert(metadata) }
+                            FlacDownloader.downloadFlac(
+                                appContext,
+                                metadata.id,
+                                metadata.title,
+                                metadata.artists.mapNotNull { it.name.takeIf(String::isNotBlank) }.joinToString(", "),
+                                metadata.album?.title.orEmpty(),
+                            )
+                            queued.incrementAndGet()
+                        }
+                        metadata.id in alreadyDownloadedIds -> skipped.incrementAndGet()
                         else -> {
                             database.transaction { insert(metadata) }
                             val request = DownloadRequest

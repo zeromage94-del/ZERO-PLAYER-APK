@@ -2,6 +2,7 @@ package moe.rukamori.archivetune.flaccore.qobuz
 
 import moe.rukamori.archivetune.flaccore.model.TrackQuery
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /*
@@ -57,7 +58,7 @@ class QobuzCandidateMatcherTest {
         assertEquals(1.0f, score, 0.0001f)
     }
 
-    @Test fun `dramatic duration mismatch downweights to 0_3`() {
+    @Test fun `dramatic duration mismatch is rejected`() {
         val score = QobuzCandidateMatcher.confidence(
             query = TrackQuery(
                 artist = "John Frusciante",
@@ -67,10 +68,43 @@ class QobuzCandidateMatcherTest {
             candTitle = "Murderers",
             candArtist = "John Frusciante",
             candIsrc = null,
-            candDurationSec = 200, // 25% drift → 0.3 factor
+            candDurationSec = 200, // 25% drift → rejeitada
             candStreamable = true,
         )
-        assertEquals(0.3f, score, 0.0001f)
+        assertEquals(0f, score, 0.0001f)
+    }
+
+    @Test fun `19 percent longer cut is rejected (real case 4m05 vs 4m52)`() {
+        val score = QobuzCandidateMatcher.confidence(
+            query = TrackQuery(
+                artist = "Gotye",
+                title = "Somebody That I Used To Know (feat. Kimbra)",
+                durationMs = 245_000,
+            ),
+            candTitle = "Somebody That I Used To Know (feat. Kimbra)",
+            candArtist = "Gotye",
+            candIsrc = null,
+            candDurationSec = 292,
+            candStreamable = true,
+        )
+        assertTrue(score < QobuzCandidateMatcher.MIN_CONFIDENCE)
+    }
+
+    @Test fun `same ISRC is accepted even with different duration`() {
+        val score = QobuzCandidateMatcher.confidence(
+            query = TrackQuery(
+                artist = "Gotye",
+                title = "Somebody That I Used To Know",
+                durationMs = 245_000,
+                isrc = "AUZS21100013",
+            ),
+            candTitle = "Somebody That I Used To Know",
+            candArtist = "Gotye",
+            candIsrc = "AUZS21100013",
+            candDurationSec = 292,
+            candStreamable = true,
+        )
+        assertTrue(score >= QobuzCandidateMatcher.MIN_CONFIDENCE)
     }
 
     @Test fun `non-streamable candidate scores 0`() {

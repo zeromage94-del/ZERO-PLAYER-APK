@@ -58,7 +58,7 @@ Ponto de restauração: tag `restauracao-antes-1.4.4` (commit 6239a8cf). Nenhum 
 | Mini player cobrindo itens de lista e formulários | Sobreposição | Mini player fixo em telas de formulário | `ui/` (1.4.3) | Já corrigido na 1.4.3; conferido no emulador que fica acima da barra de navegação sem cobrir menus |
 | "Dessincronia" letra/música | Só atraso até a próxima faixa começar | Não é dessincronia real do relógio de áudio | — | Nenhuma mudança (não reproduzido como bug) |
 | Contagem de faixas mudando (69 → 63 → 31) | Contagem varia durante o carregamento paginado da playlist | Contador mostra o total parcial | — | Registrado como pendente (não reproduzido sem login Spotify) |
-| "Download failed", 0%, 0 B/s | Downloads falhando | Não reproduzido: sem conta Qobuz/YouTube no ambiente de teste | — | **Pendente** — precisa de conta real para reproduzir |
+| "Download failed", 0%, 0 B/s | Downloads falhando / aviso parado | FLAC: App Secret do Qobuz errado (assinatura recusada) e corrida na troca de secret; YouTube: aviso só atualizava em mudança de estado | `QbdlxApiClient.kt`, `QbdlxCredentialStore.kt`, `DownloadUtil.kt`, `GlobalDialogsHost.kt` | Rotação de secrets segura, Central mostra a assinatura, progresso real — confirmado com conta real (48/50 FLAC) |
 | Configurações do Qobuz em inglês falando de "token pool" | Texto confuso; não existe pool embutido nesta build | Só o token colado pelo usuário é usado | `PlayerLosslessSection.kt` | Campos limpam espaços colados; validação real na Central de serviços |
 
 ### Mudanças novas
@@ -71,8 +71,40 @@ Ponto de restauração: tag `restauracao-antes-1.4.4` (commit 6239a8cf). Nenhum 
 - Link `https://open.spotify.com/playlist/…?si=…` com o app fechado: abre a tela da playlist sem crash (mostra "Spotify não está conectado", esperado sem login).
 - Central de serviços: abre em pt-BR com os três serviços e nenhum segredo visível.
 
-### Não testado (sem credenciais no ambiente)
-- Qobuz com conta real: download, qualidade verificada (formato, taxa, bits). O app só usa a conta do próprio usuário e nunca converte lossy para FLAC.
-- Download de playlist do Spotify ponta a ponta e a causa do "Download failed".
-- Não se promete bit-perfect: o Android pode reamostrar na saída do mixer.
-- Observação: o seletor de formato registrou 640 000 bps para o itag 140 e o preferiu ao Opus 251; não alterado nesta versão.
+### Testes reais com contas logadas (Spotify e Qobuz do usuário)
+Contas entradas pelo próprio usuário no emulador; nenhum token, cookie ou secret foi lido, gravado ou mostrado por mim.
+
+| Teste | Resultado medido |
+|---|---|
+| Validar conta Qobuz | Plano Studio, BR, Hi-Res até 24 bits (resposta do próprio Qobuz) |
+| Assinatura Qobuz com 1 secret | Recusada (HTTP 400 `request_sig`): era o motivo de todo FLAC falhar |
+| Assinatura com 3 secrets | Aceita: o app descartou 2 e achou o certo sozinho |
+| Playlist Spotify (RapCaviar, 50 faixas) em Opus/YouTube | 50/50 baixadas, 142 MB, 0 falhas; arquivos Opus 48 kHz originais |
+| Mesma playlist em FLAC (1ª rodada) | 34 ok, 16 falhas → bug de corrida na troca de secret (corrigido, com teste) |
+| Mesma playlist em FLAC (após correção) | **48/50 FLAC**, 1,71 GB; as 34 já baixadas foram reconhecidas e puladas; rodada em 78 s |
+| Faixas sem FLAC | "Pop It" e "WELCOME": sem correspondência confiável no Qobuz; nenhuma trocada por outra música |
+| Conferência dos 48 arquivos (cabeçalho FLAC lido no PC) | 48/48 FLAC válidos: 24/48 kHz (22), 24/44,1 (12), 16/44,1 (7), 24/96 (4), 24/88,2 (3) |
+| Duração FLAC × biblioteca | 45/45 comparadas dentro de 5% (maior diferença 1,7%) |
+| Arquivo FLAC isolado (ffprobe) | FLAC 24 bits/44,1 kHz, 1487 kbps, tags e capa, decodifica sem erro |
+| Reprodução FLAC | Qobuz serviu o stream; AudioTrack em PCM float 44,1 kHz; o mixer do emulador roda a 48 kHz (o Android reamostra: não é bit-perfect) |
+
+### Bugs achados nesses testes e corrigidos
+- Secret errado do Qobuz fazia todo FLAC falhar sem explicação → campo aceita vários secrets, rotação automática, Central mostra se a assinatura foi aceita e quantos secrets estão salvos (só a contagem).
+- Corrida na rotação de secret com downloads simultâneos (16/50 falhas) → Mutex + "já foi trocado, tenta de novo"; secret bom lembrado entre reinícios. 4 testes novos.
+- Qobuz aceitava outra versão da música (4:05 pedida, 4:52 baixada: diferença de 19% passava) → acima de 12% sem ISRC igual é recusada. 2 testes novos (caso real incluso).
+- FLAC sem álbum ia para a pasta "untitled" → usa o álbum da biblioteca ou "Singles"; apagar acha também a pasta antiga.
+- "Baixar playlist" ignorava a fonte FLAC → baixa em FLAC quando configurado.
+- Aviso de download travado em "0 de 1 · 0%" → progresso real e lote que não reinicia entre faixas.
+- Secret aparecia em texto aberto no diálogo de edição → mascarado.
+- Rótulo "Máximo (256 kbps)" prometia mais do que o YouTube entrega sem Premium → corrigido.
+
+### Velocidade e fluidez
+- Busca das faixas de uma playlist: em paralelo (3 de cada vez) em vez de uma a cada 2,5 s.
+- Mix diário com IA: 100 buscas em sequência → 8 em paralelo. Sem IA o mix já é local e instantâneo.
+- Fluidez: no emulador (build debug, renderização por software) a mediana foi 53 ms/quadro, número que não representa um celular. Medição confiável precisa do APK release num aparelho real.
+- Nenhum crash ou ANR do app registrado nas sessões de teste. O emulador fechou sozinho algumas vezes (falha do próprio emulador/SwiftShader, sem registro de erro do app).
+
+### Ainda não testado
+- Fluidez e áudio ouvido em aparelho real.
+- YouTube Music logado (Premium 256 kbps).
+- A pasta dos FLAC sem escolha do usuário continua "Music/YumaPlayer" para não quebrar downloads antigos.

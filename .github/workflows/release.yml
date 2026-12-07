@@ -616,6 +616,15 @@ jobs:
           - Links do Spotify: colar ou compartilhar um link de playlist/álbum (open.spotify.com, com ou sem ?si=) abre a tela certa no app. Corrigido o fechamento do app ao abrir um link com o app fechado.
           - Descrições de playlists do Spotify sem HTML cru (links e códigos como &amp; apareciam na tela).
           - Campos do Qobuz removem espaços e quebras de linha coladas por engano.
+          - FLAC pelo Qobuz corrigido: o App Secret aceita vários valores separados por vírgula e o app acha sozinho o que funciona (antes, um secret errado fazia todo FLAC falhar). A Central de serviços mostra se a assinatura foi aceita. Testado com conta real: 48 de 50 faixas de uma playlist baixadas em FLAC de verdade (16/44,1 até 24/96), conferidas no PC.
+          - "Baixar playlist" baixa em FLAC quando a fonte FLAC e o Qobuz estão configurados; senão, no melhor formato do YouTube Music. Busca das faixas em paralelo (muito mais rápida) e sem baixar de novo o que já existe.
+          - Qobuz não troca mais a música por outra versão: duração muito diferente (ex.: 4:05 contra 4:52) é recusada.
+          - FLAC sem álbum conhecido não vai mais para a pasta "untitled".
+          - Aviso de download mostra o progresso real (antes travava em "0 de 1 · 0%").
+          - Exportar downloads para uma pasta (Downloads › ícone de pasta): copia os arquivos como foram baixados, sem conversão.
+          - Importar playlist por link (Central de serviços): cole um link do Spotify ou do YouTube Music.
+          - Mix diário mais rápido com IA configurada (validação em paralelo).
+          - Secrets e tokens ficam mascarados também durante a edição. Rótulo de qualidade máxima do YouTube honesto (~160 kbps; 256 kbps só com Premium).
 
           **Da versão 1.4.3**
           - Som puro: novo interruptor em Configurações › Player, ligado por padrão. A música sai como a fonte envia, na qualidade máxima: sem equalizador, efeitos, normalização, pular silêncio, transições, mudança de velocidade ou economia de dados. Velocidade e tom voltam a 1x. Se você ligar algum efeito depois, o interruptor desliga sozinho para mostrar que o som deixou de ser puro.

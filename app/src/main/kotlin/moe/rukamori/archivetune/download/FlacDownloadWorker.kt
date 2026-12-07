@@ -82,6 +82,8 @@ class FlacDownloadWorker(
                     artists = listOf(ArtistEntity(id = artist, name = artist)),
                 )
 
+        val folderAlbum = FlacDownloader.folderAlbumName(album, song.song.albumName)
+
         val quality =
             context.dataStore.getAsync(FlacDownloadQualityKey, FlacQuality.HI_RES.name).toEnum(FlacQuality.HI_RES)
 
@@ -94,14 +96,14 @@ class FlacDownloadWorker(
         val treeUri = treeUriString.takeIf { it.isNotEmpty() }?.let { Uri.parse(it) }
         val safAlbumDir =
             if (treeUri != null) {
-                safDirectoryManager.getOrCreateAlbumDirectory(treeUri, artist, album) ?: return@withContext Result.failure()
+                safDirectoryManager.getOrCreateAlbumDirectory(treeUri, artist, folderAlbum) ?: return@withContext Result.failure()
             } else {
                 null
             }
         val localAlbumDir =
             if (treeUri == null) {
                 val musicDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
-                File(File(File(musicDir, "YumaPlayer"), sanitizeFileName(artist)), sanitizeFileName(album)).also {
+                File(File(File(musicDir, "YumaPlayer"), sanitizeFileName(artist)), sanitizeFileName(folderAlbum)).also {
                     if (!it.exists()) it.mkdirs()
                 }
             } else {

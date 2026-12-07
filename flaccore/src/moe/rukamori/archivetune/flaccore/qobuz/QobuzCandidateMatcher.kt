@@ -70,11 +70,14 @@ object QobuzCandidateMatcher {
             if (queryMs <= 0 || candDurationSec <= 0) return@run 1.0f
             val candidateMs = candDurationSec * 1000L
             val drift = abs(queryMs - candidateMs).toDouble() / queryMs.toDouble()
+            // Sem ISRC igual, duração muito diferente é outra versão (estendida, ao vivo, edit):
+            // baixar isso como se fosse a faixa pedida é trocar a música. Medido no app real:
+            // 4:05 (YouTube) contra 4:52 (Qobuz) passava com 0.6 e baixava a versão errada.
             when {
                 drift < 0.05 -> 1.0f      // <5% off — same recording almost certainly
-                drift < 0.10 -> 0.85f     // 5-10% — typical compression-vs-original variance
-                drift < 0.20 -> 0.6f      // 10-20% — possibly different cut
-                else -> 0.3f              // dramatic mismatch (live vs studio etc.)
+                drift < 0.08 -> 0.85f     // 5-8% — silêncio/fade diferente entre lançamentos
+                drift < 0.12 -> 0.55f     // 8-12% — só passa com título e artista exatos
+                else -> 0f                // ≥12% — outra versão: rejeitada
             }
         }
 

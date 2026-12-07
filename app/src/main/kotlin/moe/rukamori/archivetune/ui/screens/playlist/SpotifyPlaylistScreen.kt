@@ -132,6 +132,7 @@ fun SpotifyPlaylistScreen(
     val hazeState = remember { HazeState() }
     var downloadProgress by remember { mutableStateOf<String?>(null) }
     val downloadUtil = LocalDownloadUtil.current
+    val canDownloadFlac = moe.rukamori.archivetune.utils.rememberCanDownloadFlac()
     val downloadPlaylist: () -> Unit = {
         val db = database
         if (db != null && tracks.isNotEmpty() && downloadProgress == null) {
@@ -142,6 +143,7 @@ fun SpotifyPlaylistScreen(
                     db,
                     tracks,
                     alreadyDownloadedIds = downloadUtil.completedDownloadIds.value,
+                    asFlac = canDownloadFlac,
                 ) { done, total ->
                     downloadProgress = "$done/$total"
                 }

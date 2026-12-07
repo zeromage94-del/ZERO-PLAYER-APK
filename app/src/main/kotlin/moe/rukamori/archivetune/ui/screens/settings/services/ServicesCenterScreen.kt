@@ -214,7 +214,7 @@ private fun ImportPlaylistDialog(
 
 @Composable
 private fun qobuzMissingText(s: ServicesSnapshot): String {
-    if (s.qobuzConfigured) return stringResource(R.string.service_qobuz_ready)
+    if (s.qobuzConfigured) return stringResource(R.string.service_qobuz_ready, s.qobuzSecretCount)
     val missing = buildList {
         if (!s.qobuzHasAppId) add(stringResource(R.string.qobuz_app_id))
         if (!s.qobuzHasAppSecret) add(stringResource(R.string.qobuz_app_secret))

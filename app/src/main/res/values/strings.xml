@@ -2495,7 +2495,7 @@
     <string name="service_qobuz_signing_ok">signature accepted (FLAC unlocked)</string>
     <string name="service_qobuz_signing_bad">App Secret rejected by Qobuz: paste all secrets separated by commas</string>
     <string name="service_check_failed">Could not check now: %1$s</string>
-    <string name="service_qobuz_ready">App ID, App Secret and token filled in</string>
+    <string name="service_qobuz_ready">App ID, %1$d App Secret(s) and token filled in</string>
     <string name="service_missing_fields">Missing: %1$s</string>
     <string name="service_qobuz_quality_hires">Hi-Res FLAC (up to 24-bit)</string>
     <string name="service_qobuz_quality_lossless">FLAC CD (16-bit/44.1 kHz)</string>

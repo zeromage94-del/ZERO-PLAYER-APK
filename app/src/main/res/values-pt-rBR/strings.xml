@@ -2490,7 +2490,7 @@
     <string name="service_qobuz_signing_ok">assinatura aceita (FLAC liberado)</string>
     <string name="service_qobuz_signing_bad">App Secret recusado pelo Qobuz: cole todos os secrets separados por vírgula</string>
     <string name="service_check_failed">Não foi possível verificar agora: %1$s</string>
-    <string name="service_qobuz_ready">App ID, App Secret e token preenchidos</string>
+    <string name="service_qobuz_ready">App ID, %1$d App Secret(s) e token preenchidos</string>
     <string name="service_missing_fields">Falta: %1$s</string>
     <string name="service_qobuz_quality_hires">FLAC Hi-Res (até 24 bits)</string>
     <string name="service_qobuz_quality_lossless">FLAC CD (16 bits/44,1 kHz)</string>

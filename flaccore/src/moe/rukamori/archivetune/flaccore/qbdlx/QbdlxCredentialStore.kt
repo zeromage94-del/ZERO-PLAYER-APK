@@ -1,6 +1,8 @@
 package moe.rukamori.archivetune.flaccore.qbdlx
 
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import moe.rukamori.archivetune.flaccore.FlacConfig
 import moe.rukamori.archivetune.flaccore.FlacKvStore
 import moe.rukamori.archivetune.flaccore.FlacLogger
@@ -48,8 +50,13 @@ class QbdlxCredentialStore(
     // O campo App Secret aceita vários secrets separados por vírgula (como o qobuz-dl guarda):
     // o player web do Qobuz traz alguns e só um combina com o App ID. Usa-se o primeiro e, se o
     // Qobuz recusar a assinatura, passa-se ao próximo ([rotateSecretAfterRejection]).
+    // Índice (não o secret) do App Secret que funcionou, lembrado entre reinícios do app.
     @Volatile
     private var secretIndex = 0
+    @Volatile
+    private var secretIndexLoaded = false
+    private val secretRotationLock = Mutex()
+    private val secretIndexKey = "qobuz_secret_index"
 
     internal suspend fun primarySecretCandidates(): List<String> =
         config.qbdlxAppSecret().split(Regex("[,;\\s]+")).map { it.trim() }.filter { it.isNotEmpty() }
@@ -57,20 +64,38 @@ class QbdlxCredentialStore(
     // Relido a cada uso: o usuário pode trocar App ID/Secret nas configurações sem reiniciar o app.
     private suspend fun ensureConfigLoaded() {
         primaryAppId = config.qbdlxAppId()
+        if (!secretIndexLoaded) {
+            secretIndex = kvStore.get(secretIndexKey)?.toIntOrNull() ?: 0
+            secretIndexLoaded = true
+        }
         val candidates = primarySecretCandidates()
         if (secretIndex >= candidates.size) secretIndex = 0
         primaryAppSecret = candidates.getOrElse(secretIndex) { "" }
     }
 
-    override suspend fun rotateSecretAfterRejection(appId: String, rejectedSecret: String): Boolean {
-        ensureConfigLoaded()
-        if (appId != primaryAppId || rejectedSecret != primaryAppSecret) return false
-        val candidates = primarySecretCandidates()
-        if (secretIndex + 1 >= candidates.size) return false
-        secretIndex += 1
-        primaryAppSecret = candidates[secretIndex]
-        return true
-    }
+    /**
+     * Vários downloads rodam juntos: todos podem ser recusados pelo mesmo secret ao mesmo tempo.
+     * Só um avança o índice; os outros veem que o secret recusado já foi descartado e apenas
+     * tentam de novo com o atual (antes desistiam, e 16 de 50 downloads de uma playlist falharam).
+     */
+    override suspend fun rotateSecretAfterRejection(appId: String, rejectedSecret: String): Boolean =
+        secretRotationLock.withLock {
+            ensureConfigLoaded()
+            if (appId != primaryAppId) return@withLock false
+            val candidates = primarySecretCandidates()
+            val rejectedIndex = candidates.indexOf(rejectedSecret)
+            when {
+                rejectedIndex < 0 -> true // o usuário trocou os secrets: tenta com o atual
+                secretIndex != rejectedIndex -> true // outro pedido já trocou de secret
+                rejectedIndex + 1 >= candidates.size -> false // nenhum secret combina com o App ID
+                else -> {
+                    secretIndex = rejectedIndex + 1
+                    primaryAppSecret = candidates[secretIndex]
+                    kvStore.put(secretIndexKey, secretIndex.toString())
+                    true
+                }
+            }
+        }
 
     /**
      * app_id → app_secret for every credential pair we can sign with. The primary
