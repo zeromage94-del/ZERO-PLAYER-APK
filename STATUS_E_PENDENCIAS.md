@@ -46,25 +46,31 @@ Versão 1.4.4 (versionCode 16). O release sai sozinho quando o PR for mesclado n
 
 **Testes**
 - flaccore: 67 testes, 0 falhas.
-- app: 644 testes, 0 falhas (21 ignorados, como antes).
-- APK release x86_64 compila.
+- app: 651 testes, 0 falhas (21 ignorados, como antes; +7 testes novos nesta rodada).
+- APK release x86_64 (`assembleFossMobileX86_64Release`) compila com R8 e lintVital sem erros.
+
+### Rodada atual (motor paralelo, ISRC direto, UI de playlist e auditoria offline)
+- **Atalho Spotify → Qobuz por ISRC (`SpotifyPlaylistDownload.buildDirectQobuzMetadata`)**:
+  - Para FLAC e MP3 320, consulta em lote (`database.getSpotifyMatches`) todos os casamentos já salvos (reutilizando `youtubeId` quando existe, sem duplicar na biblioteca) e usa `spotify:<id>` direto com `isrc`, título, artistas, álbum e duração para o restante — **zero buscas no YouTube Music**.
+  - Pré-checagem em disco (`FlacDownloader.hasHealthyLocalFile`) pula faixas já baixadas íntegras antes de enfileirar Workers no WorkManager.
+  - Benchmark JVM (preparação + deduplicação): 10 faixas = 0,08 ms; 30 = 0,31 ms; 50 = 0,30 ms; 100 = 0,47 ms; 200 = 0,67 ms; 300 = 0,85 ms.
+- **Pool de execução, OkHttp e cache de capa (`App.kt`, `FlacDownloadWorker.kt`, `FlacDownloader.kt`)**:
+  - `App` implementa `Configuration.Provider` com pool de 4 threads dedicadas (`zero-wm-1..4`) para downloads simultâneos no WorkManager (com `WorkManagerInitializer` padrão removido do `AndroidManifest.xml`).
+  - `FlacDownloadWorker` agora usa `OkHttpClient` compartilhado com `ConnectionPool(8, 2 min)` (reaproveitamento de TCP/TLS), cache LRU de capas (8 MB em memória), `AdaptiveLimiter(2..4)` contra 429/5xx, validação de tamanho mínimo em MP3 (`MIN_AUDIO_BYTES`) e cache de 2s na contagem da fila.
+  - `FlacDownloader.deleteFlac` agora remove tanto `.flac` quanto `.mp3`; adicionado `cancelTrack`.
+- **Tela da playlist (`SpotifyPlaylistScreen.kt`, `SpotifyPlaylistControls.kt`, `SpotifyPlaylistHeader.kt`, `SpotifyPlaylistDownloadUi.kt`, `PlaylistDownloadProgressState.kt`)**:
+  - Botão destacado **"Baixar playlist completa"** + diálogo de seleção persistente (`PlaylistDownloadFormatKey`) entre **FLAC**, **MP3 320 kbps** (nativo Qobuz) e **YouTube Music**.
+  - Painel de progresso ao vivo com todos os 7 estados (`Não baixada`, `Em processamento`, `Na fila`, `Baixando`, `Parcialmente baixada`, `Baixada completamente`, `Com falhas`), velocidade real, bytes transferidos, ETA, contadores detalhados, lista expansível com cancelamento individual, cancelar tudo e tentar erros novamente.
+- **Auditoria offline (`OfflineConsistencyAuditor.kt`, `LibraryCheckSection.kt`) e `Tocando Agora` (`PlayerConnection.kt`)**:
+  - Novo auditor `OfflineConsistencyAuditor` + opção "Auditar consistência offline" nas configurações: confere `dateDownload != null` contra YouTube/Media3, arquivos locais e FLAC/MP3 íntegros, limpando registros órfãos sem apagar nenhum arquivo.
+  - `PlayerConnection.onMediaItemTransition` agora limpa `audioFormat.value = null` imediatamente na troca de faixa, evitando exibir o formato da música anterior durante o carregamento.
 
 ## 2. Pendente (por prioridade)
-1. **Benchmark real de playlists de 10/30/50/100/200/300 faixas, antes × depois.**
-   - A instrumentação já existe (`PlaylistBench`, `DownloadBench`, modo legado por arquivo).
-   - Falta rodar. O emulador local cai (exit 139, falha gráfica do próprio emulador) e tem só ~4 GB livres, então 300 faixas em FLAC não cabem. Use um celular real ou MP3 320.
-2. **Tela da playlist:**
-   - Diálogo "BAIXAR PLAYLIST COMPLETA" com escolha FLAC / MP3 320 / YouTube, salva em preferência. Hoje o formato é automático: FLAC se o Qobuz estiver configurado, senão YouTube.
-   - O enum `PlaylistDownloadFormat` já existe.
-3. **Painel de progresso da playlist:**
-   - Mostrar: total, identificando, baixando, na fila, baixadas, erros, velocidade, tamanho, ETA, cancelar tudo/por faixa.
-   - Dados: `PlaylistDownloadCoordinator.jobs` + `WorkManager.getWorkInfosByTagFlow(FlacDownloader.TAG)` filtrado por `song:<id>` (`SpotifyPlaylistDownload.qobuzStates`), e `DownloadUtil.downloads` para YouTube.
-4. **Estados da playlist:** não baixada / processando / na fila / baixando / parcial / completa / falhou.
-5. **Identificação mais rápida para FLAC/MP3:** ir do Spotify direto ao Qobuz por ISRC, sem a busca no YouTube. Isso exige decidir qual ID de música usar na biblioteca.
-6. **Testes de interrupção:** queda de rede, fechar o app no meio, cancelar, retomar, tocar enquanto baixa.
-7. **Auditoria do banco:** nunca marcar offline se o arquivo não existe (o worker FLAC já confere o arquivo; falta uma varredura geral).
-8. **Fluidez e áudio em aparelho real;** YouTube Music Premium (256 kbps) não testado.
-9. **Mesclar o PR #13 na `main`** para publicar o release (o CI assina com a chave do projeto).
+1. **Benchmark real em aparelho físico (rede + Qobuz + escrita em disco) de playlists de 10/30/50/100/200/300 faixas, antes × depois.**
+   - A preparação local (ISRC direto) já foi medida em JVM (0,85 ms para 300 faixas) e a instrumentação real (`PlaylistBench`, `DownloadBench`, modo legado por arquivo `bench_legacy_batch`) está pronta no APK.
+   - Não havia aparelho/emulador conectado via ADB neste ambiente para medir transferência real contra o Qobuz.
+2. **Testes reais em aparelho:** interrupções (queda de rede, fechar o app no meio, cancelar, retomar, tocar enquanto baixa), fluidez e áudio em aparelho real (incluindo Bluetooth/tela de bloqueio e crossfade), e YouTube Music Premium (256 kbps).
+3. **Mesclar o PR #13 na `main`** para publicar o release (o CI assina com a chave do projeto).
 
 ## 3. Regras que valem para qualquer agente
 - Nunca contornar DRM, autenticação ou restrições. Só a conta Qobuz do próprio usuário.

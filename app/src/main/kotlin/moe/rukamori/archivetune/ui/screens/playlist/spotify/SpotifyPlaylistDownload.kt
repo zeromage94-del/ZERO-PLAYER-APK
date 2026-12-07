@@ -13,13 +13,20 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.db.MusicDatabase
+import moe.rukamori.archivetune.db.entities.SpotifyMatchEntity
 import moe.rukamori.archivetune.download.FlacDownloader
 import moe.rukamori.archivetune.download.PlaylistDownloadFormat
+import moe.rukamori.archivetune.download.SafDirectoryManager
+import moe.rukamori.archivetune.models.MediaMetadata
 import moe.rukamori.archivetune.playback.ExoDownloadService
 import moe.rukamori.archivetune.spotify.MatchPriority
 import moe.rukamori.archivetune.spotify.SpotifyPlaybackResolver
+import moe.rukamori.archivetune.spotify.mapping.SpotifyEntityMapper
 import moe.rukamori.archivetune.spotify.models.SpotifyTrack
+import moe.rukamori.archivetune.spotify.toPlaceholderMetadata
+import moe.rukamori.archivetune.utils.LikeSourceResolver
 import timber.log.Timber
+import java.time.LocalDateTime
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -34,9 +41,9 @@ data class SpotifyPlaylistDownloadResult(
 
 /** O que aconteceu com cada faixa, na hora em que acontece (para o painel de progresso). */
 sealed interface PlaylistTrackEvent {
-    data class Queued(val songId: String) : PlaylistTrackEvent
-    data class AlreadyQueued(val songId: String) : PlaylistTrackEvent
-    data class AlreadyDownloaded(val songId: String) : PlaylistTrackEvent
+    data class Queued(val songId: String, val title: String = "", val artist: String = "", val album: String = "") : PlaylistTrackEvent
+    data class AlreadyQueued(val songId: String, val title: String = "", val artist: String = "", val album: String = "") : PlaylistTrackEvent
+    data class AlreadyDownloaded(val songId: String, val title: String = "") : PlaylistTrackEvent
     data class NotFound(val title: String) : PlaylistTrackEvent
 }
 
@@ -66,6 +73,21 @@ object SpotifyPlaylistDownload {
         val alreadyQueued = AtomicInteger(0)
         val queuedIds = ConcurrentHashMap.newKeySet<String>()
         val qobuz = format != PlaylistDownloadFormat.YOUTUBE
+        val directQobuz = qobuz && !SpotifyPlaybackResolver.legacyBatchForBenchmark
+        val wantsMp3 = format == PlaylistDownloadFormat.MP3_320
+        val safManager = if (qobuz) SafDirectoryManager(appContext) else null
+        // Carrega em lote todos os casamentos Spotify→YouTube já salvos no banco (1 consulta por bloco de 500)
+        // para reutilizar o mesmo ID de biblioteca sem fazer busca no YouTube.
+        val storedMatches: Map<String, SpotifyMatchEntity> =
+            if (directQobuz) {
+                val keys = unique.flatMap { t ->
+                    listOfNotNull(LikeSourceResolver.extractCleanSpotifyId(t.id), t.id.takeIf(String::isNotBlank))
+                }.distinct()
+                keys.chunked(500).flatMap { chunk -> database.getSpotifyMatches(chunk) }
+                    .associateBy { it.spotifyId }
+            } else {
+                emptyMap()
+            }
         // Downloads Qobuz já pendentes (de um pedido anterior ou do player): não entram de novo.
         val pendingQobuz: Set<String> =
             if (qobuz) {
@@ -81,71 +103,128 @@ object SpotifyPlaylistDownload {
             } else {
                 emptySet()
             }
-        coroutineScope {
-            unique.map { track ->
-                async {
-                    val metadata = try {
-                        SpotifyPlaybackResolver.resolveToMetadata(track, database, MatchPriority.USER_BATCH)
-                    } catch (cancel: CancellationException) {
-                        throw cancel
-                    } catch (error: Exception) {
-                        Timber.w(error, "Falha ao procurar faixa do Spotify para download")
-                        null
+        try {
+            coroutineScope {
+                unique.map { track ->
+                    async {
+                        val metadata =
+                            if (directQobuz) {
+                                buildDirectQobuzMetadata(track, storedMatches)
+                            } else {
+                                try {
+                                    SpotifyPlaybackResolver.resolveToMetadata(track, database, MatchPriority.USER_BATCH)
+                                } catch (cancel: CancellationException) {
+                                    throw cancel
+                                } catch (error: Exception) {
+                                    Timber.w(error, "Falha ao procurar faixa do Spotify para download")
+                                    null
+                                }
+                            }
+                        val artistStr = metadata?.artists?.mapNotNull { it.name.takeIf(String::isNotBlank) }?.joinToString(", ").orEmpty()
+                        val albumStr = metadata?.album?.title.orEmpty()
+                        val event: PlaylistTrackEvent = when {
+                            metadata == null -> {
+                                notFound.incrementAndGet()
+                                PlaylistTrackEvent.NotFound(track.name)
+                            }
+                            // Duas faixas do Spotify que apontam para a mesma música: baixa uma vez.
+                            !queuedIds.add(metadata.id) -> {
+                                skipped.incrementAndGet()
+                                PlaylistTrackEvent.AlreadyDownloaded(metadata.id, metadata.title)
+                            }
+                            qobuz && metadata.id in pendingQobuz -> {
+                                alreadyQueued.incrementAndGet()
+                                PlaylistTrackEvent.AlreadyQueued(metadata.id, metadata.title, artistStr, albumStr)
+                            }
+                            qobuz && FlacDownloader.hasHealthyLocalFile(
+                                context = appContext,
+                                title = metadata.title,
+                                artist = artistStr,
+                                album = albumStr,
+                                wantsMp3 = wantsMp3,
+                                safDirectoryManager = safManager,
+                            ) -> {
+                                database.transaction { insert(metadata) }
+                                database.getSongByIdBlocking(metadata.id)?.song?.let { existingSong ->
+                                    if (existingSong.dateDownload == null) {
+                                        database.update(existingSong.copy(dateDownload = LocalDateTime.now()))
+                                    }
+                                }
+                                skipped.incrementAndGet()
+                                PlaylistTrackEvent.AlreadyDownloaded(metadata.id, metadata.title)
+                            }
+                            qobuz -> {
+                                database.transaction { insert(metadata) }
+                                FlacDownloader.downloadFlac(
+                                    appContext,
+                                    metadata.id,
+                                    metadata.title,
+                                    artistStr,
+                                    albumStr,
+                                    formatId = format.qobuzFormatId,
+                                )
+                                queued.incrementAndGet()
+                                PlaylistTrackEvent.Queued(metadata.id, metadata.title, artistStr, albumStr)
+                            }
+                            metadata.id in alreadyDownloadedIds -> {
+                                skipped.incrementAndGet()
+                                PlaylistTrackEvent.AlreadyDownloaded(metadata.id, metadata.title)
+                            }
+                            else -> {
+                                database.transaction { insert(metadata) }
+                                val request = DownloadRequest
+                                    .Builder(metadata.id, metadata.id.toUri())
+                                    .setCustomCacheKey(metadata.id)
+                                    .setData(metadata.title.toByteArray())
+                                    .build()
+                                DownloadService.sendAddDownload(appContext, ExoDownloadService::class.java, request, false)
+                                queued.incrementAndGet()
+                                PlaylistTrackEvent.Queued(metadata.id, metadata.title, artistStr, albumStr)
+                            }
+                        }
+                        withContext(Dispatchers.Main) { onEvent(event) }
                     }
-                    val event: PlaylistTrackEvent = when {
-                        metadata == null -> {
-                            notFound.incrementAndGet()
-                            PlaylistTrackEvent.NotFound(track.name)
-                        }
-                        // Duas faixas do Spotify que apontam para a mesma música: baixa uma vez.
-                        !queuedIds.add(metadata.id) -> {
-                            skipped.incrementAndGet()
-                            PlaylistTrackEvent.AlreadyDownloaded(metadata.id)
-                        }
-                        qobuz && metadata.id in pendingQobuz -> {
-                            alreadyQueued.incrementAndGet()
-                            PlaylistTrackEvent.AlreadyQueued(metadata.id)
-                        }
-                        qobuz -> {
-                            database.transaction { insert(metadata) }
-                            // O worker confere a pasta antes de ir à rede: o que já está baixado com
-                            // qualidade suficiente termina na hora, sem baixar de novo.
-                            FlacDownloader.downloadFlac(
-                                appContext,
-                                metadata.id,
-                                metadata.title,
-                                metadata.artists.mapNotNull { it.name.takeIf(String::isNotBlank) }.joinToString(", "),
-                                metadata.album?.title.orEmpty(),
-                                formatId = format.qobuzFormatId,
-                            )
-                            queued.incrementAndGet()
-                            PlaylistTrackEvent.Queued(metadata.id)
-                        }
-                        metadata.id in alreadyDownloadedIds -> {
-                            skipped.incrementAndGet()
-                            PlaylistTrackEvent.AlreadyDownloaded(metadata.id)
-                        }
-                        else -> {
-                            database.transaction { insert(metadata) }
-                            val request = DownloadRequest
-                                .Builder(metadata.id, metadata.id.toUri())
-                                .setCustomCacheKey(metadata.id)
-                                .setData(metadata.title.toByteArray())
-                                .build()
-                            DownloadService.sendAddDownload(appContext, ExoDownloadService::class.java, request, false)
-                            queued.incrementAndGet()
-                            PlaylistTrackEvent.Queued(metadata.id)
-                        }
-                    }
-                    withContext(Dispatchers.Main) { onEvent(event) }
-                }
-            }.awaitAll()
+                }.awaitAll()
+            }
+        } finally {
+            safManager?.clearCache()
         }
         SpotifyPlaylistDownloadResult(
             queued = queued.get(),
             notFound = notFound.get(),
             alreadyDownloaded = skipped.get(),
             alreadyQueued = alreadyQueued.get(),
+        )
+    }
+
+    /**
+     * Atalho Spotify → Qobuz (sem busca no YouTube): usa o youtubeId já salvo no banco quando existir,
+     * ou cria o registro com placeholder `spotify:<id>` preservando ISRC, duração, capa e artistas.
+     * O Qobuz busca primeiro por ISRC, eliminando centenas de requisições desnecessárias ao YouTube.
+     */
+    internal fun buildDirectQobuzMetadata(
+        track: SpotifyTrack,
+        storedMatches: Map<String, SpotifyMatchEntity>,
+    ): MediaMetadata? {
+        val cleanId = LikeSourceResolver.extractCleanSpotifyId(track.id)
+        val cachedMatch = (cleanId?.let { storedMatches[it] } ?: storedMatches[track.id])
+        if (cachedMatch != null) {
+            return MediaMetadata(
+                id = cachedMatch.youtubeId,
+                title = track.name,
+                artists = track.artists.map { MediaMetadata.Artist(id = it.id ?: "spotify:artist:${it.name}", name = it.name) },
+                duration = if (track.durationMs > 0) track.durationMs / 1000 else -1,
+                thumbnailUrl = SpotifyEntityMapper.getTrackThumbnail(track),
+                album = track.album?.takeIf { it.name.isNotBlank() }?.let {
+                    MediaMetadata.Album(id = it.id.ifBlank { "spotify:album:${cachedMatch.youtubeId}" }, title = it.name)
+                },
+                explicit = track.explicit,
+                spotifyTrackId = track.id.takeIf(String::isNotBlank),
+                isrc = track.externalIds?.isrc?.takeIf { it.isNotBlank() } ?: cachedMatch.isrc,
+            )
+        }
+        return track.toPlaceholderMetadata()?.copy(
+            spotifyTrackId = track.id.takeIf(String::isNotBlank),
         )
     }
 

@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import moe.rukamori.archivetune.R
+import moe.rukamori.archivetune.download.PlaylistOfflineStatus
 import moe.rukamori.archivetune.spotify.models.SpotifyPlaylist
 import moe.rukamori.archivetune.ui.component.YumaHeroHeaderContainer
 import moe.rukamori.archivetune.ui.screens.playlist.MetadataChip
@@ -52,6 +53,7 @@ internal fun SpotifyPlaylistHeader(
     onShuffle: () -> Unit,
     onDownload: (() -> Unit)? = null,
     downloadProgress: String? = null,
+    offlineStatus: PlaylistOfflineStatus = PlaylistOfflineStatus.NOT_DOWNLOADED,
     modifier: Modifier = Modifier,
 ) {
     val hasArtwork = !thumbnailUrl.isNullOrBlank()
@@ -131,6 +133,14 @@ internal fun SpotifyPlaylistHeader(
                     modifier = Modifier.weight(1f, fill = false),
                 )
             }
+        }
+
+        if (offlineStatus != PlaylistOfflineStatus.NOT_DOWNLOADED) {
+            Spacer(modifier = Modifier.height(8.dp))
+            MetadataChip(
+                icon = if (offlineStatus == PlaylistOfflineStatus.COMPLETED) R.drawable.offline else R.drawable.download,
+                text = playlistStatusLabel(offlineStatus),
+            )
         }
 
         playlist.description?.takeIf(String::isNotBlank)?.let { description ->
