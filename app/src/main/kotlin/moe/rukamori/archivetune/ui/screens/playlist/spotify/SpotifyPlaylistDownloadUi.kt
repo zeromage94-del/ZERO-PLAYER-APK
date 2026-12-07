@@ -88,9 +88,15 @@ internal fun PlaylistDownloadFormatDialog(
                 )
 
                 if (canDownloadQobuz) {
+                    val flacEst = PlaylistDownloadProgressCalculator.formatBytes(
+                        PlaylistDownloadProgressCalculator.estimatePlaylistBytes(trackCount, PlaylistDownloadFormat.FLAC),
+                    )
+                    val mp3Est = PlaylistDownloadProgressCalculator.formatBytes(
+                        PlaylistDownloadProgressCalculator.estimatePlaylistBytes(trackCount, PlaylistDownloadFormat.MP3_320),
+                    )
                     FormatOptionCard(
                         title = "FLAC (Melhor qualidade)",
-                        subtitle = "Lossless original do Qobuz (CD / Hi-Res), sem conversão.",
+                        subtitle = "Lossless original do Qobuz (CD / Hi-Res), sem conversão · est. ~$flacEst.",
                         selected = selected == PlaylistDownloadFormat.FLAC,
                         enabled = true,
                         onClick = { selected = PlaylistDownloadFormat.FLAC },
@@ -98,15 +104,18 @@ internal fun PlaylistDownloadFormatDialog(
 
                     FormatOptionCard(
                         title = "MP3 320 kbps",
-                        subtitle = "MP3 320 kbps nativo do Qobuz (menor espaço, sem conversão).",
+                        subtitle = "MP3 320 kbps nativo do Qobuz (menor espaço, sem conversão) · est. ~$mp3Est.",
                         selected = selected == PlaylistDownloadFormat.MP3_320,
                         enabled = true,
                         onClick = { selected = PlaylistDownloadFormat.MP3_320 },
                     )
                 } else {
+                    val ytEst = PlaylistDownloadProgressCalculator.formatBytes(
+                        PlaylistDownloadProgressCalculator.estimatePlaylistBytes(trackCount, PlaylistDownloadFormat.YOUTUBE),
+                    )
                     FormatOptionCard(
                         title = "YouTube Music (sem licença Qobuz)",
-                        subtitle = "Conecte uma conta Qobuz na Central de Serviços para baixar em FLAC ou MP3 320 kbps.",
+                        subtitle = "Conecte sua conta Qobuz na Central de Serviços para baixar em FLAC ou MP3 320 · est. ~$ytEst.",
                         selected = selected == PlaylistDownloadFormat.YOUTUBE,
                         enabled = true,
                         onClick = { selected = PlaylistDownloadFormat.YOUTUBE },
@@ -262,9 +271,10 @@ internal fun SpotifyPlaylistDownloadPanel(
 
             // Métricas de transferência em tempo real
             if (snapshot.speedBytesPerSec > 0L || snapshot.bytesTransferred > 0L || etaText != null) {
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     if (snapshot.speedBytesPerSec > 0L) {
                         Text(
@@ -274,9 +284,21 @@ internal fun SpotifyPlaylistDownloadPanel(
                             color = MaterialTheme.colorScheme.primary,
                         )
                     }
-                    if (snapshot.bytesTransferred > 0L) {
+                    if (snapshot.averageSpeedBytesPerSec > 0L && snapshot.averageSpeedBytesPerSec != snapshot.speedBytesPerSec) {
                         Text(
-                            text = PlaylistDownloadProgressCalculator.formatBytes(snapshot.bytesTransferred),
+                            text = "Média: ${PlaylistDownloadProgressCalculator.formatSpeed(snapshot.averageSpeedBytesPerSec)}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (snapshot.bytesTransferred > 0L) {
+                        val estTotal = if (snapshot.estimatedTotalBytes > snapshot.bytesTransferred) {
+                            " / ~${PlaylistDownloadProgressCalculator.formatBytes(snapshot.estimatedTotalBytes)}"
+                        } else {
+                            ""
+                        }
+                        Text(
+                            text = "${PlaylistDownloadProgressCalculator.formatBytes(snapshot.bytesTransferred)}$estTotal",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -296,7 +318,8 @@ internal fun SpotifyPlaylistDownloadPanel(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                MetricPill("Total: ${snapshot.total}")
+                val identified = (snapshot.total - snapshot.identifying).coerceAtLeast(0)
+                MetricPill("Identificadas: $identified/${snapshot.total}")
                 MetricPill("Baixadas: ${snapshot.totalCompleted}")
                 if (snapshot.identifying > 0) MetricPill("Identificando: ${snapshot.identifying}")
                 if (snapshot.downloading > 0) MetricPill("Baixando: ${snapshot.downloading}")
@@ -434,4 +457,5 @@ internal fun playlistStatusLabel(status: PlaylistOfflineStatus): String = when (
     PlaylistOfflineStatus.PARTIAL -> "Parcialmente baixada"
     PlaylistOfflineStatus.COMPLETED -> "Baixada completamente"
     PlaylistOfflineStatus.FAILED -> "Com falhas"
+    PlaylistOfflineStatus.CANCELLED -> "Cancelada"
 }

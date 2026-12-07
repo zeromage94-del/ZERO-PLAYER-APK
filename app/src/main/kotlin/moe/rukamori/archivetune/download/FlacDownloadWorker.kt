@@ -392,11 +392,11 @@ class FlacDownloadWorker(
                     when (code) {
                         HttpURLConnection.HTTP_PARTIAL -> {
                             append = true
-                            total = parseTotal(response.header("Content-Range"), response.body?.contentLength() ?: -1L, existing)
+                            total = parseTotal(response.header("Content-Range"), response.body.contentLength(), existing)
                         }
                         HttpURLConnection.HTTP_OK -> {
                             append = false
-                            total = response.body?.contentLength() ?: -1L
+                            total = response.body.contentLength()
                             if (existing > 0L) tmp.delete() // servidor ignorou o Range: recomeça o arquivo
                         }
                         416 -> { // Range inválido/fora de faixa: descarta o parcial e recomeça limpo
@@ -407,7 +407,7 @@ class FlacDownloadWorker(
                         }
                         else -> return DlResult.FAIL
                     }
-                    val body = response.body ?: return DlResult.RETRY
+                    val body = response.body
                     FileOutputStream(tmp, append).use { out ->
                         body.byteStream().use { input -> copyWithProgress(input, out, existing.takeIf { append } ?: 0L, total) }
                     }
@@ -468,7 +468,7 @@ class FlacDownloadWorker(
             val req = Request.Builder().url(big).build()
             httpClient.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) return null
-                val bytes = resp.body?.bytes() ?: return null
+                val bytes = resp.body.bytes()
                 val valid = bytes.takeIf { it.size in 1..(8 * 1024 * 1024) && FlacMetadataWriter.imageMime(it) != null }
                 if (valid != null) coverCache.put(big, valid)
                 valid

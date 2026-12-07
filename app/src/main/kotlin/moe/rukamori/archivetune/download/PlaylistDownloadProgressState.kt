@@ -12,6 +12,7 @@ enum class PlaylistOfflineStatus {
     PARTIAL,
     COMPLETED,
     FAILED,
+    CANCELLED,
 }
 
 enum class TrackTransferState {
@@ -45,9 +46,12 @@ data class PlaylistDownloadSnapshot(
     val cancelled: Int,
     val progressFraction: Float,
     val speedBytesPerSec: Long,
+    val averageSpeedBytesPerSec: Long,
     val bytesTransferred: Long,
+    val estimatedTotalBytes: Long,
     val estimatedRemainingSeconds: Long?,
     val activeTracks: List<TrackDownloadSnapshot>,
+    val failedTracks: List<TrackDownloadSnapshot>,
     val failedSongIds: List<String>,
     val canCancel: Boolean,
     val canRetry: Boolean,
@@ -65,6 +69,7 @@ object PlaylistDownloadProgressCalculator {
     fun compute(
         job: PlaylistDownloadJob,
         trackStates: Map<String, TrackDownloadSnapshot>,
+        nowElapsedMs: Long = job.startedAtMs,
     ): PlaylistDownloadSnapshot {
         val total = job.total.coerceAtLeast(0)
         val identifying = if (job.phase == PlaylistDownloadPhase.IDENTIFYING) {
@@ -85,6 +90,7 @@ object PlaylistDownloadProgressCalculator {
         var activePartialFraction = 0.0
         var activeRemainingBytes = 0L
         val activeTracks = ArrayList<TrackDownloadSnapshot>()
+        val failedTracks = ArrayList<TrackDownloadSnapshot>()
         val failedSongIds = ArrayList<String>()
 
         for (songId in job.trackedIds) {
@@ -122,6 +128,7 @@ object PlaylistDownloadProgressCalculator {
                 }
                 TrackTransferState.FAILED -> {
                     failed++
+                    failedTracks.add(snap)
                     failedSongIds.add(songId)
                 }
                 TrackTransferState.CANCELLED -> {
@@ -139,6 +146,7 @@ object PlaylistDownloadProgressCalculator {
             downloading > 0 -> PlaylistOfflineStatus.DOWNLOADING
             isIdentifying -> PlaylistOfflineStatus.PROCESSING
             queued > 0 -> PlaylistOfflineStatus.QUEUED
+            job.phase == PlaylistDownloadPhase.CANCELLED && totalCompleted == 0 -> PlaylistOfflineStatus.CANCELLED
             total > 0 && totalCompleted >= total && totalErrors == 0 -> PlaylistOfflineStatus.COMPLETED
             totalErrors > 0 && totalCompleted == 0 -> PlaylistOfflineStatus.FAILED
             totalErrors > 0 && totalCompleted > 0 -> PlaylistOfflineStatus.PARTIAL
@@ -152,17 +160,28 @@ object PlaylistDownloadProgressCalculator {
             ((totalCompleted + activePartialFraction) / total.toDouble()).toFloat().coerceIn(0f, 1f)
         }
 
+        val avgTrackBytes = when {
+            completedWithSizeCount > 0 -> completedWithSizeBytes / completedWithSizeCount
+            job.format == PlaylistDownloadFormat.MP3_320 -> ESTIMATED_MP3_BYTES_PER_TRACK
+            job.format == PlaylistDownloadFormat.YOUTUBE -> ESTIMATED_YOUTUBE_BYTES_PER_TRACK
+            else -> ESTIMATED_FLAC_BYTES_PER_TRACK
+        }
+        val tracksToTransfer = (total - job.alreadyDownloaded).coerceAtLeast(0)
+        val estimatedTotalBytes = maxOf(bytesTransferred, tracksToTransfer.toLong() * avgTrackBytes)
+
+        val elapsedSec = ((nowElapsedMs - job.startedAtMs).coerceAtLeast(0L)) / 1000.0
+        val averageSpeedBytesPerSec = if (elapsedSec >= 1.0 && bytesTransferred > 0L) {
+            (bytesTransferred / elapsedSec).roundToLong()
+        } else {
+            speedBytesPerSec
+        }
+
         // ETA estimado quando há velocidade real medida
-        val estimatedRemainingSeconds: Long? = if (speedBytesPerSec > 0L && (downloading > 0 || queued > 0)) {
-            val avgTrackBytes = when {
-                completedWithSizeCount > 0 -> completedWithSizeBytes / completedWithSizeCount
-                job.format == PlaylistDownloadFormat.MP3_320 -> 9_000_000L
-                job.format == PlaylistDownloadFormat.YOUTUBE -> 4_000_000L
-                else -> 32_000_000L
-            }
+        val effectiveSpeed = if (speedBytesPerSec > 0L) speedBytesPerSec else averageSpeedBytesPerSec
+        val estimatedRemainingSeconds: Long? = if (effectiveSpeed > 0L && (downloading > 0 || queued > 0)) {
             val queuedRemainingBytes = (queued + identifying).toLong() * avgTrackBytes
             val totalRemainingBytes = activeRemainingBytes + queuedRemainingBytes
-            if (totalRemainingBytes > 0L) (totalRemainingBytes.toDouble() / speedBytesPerSec).roundToLong().coerceAtLeast(1L) else null
+            if (totalRemainingBytes > 0L) (totalRemainingBytes.toDouble() / effectiveSpeed).roundToLong().coerceAtLeast(1L) else null
         } else {
             null
         }
@@ -181,14 +200,30 @@ object PlaylistDownloadProgressCalculator {
             cancelled = cancelled,
             progressFraction = progressFraction,
             speedBytesPerSec = speedBytesPerSec,
+            averageSpeedBytesPerSec = averageSpeedBytesPerSec,
             bytesTransferred = bytesTransferred,
+            estimatedTotalBytes = estimatedTotalBytes,
             estimatedRemainingSeconds = estimatedRemainingSeconds,
             activeTracks = activeTracks,
+            failedTracks = failedTracks,
             failedSongIds = failedSongIds,
             canCancel = hasActiveWork,
             canRetry = failedSongIds.isNotEmpty() && !isIdentifying,
             canDismiss = !hasActiveWork,
         )
+    }
+
+    const val ESTIMATED_FLAC_BYTES_PER_TRACK = 32_000_000L
+    const val ESTIMATED_MP3_BYTES_PER_TRACK = 9_000_000L
+    const val ESTIMATED_YOUTUBE_BYTES_PER_TRACK = 4_000_000L
+
+    fun estimatePlaylistBytes(trackCount: Int, format: PlaylistDownloadFormat): Long {
+        val perTrack = when (format) {
+            PlaylistDownloadFormat.FLAC -> ESTIMATED_FLAC_BYTES_PER_TRACK
+            PlaylistDownloadFormat.MP3_320 -> ESTIMATED_MP3_BYTES_PER_TRACK
+            PlaylistDownloadFormat.YOUTUBE -> ESTIMATED_YOUTUBE_BYTES_PER_TRACK
+        }
+        return trackCount.coerceAtLeast(0).toLong() * perTrack
     }
 
     fun resolveOfflineStatus(
