@@ -57,15 +57,12 @@ import moe.rukamori.archivetune.ui.screens.settings.components.YumaSettingsScaff
 import moe.rukamori.archivetune.ui.settings.SettingsDimensions
 import moe.rukamori.archivetune.utils.rememberEnumPreference
 import moe.rukamori.archivetune.utils.rememberPreference
-import moe.rukamori.archivetune.viewmodels.AudioAddonsViewModel
 
 @Composable
 fun AudioQualitySourcesScreen(
     navController: NavController,
-    addonsViewModel: AudioAddonsViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
-    val addonsState by addonsViewModel.uiState.collectAsStateWithLifecycle()
     val (enableLossless, onEnableLosslessChange) = rememberPreference(EnableLosslessKey, false)
     val (playbackSource, onPlaybackSourceChange) = rememberEnumPreference(PlaybackSourceKey, PlaybackSource.YT_MUSIC)
     val (enableQobuz, onEnableQobuzChange) = rememberPreference(EnableQobuzKey, true)
@@ -95,10 +92,7 @@ fun AudioQualitySourcesScreen(
     }
 
     val losslessEnabled = enableLossless || playbackSource == PlaybackSource.FLAC
-    val addonsById = remember(addonsState.addons) { addonsState.addons.associateBy { it.id } }
-    val addonIds = remember(addonsState.addons) { addonsState.addons.map { it.id } }
-    val providerOrder = remember(providerOrderRaw, addonIds) { normalizeProviderOrder(providerOrderRaw, addonIds) }
-    val addonItems = rememberAddonProviderItems(addonsState.addons, addonsState.probeStates, losslessEnabled)
+    val providerOrder = remember(providerOrderRaw) { normalizeProviderOrder(providerOrderRaw) }
     val qobuzReady = qobuzAppId.isNotBlank() && qobuzAppSecret.isNotBlank() && qobuzUserAuthToken.isNotBlank()
     val flacFolderPath = remember(downloadLocationUri, context) { resolveFolderPath(context, downloadLocationUri) }
 
@@ -125,7 +119,7 @@ fun AudioQualitySourcesScreen(
             providerUi = { id ->
                 when (id) {
                     "qbdlx" -> qobuzUi
-                    else -> addonItems[id] ?: ProviderItemUi(id, id, "", losslessEnabled)
+                    else -> ProviderItemUi(id, id, "", losslessEnabled)
                 }
             },
             fallbackItem = ytMusicFallback,
@@ -204,26 +198,8 @@ fun AudioQualitySourcesScreen(
         }
         }
 
-        when (activeSheet) {
-            "qbdlx" -> QobuzConfigSheet(enableQobuz, onEnableQobuzChange, qobuzAppId, onQobuzAppIdChange, qobuzAppSecret, onQobuzAppSecretChange, qobuzUserAuthToken, onQobuzUserAuthTokenChange) { activeSheet = null }
-            else -> AddonSheetHost(
-                activeSheet = activeSheet,
-                addonsState = addonsState,
-                addonsById = addonsById,
-                onAddRepository = { url, onSuccess ->
-                    addonsViewModel.addRepository(url) { addedIds ->
-                        onProviderOrderRawChange(normalizeProviderOrder(providerOrderRaw, addonIds + addedIds).joinToString(","))
-                        onSuccess(addedIds)
-                    }
-                },
-                onToggleRepository = addonsViewModel::setRepositoryEnabled,
-                onSetRepositoryQuality = addonsViewModel::setRepositoryQuality,
-                onRemoveRepository = addonsViewModel::removeRepository,
-                onTestAddon = addonsViewModel::testAddon,
-                onRefresh = addonsViewModel::refresh,
-                onClearError = addonsViewModel::clearError,
-                onDismiss = { activeSheet = null },
-            )
+        if (activeSheet == "qbdlx") {
+            QobuzConfigSheet(enableQobuz, onEnableQobuzChange, qobuzAppId, onQobuzAppIdChange, qobuzAppSecret, onQobuzAppSecretChange, qobuzUserAuthToken, onQobuzUserAuthTokenChange) { activeSheet = null }
         }
     }
 }

@@ -22,7 +22,6 @@ internal object AppearanceContract {
     val HOME_BACKGROUND_BRIGHTNESS_RANGE = 0.1f..1.5f
 
     const val PALETTE_PICKER_ROUTE = "settings/appearance/palette_picker"
-    const val CANVAS_ROUTE = "settings/appearance/canvas"
     const val GRAPHICS_ROUTE = "settings/graphics"
 }
 
@@ -75,7 +74,6 @@ data class AppearanceSettingsUiActions(
     val onNavigateHome: () -> Unit = {},
     val onNavigatePalettePicker: () -> Unit = {},
     val onNavigateGraphics: () -> Unit = {},
-    val onNavigateCanvas: () -> Unit = {},
     val onDynamicThemeChange: (Boolean) -> Unit = {},
     val onRandomThemeOnStartupChange: (Boolean) -> Unit = {},
     val onDarkModeChange: (DarkMode) -> Unit = {},

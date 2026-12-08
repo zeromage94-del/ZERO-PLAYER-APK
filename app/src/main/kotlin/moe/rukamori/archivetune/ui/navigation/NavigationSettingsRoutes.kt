@@ -19,7 +19,6 @@ import moe.rukamori.archivetune.ui.screens.audiolab.AudioLabEqualizerScreen
 import moe.rukamori.archivetune.ui.screens.audiolab.AudioLabScreen
 import moe.rukamori.archivetune.ui.screens.audiolab.AudioPassScreen
 import moe.rukamori.archivetune.ui.screens.audiolab.quality.AudioQualitySourcesScreen
-import moe.rukamori.archivetune.ui.screens.audiolab.stage.StageScreen
 import moe.rukamori.archivetune.ui.screens.audiolab.transitions.TransitionsScreen
 import moe.rukamori.archivetune.ui.screens.login.LOGIN_ROUTE
 import moe.rukamori.archivetune.ui.screens.login.LOGIN_URL_ARGUMENT
@@ -33,14 +32,12 @@ import moe.rukamori.archivetune.ui.screens.settings.BackupAndRestore
 import moe.rukamori.archivetune.ui.screens.settings.ChangelogScreen
 import moe.rukamori.archivetune.ui.screens.settings.ContentSettings
 import moe.rukamori.archivetune.ui.screens.settings.DebugSettings
-import moe.rukamori.archivetune.ui.screens.settings.DiscordSettings
 import moe.rukamori.archivetune.ui.screens.settings.graphics.GraphicsContract
 import moe.rukamori.archivetune.ui.screens.settings.graphics.GraphicsSettings
 import moe.rukamori.archivetune.ui.screens.settings.HiddenPlaylistsScreen
 import moe.rukamori.archivetune.ui.screens.settings.IconScreen
 import moe.rukamori.archivetune.ui.screens.settings.IntegrationScreen
 import moe.rukamori.archivetune.ui.screens.settings.InternetSettings
-import moe.rukamori.archivetune.ui.screens.settings.LastFMSettings
 import moe.rukamori.archivetune.ui.screens.settings.LyricsSettings
 import moe.rukamori.archivetune.ui.screens.settings.PalettePickerScreen
 import moe.rukamori.archivetune.ui.screens.settings.player.PlayerSettings
@@ -67,9 +64,6 @@ internal fun NavGraphBuilder.settingsNavigationRoutes(
     composable(GraphicsContract.GRAPHICS_SETTINGS_ROUTE) {
         GraphicsSettings(navController)
     }
-    composable(AppearanceContract.CANVAS_ROUTE) {
-        moe.rukamori.archivetune.ui.screens.settings.canvas.CanvasSettings(navController)
-    }
     composable("settings/appearance/icon") {
         IconScreen(navController)
     }
@@ -93,9 +87,6 @@ internal fun NavGraphBuilder.settingsNavigationRoutes(
     }
     composable("settings/audio_lab/fx") {
         AudioFxScreen(navController = navController)
-    }
-    composable("settings/audio_lab/stage") {
-        StageScreen(navController = navController)
     }
     composable("settings/audio_lab/quality") {
         AudioQualitySourcesScreen(navController = navController)
@@ -121,9 +112,6 @@ internal fun NavGraphBuilder.settingsNavigationRoutes(
     composable("settings/backup_restore") {
         BackupAndRestore(navController)
     }
-    composable("settings/discord") {
-        DiscordSettings(navController)
-    }
     composable("settings/services") {
         moe.rukamori.archivetune.ui.screens.settings.services.ServicesCenterScreen(navController)
     }
@@ -135,13 +123,6 @@ internal fun NavGraphBuilder.settingsNavigationRoutes(
     }
     composable("settings/ai_integration") {
         AiIntegrationSettings(navController)
-    }
-    composable("settings/lastfm") {
-        LastFMSettings(navController)
-    }
-    composable("settings/discord/experimental") {
-        moe.rukamori.archivetune.ui.screens.settings
-            .DiscordExperimental(navController)
     }
     composable("settings/misc") {
         DebugSettings(navController)

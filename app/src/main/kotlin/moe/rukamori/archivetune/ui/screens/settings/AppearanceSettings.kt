@@ -205,7 +205,6 @@ fun AppearanceSettings(navController: NavController) {
                 onPureBlackChange = onPureBlackChange,
                 onSplashOverlayEnabledChange = onSplashOverlayEnabledChange,
                 onSplashShapePreferenceChange = onSplashShapePreferenceChange,
-                onNavigateCanvas = { navController.navigate(AppearanceContract.CANVAS_ROUTE) },
                 onFontPreferenceChange = onFontPreferenceChange,
                 onPickCustomFont = pickCustomFont,
                 onQuickPicksDisplayModeChange = onQuickPicksDisplayModeChange,

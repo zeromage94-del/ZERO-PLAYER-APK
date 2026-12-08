@@ -70,14 +70,7 @@ fun HomeBackgroundSelector(
             when (it) {
                 HomeBackgroundStyle.OFF -> stringResource(R.string.home_background_none)
                 HomeBackgroundStyle.TONAL -> stringResource(R.string.home_background_tonal)
-                HomeBackgroundStyle.CIRCLES -> stringResource(R.string.home_background_circles)
-                HomeBackgroundStyle.RINGS -> stringResource(R.string.home_background_rings)
                 HomeBackgroundStyle.MESH -> stringResource(R.string.home_background_mesh)
-                HomeBackgroundStyle.GRID -> stringResource(R.string.home_background_grid)
-                HomeBackgroundStyle.PARTICLES -> stringResource(R.string.home_background_particles)
-                HomeBackgroundStyle.SNOW -> stringResource(R.string.home_background_snow)
-                HomeBackgroundStyle.SPACE -> stringResource(R.string.home_background_space)
-                HomeBackgroundStyle.LAVA -> stringResource(R.string.home_background_lava)
             }
         },
     )

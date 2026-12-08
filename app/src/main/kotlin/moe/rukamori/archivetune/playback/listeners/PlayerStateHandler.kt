@@ -31,8 +31,6 @@ import moe.rukamori.archivetune.constants.PersistentQueueKey
 import moe.rukamori.archivetune.constants.RepeatModeKey
 import moe.rukamori.archivetune.extensions.SilentHandler
 import moe.rukamori.archivetune.playback.listeners.MusicServicePlayerListeners
-import moe.rukamori.archivetune.together.TogetherRole
-import moe.rukamori.archivetune.together.TogetherSessionState
 import moe.rukamori.archivetune.utils.get
 
 @OptIn(UnstableApi::class)
@@ -44,44 +42,12 @@ internal class PlayerStateHandler(
     private val widgetDelegate: MusicServicePlayerListeners.WidgetDelegate,
     private val metadataDelegate: MusicServicePlayerListeners.MetadataDelegate,
     private val notificationDelegate: MusicServicePlayerListeners.NotificationDelegate,
-    private val togetherPlaybackEchoPolicy: TogetherPlaybackEchoPolicy = TogetherPlaybackEchoPolicy,
     private val crossfadeHooks: MusicServicePlayerListeners.CrossfadeHooks,
     private val transitionHandler: PlayerTransitionHandler? = null,
 ) {
-    constructor(
-        scope: CoroutineScope,
-        playerDelegate: MusicServicePlayerListeners.PlayerDelegate,
-        queueDelegate: MusicServicePlayerListeners.QueueDelegate,
-        historyDelegate: MusicServicePlayerListeners.HistoryDelegate,
-        widgetDelegate: MusicServicePlayerListeners.WidgetDelegate,
-        metadataDelegate: MusicServicePlayerListeners.MetadataDelegate,
-        notificationDelegate: MusicServicePlayerListeners.NotificationDelegate,
-        crossfadeHooks: MusicServicePlayerListeners.CrossfadeHooks,
-    ) : this(
-        scope = scope,
-        playerDelegate = playerDelegate,
-        queueDelegate = queueDelegate,
-        historyDelegate = historyDelegate,
-        widgetDelegate = widgetDelegate,
-        metadataDelegate = metadataDelegate,
-        notificationDelegate = notificationDelegate,
-        togetherPlaybackEchoPolicy = TogetherPlaybackEchoPolicy,
-        crossfadeHooks = crossfadeHooks,
-        transitionHandler = null,
-    )
-
     private val player: Player get() = playerDelegate.player
     private val localPlayer: ExoPlayer get() = playerDelegate.localPlayer
     private val dataStore: DataStore<Preferences> get() = queueDelegate.dataStore
-
-    private val togetherEchoSnapshot: TogetherEchoSnapshot
-        get() =
-            TogetherEchoSnapshot(
-                isApplyingRemote = queueDelegate.isTogetherApplyingRemote(),
-                suppressEchoUntilElapsedMs = queueDelegate.togetherSuppressEchoUntilElapsedMs,
-                lastRemoteAppliedIndex = queueDelegate.togetherLastRemoteAppliedIndex,
-                lastRemoteAppliedPlayWhenReady = queueDelegate.togetherLastRemoteAppliedPlayWhenReady,
-            )
 
     fun onPlaybackStateChanged(
         @Player.State playbackState: Int,
@@ -229,19 +195,6 @@ internal class PlayerStateHandler(
             metadataDelegate.prefetchAround(player.currentMediaItemIndex)
         }
         notificationDelegate.updateNotification()
-        val joined = queueDelegate.togetherSessionState.value as? TogetherSessionState.Joined
-        if (joined?.role is TogetherRole.Guest) {
-            if (!togetherPlaybackEchoPolicy.isRemoteApplyingEcho(togetherEchoSnapshot)) {
-                if (!joined.roomState.settings.allowGuestsToControlPlayback) {
-                    scope.launch(SilentHandler) { queueDelegate.applyRemoteRoomState(joined.roomState, force = true) }
-                    return
-                }
-                queueDelegate.requestTogetherControl(
-                    togetherPlaybackEchoPolicy.buildShuffleAction(shuffleModeEnabled),
-                )
-            }
-            return
-        }
         if (shuffleModeEnabled) {
             queueDelegate.applyCurrentFirstShuffleOrder()
         }
@@ -262,19 +215,6 @@ internal class PlayerStateHandler(
             metadataDelegate.prefetchAround(player.currentMediaItemIndex)
         }
         notificationDelegate.updateNotification()
-        val joined = queueDelegate.togetherSessionState.value as? TogetherSessionState.Joined
-        if (joined?.role is TogetherRole.Guest) {
-            if (!togetherPlaybackEchoPolicy.isRemoteApplyingEcho(togetherEchoSnapshot)) {
-                if (!joined.roomState.settings.allowGuestsToControlPlayback) {
-                    scope.launch(SilentHandler) { queueDelegate.applyRemoteRoomState(joined.roomState, force = true) }
-                    return
-                }
-                queueDelegate.requestTogetherControl(
-                    togetherPlaybackEchoPolicy.buildRepeatAction(repeatMode),
-                )
-            }
-            return
-        }
         scope.launch {
             dataStore.edit { settings ->
                 settings[RepeatModeKey] = repeatMode

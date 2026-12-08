@@ -12,9 +12,9 @@ import io.mockk.unmockkAll
 import kotlinx.coroutines.test.runTest
 import moe.rukamori.archivetune.constants.LyricsProviderOrderKey
 import moe.rukamori.archivetune.constants.PreferredLyricsProvider
-import moe.rukamori.archivetune.lyrics.providers.KuGouLyricsProvider
 import moe.rukamori.archivetune.lyrics.providers.LrcLibLyricsProvider
-import moe.rukamori.archivetune.lyrics.providers.SimpMusicLyricsProvider
+import moe.rukamori.archivetune.lyrics.providers.UnisonLyricsProvider
+import moe.rukamori.archivetune.lyrics.providers.YouLyPlusLyricsProvider
 import moe.rukamori.archivetune.utils.NetworkConnectivityObserver
 import moe.rukamori.archivetune.utils.dataStore
 import org.junit.After
@@ -56,9 +56,9 @@ class LyricsHelperOrderTest {
     fun `orderedProviders returns providers in DataStore order`() = runTest {
         // Set custom order in DataStore
         val customOrder = listOf(
-            PreferredLyricsProvider.KUGOU,
-            PreferredLyricsProvider.SIMPMUSIC,
-            PreferredLyricsProvider.LRCLIB
+            PreferredLyricsProvider.UNISON,
+            PreferredLyricsProvider.LRCLIB,
+            PreferredLyricsProvider.YOULY_PLUS,
         ).joinToString(",") { it.name }
         
         testDataStore.edit { prefs ->
@@ -68,8 +68,8 @@ class LyricsHelperOrderTest {
         val providers = lyricsHelper.orderedProviders()
 
         // Verify the first 3 providers match our custom order
-        assertEquals(KuGouLyricsProvider, providers[0])
-        assertEquals(SimpMusicLyricsProvider, providers[1])
-        assertEquals(LrcLibLyricsProvider, providers[2])
+        assertEquals(UnisonLyricsProvider, providers[0])
+        assertEquals(LrcLibLyricsProvider, providers[1])
+        assertEquals(YouLyPlusLyricsProvider, providers[2])
     }
 }

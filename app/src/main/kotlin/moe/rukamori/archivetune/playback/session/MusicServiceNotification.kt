@@ -37,9 +37,7 @@ internal object MusicServiceNotification {
     const val EXTRA_MEDIA_NOTIFICATION_DELETE_INTENT =
         "moe.rukamori.archivetune.extra.MEDIA_NOTIFICATION_DELETE_INTENT"
     const val NOTIFICATION_ID = 888
-    const val TOGETHER_NOTIFICATION_CHANNEL_ID = "together_room_events"
-    const val TOGETHER_PARTICIPANT_NOTIFICATION_ID = 891
-    private const val DISCORD_SYNC_TAG = "DiscordSync"
+    private const val NOTIFICATION_TAG = "MusicNotification"
 
     fun createNotificationChannels(
         context: Context,
@@ -51,13 +49,6 @@ internal object MusicServiceNotification {
                     CHANNEL_ID,
                     context.getString(R.string.music_player),
                     NotificationManager.IMPORTANCE_LOW,
-                ),
-            )
-            notificationManager?.createNotificationChannel(
-                NotificationChannel(
-                    TOGETHER_NOTIFICATION_CHANNEL_ID,
-                    context.getString(R.string.music_together),
-                    NotificationManager.IMPORTANCE_DEFAULT,
                 ),
             )
         }
@@ -83,54 +74,6 @@ internal object MusicServiceNotification {
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .build()
-    }
-
-    fun buildTogetherParticipantNotification(
-        context: Context,
-        participantName: String,
-        joined: Boolean,
-    ): Notification {
-        val normalizedName = participantName.trim().ifBlank { context.getString(R.string.together_unknown_participant) }
-        val contentText =
-            context.getString(
-                if (joined) {
-                    R.string.together_participant_joined_notification
-                } else {
-                    R.string.together_participant_left_notification
-                },
-                normalizedName,
-            )
-        val contentIntent =
-            PendingIntent.getActivity(
-                context,
-                0,
-                Intent(context, MainActivity::class.java),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-        return NotificationCompat
-            .Builder(context, TOGETHER_NOTIFICATION_CHANNEL_ID)
-            .setSmallIcon(R.drawable.small_icon)
-            .setContentTitle(context.getString(R.string.music_together))
-            .setContentText(contentText)
-            .setContentIntent(contentIntent)
-            .setCategory(Notification.CATEGORY_STATUS)
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .setAutoCancel(true)
-            .build()
-    }
-
-    fun showTogetherParticipantNotification(
-        context: Context,
-        notificationManager: NotificationManager?,
-        participantName: String,
-        joined: Boolean,
-    ) {
-        val notification = buildTogetherParticipantNotification(context, participantName, joined)
-        runCatching {
-            notificationManager?.notify(TOGETHER_PARTICIPANT_NOTIFICATION_ID, notification)
-        }.onFailure { error ->
-            Timber.tag("Together").v(error, "Unable to show participant notification")
-        }
     }
 
     fun buildCustomLayout(
@@ -261,15 +204,15 @@ internal object MusicServiceNotification {
         if (!isPlaying && !isForeground) {
             onDismissedWhilePausedInBackground()
         } else if (!isPlaying) {
-            Timber.tag(DISCORD_SYNC_TAG).d(
-                "notification dismissed while paused but app is foreground; keeping paused RPC visible",
+            Timber.tag(NOTIFICATION_TAG).d(
+                "notification dismissed while paused but app is foreground",
             )
         }
 
         runCatching {
             originalDeleteIntent?.send()
         }.onFailure {
-            Timber.tag(DISCORD_SYNC_TAG).w(it, "failed to forward original notification delete intent")
+            Timber.tag(NOTIFICATION_TAG).w(it, "failed to forward original notification delete intent")
         }
     }
 }

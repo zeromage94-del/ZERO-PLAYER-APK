@@ -621,22 +621,16 @@ enum class QuickPicks {
 }
 
 enum class PreferredLyricsProvider {
-    BETTER_LYRICS,
     YOULY_PLUS,
-    LRCLIB,
-    KUGOU,
-    SIMPMUSIC,
     UNISON,
+    LRCLIB,
 }
 
 val DefaultLyricsProviderOrder =
     listOf(
-        PreferredLyricsProvider.BETTER_LYRICS,
         PreferredLyricsProvider.YOULY_PLUS,
-        PreferredLyricsProvider.LRCLIB,
-        PreferredLyricsProvider.KUGOU,
-        PreferredLyricsProvider.SIMPMUSIC,
         PreferredLyricsProvider.UNISON,
+        PreferredLyricsProvider.LRCLIB,
     )
 
 fun deserializeLyricsProviderOrder(orderStr: String?): List<PreferredLyricsProvider> {
@@ -649,21 +643,8 @@ fun deserializeLyricsProviderOrder(orderStr: String?): List<PreferredLyricsProvi
                 PreferredLyricsProvider.entries.find { it.name == name.trim() }
             }.distinct()
 
-    val normalized =
-        when {
-            parsed.take(3) ==
-                listOf(
-                    PreferredLyricsProvider.LRCLIB,
-                    PreferredLyricsProvider.KUGOU,
-                    PreferredLyricsProvider.BETTER_LYRICS,
-                )
-            -> listOf(PreferredLyricsProvider.BETTER_LYRICS) + parsed.filterNot { it == PreferredLyricsProvider.BETTER_LYRICS }
-
-            else -> parsed
-        }
-
-    val missing = DefaultLyricsProviderOrder.filterNot { it in normalized }
-    return normalized + missing
+    val missing = DefaultLyricsProviderOrder.filterNot { it in parsed }
+    return parsed + missing
 }
 
 enum class PlayerButtonsStyle {
@@ -703,14 +684,7 @@ enum class MiniPlayerBackgroundStyle {
 enum class HomeBackgroundStyle {
     OFF,
     TONAL,
-    CIRCLES,
-    RINGS,
     MESH,
-    GRID,
-    PARTICLES,
-    SNOW,
-    SPACE,
-    LAVA,
 }
 
 // Keys for customized background

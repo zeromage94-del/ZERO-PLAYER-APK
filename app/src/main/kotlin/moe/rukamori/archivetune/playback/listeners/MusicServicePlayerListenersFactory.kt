@@ -8,10 +8,8 @@ package moe.rukamori.archivetune.playback.listeners
 
 import moe.rukamori.archivetune.playback.crossfade.*
 import moe.rukamori.archivetune.playback.crossmix.CrossmixTransitionAudioProcessor
-import moe.rukamori.archivetune.playback.together.*
 import moe.rukamori.archivetune.playback.engine.*
 import moe.rukamori.archivetune.playback.host.*
-import moe.rukamori.archivetune.playback.discord.*
 
 import moe.rukamori.archivetune.playback.MusicService
 
@@ -59,22 +57,6 @@ internal fun MusicService.createMusicServicePlayerListeners(): MusicServicePlaye
             }
             override suspend fun saveQueueToDisk() = service.saveQueueToDisk()
             override fun applyCurrentFirstShuffleOrder() = service.applyCurrentFirstShuffleOrder()
-
-            override val togetherSessionState: StateFlow<moe.rukamori.archivetune.together.TogetherSessionState>
-                get() = service.togetherSessionState
-            override val togetherSuppressEchoUntilElapsedMs: Long get() = service.togetherSuppressEchoUntilElapsedMs
-            override val togetherLastRemoteAppliedIndex: Int get() = service.togetherLastRemoteAppliedIndex
-            override val togetherLastRemoteAppliedPlayWhenReady: Boolean? get() = service.togetherLastRemoteAppliedPlayWhenReady
-            override fun isTogetherApplyingRemote(): Boolean = service.isTogetherApplyingRemote()
-            override suspend fun applyRemoteRoomState(
-                roomState: moe.rukamori.archivetune.together.TogetherRoomState,
-                force: Boolean,
-            ) {
-                service.applyRemoteRoomState(roomState, force)
-            }
-            override fun requestTogetherControl(action: moe.rukamori.archivetune.together.ControlAction) {
-                service.requestTogetherControl(action)
-            }
         }
     val historyDelegate =
         moe.rukamori.archivetune.playback.history.PlaybackHistoryTracker.createHistoryDelegate(service)
@@ -101,30 +83,6 @@ internal fun MusicService.createMusicServicePlayerListeners(): MusicServicePlaye
                 service.recheckCacheReadinessForCurrentAndNext()
             override fun isCurrentPlaybackItemLocal(metadata: MediaMetadata): Boolean =
                 service.isCurrentPlaybackItemLocal(metadata)
-            override fun onScrobbleSongStart(metadata: MediaMetadata?, durationMs: Long) {
-                service.scrobbleManager?.onSongStart(metadata, duration = durationMs)
-            }
-            override fun onScrobbleSongStop() {
-                service.scrobbleManager?.onSongStop()
-            }
-            override fun onScrobblePlayerStateChanged(
-                isPlaying: Boolean,
-                metadata: MediaMetadata?,
-                durationMs: Long,
-            ) {
-                service.scrobbleManager?.onPlayerStateChanged(isPlaying, metadata, duration = durationMs)
-            }
-            override fun ensurePresenceManager() = service.ensurePresenceManager()
-            override fun requestDiscordSync(reason: String, force: Boolean) = service.requestDiscordSync(reason, force)
-            override suspend fun submitPlayingNow(
-                mediaId: String?,
-                mediaMetadata: MediaMetadata?,
-                durationMs: Long,
-                positionMs: Long,
-                reason: String,
-            ) {
-                service.handlePresenceAndListenBrainz(mediaId, mediaMetadata, durationMs, positionMs, reason)
-            }
         }
     val notificationDelegate =
         object : MusicServicePlayerListeners.NotificationDelegate {

@@ -13,10 +13,7 @@ import android.util.LruCache
 import androidx.datastore.preferences.core.Preferences
 import dagger.hilt.android.qualifiers.ApplicationContext
 import moe.rukamori.archivetune.lyrics.parsing.LrcParser
-import moe.rukamori.archivetune.lyrics.providers.BetterLyricsProvider
-import moe.rukamori.archivetune.lyrics.providers.KuGouLyricsProvider
 import moe.rukamori.archivetune.lyrics.providers.LrcLibLyricsProvider
-import moe.rukamori.archivetune.lyrics.providers.SimpMusicLyricsProvider
 import moe.rukamori.archivetune.lyrics.providers.UnisonLyricsProvider
 import moe.rukamori.archivetune.lyrics.providers.YouLyPlusLyricsProvider
 import moe.rukamori.archivetune.lyrics.providers.YouTubeLyricsProvider
@@ -48,11 +45,7 @@ import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
-import moe.rukamori.archivetune.betterlyrics.BetterLyrics
-import moe.rukamori.archivetune.constants.EnableBetterLyricsKey
-import moe.rukamori.archivetune.constants.EnableKugouKey
 import moe.rukamori.archivetune.constants.EnableLrcLibKey
-import moe.rukamori.archivetune.constants.EnableSimpMusicLyricsKey
 import moe.rukamori.archivetune.constants.EnableUnisonLyricsKey
 import moe.rukamori.archivetune.constants.EnableYouLyPlusLyricsKey
 import moe.rukamori.archivetune.constants.LyricsProviderOrderKey
@@ -90,23 +83,17 @@ class LyricsHelper
 
         private val baseProviders =
             listOf(
-                BetterLyricsProvider,
                 YouLyPlusLyricsProvider,
-                LrcLibLyricsProvider,
-                KuGouLyricsProvider,
-                SimpMusicLyricsProvider,
                 UnisonLyricsProvider,
+                LrcLibLyricsProvider,
                 YouTubeSubtitleLyricsProvider,
                 YouTubeLyricsProvider,
             )
 
         private val providerPreferenceKeys: Map<LyricsProvider, Preferences.Key<Boolean>> =
             mapOf(
-                BetterLyricsProvider to EnableBetterLyricsKey,
                 YouLyPlusLyricsProvider to EnableYouLyPlusLyricsKey,
                 LrcLibLyricsProvider to EnableLrcLibKey,
-                KuGouLyricsProvider to EnableKugouKey,
-                SimpMusicLyricsProvider to EnableSimpMusicLyricsKey,
                 UnisonLyricsProvider to EnableUnisonLyricsKey,
             )
 
@@ -408,10 +395,7 @@ class LyricsHelper
             val providerMap: Map<PreferredLyricsProvider, LyricsProvider> =
                 mapOf(
                     PreferredLyricsProvider.LRCLIB to LrcLibLyricsProvider,
-                    PreferredLyricsProvider.KUGOU to KuGouLyricsProvider,
-                    PreferredLyricsProvider.BETTER_LYRICS to BetterLyricsProvider,
                     PreferredLyricsProvider.YOULY_PLUS to YouLyPlusLyricsProvider,
-                    PreferredLyricsProvider.SIMPMUSIC to SimpMusicLyricsProvider,
                     PreferredLyricsProvider.UNISON to UnisonLyricsProvider,
                 )
             val userOrdered = orderedEnums.mapNotNull { providerMap[it] }
@@ -496,10 +480,6 @@ object SharedLyricsEngine {
     var httpClient: HttpClient = createHttpClient(okHttpClient)
         private set
 
-    init {
-        BetterLyrics.setClient(httpClient)
-    }
-
     fun createOkHttpClient(): OkHttpClient =
         OkHttpClient.Builder()
             .dns(YouTube.dns)
@@ -553,8 +533,6 @@ object SharedLyricsEngine {
 
             okHttpClient = newOkHttp
             httpClient = newClient
-
-            BetterLyrics.setClient(newClient)
 
             runCatching { oldClient.close() }
         }

@@ -45,7 +45,6 @@ fun AppearanceThemeSection(
         onSplashOverlayEnabledChange = actions.onSplashOverlayEnabledChange,
         splashShapePreference = state.splashShapePreference,
         onSplashShapePreferenceChange = actions.onSplashShapePreferenceChange,
-        onNavigateCanvas = actions.onNavigateCanvas,
         fontPreference = state.fontPreference,
         onFontPreferenceChange = actions.onFontPreferenceChange,
         customFontUri = state.customFontUri,
@@ -72,7 +71,6 @@ fun AppearanceThemeSection(
     onSplashOverlayEnabledChange: (Boolean) -> Unit,
     splashShapePreference: SplashShapePreference,
     onSplashShapePreferenceChange: (SplashShapePreference) -> Unit,
-    onNavigateCanvas: () -> Unit,
     fontPreference: AppFontPreference,
     onFontPreferenceChange: (AppFontPreference) -> Unit,
     customFontUri: String,
@@ -163,16 +161,6 @@ fun AppearanceThemeSection(
                         SplashShapePreference.RANDOM -> stringResource(R.string.splash_shape_random)
                     }
                 },
-            )
-        }
-
-        item {
-            PreferenceEntry(
-                title = { Text(stringResource(R.string.archivetune_canvas)) },
-                description = stringResource(R.string.canvas_settings_subtitle),
-                icon = { Icon(painterResource(R.drawable.motion_photos_on), null, modifier = Modifier.size(24.dp)) },
-                onClick = onNavigateCanvas,
-                showChevron = true,
             )
         }
 

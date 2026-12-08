@@ -66,8 +66,6 @@ fun PlayerOverlayHost(
         shouldShowNav = shouldShowNav,
         useRail = useRail,
     ),
-    aodModeLaunchRequestCount: Int = 0,
-    onResetAodLaunchRequestCount: () -> Unit = {},
     useDarkTheme: Boolean = isSystemInDarkTheme(),
     shouldShowHomeShuffleButton: Boolean = false,
     navigationItems: List<Screens> = Screens.MainScreens,
@@ -114,8 +112,6 @@ fun PlayerOverlayHost(
         window = window,
         systemBarController = systemBarController,
         useDarkTheme = useDarkTheme,
-        aodModeLaunchRequestCount = aodModeLaunchRequestCount,
-        onResetAodLaunchRequestCount = onResetAodLaunchRequestCount,
         isYearInMusic = isYearInMusic,
     )
 

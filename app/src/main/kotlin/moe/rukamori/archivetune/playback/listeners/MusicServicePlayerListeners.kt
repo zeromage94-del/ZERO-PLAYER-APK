@@ -28,7 +28,6 @@ import androidx.media3.exoplayer.analytics.PlaybackStats
 import androidx.media3.exoplayer.analytics.PlaybackStatsListener
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.audiodsp.CrossfadeTarget
 import moe.rukamori.archivetune.db.MusicDatabase
@@ -37,12 +36,8 @@ import moe.rukamori.archivetune.playback.listeners.PlayerEventFanout
 import moe.rukamori.archivetune.playback.listeners.PlayerStateHandler
 import moe.rukamori.archivetune.playback.listeners.PlayerTransitionHandler
 import moe.rukamori.archivetune.playback.listeners.QueueBackwardPaging
-import moe.rukamori.archivetune.playback.listeners.TogetherPlaybackEchoPolicy
 import moe.rukamori.archivetune.playback.crossmix.CrossmixTransitionAudioProcessor
 import moe.rukamori.archivetune.playback.queues.Queue
-import moe.rukamori.archivetune.together.ControlAction
-import moe.rukamori.archivetune.together.TogetherRoomState
-import moe.rukamori.archivetune.together.TogetherSessionState
 import timber.log.Timber
 
 @OptIn(UnstableApi::class)
@@ -73,14 +68,6 @@ internal class MusicServicePlayerListeners(
         fun setPreviousQueueLoading(isLoading: Boolean)
         suspend fun saveQueueToDisk()
         fun applyCurrentFirstShuffleOrder()
-
-        val togetherSessionState: StateFlow<TogetherSessionState>
-        val togetherSuppressEchoUntilElapsedMs: Long
-        val togetherLastRemoteAppliedIndex: Int
-        val togetherLastRemoteAppliedPlayWhenReady: Boolean?
-        fun isTogetherApplyingRemote(): Boolean
-        suspend fun applyRemoteRoomState(roomState: TogetherRoomState, force: Boolean = false)
-        fun requestTogetherControl(action: ControlAction)
     }
 
     interface HistoryDelegate {
@@ -107,18 +94,6 @@ internal class MusicServicePlayerListeners(
         fun registerCacheListenersForMediaItem(mediaItem: MediaItem?)
         fun recheckCacheReadinessForCurrentAndNext()
         fun isCurrentPlaybackItemLocal(metadata: MediaMetadata): Boolean
-        fun onScrobbleSongStart(metadata: MediaMetadata?, durationMs: Long)
-        fun onScrobbleSongStop()
-        fun onScrobblePlayerStateChanged(isPlaying: Boolean, metadata: MediaMetadata?, durationMs: Long)
-        fun ensurePresenceManager()
-        fun requestDiscordSync(reason: String, force: Boolean = false)
-        suspend fun submitPlayingNow(
-            mediaId: String?,
-            mediaMetadata: MediaMetadata?,
-            durationMs: Long,
-            positionMs: Long,
-            reason: String,
-        )
     }
 
     interface NotificationDelegate {
@@ -178,7 +153,6 @@ internal class MusicServicePlayerListeners(
             widgetDelegate = widgetDelegate,
             metadataDelegate = metadataDelegate,
             notificationDelegate = notificationDelegate,
-            togetherPlaybackEchoPolicy = TogetherPlaybackEchoPolicy,
             crossfadeHooks = crossfadeHooks,
         )
 
@@ -191,7 +165,6 @@ internal class MusicServicePlayerListeners(
             widgetDelegate = widgetDelegate,
             metadataDelegate = metadataDelegate,
             notificationDelegate = notificationDelegate,
-            togetherPlaybackEchoPolicy = TogetherPlaybackEchoPolicy,
             crossfadeHooks = crossfadeHooks,
         )
 
@@ -204,7 +177,6 @@ internal class MusicServicePlayerListeners(
             widgetDelegate = widgetDelegate,
             metadataDelegate = metadataDelegate,
             notificationDelegate = notificationDelegate,
-            togetherPlaybackEchoPolicy = TogetherPlaybackEchoPolicy,
             crossfadeHooks = crossfadeHooks,
             transitionHandler = playerTransitionHandler,
         )

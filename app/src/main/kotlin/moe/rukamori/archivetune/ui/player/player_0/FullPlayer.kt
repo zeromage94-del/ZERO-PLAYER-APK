@@ -44,7 +44,6 @@ import moe.rukamori.archivetune.utils.rememberPreference
 fun FullPlayer(
     state: PlayerUiState,
     playbackProgress: StateFlow<Long>,
-    canvasState: PlayerCanvasState = rememberPlayerCanvasState(state.trackUrl, state.title, state.artist),
     slideOffset: () -> Float,
     onCollapseClick: () -> Unit,
     onAction: (PlayerAction) -> Unit,
@@ -119,7 +118,6 @@ fun FullPlayer(
                 cover = {
                     FullPlayerCoverSlot(
                         state = state,
-                        canvasState = canvasState,
                         motionState = motionState,
                         rootCoordinates = rootCoordinates,
                         rootHeightPx = rootHeightPx,

@@ -7,10 +7,7 @@
 package moe.rukamori.archivetune.ui.screens.settings
 
 import androidx.compose.runtime.Immutable
-import moe.rukamori.archivetune.constants.EnableBetterLyricsKey
-import moe.rukamori.archivetune.constants.EnableKugouKey
 import moe.rukamori.archivetune.constants.EnableLrcLibKey
-import moe.rukamori.archivetune.constants.EnableSimpMusicLyricsKey
 import moe.rukamori.archivetune.constants.EnableUnisonLyricsKey
 import moe.rukamori.archivetune.constants.EnableYouLyPlusLyricsKey
 import moe.rukamori.archivetune.constants.LyricsClickKey
@@ -39,12 +36,9 @@ internal object LyricsContract {
     val ScrollKey = LyricsScrollKey
     val TextSizeKey = LyricsTextSizeKey
     val LineSpacingKey = LyricsLineSpacingKey
-    val BetterLyricsKey = EnableBetterLyricsKey
     val YouLyPlusKey = EnableYouLyPlusLyricsKey
     val LrcLibKey = EnableLrcLibKey
-    val KugouKey = EnableKugouKey
     val UnisonKey = EnableUnisonLyricsKey
-    val SimpMusicKey = EnableSimpMusicLyricsKey
     val ProviderOrderKey = LyricsProviderOrderKey
     val LineBlurKey = LyricsLineBlurKey
     val RomanizeJapaneseKey = LyricsRomanizeJapaneseKey
@@ -59,10 +53,7 @@ internal object LyricsContract {
 internal fun PreferredLyricsProvider.displayName(): String =
     when (this) {
         PreferredLyricsProvider.LRCLIB -> "LrcLib"
-        PreferredLyricsProvider.KUGOU -> "KuGou"
-        PreferredLyricsProvider.BETTER_LYRICS -> "BetterLyrics"
         PreferredLyricsProvider.YOULY_PLUS -> "YouLyPlus"
-        PreferredLyricsProvider.SIMPMUSIC -> "SimpMusic"
         PreferredLyricsProvider.UNISON -> "Unison"
     }
 
@@ -73,12 +64,9 @@ data class LyricsSettingsUiState(
     val lyricsLineBlur: Boolean = true,
     val lyricsTextSize: Float = LyricsContract.DEFAULT_TEXT_SIZE,
     val lyricsLineSpacing: Float = LyricsContract.DEFAULT_LINE_SPACING,
-    val enableBetterLyrics: Boolean = true,
     val enableYouLyPlusLyrics: Boolean = true,
     val enableLrclib: Boolean = true,
-    val enableKugou: Boolean = true,
     val enableUnisonLyrics: Boolean = true,
-    val enableSimpMusicLyrics: Boolean = true,
     val providerOrder: List<PreferredLyricsProvider> = emptyList(),
     val lyricsRomanizeJapanese: Boolean = true,
     val lyricsRomanizeKorean: Boolean = true,
@@ -102,12 +90,9 @@ data class LyricsSettingsUiActions(
     val onLyricsLineSpacingChange: (Float) -> Unit = {},
     val onOpenTextSizeDialog: () -> Unit = {},
     val onOpenLineSpacingDialog: () -> Unit = {},
-    val onEnableBetterLyricsChange: (Boolean) -> Unit = {},
     val onEnableYouLyPlusLyricsChange: (Boolean) -> Unit = {},
     val onEnableLrclibChange: (Boolean) -> Unit = {},
-    val onEnableKugouChange: (Boolean) -> Unit = {},
     val onEnableUnisonLyricsChange: (Boolean) -> Unit = {},
-    val onEnableSimpMusicLyricsChange: (Boolean) -> Unit = {},
     val onOpenProviderOrderDialog: () -> Unit = {},
     val onLyricsRomanizeJapaneseChange: (Boolean) -> Unit = {},
     val onLyricsRomanizeKoreanChange: (Boolean) -> Unit = {},

@@ -36,7 +36,6 @@ import moe.rukamori.archivetune.playback.queues.Queue
 import moe.rukamori.archivetune.playback.queues.YouTubeQueue
 import moe.rukamori.archivetune.playback.queues.filterBlockedArtists
 import moe.rukamori.archivetune.spotify.SpotifyPlaceholders
-import moe.rukamori.archivetune.together.TogetherSessionState
 import moe.rukamori.archivetune.utils.get
 import moe.rukamori.archivetune.utils.isLocalMediaId
 import timber.log.Timber
@@ -83,10 +82,6 @@ internal class QueueAutomixController(
         fun recordAutoAddedMediaId(mediaId: String)
         fun clearAutoAddedMediaIds()
 
-        fun getTogetherSessionState(): Any?
-        fun isTogetherApplyingRemote(): Boolean
-        fun showTogetherNotice(message: String, key: String)
-
         fun getString(resId: Int): String
         fun showToast(resId: Int)
 
@@ -107,22 +102,6 @@ internal class QueueAutomixController(
     }
 
     fun startRadioSeamlessly() {
-        val joined = delegate.getTogetherSessionState() as? TogetherSessionState.Joined
-        when (
-            val decision =
-                gateStartRadio(
-                    role = joined?.role,
-                    allowGuestsToControlPlayback = joined?.roomState?.settings?.allowGuestsToControlPlayback ?: false,
-                    isApplyingRemote = delegate.isTogetherApplyingRemote(),
-                )
-        ) {
-            is GuestRadioGateDecision.Denied -> {
-                delegate.showTogetherNotice(delegate.getString(R.string.not_allowed), key = decision.noticeKey)
-                return
-            }
-
-            GuestRadioGateDecision.PassThrough -> Unit
-        }
         cancelInfiniteQueueBootstrap()
         delegate.setSuppressAutoPlayback(false)
         val currentMediaMetadata = delegate.getCurrentMetadata() ?: return

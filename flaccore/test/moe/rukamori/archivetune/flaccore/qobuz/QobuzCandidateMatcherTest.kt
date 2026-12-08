@@ -152,6 +152,13 @@ class QobuzCandidateMatcherTest {
             candVersion = candVersion,
         )
 
+    @Test fun `benign soundtrack and remaster dash suffixes still match canonical title`() {
+        assertTrue(score("Psychosocial - 2012 Remaster", "Psychosocial") >= 0.99f)
+        assertTrue(score("First Step - From \"Interstellar\"", "First Step") >= 0.99f)
+        assertTrue(score("Happiness - Single Version", "Happiness") >= 0.99f)
+        assertTrue(score("Sunflower - Spider-Man: Into the Spider-Verse", "Sunflower") >= 0.99f)
+    }
+
     @Test fun `versao ao vivo no campo version do Qobuz e recusada`() {
         assertEquals(0f, score("Quebec", "Quebec", candVersion = "Live"), 0.0001f)
     }

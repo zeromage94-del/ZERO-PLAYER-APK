@@ -96,7 +96,6 @@ internal fun AccountIntegrationSection(
     onHideYtmLikedSongsChange: (Boolean) -> Unit,
     onNavigateSpotifyTransfer: () -> Unit,
     onNavigateIntegration: () -> Unit,
-    onNavigateMusicTogether: () -> Unit,
 ) {
     PreferenceGroup(title = stringResource(R.string.integration)) {
         item {

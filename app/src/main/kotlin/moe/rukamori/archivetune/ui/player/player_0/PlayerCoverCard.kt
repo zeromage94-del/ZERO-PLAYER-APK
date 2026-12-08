@@ -51,7 +51,6 @@ import coil3.request.placeholder
 import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.ui.haptics.LocalYumaHaptics
-import moe.rukamori.archivetune.ui.player.canvas.ui.CanvasArtworkPlayer
 import kotlin.math.abs
 
 @Composable
@@ -61,12 +60,6 @@ fun PlayerCoverCard(
     placeholderResId: Int,
     vibrantColor: Color = Color.Transparent,
     gestureEnabled: Boolean = true,
-    mediaId: String? = null,
-    songTitle: String? = null,
-    artistName: String? = null,
-    isPlaying: Boolean = false,
-    canvasHostEnabled: Boolean = true,
-    canvasState: PlayerCanvasState = rememberPlayerCanvasState(mediaId, songTitle, artistName),
     onCoverLoaded: () -> Unit = {}, // <-- Новый колбэк
     onNext: () -> Unit = {},
     onPrevious: () -> Unit = {},
@@ -117,19 +110,19 @@ fun PlayerCoverCard(
     val state by painter.state.collectAsState()
 
     var previousPainter by remember { mutableStateOf<Painter?>(null) }
-    var lastLoadedMediaId by remember { mutableStateOf(mediaId) }
+    var lastLoadedMediaId by remember { mutableStateOf(cleanUrl) }
     val newArtAlpha = remember { Animatable(1f) }
 
-    LaunchedEffect(cleanUrl, mediaId) {
+    LaunchedEffect(cleanUrl) {
         if (cleanUrl == null) {
             currentPainter = null
             previousPainter = null
             activeVibrantColor = Color.Transparent
-            if (lastLoadedMediaId != mediaId) {
-                lastLoadedMediaId = mediaId
+            if (lastLoadedMediaId != null) {
+                lastLoadedMediaId = null
                 onCoverLoaded()
             }
-        } else if (currentPainter != null && lastLoadedMediaId != mediaId) {
+        } else if (currentPainter != null && lastLoadedMediaId != cleanUrl) {
             previousPainter = currentPainter
             newArtAlpha.snapTo(0f)
         }
@@ -140,8 +133,8 @@ fun PlayerCoverCard(
             is AsyncImagePainter.State.Success -> {
                 currentPainter = state.painter
                 activeVibrantColor = vibrantColor
-                if (lastLoadedMediaId != mediaId) {
-                    lastLoadedMediaId = mediaId
+                if (lastLoadedMediaId != cleanUrl) {
+                    lastLoadedMediaId = cleanUrl
                     onCoverLoaded()
                     launch {
                         newArtAlpha.animateTo(
@@ -287,7 +280,6 @@ fun PlayerCoverCard(
                     }
                     val slotPainter = rememberAsyncImagePainter(model = slotRequest)
                     val isCurrent = slot.step == carousel.step
-                    val isCanvasActive = isCurrent && canvasHostEnabled && canvasState.isCanvasEnabled && canvasState.artwork != null
 
                     Box(
                         modifier = Modifier
@@ -304,21 +296,10 @@ fun PlayerCoverCard(
                             modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Crop,
                         )
-
-                        if (isCanvasActive) {
-                            CanvasArtworkPlayer(
-                                primaryUrl = canvasState.primaryUrl,
-                                fallbackUrl = canvasState.fallbackUrl,
-                                isPlaying = isPlaying,
-                                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        }
                     }
                 }
             }
         } else {
-            val isCanvasActive = canvasHostEnabled && canvasState.isCanvasEnabled && canvasState.artwork != null
             val bgPainter = previousPainter ?: currentPainter ?: placeholder
             Image(
                 painter = bgPainter,
@@ -337,16 +318,6 @@ fun PlayerCoverCard(
                             alpha = newArtAlpha.value
                         },
                     contentScale = ContentScale.Crop,
-                )
-            }
-
-            if (isCanvasActive) {
-                CanvasArtworkPlayer(
-                    primaryUrl = canvasState.primaryUrl,
-                    fallbackUrl = canvasState.fallbackUrl,
-                    isPlaying = isPlaying,
-                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
-                    modifier = Modifier.fillMaxSize(),
                 )
             }
         }

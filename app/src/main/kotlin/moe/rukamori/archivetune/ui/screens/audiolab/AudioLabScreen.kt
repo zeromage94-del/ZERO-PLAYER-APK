@@ -165,7 +165,6 @@ fun AudioLabScreen(
             isPlaying = isPlaying,
             onToggleBypass = viewModel::toggleBypass,
             onNavigateEq = { navController.navigate("settings/audio_lab/equalizer") },
-            onNavigateStage = { navController.navigate("settings/audio_lab/stage") },
             onNavigateFx = { navController.navigate("settings/audio_lab/fx") },
             modifier = Modifier.padding(horizontal = SettingsDimensions.ScreenHorizontalPadding),
         )
@@ -476,21 +475,6 @@ fun AudioLabScreen(
                 .padding(horizontal = SettingsDimensions.ScreenHorizontalPadding),
             verticalArrangement = Arrangement.spacedBy(SettingsDimensions.SectionSpacing),
         ) {
-            StageHubCard(
-                enabled = state.stage.enabled,
-                presetLabel = stagePresetLabel(state.stage.presetId),
-                sourcesCount = state.stage.objects.size,
-                onClick = { navController.navigate("settings/audio_lab/stage") },
-                sketch = {
-                    StageSketch(
-                        stage = state.stage,
-                        isPlaying = isPlaying,
-                        stageLevelsProvider = { viewModel.stageLevels },
-                        modifier = Modifier.size(width = 116.dp, height = 96.dp),
-                    )
-                },
-            )
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(SettingsDimensions.SectionSpacing),

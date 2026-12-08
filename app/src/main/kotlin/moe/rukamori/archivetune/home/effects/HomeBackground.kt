@@ -41,31 +41,6 @@ fun ScreenBackground(modifier: Modifier = Modifier, isVisible: Boolean = true) {
             }
     ) {
         when (homeBackground.style) {
-            HomeBackgroundStyle.TONAL -> {
-                HomePremiumBackground(
-                    blobColor = MaterialTheme.colorScheme.primaryContainer,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(430.dp)
-                        .align(Alignment.TopCenter)
-                )
-            }
-            HomeBackgroundStyle.CIRCLES -> {
-                CirclesBackground(
-                    parallaxEnabled = homeBackground.parallaxEnabled,
-                    parallaxSensitivity = homeBackground.parallaxSensitivity,
-                    brightness = homeBackground.brightness,
-                    isVisible = true,
-                )
-            }
-            HomeBackgroundStyle.RINGS -> {
-                RingsBackground(
-                    parallaxEnabled = homeBackground.parallaxEnabled,
-                    parallaxSensitivity = homeBackground.parallaxSensitivity,
-                    brightness = homeBackground.brightness,
-                    isVisible = true,
-                )
-            }
             HomeBackgroundStyle.MESH -> {
                 MeshBackground(
                     parallaxEnabled = homeBackground.parallaxEnabled,
@@ -74,44 +49,13 @@ fun ScreenBackground(modifier: Modifier = Modifier, isVisible: Boolean = true) {
                     isVisible = true,
                 )
             }
-            HomeBackgroundStyle.GRID -> {
-                GridBackground(
-                    parallaxEnabled = homeBackground.parallaxEnabled,
-                    parallaxSensitivity = homeBackground.parallaxSensitivity,
-                    brightness = homeBackground.brightness,
-                    isVisible = true,
-                )
-            }
-            HomeBackgroundStyle.PARTICLES -> {
-                ParticlesBackground(
-                    parallaxEnabled = homeBackground.parallaxEnabled,
-                    parallaxSensitivity = homeBackground.parallaxSensitivity,
-                    brightness = homeBackground.brightness,
-                    isVisible = true,
-                )
-            }
-            HomeBackgroundStyle.SNOW -> {
-                SnowBackground(
-                    parallaxEnabled = homeBackground.parallaxEnabled,
-                    parallaxSensitivity = homeBackground.parallaxSensitivity,
-                    brightness = homeBackground.brightness,
-                    isVisible = true,
-                )
-            }
-            HomeBackgroundStyle.SPACE -> {
-                SpaceBackground(
-                    parallaxEnabled = homeBackground.parallaxEnabled,
-                    parallaxSensitivity = homeBackground.parallaxSensitivity,
-                    brightness = homeBackground.brightness,
-                    isVisible = true,
-                )
-            }
-            HomeBackgroundStyle.LAVA -> {
-                LavaBackground(
-                    parallaxEnabled = homeBackground.parallaxEnabled,
-                    parallaxSensitivity = homeBackground.parallaxSensitivity,
-                    brightness = homeBackground.brightness,
-                    isVisible = true,
+            else -> {
+                HomePremiumBackground(
+                    blobColor = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(430.dp)
+                        .align(Alignment.TopCenter),
                 )
             }
         }

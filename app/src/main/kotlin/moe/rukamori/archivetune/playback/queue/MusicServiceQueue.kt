@@ -9,13 +9,9 @@ package moe.rukamori.archivetune.playback.queue
 import moe.rukamori.archivetune.playback.ExoDownloadService
 import moe.rukamori.archivetune.playback.MusicService
 import moe.rukamori.archivetune.playback.PlaybackTiming
-import moe.rukamori.archivetune.playback.together.TogetherGuestCoordinator
 import moe.rukamori.archivetune.playback.audio.abandonAudioFocus
 import moe.rukamori.archivetune.playback.audio.closeAudioEffectSession
 import moe.rukamori.archivetune.playback.crossfade.cancelCrossfade
-import moe.rukamori.archivetune.playback.together.requestTogetherAddTrack
-import moe.rukamori.archivetune.playback.together.requestTogetherControl
-import moe.rukamori.archivetune.playback.together.showTogetherNotice
 
 import android.widget.Toast
 import androidx.annotation.OptIn
@@ -32,9 +28,6 @@ import moe.rukamori.archivetune.db.entities.SongEntity
 import moe.rukamori.archivetune.extensions.currentMetadata
 import moe.rukamori.archivetune.models.MediaMetadata
 import moe.rukamori.archivetune.playback.queues.Queue
-import moe.rukamori.archivetune.together.AddTrackMode
-import moe.rukamori.archivetune.together.ControlAction
-import moe.rukamori.archivetune.together.TogetherTrack
 import moe.rukamori.archivetune.utils.dataStore
 import java.util.WeakHashMap
 
@@ -168,14 +161,6 @@ private fun MusicService.createPlaybackQueueManager(): PlaybackQueueManager {
             override fun clearAutoAddedMediaIds() {
                 service.autoAddedMediaIds.clear()
             }
-
-            override fun getTogetherSessionState(): Any? = service.togetherSessionState.value
-            override fun isTogetherApplyingRemote(): Boolean = service.isTogetherApplyingRemote()
-            override fun showTogetherNotice(message: String, key: String) =
-                service.showTogetherNotice(message, key = key)
-            override fun requestTogetherControl(action: ControlAction) = service.requestTogetherControl(action)
-            override fun requestTogetherAddTrack(track: TogetherTrack, mode: AddTrackMode) =
-                service.requestTogetherAddTrack(track, mode)
 
             override fun getString(resId: Int): String = service.getString(resId)
             override fun showToast(resId: Int) {

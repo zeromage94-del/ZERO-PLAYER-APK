@@ -40,7 +40,33 @@ data class TrackQuery(
         if (primary.isNotEmpty() && !primary.equals(artist.trim(), ignoreCase = true)) {
             add("$primary $title".trim())
         }
+        val cleanTitle = stripBenignTitleSuffixes(title)
+        val queryArtist = primary.ifEmpty { artist.trim() }
+        if (cleanTitle.isNotEmpty() && !cleanTitle.equals(title.trim(), ignoreCase = true)) {
+            add("$queryArtist $cleanTitle".trim())
+        }
     }.distinct()
+
+    companion object {
+        private val PAREN_BENIGN_REGEX = Regex(
+            """\s*\((?:feat\.?|ft\.?|featuring|with|from\b|remaster(?:ed)?|\d{4}\s+remaster(?:ed)?|single\s+version|album\s+version|radio\s+edit)[^)]*\)""",
+            RegexOption.IGNORE_CASE,
+        )
+        private val BRACKET_REGEX = Regex("""\s*\[[^\]]*]""")
+        internal val DASH_BENIGN_SUFFIX_REGEX = Regex(
+            """\s+-\s+(?:from\b.*|\d{4}\s+remaster(?:ed)?.*|remaster(?:ed)?.*|.*?\b(?:version|edit)\b.*|original(?:\s+\w+)*\s+mix.*|spider-man\b.*|.*?soundtrack.*)""",
+            RegexOption.IGNORE_CASE,
+        )
+
+        fun stripBenignTitleSuffixes(rawTitle: String): String =
+            rawTitle
+                .replace(PAREN_BENIGN_REGEX, " ")
+                .replace(BRACKET_REGEX, " ")
+                .replace(DASH_BENIGN_SUFFIX_REGEX, " ")
+                .replace(Regex("""\s+"""), " ")
+                .trim()
+                .ifEmpty { rawTitle.trim() }
+    }
 }
 
 /**

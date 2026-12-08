@@ -56,4 +56,26 @@ class TrackQueryTest {
         val query = TrackQuery(artist = "Solo", title = "Track", isrc = "Solo Track")
         assertEquals(listOf("Solo Track"), query.searchTerms())
     }
+
+    @Test
+    fun `benign edition and soundtrack suffixes append cleaned fallback term`() {
+        val remaster = TrackQuery(artist = "Slipknot", title = "Psychosocial - 2012 Remaster")
+        assertEquals(
+            listOf("Slipknot Psychosocial - 2012 Remaster", "Slipknot Psychosocial"),
+            remaster.searchTerms(),
+        )
+
+        val soundtrack = TrackQuery(
+            artist = "Kendrick Lamar, SZA",
+            title = "All The Stars (with SZA) - From \"Black Panther: The Album\"",
+        )
+        assertEquals(
+            listOf(
+                "Kendrick Lamar, SZA All The Stars (with SZA) - From \"Black Panther: The Album\"",
+                "Kendrick Lamar All The Stars (with SZA) - From \"Black Panther: The Album\"",
+                "Kendrick Lamar All The Stars",
+            ),
+            soundtrack.searchTerms(),
+        )
+    }
 }

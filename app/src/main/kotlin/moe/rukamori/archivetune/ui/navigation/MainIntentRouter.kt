@@ -1,12 +1,9 @@
 package moe.rukamori.archivetune.ui.navigation
 
-import moe.rukamori.archivetune.playback.together.*
-
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
@@ -15,23 +12,17 @@ import androidx.media3.common.MediaMetadata.MEDIA_TYPE_MUSIC
 import androidx.navigation.NavHostController
 import kotlinx.coroutines.Dispatchers
 import moe.rukamori.archivetune.localmedia.ExternalAudioTags
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.MainActivity
-import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.models.ParsedIntentAction
-import moe.rukamori.archivetune.musicrecognition.openMusicRecognition
 import moe.rukamori.archivetune.playback.MusicService
 import moe.rukamori.archivetune.playback.PlayerConnection
-import moe.rukamori.archivetune.playback.together.joinTogether
 import moe.rukamori.archivetune.playback.queues.ListQueue
 import moe.rukamori.archivetune.playback.queues.Queue
 import moe.rukamori.archivetune.playback.service.MusicServiceBinding
 import moe.rukamori.archivetune.utils.IntentParser
-import moe.rukamori.archivetune.utils.dataStore
 import moe.rukamori.archivetune.utils.reportException
 
 class MainIntentRouter(
@@ -42,12 +33,6 @@ class MainIntentRouter(
     var pendingDeepLinkQueue: Queue? = null
         private set
     var pendingVoiceSearchQuery: String? = null
-        private set
-    var pendingAodModeRequest = false
-        private set
-    private var pendingAodModeJob: Job? = null
-    var aodModeLaunchRequestCount by mutableIntStateOf(0)
-    var pendingTogetherJoinLink: String? = null
         private set
     var pendingBackupRestoreUri by mutableStateOf<Uri?>(null)
 
@@ -98,46 +83,15 @@ class MainIntentRouter(
         connection.playFromVoiceSearch(query)
     }
 
-    fun requestAodMode() {
-        pendingAodModeRequest = true
-        startMusicServiceSafely()
-        openPendingAodModeIfReady()
-    }
-
-    fun openPendingAodModeIfReady() {
-        if (!pendingAodModeRequest) return
-        val connection = playerConnection ?: return
-        pendingAodModeRequest = false
-        pendingAodModeJob?.cancel()
-        pendingAodModeJob =
-            activity.lifecycleScope.launch {
-                connection.queueRestoreCompleted.first { it }
-                if (awaitRestorablePlayback(connection)) {
-                    aodModeLaunchRequestCount++
-                }
-            }
-    }
-
-    fun joinPendingTogetherIfReady() {
-        // Music Together foi removido do ZERO PLAYER.
-        pendingTogetherJoinLink = null
-    }
-
     fun onServiceConnected(connection: PlayerConnection) {
         playPendingDeepLinkQueueIfReady()
         playPendingVoiceSearchIfReady()
-        openPendingAodModeIfReady()
-        joinPendingTogetherIfReady()
     }
 
-    fun onServiceDisconnected() {
-        pendingAodModeJob?.cancel()
-        pendingAodModeJob = null
-    }
+    fun onServiceDisconnected() = Unit
 
     fun onStart() {
         playPendingDeepLinkQueueIfReady()
-        openPendingAodModeIfReady()
     }
 
     fun startMusicServiceSafely() {
@@ -188,12 +142,6 @@ class MainIntentRouter(
             is ParsedIntentAction.BackupRestore -> {
                 pendingBackupRestoreUri = action.uri
             }
-            is ParsedIntentAction.MusicRecognition -> {
-                navController.openMusicRecognition()
-            }
-            is ParsedIntentAction.AodMode -> {
-                requestAodMode()
-            }
             is ParsedIntentAction.VoiceSearch -> {
                 pendingVoiceSearchQuery = action.query
                 startMusicServiceSafely()
@@ -209,7 +157,6 @@ class MainIntentRouter(
                     playPendingDeepLinkQueueIfReady()
                 }
             }
-            is ParsedIntentAction.TogetherJoin,
             is ParsedIntentAction.Login,
             is ParsedIntentAction.YouTubePlaylist,
             is ParsedIntentAction.YouTubeAlbum,

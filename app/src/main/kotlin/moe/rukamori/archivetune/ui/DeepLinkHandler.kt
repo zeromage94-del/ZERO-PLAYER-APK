@@ -1,8 +1,5 @@
 package moe.rukamori.archivetune.ui
 
-import moe.rukamori.archivetune.playback.together.*
-
-import android.os.Build
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -12,7 +9,6 @@ import moe.rukamori.archivetune.deeplink.ResolveQueueMediaItemUseCase
 import moe.rukamori.archivetune.deeplink.ResolveWatchPlaylistEndpointUseCase
 import moe.rukamori.archivetune.models.ParsedIntentAction
 import moe.rukamori.archivetune.playback.PlayerConnection
-import moe.rukamori.archivetune.playback.together.joinTogether
 import moe.rukamori.archivetune.playback.queues.ListQueue
 import moe.rukamori.archivetune.playback.queues.YouTubeQueue
 import moe.rukamori.archivetune.ui.screens.login.buildLoginRoute
@@ -29,13 +25,6 @@ class DeepLinkHandler(
 ) {
     fun handleDeepLinkAction(action: ParsedIntentAction) {
         when (action) {
-            is ParsedIntentAction.TogetherJoin -> {
-                coroutineScope.launch {
-                    val connection = playerConnectionProvider() ?: return@launch
-                    val displayName = Build.MODEL ?: "Yuma Player"
-                    connection.service.joinTogether(action.uri.toString(), displayName)
-                }
-            }
             is ParsedIntentAction.Login -> {
                 coroutineScope.launch {
                     requestSheetCollapse()

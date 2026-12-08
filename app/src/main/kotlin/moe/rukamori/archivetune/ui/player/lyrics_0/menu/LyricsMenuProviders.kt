@@ -60,11 +60,11 @@ internal fun LyricsMenuProviders(
 
     val (currentProviderStr, setProviderStr) = rememberPreference(
         PreferredLyricsProviderKey,
-        PreferredLyricsProvider.BETTER_LYRICS.name
+        PreferredLyricsProvider.YOULY_PLUS.name
     )
 
     val currentProvider = PreferredLyricsProvider.entries.find { it.name == currentProviderStr }
-        ?: PreferredLyricsProvider.BETTER_LYRICS
+        ?: PreferredLyricsProvider.YOULY_PLUS
 
     val availableProviders = PreferredLyricsProvider.entries
 

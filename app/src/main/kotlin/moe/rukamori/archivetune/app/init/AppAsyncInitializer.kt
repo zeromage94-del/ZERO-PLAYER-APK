@@ -20,7 +20,6 @@ import moe.rukamori.archivetune.constants.*
 import moe.rukamori.archivetune.extensions.toEnum
 import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.lyrics.SharedLyricsEngine
-import moe.rukamori.archivetune.scrobbling.LastFmServiceConfig
 import moe.rukamori.archivetune.ui.theme.ThemeSeedPalette
 import moe.rukamori.archivetune.ui.theme.ThemeSeedPaletteCodec
 import moe.rukamori.archivetune.utils.ProxyUtils
@@ -59,8 +58,6 @@ internal fun App.initializeDeferredAsync() {
             prefs[ContentLanguageKey]?.takeIf { it != SYSTEM_DEFAULT }?.let { lang ->
                 YouTube.locale = YouTube.locale.copy(hl = lang)
             }
-
-            LastFmServiceConfig.fromPreferences(prefs).apply(prefs[LastFMSessionKey])
 
             ProxyUtils.applyYouTubeProxy(
                 enabled = prefs[ProxyEnabledKey] == true,
@@ -228,15 +225,5 @@ internal fun App.initializeDeferredAsync() {
         }
     } catch (e: Exception) {
         reportException(e)
-    }
-
-    applicationScope.launch(Dispatchers.IO) {
-        dataStore.data
-            .map { prefs ->
-                LastFmServiceConfig.fromPreferences(prefs) to prefs[LastFMSessionKey]
-            }.distinctUntilChanged()
-            .collect { (serviceConfig, sessionKey) ->
-                serviceConfig.apply(sessionKey)
-            }
     }
 }

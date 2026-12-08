@@ -33,9 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.media3.ui.AspectRatioFrameLayout
 import moe.rukamori.archivetune.R
-import moe.rukamori.archivetune.ui.player.canvas.ui.CanvasArtworkPlayer
 import java.time.Month
 import java.time.format.TextStyle
 
@@ -54,8 +52,7 @@ internal fun SongCountdownPage(
     val geo = s.geo
     val anim = s.pages[pageId]
     val drag = { s.dragX }
-    val canvasUrl = data.canvasUrls[song.id]
-    val hasCanvas = !canvasUrl.isNullOrBlank()
+    val hasCanvas = false
     val n = 4
 
     Box(
@@ -63,32 +60,6 @@ internal fun SongCountdownPage(
             .fillMaxSize()
             .slideAway { anim.exit.value },
     ) {
-        if (hasCanvas) {
-            CanvasArtworkPlayer(
-                primaryUrl = canvasUrl,
-                fallbackUrl = null,
-                isPlaying = !s.isPaused && !s.sheetOpen,
-                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        alpha = easeOutCubic(anim.enter.value) * (1f - easeInCubic(anim.exit.value))
-                    },
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            0.0f to Color.Black.copy(alpha = 0.42f),
-                            0.22f to Color.Transparent,
-                            0.50f to Color.Transparent,
-                            0.72f to Color.Black.copy(alpha = 0.68f),
-                            1.0f to Color.Black.copy(alpha = 0.92f),
-                        ),
-                    ),
-            )
-        }
 
         val playsLabel = pluralStringResource(R.plurals.rc_story_plays, song.plays, song.plays)
             .replace(song.plays.toString(), "")

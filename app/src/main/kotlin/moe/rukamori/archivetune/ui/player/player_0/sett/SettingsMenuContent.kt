@@ -19,7 +19,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.constants.SpeedDialSongIdsKey
-import moe.rukamori.archivetune.ui.menu.rememberCastPlayerMenuAction
 import moe.rukamori.archivetune.ui.player.player_0.buttons.PlayerAction
 import moe.rukamori.archivetune.ui.settings.SettingsDimensions
 import moe.rukamori.archivetune.ui.state.PlayerUiState
@@ -128,11 +127,7 @@ fun SettingsMenuContent(
             }
         }
 
-        val castAction = rememberCastPlayerMenuAction()
-        val hasCast = castAction != null
-
         val totalRowCount = 8 +
-            (if (hasCast) 1 else 0) +
             (if (hasArtistId) 1 else 0) +
             (if (hasAlbumId) 1 else 0)
         var currentRow = 0
@@ -173,20 +168,6 @@ fun SettingsMenuContent(
         )
 
         Spacer(modifier = Modifier.height(SettingsDimensions.SegmentedItemGap))
-
-        if (castAction != null) {
-            CompactMenuRow(
-                title = castAction.text,
-                subtitle = stringResource(R.string.stream_to_chromecast),
-                leadingContent = castAction.icon,
-                onClick = castAction.onClick,
-                showArrow = true,
-                index = currentRow++,
-                count = totalRowCount,
-            )
-
-            Spacer(modifier = Modifier.height(SettingsDimensions.SegmentedItemGap))
-        }
 
         CompactMenuRow(
             title = stringResource(R.string.download),

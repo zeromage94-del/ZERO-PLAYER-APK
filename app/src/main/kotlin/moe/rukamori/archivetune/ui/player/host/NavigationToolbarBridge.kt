@@ -18,7 +18,6 @@ import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavHostController
 import dev.chrisbanes.haze.HazeState
 import moe.rukamori.archivetune.R
-import moe.rukamori.archivetune.musicrecognition.MusicRecognitionRoute
 import moe.rukamori.archivetune.ui.component.FloatingNavigationToolbar
 import moe.rukamori.archivetune.ui.screens.Screens
 import moe.rukamori.archivetune.ui.navigation.findTabForRoute
@@ -73,26 +72,6 @@ internal fun BoxScope.NavigationToolbarBridge(
                 )
             } else {
                 ""
-            },
-        onMusicRecognitionClick =
-            if (shouldShowHomeShuffleButton) {
-                { navController.navigate(MusicRecognitionRoute) }
-            } else {
-                null
-            },
-        musicRecognitionContentDescription =
-            if (shouldShowHomeShuffleButton) {
-                stringResource(
-                    R.string.music_recognition,
-                )
-            } else {
-                ""
-            },
-        onMusicTogetherClick =
-            if (shouldShowHomeShuffleButton) {
-                { navController.navigate("settings/music_together") }
-            } else {
-                null
             },
         isSelected = { screen ->
             val destinationRoute = navBackStackEntry?.destination?.route
