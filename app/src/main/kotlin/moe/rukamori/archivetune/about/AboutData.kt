@@ -17,7 +17,7 @@ import moe.rukamori.archivetune.about.AboutTranslationContributorCollection
 import moe.rukamori.archivetune.currentBuildHash
 
 internal const val MaxDisplayedContributors = 20
-internal const val ContributorsReadMoreUrl = "https://github.com/MuwMx/YumaPlayer/graphs/contributors"
+internal const val ContributorsReadMoreUrl = "https://github.com/zeromage94-del/ZERO-PLAYER-APK/graphs/contributors"
 
 internal fun buildAboutUiModel(
     contributorsState: AboutContributorsUiState,
@@ -32,29 +32,23 @@ internal fun buildAboutUiModel(
     buildVariant = if (BuildConfig.DEBUG) "DEBUG" else BuildConfig.ARCHITECTURE.uppercase(),
     primaryLinks = AboutLinkCollection.of(
         AboutLinkUiModel(
-            id = "telegram",
-            iconResId = R.drawable.ic_telegram,
-            labelResId = R.string.about_content_desc_telegram,
-            url = "https://t.me/yumaplayer",
-        ),
-        AboutLinkUiModel(
             id = "github",
             iconResId = R.drawable.ic_github,
             labelResId = R.string.about_content_desc_github,
-            url = "https://github.com/MuwMx/YumaPlayer",
+            url = "https://github.com/zeromage94-del/ZERO-PLAYER-APK",
         ),
     ),
     leadDeveloper = TeamMember(
-        avatarUrl = "https://avatars.githubusercontent.com/u/138480557?v=4",
-        name = "MuwMix",
+        avatarUrl = "https://github.com/zeromage94-del.png",
+        name = "Zeromage",
         positionResId = R.string.about_position_lead_dev,
-        profileUrl = "https://github.com/MuwMx",
+        profileUrl = "https://github.com/zeromage94-del",
         links = AboutLinkCollection.of(
             AboutLinkUiModel(
                 id = "github",
                 iconResId = R.drawable.ic_github,
                 labelResId = R.string.about_content_desc_github,
-                url = "https://github.com/MuwMx",
+                url = "https://github.com/zeromage94-del/ZERO-PLAYER-APK",
             ),
         ),
     ),

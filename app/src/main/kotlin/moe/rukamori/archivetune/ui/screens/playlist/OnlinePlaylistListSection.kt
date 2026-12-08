@@ -294,7 +294,7 @@ fun LazyListScope.onlinePlaylistErrorItem(
         ) {
             if (isPrivatePlaylist) {
                 Image(
-                    painter = painterResource(R.drawable.anime_blank),
+                    painter = painterResource(R.drawable.zero_private_seal),
                     contentDescription = null,
                     modifier = Modifier.size(120.dp),
                 )
