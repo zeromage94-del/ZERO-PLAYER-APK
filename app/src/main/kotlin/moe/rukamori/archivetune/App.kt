@@ -10,6 +10,7 @@ import android.app.ActivityManager
 import android.app.Application
 import android.content.Context
 import android.os.Build
+import android.os.StrictMode
 import androidx.datastore.preferences.core.edit
 import androidx.work.Configuration
 import coil3.ImageLoader
@@ -115,6 +116,21 @@ class App :
         BotGuardTokenGenerator.initialize(this)
         PreferenceStore.start(this)
         if (BuildConfig.DEBUG) {
+            StrictMode.setThreadPolicy(
+                StrictMode.ThreadPolicy.Builder()
+                    .detectDiskReads()
+                    .detectDiskWrites()
+                    .detectNetwork()
+                    .penaltyLog()
+                    .build(),
+            )
+            StrictMode.setVmPolicy(
+                StrictMode.VmPolicy.Builder()
+                    .detectLeakedClosableObjects()
+                    .detectLeakedSqlLiteObjects()
+                    .penaltyLog()
+                    .build(),
+            )
             Timber.plant(Timber.DebugTree())
             Timber.tag(moe.rukamori.archivetune.playback.PlaybackTiming.TAG).d("PROCESS_START tNs=$t0")
         }

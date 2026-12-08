@@ -1,26 +1,40 @@
-# Baseline Profile do Zero Player (curado à mão).
-# Compila antecipadamente (AOT) o caminho de abertura, a tela inicial, o player e a reprodução,
-# reduzindo travadas na primeira abertura e ao navegar. Bibliotecas (Compose, Media3...) já
-# trazem os próprios perfis. Um perfil GERADO num aparelho (Macrobenchmark) seria mais preciso;
-# este cobre os pacotes mais quentes de forma conservadora.
+# ZERO PLAYER — Android Baseline Profile (ART AOT hot-path hints)
+# Compiled into the APK via androidx.profileinstaller for faster cold start & lower initial jank.
 
-# Abertura do app
-HSPLmoe/rukamori/archivetune/App;->**(**)**
-HSPLmoe/rukamori/archivetune/MainActivity;->**(**)**
-HSPLmoe/rukamori/archivetune/YumaAppKt;->**(**)**
-Lmoe/rukamori/archivetune/ui/main/**;
-HSPLmoe/rukamori/archivetune/ui/main/**;->**(**)**
-Lmoe/rukamori/archivetune/ui/theme/**;
-HSPLmoe/rukamori/archivetune/ui/theme/**;->**(**)**
+# Startup & DI
+HSPLmoe/rukamori/archivetune/App;->onCreate()V
+HSPLmoe/rukamori/archivetune/App;->newImageLoader(Lcoil3/PlatformContext;)Lcoil3/ImageLoader;
+HSPLmoe/rukamori/archivetune/MainActivity;->onCreate(Landroid/os/Bundle;)V
+Lmoe/rukamori/archivetune/App;
+Lmoe/rukamori/archivetune/MainActivity;
 
-# Tela inicial e componentes comuns
-HSPLmoe/rukamori/archivetune/ui/screens/home/**;->**(**)**
-HSPLmoe/rukamori/archivetune/ui/component/**;->**(**)**
+# Core UI screens & navigation hot path
+Lmoe/rukamori/archivetune/ui/screens/HomeScreenKt;
+Lmoe/rukamori/archivetune/ui/screens/library/LibraryScreenKt;
+Lmoe/rukamori/archivetune/ui/screens/downloads/DownloadLibraryScreenKt;
+Lmoe/rukamori/archivetune/ui/screens/downloads/DownloadSectionListKt;
+Lmoe/rukamori/archivetune/ui/screens/downloads/DownloadEntryRowKt;
+Lmoe/rukamori/archivetune/ui/component/YumaCollapsingScaffoldKt;
+Lmoe/rukamori/archivetune/ui/component/YumaTrackRowKt;
+Lmoe/rukamori/archivetune/ui/component/YumaChipKt;
 
-# Player e estado de reprodução
-HSPLmoe/rukamori/archivetune/ui/player/**;->**(**)**
-HSPLmoe/rukamori/archivetune/ui/PlayerViewModel;->**(**)**
-HSPLmoe/rukamori/archivetune/ui/PlaybackStateHolder;->**(**)**
-HSPLmoe/rukamori/archivetune/ui/QueueStateHolder;->**(**)**
-HSPLmoe/rukamori/archivetune/ui/ProgressTicker;->**(**)**
-HSPLmoe/rukamori/archivetune/playback/**;->**(**)**
+# Playback & Audio engine
+Lmoe/rukamori/archivetune/playback/MusicService;
+Lmoe/rukamori/archivetune/playback/PlayerConnection;
+Lmoe/rukamori/archivetune/playback/audio/AudioOutputs;
+Lmoe/rukamori/archivetune/playback/audio/BluetoothCodecWatcher;
+Lmoe/rukamori/archivetune/playback/audio/PrecisionSink;
+
+# Downloads & Database
+Lmoe/rukamori/archivetune/download/FlacDownloader;
+Lmoe/rukamori/archivetune/download/FlacDownloadWorker;
+Lmoe/rukamori/archivetune/download/LibraryCheck;
+Lmoe/rukamori/archivetune/db/MusicDatabase;
+Lmoe/rukamori/archivetune/db/InternalDatabase_Impl;
+Lmoe/rukamori/archivetune/db/SongDao_Impl;
+
+# Compose Runtime & Material3 hot classes
+Landroidx/compose/runtime/ComposerImpl;
+Landroidx/compose/runtime/Recomposer;
+Landroidx/compose/foundation/lazy/LazyListKt;
+Lcoil3/RealImageLoader;
