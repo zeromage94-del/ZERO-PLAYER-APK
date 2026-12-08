@@ -969,6 +969,22 @@ interface SongDao {
     @Query("DELETE FROM song WHERE isLocal = 1")
     fun clearLocalSongs()
 
+    @Transaction
+    @Query(
+        """
+        SELECT song.*
+        FROM song
+        JOIN song_fts ON song.rowid = song_fts.rowid
+        WHERE song_fts MATCH :ftsQuery
+        ORDER BY song.inLibrary DESC, song.totalPlayTime DESC, song.title COLLATE NOCASE
+        LIMIT :limit
+        """,
+    )
+    fun searchSongsFts(
+        ftsQuery: String,
+        limit: Int = 200,
+    ): Flow<List<Song>>
+
     @Delete
     fun delete(song: SongEntity)
 }

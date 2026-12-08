@@ -55,6 +55,7 @@ import moe.rukamori.archivetune.db.entities.Song
 import moe.rukamori.archivetune.db.entities.SongAlbumMap
 import moe.rukamori.archivetune.db.entities.SongArtistMap
 import moe.rukamori.archivetune.db.entities.SongEntity
+import moe.rukamori.archivetune.db.entities.SongFtsEntity
 import moe.rukamori.archivetune.db.entities.SortedSongAlbumMap
 import moe.rukamori.archivetune.db.entities.SortedSongArtistMap
 import moe.rukamori.archivetune.db.entities.SpotifyMatchEntity
@@ -73,7 +74,7 @@ import java.util.concurrent.Executor
 import kotlin.coroutines.resume
 
 private const val TAG = "MusicDatabase"
-private const val CURRENT_VERSION = 39
+private const val CURRENT_VERSION = 40
 
 class MusicDatabase(
     private val delegate: InternalDatabase,
@@ -390,6 +391,7 @@ class MusicDatabase(
         LibraryTopMixSongMap::class,
         SpotifyMatchEntity::class,
         TrackAnalysisEntity::class,
+        SongFtsEntity::class,
     ],
     views = [
         SortedSongArtistMap::class,
@@ -453,6 +455,7 @@ abstract class InternalDatabase : RoomDatabase() {
                         MIGRATION_34_35,
                         MIGRATION_35_36,
                         MIGRATION_38_39,
+                        MIGRATION_39_40,
                         *universalMigrations,
                     ).addCallback(DatabaseCallback())
                     .fallbackToDestructiveMigration()
@@ -1221,5 +1224,27 @@ private val MIGRATION_38_39 =
     object : Migration(38, 39) {
         override fun migrate(db: SupportSQLiteDatabase) {
             db.execSQL("ALTER TABLE track_analysis ADD COLUMN rawJson TEXT NOT NULL DEFAULT ''")
+        }
+    }
+
+private val MIGRATION_39_40 =
+    object : Migration(39, 40) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE VIRTUAL TABLE IF NOT EXISTS `song_fts` USING FTS4(`title` TEXT NOT NULL, `albumName` TEXT, content=`song`)",
+            )
+            db.execSQL(
+                "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_song_fts_BEFORE_UPDATE BEFORE UPDATE ON `song` BEGIN DELETE FROM `song_fts` WHERE `docid`=OLD.`rowid`; END",
+            )
+            db.execSQL(
+                "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_song_fts_BEFORE_DELETE BEFORE DELETE ON `song` BEGIN DELETE FROM `song_fts` WHERE `docid`=OLD.`rowid`; END",
+            )
+            db.execSQL(
+                "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_song_fts_AFTER_UPDATE AFTER UPDATE ON `song` BEGIN INSERT INTO `song_fts`(`docid`, `title`, `albumName`) VALUES (NEW.`rowid`, NEW.`title`, NEW.`albumName`); END",
+            )
+            db.execSQL(
+                "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_song_fts_AFTER_INSERT AFTER INSERT ON `song` BEGIN INSERT INTO `song_fts`(`docid`, `title`, `albumName`) VALUES (NEW.`rowid`, NEW.`title`, NEW.`albumName`); END",
+            )
+            db.execSQL("INSERT INTO `song_fts`(`song_fts`) VALUES('rebuild')")
         }
     }
