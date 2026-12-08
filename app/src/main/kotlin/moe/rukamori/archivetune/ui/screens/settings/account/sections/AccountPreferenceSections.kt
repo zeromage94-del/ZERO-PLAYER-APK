@@ -178,15 +178,6 @@ internal fun AccountIntegrationSection(
                 showChevron = true,
             )
         }
-
-        item {
-            PreferenceEntry(
-                icon = { Icon(painterResource(R.drawable.fire), null) },
-                title = { Text(stringResource(R.string.music_together)) },
-                onClick = onNavigateMusicTogether,
-                showChevron = true,
-            )
-        }
     }
 }
 

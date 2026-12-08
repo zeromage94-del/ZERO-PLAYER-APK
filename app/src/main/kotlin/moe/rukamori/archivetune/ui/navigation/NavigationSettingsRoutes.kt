@@ -42,7 +42,6 @@ import moe.rukamori.archivetune.ui.screens.settings.IntegrationScreen
 import moe.rukamori.archivetune.ui.screens.settings.InternetSettings
 import moe.rukamori.archivetune.ui.screens.settings.LastFMSettings
 import moe.rukamori.archivetune.ui.screens.settings.LyricsSettings
-import moe.rukamori.archivetune.ui.screens.settings.MusicTogetherScreen
 import moe.rukamori.archivetune.ui.screens.settings.PalettePickerScreen
 import moe.rukamori.archivetune.ui.screens.settings.player.PlayerSettings
 import moe.rukamori.archivetune.ui.screens.settings.PoTokenScreen
@@ -136,9 +135,6 @@ internal fun NavGraphBuilder.settingsNavigationRoutes(
     }
     composable("settings/ai_integration") {
         AiIntegrationSettings(navController)
-    }
-    composable("settings/music_together") {
-        MusicTogetherScreen(navController)
     }
     composable("settings/lastfm") {
         LastFMSettings(navController)

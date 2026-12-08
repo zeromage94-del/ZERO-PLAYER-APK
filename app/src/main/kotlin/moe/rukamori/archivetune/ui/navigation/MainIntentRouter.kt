@@ -119,20 +119,8 @@ class MainIntentRouter(
     }
 
     fun joinPendingTogetherIfReady() {
-        val pending = pendingTogetherJoinLink ?: return
-        val connection = playerConnection ?: return
+        // Music Together foi removido do ZERO PLAYER.
         pendingTogetherJoinLink = null
-        activity.lifecycleScope.launch(Dispatchers.IO) {
-            val displayName =
-                runCatching { activity.dataStore.data.first()[moe.rukamori.archivetune.constants.TogetherDisplayNameKey] }
-                    .getOrNull()
-                    ?.trim()
-                    .orEmpty()
-                    .ifBlank { Build.MODEL ?: activity.getString(R.string.app_name) }
-            withContext(Dispatchers.Main) {
-                connection.service.joinTogether(pending, displayName)
-            }
-        }
     }
 
     fun onServiceConnected(connection: PlayerConnection) {
