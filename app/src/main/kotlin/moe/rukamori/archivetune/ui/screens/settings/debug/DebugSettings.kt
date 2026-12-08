@@ -43,6 +43,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -446,6 +447,43 @@ private fun LogViewerPanel() {
                                 entry.message.contains("DiscordRPC")
                         }
 
+                        2 -> {
+                            val t = entry.tag.orEmpty()
+                            val m = entry.message
+                            t.contains("Download", true) || t.contains("FlacDownload", true) ||
+                                t.contains("WorkManager", true) || t.contains("ExoDownload", true) ||
+                                m.contains("download", true) || m.contains("flac_failure", true)
+                        }
+
+                        3 -> {
+                            val t = entry.tag.orEmpty()
+                            val m = entry.message
+                            t.contains("MusicService", true) || t.contains("Player", true) ||
+                                t.contains("Audio", true) || t.contains("ExoPlayer", true) ||
+                                t.contains("Crossmix", true) || m.contains("playback", true)
+                        }
+
+                        4 -> {
+                            val t = entry.tag.orEmpty()
+                            val m = entry.message
+                            t.contains("Auth", true) || t.contains("Spotify", true) ||
+                                t.contains("Login", true) || t.contains("Credential", true) ||
+                                m.contains("auth", true) || m.contains("login", true)
+                        }
+
+                        5 -> {
+                            val t = entry.tag.orEmpty()
+                            val m = entry.message
+                            t.contains("Qobuz", true) || t.contains("Qbdlx", true) ||
+                                t.contains("FlacCore", true) || t.contains("InnerTube", true) ||
+                                t.contains("YouTube", true) || t.contains("Lyrics", true) ||
+                                m.contains("qobuz", true) || m.contains("innertube", true)
+                        }
+
+                        6 -> {
+                            entry.level == Log.ERROR || entry.level == Log.WARN
+                        }
+
                         else -> {
                             true
                         }
@@ -634,18 +672,45 @@ private fun LogViewerPanel() {
             }
 
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                YumaChip(
-                    label = stringResource(R.string.filter_discord_only),
-                    selected = filterMode == 0,
-                    onClick = { filterMode = 0 },
-                )
                 YumaChip(
                     label = stringResource(R.string.filter_all_logs),
                     selected = filterMode == 1,
                     onClick = { filterMode = 1 },
+                )
+                YumaChip(
+                    label = "Downloads",
+                    selected = filterMode == 2,
+                    onClick = { filterMode = 2 },
+                )
+                YumaChip(
+                    label = "Reprodução",
+                    selected = filterMode == 3,
+                    onClick = { filterMode = 3 },
+                )
+                YumaChip(
+                    label = "Autenticação",
+                    selected = filterMode == 4,
+                    onClick = { filterMode = 4 },
+                )
+                YumaChip(
+                    label = "Provedores",
+                    selected = filterMode == 5,
+                    onClick = { filterMode = 5 },
+                )
+                YumaChip(
+                    label = "Erros",
+                    selected = filterMode == 6,
+                    onClick = { filterMode = 6 },
+                )
+                YumaChip(
+                    label = stringResource(R.string.filter_discord_only),
+                    selected = filterMode == 0,
+                    onClick = { filterMode = 0 },
                 )
             }
 
