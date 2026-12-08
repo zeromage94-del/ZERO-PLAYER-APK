@@ -38,9 +38,22 @@ object FlacDownloader {
     /** Tag "song:<id>" em cada pedido: o painel da playlist acompanha cada música pela fila. */
     const val SONG_TAG_PREFIX = "song:"
 
-    /** Saída do worker: bytes gravados e extensão real do arquivo (flac/mp3). */
+    /** Saída do worker: bytes gravados, extensão real do arquivo (flac/mp3) e motivo específico de falha. */
     const val OUT_BYTES = "bytes"
     const val OUT_EXT = "ext"
+    const val OUT_FAILURE_REASON = "failureReason"
+
+    enum class FlacFailureReason(val userMessage: String) {
+        MISSING_INPUT("Dados da faixa incompletos"),
+        STORAGE_UNAVAILABLE("Pasta de destino indisponível ou sem permissão"),
+        SOURCE_UNAVAILABLE("Faixa não encontrada ou fonte lossless indisponível"),
+        NETWORK_ERROR("Erro de rede durante o download"),
+        TIMEOUT("Tempo limite excedido ao baixar o stream"),
+        INVALID_FORMAT("Arquivo retornado não é áudio válido (HTML/JSON/desconhecido)"),
+        CORRUPT_FILE("Arquivo FLAC/MP3 corrompido ou incompleto"),
+        WRITE_ERROR("Falha ao gravar arquivo no armazenamento"),
+        UNKNOWN("Falha inesperada no download"),
+    }
 
     /** format_id do Qobuz para MP3 320 kbps — o arquivo que o próprio Qobuz entrega, sem conversão. */
     const val FORMAT_MP3_320 = 5

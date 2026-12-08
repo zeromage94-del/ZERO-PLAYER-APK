@@ -64,15 +64,38 @@ class FlacDownloadWorker(
 
     override suspend fun doWork(): Result {
         val result = doDownload()
-        // Falha devolve os dados de entrada: a ação "Tentar de novo" da notificação usa isso.
-        return if (result is Result.Failure) Result.failure(inputData) else result
+        // Falha devolve os dados de entrada + motivo específico: a ação "Tentar de novo" e a fila usam isso.
+        return if (result is Result.Failure) {
+            val merged =
+                androidx.work.Data.Builder()
+                    .putAll(inputData)
+                    .putAll(result.outputData)
+                    .build()
+            Result.failure(merged)
+        } else {
+            result
+        }
+    }
+
+    private fun failWithReason(
+        reason: FlacDownloader.FlacFailureReason,
+        title: String = "",
+        detail: String? = null,
+    ): Result {
+        Timber.tag("FlacDownloadWorker").w(
+            "Download falhou [%s] title=%s detail=%s",
+            reason.name,
+            title.ifBlank { "(unknown)" },
+            detail.orEmpty(),
+        )
+        return Result.failure(workDataOf(FlacDownloader.OUT_FAILURE_REASON to reason.name))
     }
 
     private suspend fun doDownload(): Result = withContext(Dispatchers.IO) {
-        val songId = inputData.getString("songId") ?: return@withContext Result.failure()
-        val title = inputData.getString("title") ?: return@withContext Result.failure()
-        val artist = inputData.getString("artist") ?: return@withContext Result.failure()
-        val album = inputData.getString("album") ?: return@withContext Result.failure()
+        val songId = inputData.getString("songId") ?: return@withContext failWithReason(FlacDownloader.FlacFailureReason.MISSING_INPUT)
+        val title = inputData.getString("title") ?: return@withContext failWithReason(FlacDownloader.FlacFailureReason.MISSING_INPUT)
+        val artist = inputData.getString("artist") ?: return@withContext failWithReason(FlacDownloader.FlacFailureReason.MISSING_INPUT)
+        val album = inputData.getString("album") ?: return@withContext failWithReason(FlacDownloader.FlacFailureReason.MISSING_INPUT)
         // Formato pedido explicitamente (ex.: MP3 320 na tela da playlist); -1 = qualidade FLAC das configurações.
         val requestedFormatId = inputData.getInt(FlacDownloader.KEY_FORMAT_ID, -1)
         val wantsMp3 = requestedFormatId == FlacDownloader.FORMAT_MP3_320
@@ -160,7 +183,8 @@ class FlacDownloadWorker(
         val treeUri = treeUriString.takeIf { it.isNotEmpty() }?.let { Uri.parse(it) }
         val safAlbumDir =
             if (treeUri != null) {
-                safDirectoryManager.getOrCreateAlbumDirectory(treeUri, artist, folderAlbum) ?: return NetworkOutcome.Done(Result.failure())
+                safDirectoryManager.getOrCreateAlbumDirectory(treeUri, artist, folderAlbum)
+                    ?: return NetworkOutcome.Done(failWithReason(FlacDownloader.FlacFailureReason.STORAGE_UNAVAILABLE, title))
             } else {
                 null
             }
@@ -226,7 +250,7 @@ class FlacDownloadWorker(
         downloadLimiter.report(success = streamUrl != null)
         if (streamUrl == null) {
             showDownloadError(title)
-            return NetworkOutcome.Done(Result.failure())
+            return NetworkOutcome.Done(failWithReason(FlacDownloader.FlacFailureReason.SOURCE_UNAVAILABLE, title))
         }
 
         // 3) Baixa para um arquivo temporário oculto na PRÓPRIA pasta de destino local (evita lotar /data
@@ -257,23 +281,32 @@ class FlacDownloadWorker(
                         if (runAttemptCount < MAX_NETWORK_ATTEMPTS) Result.retry()
                         else {
                             showDownloadError(title)
-                            Result.failure()
+                            failWithReason(FlacDownloader.FlacFailureReason.NETWORK_ERROR, title, "max retries reached")
                         },
                     )
                 }
                 DlResult.FAIL -> {
                     tmp.delete()
                     showDownloadError(title)
-                    NetworkOutcome.Done(Result.failure())
+                    NetworkOutcome.Done(failWithReason(FlacDownloader.FlacFailureReason.NETWORK_ERROR, title, "http failure"))
                 }
             }
+        } catch (e: java.net.SocketTimeoutException) {
+            tmp.delete()
+            NetworkOutcome.Done(
+                if (runAttemptCount < MAX_NETWORK_ATTEMPTS) Result.retry()
+                else {
+                    showDownloadError(title)
+                    failWithReason(FlacDownloader.FlacFailureReason.TIMEOUT, title, e.message)
+                },
+            )
         } catch (e: IOException) {
             tmp.delete()
             NetworkOutcome.Done(
                 if (runAttemptCount < MAX_NETWORK_ATTEMPTS) Result.retry()
                 else {
                     showDownloadError(title)
-                    Result.failure()
+                    failWithReason(FlacDownloader.FlacFailureReason.NETWORK_ERROR, title, e.message)
                 },
             )
         } catch (e: CancellationException) {
@@ -282,7 +315,7 @@ class FlacDownloadWorker(
         } catch (e: Exception) {
             tmp.delete()
             showDownloadError(title)
-            NetworkOutcome.Done(Result.failure())
+            NetworkOutcome.Done(failWithReason(FlacDownloader.FlacFailureReason.UNKNOWN, title, e.javaClass.simpleName))
         }
     }
 
@@ -306,15 +339,15 @@ class FlacDownloadWorker(
             val container = FlacMetadataWriter.sniffContainer(header)
             if (container == "flac" && !LibraryCheck.isHealthy(tmp.length(), header)) {
                 showDownloadError(title)
-                return Result.failure()
+                return failWithReason(FlacDownloader.FlacFailureReason.CORRUPT_FILE, title, "flac header/size invalid")
             }
             if (container == "mp3" && tmp.length() < LibraryCheck.MIN_AUDIO_BYTES) {
                 showDownloadError(title)
-                return Result.failure()
+                return failWithReason(FlacDownloader.FlacFailureReason.CORRUPT_FILE, title, "mp3 truncated")
             }
             if (container == "desconhecido") {
                 showDownloadError(title)
-                return Result.failure()
+                return failWithReason(FlacDownloader.FlacFailureReason.INVALID_FORMAT, title, "non-audio container")
             }
             val ext = if (container == "flac") "flac" else container
             val mime = when (ext) {
