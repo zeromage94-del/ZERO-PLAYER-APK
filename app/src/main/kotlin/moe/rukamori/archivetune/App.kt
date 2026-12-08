@@ -136,6 +136,7 @@ class App :
         }
         try {
             Timber.plant(moe.rukamori.archivetune.utils.GlobalLogTree())
+            moe.rukamori.archivetune.utils.PerformanceTelemetry.start(this)
         } catch (_: Exception) {
         }
 

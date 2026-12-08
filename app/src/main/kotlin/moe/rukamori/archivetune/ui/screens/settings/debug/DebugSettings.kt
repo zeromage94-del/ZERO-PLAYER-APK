@@ -393,6 +393,7 @@ private fun LogViewerPanel() {
     var levelsMenuExpanded by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
+        runCatching { moe.rukamori.archivetune.utils.PerformanceTelemetry.sampleNow(context) }
         while (isActive) {
             logcatEntries = readLogcatEntries()
             delay(2000L)
@@ -417,10 +418,12 @@ private fun LogViewerPanel() {
                 val tagMatch =
                     when (filterMode) {
                         0 -> {
-                            (entry.tag?.contains("DiscordRPC", true) == true) ||
-                                (entry.tag?.contains("DiscordPresenceManager", true) == true) ||
-                                entry.message.contains("DiscordPresenceManager") ||
-                                entry.message.contains("DiscordRPC")
+                            val t = entry.tag.orEmpty()
+                            val m = entry.message
+                            t.contains("PerfTelemetry", true) || t.contains("HWUI", true) ||
+                                t.contains("Choreographer", true) || t.contains("Battery", true) ||
+                                m.contains("CPU=", true) || m.contains("GPU/FPS=", true) ||
+                                m.contains("RAM=", true) || m.contains("BAT=", true)
                         }
 
                         2 -> {
@@ -657,6 +660,14 @@ private fun LogViewerPanel() {
                     label = stringResource(R.string.filter_all_logs),
                     selected = filterMode == 1,
                     onClick = { filterMode = 1 },
+                )
+                YumaChip(
+                    label = "Desempenho",
+                    selected = filterMode == 0,
+                    onClick = {
+                        filterMode = 0
+                        runCatching { moe.rukamori.archivetune.utils.PerformanceTelemetry.sampleNow(context) }
+                    },
                 )
                 YumaChip(
                     label = "Downloads",

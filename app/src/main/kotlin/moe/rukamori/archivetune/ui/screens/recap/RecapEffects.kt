@@ -94,6 +94,9 @@ internal fun MeshGradient(
     modifier: Modifier = Modifier,
 ) {
     val shader = remember { if (Build.VERSION.SDK_INT >= 33) createAgslShader(MeshShaderSource) else null }
+    val shaderBrush = remember(shader) {
+        if (shader != null && Build.VERSION.SDK_INT >= 33) ShaderBrush(shader.asAgslPaintShader()) else null
+    }
     Spacer(
         modifier = modifier.drawWithCache {
             onDrawBehind {
@@ -108,9 +111,9 @@ internal fun MeshGradient(
                     0.25f + 0.28f * cos(t * 0.55f + 3.2f), aspect * (0.72f + 0.16f * sin(t * 0.85f + 0.7f)),
                     0.80f + 0.20f * sin(t * 0.75f + 4.1f), aspect * (0.94f + 0.10f * cos(t * 0.95f)),
                 )
-                if (shader != null && Build.VERSION.SDK_INT >= 33) {
+                if (shader != null && shaderBrush != null && Build.VERSION.SDK_INT >= 33) {
                     MeshShader.setUniforms(shader, size.width, size.height, t, centers, p)
-                    drawRect(ShaderBrush(shader.asAgslPaintShader()), alpha = a)
+                    drawRect(shaderBrush, alpha = a)
                 } else {
                     drawMeshFallback(p, centers, a)
                 }
