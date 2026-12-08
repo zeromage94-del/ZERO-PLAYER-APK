@@ -10,29 +10,45 @@ package moe.rukamori.archivetune.ui.screens.recap
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import moe.rukamori.archivetune.constants.AudioQuality
+import moe.rukamori.archivetune.constants.FlacQuality
+import moe.rukamori.archivetune.download.FlacDownloader
+import moe.rukamori.archivetune.download.FlacDownloaderEntryPoint
 import moe.rukamori.archivetune.utils.YTPlayerUtils
+import timber.log.Timber
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 
 internal class RecapSnippetPlayer(private val context: Context, private val scope: CoroutineScope) {
+    private data class ResolvedSnippet(
+        val uri: Uri,
+        val source: String,
+    )
+
     private var player: ExoPlayer? = null
     private var playingId: String? = null
     var currentSongId by mutableStateOf<String?>(null)
@@ -41,7 +57,7 @@ internal class RecapSnippetPlayer(private val context: Context, private val scop
     private var fadeJob: Job? = null
     private var prewarmJob: Job? = null
     private var released = false
-    private val streamUrlCache = ConcurrentHashMap<String, String>()
+    private val streamUriCache = ConcurrentHashMap<String, ResolvedSnippet>()
     private val pool = LinkedHashMap<String, ExoPlayer>(4, 0.75f, true)
     private val prebufferJobs = mutableMapOf<String, Job>()
 
@@ -58,17 +74,17 @@ internal class RecapSnippetPlayer(private val context: Context, private val scop
         }
     }
 
-    /** Prewarms stream URLs for recap tracks on Dispatchers.IO in a single pass. */
+    /** Prewarms stream URIs for recap tracks on Dispatchers.IO in a single pass. */
     fun prewarm(songIds: List<String>) {
         if (released) return
-        val distinctIds = songIds.distinct().filter { it.isNotBlank() && !streamUrlCache.containsKey(it) }
+        val distinctIds = songIds.distinct().filter { it.isNotBlank() && !streamUriCache.containsKey(it) }
         if (distinctIds.isEmpty()) return
         prewarmJob?.cancel()
         prewarmJob = scope.launch(Dispatchers.IO) {
             for (songId in distinctIds) {
                 if (released) break
-                if (streamUrlCache.containsKey(songId)) continue
-                resolveStreamUrl(songId)
+                if (streamUriCache.containsKey(songId)) continue
+                resolveStreamUri(songId)
             }
         }
     }
@@ -87,11 +103,12 @@ internal class RecapSnippetPlayer(private val context: Context, private val scop
             }
             prebufferJobs[songId] = scope.launch {
                 try {
-                    val streamUrl = resolveStreamUrl(songId) ?: return@launch
+                    val resolved = resolveStreamUri(songId) ?: return@launch
                     if (released || songId == playingId || pool.containsKey(songId)) return@launch
-                    val exo = buildPreparedPlayer(streamUrl)
+                    val failed = AtomicBoolean(false)
+                    val exo = buildPreparedPlayer(resolved.uri, songId, failed)
                     putInPool(songId, exo)
-                    val ready = seekToHighlightWhenReady(exo)
+                    val ready = seekToHighlightWhenReady(exo, failed)
                     if (!ready || released) {
                         if (pool.remove(songId) === exo) {
                             exo.release()
@@ -119,24 +136,45 @@ internal class RecapSnippetPlayer(private val context: Context, private val scop
         val pooled = pool.remove(songId)
 
         job = scope.launch {
+            val failed = AtomicBoolean(false)
             val exo = if (pooled != null) {
                 pooled
             } else {
-                val streamUrl = resolveStreamUrl(songId) ?: return@launch
+                val resolved = resolveStreamUri(songId)
+                if (resolved == null) {
+                    Timber.tag(TAG).w("No playable audio resolved for recap songId=%s", songId)
+                    if (playingId == songId) playingId = null
+                    return@launch
+                }
                 if (released || playingId != songId) return@launch
-                buildPreparedPlayer(streamUrl)
+                Timber.tag(TAG).i("Playing recap snippet songId=%s source=%s", songId, resolved.source)
+                buildPreparedPlayer(resolved.uri, songId, failed)
             }
             player = exo
             if (exo.playbackState != Player.STATE_READY) {
-                val ready = seekToHighlightWhenReady(exo)
-                if (!ready) return@launch
+                val ready = seekToHighlightWhenReady(exo, failed)
+                if (!ready) {
+                    Timber.tag(TAG).w("Recap snippet failed to reach STATE_READY for songId=%s", songId)
+                    if (player === exo) player = null
+                    if (playingId == songId) playingId = null
+                    exo.release()
+                    return@launch
+                }
             }
             if (released || playingId != songId) return@launch
             exo.volume = 0f
             exo.playWhenReady = true
-            withTimeoutOrNull(4_000L) {
-                while (!exo.isPlaying) delay(40L)
-            } ?: return@launch
+            val started = withTimeoutOrNull(4_000L) {
+                while (!exo.isPlaying && !failed.get()) delay(40L)
+                exo.isPlaying
+            } ?: false
+            if (!started) {
+                Timber.tag(TAG).w("Recap snippet timed out starting playback for songId=%s", songId)
+                if (player === exo) player = null
+                if (playingId == songId) playingId = null
+                exo.release()
+                return@launch
+            }
             if (!isMuted) {
                 fadeJob = scope.launch { fade(exo, to = 1f, durationMs = fadeInMs) }
             }
@@ -174,40 +212,125 @@ internal class RecapSnippetPlayer(private val context: Context, private val scop
         job?.cancel()
         fadeJob?.cancel()
         clearPool()
-        streamUrlCache.clear()
+        streamUriCache.clear()
         player?.release()
         player = null
     }
 
-    private suspend fun resolveStreamUrl(songId: String): String? {
-        streamUrlCache[songId]?.let { return it }
-        val url = withContext(Dispatchers.IO) {
-            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-            try {
-                YTPlayerUtils.playerResponseForPlayback(
-                    videoId = songId,
-                    audioQuality = AudioQuality.AUTO,
-                    connectivityManager = cm,
-                ).getOrNull()?.streamUrl
-            } catch (ce: CancellationException) {
-                throw ce
-            } catch (_: Throwable) {
-                null
+    private suspend fun resolveStreamUri(songId: String): ResolvedSnippet? {
+        streamUriCache[songId]?.let { return it }
+        val resolved = withContext(Dispatchers.IO) {
+            val entryPoint = runCatching {
+                EntryPointAccessors.fromApplication(
+                    context.applicationContext,
+                    FlacDownloaderEntryPoint::class.java,
+                )
+            }.getOrNull()
+
+            val song = runCatching {
+                entryPoint?.database()?.song(songId)?.firstOrNull()
+            }.getOrNull()
+
+            // Tier 1: URI ou caminho local direto no songId (content://, file:// ou caminho no disco)
+            val directLocalUri = when {
+                songId.startsWith("content://") || songId.startsWith("file://") -> Uri.parse(songId)
+                songId.startsWith("/") && File(songId).let { it.exists() && it.length() > 0L } -> Uri.fromFile(File(songId))
+                else -> null
             }
+            if (directLocalUri != null) {
+                return@withContext ResolvedSnippet(directLocalUri, "local_uri")
+            }
+
+            // Tier 2: Local-First — FLAC ou MP3 já baixado íntegro no armazenamento
+            if (song != null) {
+                val artistStr = song.artists.mapNotNull { it.name.takeIf(String::isNotBlank) }.joinToString(", ")
+                val albumStr = song.song.albumName.orEmpty()
+                val localAudio = runCatching {
+                    FlacDownloader.findHealthyLocalAudio(
+                        context = context,
+                        title = song.song.title,
+                        artist = artistStr,
+                        album = albumStr,
+                    )
+                }.getOrNull()
+                if (localAudio != null) {
+                    return@withContext ResolvedSnippet(localAudio.uri, "local_${localAudio.codec}")
+                }
+            }
+
+            // Tier 3: YouTube Music (pula IDs virtuais sp_ / local_ que nunca existem no YT)
+            val isNonYoutubeId = songId.startsWith("sp_") || songId.startsWith("local_")
+            if (!isNonYoutubeId) {
+                val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+                val ytUrl = try {
+                    YTPlayerUtils.playerResponseForPlayback(
+                        videoId = songId,
+                        audioQuality = AudioQuality.AUTO,
+                        connectivityManager = cm,
+                    ).getOrNull()?.streamUrl
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (t: Throwable) {
+                    Timber.tag(TAG).w(t, "YouTube resolve failed for recap songId=%s", songId)
+                    null
+                }
+                if (!ytUrl.isNullOrBlank()) {
+                    return@withContext ResolvedSnippet(Uri.parse(ytUrl), "youtube")
+                }
+            }
+
+            // Tier 4: Fallback Lossless / Qobuz para faixas do Spotify ou vídeos YT indisponíveis
+            if (song != null && entryPoint != null) {
+                val flacUrl = try {
+                    entryPoint.losslessStreamResolver().resolve(song, FlacQuality.CD)?.url
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (t: Throwable) {
+                    Timber.tag(TAG).w(t, "Lossless fallback failed for recap songId=%s", songId)
+                    null
+                }
+                if (!flacUrl.isNullOrBlank()) {
+                    return@withContext ResolvedSnippet(Uri.parse(flacUrl), "lossless_fallback")
+                }
+            }
+
+            null
         }
-        if (!url.isNullOrBlank()) {
-            streamUrlCache[songId] = url
+        if (resolved != null) {
+            streamUriCache[songId] = resolved
         }
-        return url
+        return resolved
     }
 
-    private fun buildPreparedPlayer(streamUrl: String): ExoPlayer {
+    private fun buildPreparedPlayer(
+        uri: Uri,
+        songId: String,
+        failed: AtomicBoolean,
+    ): ExoPlayer {
         val http = DefaultHttpDataSource.Factory()
+            .setUserAgent(RECAP_USER_AGENT)
             .setAllowCrossProtocolRedirects(true)
+            .setConnectTimeoutMs(10_000)
+            .setReadTimeoutMs(15_000)
+        // DefaultDataSource suporta file://, content:// (arquivos locais/FLAC offline) e http(s)://
+        val dataSourceFactory = DefaultDataSource.Factory(context, http)
         return ExoPlayer.Builder(context)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(http))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
             .build()
             .apply {
+                addListener(
+                    object : Player.Listener {
+                        override fun onPlayerError(error: PlaybackException) {
+                            failed.set(true)
+                            Timber.tag(TAG).w(
+                                error,
+                                "ExoPlayer error in recap snippet songId=%s code=%s",
+                                songId,
+                                error.errorCodeName,
+                            )
+                        }
+                    },
+                )
                 // no focus request: the main player is already paused, and taking focus
                 // from it would stop it from resuming when the recap hands back
                 setAudioAttributes(
@@ -219,16 +342,16 @@ internal class RecapSnippetPlayer(private val context: Context, private val scop
                 )
                 volume = 0f
                 repeatMode = Player.REPEAT_MODE_OFF
-                setMediaItem(MediaItem.fromUri(streamUrl))
+                setMediaItem(MediaItem.fromUri(uri))
                 playWhenReady = false
                 prepare()
             }
     }
 
-    private suspend fun seekToHighlightWhenReady(exo: ExoPlayer): Boolean {
+    private suspend fun seekToHighlightWhenReady(exo: ExoPlayer, failed: AtomicBoolean): Boolean {
         val ready = withTimeoutOrNull(8_000L) {
-            while (exo.playbackState != Player.STATE_READY) delay(40L)
-            true
+            while (exo.playbackState != Player.STATE_READY && !failed.get()) delay(40L)
+            exo.playbackState == Player.STATE_READY && !failed.get()
         } ?: false
         if (!ready) return false
         val duration = exo.duration
@@ -256,7 +379,10 @@ internal class RecapSnippetPlayer(private val context: Context, private val scop
     }
 
     private companion object {
+        const val TAG = "RecapSnippetPlayer"
         const val MAX_POOL_SIZE = 3
+        const val RECAP_USER_AGENT =
+            "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
     }
 
     private suspend fun fade(p: ExoPlayer, to: Float, durationMs: Long) {

@@ -136,6 +136,7 @@ class App :
         }
         try {
             Timber.plant(moe.rukamori.archivetune.utils.GlobalLogTree())
+            moe.rukamori.archivetune.utils.PerformanceTelemetry.start(this)
         } catch (_: Exception) {
         }
 
@@ -217,7 +218,7 @@ class App :
     override fun newImageLoader(context: PlatformContext): ImageLoader = createAppImageLoader(context)
 
     companion object {
-        private const val WORK_MANAGER_CONCURRENCY = 4
+        private const val WORK_MANAGER_CONCURRENCY = 6
 
         lateinit var instance: App
             private set
