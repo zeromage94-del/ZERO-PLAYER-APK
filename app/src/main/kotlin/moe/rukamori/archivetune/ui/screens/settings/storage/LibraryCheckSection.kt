@@ -195,8 +195,25 @@ fun LibraryCheckSection() {
                 Text("${current.tracks.size} faixas FLAC verificadas", style = MaterialTheme.typography.titleSmall)
                 current.qualitySummary.forEach { (label, n) -> Text("• $label: $n") }
                 Text(" ")
-                Text("Repetidas: ${current.duplicates.size} grupo(s)", style = MaterialTheme.typography.titleSmall)
-                current.duplicates.take(30).forEach { g -> Text("• " + g.joinToString("  ⇄  ") { it.path.substringAfterLast('/') }) }
+                Text("Repetidas: ${current.duplicateDecisions.size} grupo(s)", style = MaterialTheme.typography.titleSmall)
+                if (current.reclaimableBytes > 0L) {
+                    val mb = current.reclaimableBytes / (1024.0 * 1024.0)
+                    Text(
+                        "Espaço liberado ao mover extras/quebrados para revisão: ${"%.1f".format(mb)} MB (nenhuma cópia única é removida)",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                current.duplicateDecisions.take(30).forEach { dec ->
+                    val keepName = dec.keep.path.substringAfterLast('/')
+                    val keepQual = dec.keep.info?.label ?: "FLAC"
+                    val keepMb = "%.1f MB".format(dec.keep.size / (1024.0 * 1024.0))
+                    val extrasText = dec.extras.joinToString(", ") { extra ->
+                        val exMb = "%.1f MB".format(extra.size / (1024.0 * 1024.0))
+                        "${extra.path.substringAfterLast('/')} ($exMb)"
+                    }
+                    Text("• Manter: $keepName [$keepQual · $keepMb]")
+                    Text("  Mover p/ revisão: $extrasText — ${dec.reason}", style = MaterialTheme.typography.bodySmall)
+                }
                 Text(" ")
                 Text("Com problema: ${current.broken.size}", style = MaterialTheme.typography.titleSmall)
                 current.broken.take(30).forEach { Text("• ${it.path} — ${problemLabel(it.problem)}") }

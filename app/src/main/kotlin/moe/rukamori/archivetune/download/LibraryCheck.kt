@@ -24,6 +24,8 @@ object LibraryCheck {
         "clean" to Regex("""\bclean\b""", RegexOption.IGNORE_CASE),
         "radio" to Regex("""radio edit""", RegexOption.IGNORE_CASE),
         "demo" to Regex("""\bdemo\b""", RegexOption.IGNORE_CASE),
+        "cover" to Regex("""\bcover\b""", RegexOption.IGNORE_CASE),
+        "session" to Regex("""\bsession\b|\bbbc\b""", RegexOption.IGNORE_CASE),
     )
 
     private fun fold(s: String): String =

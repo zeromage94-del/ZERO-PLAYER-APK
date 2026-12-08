@@ -24,6 +24,14 @@ data class ScannedTrack(
     internal val parent: DocumentFile? = null,
 )
 
+data class DuplicateDecision(
+    val keep: ScannedTrack,
+    val extras: List<ScannedTrack>,
+    val reason: String,
+) {
+    val reclaimBytes: Long get() = extras.sumOf { it.size.coerceAtLeast(0L) }
+}
+
 data class LibraryReport(
     val tracks: List<ScannedTrack>,
     val duplicates: List<List<ScannedTrack>>,
@@ -36,15 +44,37 @@ data class LibraryReport(
         get() = tracks.mapNotNull { it.info?.label }.groupingBy { it }.eachCount()
             .toList().sortedByDescending { it.second }.toMap()
 
+    /** Plano explícito de deduplicação: preserva sempre o melhor FLAC válido e nunca remove a única cópia. */
+    val duplicateDecisions: List<DuplicateDecision>
+        get() = duplicates.mapNotNull { group ->
+            if (group.size < 2) return@mapNotNull null
+            val best = group.maxWith(
+                compareBy<ScannedTrack>(
+                    { it.problem == LibraryCheck.Problem.OK },
+                    { it.info?.bitsPerSample ?: 0 },
+                    { it.info?.sampleRate ?: 0 },
+                    { it.size },
+                ),
+            )
+            val extras = group.filter { it !== best }
+            if (extras.isEmpty()) return@mapNotNull null
+            val reason = when {
+                best.problem == LibraryCheck.Problem.OK && extras.any { it.problem != LibraryCheck.Problem.OK } ->
+                    "Preserva FLAC íntegro"
+                best.info != null && extras.any { (it.info?.bitsPerSample ?: 0) < best.info.bitsPerSample || (it.info?.sampleRate ?: 0) < best.info.sampleRate } ->
+                    "Preserva maior resolução (${best.info.label})"
+                else ->
+                    "Mesma gravação e versão na mesma pasta"
+            }
+            DuplicateDecision(keep = best, extras = extras, reason = reason)
+        }
+
+    val reclaimableBytes: Long
+        get() = toReview.sumOf { it.size.coerceAtLeast(0L) }
+
     /** Itens sugeridos para revisão: arquivos quebrados + cópias extras (mantém o melhor de cada grupo). */
     val toReview: List<ScannedTrack>
-        get() = broken + duplicates.flatMap { group ->
-            val best = group.maxWith(
-                compareBy<ScannedTrack>({ it.problem == LibraryCheck.Problem.OK }, { it.info?.bitsPerSample ?: 0 },
-                    { it.info?.sampleRate ?: 0 }, { it.size }),
-            )
-            group.filter { it !== best && it !in broken }
-        } + suspicious.map { it.first }.filter { it !in broken }
+        get() = (broken + duplicateDecisions.flatMap { it.extras } + suspicious.map { it.first }).distinctBy { it.path }
 }
 
 /**
@@ -60,8 +90,11 @@ class LibraryScanner(private val context: Context) {
         if (tree.isNotEmpty()) {
             DocumentFile.fromTreeUri(context, Uri.parse(tree))?.let { walkDoc(it, "", tracks, 0) }
         } else {
-            val root = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "YumaPlayer")
-            walkFile(root, root, tracks)
+            val musicDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
+            listOf("ZeroPlayer", "YumaPlayer")
+                .map { File(musicDir, it) }
+                .filter { it.isDirectory }
+                .forEach { root -> walkFile(root, root, tracks) }
         }
         val broken = tracks.filter { it.problem != LibraryCheck.Problem.OK }
         val byPath = tracks.associateBy { it.path }
