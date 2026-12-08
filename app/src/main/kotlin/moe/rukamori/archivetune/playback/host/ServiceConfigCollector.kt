@@ -36,7 +36,6 @@ import moe.rukamori.archivetune.constants.PlaybackSourceKey
 import moe.rukamori.archivetune.constants.PlayerStreamClient
 import moe.rukamori.archivetune.constants.PlayerStreamClientKey
 import moe.rukamori.archivetune.utils.StreamUrlCache
-import moe.rukamori.archivetune.constants.TogetherClientIdKey
 import moe.rukamori.archivetune.db.MusicDatabase
 import moe.rukamori.archivetune.db.entities.FormatEntity
 import moe.rukamori.archivetune.db.entities.Song
@@ -46,13 +45,6 @@ import moe.rukamori.archivetune.spotify.SpotifyPlaceholders
 import moe.rukamori.archivetune.utils.LikeSourceResolver
 import moe.rukamori.archivetune.playback.EqSettings
 import moe.rukamori.archivetune.playback.resolvers.formatForSource
-import moe.rukamori.archivetune.together.ControlAction
-import moe.rukamori.archivetune.together.TogetherClient
-import moe.rukamori.archivetune.together.TogetherClock
-import moe.rukamori.archivetune.together.TogetherOnlineHost
-import moe.rukamori.archivetune.together.TogetherRole
-import moe.rukamori.archivetune.together.TogetherServer
-import moe.rukamori.archivetune.together.TogetherSessionState
 import moe.rukamori.archivetune.utils.enumPreference
 import moe.rukamori.archivetune.utils.getAsync
 import moe.rukamori.archivetune.utils.preference
@@ -161,71 +153,4 @@ internal class ServiceConfigCollector(
                 virtualizerStrength = 0,
             ),
         )
-
-    val togetherSessionState =
-        MutableStateFlow<TogetherSessionState>(
-            TogetherSessionState.Idle,
-        )
-    var togetherServer: TogetherServer? = null
-    var togetherOnlineHost: TogetherOnlineHost? = null
-    var togetherClient: TogetherClient? = null
-    var togetherBroadcastJob: Job? = null
-    var togetherOnlineConnectJob: Job? = null
-    var togetherClientEventsJob: Job? = null
-    var togetherHeartbeatJob: Job? = null
-    var togetherClock: TogetherClock? = null
-    var togetherSelfParticipantId: String? = null
-    var togetherAuthorityParticipantId: String? = null
-    var togetherLastAppliedQueueHash: String? = null
-    var togetherIsOnlineSession: Boolean = false
-
-    @Volatile
-    var togetherApplyingRemote: Boolean = false
-
-    @Volatile
-    var togetherSuppressEchoUntilElapsedMs: Long = 0L
-
-    @Volatile
-    var togetherLastAppliedRoomStateSentAtElapsedMs: Long = 0L
-
-    @Volatile
-    var togetherLastRemoteAppliedPlayWhenReady: Boolean? = null
-
-    @Volatile
-    var togetherLastRemoteAppliedIndex: Int = -1
-
-    @Volatile
-    var togetherLastSentControlAtElapsedMs: Long = 0L
-
-    @Volatile
-    var togetherLastSentControlAction: ControlAction? = null
-
-    val togetherHostId: String = "host"
-
-    fun isTogetherApplyingRemote(): Boolean = togetherApplyingRemote
-
-    fun isTogetherHostSessionActive(): Boolean {
-        val state = togetherSessionState.value
-        return state is TogetherSessionState.Hosting ||
-            state is TogetherSessionState.HostingOnline ||
-            (
-                state is TogetherSessionState.Joined &&
-                    state.role is TogetherRole.Host
-            )
-    }
-
-    fun isTogetherSessionIdle(): Boolean =
-        togetherSessionState.value is TogetherSessionState.Idle
-
-    fun resetTogetherSessionState() {
-        togetherSessionState.value = TogetherSessionState.Idle
-    }
-
-    suspend fun getOrCreateTogetherClientId(): String {
-        val existing = dataStore.getAsync(TogetherClientIdKey)?.trim().orEmpty()
-        if (existing.isNotBlank()) return existing
-        val generated = UUID.randomUUID().toString()
-        dataStore.edit { prefs -> prefs[TogetherClientIdKey] = generated }
-        return generated
-    }
 }

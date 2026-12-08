@@ -135,19 +135,6 @@ class ServiceSessionHolder {
         )
     }
 
-    fun showTogetherParticipantNotification(
-        context: Context,
-        participantName: String,
-        joined: Boolean,
-    ) {
-        MusicServiceNotification.showTogetherParticipantNotification(
-            context = context,
-            notificationManager = context.getSystemService(NotificationManager::class.java),
-            participantName = participantName,
-            joined = joined,
-        )
-    }
-
     fun startForegroundPlaybackService(service: Service): Boolean {
         val notification =
             try {

@@ -27,7 +27,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import moe.rukamori.archivetune.ui.player.player_0.FullPlayerMotionState
 import moe.rukamori.archivetune.ui.player.player_0.LocalCoverMorphState
-import moe.rukamori.archivetune.ui.player.player_0.PlayerCanvasState
 import moe.rukamori.archivetune.ui.player.player_0.PlayerCoverCard
 import moe.rukamori.archivetune.ui.component.LikeBurstState
 import moe.rukamori.archivetune.ui.player.player_0.PlayerCoverGlow
@@ -45,7 +44,6 @@ import moe.rukamori.archivetune.utils.rememberPreference
 @Composable
 internal fun FullPlayerCoverSlot(
     state: PlayerUiState,
-    canvasState: PlayerCanvasState,
     motionState: FullPlayerMotionState,
     rootCoordinates: LayoutCoordinates?,
     rootHeightPx: Float,
@@ -156,12 +154,6 @@ internal fun FullPlayerCoverSlot(
                     coverUrl = state.coverUrl,
                     placeholderResId = state.placeholderResId,
                     gestureEnabled = motionState.coverGestureEnabled,
-                    mediaId = state.trackUrl,
-                    songTitle = state.title,
-                    artistName = state.artist,
-                    isPlaying = state.isPlaying,
-                    canvasHostEnabled = !state.isImmersiveEnabled,
-                    canvasState = canvasState,
                     onCoverLoaded = {
                         if (!disableCoverAnimations) {
                             coroutineScope.launch {

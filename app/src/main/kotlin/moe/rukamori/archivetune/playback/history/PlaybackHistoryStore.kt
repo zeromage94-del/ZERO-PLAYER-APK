@@ -23,8 +23,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.innertube.PlayerClient
-import moe.rukamori.archivetune.constants.ListenBrainzEnabledKey
-import moe.rukamori.archivetune.constants.ListenBrainzTokenKey
 import moe.rukamori.archivetune.constants.PauseListenHistoryKey
 import moe.rukamori.archivetune.db.entities.Event
 import moe.rukamori.archivetune.extensions.currentMetadata
@@ -36,7 +34,6 @@ import moe.rukamori.archivetune.playback.MusicService
 import moe.rukamori.archivetune.playback.host.currentHistoryPlayedMs
 import moe.rukamori.archivetune.playback.host.historyThresholdMs
 import moe.rukamori.archivetune.playback.host.syncHistoryThresholdJob
-import moe.rukamori.archivetune.ui.screens.settings.ListenBrainzManager
 import moe.rukamori.archivetune.utils.YTPlayerUtils
 import moe.rukamori.archivetune.utils.dataStore
 import moe.rukamori.archivetune.utils.get
@@ -324,26 +321,6 @@ internal class PlaybackHistoryStore(
                 }
             }
 
-            service.ioScope.launch {
-                try {
-                    val song =
-                        service.database.song(mediaId).first()
-                            ?: return@launch
-
-                    val lbEnabled = service.dataStore.get(ListenBrainzEnabledKey, false)
-                    val lbToken = service.dataStore.get(ListenBrainzTokenKey, "")
-                    if (lbEnabled && lbToken.isNotBlank()) {
-                        val endMs = System.currentTimeMillis()
-                        val startMs = endMs - playbackStats.totalPlayTimeMs
-                        try {
-                            ListenBrainzManager.submitFinished(service, lbToken, song, startMs, endMs)
-                        } catch (ie: Exception) {
-                            Timber.tag("MusicService").v(ie, "ListenBrainz finished submit failed")
-                        }
-                    }
-                } catch (_: Exception) {
-                }
-            }
         }
     }
 }

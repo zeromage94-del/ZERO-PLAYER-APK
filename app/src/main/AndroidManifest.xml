@@ -72,20 +72,6 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
 
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-
-                <data
-                    android:host="together"
-                    android:scheme="archivetune" />
-                <data
-                    android:host="together"
-                    android:scheme="yumaplayer" />
-            </intent-filter>
-
             <!-- Youtube filter -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -264,28 +250,6 @@
             android:exported="true"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
-        <service
-            android:name=".musicrecognition.MusicRecognitionTileService"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
-            android:exported="true"
-            android:icon="@drawable/mic"
-            android:label="@string/music_recognition">
-            <intent-filter>
-                <action android:name="android.service.quicksettings.action.QS_TILE" />
-            </intent-filter>
-        </service>
-
-        <service
-            android:name=".aod.AodModeTileService"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
-            android:exported="true"
-            android:icon="@drawable/ic_sleep_timer"
-            android:label="@string/aod_mode">
-            <intent-filter>
-                <action android:name="android.service.quicksettings.action.QS_TILE" />
-            </intent-filter>
-        </service>
-
         <receiver
             android:name=".download.FlacRetryReceiver"
             android:exported="false" />
@@ -401,21 +365,6 @@
             android:name=".ui.screens.settings.PoTokenExtractionActivity"
             android:exported="false"
             android:theme="@style/Theme.ArchiveTune" />
-
-        <activity
-            android:name=".discord.DiscordOAuthCallbackActivity"
-            android:exported="true"
-            android:noHistory="true"
-            android:theme="@style/Theme.ArchiveTune">
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-
-                <data android:scheme="${discordRedirectScheme}" />
-            </intent-filter>
-        </activity>
 
     </application>
 

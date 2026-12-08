@@ -8,8 +8,6 @@ import android.webkit.MimeTypeMap
 import androidx.core.content.IntentCompat
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.models.ParsedIntentAction
-import moe.rukamori.archivetune.musicrecognition.ACTION_MUSIC_RECOGNITION
-import moe.rukamori.archivetune.aod.ACTION_AOD_MODE
 import moe.rukamori.archivetune.ui.screens.login.LOGIN_URL_ARGUMENT
 import java.util.Locale
 
@@ -19,8 +17,8 @@ object IntentParser {
 
         fun isBackupUri(uri: Uri?): Boolean {
             if (uri == null) return false
-            val path = uri.lastPathSegment?.lowercase(java.util.Locale.US)
-            return path?.endsWith(".backup") == true || uri.toString().lowercase(java.util.Locale.US).endsWith(".backup")
+            val path = uri.lastPathSegment?.lowercase(Locale.US)
+            return path?.endsWith(".backup") == true || uri.toString().lowercase(Locale.US).endsWith(".backup")
         }
 
         val dataUri = intent.data
@@ -28,20 +26,12 @@ object IntentParser {
             return dataUri?.let { ParsedIntentAction.BackupRestore(it) }
         }
 
-        if (intent.action == ACTION_MUSIC_RECOGNITION) {
-            return ParsedIntentAction.MusicRecognition
-        }
-
-        if (intent.action == ACTION_AOD_MODE) {
-            return ParsedIntentAction.AodMode
-        }
-
         if (intent.action == "android.media.action.MEDIA_PLAY_FROM_SEARCH") {
             val query = (
-                    intent.getStringExtra("query")
-                        ?: intent.getStringExtra("android.intent.extra.TITLE")
-                        ?: ""
-                    ).trim()
+                intent.getStringExtra("query")
+                    ?: intent.getStringExtra("android.intent.extra.TITLE")
+                    ?: ""
+            ).trim()
             if (query.isNotBlank()) {
                 return ParsedIntentAction.VoiceSearch(query)
             }
@@ -96,10 +86,6 @@ object IntentParser {
         val uri = intent.data ?: intent.extras?.getString(Intent.EXTRA_TEXT)?.let { Uri.parse(it) } ?: return null
 
         val authority = uri.authority?.lowercase()
-        if (uri.scheme.equals("yuma", ignoreCase = true) && authority == "together") {
-            return ParsedIntentAction.TogetherJoin(uri)
-        }
-
         if (uri.scheme.equals("yuma", ignoreCase = true) && authority == "login") {
             return ParsedIntentAction.Login(uri.getQueryParameter(LOGIN_URL_ARGUMENT))
         }

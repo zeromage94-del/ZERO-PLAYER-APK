@@ -64,10 +64,6 @@ class MainActivity : ComponentActivity() {
         get() = intentRouter.pendingBackupRestoreUri
         set(value) { intentRouter.pendingBackupRestoreUri = value }
 
-    private var aodModeLaunchRequestCount: Int
-        get() = intentRouter.aodModeLaunchRequestCount
-        set(value) { intentRouter.aodModeLaunchRequestCount = value }
-
     private val playerConnection: PlayerConnection?
         get() = musicServiceBinding.playerConnection
 
@@ -134,8 +130,6 @@ class MainActivity : ComponentActivity() {
                 onClearPendingIntent = { pendingIntent = null },
                 pendingBackupRestoreUri = pendingBackupRestoreUri,
                 onClearPendingBackupRestoreUri = { pendingBackupRestoreUri = null },
-                aodModeLaunchRequestCount = aodModeLaunchRequestCount,
-                onResetAodLaunchRequestCount = { aodModeLaunchRequestCount = 0 },
                 onNavControllerCreated = { navController = it },
                 onHandleIntent = { intent, controller -> handleIntent(intent, controller) },
                 isOnboardingCompleted = isOnboardingCompleted,

@@ -7,9 +7,7 @@ object PlaybackConstants {
 
     internal fun shouldStopServiceOnTaskRemoved(
         stopMusicOnTaskClearEnabled: Boolean,
-        isHostSessionActive: Boolean,
-        isPlaybackInactive: Boolean,
-    ): Boolean = (isHostSessionActive && isPlaybackInactive) || stopMusicOnTaskClearEnabled
+    ): Boolean = stopMusicOnTaskClearEnabled
 
     const val CHUNK_LENGTH = 8 * 1024 * 1024L
 

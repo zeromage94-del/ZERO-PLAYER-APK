@@ -149,55 +149,22 @@ internal fun LyricsProviderOrderDialog(
 
 @Composable
 internal fun LyricsProvidersSection(
-    enableBetterLyrics: Boolean,
-    onEnableBetterLyricsChange: (Boolean) -> Unit,
     enableYouLyPlusLyrics: Boolean,
     onEnableYouLyPlusLyricsChange: (Boolean) -> Unit,
     enableLrclib: Boolean,
     onEnableLrclibChange: (Boolean) -> Unit,
-    enableKugou: Boolean,
-    onEnableKugouChange: (Boolean) -> Unit,
     enableUnisonLyrics: Boolean,
     onEnableUnisonLyricsChange: (Boolean) -> Unit,
-    enableSimpMusicLyrics: Boolean,
-    onEnableSimpMusicLyricsChange: (Boolean) -> Unit,
     providerOrder: List<PreferredLyricsProvider>,
     onOpenProviderOrderDialog: () -> Unit,
 ) {
     PreferenceGroup(title = stringResource(R.string.providers)) {
         item {
             SwitchPreference(
-                title = { Text(stringResource(R.string.enable_betterlyrics)) },
-                icon = { Icon(painterResource(R.drawable.lyrics), null) },
-                checked = enableBetterLyrics,
-                onCheckedChange = onEnableBetterLyricsChange,
-            )
-        }
-
-        item {
-            SwitchPreference(
                 title = { Text(stringResource(R.string.enable_youlyplus_lyrics)) },
                 icon = { Icon(painterResource(R.drawable.lyrics), null) },
                 checked = enableYouLyPlusLyrics,
                 onCheckedChange = onEnableYouLyPlusLyricsChange,
-            )
-        }
-
-        item {
-            SwitchPreference(
-                title = { Text(stringResource(R.string.enable_lrclib)) },
-                icon = { Icon(painterResource(R.drawable.lyrics), null) },
-                checked = enableLrclib,
-                onCheckedChange = onEnableLrclibChange,
-            )
-        }
-
-        item {
-            SwitchPreference(
-                title = { Text(stringResource(R.string.enable_kugou)) },
-                icon = { Icon(painterResource(R.drawable.lyrics), null) },
-                checked = enableKugou,
-                onCheckedChange = onEnableKugouChange,
             )
         }
 
@@ -212,10 +179,10 @@ internal fun LyricsProvidersSection(
 
         item {
             SwitchPreference(
-                title = { Text(stringResource(R.string.enable_simpmusic_lyrics)) },
+                title = { Text(stringResource(R.string.enable_lrclib)) },
                 icon = { Icon(painterResource(R.drawable.lyrics), null) },
-                checked = enableSimpMusicLyrics,
-                onCheckedChange = onEnableSimpMusicLyricsChange,
+                checked = enableLrclib,
+                onCheckedChange = onEnableLrclibChange,
             )
         }
 

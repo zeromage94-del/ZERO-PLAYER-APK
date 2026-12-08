@@ -63,11 +63,6 @@ import moe.rukamori.archivetune.constants.CrossfadeDurationKey
 import moe.rukamori.archivetune.constants.CrossfadeEnabledKey
 import moe.rukamori.archivetune.constants.CrossfadeGaplessKey
 import moe.rukamori.archivetune.constants.DeviceMutePlaybackRecoveryVolumeKey
-import moe.rukamori.archivetune.constants.DiscordTokenKey
-import moe.rukamori.archivetune.constants.EnableDiscordRPCKey
-import moe.rukamori.archivetune.constants.EnableLastFMScrobblingKey
-import moe.rukamori.archivetune.constants.LastFMSessionKey
-import moe.rukamori.archivetune.constants.LastFMUseNowPlaying
 import moe.rukamori.archivetune.constants.LowDataModeKey
 import moe.rukamori.archivetune.constants.MaxSongCacheSizeKey
 import moe.rukamori.archivetune.constants.PauseOnDeviceMuteKey
@@ -78,9 +73,6 @@ import moe.rukamori.archivetune.constants.TransitionMode
 import moe.rukamori.archivetune.constants.TransitionModeKey
 import moe.rukamori.archivetune.constants.PlayerVolumeKey
 import moe.rukamori.archivetune.constants.RepeatModeKey
-import moe.rukamori.archivetune.constants.ScrobbleDelayPercentKey
-import moe.rukamori.archivetune.constants.ScrobbleDelaySecondsKey
-import moe.rukamori.archivetune.constants.ScrobbleMinSongDurationKey
 import moe.rukamori.archivetune.constants.ShowInlineLyricsKey
 import moe.rukamori.archivetune.constants.ShowLyricsKey
 import moe.rukamori.archivetune.constants.SkipSilenceKey
@@ -94,13 +86,9 @@ import moe.rukamori.archivetune.extensions.collect
 import moe.rukamori.archivetune.extensions.collectLatest
 import moe.rukamori.archivetune.extensions.currentMetadata
 import moe.rukamori.archivetune.extensions.toEnum
-import moe.rukamori.archivetune.lastfm.LastFM
 import moe.rukamori.archivetune.lyrics.LyricsHelper
 import moe.rukamori.archivetune.models.MediaMetadata
-import moe.rukamori.archivetune.scrobbling.LastFmServiceConfig
-import moe.rukamori.archivetune.together.TogetherSessionState
 import moe.rukamori.archivetune.utils.NetworkConnectivityObserver
-import moe.rukamori.archivetune.utils.ScrobbleManager
 import moe.rukamori.archivetune.utils.get
 import timber.log.Timber
 import kotlin.math.roundToLong
@@ -132,8 +120,6 @@ class MusicServiceLifecycle(
         val currentFormat: Flow<FormatEntity?>
         fun updateNotification()
         fun updateCurrentMediaMetadata(metadata: MediaMetadata?)
-        fun dispatchDiscordSync(reason: String, force: Boolean = false)
-        fun ensurePresenceManager()
         fun isAppInForeground(): Boolean
         fun handleMediaNotificationDismissedWhilePausedInBackground()
 
@@ -161,16 +147,12 @@ class MusicServiceLifecycle(
         var crossfadeGapless: Boolean
         var automixEnabled: Boolean
         var automixTransitionPreset: String
-        val togetherSessionState: StateFlow<TogetherSessionState>
         fun schedulePlayerCrossfade()
         fun cancelPlayerCrossfade(resetVolume: Boolean, resetPauseAtEnd: Boolean)
 
         val downloadCache: Cache
         fun registerCacheListener(key: String)
         suspend fun performTrimPlayerCache(limitBytes: Long)
-
-        var scrobbleManager: ScrobbleManager?
-        fun createScrobbleManager(minSongDuration: Int, scrobbleDelayPercent: Float, scrobbleDelaySeconds: Int): ScrobbleManager
 
         val playerInitialized: StateFlow<Boolean>
         val queueRestoreCompleted: MutableStateFlow<Boolean>
@@ -198,10 +180,8 @@ class MusicServiceLifecycle(
         val isNetworkConnected: MutableStateFlow<Boolean>
 
         fun cancelStreamPrefetch()
-        fun setDiscordServiceStopping(stopping: Boolean)
         fun cancelEffectiveVolumeRamp()
         fun cancelAudioRouteRecovery()
-        suspend fun stopTogether()
         fun abandonPlaybackAudioFocus()
         fun releaseServiceAudioEffects()
         fun releaseReserveAndTransitionDecks()
@@ -211,10 +191,6 @@ class MusicServiceLifecycle(
         fun releaseAllCacheListeners()
         fun cancelScopeJob()
 
-        fun isTogetherGuestSessionActive(): Boolean
-        fun isTogetherHostSessionActive(): Boolean
-        fun isTogetherSessionIdle(): Boolean
-        fun resetTogetherSessionState()
         fun stopAndClearPlaybackSession(clearPersistentState: Boolean)
     }
 
@@ -261,7 +237,6 @@ class MusicServiceLifecycle(
         }
 
     private fun handleBluetoothAutoStart() {
-        if (delegate.isTogetherGuestSessionActive()) return
         val player = delegate.player
 
         if (player.currentMediaItem != null &&
@@ -338,10 +313,6 @@ class MusicServiceLifecycle(
             ensureStartedAsForeground()
             return
         }
-        if (!delegate.isTogetherSessionIdle()) {
-            cancelIdleStop()
-            return
-        }
 
         val state = delegate.player.playbackState
         val delayMs =
@@ -356,7 +327,6 @@ class MusicServiceLifecycle(
                 delay(delayMs)
                 if (hasBoundClients) return@launch
                 if (hasResumablePlaybackNotification()) return@launch
-                if (!delegate.isTogetherSessionIdle()) return@launch
                 stopForegroundAndSelf()
             }
     }
@@ -422,19 +392,8 @@ class MusicServiceLifecycle(
             }
         }
 
-        delegate.currentSong.collect(scope) { song ->
+        delegate.currentSong.collect(scope) {
             delegate.updateNotification()
-            delegate.dispatchDiscordSync(
-                reason =
-                    if (song == null) {
-                        "current_song_cleared"
-                    } else {
-                        "current_song_changed"
-                    },
-            )
-            if (song != null && delegate.player.playWhenReady && delegate.player.playbackState == Player.STATE_READY) {
-                delegate.ensurePresenceManager()
-            }
         }
 
         combine(
@@ -509,28 +468,28 @@ class MusicServiceLifecycle(
                 delegate.updateAudioOffload(effectiveOffload)
             }
 
-        combine(delegate.dataStore.data, delegate.togetherSessionState) { prefs, togetherState ->
-            val transitionMode = prefs[TransitionModeKey]?.let { runCatching { TransitionMode.valueOf(it) }.getOrNull() }
-            val enabled = when (transitionMode) {
-                TransitionMode.CROSSFADE, TransitionMode.AUTOMIX -> true
-                TransitionMode.CROSSMIX, TransitionMode.OFF -> false
-                null -> prefs[CrossfadeEnabledKey] ?: false
-            }
-            val durationSeconds = prefs[CrossfadeDurationKey] ?: 5f
-            val gapless = prefs[CrossfadeGaplessKey] ?: true
-            val automix = transitionMode == TransitionMode.AUTOMIX || (transitionMode == null && (prefs[AutomixEnabledKey] ?: false))
-            val automixTransitionPreset = prefs[AutomixTransitionDurationKey] ?: "auto"
-            val effectiveEnabled = enabled && togetherState is TogetherSessionState.Idle
-            val durationMs = (durationSeconds * 1000f).roundToLong()
-                .coerceIn(0L, CrossfadeConstants.CLAMP_MAX_MS)
-            CrossfadeConfig(
-                durationMs = durationMs,
-                automixEnabled = automix,
-                preset = automixTransitionPreset,
-                gapless = gapless,
-                enabled = effectiveEnabled,
-            )
-        }.distinctUntilChanged()
+        delegate.dataStore.data
+            .map { prefs ->
+                val transitionMode = prefs[TransitionModeKey]?.let { runCatching { TransitionMode.valueOf(it) }.getOrNull() }
+                val enabled = when (transitionMode) {
+                    TransitionMode.CROSSFADE, TransitionMode.AUTOMIX -> true
+                    TransitionMode.CROSSMIX, TransitionMode.OFF -> false
+                    null -> prefs[CrossfadeEnabledKey] ?: false
+                }
+                val durationSeconds = prefs[CrossfadeDurationKey] ?: 5f
+                val gapless = prefs[CrossfadeGaplessKey] ?: true
+                val automix = transitionMode == TransitionMode.AUTOMIX || (transitionMode == null && (prefs[AutomixEnabledKey] ?: false))
+                val automixTransitionPreset = prefs[AutomixTransitionDurationKey] ?: "auto"
+                val durationMs = (durationSeconds * 1000f).roundToLong()
+                    .coerceIn(0L, CrossfadeConstants.CLAMP_MAX_MS)
+                CrossfadeConfig(
+                    durationMs = durationMs,
+                    automixEnabled = automix,
+                    preset = automixTransitionPreset,
+                    gapless = gapless,
+                    enabled = enabled,
+                )
+            }.distinctUntilChanged()
             .collectLatest(scope) { config ->
                 delegate.crossfadeConfig = config
                 delegate.crossfadeEnabled = config.enabled
@@ -580,29 +539,6 @@ class MusicServiceLifecycle(
             }
 
         delegate.dataStore.data
-            .map { it[DiscordTokenKey] to (it[EnableDiscordRPCKey] ?: true) }
-            .debounce(300)
-            .distinctUntilChanged()
-            .collectLatest(scope) { (key, enabled) ->
-                delegate.dispatchDiscordSync(
-                    reason =
-                        when {
-                            !enabled -> "discord_rpc_disabled"
-                            key.isNullOrBlank() -> "discord_token_missing"
-                            else -> "discord_token_or_toggle_changed"
-                        },
-                    force = !enabled || key.isNullOrBlank(),
-                )
-                if (!key.isNullOrBlank() && enabled) {
-                    if (delegate.player.playbackState == Player.STATE_READY && delegate.player.playWhenReady) {
-                        delegate.currentSong.value?.let {
-                            delegate.ensurePresenceManager()
-                        }
-                    }
-                }
-            }
-
-        delegate.dataStore.data
             .map { prefs ->
                 (prefs[SmartTrimmerKey] ?: false) to (prefs[MaxSongCacheSizeKey] ?: 1024)
             }.debounce(300)
@@ -616,59 +552,6 @@ class MusicServiceLifecycle(
                 val safeSizeMb = maxSongCacheSizeMb.toLong().coerceAtMost(Long.MAX_VALUE / bytesPerMb)
                 val limitBytes = safeSizeMb * bytesPerMb
                 delegate.performTrimPlayerCache(limitBytes)
-            }
-
-        delegate.dataStore.data
-            .map { preferences ->
-                val serviceConfig = LastFmServiceConfig.fromPreferences(preferences)
-                Triple(
-                    preferences[EnableLastFMScrobblingKey] ?: false,
-                    !preferences[LastFMSessionKey].isNullOrBlank(),
-                    serviceConfig.initialized,
-                )
-            }.debounce(300)
-            .distinctUntilChanged()
-            .collect(scope) { (enabled, hasSession, serviceConfigured) ->
-                val shouldEnable = enabled && hasSession && serviceConfigured
-                if (shouldEnable && delegate.scrobbleManager == null) {
-                    val delayPercent = delegate.dataStore.get(ScrobbleDelayPercentKey, LastFM.DEFAULT_SCROBBLE_DELAY_PERCENT)
-                    val minSongDuration = delegate.dataStore.get(ScrobbleMinSongDurationKey, LastFM.DEFAULT_SCROBBLE_MIN_SONG_DURATION)
-                    val delaySeconds = delegate.dataStore.get(ScrobbleDelaySecondsKey, LastFM.DEFAULT_SCROBBLE_DELAY_SECONDS)
-
-                    delegate.scrobbleManager =
-                        delegate.createScrobbleManager(
-                            minSongDuration = minSongDuration,
-                            scrobbleDelayPercent = delayPercent,
-                            scrobbleDelaySeconds = delaySeconds,
-                        )
-                    delegate.scrobbleManager?.useNowPlaying = delegate.dataStore.get(LastFMUseNowPlaying, false)
-                } else if (!shouldEnable && delegate.scrobbleManager != null) {
-                    delegate.scrobbleManager?.destroy()
-                    delegate.scrobbleManager = null
-                }
-            }
-
-        delegate.dataStore.data
-            .map { it[LastFMUseNowPlaying] ?: false }
-            .distinctUntilChanged()
-            .collectLatest(scope) {
-                delegate.scrobbleManager?.useNowPlaying = it
-            }
-
-        delegate.dataStore.data
-            .map { prefs ->
-                Triple(
-                    prefs[ScrobbleDelayPercentKey] ?: LastFM.DEFAULT_SCROBBLE_DELAY_PERCENT,
-                    prefs[ScrobbleMinSongDurationKey] ?: LastFM.DEFAULT_SCROBBLE_MIN_SONG_DURATION,
-                    prefs[ScrobbleDelaySecondsKey] ?: LastFM.DEFAULT_SCROBBLE_DELAY_SECONDS,
-                )
-            }.distinctUntilChanged()
-            .collect(scope) { (delayPercent, minSongDuration, delaySeconds) ->
-                delegate.scrobbleManager?.let {
-                    it.scrobbleDelayPercent = delayPercent
-                    it.minSongDuration = minSongDuration
-                    it.scrobbleDelaySeconds = delaySeconds
-                }
             }
 
         scope.launch(Dispatchers.IO) {
@@ -702,11 +585,6 @@ class MusicServiceLifecycle(
 
     fun onDestroy(callSuper: () -> Unit) {
         delegate.cancelStreamPrefetch()
-        delegate.setDiscordServiceStopping(true)
-        delegate.dispatchDiscordSync(
-            reason = "service_destroy",
-            force = true,
-        )
         callSuper()
         delegate.cancelEffectiveVolumeRamp()
         delegate.cancelPlayerCrossfade(resetVolume = false, resetPauseAtEnd = true)
@@ -717,10 +595,6 @@ class MusicServiceLifecycle(
         }
         unregisterBluetoothReceiver()
         delegate.removeMuteRecoveryObserver()
-        try {
-            scope.launch { delegate.stopTogether() }
-        } catch (_: Exception) {
-        }
         try {
             delegate.connectivityObserver.unregister()
         } catch (_: Exception) {
@@ -786,33 +660,11 @@ class MusicServiceLifecycle(
         val stopMusicOnTaskClearEnabled = delegate.dataStore.get(StopMusicOnTaskClearKey, false)
 
         try {
-            val isHostSessionActive = delegate.isTogetherHostSessionActive()
             val player = delegate.player
-            val isPlaybackInactive = player.playbackState == Player.STATE_IDLE || player.mediaItemCount == 0
-
-            if (PlaybackConstants.shouldStopServiceOnTaskRemoved(stopMusicOnTaskClearEnabled, isHostSessionActive, isPlaybackInactive)) {
-                if (stopMusicOnTaskClearEnabled) {
-                    delegate.setDiscordServiceStopping(true)
-                    delegate.dispatchDiscordSync(
-                        reason = "task_removed_stop_music_on_task_clear",
-                        force = true,
-                    )
-                    runCatching { delegate.stopAndClearPlaybackSession(clearPersistentState = true) }
-                    stopForegroundAndSelf()
-                    return
-                }
-
-                if (isHostSessionActive && isPlaybackInactive) {
-                    delegate.setDiscordServiceStopping(true)
-                    delegate.dispatchDiscordSync(
-                        reason = "task_removed_host_inactive",
-                        force = true,
-                    )
-                    runCatching { scope.launch { delegate.stopTogether() } }
-                    runCatching { delegate.resetTogetherSessionState() }
-                    delegate.stopSelfService()
-                    return
-                }
+            if (PlaybackConstants.shouldStopServiceOnTaskRemoved(stopMusicOnTaskClearEnabled)) {
+                runCatching { delegate.stopAndClearPlaybackSession(clearPersistentState = true) }
+                stopForegroundAndSelf()
+                return
             }
 
             if (delegate.dataStore.get(PersistentQueueKey, true) && player.mediaItemCount > 0) {

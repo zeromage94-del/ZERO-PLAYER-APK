@@ -12,10 +12,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import moe.rukamori.archivetune.constants.PreferredLyricsProvider
 import moe.rukamori.archivetune.db.entities.LyricsEntity
 import moe.rukamori.archivetune.lyrics.parsing.LrcParser
-import moe.rukamori.archivetune.lyrics.providers.BetterLyricsProvider
-import moe.rukamori.archivetune.lyrics.providers.KuGouLyricsProvider
 import moe.rukamori.archivetune.lyrics.providers.LrcLibLyricsProvider
-import moe.rukamori.archivetune.lyrics.providers.SimpMusicLyricsProvider
 import moe.rukamori.archivetune.lyrics.providers.UnisonLyricsProvider
 import moe.rukamori.archivetune.lyrics.providers.YouLyPlusLyricsProvider
 
@@ -47,11 +44,8 @@ object LyricsCandidatesManager {
 
     fun resolveProvider(provider: PreferredLyricsProvider): LyricsProvider =
         when (provider) {
-            PreferredLyricsProvider.BETTER_LYRICS -> BetterLyricsProvider
             PreferredLyricsProvider.YOULY_PLUS -> YouLyPlusLyricsProvider
             PreferredLyricsProvider.LRCLIB -> LrcLibLyricsProvider
-            PreferredLyricsProvider.KUGOU -> KuGouLyricsProvider
-            PreferredLyricsProvider.SIMPMUSIC -> SimpMusicLyricsProvider
             PreferredLyricsProvider.UNISON -> UnisonLyricsProvider
         }
 

@@ -95,8 +95,6 @@ fun ScaffoldShell(
     onClearPendingIntent: () -> Unit,
     pendingBackupRestoreUri: Uri?,
     onClearPendingBackupRestoreUri: () -> Unit,
-    aodModeLaunchRequestCount: Int,
-    onResetAodLaunchRequestCount: () -> Unit,
     onHandleIntent: (Intent?, NavHostController) -> Unit,
 ) {
     BoxWithConstraints(
@@ -206,8 +204,6 @@ fun ScaffoldShell(
                             homeViewModel = appState.homeViewModel,
                             systemBarController = systemBarController,
                             window = activity.window,
-                            aodModeLaunchRequestCount = aodModeLaunchRequestCount,
-                            onResetAodLaunchRequestCount = onResetAodLaunchRequestCount,
                             useDarkTheme = useDarkTheme,
                             shouldShowHomeShuffleButton = appState.shouldShowHomeShuffleButton,
                             navigationItems = appState.navigationItems,

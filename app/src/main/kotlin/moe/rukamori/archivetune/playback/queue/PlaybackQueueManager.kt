@@ -7,7 +7,6 @@
 package moe.rukamori.archivetune.playback.queue
 
 import moe.rukamori.archivetune.playback.MusicService
-import moe.rukamori.archivetune.playback.together.TogetherGuestCoordinator
 
 import androidx.annotation.OptIn
 import androidx.datastore.core.DataStore
@@ -50,7 +49,7 @@ internal class PlaybackQueueManager(
         var queueOriginRoute: String?
     }
 
-    interface Delegate : ReadOnlyTimelineDelegate, TogetherGuestCoordinator.Delegate {
+    interface Delegate : ReadOnlyTimelineDelegate {
         fun getMediaItemAt(index: Int): MediaItem; fun getPlaybackState(): Int; fun getCurrentMetadata(): MediaMetadata?
         fun isShuffleModeEnabled(): Boolean; fun setShuffleModeEnabled(enabled: Boolean); fun setShuffleOrder(shuffleOrder: ShuffleOrder)
         fun setMediaItem(item: MediaItem); fun setMediaItems(items: List<MediaItem>, index: Int, positionMs: Long)
@@ -58,12 +57,13 @@ internal class PlaybackQueueManager(
         fun removeMediaItem(index: Int); fun removeMediaItems(fromIndex: Int, toIndex: Int); fun clearMediaItems()
         fun prepare(); fun play(); fun stop(); fun seekToNext(); fun seekToDefaultPosition(index: Int)
         fun setPlayWhenReady(playWhenReady: Boolean); fun isPlayWhenReady(): Boolean
-        fun cancelIdleStop(); fun promoteToStartedService(); fun ensureStartedAsForeground()
+        fun cancelIdleStop(); fun promoteToStartedService(); fun ensureStartedAsForeground(); fun ensureScopesActive()
         fun cancelRestoredQueueHydration(); fun cancelCrossfade(resetVolume: Boolean, resetPauseAtEnd: Boolean)
         fun setSuppressAutoPlayback(suppress: Boolean); fun setInitializingQueue(isInitializing: Boolean); fun setInfiniteQueueLoading(isLoading: Boolean)
         fun cancelNetworkStallRecovery(); fun setWaitingForNetworkConnection(waiting: Boolean); fun clearCurrentMediaMetadata()
         fun abandonAudioFocus(); fun closeAudioEffectSession(); fun resetConsecutivePlaybackErr()
         fun recordAutoAddedMediaId(mediaId: String); fun clearAutoAddedMediaIds()
+        fun getString(resId: Int): String
         fun showToast(resId: Int)
         fun isCurrentSongLocal(): Boolean; fun isCurrentPlaybackItemLocal(metadata: MediaMetadata): Boolean
         fun getCurrentSong(): Song?; fun getCurrentMediaMetadata(): MediaMetadata?; fun downloadSong(song: SongEntity)
@@ -72,9 +72,6 @@ internal class PlaybackQueueManager(
         fun isSuppressAutoPlayback(): Boolean
         fun getRepeatMode(): Int
     }
-
-    private val togetherGuestCoordinator =
-        TogetherGuestCoordinator(scope, dataStore, delegate, ioDispatcher)
 
     private val queueDelegate = object : QueuePlayOrchestrator.Delegate,
         QueueMutationCommands.Delegate,
@@ -113,9 +110,6 @@ internal class PlaybackQueueManager(
         override fun setInfiniteQueueLoading(isLoading: Boolean) = delegate.setInfiniteQueueLoading(isLoading)
         override fun recordAutoAddedMediaId(mediaId: String) = delegate.recordAutoAddedMediaId(mediaId)
         override fun clearAutoAddedMediaIds() = delegate.clearAutoAddedMediaIds()
-        override fun getTogetherSessionState(): Any? = delegate.getTogetherSessionState()
-        override fun isTogetherApplyingRemote(): Boolean = delegate.isTogetherApplyingRemote()
-        override fun showTogetherNotice(message: String, key: String) = delegate.showTogetherNotice(message, key)
         override fun getString(resId: Int): String = delegate.getString(resId)
         override fun showToast(resId: Int) = delegate.showToast(resId)
         override fun cancelNetworkStallRecovery() = delegate.cancelNetworkStallRecovery()
@@ -127,8 +121,6 @@ internal class PlaybackQueueManager(
         override fun clearAutomix() = this@PlaybackQueueManager.clearAutomix()
         override fun clearPersistedQueueFiles() = persistenceStore.clearPersistedQueueFiles()
         override fun resetQueueHolders() = playOrchestrator.resetQueueHolders()
-        override fun gatePlayQueue(queue: Queue, playWhenReady: Boolean): Boolean =
-            togetherGuestCoordinator.gatePlayQueue(queue, playWhenReady)
         override fun cancelIdleStop() = delegate.cancelIdleStop(); override fun promoteToStartedService() = delegate.promoteToStartedService()
         override fun ensureStartedAsForeground() = delegate.ensureStartedAsForeground(); override fun ensureScopesActive() = delegate.ensureScopesActive()
         override fun setInitializingQueue(isInitializing: Boolean) = delegate.setInitializingQueue(isInitializing)
@@ -216,13 +208,13 @@ internal class PlaybackQueueManager(
     fun playNext(items: List<MediaItem>) {
         val filtered = filterBlockedItems(items)
         if (filtered.isEmpty()) return
-        if (!togetherGuestCoordinator.gatePlayNext(filtered)) queueMutationCommands.performPlayNextHostInsert(filtered)
+        queueMutationCommands.performPlayNextHostInsert(filtered)
     }
 
     fun addToQueue(items: List<MediaItem>) {
         val filtered = filterBlockedItems(items)
         if (filtered.isEmpty()) return
-        if (!togetherGuestCoordinator.gateAddToQueue(filtered)) queueMutationCommands.performAddToQueueHostInsert(filtered)
+        queueMutationCommands.performAddToQueueHostInsert(filtered)
     }
 
     fun playFromVoiceSearch(query: String) = libraryToggles.playFromVoiceSearch(query)

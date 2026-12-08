@@ -34,13 +34,7 @@ import androidx.compose.ui.unit.dp
 import moe.rukamori.archivetune.LocalAnimationsDisabled
 import moe.rukamori.archivetune.audiodsp.AudioLabEqSettings
 import moe.rukamori.archivetune.audiodsp.AudioTap
-import moe.rukamori.archivetune.audiodsp.StageSettings
 import moe.rukamori.archivetune.audiodsp.lowMidHighAverages
-import moe.rukamori.archivetune.ui.screens.audiolab.stage.DefaultCameraPitch
-import moe.rukamori.archivetune.ui.screens.audiolab.stage.DefaultCameraYaw
-import moe.rukamori.archivetune.ui.screens.audiolab.stage.StageView
-import moe.rukamori.archivetune.ui.screens.audiolab.stage.drawStageRoom
-import moe.rukamori.archivetune.ui.screens.audiolab.stage.rememberStageCanvasPalette
 import moe.rukamori.archivetune.ui.settings.SettingsAnimations
 import moe.rukamori.archivetune.ui.theme.LocalYumaColors
 import kotlin.math.roundToInt
@@ -206,69 +200,6 @@ fun FxSketch(
             drawPath(path = fPath, brush = sheen, style = stroke)
             drawPath(path = xPath, brush = sheen, style = stroke)
         }
-    }
-}
-
-@Composable
-fun StageSketch(
-    stage: StageSettings,
-    isPlaying: Boolean,
-    modifier: Modifier = Modifier,
-    stageLevelsProvider: (() -> FloatArray)? = null,
-) {
-    val animationsDisabled = LocalAnimationsDisabled.current
-    val palette = rememberStageCanvasPalette()
-    val timeState = remember { mutableFloatStateOf(0f) }
-    val smoothedLevels = remember { FloatArray(6) }
-
-    val on by animateFloatAsState(
-        targetValue = if (stage.enabled) 1f else 0f,
-        animationSpec = if (animationsDisabled) snap() else tween(400),
-        label = "stageSketchOn",
-    )
-
-    val shouldAnimate = stage.enabled && isPlaying && !animationsDisabled
-    LaunchedEffect(shouldAnimate) {
-        if (!shouldAnimate) {
-            smoothedLevels.fill(0f)
-            timeState.floatValue = 0f
-            return@LaunchedEffect
-        }
-        val startNanos = withFrameNanos { it }
-        while (true) {
-            withFrameNanos { now ->
-                val raw = stageLevelsProvider?.invoke()
-                if (raw != null) {
-                    for (i in smoothedLevels.indices) {
-                        val target = sqrt(raw.getOrElse(i) { 0f }.coerceIn(0f, 1f))
-                        val cur = smoothedLevels[i]
-                        smoothedLevels[i] += (target - cur) * if (target > cur) 0.45f else 0.12f
-                    }
-                }
-                timeState.floatValue = (now - startNanos) / 1_000_000_000f
-            }
-        }
-    }
-
-    Canvas(modifier = modifier) {
-        val t = timeState.floatValue
-        val yaw = DefaultCameraYaw + if (shouldAnimate) sin(t * 0.45f) * 14f else 0f
-        val intSize = IntSize(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1))
-        val view = StageView(
-            size = intSize,
-            box = stage.box,
-            yawDeg = yaw,
-            pitchDeg = DefaultCameraPitch + 6f,
-        )
-        drawStageRoom(
-            view = view,
-            stage = stage,
-            selectedKey = null,
-            levels = smoothedLevels,
-            palette = palette,
-            on = on,
-            compact = true,
-        )
     }
 }
 

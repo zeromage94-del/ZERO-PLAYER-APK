@@ -38,7 +38,6 @@ import moe.rukamori.archivetune.constants.DefaultOpenTabKey
 import moe.rukamori.archivetune.constants.EnableHapticFeedbackKey
 import moe.rukamori.archivetune.constants.FloatingToolbarHeight
 import moe.rukamori.archivetune.constants.UpdateChannel
-import moe.rukamori.archivetune.musicrecognition.ACTION_MUSIC_RECOGNITION
 import moe.rukamori.archivetune.network.NetworkBannerUiState
 import moe.rukamori.archivetune.ui.PlayerViewModel
 import moe.rukamori.archivetune.ui.component.BottomSheetState
@@ -80,7 +79,6 @@ class ScaffoldAppState(
     val blurNavBar: Boolean,
     val blurRadius: Float,
     val tabOpenedFromShortcut: NavigationTab?,
-    val launchMusicRecognitionFromShortcut: Boolean,
     val topLevelScreens: List<String>,
     val searchState: ScaffoldSearchState,
     val shouldShowNavigationBar: Boolean,
@@ -143,7 +141,6 @@ fun rememberScaffoldAppState(
             else -> null
         }
     }
-    val launchMusicRecognitionFromShortcut = remember { activity.intent?.action == ACTION_MUSIC_RECOGNITION }
     val topLevelScreens = remember(navigationItems) { navigationItems.map(Screens::route) + "settings" }
 
     val searchState = rememberScaffoldSearchState(
@@ -236,7 +233,7 @@ fun rememberScaffoldAppState(
     return remember(
         topInset, bottomInset, isTvDevice, useRail, updateViewModel, updateState, coroutineScope, homeViewModel,
         networkBannerState, navBackStackEntry, currentRoute, isYearInMusicScreen, navigationItems, defaultOpenTab,
-        blurNavBar, blurRadius, tabOpenedFromShortcut, launchMusicRecognitionFromShortcut, topLevelScreens,
+        blurNavBar, blurRadius, tabOpenedFromShortcut, topLevelScreens,
         searchState, shouldShowNavigationBar, shouldShowTopBar, shouldShowHomeShuffleButton, floatingToolbarBottomPadding,
         navVisibleHeight, playerBottomSheetState, isMiniPlayerVisible, playerAwareWindowInsets, scrollController,
         yumaHaptics, customHaptic,
@@ -247,7 +244,7 @@ fun rememberScaffoldAppState(
             homeViewModel = homeViewModel, networkBannerState = networkBannerState, navBackStackEntry = navBackStackEntry,
             currentRoute = currentRoute, isYearInMusicScreen = isYearInMusicScreen, navigationItems = navigationItems,
             defaultOpenTab = defaultOpenTab, blurNavBar = blurNavBar, blurRadius = blurRadius,
-            tabOpenedFromShortcut = tabOpenedFromShortcut, launchMusicRecognitionFromShortcut = launchMusicRecognitionFromShortcut,
+            tabOpenedFromShortcut = tabOpenedFromShortcut,
             topLevelScreens = topLevelScreens, searchState = searchState, shouldShowNavigationBar = shouldShowNavigationBar,
             shouldShowTopBar = shouldShowTopBar, shouldShowHomeShuffleButton = shouldShowHomeShuffleButton,
             floatingToolbarBottomPadding = floatingToolbarBottomPadding, navVisibleHeight = navVisibleHeight,

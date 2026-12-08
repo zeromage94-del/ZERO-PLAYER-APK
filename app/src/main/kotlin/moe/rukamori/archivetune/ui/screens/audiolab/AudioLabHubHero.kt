@@ -72,7 +72,6 @@ fun AudioLabSpectrumHero(
     isPlaying: Boolean,
     onToggleBypass: () -> Unit,
     onNavigateEq: () -> Unit,
-    onNavigateStage: () -> Unit,
     onNavigateFx: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -98,10 +97,9 @@ fun AudioLabSpectrumHero(
         }
     }
 
-    val activeNodes = remember(state, onNavigateEq, onNavigateStage, onNavigateFx) {
+    val activeNodes = remember(state, onNavigateEq, onNavigateFx) {
         buildList {
             if (state.eq.enabled) add(SignalChainNode("eq", R.string.audio_lab_eq_title, onNavigateEq))
-            if (state.stage.enabled) add(SignalChainNode("stage", R.string.stage_title, onNavigateStage))
             if (state.reverb.enabled) add(SignalChainNode("reverb", R.string.audio_lab_reverb_title, onNavigateFx))
             if (state.eightD.enabled) add(SignalChainNode("eight_d", R.string.audio_lab_eight_d_title, onNavigateFx))
             if (state.loudness.enabled) add(SignalChainNode("loudness", R.string.audio_lab_loudness_title, onNavigateFx))

@@ -10,8 +10,8 @@ import moe.rukamori.archivetune.lyrics.model.LyricsEntry
 import moe.rukamori.archivetune.lyrics.model.WordTimestamp
 
 import android.text.format.DateUtils
-import moe.rukamori.archivetune.betterlyrics.QRCParser
-import moe.rukamori.archivetune.betterlyrics.TTMLParser
+import moe.rukamori.archivetune.lyrics.parsing.ttml.QRCParser
+import moe.rukamori.archivetune.lyrics.parsing.ttml.TTMLParser
 import moe.rukamori.archivetune.db.entities.LyricsEntity
 
 @Suppress("RegExpRedundantEscape")

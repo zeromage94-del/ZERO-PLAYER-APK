@@ -27,9 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.media3.ui.AspectRatioFrameLayout
 import moe.rukamori.archivetune.R
-import moe.rukamori.archivetune.ui.player.canvas.ui.CanvasArtworkPlayer
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
@@ -53,8 +51,7 @@ internal fun SongSequence(
     val songPage = s.pages[P_SONG]
     val songs = data.songs
     val hero = data.heroSong ?: return
-    val canvasUrl = data.canvasUrls[hero.id]
-    val hasCanvas = !canvasUrl.isNullOrBlank()
+    val hasCanvas = false
     val n = songs.size.coerceAtLeast(1)
     val density = LocalDensity.current
     val cover = geo.dp(163f)
@@ -89,36 +86,6 @@ internal fun SongSequence(
     Box(modifier = Modifier
         .fillMaxSize()
         .zoomBlurOut { songPage.exit.value }) {
-        if (hasCanvas) {
-            val canvasBackdropAlpha = {
-                easeOutCubic(s.heroCover.value) * (1f - easeInCubic(songPage.exit.value))
-            }
-            CanvasArtworkPlayer(
-                primaryUrl = canvasUrl,
-                fallbackUrl = null,
-                isPlaying = !s.isPaused && !s.sheetOpen,
-                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        alpha = canvasBackdropAlpha()
-                    },
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        alpha = canvasBackdropAlpha()
-                    }
-                    .background(
-                        Brush.verticalGradient(
-                            0.0f to Color.Black.copy(alpha = 0.42f),
-                            0.5f to Color.Black.copy(alpha = 0.30f),
-                            1.0f to Color.Black.copy(alpha = 0.82f),
-                        ),
-                    ),
-            )
-        }
         if (visible(grid)) {
             for (c in -GridCols..GridCols) {
                 for (r in -GridRows..GridRows) {

@@ -47,7 +47,6 @@ internal class QueuePlayOrchestrator(
     private val database: MusicDatabase? = null,
 ) {
     interface Delegate : ReadOnlyTimelineDelegate {
-        fun gatePlayQueue(queue: Queue, playWhenReady: Boolean): Boolean
         fun cancelIdleStop()
         fun promoteToStartedService()
         fun ensureStartedAsForeground()
@@ -126,7 +125,6 @@ internal class QueuePlayOrchestrator(
     }
 
     fun playQueue(queue: Queue, playWhenReady: Boolean = true) {
-        if (delegate.gatePlayQueue(queue, playWhenReady)) return
         val orchestratorStartNanos = if (moe.rukamori.archivetune.BuildConfig.DEBUG) PlaybackTiming.nowNanos() else 0L
         val targetMediaId = queue.preloadItem?.id
             ?: (queue as? moe.rukamori.archivetune.playback.queues.LocalAlbumRadio)?.let { it.albumWithSongs.songs.getOrNull(it.startIndex)?.id }

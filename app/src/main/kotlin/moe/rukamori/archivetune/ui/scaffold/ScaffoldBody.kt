@@ -62,7 +62,6 @@ internal fun ScaffoldBody(
         disableAnimations = disableAnimations,
         isTvDevice = appState.isTvDevice,
         contentAreaFocusRequester = appState.searchState.contentAreaFocusRequester,
-        launchMusicRecognitionFromShortcut = appState.launchMusicRecognitionFromShortcut,
         tabOpenedFromShortcut = appState.tabOpenedFromShortcut,
         defaultOpenTab = appState.defaultOpenTab,
         navigationItems = appState.navigationItems,

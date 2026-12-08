@@ -37,6 +37,8 @@ import moe.rukamori.archivetune.constants.AudioQuality
 import moe.rukamori.archivetune.constants.FlacQuality
 import moe.rukamori.archivetune.download.FlacDownloader
 import moe.rukamori.archivetune.download.FlacDownloaderEntryPoint
+import moe.rukamori.archivetune.innertube.YouTube
+import moe.rukamori.archivetune.innertube.models.SongItem
 import moe.rukamori.archivetune.utils.YTPlayerUtils
 import timber.log.Timber
 import java.io.File
@@ -49,6 +51,11 @@ internal class RecapSnippetPlayer(private val context: Context, private val scop
         val source: String,
     )
 
+    private data class PooledPlayer(
+        val exo: ExoPlayer,
+        val failed: AtomicBoolean,
+    )
+
     private var player: ExoPlayer? = null
     private var playingId: String? = null
     var currentSongId by mutableStateOf<String?>(null)
@@ -58,7 +65,7 @@ internal class RecapSnippetPlayer(private val context: Context, private val scop
     private var prewarmJob: Job? = null
     private var released = false
     private val streamUriCache = ConcurrentHashMap<String, ResolvedSnippet>()
-    private val pool = LinkedHashMap<String, ExoPlayer>(4, 0.75f, true)
+    private val pool = LinkedHashMap<String, PooledPlayer>(4, 0.75f, true)
     private val prebufferJobs = mutableMapOf<String, Job>()
 
     private val _isMuted = mutableStateOf(false)
@@ -107,10 +114,11 @@ internal class RecapSnippetPlayer(private val context: Context, private val scop
                     if (released || songId == playingId || pool.containsKey(songId)) return@launch
                     val failed = AtomicBoolean(false)
                     val exo = buildPreparedPlayer(resolved.uri, songId, failed)
-                    putInPool(songId, exo)
+                    val pooled = PooledPlayer(exo, failed)
+                    putInPool(songId, pooled)
                     val ready = seekToHighlightWhenReady(exo, failed)
                     if (!ready || released) {
-                        if (pool.remove(songId) === exo) {
+                        if (pool.remove(songId) === pooled) {
                             exo.release()
                         }
                     }
@@ -133,12 +141,21 @@ internal class RecapSnippetPlayer(private val context: Context, private val scop
         previous?.let { retire(it, 500L) }
 
         prebufferJobs.remove(songId)?.cancel()
-        val pooled = pool.remove(songId)
+        val pooled = pool.remove(songId)?.takeIf { p ->
+            val healthy = !p.failed.get() &&
+                p.exo.playerError == null &&
+                p.exo.playbackState != Player.STATE_ENDED &&
+                p.exo.playbackState != Player.STATE_IDLE
+            if (!healthy) {
+                p.exo.release()
+            }
+            healthy
+        }
 
         job = scope.launch {
-            val failed = AtomicBoolean(false)
+            val failed = pooled?.failed ?: AtomicBoolean(false)
             val exo = if (pooled != null) {
-                pooled
+                pooled.exo
             } else {
                 val resolved = resolveStreamUri(songId)
                 if (resolved == null) {
@@ -294,6 +311,46 @@ internal class RecapSnippetPlayer(private val context: Context, private val scop
                 }
             }
 
+            // Tier 5: Fallback por busca no YouTube Music (título + artista) para faixas sp_/locais sem Qobuz
+            if (song != null) {
+                val primaryArtist = song.artists.firstOrNull { it.name.isNotBlank() }?.name.orEmpty()
+                val cleanTitle = song.song.title
+                    .replace(Regex("""\s*[\(\[].*?[\)\]]"""), "")
+                    .trim()
+                    .ifBlank { song.song.title }
+                val searchQuery = "$cleanTitle $primaryArtist".trim()
+                if (searchQuery.isNotBlank()) {
+                    val matchedVideoId = try {
+                        YouTube.search(
+                            query = searchQuery,
+                            filter = YouTube.SearchFilter.FILTER_SONG,
+                        ).getOrNull()?.items?.filterIsInstance<SongItem>()?.firstOrNull()?.id
+                    } catch (ce: CancellationException) {
+                        throw ce
+                    } catch (t: Throwable) {
+                        Timber.tag(TAG).w(t, "YouTube search fallback failed for recap songId=%s", songId)
+                        null
+                    }
+                    if (!matchedVideoId.isNullOrBlank()) {
+                        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+                        val searchedUrl = try {
+                            YTPlayerUtils.playerResponseForPlayback(
+                                videoId = matchedVideoId,
+                                audioQuality = AudioQuality.AUTO,
+                                connectivityManager = cm,
+                            ).getOrNull()?.streamUrl
+                        } catch (ce: CancellationException) {
+                            throw ce
+                        } catch (_: Throwable) {
+                            null
+                        }
+                        if (!searchedUrl.isNullOrBlank()) {
+                            return@withContext ResolvedSnippet(Uri.parse(searchedUrl), "youtube_search")
+                        }
+                    }
+                }
+            }
+
             null
         }
         if (resolved != null) {
@@ -362,19 +419,19 @@ internal class RecapSnippetPlayer(private val context: Context, private val scop
         return true
     }
 
-    private fun putInPool(songId: String, exo: ExoPlayer) {
-        pool[songId] = exo
+    private fun putInPool(songId: String, pooled: PooledPlayer) {
+        pool[songId] = pooled
         while (pool.size > MAX_POOL_SIZE) {
             val eldest = pool.entries.firstOrNull() ?: break
             pool.remove(eldest.key)
-            eldest.value.release()
+            eldest.value.exo.release()
         }
     }
 
     private fun clearPool() {
         prebufferJobs.values.forEach { it.cancel() }
         prebufferJobs.clear()
-        pool.values.forEach { it.release() }
+        pool.values.forEach { it.exo.release() }
         pool.clear()
     }
 

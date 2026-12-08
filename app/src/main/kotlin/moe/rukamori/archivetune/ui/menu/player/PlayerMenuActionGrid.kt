@@ -37,13 +37,12 @@ internal fun PlayerMenuActionGrid(
     librarySong: Song?,
     isLocalMedia: Boolean,
     isInSpeedDial: Boolean,
-    isQueueTrigger: Boolean?,
+    @Suppress("UNUSED_PARAMETER") isQueueTrigger: Boolean?,
     songPin: SpeedDialPin,
     speedDialPins: List<SpeedDialPin>,
-    castPlayerMenuAction: NewAction?,
     playerConnection: PlayerConnection,
-    navController: NavController,
-    playerBottomSheetState: BottomSheetState,
+    @Suppress("UNUSED_PARAMETER") navController: NavController,
+    @Suppress("UNUSED_PARAMETER") playerBottomSheetState: BottomSheetState,
     context: Context,
     onSpeedDialSongIdsChange: (String) -> Unit,
     onShowChoosePlaylistDialog: () -> Unit,
@@ -53,7 +52,6 @@ internal fun PlayerMenuActionGrid(
         NewActionGrid(
             actions =
                 buildList {
-                    castPlayerMenuAction?.let(::add)
                     if (!isLocalMedia) {
                         add(
                             NewAction(
@@ -160,25 +158,6 @@ internal fun PlayerMenuActionGrid(
                             )
                         },
                     )
-                    if (isQueueTrigger != true) {
-                        add(
-                            NewAction(
-                                icon = {
-                                    Icon(
-                                        painter = painterResource(R.drawable.ic_sleep_timer),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(28.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                },
-                                text = stringResource(R.string.aod_mode),
-                                onClick = {
-                                    playerConnection.aodModeEnabled.value = true
-                                    onDismiss()
-                                },
-                            ),
-                        )
-                    }
                 },
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
         )

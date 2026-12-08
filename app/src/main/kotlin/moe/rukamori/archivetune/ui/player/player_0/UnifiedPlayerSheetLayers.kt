@@ -60,9 +60,6 @@ internal fun UnifiedPlayerSheetLayers(
     dragHandler: SheetVerticalDragGestureHandler? = null,
     onBadgeClick: () -> Unit = {},
 ) {
-    val density = LocalDensity.current.density
-    val canvasState = rememberPlayerCanvasState(state.trackUrl, state.title, state.artist)
-
     Box(modifier = modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
@@ -73,7 +70,6 @@ internal fun UnifiedPlayerSheetLayers(
         ) {
             PlayerBackgroundLayers(
                 state = state,
-                canvasState = canvasState,
                 expansionFractionProvider = expansionFractionProvider,
                 lyricsFractionProvider = lyricsFractionProvider,
                 queueFractionProvider = queueFractionProvider,
@@ -149,7 +145,6 @@ internal fun UnifiedPlayerSheetLayers(
                 ) {
                     FullPlayer(
                         state = state,
-                        canvasState = canvasState,
                         playbackProgress = playbackProgress,
                         updateState = updateState,
                         slideOffset = expansionFractionProvider,

@@ -1,8 +1,6 @@
 package moe.rukamori.archivetune.ui.player.host
 
 import android.content.Intent
-import android.view.Window
-import android.view.WindowManager
 import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -15,9 +13,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
@@ -40,10 +35,6 @@ internal fun PlayerOverlayEffects(
     playerConnection: PlayerConnection?,
     navController: NavController,
     sheetState: BottomSheetState,
-    targetWindow: Window?,
-    aodModeEnabled: Boolean,
-    aodModeLaunchRequestCount: Int,
-    onResetAodLaunchRequestCount: () -> Unit,
     isYearInMusic: Boolean,
 ) {
     val context = LocalContext.current
@@ -66,37 +57,6 @@ internal fun PlayerOverlayEffects(
                 is PlayerEvent.ShowToast -> {
                     Toast.makeText(context, event.messageRes, Toast.LENGTH_SHORT).show()
                 }
-            }
-        }
-    }
-
-    LaunchedEffect(aodModeLaunchRequestCount, playerConnection) {
-        val launchRequestCount = aodModeLaunchRequestCount
-        if (launchRequestCount == 0) return@LaunchedEffect
-        val connection = playerConnection ?: return@LaunchedEffect
-        if (!awaitRestorablePlayback(connection)) return@LaunchedEffect
-        if (!sheetState.isExpandedOrExpanding) {
-            sheetState.expandSoft()
-        }
-        connection.aodModeEnabled.value = true
-        if (aodModeLaunchRequestCount == launchRequestCount) {
-            onResetAodLaunchRequestCount()
-        }
-    }
-
-    LaunchedEffect(aodModeEnabled) {
-        targetWindow?.let { win ->
-            val controller = WindowCompat.getInsetsController(win, win.decorView)
-            if (aodModeEnabled) {
-                controller.systemBarsBehavior =
-                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                controller.hide(WindowInsetsCompat.Type.systemBars())
-                win.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            } else {
-                controller.show(WindowInsetsCompat.Type.systemBars())
-                controller.systemBarsBehavior =
-                    WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
-                win.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             }
         }
     }

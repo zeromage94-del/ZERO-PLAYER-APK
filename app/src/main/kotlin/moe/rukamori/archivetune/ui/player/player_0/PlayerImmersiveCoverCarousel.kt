@@ -41,10 +41,8 @@ internal const val CoverParallax = 0.3f
 internal fun PlayerImmersiveCoverCarousel(
     carousel: SongCarousel,
     state: PlayerUiState,
-    canvasState: PlayerCanvasState,
     immersiveTransitionAlpha: Float,
     queueArtworkFade: Float,
-    isCanvasActive: Boolean,
     lyricsFractionProvider: () -> Float,
     queueFractionProvider: () -> Float,
     modifier: Modifier = Modifier,
@@ -56,7 +54,6 @@ internal fun PlayerImmersiveCoverCarousel(
     val density = LocalDensity.current
     val coverMorphState = LocalCoverMorphState.current
 
-    var isCanvasReady by remember(state.trackUrl) { mutableStateOf(false) }
     var artworkWidthPx by remember { mutableFloatStateOf(0f) }
 
     val isImmersiveSwipeEnabled = state.isImmersiveEnabled &&
@@ -95,63 +92,31 @@ internal fun PlayerImmersiveCoverCarousel(
                 }
                 val slotPainter = rememberAsyncImagePainter(model = slotRequest)
                 val isCurrent = slot.step == carousel.step
-                if (!(isCurrent && isCanvasActive && isCanvasReady)) {
-                    Box(
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            val o = carousel.offsetOf(slot)
+                            val hideForMorph = isCurrent && state.isImmersiveEnabled && (coverMorphState?.isMorphActive() == true)
+                            alpha = if (abs(o) >= 1f || hideForMorph) 0f else immersiveTransitionAlpha * queueArtworkFade
+                            translationX = o * size.width
+                            clip = true
+                        }
+                        .artworkBottomFade(immersiveTransitionAlpha * queueArtworkFade)
+                ) {
+                    Image(
+                        painter = slotPainter,
+                        contentDescription = null,
                         modifier = Modifier
                             .fillMaxSize()
                             .graphicsLayer {
                                 val o = carousel.offsetOf(slot)
-                                val hideForMorph = isCurrent && state.isImmersiveEnabled && (coverMorphState?.isMorphActive() == true)
-                                alpha = if (abs(o) >= 1f || hideForMorph) 0f else immersiveTransitionAlpha * queueArtworkFade
-                                translationX = o * size.width
-                                clip = true
-                            }
-                            .artworkBottomFade(immersiveTransitionAlpha * queueArtworkFade)
-                    ) {
-                        Image(
-                            painter = slotPainter,
-                            contentDescription = null,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .graphicsLayer {
-                                    val o = carousel.offsetOf(slot)
-                                    translationX = -o * size.width * CoverParallax
-                                },
-                            contentScale = ContentScale.Crop,
-                            alignment = Alignment.TopCenter
-                        )
-                    }
+                                translationX = -o * size.width * CoverParallax
+                            },
+                        contentScale = ContentScale.Crop,
+                        alignment = Alignment.TopCenter
+                    )
                 }
-            }
-        }
-
-        if (isCanvasActive) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        val o = carousel.playingOffset
-                        val hideForMorph = state.isImmersiveEnabled && (coverMorphState?.isMorphActive() == true)
-                        alpha = if (abs(o) >= 1f || hideForMorph) 0f else (1f - abs(o)).coerceIn(0f, 1f)
-                        translationX = o * size.width
-                        clip = true
-                    }
-                    .artworkBottomFade(immersiveTransitionAlpha * queueArtworkFade)
-            ) {
-                PlayerCanvasArtworkHost(
-                    state = state,
-                    canvasState = canvasState,
-                    immersiveTransitionAlpha = immersiveTransitionAlpha * queueArtworkFade,
-                    lyricsFractionProvider = lyricsFractionProvider,
-                    queueFractionProvider = queueFractionProvider,
-                    onReadyChange = { isCanvasReady = it },
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            val o = carousel.playingOffset
-                            translationX = -o * size.width * CoverParallax
-                        }
-                )
             }
         }
 

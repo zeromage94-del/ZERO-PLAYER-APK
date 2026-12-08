@@ -30,7 +30,6 @@ import dev.chrisbanes.haze.hazeSource
 import moe.rukamori.archivetune.BuildConfig
 import moe.rukamori.archivetune.constants.UpdateChannel
 import moe.rukamori.archivetune.defaultUpdateChannel
-import moe.rukamori.archivetune.musicrecognition.MusicRecognitionRoute
 import moe.rukamori.archivetune.ui.navigation.navigationEnterTransition
 import moe.rukamori.archivetune.ui.navigation.navigationExitTransition
 import moe.rukamori.archivetune.ui.navigation.navigationPopEnterTransition
@@ -55,7 +54,6 @@ fun NavigationHost(
     disableAnimations: Boolean = false,
     isTvDevice: Boolean = false,
     contentAreaFocusRequester: FocusRequester = remember { FocusRequester() },
-    launchMusicRecognitionFromShortcut: Boolean = false,
     tabOpenedFromShortcut: NavigationTab? = null,
     defaultOpenTab: NavigationTab = NavigationTab.HOME,
     navigationItems: List<Screens> = remember(isTvDevice) {
@@ -101,14 +99,10 @@ fun NavigationHost(
             NavHost(
                 navController = navController,
                 startDestination =
-                    if (launchMusicRecognitionFromShortcut) {
-                        MusicRecognitionRoute
-                    } else {
-                        when (tabOpenedFromShortcut ?: defaultOpenTab) {
-                            NavigationTab.HOME -> Screens.Home.route
-                            NavigationTab.LIBRARY -> Screens.Library.route
-                            else -> Screens.Home.route
-                        }
+                    when (tabOpenedFromShortcut ?: defaultOpenTab) {
+                        NavigationTab.HOME -> Screens.Home.route
+                        NavigationTab.LIBRARY -> Screens.Library.route
+                        else -> Screens.Home.route
                     },
                 enterTransition = {
                     navigationEnterTransition(

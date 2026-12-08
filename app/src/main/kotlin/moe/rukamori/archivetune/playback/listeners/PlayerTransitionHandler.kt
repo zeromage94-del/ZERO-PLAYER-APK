@@ -38,8 +38,6 @@ import moe.rukamori.archivetune.playback.queues.Queue
 import moe.rukamori.archivetune.playback.queues.filterBlockedArtists
 import moe.rukamori.archivetune.playback.queues.filterExplicit
 import moe.rukamori.archivetune.playback.queues.filterVideo
-import moe.rukamori.archivetune.together.TogetherRole
-import moe.rukamori.archivetune.together.TogetherSessionState
 import moe.rukamori.archivetune.utils.get
 import moe.rukamori.archivetune.playback.queue.buildAppendShuffleOrder
 import moe.rukamori.archivetune.playback.queue.songsLeftInPlayOrder
@@ -54,41 +52,10 @@ internal class PlayerTransitionHandler(
     private val widgetDelegate: MusicServicePlayerListeners.WidgetDelegate,
     private val metadataDelegate: MusicServicePlayerListeners.MetadataDelegate,
     private val notificationDelegate: MusicServicePlayerListeners.NotificationDelegate,
-    private val togetherPlaybackEchoPolicy: TogetherPlaybackEchoPolicy = TogetherPlaybackEchoPolicy,
     private val crossfadeHooks: MusicServicePlayerListeners.CrossfadeHooks,
 ) {
-    constructor(
-        scope: CoroutineScope,
-        playerDelegate: MusicServicePlayerListeners.PlayerDelegate,
-        queueDelegate: MusicServicePlayerListeners.QueueDelegate,
-        historyDelegate: MusicServicePlayerListeners.HistoryDelegate,
-        widgetDelegate: MusicServicePlayerListeners.WidgetDelegate,
-        metadataDelegate: MusicServicePlayerListeners.MetadataDelegate,
-        notificationDelegate: MusicServicePlayerListeners.NotificationDelegate,
-        crossfadeHooks: MusicServicePlayerListeners.CrossfadeHooks,
-    ) : this(
-        scope = scope,
-        playerDelegate = playerDelegate,
-        queueDelegate = queueDelegate,
-        historyDelegate = historyDelegate,
-        widgetDelegate = widgetDelegate,
-        metadataDelegate = metadataDelegate,
-        notificationDelegate = notificationDelegate,
-        togetherPlaybackEchoPolicy = TogetherPlaybackEchoPolicy,
-        crossfadeHooks = crossfadeHooks,
-    )
-
     private val player: Player get() = playerDelegate.player
     private val dataStore: DataStore<Preferences> get() = queueDelegate.dataStore
-
-    private val togetherEchoSnapshot: TogetherEchoSnapshot
-        get() =
-            TogetherEchoSnapshot(
-                isApplyingRemote = queueDelegate.isTogetherApplyingRemote(),
-                suppressEchoUntilElapsedMs = queueDelegate.togetherSuppressEchoUntilElapsedMs,
-                lastRemoteAppliedIndex = queueDelegate.togetherLastRemoteAppliedIndex,
-                lastRemoteAppliedPlayWhenReady = queueDelegate.togetherLastRemoteAppliedPlayWhenReady,
-            )
 
     private var pagingJob: Job? = null
     private var pagingQueue: Queue? = null
@@ -148,11 +115,6 @@ internal class PlayerTransitionHandler(
                                 player.prepare()
                                 player.play()
                             }
-                        } else {
-                            metadataDelegate.requestDiscordSync(
-                                reason = "player_idle_after_queue_extension",
-                                force = true,
-                            )
                         }
                     } else if (isPlaybackEnded || player.playbackState == STATE_ENDED) {
                         if (dataStore.get(AutoLoadMoreKey, true) &&
@@ -220,41 +182,11 @@ internal class PlayerTransitionHandler(
             metadataDelegate.registerCacheListenersForMediaItem(runCatching { player.getMediaItemAt(nextIdx) }.getOrNull())
         }
 
-        val joined = queueDelegate.togetherSessionState.value as? TogetherSessionState.Joined
-        if (joined?.role is TogetherRole.Guest &&
-            reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK
-        ) {
-            if (!joined.roomState.settings.allowGuestsToControlPlayback) {
-                scope.launch(SilentHandler) { queueDelegate.applyRemoteRoomState(joined.roomState, force = true) }
-                return
-            }
-            val now = SystemClock.elapsedRealtime()
-            val index = player.currentMediaItemIndex.coerceAtLeast(0)
-            val isEcho =
-                togetherPlaybackEchoPolicy.isTransitionEcho(
-                    snapshot = togetherEchoSnapshot,
-                    currentIndex = index,
-                    nowElapsedMs = now,
-                )
-            if (!isEcho) {
-                val trackId = (mediaItem?.metadata ?: player.currentMetadata)?.id
-                queueDelegate.requestTogetherControl(
-                    togetherPlaybackEchoPolicy.buildSeekAction(
-                        trackId = trackId,
-                        index = index,
-                        positionMs = player.currentPosition,
-                    ),
-                )
-            }
-        }
-
         val timelineEmpty = player.currentTimeline.isEmpty || player.mediaItemCount == 0 || player.currentMediaItem == null
         metadataDelegate.updateCurrentMediaMetadata(if (timelineEmpty) null else (mediaItem?.metadata ?: player.currentMetadata))
         notificationDelegate.updateNotification()
 
         widgetDelegate.update()
-
-        metadataDelegate.onScrobbleSongStop()
 
         if (!timelineEmpty &&
             dataStore.get(AutoLoadMoreKey, true) &&
@@ -295,17 +227,12 @@ internal class PlayerTransitionHandler(
             queueDelegate.onInfiniteQueueEnabled()
         }
 
-        if (player.playWhenReady && player.playbackState == STATE_READY) {
-            metadataDelegate.onScrobbleSongStart(player.currentMetadata, durationMs = player.duration)
-        }
-
         scope.launch {
             val shouldSave = withContext(Dispatchers.IO) { dataStore.get(PersistentQueueKey, true) }
             if (shouldSave) {
                 queueDelegate.saveQueueToDisk()
             }
         }
-        metadataDelegate.ensurePresenceManager()
         if (!crossfadeHooks.isCrossfading) {
             crossfadeHooks.scheduleCrossfade()
         }
@@ -316,10 +243,6 @@ internal class PlayerTransitionHandler(
     }
 
     fun onMediaItemTransitionInternal() {
-        if (player.playbackState == STATE_IDLE || player.playbackState == STATE_ENDED) {
-            metadataDelegate.onScrobbleSongStop()
-        }
-
         if (!queueDelegate.suppressAutoPlayback &&
             !(queueDelegate.isInitializingQueue && queueDelegate.currentQueue.isContextQueue) &&
             player.playbackState == STATE_ENDED &&
@@ -331,20 +254,6 @@ internal class PlayerTransitionHandler(
             } else if (dataStore.get(AutoLoadMoreKey, true)) {
                 queueDelegate.onInfiniteQueueEnabled()
             }
-        }
-
-        metadataDelegate.requestDiscordSync(
-            reason = "media_item_transition",
-            force = true,
-        )
-        scope.launch {
-            metadataDelegate.submitPlayingNow(
-                mediaId = player.currentMediaItem?.mediaId,
-                mediaMetadata = player.currentMetadata,
-                durationMs = player.duration,
-                positionMs = player.currentPosition,
-                reason = "media_item_transition",
-            )
         }
     }
 }

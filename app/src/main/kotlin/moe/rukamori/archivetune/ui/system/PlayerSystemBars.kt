@@ -14,7 +14,6 @@ import moe.rukamori.archivetune.utils.rememberEnumPreference
 @Composable
 internal fun PlayerSystemBars(
     targetWindow: Window?,
-    aodModeEnabled: Boolean,
     systemBarController: SystemBarController?,
     useDarkTheme: Boolean,
     sheetState: BottomSheetState,
@@ -29,8 +28,7 @@ internal fun PlayerSystemBars(
         defaultValue = PlayerDesignStyle.V4,
     )
 
-    LaunchedEffect(useDarkTheme, sheetState.isExpanded, playerBackground, aodModeEnabled) {
-        if (aodModeEnabled) return@LaunchedEffect
+    LaunchedEffect(useDarkTheme, sheetState.isExpanded, playerBackground) {
         val isDarkStatusBar =
             if (sheetState.isExpanded &&
                 playerBackground != PlayerBackgroundStyle.DEFAULT
@@ -50,8 +48,7 @@ internal fun PlayerSystemBars(
         isYearInMusic ||
             (sheetState.isExpanded && playerDesignStyle == PlayerDesignStyle.V7)
 
-    LaunchedEffect(shouldHideStatusBars, aodModeEnabled) {
-        if (aodModeEnabled) return@LaunchedEffect
+    LaunchedEffect(shouldHideStatusBars) {
         if (systemBarController != null) {
             systemBarController.setStatusBarsHidden(shouldHideStatusBars)
         } else if (targetWindow != null) {

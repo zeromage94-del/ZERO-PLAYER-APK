@@ -124,6 +124,7 @@ object QobuzCandidateMatcher {
         s.lowercase()
             .replace(Regex("\\([^)]*\\)"), " ")
             .replace(Regex("\\[[^]]*\\]"), " ")
+            .replace(TrackQuery.DASH_BENIGN_SUFFIX_REGEX, " ")
             .replace(Regex("(?i)\\b(feat\\.?|ft\\.?|featuring)\\b.*"), " ")
             // Elide within-word marks (straight + curly apostrophes)
             // BEFORE the punctuation-to-space pass, otherwise

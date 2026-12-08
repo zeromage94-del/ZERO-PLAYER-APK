@@ -103,7 +103,6 @@ fun PlayerMenu(
         remember(librarySong?.song?.isLocal, mediaMetadata.id) {
             librarySong?.song?.isLocal == true || mediaMetadata.id.isLocalMediaId()
         }
-    val castPlayerMenuAction = rememberCastPlayerMenuAction()
 
     val splitArtists = rememberPlayerMenuSplitArtists(artists, artistSeparators)
 
@@ -185,7 +184,6 @@ fun PlayerMenu(
                     isQueueTrigger = isQueueTrigger,
                     songPin = songPin,
                     speedDialPins = speedDialPins,
-                    castPlayerMenuAction = castPlayerMenuAction,
                     splitArtists = splitArtists,
                     download = download,
                     externalDownloaderEnabled = externalDownloaderEnabled,

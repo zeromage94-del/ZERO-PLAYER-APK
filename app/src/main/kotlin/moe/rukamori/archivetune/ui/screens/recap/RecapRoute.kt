@@ -45,7 +45,6 @@ import moe.rukamori.archivetune.constants.SpotifyAccountAvatarUrlKey
 import moe.rukamori.archivetune.constants.SpotifyAccountNameKey
 import moe.rukamori.archivetune.home.HomeViewModel
 import moe.rukamori.archivetune.ui.main.LocalDatabase
-import moe.rukamori.archivetune.ui.player.resolveCanvasArtworkForPlayback
 import moe.rukamori.archivetune.utils.rememberPreference
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -120,7 +119,6 @@ private fun RecapStoryLoader(
     var stats by remember(targetYear) { mutableStateOf<ListeningStats?>(null) }
     var firstPlayDate by remember(targetYear) { mutableStateOf<LocalDate?>(null) }
     var allTimeMs by remember(targetYear) { mutableLongStateOf(0L) }
-    var canvasUrls by remember(targetYear) { mutableStateOf<Map<String, String>>(emptyMap()) }
     var genres by remember(targetYear) { mutableStateOf<List<GenreShare>>(emptyList()) }
     var coverPalettes by remember(targetYear) { mutableStateOf<Map<String, RecapPalette>>(emptyMap()) }
     val context = LocalContext.current
@@ -180,37 +178,6 @@ private fun RecapStoryLoader(
                 val extracted = RecapPalettes.extract(context, url)
                 withContext(Dispatchers.Main) {
                     coverPalettes = coverPalettes + (url to extracted)
-                }
-            }
-        }
-
-        val candidates = buildList {
-            addAll(loaded.topSongs.take(3))
-            loaded.topArtists.firstOrNull()?.topSong?.let { add(it) }
-        }.distinctBy { it.id }
-        if (candidates.isEmpty()) return@LaunchedEffect
-
-        candidates.forEach { song ->
-            launch(Dispatchers.IO) {
-                val artwork = try {
-                    resolveCanvasArtworkForPlayback(
-                        mediaId = song.id,
-                        songTitleRaw = song.title,
-                        artistNameRaw = song.artistName,
-                        storefront = "us",
-                        requireVertical = false,
-                        allowNetwork = true,
-                    )
-                } catch (ce: CancellationException) {
-                    throw ce
-                } catch (_: Throwable) {
-                    null
-                }
-                val url = artwork?.preferredVerticalAnimationUrl ?: artwork?.preferredAnimationUrl
-                if (!url.isNullOrBlank()) {
-                    withContext(Dispatchers.Main) {
-                        canvasUrls = canvasUrls + (song.id to url)
-                    }
                 }
             }
         }
@@ -281,7 +248,6 @@ private fun RecapStoryLoader(
         joinedText,
         joinedDate,
         allTimeMs,
-        canvasUrls,
         genres,
         coverPalettes,
     ) {
@@ -294,7 +260,7 @@ private fun RecapStoryLoader(
             joinedText = joinedText,
             joinedDate = joinedDate,
             allTimeMs = allTimeMs.coerceAtLeast(currentStats.totalMs),
-            canvasUrls = canvasUrls,
+            canvasUrls = emptyMap(),
             genres = genres,
             coverPalettes = coverPalettes,
         )

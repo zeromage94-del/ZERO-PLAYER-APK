@@ -46,7 +46,6 @@ import moe.rukamori.archivetune.ui.state.PlayerUiState
 fun PlayerBackgroundLayers(
     state: PlayerUiState,
     modifier: Modifier = Modifier,
-    canvasState: PlayerCanvasState = rememberPlayerCanvasState(state.trackUrl, state.title, state.artist),
     gradientColor: Color = Color(state.gradientColor),
     expansionFractionProvider: () -> Float = { 1f },
     lyricsFractionProvider: () -> Float = { if (state.isLyricsVisible) 1f else 0f },
@@ -57,7 +56,6 @@ fun PlayerBackgroundLayers(
 ) {
     val currentState by rememberUpdatedState(state)
     val animationsDisabled = LocalAnimationsDisabled.current
-    val currentCanvasState by rememberUpdatedState(canvasState)
     val currentExpansionProvider by rememberUpdatedState(expansionFractionProvider)
     val currentLyricsProvider by rememberUpdatedState(lyricsFractionProvider)
     val currentQueueProvider by rememberUpdatedState(queueFractionProvider)
@@ -192,14 +190,6 @@ fun PlayerBackgroundLayers(
             blurOverlayAlpha = blurOverlayAlpha
         )
 
-        val isCanvasActive by remember {
-            derivedStateOf {
-                currentCanvasState.isCanvasEnabled &&
-                        currentCanvasState.artwork != null &&
-                        currentExpansionProvider() > 0.05f
-            }
-        }
-
         val queueArtworkFade by remember {
             derivedStateOf {
                 (1f - (currentQueueProvider() - 0.45f) / (0.85f - 0.45f)).coerceIn(0f, 1f)
@@ -210,10 +200,8 @@ fun PlayerBackgroundLayers(
             PlayerImmersiveCoverCarousel(
                 carousel = carousel,
                 state = state,
-                canvasState = canvasState,
                 immersiveTransitionAlpha = immersiveTransitionAlpha,
                 queueArtworkFade = queueArtworkFade,
-                isCanvasActive = isCanvasActive,
                 lyricsFractionProvider = lyricsFractionProvider,
                 queueFractionProvider = queueFractionProvider,
                 backgroundRootCoordinates = backgroundRootCoordinates,
@@ -226,10 +214,9 @@ fun PlayerBackgroundLayers(
                 targetUrl = targetUrl,
                 needsBlur = needsBlur
             )
-            var isCanvasReady by remember(state.trackUrl) { mutableStateOf(false) }
 
             val painter = painters.currentClearPainter
-            if (painter != null && !(isCanvasActive && isCanvasReady)) {
+            if (painter != null) {
                 Image(
                     painter = painter,
                     contentDescription = null,
@@ -240,22 +227,6 @@ fun PlayerBackgroundLayers(
                         .artworkBottomFade(immersiveTransitionAlpha * queueArtworkFade),
                     contentScale = ContentScale.Crop,
                     alignment = Alignment.TopCenter
-                )
-            }
-
-            if (isCanvasActive) {
-                PlayerCanvasArtworkHost(
-                    state = state,
-                    canvasState = canvasState,
-                    immersiveTransitionAlpha = immersiveTransitionAlpha * queueArtworkFade,
-                    lyricsFractionProvider = lyricsFractionProvider,
-                    queueFractionProvider = queueFractionProvider,
-                    onReadyChange = { isCanvasReady = it },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(0.75f)
-                        .align(Alignment.TopCenter)
-                        .artworkBottomFade(immersiveTransitionAlpha * queueArtworkFade)
                 )
             }
         }

@@ -23,7 +23,6 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
-import moe.rukamori.archivetune.constants.MaxCanvasCacheSizeKey
 import moe.rukamori.archivetune.constants.MaxSongCacheSizeKey
 import moe.rukamori.archivetune.data.repository.UpdateRepositoryImpl
 import moe.rukamori.archivetune.db.InternalDatabase
@@ -31,7 +30,6 @@ import moe.rukamori.archivetune.db.MusicDatabase
 import moe.rukamori.archivetune.domain.repository.UpdateRepository
 import moe.rukamori.archivetune.storage.StorageFolderKind
 import moe.rukamori.archivetune.storage.StorageLocationRepository
-import moe.rukamori.archivetune.ui.player.CanvasArtworkPlaybackCache
 import moe.rukamori.archivetune.utils.dataStore
 import moe.rukamori.archivetune.utils.get
 import java.io.File
@@ -47,10 +45,6 @@ annotation class PlayerCache
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class DownloadCache
-
-@Qualifier
-@Retention(AnnotationRetention.BINARY)
-annotation class CanvasCache
 
 private class LazyCache(
     private val create: () -> SimpleCache,
@@ -205,27 +199,6 @@ object AppModule {
 
     @Singleton
     @Provides
-    @CanvasCache
-    fun provideCanvasCache(
-        @ApplicationContext context: Context,
-        databaseProvider: DatabaseProvider,
-    ): Cache =
-        LazyCache {
-            val cacheSize = context.dataStore.get(MaxCanvasCacheSizeKey, CanvasArtworkPlaybackCache.DEFAULT_MAX_SIZE_MEGABYTES)
-            val evictor =
-                when (cacheSize) {
-                    -1 -> NoOpCacheEvictor()
-                    else -> LeastRecentlyUsedCacheEvictor(cacheSizeMegabytesToBytes(cacheSize))
-                }
-            SimpleCache(
-                StorageLocationRepository.cacheDirectory(context, StorageFolderKind.CANVAS_CACHE),
-                evictor,
-                databaseProvider,
-            )
-        }
-
-    @Singleton
-    @Provides
     fun provideUpdateRepository(
         impl: UpdateRepositoryImpl
     ): UpdateRepository = impl
@@ -310,29 +283,14 @@ object AppModule {
 
     @Singleton
     @Provides
-    fun provideAddonConfigStore(
-        impl: moe.rukamori.archivetune.lossless.AddonConfigStoreImpl,
-    ): moe.rukamori.archivetune.addons.AddonConfigStore = impl
-
-    @Singleton
-    @Provides
-    fun provideAddonManager(
-        store: moe.rukamori.archivetune.addons.AddonConfigStore,
-    ): moe.rukamori.archivetune.addons.AddonManager {
-        return moe.rukamori.archivetune.addons.AddonManager(configStore = store)
-    }
-
-    @Singleton
-    @Provides
     fun provideFlacStreamRegistry(
         qbdlxResolver: moe.rukamori.archivetune.flaccore.streaming.QbdlxStreamResolver,
         @ApplicationContext context: Context,
-        addonManager: moe.rukamori.archivetune.addons.AddonManager,
     ): moe.rukamori.archivetune.flaccore.streaming.FlacStreamRegistry {
         return moe.rukamori.archivetune.flaccore.streaming.FlacStreamRegistry(
             qbdlx = { q, ql -> qbdlxResolver.resolve(q, ql) },
             providerOrder = { moe.rukamori.archivetune.lossless.losslessProviderOrder(context) },
-            dynamicResolvers = { addonManager.getResolvers() },
+            dynamicResolvers = { emptyMap() },
         )
     }
 

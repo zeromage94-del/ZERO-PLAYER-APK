@@ -7,7 +7,6 @@
 package moe.rukamori.archivetune.playback
 
 import moe.rukamori.archivetune.constants.PlaybackSource
-import moe.rukamori.archivetune.playback.together.requestTogetherControl
 
 import android.content.Context
 import androidx.core.content.ContextCompat
@@ -46,7 +45,6 @@ import moe.rukamori.archivetune.extensions.getQueueWindows
 import moe.rukamori.archivetune.playback.MusicService.MusicBinder
 import moe.rukamori.archivetune.playback.resolvers.formatForSource
 import moe.rukamori.archivetune.playback.resolvers.getFormatForSource
-import moe.rukamori.archivetune.playback.together.requestTogetherControl
 import moe.rukamori.archivetune.playback.queues.Queue
 import moe.rukamori.archivetune.spotify.SpotifyPlaceholders
 import moe.rukamori.archivetune.utils.LikeSourceResolver
@@ -156,7 +154,6 @@ class PlayerConnection(
     val canSkipPrevious = MutableStateFlow(true)
     val canSkipNext = MutableStateFlow(true)
 
-    val aodModeEnabled = MutableStateFlow(false)
     val audioFormat = MutableStateFlow<String?>(null)
 
     val error = MutableStateFlow<PlaybackException?>(null)
@@ -273,22 +270,12 @@ class PlayerConnection(
     }
 
     fun seekToNext() {
-        val state = service.togetherSessionState.value as? moe.rukamori.archivetune.together.TogetherSessionState.Joined
-        if (state?.role is moe.rukamori.archivetune.together.TogetherRole.Guest) {
-            service.requestTogetherControl(moe.rukamori.archivetune.together.ControlAction.SkipNext)
-            return
-        }
         player.seekToNext()
         player.prepare()
         player.playWhenReady = true
     }
 
     fun forceSkipPrevious() {
-        val state = service.togetherSessionState.value as? moe.rukamori.archivetune.together.TogetherSessionState.Joined
-        if (state?.role is moe.rukamori.archivetune.together.TogetherRole.Guest) {
-            service.requestTogetherControl(moe.rukamori.archivetune.together.ControlAction.SkipPrevious)
-            return
-        }
         if (player.hasPreviousMediaItem()) {
             player.seekToDefaultPosition(player.previousMediaItemIndex)
         } else {
@@ -298,11 +285,6 @@ class PlayerConnection(
         player.playWhenReady = true
     }
     fun seekToPrevious(forceSkip: Boolean = false) {
-        val state = service.togetherSessionState.value as? moe.rukamori.archivetune.together.TogetherSessionState.Joined
-        if (state?.role is moe.rukamori.archivetune.together.TogetherRole.Guest) {
-            service.requestTogetherControl(moe.rukamori.archivetune.together.ControlAction.SkipPrevious)
-            return
-        }
         if (forceSkip) {
             if (player.hasPreviousMediaItem()) {
                 player.seekToDefaultPosition(player.previousMediaItemIndex)

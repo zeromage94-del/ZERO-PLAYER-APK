@@ -81,8 +81,6 @@ fun YumaApp(
     onClearPendingIntent: () -> Unit,
     pendingBackupRestoreUri: Uri?,
     onClearPendingBackupRestoreUri: () -> Unit,
-    aodModeLaunchRequestCount: Int,
-    onResetAodLaunchRequestCount: () -> Unit,
     onNavControllerCreated: (NavHostController) -> Unit,
     onHandleIntent: (Intent?, NavHostController) -> Unit,
     isOnboardingCompleted: Boolean?,
@@ -272,8 +270,6 @@ fun YumaApp(
                 onClearPendingIntent = onClearPendingIntent,
                 pendingBackupRestoreUri = pendingBackupRestoreUri,
                 onClearPendingBackupRestoreUri = onClearPendingBackupRestoreUri,
-                aodModeLaunchRequestCount = aodModeLaunchRequestCount,
-                onResetAodLaunchRequestCount = onResetAodLaunchRequestCount,
                 onHandleIntent = onHandleIntent,
             )
             CopiedLinkPrompt(

@@ -167,18 +167,12 @@ internal fun LyricsSettingsContent(
         )
 
         LyricsProvidersSection(
-            enableBetterLyrics = state.enableBetterLyrics,
-            onEnableBetterLyricsChange = actions.onEnableBetterLyricsChange,
             enableYouLyPlusLyrics = state.enableYouLyPlusLyrics,
             onEnableYouLyPlusLyricsChange = actions.onEnableYouLyPlusLyricsChange,
             enableLrclib = state.enableLrclib,
             onEnableLrclibChange = actions.onEnableLrclibChange,
-            enableKugou = state.enableKugou,
-            onEnableKugouChange = actions.onEnableKugouChange,
             enableUnisonLyrics = state.enableUnisonLyrics,
             onEnableUnisonLyricsChange = actions.onEnableUnisonLyricsChange,
-            enableSimpMusicLyrics = state.enableSimpMusicLyrics,
-            onEnableSimpMusicLyricsChange = actions.onEnableSimpMusicLyricsChange,
             providerOrder = state.providerOrder,
             onOpenProviderOrderDialog = actions.onOpenProviderOrderDialog,
         )

@@ -20,16 +20,13 @@ import moe.rukamori.archivetune.playback.engine.SafeTrackSelectionFactory
 import moe.rukamori.archivetune.playback.recovery.PlaybackRecoveryEngine
 import moe.rukamori.archivetune.playback.recovery.PlaybackStreamRecoveryTracker
 import moe.rukamori.archivetune.playback.resolvers.updateActualPlaybackSources
-import moe.rukamori.archivetune.playback.together.ServiceTogetherCoordinator
 import moe.rukamori.archivetune.playback.audio.*
-import moe.rukamori.archivetune.playback.discord.*
 import moe.rukamori.archivetune.playback.engine.*
 import moe.rukamori.archivetune.playback.host.*
 import moe.rukamori.archivetune.playback.listeners.*
 import moe.rukamori.archivetune.playback.queue.*
 import moe.rukamori.archivetune.playback.service.*
 import moe.rukamori.archivetune.playback.session.*
-import moe.rukamori.archivetune.playback.together.*
 
 import android.app.ActivityManager
 import android.app.NotificationManager
@@ -104,10 +101,6 @@ import moe.rukamori.archivetune.audiodsp.CrossfadeTarget
 import moe.rukamori.archivetune.audiodsp.DeckController
 import moe.rukamori.archivetune.audiodsp.DjFilterAudioProcessor
 import moe.rukamori.archivetune.audiodsp.DualForwardingPlayer
-import moe.rukamori.archivetune.cast.CastMediaItemResolver
-import moe.rukamori.archivetune.cast.CastPlaybackRepository
-import moe.rukamori.archivetune.cast.CastPlaybackRepositoryLocator
-import moe.rukamori.archivetune.cast.CastScreenState
 import moe.rukamori.archivetune.constants.AudioOffload
 import moe.rukamori.archivetune.constants.AudioPassFixedVolumeKey
 import moe.rukamori.archivetune.constants.AudioPassMode
@@ -174,8 +167,6 @@ import moe.rukamori.archivetune.playback.crossmix.CrossmixDirector
 import moe.rukamori.archivetune.playback.crossmix.CrossmixSettings
 import moe.rukamori.archivetune.playback.crossmix.CrossmixStyle
 import moe.rukamori.archivetune.playback.crossmix.CrossmixTransitionAudioProcessor
-import moe.rukamori.archivetune.playback.discord.DiscordHoldController
-import moe.rukamori.archivetune.playback.discord.DiscordSyncOrchestrator
 import moe.rukamori.archivetune.playback.engine.PlayerEngineHolder
 import moe.rukamori.archivetune.playback.history.PlaybackHistoryStore
 import moe.rukamori.archivetune.playback.host.ServiceConfigCollector
@@ -449,13 +440,6 @@ class MusicService :
     @Volatile
     internal var suppressAutoPlayback = false
 
-    internal val discordHoldController = DiscordHoldController(this)
-    internal val discordSyncOrchestrator by lazy { DiscordSyncOrchestrator(this, discordHoldController) }
-
-    internal var pausedPresenceGate: PausedPresenceGate get() = discordHoldController.pausedPresenceGate; set(v) { discordHoldController.pausedPresenceGate = v }
-    internal var discordServiceStopping: Boolean get() = discordSyncOrchestrator.discordServiceStopping; set(v) { discordSyncOrchestrator.discordServiceStopping = v }
-    internal var lastPresenceToken: String? get() = discordSyncOrchestrator.lastPresenceToken; set(v) { discordSyncOrchestrator.lastPresenceToken = v }
-
     internal val playbackStreamRecoveryTracker = PlaybackStreamRecoveryTracker()
     internal val queuePersistenceStore: QueuePersistenceStore by lazy {
         createQueuePersistenceStore()
@@ -467,7 +451,6 @@ class MusicService :
     val infiniteQueueLoading = MutableStateFlow(false)
     val previousQueueLoading = MutableStateFlow(false)
     internal var infiniteQueueJob: Job? = null
-    internal var listenBrainzJob: Job? = null
     override val playerInitialized = MutableStateFlow(false)
     override val currentSong: StateFlow<Song?> get() = configCollector.currentSong
     override val currentFormat: kotlinx.coroutines.flow.Flow<FormatEntity?> get() = configCollector.currentFormat
@@ -626,7 +609,6 @@ class MusicService :
     internal fun isCrossmixLogicallyBlocked(): Boolean =
         !isPlayerInitialized() ||
             player.repeatMode == Player.REPEAT_MODE_ONE ||
-            (castPlaybackRepository.screenState.value as? CastScreenState.Success)?.uiState != null ||
             sleepTimer.pauseWhenSongEnd.value
 
     fun testCrossmix() {
@@ -692,7 +674,6 @@ class MusicService :
     internal fun transferAudioEffects(to: ExoPlayer) {
         playerEngineHolder.transferAudioEffects(to, audioEffectPlayerListener)
     }
-    private lateinit var castPlaybackRepository: CastPlaybackRepository
     internal val mediaSession: MediaLibrarySession get() = serviceSessionHolder.mediaSession
 
     internal var isAudioEffectSessionOpened: Boolean get() = audioPolicyHolder.isAudioEffectSessionOpened; set(v) { audioPolicyHolder.isAudioEffectSessionOpened = v }
@@ -707,8 +688,6 @@ class MusicService :
     internal var loudnessEnhancer: LoudnessEnhancer? get() = audioPolicyHolder.loudnessEnhancer; set(v) { audioPolicyHolder.loudnessEnhancer = v }
     internal val audioEffectPlayerListener: Player.Listener get() = playerListeners.audioEffectPlayerListener
 
-    override var scrobbleManager: moe.rukamori.archivetune.utils.ScrobbleManager? = null
-
     internal lateinit var widgetUpdater: MusicServiceWidgetUpdater
 
     val autoAddedMediaIds: MutableSet<String> = java.util.Collections.synchronizedSet(mutableSetOf())
@@ -716,71 +695,6 @@ class MusicService :
     internal var consecutivePlaybackErr: Int get() = playbackRecoveryEngine.consecutivePlaybackErrorCount; set(value) { playbackRecoveryEngine.consecutivePlaybackErr = value }
 
     val maxSafeGainFactor: Float get() = audioPolicyHolder.maxSafeGainFactor
-
-    override val togetherSessionState: MutableStateFlow<moe.rukamori.archivetune.together.TogetherSessionState> get() = configCollector.togetherSessionState
-    internal var togetherServer: moe.rukamori.archivetune.together.TogetherServer? get() = configCollector.togetherServer; set(v) { configCollector.togetherServer = v }
-    internal var togetherOnlineHost: moe.rukamori.archivetune.together.TogetherOnlineHost? get() = configCollector.togetherOnlineHost; set(v) { configCollector.togetherOnlineHost = v }
-    internal var togetherClient: moe.rukamori.archivetune.together.TogetherClient? get() = configCollector.togetherClient; set(v) { configCollector.togetherClient = v }
-    internal var togetherBroadcastJob: Job? get() = configCollector.togetherBroadcastJob; set(v) { configCollector.togetherBroadcastJob = v }
-    internal var togetherOnlineConnectJob: Job? get() = configCollector.togetherOnlineConnectJob; set(v) { configCollector.togetherOnlineConnectJob = v }
-    internal var togetherClientEventsJob: Job? get() = configCollector.togetherClientEventsJob; set(v) { configCollector.togetherClientEventsJob = v }
-    internal var togetherHeartbeatJob: Job? get() = configCollector.togetherHeartbeatJob; set(v) { configCollector.togetherHeartbeatJob = v }
-    internal var togetherClock: moe.rukamori.archivetune.together.TogetherClock? get() = configCollector.togetherClock; set(v) { configCollector.togetherClock = v }
-    internal var togetherSelfParticipantId: String? get() = configCollector.togetherSelfParticipantId; set(v) { configCollector.togetherSelfParticipantId = v }
-    internal var togetherAuthorityParticipantId: String? get() = configCollector.togetherAuthorityParticipantId; set(v) { configCollector.togetherAuthorityParticipantId = v }
-    internal var togetherLastAppliedQueueHash: String? get() = configCollector.togetherLastAppliedQueueHash; set(v) { configCollector.togetherLastAppliedQueueHash = v }
-    internal var togetherIsOnlineSession: Boolean get() = configCollector.togetherIsOnlineSession; set(v) { configCollector.togetherIsOnlineSession = v }
-    internal var togetherApplyingRemote: Boolean get() = configCollector.togetherApplyingRemote; set(v) { configCollector.togetherApplyingRemote = v }
-    internal var togetherSuppressEchoUntilElapsedMs: Long get() = configCollector.togetherSuppressEchoUntilElapsedMs; set(v) { configCollector.togetherSuppressEchoUntilElapsedMs = v }
-    internal var togetherLastAppliedRoomStateSentAtElapsedMs: Long get() = configCollector.togetherLastAppliedRoomStateSentAtElapsedMs; set(v) { configCollector.togetherLastAppliedRoomStateSentAtElapsedMs = v }
-    internal var togetherLastRemoteAppliedPlayWhenReady: Boolean? get() = configCollector.togetherLastRemoteAppliedPlayWhenReady; set(v) { configCollector.togetherLastRemoteAppliedPlayWhenReady = v }
-    internal var togetherLastRemoteAppliedIndex: Int get() = configCollector.togetherLastRemoteAppliedIndex; set(v) { configCollector.togetherLastRemoteAppliedIndex = v }
-    internal var togetherLastSentControlAtElapsedMs: Long get() = configCollector.togetherLastSentControlAtElapsedMs; set(v) { configCollector.togetherLastSentControlAtElapsedMs = v }
-    internal var togetherLastSentControlAction: moe.rukamori.archivetune.together.ControlAction? get() = configCollector.togetherLastSentControlAction; set(v) { configCollector.togetherLastSentControlAction = v }
-
-    internal fun isTogetherApplyingRemote(): Boolean = configCollector.isTogetherApplyingRemote()
-    internal val togetherHostId: String get() = configCollector.togetherHostId
-
-    internal fun showTogetherParticipantNotification(participantName: String, joined: Boolean) =
-        serviceSessionHolder.showTogetherParticipantNotification(this, participantName, joined)
-
-    internal suspend fun getOrCreateTogetherClientId(): String = configCollector.getOrCreateTogetherClientId()
-
-    internal val togetherCoordinator: ServiceTogetherCoordinator by lazy {
-        ServiceTogetherCoordinator(
-            configCollector = configCollector,
-            playerProvider = { player },
-            delegate = object : ServiceTogetherCoordinator.Delegate {
-                override fun getString(resId: Int): String = this@MusicService.getString(resId)
-                override fun showTogetherNotice(message: String, key: String?) = this@MusicService.showTogetherNotice(message, key)
-                override fun playNext(items: List<MediaItem>) = this@MusicService.playNext(items)
-                override fun addToQueue(items: List<MediaItem>) = this@MusicService.addToQueue(items)
-                override var suppressAutoPlayback: Boolean
-                    get() = this@MusicService.suppressAutoPlayback
-                    set(value) { this@MusicService.suppressAutoPlayback = value }
-                override var currentQueue: Queue
-                    get() = this@MusicService.currentQueue
-                    set(value) { this@MusicService.currentQueue = value }
-                override var queueTitle: String?
-                    get() = this@MusicService.queueTitle
-                    set(value) { this@MusicService.queueTitle = value }
-                override fun getPendingGuestControl(): TogetherPendingGuestControl? = togetherPendingGuestControl
-                override fun clearPendingGuestControl() { togetherPendingGuestControl = null }
-            },
-        )
-    }
-
-    internal suspend fun applyHostControl(action: moe.rukamori.archivetune.together.ControlAction) =
-        togetherCoordinator.applyHostControl(action)
-
-    internal suspend fun applyHostAddTrack(track: moe.rukamori.archivetune.together.TogetherTrack, mode: moe.rukamori.archivetune.together.AddTrackMode) =
-        togetherCoordinator.applyHostAddTrack(track, mode)
-
-    internal suspend fun buildTogetherRoomState(sessionId: String, hostId: String): moe.rukamori.archivetune.together.TogetherRoomState =
-        togetherCoordinator.buildTogetherRoomState(sessionId, hostId)
-
-    internal suspend fun applyRemoteRoomState(state: moe.rukamori.archivetune.together.TogetherRoomState, force: Boolean = false) =
-        togetherCoordinator.applyRemoteRoomState(state, force)
 
     internal fun ensureStartedAsForeground() = serviceLifecycle.ensureStartedAsForeground()
     internal fun promoteToStartedService() = serviceLifecycle.promoteToStartedService()
@@ -846,15 +760,7 @@ class MusicService :
         if (moe.rukamori.archivetune.BuildConfig.DEBUG) {
             PlaybackTiming.log("PLAYER_CREATED", startNanos = timingStartNanos)
         }
-        castPlaybackRepository = CastPlaybackRepositoryLocator.get(this)
-        val basePlayer =
-            castPlaybackRepository
-                .createPlayer(
-                    context = this,
-                    localPlayer = localPlayer,
-                    mediaItemResolver = CastMediaItemResolver(::resolveMediaItemForCast),
-                )
-        val initialDualForwardingPlayer = DualForwardingPlayer(basePlayer)
+        val initialDualForwardingPlayer = DualForwardingPlayer(localPlayer)
         val initialDeck = ExoDeck(player = localPlayer, djFilter = localDjFilter)
         controller =
             ExoDeckController(
@@ -1251,7 +1157,6 @@ class MusicService :
         if (!scopeJob.isActive) scopeJob = Job()
         if (!scope.isActive) scope = CoroutineScope(Dispatchers.Main + scopeJob)
         if (!ioScope.isActive) ioScope = CoroutineScope(Dispatchers.IO + scopeJob)
-        startDiscordSyncWorker()
     }
 
     override fun cancelRestoredQueueHydration() {
@@ -1261,8 +1166,6 @@ class MusicService :
         restoredQueueBackfillJob = null
         isHydratingRestoredQueue = false
     }
-
-    override fun ensurePresenceManager() = ensurePresenceManagerInternal()
 
     internal fun calculateAudioNormalizationFactor(format: FormatEntity?, normalizeAudio: Boolean): Float =
         moe.rukamori.archivetune.playback.audio.calculateAudioNormalizationFactor(format, normalizeAudio)
@@ -1332,10 +1235,6 @@ class MusicService :
 
     internal fun onPlayerError(error: PlaybackException) = playbackRecoveryEngine.onPlayerError(error)
 
-    internal suspend fun handlePresenceAndListenBrainz(
-        mediaId: String?, mediaMetadata: MediaMetadata?, durationMs: Long, positionMs: Long, reason: String,
-    ) = handlePresenceAndListenBrainzInternal(mediaId, mediaMetadata, durationMs, positionMs, reason)
-
     override fun updateAudioOffload(enabled: Boolean) {
         val passEngaged = audioPass.engaged
         playerEngineHolder.updateAudioOffload(enabled, crossfadeEnabled, passEngaged)
@@ -1398,15 +1297,8 @@ class MusicService :
         playbackStats: PlaybackStats,
     ) = PlaybackHistoryStore(this).handlePlaybackStatsReady(eventTime, playbackStats)
 
-    internal fun currentPresenceSong(): Song? =
-        resolvePresenceSong(
-            dbSong = currentSong.value,
-            mediaMetadata = player.currentMetadata,
-            durationMs = player.duration,
-        )
-
     internal fun createTransientSongFromMedia(media: MediaMetadata): Song =
-        moe.rukamori.archivetune.playback.discord.createTransientSongFromMedia(media)
+        moe.rukamori.archivetune.playback.resolvers.createTransientSongFromMedia(media)
 
     override fun onDestroy() {
         if (::crossmixDirector.isInitialized) {
@@ -1479,11 +1371,7 @@ class MusicService :
     override fun computeEffectivePlayerVolume(volume: Float, factor: Float, focus: Float): Float = this.calculateEffectivePlayerVolume(volume, factor, focus)
     override fun applyEffectiveVolume(volume: Float) = this.updateEffectiveVolume(volume)
     override fun updateCurrentMediaMetadata(metadata: MediaMetadata?) { currentMediaMetadata.value = metadata }
-    override fun dispatchDiscordSync(reason: String, force: Boolean) = this.requestDiscordSync(reason = reason, force = force)
-    override fun handleMediaNotificationDismissedWhilePausedInBackground() {
-        pausedPresenceGate = PausedPresenceGate.HiddenByNotificationDismiss
-        requestDiscordSync(reason = "notification_dismissed_while_paused_background", force = true)
-    }
+    override fun handleMediaNotificationDismissedWhilePausedInBackground() = Unit
 
     override fun initLyricsPreloadManager() {
         lyricsPreloadManager = LyricsPreloadManager(context = this, database = database, networkConnectivity = connectivityObserver, lyricsHelper = lyricsHelper)
@@ -1497,8 +1385,6 @@ class MusicService :
     override fun cancelPlayerCrossfade(resetVolume: Boolean, resetPauseAtEnd: Boolean) = this.cancelCrossfade(resetVolume = resetVolume, resetPauseAtEnd = resetPauseAtEnd)
     override fun registerCacheListener(key: String) = this.registerCacheListenerForKey(key)
     override suspend fun performTrimPlayerCache(limitBytes: Long) = playbackRecoveryEngine.trimPlayerCacheToBytes(limitBytes)
-    override fun createScrobbleManager(minSongDuration: Int, scrobbleDelayPercent: Float, scrobbleDelaySeconds: Int): moe.rukamori.archivetune.utils.ScrobbleManager =
-        moe.rukamori.archivetune.utils.ScrobbleManager(ioScope, minSongDuration = minSongDuration, scrobbleDelayPercent = scrobbleDelayPercent, scrobbleDelaySeconds = scrobbleDelaySeconds)
 
     override suspend fun restorePersistentState() {
         val persistedQueue = readPersistentObject<PersistQueue>(QueuePersistenceStore.PERSISTENT_QUEUE_FILE)
@@ -1522,10 +1408,8 @@ class MusicService :
     override fun registerAudioDeviceCallback() = audioPolicyHolder.registerAudioDeviceCallback(mainLooper, currentAudioOutputDeviceSignature())
     override fun unregisterAudioDeviceCallback() = audioPolicyHolder.unregisterAudioDeviceCallback()
     override fun cancelStreamPrefetch() = this.cancelPrefetch()
-    override fun setDiscordServiceStopping(stopping: Boolean) { discordServiceStopping = stopping }
     override fun cancelEffectiveVolumeRamp() = audioPolicyHolder.cancelEffectiveVolumeRamp()
     override fun cancelAudioRouteRecovery() = audioPolicyHolder.cancelAudioRouteRecovery()
-    override suspend fun stopTogether() = stopTogetherInternal()
     override fun abandonPlaybackAudioFocus() = this.abandonAudioFocus()
     override fun releaseServiceAudioEffects() = this.releaseAudioEffects()
     override fun releaseReserveAndTransitionDecks() = playerEngineHolder.releaseReserveAndTransitionDecks()
@@ -1539,10 +1423,6 @@ class MusicService :
     override fun releasePlayer() = playerEngineHolder.releasePlayer()
     override fun releaseAllCacheListeners() = this.unregisterAllCacheListeners()
     override fun cancelScopeJob() = scopeJob.cancel()
-    override fun isTogetherHostSessionActive(): Boolean = configCollector.isTogetherHostSessionActive()
-    override fun isTogetherSessionIdle(): Boolean = configCollector.isTogetherSessionIdle()
-    override fun resetTogetherSessionState() = configCollector.resetTogetherSessionState()
-    override fun isTogetherGuestSessionActive(): Boolean = this.isTogetherGuestSession()
     override fun stopAndClearPlaybackSession(clearPersistentState: Boolean) = this.stopAndClearPlayback(clearPersistentState)
 
     // ── Widget Support ────────────────────────────────────────────────────────────
@@ -1698,7 +1578,6 @@ class MusicService :
             transitionMode != TransitionMode.CROSSMIX -> "Crossfade is set to ${transitionMode.name.lowercase()}, not Crossmix"
             isCrossfading -> "A plain crossfade is running"
             player.repeatMode == Player.REPEAT_MODE_ONE -> "Repeat one plays the song straight round"
-            (castPlaybackRepository.screenState.value as? CastScreenState.Success)?.uiState != null -> "Casting: Crossmix waits until you're back"
             sleepTimer.pauseWhenSongEnd.value -> "The sleep timer stops after this song"
             else -> null
         }

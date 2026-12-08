@@ -35,10 +35,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import moe.rukamori.archivetune.LocalPlayerAwareWindowInsets
 import moe.rukamori.archivetune.R
-import moe.rukamori.archivetune.constants.EnableBetterLyricsKey
-import moe.rukamori.archivetune.constants.EnableKugouKey
 import moe.rukamori.archivetune.constants.EnableLrcLibKey
-import moe.rukamori.archivetune.constants.EnableSimpMusicLyricsKey
 import moe.rukamori.archivetune.constants.EnableUnisonLyricsKey
 import moe.rukamori.archivetune.constants.EnableYouLyPlusLyricsKey
 import moe.rukamori.archivetune.constants.LyricsClickKey
@@ -78,12 +75,8 @@ fun LyricsSettings(
     val (lyricsLineSpacing, onLyricsLineSpacingChange) =
         rememberPreference(LyricsLineSpacingKey, defaultValue = LyricsContract.DEFAULT_LINE_SPACING)
     val (enableLrclib, onEnableLrclibChange) = rememberPreference(key = EnableLrcLibKey, defaultValue = true)
-    val (enableKugou, onEnableKugouChange) = rememberPreference(key = EnableKugouKey, defaultValue = true)
-    val (enableBetterLyrics, onEnableBetterLyricsChange) = rememberPreference(key = EnableBetterLyricsKey, defaultValue = true)
     val (enableYouLyPlusLyrics, onEnableYouLyPlusLyricsChange) =
         rememberPreference(key = EnableYouLyPlusLyricsKey, defaultValue = true)
-    val (enableSimpMusicLyrics, onEnableSimpMusicLyricsChange) =
-        rememberPreference(key = EnableSimpMusicLyricsKey, defaultValue = true)
     val (enableUnisonLyrics, onEnableUnisonLyricsChange) =
         rememberPreference(key = EnableUnisonLyricsKey, defaultValue = true)
     val (providerOrderStr, onProviderOrderStrChange) =
@@ -170,12 +163,9 @@ fun LyricsSettings(
             lyricsLineBlur = lyricsLineBlur,
             lyricsTextSize = lyricsTextSize,
             lyricsLineSpacing = lyricsLineSpacing,
-            enableBetterLyrics = enableBetterLyrics,
             enableYouLyPlusLyrics = enableYouLyPlusLyrics,
             enableLrclib = enableLrclib,
-            enableKugou = enableKugou,
             enableUnisonLyrics = enableUnisonLyrics,
-            enableSimpMusicLyrics = enableSimpMusicLyrics,
             providerOrder = providerOrder,
             lyricsRomanizeJapanese = lyricsRomanizeJapanese,
             lyricsRomanizeKorean = lyricsRomanizeKorean,
@@ -197,12 +187,9 @@ fun LyricsSettings(
             onLyricsLineSpacingChange = onLyricsLineSpacingChange,
             onOpenTextSizeDialog = { showLyricsTextSizeDialog = true },
             onOpenLineSpacingDialog = { showLyricsLineSpacingDialog = true },
-            onEnableBetterLyricsChange = onEnableBetterLyricsChange,
             onEnableYouLyPlusLyricsChange = onEnableYouLyPlusLyricsChange,
             onEnableLrclibChange = onEnableLrclibChange,
-            onEnableKugouChange = onEnableKugouChange,
             onEnableUnisonLyricsChange = onEnableUnisonLyricsChange,
-            onEnableSimpMusicLyricsChange = onEnableSimpMusicLyricsChange,
             onOpenProviderOrderDialog = { showProviderOrderDialog = true },
             onLyricsRomanizeJapaneseChange = onLyricsRomanizeJapaneseChange,
             onLyricsRomanizeKoreanChange = onLyricsRomanizeKoreanChange,

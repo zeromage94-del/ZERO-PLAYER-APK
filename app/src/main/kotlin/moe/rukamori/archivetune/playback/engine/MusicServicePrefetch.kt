@@ -62,7 +62,7 @@ internal fun MusicService.getOrCreateStreamPrefetcher(): StreamPrefetcher {
             override val dataStore get() = this@getOrCreateStreamPrefetcher.dataStore
 
             override fun createTransientSong(metadata: MediaMetadata) =
-                this@getOrCreateStreamPrefetcher.createTransientSongFromMedia(metadata)
+                moe.rukamori.archivetune.playback.resolvers.createTransientSongFromMedia(metadata)
 
             override fun calculateAudioNormalization(format: FormatEntity) =
                 this@getOrCreateStreamPrefetcher.calculateAudioNormalizationFactor(format, normalizeAudio = true)

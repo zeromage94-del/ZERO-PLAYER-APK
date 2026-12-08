@@ -16,7 +16,6 @@ import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import moe.rukamori.archivetune.constants.SpotifySpDcKey
 import moe.rukamori.archivetune.constants.UseSpotifyHomeKey
-import moe.rukamori.archivetune.musicrecognition.MusicRecognitionRoute
 import moe.rukamori.archivetune.ui.screens.Screens
 import moe.rukamori.archivetune.ui.screens.account.AccountScreen
 import moe.rukamori.archivetune.ui.screens.browse.BrowseScreen
@@ -26,7 +25,6 @@ import moe.rukamori.archivetune.ui.screens.home.HomeScreen
 import moe.rukamori.archivetune.ui.screens.library.LibraryScreen
 import moe.rukamori.archivetune.ui.screens.library.LocalSongScreen
 import moe.rukamori.archivetune.ui.screens.moodandgenres.MoodAndGenresScreen
-import moe.rukamori.archivetune.ui.screens.musicrecognition.MusicRecognitionScreen
 import moe.rukamori.archivetune.ui.screens.newrelease.NewReleaseScreen
 import moe.rukamori.archivetune.ui.screens.news.NewsScreen
 import moe.rukamori.archivetune.ui.screens.news.ViewNewsScreen
@@ -110,9 +108,6 @@ fun NavGraphBuilder.navigationBuilder(
             navController = navController,
             initialYear = selectedYear,
         )
-    }
-    yumaComposable(MusicRecognitionRoute) {
-        MusicRecognitionScreen(navController)
     }
     yumaComposable(Screens.MoodAndGenres.route) {
         MoodAndGenresScreen(navController)

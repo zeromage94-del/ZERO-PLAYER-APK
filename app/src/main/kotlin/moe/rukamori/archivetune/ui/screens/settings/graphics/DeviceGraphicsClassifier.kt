@@ -46,7 +46,7 @@ enum class GraphicsPreset(
     HIGH(
         blurNavBar = true,
         blurRadius = 24f,
-        homeBackgroundStyle = HomeBackgroundStyle.CIRCLES,
+        homeBackgroundStyle = HomeBackgroundStyle.TONAL,
         parallaxEnabled = true,
         forceHighRefreshRate = true,
     ),

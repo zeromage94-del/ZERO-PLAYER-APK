@@ -146,7 +146,7 @@ internal fun MusicService.unregisterMuteRecoveryObserver() {
 }
 
 internal fun MusicService.handleDeviceMuteStateChanged(playbackRequestedWhileMuted: Boolean = false) {
-    if (!pauseOnDeviceMuteEnabled || isTogetherGuestSession()) {
+    if (!pauseOnDeviceMuteEnabled) {
         wasAutoPausedByDeviceMute = false
         unregisterMuteRecoveryObserver()
         return
@@ -192,11 +192,6 @@ internal fun MusicService.showDeviceMutePlaybackNotice() {
     scope.launch(moe.rukamori.archivetune.extensions.SilentHandler) {
         android.widget.Toast.makeText(this@showDeviceMutePlaybackNotice, moe.rukamori.archivetune.R.string.device_volume_zero_playback_paused, android.widget.Toast.LENGTH_SHORT).show()
     }
-}
-
-internal fun MusicService.isTogetherGuestSession(): Boolean {
-    val joined = togetherSessionState.value as? moe.rukamori.archivetune.together.TogetherSessionState.Joined
-    return joined?.role is moe.rukamori.archivetune.together.TogetherRole.Guest
 }
 
 internal fun MusicService.ensureAudiblePlaybackVolume(reason: String) {
