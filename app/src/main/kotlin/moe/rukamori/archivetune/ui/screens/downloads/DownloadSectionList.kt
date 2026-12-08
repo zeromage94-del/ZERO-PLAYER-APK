@@ -59,6 +59,14 @@ private const val CONTENT_TYPE_DOWNLOAD_ENTRY = "download_entry"
 private const val CONTENT_TYPE_CHILD_ENTRY = "download_child_entry"
 private const val CONTENT_TYPE_SECTION_SPACER = "download_section_spacer"
 
+private data class InProgressSummary(
+    val activeEntries: List<DownloadEntryUiModel>,
+    val uniqueSongCount: Int,
+    val totalSpeedBytesPerSecond: Long,
+    val allPaused: Boolean,
+    val failedSongIds: List<String>,
+)
+
 @Composable
 internal fun DownloadSections(
     sections: List<DownloadSectionUiModel>,
@@ -107,6 +115,34 @@ internal fun DownloadSections(
     val layoutDirection = LocalLayoutDirection.current
     val playerPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues()
 
+    val inProgressSummary =
+        remember(sections, inProgress) {
+            if (!inProgress) {
+                null
+            } else {
+                val activeEntries = sections.flatMap { it.entries }
+                val uniqueSongCount = sections.flatMap { it.songIds }.distinct().size
+                val totalSpeedBytesPerSecond =
+                    sections.firstOrNull { it.mediaType == DownloadMediaType.SONG }?.speedBytesPerSecond
+                        ?: sections.sumOf { it.speedBytesPerSecond }
+                val allPaused = activeEntries.isNotEmpty() && activeEntries.all { it.paused }
+                val failedSongIds =
+                    sections
+                        .filter { it.mediaType == DownloadMediaType.SONG }
+                        .flatMap { section -> section.entries.filter { it.failed }.flatMap { it.songIds } }
+                        .ifEmpty {
+                            activeEntries.filter { it.failedCount > 0 }.flatMap { it.songIds }
+                        }.distinct()
+                InProgressSummary(
+                    activeEntries = activeEntries,
+                    uniqueSongCount = uniqueSongCount,
+                    totalSpeedBytesPerSecond = totalSpeedBytesPerSecond,
+                    allPaused = allPaused,
+                    failedSongIds = failedSongIds,
+                )
+            }
+        }
+
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
@@ -120,20 +156,12 @@ internal fun DownloadSections(
             ),
         verticalArrangement = Arrangement.spacedBy(SettingsDimensions.SegmentedItemGap),
     ) {
-        if (inProgress) {
-            val activeEntries = sections.flatMap { it.entries }
-            val uniqueSongCount = sections.flatMap { it.songIds }.distinct().size
-            val totalSpeedBytesPerSecond =
-                sections.firstOrNull { it.mediaType == DownloadMediaType.SONG }?.speedBytesPerSecond
-                    ?: sections.sumOf { it.speedBytesPerSecond }
-            val allPaused = activeEntries.isNotEmpty() && activeEntries.all { it.paused }
-            val failedSongIds =
-                sections
-                    .filter { it.mediaType == DownloadMediaType.SONG }
-                    .flatMap { section -> section.entries.filter { it.failed }.flatMap { it.songIds } }
-                    .ifEmpty {
-                        activeEntries.filter { it.failedCount > 0 }.flatMap { it.songIds }
-                    }.distinct()
+        if (inProgress && inProgressSummary != null) {
+            val activeEntries = inProgressSummary.activeEntries
+            val uniqueSongCount = inProgressSummary.uniqueSongCount
+            val totalSpeedBytesPerSecond = inProgressSummary.totalSpeedBytesPerSecond
+            val allPaused = inProgressSummary.allPaused
+            val failedSongIds = inProgressSummary.failedSongIds
 
             item(
                 key = "in_progress_status_bar",
