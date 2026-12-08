@@ -217,7 +217,7 @@ class App :
     override fun newImageLoader(context: PlatformContext): ImageLoader = createAppImageLoader(context)
 
     companion object {
-        private const val WORK_MANAGER_CONCURRENCY = 4
+        private const val WORK_MANAGER_CONCURRENCY = 6
 
         lateinit var instance: App
             private set

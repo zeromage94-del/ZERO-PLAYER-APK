@@ -157,8 +157,22 @@ fun LoginScreen(
                             }
                         }
 
+                        cookieManager.setAcceptCookie(true)
+                        cookieManager.setAcceptThirdPartyCookies(this, true)
                         webViewClient =
                             object : WebViewClient() {
+                                override fun shouldOverrideUrlLoading(
+                                    view: WebView?,
+                                    request: android.webkit.WebResourceRequest?,
+                                ): Boolean {
+                                    val target = request?.url?.toString() ?: return false
+                                    if (target.startsWith("http://") || target.startsWith("https://")) {
+                                        view?.loadUrl(target, mapOf("X-Requested-With" to ""))
+                                        return true
+                                    }
+                                    return false
+                                }
+
                                 override fun onPageFinished(
                                     view: WebView,
                                     url: String?,
@@ -205,7 +219,7 @@ fun LoginScreen(
                             },
                             "Android",
                         )
-                        loadUrl(startUrl ?: DEFAULT_LOGIN_URL)
+                        loadUrl(startUrl ?: DEFAULT_LOGIN_URL, mapOf("X-Requested-With" to ""))
                         webView = this
                     }
                 },

@@ -167,36 +167,12 @@ fun DebugSettings(navController: NavController) {
         PreferenceGroup(title = stringResource(R.string.experimental_features)) {
                 item {
                     SwitchPreference(
-                        title = { Text(stringResource(R.string.show_discord_debug_ui)) },
-                        description = stringResource(R.string.enable_discord_debug_lines),
-                        icon = { Icon(painterResource(R.drawable.discord), null) },
-                        checked = showDevDebug,
-                        onCheckedChange = onShowDevDebugChange,
-                    )
-                }
-
-                item {
-                    SwitchPreference(
                         title = { Text(stringResource(R.string.show_nerd_stats)) },
                         description = stringResource(R.string.description_show_nerd_stats),
                         icon = { Icon(painterResource(R.drawable.stats), null) },
                         checked = showNerdStats,
                         onCheckedChange = onShowNerdStatsChange,
                     )
-                }
-            }
-
-            AnimatedVisibility(
-                visible = showDevDebug,
-                enter = expandVertically() + fadeIn(),
-                exit = shrinkVertically() + fadeOut(),
-            ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    DiscordDebugSection()
                 }
             }
 
@@ -706,11 +682,6 @@ private fun LogViewerPanel() {
                     label = "Erros",
                     selected = filterMode == 6,
                     onClick = { filterMode = 6 },
-                )
-                YumaChip(
-                    label = stringResource(R.string.filter_discord_only),
-                    selected = filterMode == 0,
-                    onClick = { filterMode = 0 },
                 )
             }
 

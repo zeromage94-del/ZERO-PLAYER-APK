@@ -91,27 +91,6 @@ fun LibraryCheckSection() {
         }
         item {
             PreferenceEntry(
-                title = { Text(if (running && progress.isNotEmpty()) "Analisando $progress…" else "Procurar FLAC falso (lento)") },
-                description = "Analisa o espectro de cada faixa, como a versão PC: FLAC com corte abaixo de ~17 kHz provavelmente veio de MP3/AAC convertido.",
-                icon = { Icon(painterResource(R.drawable.manage_search), contentDescription = null) },
-                isEnabled = !running,
-                onClick = {
-                    running = true
-                    scope.launch {
-                        report = runCatching {
-                            scanner.spectral(scanner.scan()) { d, t -> progress = "$d/$t" }
-                        }.getOrNull()
-                        running = false
-                        progress = ""
-                        if (report == null) {
-                            Toast.makeText(context, "Não foi possível ler a pasta de downloads", Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                },
-            )
-        }
-        item {
-            PreferenceEntry(
                 title = { Text(if (running) "Verificando…" else "Auditar consistência offline") },
                 description = "Confere se todas as músicas marcadas como baixadas têm arquivo íntegro no aparelho e corrige registros órfãos no banco.",
                 icon = { Icon(painterResource(R.drawable.offline), contentDescription = null) },

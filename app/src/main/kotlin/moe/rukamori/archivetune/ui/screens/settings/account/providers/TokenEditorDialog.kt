@@ -17,6 +17,59 @@ import moe.rukamori.archivetune.ui.component.TextFieldDialog
 import moe.rukamori.archivetune.ui.screens.settings.TokenEditorDialogActions
 import moe.rukamori.archivetune.ui.screens.settings.TokenEditorDialogState
 
+internal data class ParsedYouTubeTokenInput(
+    val innerTubeCookie: String? = null,
+    val visitorData: String? = null,
+    val dataSyncId: String? = null,
+    val poToken: String? = null,
+    val accountName: String? = null,
+    val accountEmail: String? = null,
+    val accountChannelHandle: String? = null,
+)
+
+internal fun parseYouTubeTokenInput(rawData: String): ParsedYouTubeTokenInput {
+    val trimmed = rawData.trim()
+    if (trimmed.isEmpty()) return ParsedYouTubeTokenInput()
+    val hasStructuredHeaders = trimmed.contains("***INNERTUBE COOKIE***")
+    if (!hasStructuredHeaders) {
+        val cleanedCookie = trimmed
+            .removePrefix("Cookie:")
+            .removePrefix("cookie:")
+            .replace("\r", "")
+            .replace("\n", "; ")
+            .trim()
+        return ParsedYouTubeTokenInput(innerTubeCookie = cleanedCookie)
+    }
+    var innerTubeCookie: String? = null
+    var visitorData: String? = null
+    var dataSyncId: String? = null
+    var poToken: String? = null
+    var accountName: String? = null
+    var accountEmail: String? = null
+    var accountChannelHandle: String? = null
+    trimmed.split("\n").forEach { rawLine ->
+        val line = rawLine.trim()
+        when {
+            line.startsWith("***INNERTUBE COOKIE***") -> innerTubeCookie = line.substringAfter("=").trim()
+            line.startsWith("***VISITOR DATA***") -> visitorData = line.substringAfter("=").trim()
+            line.startsWith("***DATASYNC ID***") -> dataSyncId = line.substringAfter("=").trim()
+            line.startsWith("***PO TOKEN***") -> poToken = line.substringAfter("=").trim()
+            line.startsWith("***ACCOUNT NAME***") -> accountName = line.substringAfter("=").trim()
+            line.startsWith("***ACCOUNT EMAIL***") -> accountEmail = line.substringAfter("=").trim()
+            line.startsWith("***ACCOUNT CHANNEL HANDLE***") -> accountChannelHandle = line.substringAfter("=").trim()
+        }
+    }
+    return ParsedYouTubeTokenInput(
+        innerTubeCookie = innerTubeCookie,
+        visitorData = visitorData,
+        dataSyncId = dataSyncId,
+        poToken = poToken,
+        accountName = accountName,
+        accountEmail = accountEmail,
+        accountChannelHandle = accountChannelHandle,
+    )
+}
+
 @Composable
 fun TokenEditorDialog(
     innerTubeCookie: String,
@@ -35,40 +88,43 @@ fun TokenEditorDialog(
     onDismiss: () -> Unit,
 ) {
     val text =
-        """
-        ***INNERTUBE COOKIE*** =$innerTubeCookie
-        ***VISITOR DATA*** =$visitorData
-        ***DATASYNC ID*** =$dataSyncId
-        ***PO TOKEN*** =${YouTube.poToken.orEmpty()}
-        ***ACCOUNT NAME*** =$accountNamePref
-        ***ACCOUNT EMAIL*** =$accountEmail
-        ***ACCOUNT CHANNEL HANDLE*** =$accountChannelHandle
-        """.trimIndent()
+        if (innerTubeCookie.isBlank()) {
+            ""
+        } else {
+            """
+            ***INNERTUBE COOKIE*** =$innerTubeCookie
+            ***VISITOR DATA*** =$visitorData
+            ***DATASYNC ID*** =$dataSyncId
+            ***PO TOKEN*** =${YouTube.poToken.orEmpty()}
+            ***ACCOUNT NAME*** =$accountNamePref
+            ***ACCOUNT EMAIL*** =$accountEmail
+            ***ACCOUNT CHANNEL HANDLE*** =$accountChannelHandle
+            """.trimIndent()
+        }
 
     TextFieldDialog(
         initialTextFieldValue = TextFieldValue(text),
         onDone = { data ->
-            data.split("\n").forEach {
-                when {
-                    it.startsWith("***INNERTUBE COOKIE*** =") -> onInnerTubeCookieChange(it.substringAfter("="))
-                    it.startsWith("***VISITOR DATA*** =") -> onVisitorDataChange(it.substringAfter("="))
-                    it.startsWith("***DATASYNC ID*** =") -> onDataSyncIdChange(it.substringAfter("="))
-                    it.startsWith("***PO TOKEN*** =") -> onPoTokenChange(it.substringAfter("="))
-                    it.startsWith("***ACCOUNT NAME*** =") -> onAccountNameChange(it.substringAfter("="))
-                    it.startsWith("***ACCOUNT EMAIL*** =") -> onAccountEmailChange(it.substringAfter("="))
-                    it.startsWith("***ACCOUNT CHANNEL HANDLE*** =") -> onAccountChannelHandleChange(it.substringAfter("="))
-                }
-            }
+            val parsed = parseYouTubeTokenInput(data)
+            parsed.innerTubeCookie?.let(onInnerTubeCookieChange)
+            parsed.visitorData?.let(onVisitorDataChange)
+            parsed.dataSyncId?.let(onDataSyncIdChange)
+            parsed.poToken?.let(onPoTokenChange)
+            parsed.accountName?.let(onAccountNameChange)
+            parsed.accountEmail?.let(onAccountEmailChange)
+            parsed.accountChannelHandle?.let(onAccountChannelHandleChange)
         },
         onDismiss = onDismiss,
         singleLine = false,
         maxLines = 20,
-        isInputValid = {
-            hasYouTubeLoginCookie(it)
+        isInputValid = { raw ->
+            val parsed = parseYouTubeTokenInput(raw)
+            val cookie = parsed.innerTubeCookie.orEmpty()
+            hasYouTubeLoginCookie(cookie) || hasYouTubeLoginCookie(raw)
         },
-        isMasked = true,
+        isMasked = false,
         extraContent = {
-            InfoLabel(text = stringResource(R.string.token_adv_login_description))
+            InfoLabel(text = "Cole o cookie do YouTube Music (contendo SAPISID / __Secure-3PAPISID) diretamente aqui ou no formato completo.")
         },
     )
 }

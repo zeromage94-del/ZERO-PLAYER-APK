@@ -24,6 +24,8 @@ import androidx.work.WorkerParameters
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
@@ -447,7 +449,7 @@ class FlacDownloadWorker(
 
     /** Copia o stream atualizando progresso local (500ms) e notificação foreground limitada globalmente (evita shedding do Android). */
     private suspend fun copyWithProgress(input: InputStream, out: OutputStream, start: Long, total: Long) {
-        val buf = ByteArray(64 * 1024)
+        val buf = ByteArray(256 * 1024)
         var done = start
         var lastUiAt = 0L
         var lastFgAt = System.nanoTime()
@@ -499,12 +501,130 @@ class FlacDownloadWorker(
         }.getOrDefault(0)
 
     /**
+     * Tenta download paralelo multi-segmento (4 conexões HTTP Range simultâneas) quando o servidor
+     * anuncia Accept-Ranges: bytes e o arquivo tem >= 2 MB. Satura conexões Wi-Fi 5GHz >200 Mbps
+     * mesmo quando o CDN limita a velocidade por conexão TCP individual.
+     */
+    private suspend fun tryParallelRangeDownload(streamUrl: String, tmp: File): DlResult? {
+        val headReq = Request.Builder()
+            .url(streamUrl)
+            .head()
+            .header("User-Agent", DOWNLOAD_USER_AGENT)
+            .header("Referer", "https://music.youtube.com/")
+            .build()
+        val totalBytes: Long = runCatching {
+            httpClient.newCall(headReq).execute().use { resp ->
+                if (!resp.isSuccessful) return@use -1L
+                val acceptRanges = resp.header("Accept-Ranges").orEmpty()
+                val len = resp.header("Content-Length")?.toLongOrNull() ?: -1L
+                if (acceptRanges.contains("bytes", ignoreCase = true) && len >= PARALLEL_MIN_BYTES) len else -1L
+            }
+        }.getOrDefault(-1L)
+        if (totalBytes < PARALLEL_MIN_BYTES) return null
+
+        return try {
+            java.io.RandomAccessFile(tmp, "rw").use { raf -> raf.setLength(totalBytes) }
+            val segments = PARALLEL_SEGMENTS
+            val chunkSize = (totalBytes + segments - 1) / segments
+            val downloaded = java.util.concurrent.atomic.AtomicLong(0L)
+            val lastUiNs = java.util.concurrent.atomic.AtomicLong(0L)
+            val lastSpeedNs = java.util.concurrent.atomic.AtomicLong(System.nanoTime())
+            val lastSpeedBytes = java.util.concurrent.atomic.AtomicLong(0L)
+            val lastFgNs = java.util.concurrent.atomic.AtomicLong(System.nanoTime())
+
+            coroutineScope {
+                val jobs = (0 until segments).mapNotNull { idx ->
+                    val rangeStart = idx * chunkSize
+                    if (rangeStart >= totalBytes) return@mapNotNull null
+                    val rangeEnd = minOf(totalBytes - 1, rangeStart + chunkSize - 1)
+                    async(Dispatchers.IO) {
+                        var segAttempt = 0
+                        var segWritten = 0L
+                        val segmentTotal = (rangeEnd - rangeStart + 1)
+                        while (segWritten < segmentTotal) {
+                            currentCoroutineContext().ensureActive()
+                            try {
+                                val req = Request.Builder()
+                                    .url(streamUrl)
+                                    .header("User-Agent", DOWNLOAD_USER_AGENT)
+                                    .header("Referer", "https://music.youtube.com/")
+                                    .header("Range", "bytes=${rangeStart + segWritten}-$rangeEnd")
+                                    .build()
+                                httpClient.newCall(req).execute().use { resp ->
+                                    if (resp.code != HttpURLConnection.HTTP_PARTIAL && resp.code != HttpURLConnection.HTTP_OK) {
+                                        throw IOException("Segment HTTP ${resp.code}")
+                                    }
+                                    java.io.RandomAccessFile(tmp, "rw").use { raf ->
+                                        raf.seek(rangeStart + segWritten)
+                                        val buf = ByteArray(256 * 1024)
+                                        resp.body.byteStream().use { input ->
+                                            while (segWritten < segmentTotal) {
+                                                currentCoroutineContext().ensureActive()
+                                                val maxRead = minOf(buf.size.toLong(), segmentTotal - segWritten).toInt()
+                                                val n = input.read(buf, 0, maxRead)
+                                                if (n < 0) break
+                                                raf.write(buf, 0, n)
+                                                segWritten += n
+                                                val doneTotal = downloaded.addAndGet(n.toLong())
+                                                val now = System.nanoTime()
+                                                val prevUi = lastUiNs.get()
+                                                if (now - prevUi >= 400_000_000L && lastUiNs.compareAndSet(prevUi, now)) {
+                                                    val prevSpNs = lastSpeedNs.getAndSet(now)
+                                                    val prevSpBytes = lastSpeedBytes.getAndSet(doneTotal)
+                                                    val dt = (now - prevSpNs).coerceAtLeast(1L)
+                                                    val speed = ((doneTotal - prevSpBytes).coerceAtLeast(0L)) * 1_000_000_000L / dt
+                                                    setProgress(workDataOf("active" to true, "done" to doneTotal, "total" to totalBytes, "speed" to speed))
+                                                    val lastGlobal = lastForegroundNotifyNs.get()
+                                                    val prevFg = lastFgNs.get()
+                                                    if (shouldEmitForegroundUpdate(now, prevFg, lastGlobal) &&
+                                                        lastForegroundNotifyNs.compareAndSet(lastGlobal, now)
+                                                    ) {
+                                                        lastFgNs.set(now)
+                                                        runCatching { setForeground(createForegroundInfo(currentTitle, doneTotal, totalBytes, speed)) }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    if (segWritten < segmentTotal) throw IOException("Truncated segment $idx")
+                                }
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: IOException) {
+                                if (++segAttempt > 2) throw e
+                                backoff(segAttempt)
+                            }
+                        }
+                    }
+                }
+                jobs.forEach { it.await() }
+            }
+            if (tmp.length() == totalBytes) {
+                downloadLimiter.report(success = true)
+                DlResult.OK
+            } else {
+                tmp.delete()
+                null
+            }
+        } catch (e: CancellationException) {
+            tmp.delete()
+            throw e
+        } catch (_: Exception) {
+            // Fallback transparente para download sequencial resiliente
+            tmp.delete()
+            null
+        }
+    }
+
+    /**
      * Baixa [streamUrl] para [tmp] de forma resiliente com pool de conexões HTTP (OkHttp),
-     * SEM recomeçar do zero a cada tropeço: retoma por HTTP Range contra a mesma URL já resolvida,
-     * repete em quedas de conexão e em status transitórios (429/5xx), e nunca dá por concluído um
-     * arquivo menor que o tamanho anunciado.
+     * usando 4 segmentos paralelos por HTTP Range em arquivos >= 2 MB (satura Wi-Fi 5GHz) com
+     * fallback automático para stream único retomável por Range.
      */
     private suspend fun downloadResilient(streamUrl: String, tmp: File): DlResult {
+        if (!tmp.exists() || tmp.length() == 0L) {
+            tryParallelRangeDownload(streamUrl, tmp)?.let { return it }
+        }
         var attempt = 0
         while (true) {
             val existing = if (tmp.exists()) tmp.length() else 0L
@@ -739,10 +859,18 @@ class FlacDownloadWorker(
         // Status HTTP transitórios que merecem nova tentativa (rede/limite), não falha imediata.
         val RETRYABLE_STATUS = setOf(408, 425, 429, 500, 502, 503, 504)
 
-        // Pool compartilhado de conexões HTTP/TLS para downloads e capas (reutiliza sockets em lotes grandes).
+        // Pool compartilhado de conexões HTTP/TLS para downloads paralelos (4 segmentos x 6 faixas).
+        private const val PARALLEL_SEGMENTS = 4
+        private const val PARALLEL_MIN_BYTES = 2L * 1024L * 1024L
+
         private val httpClient: OkHttpClient by lazy {
+            val dispatcher = okhttp3.Dispatcher().apply {
+                maxRequests = 64
+                maxRequestsPerHost = 32
+            }
             OkHttpClient.Builder()
-                .connectionPool(ConnectionPool(8, 2, TimeUnit.MINUTES))
+                .dispatcher(dispatcher)
+                .connectionPool(ConnectionPool(16, 2, TimeUnit.MINUTES))
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(30, TimeUnit.SECONDS)
                 .retryOnConnectionFailure(true)
@@ -758,12 +886,12 @@ class FlacDownloadWorker(
             coverCache.evictAll()
         }
 
-        // Concorrência adaptativa para Qobuz (4 simultâneos; cai para 2 se houver 429/5xx).
-        private val downloadLimiter = AdaptiveLimiter(min = 2, max = 4, initial = 4)
+        // Concorrência adaptativa para Qobuz (6 simultâneos no 5GHz; cai até 2 se houver 429/5xx).
+        private val downloadLimiter = AdaptiveLimiter(min = 2, max = 6, initial = 6)
         // Redução suave para 2 slots quando a bateria está <= 20% fora do carregador.
         private val lowBatterySemaphore = Semaphore(2)
-        // Pool de disco separado (2 slots) para reescrever tags FLAC sem travar os slots de rede.
-        private val diskWriteSemaphore = Semaphore(2)
+        // Pool de disco separado (3 slots) para reescrever tags FLAC sem travar os slots de rede.
+        private val diskWriteSemaphore = Semaphore(3)
 
         @Volatile private var lastQueueCountAtMs: Long = 0L
         @Volatile private var cachedQueueCount: Int = 0

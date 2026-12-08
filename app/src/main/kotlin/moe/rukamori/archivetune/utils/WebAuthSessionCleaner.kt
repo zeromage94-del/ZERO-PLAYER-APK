@@ -19,10 +19,18 @@ import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
 
 fun getCleanChromeUserAgent(context: Context): String {
-    val defaultUa = WebSettings.getDefaultUserAgent(context)
-    return defaultUa
+    // User-Agent Chrome Android limpo sem marcador "; wv" nem "Version/x.y", evitando o bloqueio
+    // "Este navegador ou app pode não ser seguro" do Google Accounts em WebViews no Android 14-17.
+    val defaultUa = runCatching { WebSettings.getDefaultUserAgent(context) }.getOrDefault("")
+    val cleaned = defaultUa
         .replace("; wv", "")
         .replace(Regex("Version/\\d+\\.\\d+\\s?"), "")
+        .trim()
+    return if (cleaned.contains("Chrome/")) {
+        cleaned
+    } else {
+        "Mozilla/5.0 (Linux; Android 15; Pixel 9 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Mobile Safari/537.36"
+    }
 }
 
 fun clearPlaybackWebAuthSession(context: Context) {
