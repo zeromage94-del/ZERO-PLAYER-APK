@@ -179,25 +179,60 @@ fun AudioLabScreen(
                 !automixEnabled &&
                 transitionMode == TransitionMode.OFF
 
-        val diagSummary = remember(signalPath, isPureAudioActive, isPlaying) {
+        val routeSnapshot = remember(signalPath, isPureAudioActive, isPlaying) {
             val sr = signalPath.decoder.sampleRateHz.takeIf { it > 0 } ?: signalPath.source.sampleRateHz
             val bits = signalPath.decoder.bitDepth.takeIf { it > 0 } ?: signalPath.source.bitsPerSample
-            val codec = signalPath.source.codec.ifBlank { if (signalPath.source.isLossless) "FLAC" else "" }
+            val outRate = signalPath.output.sampleRateHz.takeIf { it > 0 }
             val outName = signalPath.output.deviceName.ifBlank { signalPath.output.deviceKind.name }
-            val dspCount = signalPath.dsp.activeProcessors.size
-            if (sr > 0) {
-                val srKhz = String.format(java.util.Locale.getDefault(), "%.1f kHz", sr / 1000.0)
-                val bitLabel = if (bits > 0) "${bits}-bit" else if (signalPath.decoder.isFloat) "32-bit float" else "PCM"
-                val dspLabel = if (dspCount == 0) "Bypass/Puro" else "$dspCount DSP"
-                listOfNotNull(
-                    codec.takeIf { it.isNotBlank() },
-                    "$bitLabel / $srKhz",
-                    outName,
-                    dspLabel,
-                ).joinToString(" · ")
-            } else {
-                ""
+            val outKind = when (signalPath.output.deviceKind.name.uppercase()) {
+                "USB" -> moe.rukamori.archivetune.playback.audio.AudioOutputs.Kind.USB
+                "BLUETOOTH" -> moe.rukamori.archivetune.playback.audio.AudioOutputs.Kind.BLUETOOTH
+                "WIRED" -> moe.rukamori.archivetune.playback.audio.AudioOutputs.Kind.WIRED
+                "HDMI" -> moe.rukamori.archivetune.playback.audio.AudioOutputs.Kind.HDMI
+                else -> moe.rukamori.archivetune.playback.audio.AudioOutputs.Kind.PHONE
             }
+            val fakeDevice = moe.rukamori.archivetune.playback.audio.AudioOutputs.Device(
+                id = 0,
+                type = 0,
+                name = outName,
+                kind = outKind,
+                isActive = true,
+                isChosen = false,
+                maxSampleRate = outRate,
+            )
+            val fakeMixer = if (outRate != null) {
+                moe.rukamori.archivetune.playback.audio.AudioOutputs.Mixer(
+                    deviceName = outName,
+                    sampleRate = outRate,
+                    encoding = 0,
+                    bitPerfect = signalPath.dsp.activeProcessors.isEmpty() &&
+                        isPureAudioActive &&
+                        outRate == sr &&
+                        outKind == moe.rukamori.archivetune.playback.audio.AudioOutputs.Kind.USB,
+                )
+            } else {
+                null
+            }
+            if (sr > 0) {
+                moe.rukamori.archivetune.playback.audio.AudioRouteDiagnostics.buildSnapshot(
+                    sourceMime = signalPath.source.codec.ifBlank { if (signalPath.source.isLossless) "audio/flac" else "audio/pcm" },
+                    sourceSampleRateHz = sr,
+                    sourceBitDepth = bits.takeIf { it > 0 },
+                    dspActive = signalPath.dsp.activeProcessors.isNotEmpty() || !isPureAudioActive,
+                    activeDevice = fakeDevice,
+                    mixer = fakeMixer,
+                    bluetoothState = moe.rukamori.archivetune.playback.audio.BluetoothCodecWatcher.State.None,
+                    systemMixerRateHz = outRate ?: 48_000,
+                )
+            } else {
+                null
+            }
+        }
+
+        val diagSummary = remember(routeSnapshot) {
+            routeSnapshot?.let { snap ->
+                "${snap.sourceLabel} → ${snap.processingLabel} → ${snap.outputLabel}"
+            }.orEmpty()
         }
 
         Surface(
@@ -238,6 +273,13 @@ fun AudioLabScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                routeSnapshot?.resampleWarning?.let { warning ->
+                    Text(
+                        text = warning,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.tertiary,
+                    )
+                }
                 Button(
                     onClick = {
                         viewModel.resetAllFx()
