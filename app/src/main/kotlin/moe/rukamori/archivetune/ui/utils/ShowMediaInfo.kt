@@ -394,6 +394,79 @@ fun ShowMediaInfoContent(
                     ) {
                         when (tab) {
                             MediaInfoTab.Information -> {
+                                var showMetaEditor by rememberSaveable { mutableStateOf(false) }
+                                if (song != null) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.End,
+                                    ) {
+                                        TextButton(onClick = { showMetaEditor = true }) {
+                                            Text("Editar metadados")
+                                        }
+                                    }
+                                }
+                                if (showMetaEditor && song != null) {
+                                    val currentSongEntity = song!!.song
+                                    var editTitle by rememberSaveable(currentSongEntity.id) { mutableStateOf(currentSongEntity.title) }
+                                    var editAlbum by rememberSaveable(currentSongEntity.id) { mutableStateOf(currentSongEntity.albumName.orEmpty()) }
+                                    var editYear by rememberSaveable(currentSongEntity.id) { mutableStateOf(currentSongEntity.year?.toString().orEmpty()) }
+                                    androidx.compose.material3.AlertDialog(
+                                        onDismissRequest = { showMetaEditor = false },
+                                        title = { Text("Editar metadados") },
+                                        text = {
+                                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                                androidx.compose.material3.OutlinedTextField(
+                                                    value = editTitle,
+                                                    onValueChange = { editTitle = it },
+                                                    label = { Text("Título") },
+                                                    singleLine = true,
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                )
+                                                androidx.compose.material3.OutlinedTextField(
+                                                    value = editAlbum,
+                                                    onValueChange = { editAlbum = it },
+                                                    label = { Text("Álbum") },
+                                                    singleLine = true,
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                )
+                                                androidx.compose.material3.OutlinedTextField(
+                                                    value = editYear,
+                                                    onValueChange = { editYear = it.filter(Char::isDigit).take(4) },
+                                                    label = { Text("Ano") },
+                                                    singleLine = true,
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                )
+                                            }
+                                        },
+                                        confirmButton = {
+                                            TextButton(
+                                                onClick = {
+                                                    val cleanTitle = editTitle.trim()
+                                                    if (cleanTitle.isNotEmpty()) {
+                                                        database.query {
+                                                            update(
+                                                                currentSongEntity.copy(
+                                                                    title = cleanTitle,
+                                                                    albumName = editAlbum.trim().ifEmpty { null },
+                                                                    year = editYear.toIntOrNull(),
+                                                                ),
+                                                            )
+                                                        }
+                                                        Toast.makeText(context, "Metadados atualizados", Toast.LENGTH_SHORT).show()
+                                                        showMetaEditor = false
+                                                    }
+                                                },
+                                            ) {
+                                                Text("Salvar")
+                                            }
+                                        },
+                                        dismissButton = {
+                                            TextButton(onClick = { showMetaEditor = false }) {
+                                                Text("Cancelar")
+                                            }
+                                        },
+                                    )
+                                }
                                 MediaInfoDetailList(
                                     items = overviewDetails,
                                     copyContentDescription = copyText,
