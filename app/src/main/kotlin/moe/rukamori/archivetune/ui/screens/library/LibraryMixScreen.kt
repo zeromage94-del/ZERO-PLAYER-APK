@@ -6,11 +6,15 @@
 
 package moe.rukamori.archivetune.ui.screens.library
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -112,6 +116,33 @@ fun LibraryMixScreen(
                 onOpenCache = { navController.navigate("cache_playlist/cached") },
                 onOpenLocal = { navController.navigate("local_songs") },
             )
+
+            item(key = "smart_playlists_strip") {
+                androidx.compose.foundation.layout.Column(
+                    modifier = Modifier.padding(horizontal = SettingsDimensions.ScreenHorizontalPadding),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    androidx.compose.material3.Text(
+                        text = "Playlists inteligentes",
+                        style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
+                        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+                    )
+                    androidx.compose.foundation.layout.Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(androidx.compose.foundation.rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        moe.rukamori.archivetune.library.SmartPlaylistPreset.entries.forEach { preset ->
+                            moe.rukamori.archivetune.ui.component.YumaChip(
+                                label = preset.title,
+                                selected = false,
+                                onClick = { navController.navigate("smart_playlist/${preset.id}") },
+                            )
+                        }
+                    }
+                }
+            }
 
             // Playlists Row
             playlistsRowSection(

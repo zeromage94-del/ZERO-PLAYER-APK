@@ -208,6 +208,21 @@ internal fun NavGraphBuilder.mediaNavigationRoutes(
     }
 
     yumaComposable(
+        route = "smart_playlist/{presetId}",
+        arguments =
+            listOf(
+                navArgument("presetId") {
+                    type = NavType.StringType
+                },
+            ),
+    ) { backStackEntry ->
+        moe.rukamori.archivetune.ui.screens.playlist.SmartPlaylistScreen(
+            navController = navController,
+            presetId = backStackEntry.arguments?.getString("presetId").orEmpty(),
+        )
+    }
+
+    yumaComposable(
         route = "top_playlist/{top}",
         arguments =
             listOf(
