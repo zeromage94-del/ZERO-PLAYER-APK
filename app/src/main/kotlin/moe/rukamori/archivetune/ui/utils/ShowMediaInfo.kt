@@ -183,12 +183,20 @@ fun ShowMediaInfoContent(
     var selectedTab by rememberSaveable(videoId) { mutableStateOf(MediaInfoTab.Information) }
 
     val unknownText = stringResource(R.string.unknown)
+    val notInformedText = stringResource(R.string.not_informed)
     val pleaseWaitText = stringResource(R.string.please_wait)
     val errorUnknownText = stringResource(R.string.error_unknown)
     val retryText = stringResource(R.string.retry)
     val copyText = stringResource(R.string.copy)
     val songTitleLabel = stringResource(R.string.song_title)
     val songArtistsLabel = stringResource(R.string.song_artists)
+    val albumLabel = stringResource(R.string.media_info_album)
+    val releasedLabel = stringResource(R.string.media_info_released)
+    val lengthLabel = stringResource(R.string.media_info_length)
+    val isrcLabel = stringResource(R.string.media_info_isrc)
+    val sourceLabel = stringResource(R.string.media_info_source)
+    val bitDepthLabel = stringResource(R.string.media_info_bit_depth)
+    val localPathLabel = stringResource(R.string.media_info_local_path)
     val mediaIdLabel = stringResource(R.string.media_id)
     val mimeTypeLabel = stringResource(R.string.mime_type)
     val codecsLabel = stringResource(R.string.codecs)
@@ -223,49 +231,71 @@ fun ShowMediaInfoContent(
             ?.joinToString { it.name }
             ?: currentMediaMetadata?.takeIf { isCurrentTrack }?.artists?.takeIf { it.isNotEmpty() }?.joinToString { it.name }
             ?: info?.author
-            ?: unknownText
+            ?: notInformedText
     val artworkModel = song?.thumbnailUrl ?: currentMediaMetadata?.takeIf { isCurrentTrack }?.thumbnailUrl ?: info?.authorThumbnail
     val albumTitle = song?.album?.title ?: song?.song?.albumName ?: currentMediaMetadata?.takeIf { isCurrentTrack }?.album?.title
     val durationSec = song?.song?.duration?.takeIf { it > 0 } ?: currentMediaMetadata?.takeIf { isCurrentTrack }?.duration?.takeIf { it > 0 }
     val durationText = durationSec?.let { makeTimeString(it * 1000L, context) }
-    val uploadDateText = info?.uploadDate?.takeIf { it.isNotBlank() }
+    val releaseText = song?.song?.year?.takeIf { it > 0 }?.toString() ?: info?.uploadDate?.takeIf { it.isNotBlank() }
+    val isrcText = song?.song?.isrc?.takeIf { it.isNotBlank() }
+    val localPlaybackUri =
+        currentFormat?.playbackUrl?.takeIf {
+            it.startsWith("file://") || it.startsWith("content://") || it.startsWith("/")
+        }
+    val audioSourceLabel =
+        when {
+            song?.song?.isLocal == true || localPlaybackUri != null -> "Local"
+            selectedSource == PlaybackSource.FLAC -> "FLAC (Lossless)"
+            currentFormat != null -> "YouTube Music"
+            else -> notInformedText
+        }
 
     val overviewDetails = buildList {
         add(MediaInfoDetail(label = songTitleLabel, value = heroTitle))
         add(MediaInfoDetail(label = songArtistsLabel, value = heroSubtitle))
-        albumTitle?.takeIf { it.isNotBlank() }?.let {
-            add(MediaInfoDetail(label = "Album", value = it))
-        }
-        uploadDateText?.let {
-            add(MediaInfoDetail(label = "Released", value = it))
-        }
-        durationText?.let {
-            add(MediaInfoDetail(label = "Length", value = it))
-        }
+        add(MediaInfoDetail(label = albumLabel, value = albumTitle?.takeIf { it.isNotBlank() } ?: notInformedText))
+        add(MediaInfoDetail(label = releasedLabel, value = releaseText ?: notInformedText))
+        add(MediaInfoDetail(label = lengthLabel, value = durationText ?: notInformedText))
+        add(MediaInfoDetail(label = isrcLabel, value = isrcText ?: notInformedText))
         add(MediaInfoDetail(label = mediaIdLabel, value = videoId))
     }
 
     val technicalDetails = buildList {
-        currentFormat?.itag?.toString()?.let {
-            add(MediaInfoDetail(label = stringResource(R.string.media_info_itag), value = it))
-        }
-        currentFormat?.mimeType?.takeIf { it.isNotBlank() }?.let {
-            add(MediaInfoDetail(label = mimeTypeLabel, value = it))
-        }
-        currentFormat?.codecs?.takeIf { it.isNotBlank() }?.let {
-            add(MediaInfoDetail(label = codecsLabel, value = it))
-        }
-        currentFormat?.bitrate?.takeIf { it > 0 }?.let {
-            add(MediaInfoDetail(label = bitrateLabel, value = "${it / 1000} Kbps"))
-        }
-        currentFormat?.sampleRate?.takeIf { it > 0 }?.let {
-            add(MediaInfoDetail(label = sampleRateLabel, value = "$it Hz"))
-        }
+        add(MediaInfoDetail(label = sourceLabel, value = audioSourceLabel))
+        add(MediaInfoDetail(label = mimeTypeLabel, value = currentFormat?.mimeType?.takeIf { it.isNotBlank() } ?: notInformedText))
+        add(MediaInfoDetail(label = codecsLabel, value = currentFormat?.codecs?.takeIf { it.isNotBlank() } ?: notInformedText))
+        add(
+            MediaInfoDetail(
+                label = bitrateLabel,
+                value = currentFormat?.bitrate?.takeIf { it > 0 }?.let { "${it / 1000} Kbps" } ?: notInformedText,
+            ),
+        )
+        add(
+            MediaInfoDetail(
+                label = sampleRateLabel,
+                value = currentFormat?.sampleRate?.takeIf { it > 0 }?.let { "$it Hz" } ?: notInformedText,
+            ),
+        )
+        add(
+            MediaInfoDetail(
+                label = bitDepthLabel,
+                value = currentFormat?.bitsPerSample?.takeIf { it > 0 }?.let { "$it-bit" } ?: notInformedText,
+            ),
+        )
+        add(
+            MediaInfoDetail(
+                label = fileSizeLabel,
+                value = currentFormat?.contentLength?.takeIf { it > 0 }?.let { Formatter.formatShortFileSize(context, it) } ?: notInformedText,
+            ),
+        )
         currentFormat?.loudnessDb?.let {
             add(MediaInfoDetail(label = loudnessLabel, value = "$it dB"))
         }
-        currentFormat?.contentLength?.takeIf { it > 0 }?.let {
-            add(MediaInfoDetail(label = fileSizeLabel, value = Formatter.formatShortFileSize(context, it)))
+        currentFormat?.itag?.takeIf { it > 0 }?.toString()?.let {
+            add(MediaInfoDetail(label = stringResource(R.string.media_info_itag), value = it))
+        }
+        localPlaybackUri?.let {
+            add(MediaInfoDetail(label = localPathLabel, value = it, multiline = true))
         }
     }
 
