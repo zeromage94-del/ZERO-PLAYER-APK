@@ -48,6 +48,10 @@ class AudioLabViewModel @Inject constructor(
         store.applyEqPreset(preset)
     }
 
+    fun applyAutoEq(profile: moe.rukamori.archivetune.playback.audio.AutoEqProfile) {
+        store.applyAutoEq(profile)
+    }
+
     fun setEqPreamp(preampDb: Float) {
         store.setEqPreamp(preampDb)
     }

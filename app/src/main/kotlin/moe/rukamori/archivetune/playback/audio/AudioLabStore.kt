@@ -142,6 +142,21 @@ class AudioLabStore @Inject constructor(
         pushToDsp(_state.value)
     }
 
+    fun applyAutoEq(profile: AutoEqProfile) {
+        _bypassed.value = false
+        _state.update { current ->
+            current.copy(
+                eq = current.eq.copy(
+                    enabled = true,
+                    presetId = profile.id,
+                    preampDb = profile.preampDb,
+                    bandGainsDb = profile.bandGainsDb,
+                ),
+            )
+        }
+        pushToDsp(_state.value)
+    }
+
     fun setEqPreamp(preampDb: Float) {
         _state.update { current ->
             current.copy(eq = current.eq.copy(preampDb = preampDb, presetId = "custom"))

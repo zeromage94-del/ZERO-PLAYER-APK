@@ -9,6 +9,8 @@
 package moe.rukamori.archivetune.ui.screens.audiolab
 
 import android.widget.Toast
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -385,6 +387,86 @@ fun AudioLabScreen(
             bypassed = bypassed,
             onSelectProfile = viewModel::applySoundProfile,
         )
+
+        Spacer(Modifier.height(SettingsDimensions.SectionSpacing))
+
+        val autoEqContext = androidx.compose.ui.platform.LocalContext.current
+        val autoEqImportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+            androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+        ) { uri ->
+            if (uri == null) return@rememberLauncherForActivityResult
+            val text = runCatching {
+                autoEqContext.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+            }.getOrNull().orEmpty()
+            val parsed = moe.rukamori.archivetune.playback.audio.AutoEqParser.parseParametricText(text)
+            if (parsed != null) {
+                viewModel.applyAutoEq(parsed)
+                android.widget.Toast.makeText(
+                    autoEqContext,
+                    "AutoEQ aplicado (${parsed.bandGainsDb.size} bandas, preamp ${parsed.preampDb} dB)",
+                    android.widget.Toast.LENGTH_SHORT,
+                ).show()
+            } else {
+                android.widget.Toast.makeText(
+                    autoEqContext,
+                    "Arquivo AutoEQ inválido (esperado formato ParametricEQ .txt)",
+                    android.widget.Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
+
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = SettingsDimensions.ScreenHorizontalPadding),
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "AutoEQ por fone (opcional)",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    androidx.compose.material3.TextButton(
+                        onClick = { autoEqImportLauncher.launch(arrayOf("text/plain", "*/*")) },
+                    ) {
+                        Text("Importar .txt")
+                    }
+                }
+                Text(
+                    text = "Curvas paramétricas calibradas para fones populares. Desligado por padrão (Áudio Puro).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    moe.rukamori.archivetune.playback.audio.AutoEqParser.builtInProfiles.forEach { profile ->
+                        val selected = state.eq.enabled && !bypassed && state.eq.presetId == profile.id
+                        FilterChip(
+                            selected = selected,
+                            onClick = { viewModel.applyAutoEq(profile) },
+                            label = { Text(profile.name) },
+                        )
+                    }
+                }
+            }
+        }
 
         Spacer(Modifier.height(SettingsDimensions.SectionSpacing))
 
