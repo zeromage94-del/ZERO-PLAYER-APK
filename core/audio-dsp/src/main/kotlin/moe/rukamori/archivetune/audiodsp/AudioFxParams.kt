@@ -49,7 +49,5 @@ interface AudioFxConfigProvider {
     val loudness: LoudnessParams
     val spatial: SpatialParams
     val eightD: EightDParams
-    val stage: StageParams
-    val stageLevels: FloatArray
     var loudnessReductionDb: Float
 }

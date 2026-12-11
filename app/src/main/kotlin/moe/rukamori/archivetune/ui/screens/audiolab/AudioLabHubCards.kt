@@ -37,64 +37,6 @@ import moe.rukamori.archivetune.ui.theme.yumaClickable
 import moe.rukamori.archivetune.ui.theme.yumaGlassCard
 
 @Composable
-internal fun StageHubCard(
-    enabled: Boolean,
-    presetLabel: String,
-    sourcesCount: Int,
-    onClick: () -> Unit,
-    sketch: @Composable () -> Unit,
-) {
-    val cardShape = RoundedCornerShape(SettingsDimensions.SegmentedCornerLarge)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 128.dp)
-            .yumaClickable(onClick = onClick)
-            .yumaGlassCard(shape = cardShape)
-            .clip(cardShape)
-            .padding(
-                horizontal = SettingsDimensions.SegmentedItemPaddingHorizontal,
-                vertical = SettingsDimensions.SegmentedItemPaddingVertical,
-            ),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(SettingsDimensions.BadgeSpacing),
-            ) {
-                Text(
-                    text = stringResource(R.string.stage_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                StatusPill(active = enabled)
-            }
-            Spacer(Modifier.height(SettingsDimensions.RowTextSpacing))
-            Text(
-                text = "$presetLabel · ${stringResource(R.string.audio_lab_stage_sources_count, sourcesCount)}",
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Medium,
-                color = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = stringResource(R.string.stage_subtitle),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Spacer(Modifier.width(SettingsDimensions.SegmentedIconSpacing))
-        sketch()
-    }
-}
-
-@Composable
 internal fun AudioPassHubCard(
     statusLabel: String,
     subtitle: String,
@@ -233,15 +175,4 @@ internal fun StatusBadgePill(
             overflow = TextOverflow.Ellipsis,
         )
     }
-}
-
-@Composable
-internal fun stagePresetLabel(presetId: String?): String = when (presetId) {
-    "studio" -> stringResource(R.string.stage_preset_studio)
-    "living" -> stringResource(R.string.stage_preset_living)
-    "front_row" -> stringResource(R.string.stage_preset_front_row)
-    "on_stage" -> stringResource(R.string.stage_preset_on_stage)
-    "around" -> stringResource(R.string.stage_preset_around)
-    "hall" -> stringResource(R.string.stage_preset_hall)
-    else -> stringResource(R.string.custom)
 }

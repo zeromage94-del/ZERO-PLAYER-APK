@@ -162,13 +162,16 @@ internal fun MusicService.persistPlaybackFormat(
             perceptualLoudnessDb = perceptualLoudnessDb,
             playbackUrl = playbackData.playbackTracking?.videostatsPlaybackUrl?.baseUrl,
         )
-    val resolvedNormalizationFactor = calculateAudioNormalizationFactor(formatEntity, normalizeAudio = true)
-    audioNormalizationFactorCache[mediaId] = resolvedNormalizationFactor
-    scope.launch {
-        if (currentMediaMetadata.value?.id == mediaId &&
-            dataStore.get(AudioNormalizationKey, false)
-        ) {
-            normalizeFactor.value = resolvedNormalizationFactor
+    // Normalização desligada: nenhum fator é calculado nem cacheado (ganho permanece 1.0).
+    if (audioNormalizationEnabled) {
+        val resolvedNormalizationFactor = calculateAudioNormalizationFactor(formatEntity, normalizeAudio = true)
+        audioNormalizationFactorCache[mediaId] = resolvedNormalizationFactor
+        scope.launch {
+            if (currentMediaMetadata.value?.id == mediaId &&
+                dataStore.get(AudioNormalizationKey, false)
+            ) {
+                normalizeFactor.value = resolvedNormalizationFactor
+            }
         }
     }
 

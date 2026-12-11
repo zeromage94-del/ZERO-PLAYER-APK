@@ -13,7 +13,6 @@ import moe.rukamori.archivetune.audiodsp.EightDAudioProcessor
 import moe.rukamori.archivetune.audiodsp.LoudnessAudioProcessor
 import moe.rukamori.archivetune.audiodsp.ReverbAudioProcessor
 import moe.rukamori.archivetune.audiodsp.SpatialAudioProcessor
-import moe.rukamori.archivetune.audiodsp.StageAudioProcessor
 import moe.rukamori.archivetune.playback.engine.ExoDeck
 import moe.rukamori.archivetune.playback.engine.ExoDeckController
 import moe.rukamori.archivetune.playback.engine.SafeTrackSelectionFactory
@@ -116,6 +115,7 @@ import moe.rukamori.archivetune.constants.CrossmixStyleKey
 import moe.rukamori.archivetune.constants.CrossmixTempoKey
 import moe.rukamori.archivetune.constants.CrossmixTempoMatch
 import moe.rukamori.archivetune.constants.HiFiResamplerKey
+import moe.rukamori.archivetune.constants.HiResOutputKey
 import moe.rukamori.archivetune.constants.PlaybackSource
 import moe.rukamori.archivetune.constants.PlayerStreamClient
 import moe.rukamori.archivetune.constants.PreferUsbDacKey
@@ -644,6 +644,21 @@ class MusicService :
     @PlayerCache
     lateinit var playerCache: Cache
 
+    // Copia thread-safe dos metadados da fila, atualizada na main thread a cada mudanca de timeline.
+    // O resolver de FLAC le daqui no thread do loader, sem pular para a main thread (risco de ANR/deadlock).
+    internal val queueMetadataSnapshot = ConcurrentHashMap<String, MediaMetadata>()
+
+    private fun refreshQueueMetadataSnapshot() {
+        val current = player
+        val fresh = HashMap<String, MediaMetadata>(current.mediaItemCount)
+        for (i in 0 until current.mediaItemCount) {
+            val item = runCatching { current.getMediaItemAt(i) }.getOrNull() ?: continue
+            item.metadata?.let { fresh[item.mediaId] = it }
+        }
+        queueMetadataSnapshot.keys.retainAll(fresh.keys)
+        queueMetadataSnapshot.putAll(fresh)
+    }
+
     @Inject
     @DownloadCache
     override lateinit var downloadCache: Cache
@@ -785,6 +800,10 @@ class MusicService :
                         }
                     }
 
+                    override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
+                        refreshQueueMetadataSnapshot()
+                    }
+
                     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                         if (::crossmixDirector.isInitialized && transitionMode == TransitionMode.CROSSMIX) {
                             crossmixDirector.onItemChanged()
@@ -891,6 +910,35 @@ class MusicService :
         serviceLifecycle.onCreate()
         observeAudioPassSettings()
         observeAudioSignalPath()
+        observeDeviceAudioProfiles()
+    }
+
+    /**
+     * Perfil por dispositivo (Áudio Lab): ao entrar numa saída marcada como PURE_AUDIO (padrão: USB DAC),
+     * desliga efeitos, normalização e transições — com a tela do Áudio Lab aberta ou não.
+     * Só reage à troca de saída/perfil; o que o usuário religar depois naquela saída é respeitado.
+     */
+    private fun observeDeviceAudioProfiles() {
+        combine(
+            audioSignalPath.map { it.output.deviceKind }.distinctUntilChanged(),
+            dataStore.data.map { it[moe.rukamori.archivetune.constants.DeviceAudioProfilesKey].orEmpty() }.distinctUntilChanged(),
+        ) { kind, raw ->
+            moe.rukamori.archivetune.playback.audio.DeviceAudioProfileMap.parse(raw).modeFor(kind) ==
+                moe.rukamori.archivetune.playback.audio.DeviceAudioProfileMode.PURE_AUDIO
+        }.distinctUntilChanged()
+            .collect(scope) { pure ->
+                if (!pure) return@collect
+                val lab = audioLabStore.state.value
+                if (lab.eq.enabled || lab.reverb.enabled || lab.loudness.enabled || lab.spatial.enabled || lab.spatial.mono || lab.eightD.enabled) {
+                    audioLabStore.resetAllFx()
+                }
+                dataStore.edit { prefs ->
+                    prefs[AudioNormalizationKey] = false
+                    prefs[moe.rukamori.archivetune.constants.CrossfadeEnabledKey] = false
+                    prefs[moe.rukamori.archivetune.constants.AutomixEnabledKey] = false
+                    prefs[TransitionModeKey] = TransitionMode.OFF.name
+                }
+            }
     }
 
     private fun observeAudioPassSettings() {
@@ -901,9 +949,23 @@ class MusicService :
         }.distinctUntilChanged()
             .collect(scope) { blockers ->
                 _passBlockers.value = blockers
-                // Keep float PCM disabled on the standard Android AudioTrack/MediaCodec path to
-                // avoid OEM MediaCodec KEY_PCM_ENCODING=ENCODING_PCM_FLOAT format-mismatch corruption.
-                audioOutputs.floatAllowed = false
+            }
+
+        // Saída Hi-Res (HiResOutputKey): 24/32-bit/float só chega ao AudioTrack quando nenhum DSP 16-bit
+        // está ativo (EQ, efeitos, velocidade, transições, pular silêncio); volume/normalização são ganho
+        // do AudioTrack e funcionam em float. O MediaCodec continua sem receber KEY_PCM_ENCODING=FLOAT
+        // (PrecisionSink mascara), então o quirk dos decoders Samsung c2.sec.* não volta.
+        combine(
+            dataStore.data.map { it[HiResOutputKey] ?: false }.distinctUntilChanged(),
+            passBlockers,
+            audioLabStore.bypassed,
+        ) { hiRes, blockers, bypassed ->
+            // DSP em bypass (Áudio Lab desligado): EQ/efeitos configurados não processam o áudio.
+            val effective = if (bypassed) blockers - setOf(PassBlocker.EQUALIZER, PassBlocker.AUDIO_FX) else blockers
+            hiRes && effective.none { it in HiResIncompatibleBlockers }
+        }.distinctUntilChanged()
+            .collect(scope) { allowed ->
+                audioOutputs.floatAllowed = allowed
             }
 
         combine(dataStore.data, passBlockers) { prefs, blockers ->
@@ -1060,7 +1122,6 @@ class MusicService :
         val activeProcessors = buildList {
             if (!dsp.bypassed) {
                 if (dsp.labState.eq.enabled) add(AudioSignalPathState.DspProcessor.CUSTOM_EQ)
-                if (dsp.labState.stage.enabled) add(AudioSignalPathState.DspProcessor.STAGE)
                 if (dsp.labState.spatial.enabled) add(AudioSignalPathState.DspProcessor.SPATIAL)
                 if (dsp.labState.reverb.enabled) add(AudioSignalPathState.DspProcessor.REVERB)
                 if (dsp.labState.loudness.enabled) add(AudioSignalPathState.DspProcessor.LOUDNESS)
@@ -1151,6 +1212,15 @@ class MusicService :
 
     private companion object {
         val LosslessCodecs = setOf("FLAC", "ALAC", "WAV", "PCM", "AIFF")
+
+        /** Bloqueios cujo processamento só existe em PCM 16-bit (ficariam inativos em float). */
+        val HiResIncompatibleBlockers = setOf(
+            PassBlocker.EQUALIZER,
+            PassBlocker.AUDIO_FX,
+            PassBlocker.SPEED,
+            PassBlocker.TRANSITIONS,
+            PassBlocker.SILENCE_OR_HAPTICS,
+        )
     }
     internal fun ensureScopesActive() {
         if (!scopeJob.isActive) scopeJob = Job()
@@ -1264,7 +1334,6 @@ class MusicService :
         if (::equalizerService.isInitialized) {
             equalizerService.addAudioProcessor(eq)
         }
-        val stage = if (::audioFxService.isInitialized) StageAudioProcessor(audioFxService) else null
         val spatial = if (::audioFxService.isInitialized) SpatialAudioProcessor(audioFxService) else null
         val reverb = if (::audioFxService.isInitialized) ReverbAudioProcessor(audioFxService) else null
         val loudness = if (::audioFxService.isInitialized) LoudnessAudioProcessor(audioFxService) else null
@@ -1273,7 +1342,6 @@ class MusicService :
             context = this,
             djFilter = djFilter,
             customEq = eq,
-            stage = stage,
             spatial = spatial,
             reverb = reverb,
             loudness = loudness,
@@ -1501,7 +1569,10 @@ class MusicService :
             incoming.setMediaItems(queueItems, index.coerceIn(0, (queueItems.size - 1).coerceAtLeast(0)), positionMs)
             incoming.repeatMode = localPlayer.repeatMode
             incoming.shuffleModeEnabled = localPlayer.shuffleModeEnabled
-            runCatching { incoming.setShuffleOrder(localPlayer.shuffleOrder) }
+            // So copia a ordem de shuffle se ela cobre exatamente a fila do deck novo (senao IllegalArgumentException).
+            if (localPlayer.shuffleOrder.length == incoming.mediaItemCount) {
+                runCatching { incoming.setShuffleOrder(localPlayer.shuffleOrder) }
+            }
             incoming.playbackParameters = parameters
             incoming.volume = localPlayer.volume
             incoming.playWhenReady = false
@@ -1514,7 +1585,9 @@ class MusicService :
             transferAudioEffects(incoming)
             incoming.repeatMode = outgoing.repeatMode
             incoming.shuffleModeEnabled = outgoing.shuffleModeEnabled
-            runCatching { incoming.setShuffleOrder(outgoing.shuffleOrder) }
+            if (outgoing.mediaItemCount == incoming.mediaItemCount) {
+                runCatching { incoming.setShuffleOrder(outgoing.shuffleOrder) }
+            }
 
             localPlayer = incoming
             reconcileAudioEffectSession()

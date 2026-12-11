@@ -78,17 +78,16 @@ class PrecisionSink(
         val encoding = format.pcmEncoding
         val workable = MimeTypes.AUDIO_RAW == format.sampleMimeType && encoding in Workable && format.channelCount > 0
         val hiRes = workable && Util.isEncodingHighResolutionPcm(encoding)
+        // Hi-Res liberado (HiResOutputKey + nenhum DSP 16-bit ativo): 24/32-bit e float seguem sem truncar.
+        val keepHiRes = hiRes && configuredAllowed
         val capped = configuredCap?.takeIf { format.sampleRate > it }
         val target = listOfNotNull(configuredTarget, capped).minOrNull()?.takeIf { workable && it != format.sampleRate }
         val nextResampler = target?.let {
-            resampler?.takeIf { r -> r.inRate == format.sampleRate && r.outRate == it }
+            resampler?.takeIf { r -> r.inRate == format.sampleRate && r.outRate == it && r.channels == format.channelCount }
                 ?: SincResampler.create(format.sampleRate, it, format.channelCount)
         }
-        val reworked = nextResampler != null || hiRes
-        val nextEncoding = when {
-            !reworked -> encoding
-            else -> C.ENCODING_PCM_16BIT
-        }
+        val nextEncoding = outputEncodingFor(encoding, hiRes, keepHiRes, resampling = nextResampler != null)
+        val reworked = nextResampler != null || nextEncoding != encoding
         val handed = if (reworked) {
             format.buildUpon()
                 .setPcmEncoding(nextEncoding)
@@ -118,7 +117,7 @@ class PrecisionSink(
         pendingSource = null
         handedFormat = handed
         if (MimeTypes.AUDIO_RAW == format.sampleMimeType) {
-            outputs.prepareMixer(handed.sampleRate, outputChannels?.size ?: format.channelCount, handed.pcmEncoding)
+            outputs.prepareMixer(handed.sampleRate, outputChannels?.size ?: format.channelCount, trackEncodingFor(handed.pcmEncoding))
         }
         super.configure(handed, bufferSize, outputChannels)
     }
@@ -134,11 +133,12 @@ class PrecisionSink(
         if (pending == null || pendingSource !== buffer) {
             pending = rework(buffer, inputFormat!!)
             pendingSource = buffer
-            buffer.position(buffer.limit())
         }
         val reworked = pending!!
         val done = !reworked.hasRemaining() || super.handleBuffer(reworked, presentationTimeUs, encodedAccessUnitCount)
         if (done) {
+            // Contrato do AudioSink: o buffer de entrada só é consumido quando foi totalmente aceito.
+            buffer.position(buffer.limit())
             pending = null
             pendingSource = null
         }
@@ -240,14 +240,7 @@ class PrecisionSink(
         dither = dither xor (dither shl 5)
         val a = (dither and 0xFFFF) / 65536f
         val b = ((dither ushr 16) and 0xFFFF) / 65536f
-        val clamped = when {
-            !sample.isFinite() -> 0f
-            sample > 0.98f -> 0.98f + 0.02f * kotlin.math.tanh((sample - 0.98f) / 0.02f)
-            sample < -0.98f -> -0.98f + 0.02f * kotlin.math.tanh((sample + 0.98f) / 0.02f)
-            else -> sample
-        }
-        val value = (clamped * 32768f + a - b).roundToInt()
-        return value.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+        return quantize16(sample, a - b)
     }
 
     private fun ensurePlanes(channels: Int, frames: Int) {
@@ -258,7 +251,35 @@ class PrecisionSink(
         if (resampled.size != channels || resampled[0].size < frames) resampled = Array(channels) { FloatArray(frames + frames / 4) }
     }
 
-    private companion object {
+    internal companion object {
+        /** Encodings entregues ao delegate sem conversão quando Hi-Res está liberado (little-endian). */
+        private val HiResPassthrough = setOf(C.ENCODING_PCM_24BIT, C.ENCODING_PCM_32BIT, C.ENCODING_PCM_FLOAT)
+
+        internal fun outputEncodingFor(encoding: Int, hiRes: Boolean, keepHiRes: Boolean, resampling: Boolean): Int = when {
+            !hiRes && !resampling -> encoding
+            keepHiRes && !resampling && encoding in HiResPassthrough -> encoding
+            keepHiRes -> C.ENCODING_PCM_FLOAT
+            else -> C.ENCODING_PCM_16BIT
+        }
+
+        /**
+         * Encoding que o DefaultAudioSink (float output ligado) realmente escreve no AudioTrack:
+         * PCM hi-res (24/32-bit/float) vira PCM_FLOAT; 16-bit segue 16-bit. O mixer BIT_PERFECT do
+         * Android 14+ exige formato idêntico ao do AudioTrack, então é este valor que o UsbMixer deve casar.
+         */
+        internal fun trackEncodingFor(handedEncoding: Int): Int =
+            if (Util.isEncodingHighResolutionPcm(handedEncoding)) C.ENCODING_PCM_FLOAT else handedEncoding
+
+        /**
+         * Quantiza para 16-bit com TPDF dither ([tpdf] em -1..1 LSB). Faixa [-1, 1] 100% linear:
+         * sem soft-clip/tanh; só overshoots > 1.0 (DSP/resampling) são limitados.
+         */
+        internal fun quantize16(sample: Float, tpdf: Float): Short {
+            val clamped = if (sample.isFinite()) sample.coerceIn(-1f, 1f) else 0f
+            val value = (clamped * 32768f + tpdf).roundToInt()
+            return value.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+        }
+
         val Workable = setOf(
             C.ENCODING_PCM_16BIT,
             C.ENCODING_PCM_16BIT_BIG_ENDIAN,

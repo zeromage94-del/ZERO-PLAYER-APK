@@ -123,6 +123,22 @@ class AudioPipelineRecoveryTest {
     }
 
     @Test
+    fun precisionSink_24BitHiResAllowed_passesThroughWithoutTruncation() {
+        val delegate = mockk<AudioSink>(relaxed = true)
+        val configuredFormat = slot<Format>()
+        every { delegate.configure(capture(configuredFormat), any(), any()) } returns Unit
+        val outputs = mockk<AudioOutputs>(relaxed = true)
+        every { outputs.floatAllowed } returns true
+        every { outputs.fixedOutputRate } returns null
+        every { outputs.effectRateCap } returns null
+
+        PrecisionSink(delegate, outputs).configure(pcmFormat(C.ENCODING_PCM_24BIT, sampleRate = 96_000, channels = 2), 0, null)
+
+        assertEquals(C.ENCODING_PCM_24BIT, configuredFormat.captured.pcmEncoding)
+        assertEquals(96_000, configuredFormat.captured.sampleRate)
+    }
+
+    @Test
     fun precisionSink_24BitHiRes_convertsCleanlyTo16BitWithoutClippingSpeedupOrDcOffset() {
         val delegate = mockk<AudioSink>(relaxed = true)
         val configuredFormat = slot<Format>()
@@ -136,7 +152,8 @@ class AudioPipelineRecoveryTest {
         }
 
         val outputs = mockk<AudioOutputs>(relaxed = true)
-        every { outputs.floatAllowed } returns true // Even if true, must output clean 16-bit PCM to DefaultAudioSink
+        // Hi-Res bloqueado (toggle off ou DSP 16-bit ativo): 24-bit precisa virar 16-bit limpo.
+        every { outputs.floatAllowed } returns false
         every { outputs.fixedOutputRate } returns null
         every { outputs.effectRateCap } returns null
 

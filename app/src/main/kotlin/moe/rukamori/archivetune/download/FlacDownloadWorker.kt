@@ -71,6 +71,8 @@ class FlacDownloadWorker(
                     .build()
             Result.failure(merged)
         } else {
+            // Arquivo novo no aparelho: o Local-First precisa reprocurar faixas antes marcadas como ausentes.
+            if (result is Result.Success) moe.rukamori.archivetune.playback.resolvers.LocalAudioIndex.invalidate()
             result
         }
     }

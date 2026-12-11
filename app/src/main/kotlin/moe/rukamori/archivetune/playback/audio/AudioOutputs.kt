@@ -197,7 +197,12 @@ class AudioOutputs(private val context: Context) {
                     bitDepths = info.encodings.toList().mapNotNull(::bitDepthOf).distinct().sorted(),
                 )
             }
-            .groupBy { it.name to it.kind }
+            // Mesmo nome + mesmo tipo = o mesmo aparelho (ex.: A2DP + BLE do mesmo fone). Sem nome, um
+            // USB/Bluetooth/HDMI não pode ser identificado pelo nome: agrupar pelo id para não colapsar DACs distintos.
+            .groupBy { device ->
+                val anonymousExternal = device.name.isBlank() && device.kind != Kind.PHONE && device.kind != Kind.WIRED
+                Triple(device.name, device.kind, if (anonymousExternal) device.id else null)
+            }
             .map { (_, same) -> same.minBy { preferenceWithin(it.type) } }
             .sortedBy { it.kind.ordinal }
         onRouteChanged(preferred)
@@ -271,6 +276,9 @@ private object UsbMixer {
         }
         val atRate = audioManager.getSupportedMixerAttributes(device)
             .filter { it.format.sampleRate == sampleRate && it.format.channelMask == mask }
+        // MIXER_BEHAVIOR_BIT_PERFECT só aceita AudioTrack com formato idêntico ao do mixer: [encoding] é o
+        // encoding real do AudioTrack (PrecisionSink.trackEncodingFor — float para hi-res, 16-bit caso contrário).
+        // Um container maior que o do track não é bit-perfect aqui (diferente do MixerPass, que abre o próprio track).
         val bitPerfect = atRate.firstOrNull {
             it.mixerBehavior == AudioMixerAttributes.MIXER_BEHAVIOR_BIT_PERFECT && it.format.encoding == encoding
         }

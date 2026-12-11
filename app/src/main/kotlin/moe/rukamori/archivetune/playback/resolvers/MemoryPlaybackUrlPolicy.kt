@@ -105,7 +105,7 @@ internal fun MusicService.buildResolvedFlacDataSpec(
                 itag = 0,
                 mimeType = "audio/flac",
                 codecs = streamUrl.codec ?: "flac",
-                bitrate = streamUrl.bitrateKbps ?: 0,
+                bitrate = (streamUrl.bitrateKbps ?: 0) * 1000,
                 sampleRate = streamUrl.sampleRateHz,
                 contentLength = preservedLength,
                 loudnessDb = existing?.loudnessDb,

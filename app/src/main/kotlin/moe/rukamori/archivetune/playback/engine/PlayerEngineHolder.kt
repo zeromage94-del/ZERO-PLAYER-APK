@@ -12,7 +12,9 @@ import moe.rukamori.archivetune.playback.engine.*
 
 import android.content.Context
 import android.os.Handler
+import androidx.media3.common.C
 import androidx.media3.common.Format
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.common.audio.SonicAudioProcessor
 import androidx.media3.common.util.UnstableApi
@@ -22,6 +24,8 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.FormatHolder
 import androidx.media3.exoplayer.Renderer
+import androidx.media3.exoplayer.RendererCapabilities
+import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegAudioRenderer
 import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
@@ -39,7 +43,6 @@ import moe.rukamori.archivetune.audiodsp.EightDAudioProcessor
 import moe.rukamori.archivetune.audiodsp.LoudnessAudioProcessor
 import moe.rukamori.archivetune.audiodsp.ReverbAudioProcessor
 import moe.rukamori.archivetune.audiodsp.SpatialAudioProcessor
-import moe.rukamori.archivetune.audiodsp.StageAudioProcessor
 import moe.rukamori.archivetune.extensions.setOffloadEnabled
 import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.playback.PlaybackConstants
@@ -250,7 +253,6 @@ class PlayerEngineHolder {
         context: Context,
         djFilter: DjFilterAudioProcessor,
         customEq: CustomEqualizerAudioProcessor? = null,
-        stage: StageAudioProcessor? = null,
         spatial: SpatialAudioProcessor? = null,
         reverb: ReverbAudioProcessor? = null,
         loudness: LoudnessAudioProcessor? = null,
@@ -270,21 +272,22 @@ class PlayerEngineHolder {
             ): AudioSink {
                 val defaultAudioSink = DefaultAudioSink
                     .Builder(context)
-                    // Never force ENCODING_PCM_FLOAT on the standard Android AudioTrack path:
-                    // advertising SINK_FORMAT_SUPPORTED_DIRECTLY for PCM_FLOAT causes Media3's
-                    // MediaCodecAudioRenderer to inject KEY_PCM_ENCODING=ENCODING_PCM_FLOAT (4)
-                    // into vendor MediaCodec decoders (notably Samsung c2.sec.*), which can emit
-                    // 16-bit integer PCM while reporting pcm-encoding=4 (2x speed + severe
-                    // asymmetric clipping/hiss). It also causes DefaultAudioSink to skip the
-                    // entire AudioProcessorChain (including SonicAudioProcessor).
-                    .setEnableFloatOutput(false)
+                    // Float output habilitado para que PCM 24/32-bit chegue ao AudioTrack sem truncar
+                    // (Media3 1.10: sem isso todo PCM != 16-bit é transcodificado para 16-bit).
+                    // Proteções mantidas:
+                    // - PrecisionSink.getFormatSupport continua anunciando PCM_FLOAT como
+                    //   SUPPORTED_WITH_TRANSCODING, então o MediaCodecAudioRenderer NÃO pede
+                    //   KEY_PCM_ENCODING=FLOAT aos decoders de fabricante (ex.: Samsung c2.sec.*).
+                    // - O PrecisionSink só entrega hi-res ao delegate quando HiResOutputKey está ligado
+                    //   e nenhum DSP 16-bit está ativo (AudioOutputs.floatAllowed); caso contrário
+                    //   entrega 16-bit com dither e a cadeia de AudioProcessors roda normalmente.
+                    .setEnableFloatOutput(true)
                     .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
                     .setAudioProcessorChain(
                         DefaultAudioSink.DefaultAudioProcessorChain(
                             *listOfNotNull(
                                 djFilter,
                                 customEq,
-                                stage,
                                 spatial,
                                 reverb,
                                 loudness,
@@ -319,6 +322,10 @@ class PlayerEngineHolder {
                 out: ArrayList<Renderer>,
             ) {
                 val songs = router
+                // FLAC vai para o decoder FFmpeg (software, bit-exato 24/32-bit em qualquer aparelho,
+                // imune ao quirk c2.sec.* da Samsung). Se a lib nativa não carregar ou não tiver FLAC,
+                // o MediaCodec continua cuidando do FLAC como antes (fallback, sem falso sucesso).
+                val ffmpegFlac = FfmpegFlac.isUsable()
                 out.add(
                     object : MediaCodecAudioRenderer(
                         context,
@@ -329,6 +336,13 @@ class PlayerEngineHolder {
                         eventListener,
                         audioSink,
                     ) {
+                        override fun supportsFormat(mediaCodecSelector: MediaCodecSelector, format: Format): Int {
+                            if (ffmpegFlac && MimeTypes.AUDIO_FLAC == format.sampleMimeType) {
+                                return RendererCapabilities.create(C.FORMAT_UNSUPPORTED_SUBTYPE)
+                            }
+                            return super.supportsFormat(mediaCodecSelector, format)
+                        }
+
                         override fun onInputFormatChanged(formatHolder: FormatHolder): DecoderReuseEvaluation? {
                             val fmt = formatHolder.format
                             songs?.sourceFormat = fmt
@@ -372,6 +386,28 @@ class PlayerEngineHolder {
                         }
                     },
                 )
+                if (ffmpegFlac) {
+                    val softwareSink = SoftwareDecoderSink(audioSink) {
+                        audioOutputs?.floatAllowed == true || audioPass?.wantsFloat(songs?.sourceFormat, softwareDecoded = true) == true
+                    }
+                    out.add(
+                        SourceFormatTrackingRenderer(
+                            FfmpegAudioRenderer(eventHandler, eventListener, softwareSink),
+                        ) { fmt ->
+                            songs?.sourceFormat = fmt
+                            streamInspector?.onSourceFormatChanged(fmt)
+                            if (fmt != null) {
+                                timber.log.Timber.tag("AudioPipelineDiag").i(
+                                    "sourceFormat(ffmpeg) mime=%s rate=%dHz ch=%d pcmEnc=%d",
+                                    fmt.sampleMimeType,
+                                    fmt.sampleRate,
+                                    fmt.channelCount,
+                                    fmt.pcmEncoding,
+                                )
+                            }
+                        },
+                    )
+                }
             }
         }.apply {
             setEnableDecoderFallback(true)

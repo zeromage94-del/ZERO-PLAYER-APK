@@ -15,12 +15,6 @@ import moe.rukamori.archivetune.audiodsp.EightDParams
 import moe.rukamori.archivetune.audiodsp.LoudnessParams
 import moe.rukamori.archivetune.audiodsp.ReverbParams
 import moe.rukamori.archivetune.audiodsp.SpatialParams
-import moe.rukamori.archivetune.audiodsp.StageListener
-import moe.rukamori.archivetune.audiodsp.StageObject
-import moe.rukamori.archivetune.audiodsp.StagePreset
-import moe.rukamori.archivetune.audiodsp.StageSettings
-import moe.rukamori.archivetune.audiodsp.StageSource
-import moe.rukamori.archivetune.audiodsp.StageSpeakers
 import moe.rukamori.archivetune.playback.audio.AudioFxService
 import moe.rukamori.archivetune.playback.audio.AudioLabStore
 import javax.inject.Inject
@@ -33,9 +27,6 @@ class AudioLabViewModel @Inject constructor(
 
     val state: StateFlow<AudioLabState> = store.state
     val bypassed: StateFlow<Boolean> = store.bypassed
-
-    val stageLevels: FloatArray
-        get() = audioFxService.stageLevels
 
     val loudnessReductionDb: Float
         get() = audioFxService.loudnessReductionDb
@@ -78,34 +69,6 @@ class AudioLabViewModel @Inject constructor(
 
     fun updateEightD(transform: (EightDParams) -> EightDParams) {
         store.updateEightD(transform)
-    }
-
-    fun updateStage(transform: (StageSettings) -> StageSettings) {
-        store.updateStage(transform)
-    }
-
-    fun updateStageObject(id: Int, transform: (StageObject) -> StageObject) {
-        store.updateStageObject(id, transform)
-    }
-
-    fun updateStageListener(transform: (StageListener) -> StageListener) {
-        store.updateStageListener(transform)
-    }
-
-    fun addStageObject(source: StageSource): Boolean {
-        return store.addStageObject(source)
-    }
-
-    fun removeStageObject(id: Int): Boolean {
-        return store.removeStageObject(id)
-    }
-
-    fun applyStagePreset(preset: StagePreset) {
-        store.applyStagePreset(preset)
-    }
-
-    fun setStageSpeakers(speakers: StageSpeakers) {
-        store.setStageSpeakers(speakers)
     }
 
     fun resetAllFx() {

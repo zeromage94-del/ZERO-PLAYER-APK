@@ -2263,6 +2263,7 @@
     <string name="audiopass_now_untouched">Untouched to %1$s · %2$s kHz · %3$s-bit. The song itself was compressed before it got here.</string>
     <string name="audiopass_now_inexact">Reaching %1$s unchanged, but this song\'s samples were already rounded before Zero Player got them.</string>
     <string name="audiopass_now_waiting">Ready. The next supported song will go straight to the DAC.</string>
+    <string name="audiopass_native_missing">Unavailable: the native USB audio library did not load on this device. Songs keep playing through Android\'s normal output.</string>
     <string name="audiopass_now_fell">A %1$s kHz %2$s-bit song couldn\'t open the DAC this way, so it plays the normal way.</string>
     <string name="audiopass_usb_title">Direct USB</string>
     <string name="audiopass_usb_permission">Allow USB access</string>

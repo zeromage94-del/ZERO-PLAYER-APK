@@ -103,7 +103,7 @@ internal fun resolveAudioNormalizationFactor(
     }
 
     if (format?.id == currentMediaId || format?.id?.startsWith("${currentMediaId}_") == true) {
-        val factor = calculateAudioNormalizationFactor(format, normalizeAudio = true)
+        val factor = calculateAudioNormalizationFactor(format, normalizeAudio = normalizeAudio)
         audioNormalizationFactorCache[currentMediaId] = factor
         return factor
     }

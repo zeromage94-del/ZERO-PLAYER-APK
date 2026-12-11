@@ -23,8 +23,6 @@ class SpatialAudioProcessorTest {
         override var reverb: ReverbParams = ReverbParams(),
         override var loudness: LoudnessParams = LoudnessParams(),
         override var eightD: EightDParams = EightDParams(),
-        override var stage: StageParams = StageParams.Off,
-        override var stageLevels: FloatArray = FloatArray(StageNativeConstants.Kinds),
         override var loudnessReductionDb: Float = 0f,
     ) : AudioFxConfigProvider
 

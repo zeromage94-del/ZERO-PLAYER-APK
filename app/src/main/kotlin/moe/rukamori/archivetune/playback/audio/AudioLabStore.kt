@@ -29,15 +29,6 @@ import moe.rukamori.archivetune.audiodsp.EightDParams
 import moe.rukamori.archivetune.audiodsp.LoudnessParams
 import moe.rukamori.archivetune.audiodsp.ReverbParams
 import moe.rukamori.archivetune.audiodsp.SpatialParams
-import moe.rukamori.archivetune.audiodsp.StageListener
-import moe.rukamori.archivetune.audiodsp.StageNativeConstants
-import moe.rukamori.archivetune.audiodsp.StageObject
-import moe.rukamori.archivetune.audiodsp.StageParams
-import moe.rukamori.archivetune.audiodsp.StagePreset
-import moe.rukamori.archivetune.audiodsp.StagePresets
-import moe.rukamori.archivetune.audiodsp.StageSettings
-import moe.rukamori.archivetune.audiodsp.StageSource
-import moe.rukamori.archivetune.audiodsp.StageSpeakers
 import moe.rukamori.archivetune.constants.AudioLabStateJsonKey
 import moe.rukamori.archivetune.utils.reportException
 import javax.inject.Inject
@@ -60,11 +51,17 @@ class AudioLabStore @Inject constructor(
 
     val isDspEqActive: StateFlow<Boolean> = equalizerService.isActiveFlow
 
+    // DSP fica em bypass ate o estado salvo ser lido do DataStore: nenhum efeito
+    // e aplicado com valores padrao/antigos antes da primeira leitura real.
+    @Volatile
+    private var stateLoaded = false
+
     init {
         scope.launch {
             val initialJson = dataStore.data.firstOrNull()?.get(AudioLabStateJsonKey)
             val initialState = initialJson?.let { AudioLabStateCodec.decode(it) } ?: AudioLabState()
             _state.value = initialState
+            stateLoaded = true
             pushToDsp(initialState)
 
             _state
@@ -84,13 +81,12 @@ class AudioLabStore @Inject constructor(
     }
 
     fun pushToDsp(state: AudioLabState) {
-        if (_bypassed.value) {
+        if (!stateLoaded || _bypassed.value) {
             equalizerService.disable()
             audioFxService.reverb = ReverbParams(enabled = false)
             audioFxService.loudness = LoudnessParams(enabled = false)
             audioFxService.spatial = SpatialParams(enabled = false)
             audioFxService.eightD = EightDParams(enabled = false)
-            audioFxService.stage = StageParams.Off
             return
         }
         if (state.eq.enabled) {
@@ -102,7 +98,6 @@ class AudioLabStore @Inject constructor(
         audioFxService.loudness = state.loudness
         audioFxService.spatial = state.spatial
         audioFxService.eightD = state.eightD
-        audioFxService.stage = state.stage.toParams(speaker = false)
     }
 
     fun setBypassed(bypassed: Boolean) {
@@ -206,95 +201,6 @@ class AudioLabStore @Inject constructor(
     fun updateEightD(transform: (EightDParams) -> EightDParams) {
         _state.update { current ->
             current.copy(eightD = transform(current.eightD))
-        }
-        pushToDsp(_state.value)
-    }
-
-    fun updateStage(transform: (StageSettings) -> StageSettings) {
-        _state.update { current ->
-            current.copy(stage = transform(current.stage))
-        }
-        pushToDsp(_state.value)
-    }
-
-    fun updateStageObject(id: Int, transform: (StageObject) -> StageObject) {
-        _state.update { current ->
-            val updated = current.stage.objects.map { obj ->
-                if (obj.id == id) transform(obj) else obj
-            }
-            current.copy(stage = current.stage.copy(presetId = null, objects = updated))
-        }
-        pushToDsp(_state.value)
-    }
-
-    fun updateStageListener(transform: (StageListener) -> StageListener) {
-        _state.update { current ->
-            current.copy(stage = current.stage.copy(presetId = null, listener = transform(current.stage.listener)))
-        }
-        pushToDsp(_state.value)
-    }
-
-    fun addStageObject(source: StageSource): Boolean {
-        var added = false
-        _state.update { current ->
-            val existing = current.stage.objects.filter { it.source == source }
-            if (existing.size >= StageNativeConstants.Copies) {
-                return@update current
-            }
-            val nextId = (current.stage.objects.maxOfOrNull { it.id } ?: -1) + 1
-            val reference = existing.firstOrNull()
-                ?: StagePresets.Default.objects.firstOrNull { it.source == source }
-                ?: StageObject(nextId, source, 0f, 0.4f, 0.5f)
-            val offset = (existing.size * 0.15f)
-            val newObj = reference.copy(
-                id = nextId,
-                x = (reference.x + offset).coerceIn(-1f, 1f),
-                z = (reference.z - offset).coerceIn(-1f, 1f),
-                muted = false,
-                solo = false,
-            )
-            added = true
-            current.copy(
-                stage = current.stage.copy(
-                    presetId = null,
-                    objects = current.stage.objects + newObj,
-                ),
-            )
-        }
-        if (added) pushToDsp(_state.value)
-        return added
-    }
-
-    fun removeStageObject(id: Int): Boolean {
-        var removed = false
-        _state.update { current ->
-            val target = current.stage.objects.firstOrNull { it.id == id } ?: return@update current
-            val sameSourceCount = current.stage.objects.count { it.source == target.source }
-            if (sameSourceCount <= 1) {
-                return@update current
-            }
-            removed = true
-            current.copy(
-                stage = current.stage.copy(
-                    presetId = null,
-                    objects = current.stage.objects.filterNot { it.id == id },
-                ),
-            )
-        }
-        if (removed) pushToDsp(_state.value)
-        return removed
-    }
-
-    fun applyStagePreset(preset: StagePreset) {
-        _state.update { current ->
-            current.copy(stage = StagePresets.apply(current.stage, preset))
-        }
-        pushToDsp(_state.value)
-    }
-
-    fun setStageSpeakers(speakers: StageSpeakers) {
-        _state.update { current ->
-            current.copy(stage = current.stage.copy(onSpeakers = speakers))
         }
         pushToDsp(_state.value)
     }

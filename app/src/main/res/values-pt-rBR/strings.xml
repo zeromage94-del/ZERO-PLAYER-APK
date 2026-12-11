@@ -2294,6 +2294,7 @@
     <string name="audiopass_now_untouched">Intacta para %1$s · %2$s kHz · %3$s bits. A música já veio comprimida da fonte.</string>
     <string name="audiopass_now_inexact">Chegando a %1$s sem mudanças, mas as amostras desta música já vieram arredondadas.</string>
     <string name="audiopass_now_waiting">Pronto. A próxima música compatível vai direto ao DAC.</string>
+    <string name="audiopass_native_missing">Indisponível: a biblioteca nativa de áudio USB não carregou neste aparelho. As músicas continuam tocando pela saída normal do Android.</string>
     <string name="audiopass_now_fell">Uma música de %1$s kHz e %2$s bits não conseguiu abrir o DAC assim, então toca do jeito normal.</string>
     <string name="audiopass_usb_title">USB direto</string>
     <string name="audiopass_usb_permission">Permitir acesso USB</string>

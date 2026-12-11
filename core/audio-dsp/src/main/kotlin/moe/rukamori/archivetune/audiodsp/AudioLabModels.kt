@@ -128,7 +128,6 @@ data class AudioLabState(
     val loudness: LoudnessParams = LoudnessParams(),
     val spatial: SpatialParams = SpatialParams(),
     val eightD: EightDParams = EightDParams(),
-    val stage: StageSettings = StageSettings(),
 )
 
 data class AudioLabSoundProfile(
@@ -149,7 +148,6 @@ object AudioLabSoundProfiles {
         return when (profileId) {
             Pure.id -> current.copy(
                 eq = current.eq.copy(enabled = false),
-                stage = current.stage.copy(enabled = false),
                 reverb = current.reverb.copy(enabled = false),
                 loudness = current.loudness.copy(enabled = false),
                 spatial = current.spatial.copy(enabled = false),
@@ -157,7 +155,6 @@ object AudioLabSoundProfiles {
             )
             Studio3D.id -> {
                 val eqPreset = AudioLabEqPresets.Studio
-                val stagePreset = StagePresets.Default
                 current.copy(
                     eq = current.eq.copy(
                         enabled = true,
@@ -165,18 +162,15 @@ object AudioLabSoundProfiles {
                         preampDb = eqPreset.preampDb,
                         bandGainsDb = eqPreset.gainsDb,
                     ),
-                    stage = StagePresets.apply(current.stage, stagePreset).copy(enabled = true),
                     reverb = current.reverb.copy(enabled = false),
                     loudness = current.loudness.copy(enabled = false),
-                    spatial = current.spatial.copy(enabled = false),
+                    spatial = current.spatial.copy(enabled = true),
                     eightD = current.eightD.copy(enabled = false),
                 )
             }
             ConcertHall.id -> {
-                val hallPreset = StagePresets.All.firstOrNull { it.id == "hall" } ?: StagePresets.Default
                 current.copy(
                     eq = current.eq.copy(enabled = false),
-                    stage = StagePresets.apply(current.stage, hallPreset).copy(enabled = true),
                     reverb = current.reverb.copy(enabled = true),
                     loudness = current.loudness.copy(enabled = false),
                     spatial = current.spatial.copy(enabled = false),
@@ -192,8 +186,7 @@ object AudioLabSoundProfiles {
                         preampDb = warmPreset.preampDb,
                         bandGainsDb = warmPreset.gainsDb,
                     ),
-                    stage = current.stage.copy(enabled = false),
-                    reverb = current.reverb.copy(enabled = false),
+                        reverb = current.reverb.copy(enabled = false),
                     loudness = current.loudness.copy(enabled = true),
                     spatial = current.spatial.copy(enabled = false),
                     eightD = current.eightD.copy(enabled = false),
@@ -208,8 +201,7 @@ object AudioLabSoundProfiles {
                         preampDb = clubPreset.preampDb,
                         bandGainsDb = clubPreset.gainsDb,
                     ),
-                    stage = current.stage.copy(enabled = false),
-                    reverb = current.reverb.copy(enabled = false),
+                        reverb = current.reverb.copy(enabled = false),
                     loudness = current.loudness.copy(enabled = true),
                     spatial = current.spatial.copy(enabled = false),
                     eightD = current.eightD.copy(enabled = false),
@@ -220,28 +212,27 @@ object AudioLabSoundProfiles {
     }
 
     fun matchingProfileId(state: AudioLabState): String? {
-        val allDisabled = !state.eq.enabled && !state.stage.enabled && !state.reverb.enabled &&
+        val allDisabled = !state.eq.enabled && !state.reverb.enabled &&
             !state.loudness.enabled && !state.spatial.enabled && !state.eightD.enabled
         if (allDisabled) return Pure.id
 
         val studio3dMatch = state.eq.enabled && state.eq.presetId == AudioLabEqPresets.Studio.id &&
-            state.stage.enabled && state.stage.presetId == StagePresets.DefaultId &&
-            !state.reverb.enabled && !state.loudness.enabled && !state.spatial.enabled && !state.eightD.enabled
+            state.spatial.enabled &&
+            !state.reverb.enabled && !state.loudness.enabled && !state.eightD.enabled
         if (studio3dMatch) return Studio3D.id
 
-        val concertHallMatch = state.stage.enabled && state.stage.presetId == "hall" &&
-            state.reverb.enabled && !state.eq.enabled &&
+        val concertHallMatch = state.reverb.enabled && !state.eq.enabled &&
             !state.loudness.enabled && !state.spatial.enabled && !state.eightD.enabled
         if (concertHallMatch) return ConcertHall.id
 
         val lateNightMatch = state.eq.enabled && state.eq.presetId == AudioLabEqPresets.Warm.id &&
-            state.loudness.enabled && !state.stage.enabled &&
+            state.loudness.enabled &&
             !state.reverb.enabled && !state.spatial.enabled && !state.eightD.enabled
         if (lateNightMatch) return LateNight.id
 
         val clubBassMatch = state.eq.enabled &&
             (state.eq.presetId == AudioLabEqPresets.Club.id || state.eq.presetId == AudioLabEqPresets.BassBoost.id) &&
-            state.loudness.enabled && !state.stage.enabled &&
+            state.loudness.enabled &&
             !state.reverb.enabled && !state.spatial.enabled && !state.eightD.enabled
         if (clubBassMatch) return ClubBass.id
 

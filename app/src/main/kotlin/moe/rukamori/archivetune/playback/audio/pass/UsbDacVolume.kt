@@ -96,9 +96,12 @@ internal class UsbDacVolume private constructor(
             }
             val minDb = ranges.maxOf { it.first } / 256.0
             val maxDb = minOf(ranges.minOf { it.last }, 0) / 256.0
-            if (minDb >= maxDb || minDb > StartDb) return null
+            // DACs USB-C comuns (Apple dongle, CX31993, ALC5686, FiiO/Moondrop) têm piso de -36/-32 dB:
+            // aceitar qualquer faixa válida e começar no volume seguro mais baixo que o DAC permite.
+            if (minDb >= maxDb) return null
             val volume = UsbDacVolume(unit, ranges, steps, original, minDb, maxDb)
-            volume.apply(transfer, original.map { minOf(it, StartDb * 256) })
+            val safeStart = (maxOf(minDb, StartDb.toDouble()) * 256).toInt()
+            volume.apply(transfer, original.map { minOf(it, safeStart) })
             return volume
         }
     }

@@ -41,11 +41,15 @@ internal object PassPcm {
         outBits: Int,
         output: ByteBuffer,
         muted: Boolean,
+        outChannels: Int = channels,
     ): Boolean {
         input.order(ByteOrder.LITTLE_ENDIAN)
         output.order(ByteOrder.LITTLE_ENDIAN)
         val inBytes = bytesPerSample(encoding)
-        val samples = minOf(input.remaining() / (inBytes * channels), output.remaining() / (outBits / 8 * channels)) * channels
+        // Upmix lossless Mono -> Estéreo (L = R) para DACs que só expõem 2 canais.
+        val copies = if (channels == 1 && outChannels == 2) 2 else 1
+        val frames = minOf(input.remaining() / (inBytes * channels), output.remaining() / (outBits / 8 * channels * copies))
+        val samples = frames * channels
         val floatScale = (1L shl (minOf(sourceBits, 24) - 1)).toDouble()
         val floatShift = 32 - minOf(sourceBits, 24)
         var exact = true
@@ -70,10 +74,14 @@ internal object PassPcm {
                     }
                 }
             }
-            put(output, if (muted) 0 else sample, outBits)
+            repeat(copies) { put(output, if (muted) 0 else sample, outBits) }
         }
         return exact
     }
+
+    /** O transporte aberto com [transportChannels] consegue tocar uma fonte de [sourceChannels]? */
+    fun canCarry(sourceChannels: Int, transportChannels: Int): Boolean =
+        sourceChannels == transportChannels || (sourceChannels == 1 && transportChannels == 2)
 
     private fun put(output: ByteBuffer, sample: Int, bits: Int) {
         when (bits) {

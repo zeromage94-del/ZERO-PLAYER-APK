@@ -29,7 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -107,18 +107,18 @@ fun AudioLabScreen(
     val (transitionMode, onTransitionModeChange) = rememberEnumPreference(TransitionModeKey, defaultValue = TransitionMode.OFF)
     val (deviceProfilesRaw, onDeviceProfilesRawChange) = rememberPreference(DeviceAudioProfilesKey, defaultValue = "")
     val deviceProfiles = remember(deviceProfilesRaw) { DeviceAudioProfileMap.parse(deviceProfilesRaw) }
+    // O perfil por dispositivo (PURE_AUDIO) é aplicado pelo MusicService ao trocar de saída,
+    // com esta tela aberta ou não (MusicService.observeDeviceAudioProfiles).
 
-    LaunchedEffect(signalPath.output.deviceKind, deviceProfiles) {
-        if (isPlaying && deviceProfiles.modeFor(signalPath.output.deviceKind) == DeviceAudioProfileMode.PURE_AUDIO) {
-            if (state.eq.enabled || state.stage.enabled || state.reverb.enabled || state.loudness.enabled || state.spatial.enabled || state.eightD.enabled) {
-                viewModel.resetAllFx()
-            }
-            if (audioNormalization) onAudioNormalizationChange(false)
-            if (crossfadeEnabled) onCrossfadeEnabledChange(false)
-            if (automixEnabled) onAutomixEnabledChange(false)
-            if (transitionMode != TransitionMode.OFF) onTransitionModeChange(TransitionMode.OFF)
-        }
+    val outputs = playerConnection?.service?.audioOutputs
+    val realDevices by remember(outputs) { outputs?.devices ?: MutableStateFlow(emptyList()) }.collectAsStateWithLifecycle(emptyList())
+    val realMixer by remember(outputs) { outputs?.mixer ?: MutableStateFlow(null) }.collectAsStateWithLifecycle(null)
+    val bluetoothWatcher = remember { moe.rukamori.archivetune.playback.audio.BluetoothCodecWatcher(context) }
+    DisposableEffect(bluetoothWatcher) {
+        bluetoothWatcher.start()
+        onDispose { bluetoothWatcher.stop() }
     }
+    val bluetoothState by bluetoothWatcher.state.collectAsStateWithLifecycle()
 
     ListenToAudioTap(active = isPlaying)
 
@@ -174,56 +174,39 @@ fun AudioLabScreen(
 
         val isPureAudioActive =
             !state.eq.enabled &&
-                !state.stage.enabled &&
                 activeFxCount == 0 &&
                 !audioNormalization &&
                 !crossfadeEnabled &&
                 !automixEnabled &&
                 transitionMode == TransitionMode.OFF
 
-        val routeSnapshot = remember(signalPath, isPureAudioActive, isPlaying) {
+        val routeSnapshot = remember(signalPath, isPureAudioActive, isPlaying, realDevices, realMixer, bluetoothState) {
             val sr = signalPath.decoder.sampleRateHz.takeIf { it > 0 } ?: signalPath.source.sampleRateHz
             val bits = signalPath.decoder.bitDepth.takeIf { it > 0 } ?: signalPath.source.bitsPerSample
             val outRate = signalPath.output.sampleRateHz.takeIf { it > 0 }
             val outName = signalPath.output.deviceName.ifBlank { signalPath.output.deviceKind.name }
-            val outKind = when (signalPath.output.deviceKind.name.uppercase()) {
-                "USB" -> moe.rukamori.archivetune.playback.audio.AudioOutputs.Kind.USB
-                "BLUETOOTH" -> moe.rukamori.archivetune.playback.audio.AudioOutputs.Kind.BLUETOOTH
-                "WIRED" -> moe.rukamori.archivetune.playback.audio.AudioOutputs.Kind.WIRED
-                "HDMI" -> moe.rukamori.archivetune.playback.audio.AudioOutputs.Kind.HDMI
-                else -> moe.rukamori.archivetune.playback.audio.AudioOutputs.Kind.PHONE
-            }
-            val fakeDevice = moe.rukamori.archivetune.playback.audio.AudioOutputs.Device(
-                id = 0,
-                type = 0,
-                name = outName,
-                kind = outKind,
-                isActive = true,
-                isChosen = false,
-                maxSampleRate = outRate,
-            )
-            val fakeMixer = if (outRate != null) {
-                moe.rukamori.archivetune.playback.audio.AudioOutputs.Mixer(
-                    deviceName = outName,
-                    sampleRate = outRate,
-                    encoding = 0,
-                    bitPerfect = signalPath.dsp.activeProcessors.isEmpty() &&
-                        isPureAudioActive &&
-                        outRate == sr &&
-                        outKind == moe.rukamori.archivetune.playback.audio.AudioOutputs.Kind.USB,
+            // Mapeamento pelo enum (nunca por .name: "USB_DAC" != "USB" fazia todo DAC virar alto-falante).
+            val outKind = outputKindOf(signalPath.output.deviceKind)
+            // Saída real do AudioOutputs; o snapshot sintético só é usado se o serviço ainda não publicou dispositivos.
+            val activeDevice = realDevices.firstOrNull { it.isActive }
+                ?: moe.rukamori.archivetune.playback.audio.AudioOutputs.Device(
+                    id = 0,
+                    type = 0,
+                    name = outName,
+                    kind = outKind,
+                    isActive = true,
+                    isChosen = false,
+                    maxSampleRate = outRate,
                 )
-            } else {
-                null
-            }
             if (sr > 0) {
                 moe.rukamori.archivetune.playback.audio.AudioRouteDiagnostics.buildSnapshot(
                     sourceMime = signalPath.source.codec.ifBlank { if (signalPath.source.isLossless) "audio/flac" else "audio/pcm" },
                     sourceSampleRateHz = sr,
                     sourceBitDepth = bits.takeIf { it > 0 },
                     dspActive = signalPath.dsp.activeProcessors.isNotEmpty() || !isPureAudioActive,
-                    activeDevice = fakeDevice,
-                    mixer = fakeMixer,
-                    bluetoothState = moe.rukamori.archivetune.playback.audio.BluetoothCodecWatcher.State.None,
+                    activeDevice = activeDevice,
+                    mixer = realMixer,
+                    bluetoothState = bluetoothState,
                     systemMixerRateHz = outRate ?: 48_000,
                 )
             } else {
@@ -667,3 +650,12 @@ fun AudioLabScreen(
         }
     }
 }
+
+internal fun outputKindOf(kind: AudioSignalPathState.OutputDeviceKind): moe.rukamori.archivetune.playback.audio.AudioOutputs.Kind =
+    when (kind) {
+        AudioSignalPathState.OutputDeviceKind.USB_DAC -> moe.rukamori.archivetune.playback.audio.AudioOutputs.Kind.USB
+        AudioSignalPathState.OutputDeviceKind.BLUETOOTH -> moe.rukamori.archivetune.playback.audio.AudioOutputs.Kind.BLUETOOTH
+        AudioSignalPathState.OutputDeviceKind.WIRED -> moe.rukamori.archivetune.playback.audio.AudioOutputs.Kind.WIRED
+        AudioSignalPathState.OutputDeviceKind.HDMI -> moe.rukamori.archivetune.playback.audio.AudioOutputs.Kind.HDMI
+        AudioSignalPathState.OutputDeviceKind.SPEAKER -> moe.rukamori.archivetune.playback.audio.AudioOutputs.Kind.PHONE
+    }

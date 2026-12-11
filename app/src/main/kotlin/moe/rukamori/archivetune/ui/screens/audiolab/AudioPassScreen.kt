@@ -453,7 +453,7 @@ private fun SignalPathHeroCard(
         }
 
         if (passthrough && mode.exclusive) {
-            statusLine(status)?.let { line ->
+            statusLine(status, AudioPass.nativeMissing(mode))?.let { line ->
                 Text(
                     text = line,
                     style = MaterialTheme.typography.bodySmall,
@@ -782,7 +782,7 @@ private fun OutputModeSection(
         }
 
         if (passthrough) {
-            statusLine(status)?.let { line ->
+            statusLine(status, AudioPass.nativeMissing(mode))?.let { line ->
                 Text(
                     text = line,
                     style = MaterialTheme.typography.bodySmall,
@@ -1115,9 +1115,13 @@ private fun PillButton(text: String, enabled: Boolean = true, onClick: () -> Uni
 }
 
 @Composable
-internal fun statusLine(status: AudioPass.Status?): String? = when (status) {
+internal fun statusLine(status: AudioPass.Status?, nativeMissing: Boolean = false): String? = when (status) {
     null, AudioPass.Status.Off -> null
-    AudioPass.Status.Waiting -> stringResource(R.string.audiopass_now_waiting)
+    AudioPass.Status.Waiting -> if (nativeMissing) {
+        stringResource(R.string.audiopass_native_missing)
+    } else {
+        stringResource(R.string.audiopass_now_waiting)
+    }
     is AudioPass.Status.Fell -> stringResource(R.string.audiopass_now_fell, khz(status.sampleRate), status.sourceBits.toString())
     is AudioPass.Status.Playing -> when {
         !status.exact -> stringResource(R.string.audiopass_now_inexact, status.device)

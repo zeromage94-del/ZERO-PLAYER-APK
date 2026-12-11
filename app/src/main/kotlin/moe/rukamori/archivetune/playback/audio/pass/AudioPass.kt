@@ -36,7 +36,7 @@ class AudioPass(context: Context, private val outputs: AudioOutputs) {
 
     data class DacVolume(val minDb: Double, val maxDb: Double, val currentDb: Double)
 
-    enum class Skip { Busy, Format, Lossy, Decoded16, FellBefore, NoDac, NoUsbAccess, DacCantPlay }
+    enum class Skip { Busy, Format, Lossy, Decoded16, FellBefore, NoDac, NoUsbAccess, DacCantPlay, NativeMissing }
 
     private val audio = context.getSystemService(AudioManager::class.java)
     internal val usb = UsbDacAccess(context) { bump() }
@@ -76,7 +76,10 @@ class AudioPass(context: Context, private val outputs: AudioOutputs) {
 
     fun start() = usb.start()
 
-    fun release() = usb.stop()
+    fun release() {
+        usb.stop()
+        volumeWork.shutdownNow()
+    }
 
     @Synchronized
     fun update(enabled: Boolean, mode: AudioPassMode, blocked: Boolean, allowFixedVolume: Boolean) {
@@ -102,9 +105,12 @@ class AudioPass(context: Context, private val outputs: AudioOutputs) {
 
     private val takesLossy: Boolean get() = mode == AudioPassMode.DIRECT_USB
 
-    fun wantsFloat(source: Format?): Boolean =
+    /**
+     * [softwareDecoded] = decoder FFmpeg (FLAC): o quirk de float do MediaCodec Samsung (c2.sec.*) não se aplica.
+     */
+    fun wantsFloat(source: Format?, softwareDecoded: Boolean = false): Boolean =
         engaged &&
-            !isSamsungVendorFloatQuirk() &&
+            (softwareDecoded || !isSamsungVendorFloatQuirk()) &&
             (takesLossy || isLossless(source)) &&
             (source?.pcmEncoding?.let { PassPcm.sourceBits(it, it) > 16 } ?: true)
 
@@ -127,6 +133,9 @@ class AudioPass(context: Context, private val outputs: AudioOutputs) {
         if (key(format.sampleRate, format.channelCount, bits) in failed) return Skip.FellBefore
         val rate = format.sampleRate
         val channels = format.channelCount
+        // Modos que dependem de libyumapass.so: se a lib nativa não carregou, recusar com motivo honesto
+        // em vez de abrir e falhar (sem falso "Playing").
+        if (nativeMissing(mode)) return Skip.NativeMissing
         return when (mode) {
             AudioPassMode.SONG_RATE -> Skip.Format
             AudioPassMode.BIT_PERFECT -> {
@@ -218,13 +227,19 @@ class AudioPass(context: Context, private val outputs: AudioOutputs) {
 
     fun setDacVolume(db: Double) {
         if (pendingVolume.getAndSet(db) != null) return
-        volumeWork.execute {
-            val target = pendingVolume.getAndSet(null) ?: return@execute
-            val pass = synchronized(this) { active as? UsbPass } ?: return@execute
-            runCatching { pass.setVolume(target) }
-                .onSuccess { publishVolume() }
-                .onFailure { Timber.tag("AudioPass").w(it, "dac volume change failed") }
+        if (volumeWork.isShutdown) {
+            pendingVolume.set(null)
+            return
         }
+        runCatching {
+            volumeWork.execute {
+                val target = pendingVolume.getAndSet(null) ?: return@execute
+                val pass = synchronized(this) { active as? UsbPass } ?: return@execute
+                runCatching { pass.setVolume(target) }
+                    .onSuccess { publishVolume() }
+                    .onFailure { Timber.tag("AudioPass").w(it, "dac volume change failed") }
+            }
+        }.onFailure { pendingVolume.set(null) }
     }
 
     fun stepDacVolume(up: Boolean) {
@@ -276,6 +291,12 @@ class AudioPass(context: Context, private val outputs: AudioOutputs) {
         const val VolumeSteps = 16
 
         private const val FloorDb = -80.0
+
+        /** Modos que precisam de libyumapass.so (PassNative). */
+        private val NativeModes = setOf(AudioPassMode.DIRECT_USB, AudioPassMode.EXCLUSIVE_USB, AudioPassMode.EXCLUSIVE_DAC)
+
+        /** true quando o modo exige libyumapass.so e ela não carregou neste aparelho/ABI. */
+        fun nativeMissing(mode: AudioPassMode): Boolean = mode in NativeModes && !PassNative.loaded
 
         private val LosslessTypes = setOf(MimeTypes.AUDIO_FLAC, MimeTypes.AUDIO_ALAC, MimeTypes.AUDIO_RAW, MimeTypes.AUDIO_WAV)
 

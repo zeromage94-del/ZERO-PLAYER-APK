@@ -13,13 +13,6 @@ import moe.rukamori.archivetune.audiodsp.LoudnessParams
 import moe.rukamori.archivetune.audiodsp.ReverbParams
 import moe.rukamori.archivetune.audiodsp.SpatialMode
 import moe.rukamori.archivetune.audiodsp.SpatialParams
-import moe.rukamori.archivetune.audiodsp.StageListener
-import moe.rukamori.archivetune.audiodsp.StageObject
-import moe.rukamori.archivetune.audiodsp.StagePresets
-import moe.rukamori.archivetune.audiodsp.StageSettings
-import moe.rukamori.archivetune.audiodsp.StageSource
-import moe.rukamori.archivetune.audiodsp.StageSpeakers
-import moe.rukamori.archivetune.audiodsp.StageWalls
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -71,39 +64,6 @@ internal object AudioLabStateCodec {
         eightObj.put("depth", state.eightD.depth.toDouble())
         eightObj.put("reverbLevel", state.eightD.reverbLevel.toDouble())
         root.put("eightD", eightObj)
-
-        val stageObj = JSONObject()
-        stageObj.put("enabled", state.stage.enabled)
-        if (state.stage.presetId != null) stageObj.put("presetId", state.stage.presetId)
-        stageObj.put("roomSize", state.stage.roomSize.toDouble())
-        stageObj.put("walls", state.stage.walls.name)
-        stageObj.put("roomAmount", state.stage.roomAmount.toDouble())
-        stageObj.put("levelDb", state.stage.levelDb.toDouble())
-        stageObj.put("onSpeakers", state.stage.onSpeakers.name)
-
-        val listenerObj = JSONObject()
-        listenerObj.put("x", state.stage.listener.x.toDouble())
-        listenerObj.put("y", state.stage.listener.y.toDouble())
-        listenerObj.put("z", state.stage.listener.z.toDouble())
-        listenerObj.put("yaw", state.stage.listener.yaw.toDouble())
-        stageObj.put("listener", listenerObj)
-
-        val objectsArr = JSONArray()
-        state.stage.objects.forEach { obj ->
-            val o = JSONObject()
-            o.put("id", obj.id)
-            o.put("source", obj.source.name)
-            o.put("x", obj.x.toDouble())
-            o.put("y", obj.y.toDouble())
-            o.put("z", obj.z.toDouble())
-            o.put("levelDb", obj.levelDb.toDouble())
-            o.put("muted", obj.muted)
-            o.put("solo", obj.solo)
-            o.put("width", obj.width.toDouble())
-            objectsArr.put(o)
-        }
-        stageObj.put("objects", objectsArr)
-        root.put("stage", stageObj)
 
         return root.toString()
     }
@@ -177,63 +137,13 @@ internal object AudioLabStateCodec {
                 )
             } else EightDParams()
 
-            val stage = if (root.has("stage")) {
-                val o = root.getJSONObject("stage")
-                val presetId = if (o.has("presetId")) o.optString("presetId") else null
-                val walls = runCatching { StageWalls.valueOf(o.optString("walls")) }.getOrDefault(StagePresets.Default.walls)
-                val speakers = runCatching { StageSpeakers.valueOf(o.optString("onSpeakers")) }.getOrDefault(StageSpeakers.Stereo)
-
-                val listener = if (o.has("listener")) {
-                    val l = o.getJSONObject("listener")
-                    StageListener(
-                        x = l.optDouble("x", 0.0).toFloat(),
-                        y = l.optDouble("y", 0.4).toFloat(),
-                        z = l.optDouble("z", 0.0).toFloat(),
-                        yaw = l.optDouble("yaw", 0.0).toFloat(),
-                    )
-                } else StagePresets.Default.listener
-
-                val objects = mutableListOf<StageObject>()
-                val arr = o.optJSONArray("objects")
-                if (arr != null && arr.length() > 0) {
-                    for (i in 0 until arr.length()) {
-                        val item = arr.getJSONObject(i)
-                        val source = runCatching { StageSource.valueOf(item.optString("source")) }.getOrDefault(StageSource.Vocal)
-                        objects.add(
-                            StageObject(
-                                id = item.optInt("id", i),
-                                source = source,
-                                x = item.optDouble("x", 0.0).toFloat(),
-                                y = item.optDouble("y", 0.4).toFloat(),
-                                z = item.optDouble("z", 0.0).toFloat(),
-                                levelDb = item.optDouble("levelDb", 0.0).toFloat(),
-                                muted = item.optBoolean("muted", false),
-                                solo = item.optBoolean("solo", false),
-                                width = item.optDouble("width", 0.6).toFloat(),
-                            ),
-                        )
-                    }
-                }
-                StageSettings(
-                    enabled = o.optBoolean("enabled", false),
-                    presetId = presetId,
-                    objects = if (objects.isNotEmpty()) objects else StagePresets.Default.objects,
-                    listener = listener,
-                    roomSize = o.optDouble("roomSize", StagePresets.Default.roomSize.toDouble()).toFloat(),
-                    walls = walls,
-                    roomAmount = o.optDouble("roomAmount", StagePresets.Default.roomAmount.toDouble()).toFloat(),
-                    levelDb = o.optDouble("levelDb", 0.0).toFloat(),
-                    onSpeakers = speakers,
-                )
-            } else StageSettings()
-
+            // "stage" de versoes antigas e ignorado: o Stage foi removido.
             AudioLabState(
                 eq = eq,
                 reverb = reverb,
                 loudness = loudness,
                 spatial = spatial,
                 eightD = eightD,
-                stage = stage,
             )
         }.getOrDefault(AudioLabState())
     }

@@ -186,10 +186,13 @@ class ExoDeckController(
             outgoingPlayer.shuffleModeEnabled,
             outgoingPlayer.shuffleOrder.length,
         )
-        runCatching {
-            incomingPlayer.setShuffleOrder(outgoingPlayer.shuffleOrder)
-        }.onFailure { error ->
-            Timber.tag("ShuffleDiag").e(error, "completeHandoff: failed to set shuffle order on incoming player")
+        // Shuffle order de tamanho diferente da fila do deck novo lanca IllegalArgumentException: so copia se bater.
+        if (outgoingPlayer.mediaItemCount == incomingPlayer.mediaItemCount) {
+            runCatching {
+                incomingPlayer.setShuffleOrder(outgoingPlayer.shuffleOrder)
+            }.onFailure { error ->
+                Timber.tag("ShuffleDiag").e(error, "completeHandoff: failed to set shuffle order on incoming player")
+            }
         }
 
         activeDeck = incomingDeck
