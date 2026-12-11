@@ -52,6 +52,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.download.PlaylistDownloadFormat
+import moe.rukamori.archivetune.download.PlaylistDownloadFormatOptions
 import moe.rukamori.archivetune.download.PlaylistDownloadProgressCalculator
 import moe.rukamori.archivetune.download.PlaylistDownloadSnapshot
 import moe.rukamori.archivetune.download.PlaylistOfflineStatus
@@ -66,11 +67,7 @@ internal fun PlaylistDownloadFormatDialog(
     onDismiss: () -> Unit,
     onConfirm: (PlaylistDownloadFormat) -> Unit,
 ) {
-    val safeInitial = when {
-        !canDownloadQobuz -> PlaylistDownloadFormat.YOUTUBE
-        initialFormat == PlaylistDownloadFormat.YOUTUBE -> PlaylistDownloadFormat.FLAC
-        else -> initialFormat
-    }
+    val safeInitial = PlaylistDownloadFormatOptions.initialSelection(initialFormat, canDownloadQobuz)
     var selected by remember(safeInitial) { mutableStateOf(safeInitial) }
     val freeBytes = remember { availableDownloadBytes() }
     val selectedEstimatedBytes = remember(trackCount, selected) {
@@ -117,38 +114,30 @@ internal fun PlaylistDownloadFormatDialog(
                     }
                 }
 
-                if (canDownloadQobuz) {
-                    val flacEst = PlaylistDownloadProgressCalculator.formatBytes(
-                        PlaylistDownloadProgressCalculator.estimatePlaylistBytes(trackCount, PlaylistDownloadFormat.FLAC),
+                // As 3 opções aparecem SEMPRE (Spotify e YouTube Music): FLAC, MP3 320 e YouTube Music.
+                for (option in PlaylistDownloadFormatOptions.options(canDownloadQobuz)) {
+                    val est = PlaylistDownloadProgressCalculator.formatBytes(
+                        PlaylistDownloadProgressCalculator.estimatePlaylistBytes(trackCount, option.format),
                     )
-                    val mp3Est = PlaylistDownloadProgressCalculator.formatBytes(
-                        PlaylistDownloadProgressCalculator.estimatePlaylistBytes(trackCount, PlaylistDownloadFormat.MP3_320),
-                    )
+                    val (optionTitle, optionSubtitle) = when (option.format) {
+                        PlaylistDownloadFormat.FLAC ->
+                            "FLAC (Qobuz, melhor qualidade)" to
+                                if (canDownloadQobuz) "Lossless original do Qobuz (CD / Hi-Res), sem conversão · est. ~$est."
+                                else "Conecte sua conta Qobuz na Central de Serviços para baixar em FLAC."
+                        PlaylistDownloadFormat.MP3_320 ->
+                            "MP3 320 kbps (Qobuz)" to
+                                if (canDownloadQobuz) "MP3 320 kbps nativo do Qobuz (menor espaço, sem conversão) · est. ~$est."
+                                else "Conecte sua conta Qobuz na Central de Serviços para baixar em MP3 320."
+                        PlaylistDownloadFormat.YOUTUBE ->
+                            "YouTube Music (Opus/AAC)" to
+                                "Áudio do YouTube Music como ele vem, sem conversão · est. ~$est."
+                    }
                     FormatOptionCard(
-                        title = "FLAC (Melhor qualidade)",
-                        subtitle = "Lossless original do Qobuz (CD / Hi-Res), sem conversão · est. ~$flacEst.",
-                        selected = selected == PlaylistDownloadFormat.FLAC,
-                        enabled = true,
-                        onClick = { selected = PlaylistDownloadFormat.FLAC },
-                    )
-
-                    FormatOptionCard(
-                        title = "MP3 320 kbps",
-                        subtitle = "MP3 320 kbps nativo do Qobuz (menor espaço, sem conversão) · est. ~$mp3Est.",
-                        selected = selected == PlaylistDownloadFormat.MP3_320,
-                        enabled = true,
-                        onClick = { selected = PlaylistDownloadFormat.MP3_320 },
-                    )
-                } else {
-                    val ytEst = PlaylistDownloadProgressCalculator.formatBytes(
-                        PlaylistDownloadProgressCalculator.estimatePlaylistBytes(trackCount, PlaylistDownloadFormat.YOUTUBE),
-                    )
-                    FormatOptionCard(
-                        title = "YouTube Music (sem licença Qobuz)",
-                        subtitle = "Conecte sua conta Qobuz na Central de Serviços para baixar em FLAC ou MP3 320 · est. ~$ytEst.",
-                        selected = selected == PlaylistDownloadFormat.YOUTUBE,
-                        enabled = true,
-                        onClick = { selected = PlaylistDownloadFormat.YOUTUBE },
+                        title = optionTitle,
+                        subtitle = optionSubtitle,
+                        selected = selected == option.format,
+                        enabled = option.enabled,
+                        onClick = { selected = option.format },
                     )
                 }
             }
@@ -589,10 +578,6 @@ internal fun playlistStatusLabel(status: PlaylistOfflineStatus): String = when (
 
 private fun availableDownloadBytes(): Long? =
     runCatching {
-        val yumaDir = java.io.File(
-            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC),
-            "YumaPlayer",
-        )
-        val target = if (yumaDir.exists()) yumaDir else Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
-        StatFs(target.path).availableBytes
+        // Music/ZeroPlayer fica no mesmo volume de Music/: o espaço livre é o do volume.
+        StatFs(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC).path).availableBytes
     }.getOrNull()

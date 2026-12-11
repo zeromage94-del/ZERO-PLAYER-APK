@@ -112,6 +112,7 @@ internal fun YouTubePlaylistMenuContent(
                 coroutineScope = coroutineScope,
                 context = context,
                 onShowRemoveDownloadDialog = onShowRemoveDownloadDialog,
+                onDownloadStarted = onDismiss,
             )
         }
 

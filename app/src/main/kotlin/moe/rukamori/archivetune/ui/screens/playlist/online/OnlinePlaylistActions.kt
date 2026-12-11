@@ -30,10 +30,11 @@ import moe.rukamori.archivetune.ui.component.MenuState
 import moe.rukamori.archivetune.ui.haptics.YumaHaptics
 import moe.rukamori.archivetune.ui.menu.YouTubePlaylistMenu
 import moe.rukamori.archivetune.ui.menu.YouTubeSongMenu
-import moe.rukamori.archivetune.ui.utils.HeaderDownloadItem
+import moe.rukamori.archivetune.ui.screens.playlist.download.PlaylistDownloadLauncherState
+import moe.rukamori.archivetune.ui.screens.playlist.download.loadFullYoutubePlaylistSeeds
+import moe.rukamori.archivetune.ui.screens.playlist.download.youtubePlaylistDownloadJobId
 import moe.rukamori.archivetune.ui.utils.HeaderDownloadState
 import moe.rukamori.archivetune.ui.utils.activeDownloadIds
-import moe.rukamori.archivetune.ui.utils.sendAddMissingDownloads
 import moe.rukamori.archivetune.ui.utils.sendRemoveDownloads
 
 fun SongItem.toPlaylistPlaybackEndpoint(
@@ -134,6 +135,8 @@ fun rememberOnlinePlaylistActions(
     haptics: YumaHaptics,
     onRetry: () -> Unit,
     onLoadMore: () -> Unit,
+    downloadLauncher: PlaylistDownloadLauncherState,
+    onRequestRemoveDownloads: (List<String>) -> Unit,
 ): OnlinePlaylistActions =
     remember(
         playlist,
@@ -260,10 +263,8 @@ fun rememberOnlinePlaylistActions(
                 val songIds = songs.map { it.id }
                 when (downloadUiState.downloadState) {
                     HeaderDownloadState.Completed -> {
-                        sendRemoveDownloads(
-                            context = context,
-                            songIds = songIds,
-                        )
+                        // Apagar a playlist inteira só depois de confirmar.
+                        onRequestRemoveDownloads(songIds)
                     }
 
                     is HeaderDownloadState.Partial -> {
@@ -276,34 +277,12 @@ fun rememberOnlinePlaylistActions(
                             downloadUiState.downloadsPaused = false
                             downloadUiState.dismissed = true
                         } else {
-                            downloadUiState.dismissed = false
-                            sendAddMissingDownloads(
-                                context = context,
-                                songs =
-                                    songs.map { song ->
-                                        HeaderDownloadItem(
-                                            id = song.id,
-                                            title = song.title,
-                                        )
-                                    },
-                                downloads = downloadUiState.downloads,
-                            )
+                            openPlaylistDownload(playlist, songs, downloadLauncher, coroutineScope, snackbarHostState)
                         }
                     }
 
                     HeaderDownloadState.None -> {
-                        downloadUiState.dismissed = false
-                        sendAddMissingDownloads(
-                            context = context,
-                            songs =
-                                songs.map { song ->
-                                    HeaderDownloadItem(
-                                        id = song.id,
-                                        title = song.title,
-                                    )
-                                },
-                            downloads = downloadUiState.downloads,
-                        )
+                        openPlaylistDownload(playlist, songs, downloadLauncher, coroutineScope, snackbarHostState)
                     }
                 }
             },
@@ -314,3 +293,26 @@ fun rememberOnlinePlaylistActions(
             },
         )
     }
+
+/**
+ * "Baixar playlist" do YouTube Music: carrega a playlist inteira e abre o mesmo seletor das playlists
+ * do Spotify (FLAC Qobuz, MP3 320 Qobuz ou YouTube Music Opus/AAC).
+ */
+internal fun openPlaylistDownload(
+    playlist: PlaylistItem?,
+    loadedSongs: List<SongItem>,
+    launcher: PlaylistDownloadLauncherState,
+    scope: CoroutineScope,
+    snackbarHostState: SnackbarHostState,
+) {
+    val current = playlist ?: return
+    launcher.open(
+        scope = scope,
+        jobId = youtubePlaylistDownloadJobId(current.id),
+        name = current.title,
+        loadSeeds = { loadFullYoutubePlaylistSeeds(current.id, loadedSongs) },
+        onLoadFailed = {
+            scope.launch { snackbarHostState.showSnackbar("Não foi possível carregar a playlist") }
+        },
+    )
+}

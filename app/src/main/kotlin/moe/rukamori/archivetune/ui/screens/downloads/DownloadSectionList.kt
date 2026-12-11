@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import moe.rukamori.archivetune.LocalPlayerAwareWindowInsets
 import moe.rukamori.archivetune.R
+import moe.rukamori.archivetune.download.QobuzDownloadedItem
 import moe.rukamori.archivetune.downloads.DownloadEntryUiModel
 import moe.rukamori.archivetune.downloads.DownloadMediaType
 import moe.rukamori.archivetune.downloads.DownloadSectionUiModel
@@ -85,9 +86,11 @@ internal fun DownloadSections(
     onRequestRemoveSection: (DownloadSectionUiModel) -> Unit,
     onRetryFailedEntry: (DownloadEntryUiModel) -> Unit = onResumeEntry,
     onRetryAllFailed: (Collection<String>) -> Unit = {},
+    qobuzItems: List<QobuzDownloadedItem> = emptyList(),
+    onRemoveQobuz: (List<QobuzDownloadedItem>) -> Unit = {},
 ) {
     var expandedItemIds by remember { mutableStateOf(emptySet<String>()) }
-    if (sections.isEmpty()) {
+    if (sections.isEmpty() && (inProgress || qobuzItems.isEmpty())) {
         EmptyPlaceholder(
             icon =
                 if (query.isNotBlank()) {
@@ -131,7 +134,18 @@ internal fun DownloadSections(
                         .filter { it.mediaType == DownloadMediaType.SONG }
                         .flatMap { section -> section.entries.filter { it.failed }.flatMap { it.songIds } }
                         .ifEmpty {
-                            activeEntries.filter { it.failedCount > 0 }.flatMap { it.songIds }
+                            // Coleções (álbum/playlist): só as faixas que falharam, nunca a coleção inteira.
+                            activeEntries
+                                .filter { it.failedCount > 0 || it.failed }
+                                .flatMap { entry ->
+                                    if (entry.children.isNotEmpty()) {
+                                        entry.children.filter { it.failed }.flatMap { it.songIds }
+                                    } else if (entry.failed && entry.songIds.size == 1) {
+                                        entry.songIds
+                                    } else {
+                                        emptyList()
+                                    }
+                                }
                         }.distinct()
                 InProgressSummary(
                     activeEntries = activeEntries,
@@ -206,6 +220,11 @@ internal fun DownloadSections(
                 )
             }
         } else {
+            qobuzDownloadSection(
+                items = qobuzItems,
+                onRemoveAll = { onRemoveQobuz(qobuzItems) },
+                onRemove = { onRemoveQobuz(listOf(it)) },
+            )
             sections.forEach { section ->
                 item(
                     key = "header:${section.mediaType}",

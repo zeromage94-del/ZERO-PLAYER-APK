@@ -6,16 +6,12 @@
 
 package moe.rukamori.archivetune.ui.screens.downloads
 
-import android.content.Intent
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -52,9 +48,6 @@ import moe.rukamori.archivetune.playback.queues.ListQueue
 import moe.rukamori.archivetune.ui.component.EmptyPlaceholder
 import moe.rukamori.archivetune.ui.component.YumaCollapsingScaffold
 import moe.rukamori.archivetune.ui.component.rememberCollapseProgress
-import moe.rukamori.archivetune.download.DownloadExporter
-import moe.rukamori.archivetune.ui.main.LocalDatabase
-import moe.rukamori.archivetune.ui.main.LocalDownloadUtil
 import moe.rukamori.archivetune.ui.main.LocalPlayerConnection
 import moe.rukamori.archivetune.ui.utils.backToMain
 import moe.rukamori.archivetune.viewmodels.DownloadLibraryEvent
@@ -128,37 +121,14 @@ private fun DownloadLibraryScreenContent(
             downloadedListState
         }
     val collapseProgressState = rememberCollapseProgress(activeListState)
-    val context = LocalContext.current
-    val downloadUtil = LocalDownloadUtil.current
-    val database = LocalDatabase.current
-    var exportProgress by remember { mutableStateOf<String?>(null) }
-    // Exportar para pasta: copia os arquivos baixados, sem converter, para uma pasta à escolha.
+    // Exportar para pasta: copia os arquivos baixados (YouTube e Qobuz), sem converter, para uma pasta
+    // à escolha. Roda em escopo de app: sair desta tela não interrompe a cópia.
+    val exportState by viewModel.exportManager.progress.collectAsStateWithLifecycle()
+    val exportProgress = exportState?.let { "${it.done}/${it.total}" }
     val exportLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
             if (uri == null || exportProgress != null) return@rememberLauncherForActivityResult
-            runCatching {
-                context.contentResolver.takePersistableUriPermission(
-                    uri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
-                )
-            }
-            val ids = downloadUtil.completedDownloadIds.value
-            if (ids.isEmpty()) {
-                Toast.makeText(context, R.string.export_downloads_none, Toast.LENGTH_SHORT).show()
-                return@rememberLauncherForActivityResult
-            }
-            exportProgress = "0/${ids.size}"
-            scope.launch {
-                val result = DownloadExporter.export(context, downloadUtil, database, uri, ids) { done, total ->
-                    exportProgress = "$done/$total"
-                }
-                exportProgress = null
-                Toast.makeText(
-                    context,
-                    context.getString(R.string.export_downloads_done, result.exported, result.alreadyThere, result.incomplete),
-                    Toast.LENGTH_LONG,
-                ).show()
-            }
+            viewModel.exportManager.start(uri)
         }
 
     BackHandler(enabled = isSearchActive, onBack = viewModel::closeSearch)
@@ -265,6 +235,14 @@ private fun DownloadLibraryScreenContent(
             onDismiss = viewModel::dismissRemoveConfirmation,
         )
     }
+    val pendingQobuzRemoval by viewModel.pendingQobuzRemoval.collectAsStateWithLifecycle()
+    pendingQobuzRemoval?.let { items ->
+        moe.rukamori.archivetune.ui.screens.playlist.download.ConfirmRemoveCollectionDownloadsDialog(
+            trackCount = items.size,
+            onConfirm = viewModel::confirmRemoveQobuz,
+            onDismiss = viewModel::dismissRemoveQobuz,
+        )
+    }
 }
 
 @Composable
@@ -278,6 +256,7 @@ private fun DownloadPager(
     contentPadding: PaddingValues,
     viewModel: DownloadLibraryViewModel,
 ) {
+    val qobuzItems by viewModel.qobuzDownloads.collectAsStateWithLifecycle()
     HorizontalPager(
         state = pagerState,
         modifier = Modifier.fillMaxSize(),
@@ -301,6 +280,8 @@ private fun DownloadPager(
             onRequestRemoveSection = viewModel::requestRemove,
             onRetryFailedEntry = viewModel::retryFailed,
             onRetryAllFailed = viewModel::retryFailed,
+            qobuzItems = qobuzItems,
+            onRemoveQobuz = viewModel::requestRemoveQobuz,
         )
     }
 }

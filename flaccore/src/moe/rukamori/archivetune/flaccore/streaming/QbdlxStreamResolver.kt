@@ -15,14 +15,21 @@ class QbdlxStreamResolver(
 ) {
     private val logger = FlacLogger(TAG)
 
-    suspend fun resolve(query: TrackQuery, requestedQuality: Int): FlacStreamUrl? {
+    /**
+     * [forDownload] = true: downloads (faixa ou playlist) respeitam o rate limiter do Qobuz.
+     * false: toque interativo do usuário para tocar agora (resolve imediato).
+     */
+    suspend fun resolve(query: TrackQuery, requestedQuality: Int, forDownload: Boolean = false): FlacStreamUrl? {
         logger.d("resolve attempt title='${query.title}'")
         if (!source.isEnabledForStreaming()) {
             logger.d("disabled (toggle off or pool dead)")
             return null
         }
 
-        val result = source.resolveImmediate(query, requestedQuality) ?: run {
+        val resolved =
+            if (forDownload) source.resolveForDownload(query, requestedQuality)
+            else source.resolveImmediate(query, requestedQuality)
+        val result = resolved ?: run {
             logger.d("no_result")
             return null
         }

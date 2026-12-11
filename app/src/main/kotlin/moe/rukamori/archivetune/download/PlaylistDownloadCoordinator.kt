@@ -105,7 +105,6 @@ object PlaylistDownloadCoordinator {
     }
 
     /** false = já tem um pedido identificando esta playlist. */
-    @Synchronized
     fun start(
         context: Context,
         database: MusicDatabase,
@@ -113,6 +112,31 @@ object PlaylistDownloadCoordinator {
         tracks: List<SpotifyTrack>,
         alreadyDownloadedIds: Set<String>,
         format: PlaylistDownloadFormat,
+        pendingYoutubeIds: Set<String> = emptySet(),
+    ): Boolean =
+        startSeeds(
+            context = context,
+            database = database,
+            playlistId = playlistId,
+            seeds = tracks.map(DownloadTrackSeed::of),
+            alreadyDownloadedIds = alreadyDownloadedIds,
+            format = format,
+            pendingYoutubeIds = pendingYoutubeIds,
+        )
+
+    /**
+     * Mesmo fluxo para qualquer origem: playlist do Spotify, playlist do YouTube Music ou álbum.
+     * false = já tem um pedido identificando esta playlist.
+     */
+    @Synchronized
+    fun startSeeds(
+        context: Context,
+        database: MusicDatabase,
+        playlistId: String,
+        seeds: List<DownloadTrackSeed>,
+        alreadyDownloadedIds: Set<String>,
+        format: PlaylistDownloadFormat,
+        pendingYoutubeIds: Set<String> = emptySet(),
     ): Boolean {
         if (running[playlistId]?.isActive == true) return false
         val appContext = context.applicationContext
@@ -120,18 +144,19 @@ object PlaylistDownloadCoordinator {
             // Medição antes × depois no mesmo APK: o arquivo liga o modo antigo de busca.
             SpotifyPlaybackResolver.legacyBatchForBenchmark = File(appContext.filesDir, "bench_legacy_batch").exists()
         }
-        val total = tracks.distinctBy { it.id }.size
+        val total = seeds.distinctBy { it.key }.size
         _jobs.update { it + (playlistId to PlaylistDownloadJob(playlistId, format, total)) }
         persistAsync(appContext)
         running[playlistId] = scope.launch {
             val t0 = SystemClock.elapsedRealtime()
             try {
-                val result = SpotifyPlaylistDownload.start(
+                val result = SpotifyPlaylistDownload.startSeeds(
                     appContext,
                     database,
-                    tracks,
+                    seeds,
                     alreadyDownloadedIds = alreadyDownloadedIds,
                     format = format,
+                    pendingYoutubeIds = pendingYoutubeIds,
                 ) { event -> onEvent(playlistId, event) }
                 val now = SystemClock.elapsedRealtime()
                 _jobs.update { map ->

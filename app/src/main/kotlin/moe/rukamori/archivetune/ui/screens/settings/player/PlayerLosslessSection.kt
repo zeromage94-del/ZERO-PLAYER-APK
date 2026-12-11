@@ -16,6 +16,7 @@ import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.constants.AudioQuality
 import moe.rukamori.archivetune.constants.FlacQuality
 import moe.rukamori.archivetune.constants.PlaybackSource
+import moe.rukamori.archivetune.flaccore.qbdlx.QobuzSecrets
 import moe.rukamori.archivetune.ui.component.EditTextPreference
 import moe.rukamori.archivetune.ui.component.EnumListPreference
 import moe.rukamori.archivetune.ui.component.PreferenceEntry
@@ -68,7 +69,8 @@ fun PreferenceGroupScope.FlacTokenInputs(
             title = { Text(stringResource(R.string.qobuz_app_secret)) },
             icon = { Icon(painterResource(R.drawable.lock), null) },
             value = qobuzAppSecret,
-            onValueChange = { onQobuzAppSecretChange(it.filterNot(Char::isWhitespace)) },
+            // Vários secrets (espaço, quebra de linha, ; ou ,) são guardados separados por vírgula.
+            onValueChange = { onQobuzAppSecretChange(QobuzSecrets.normalize(it)) },
             isMasked = true,
         )
     }

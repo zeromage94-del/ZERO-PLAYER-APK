@@ -20,8 +20,18 @@ sealed interface QbdlxResolveResult {
 
 /** Thrown on an HTTP 401 (auth) — distinct so the source can markDead + rotate. */
 class QbdlxAuthException(val status: Int, message: String? = null) : RuntimeException(message)
-/** Thrown on any other non-2xx / network failure — transient, do NOT mark dead. */
-class QbdlxApiException(val status: Int, message: String? = null) : RuntimeException(message)
+/**
+ * Thrown on any other non-2xx / network failure — transient, do NOT mark dead.
+ * [retryAfterMs] vem do cabeçalho `Retry-After` (429/503), já limitado; 0 = ausente.
+ * [body] é o corpo completo da resposta: decisões (ex.: assinatura recusada) olham o corpo inteiro,
+ * nunca a mensagem truncada usada no log.
+ */
+class QbdlxApiException(
+    val status: Int,
+    message: String? = null,
+    val retryAfterMs: Long = 0L,
+    internal val body: String = "",
+) : RuntimeException(message)
 /** O Qobuz recusou a assinatura do pedido: o App Secret não combina com o App ID. */
 class QbdlxSignatureException(val appId: String, internal val secret: String) :
     RuntimeException("Qobuz recusou a assinatura (App Secret não combina com o App ID)") {
@@ -34,6 +44,7 @@ class QbdlxApiClient(
     private val signer: QbdlxSigner,
     private val signingResolver: QbdlxSigningResolver,
 ) {
+    @Volatile
     internal var appId: String = ""
     internal var httpClient: OkHttpClient = sharedClient  // direct www.qobuz.com; no interceptor
     internal var baseUrl: String = ORIGIN
@@ -115,7 +126,7 @@ class QbdlxApiClient(
             val raw = try {
                 get(url.toString(), token, appIdHeader = signing.appId)
             } catch (e: QbdlxApiException) {
-                if (e.status == 400 && e.message.orEmpty().contains("request_sig", ignoreCase = true)) {
+                if (isSignatureRejection(e.status, e.body)) {
                     throw QbdlxSignatureException(signing.appId, signing.appSecret)
                 }
                 throw e
@@ -219,14 +230,41 @@ class QbdlxApiClient(
             }
             if (!resp.isSuccessful) {
                 logger.w("HTTP ${resp.code} on ${url.substringBefore('?').substringAfterLast('/')}: ${body.take(160)}")
-                throw QbdlxApiException(resp.code, body.take(120))
+                val retryAfterMs =
+                    if (resp.code == 429 || resp.code == 503) parseRetryAfterMs(resp.header("Retry-After")) else 0L
+                throw QbdlxApiException(resp.code, body.take(LOG_BODY_CHARS), retryAfterMs, body)
             }
             return body
         }
     }
 
-    private companion object {
+    internal companion object {
         const val TAG = "QbdlxApiClient"
+        /** Só para log/mensagem; a decisão de rotação lê o corpo completo. */
+        const val LOG_BODY_CHARS = 1024
+        /** Teto para o `Retry-After` do Qobuz: nunca segurar a fila por mais que isso de uma vez. */
+        const val MAX_RETRY_AFTER_MS = 120_000L
+
+        /** Qobuz recusou a assinatura do pedido (secret errado), olhando o corpo inteiro. */
+        fun isSignatureRejection(status: Int, body: String): Boolean =
+            status == 400 &&
+                (body.contains("request_sig", ignoreCase = true) || body.contains("invalid signature", ignoreCase = true))
+
+        /**
+         * `Retry-After` em segundos ou HTTP-date (RFC 7231). Devolve ms limitados a
+         * [MAX_RETRY_AFTER_MS]; 0 quando ausente ou inválido.
+         */
+        fun parseRetryAfterMs(header: String?, nowMs: Long = System.currentTimeMillis()): Long {
+            val value = header?.trim().orEmpty()
+            if (value.isEmpty()) return 0L
+            value.toLongOrNull()?.let { secs -> return (secs * 1000L).coerceIn(0L, MAX_RETRY_AFTER_MS) }
+            val dateMs = runCatching {
+                java.time.ZonedDateTime.parse(value, java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME)
+                    .toInstant().toEpochMilli()
+            }.getOrNull() ?: return 0L
+            return (dateMs - nowMs).coerceIn(0L, MAX_RETRY_AFTER_MS)
+        }
+
         const val MAX_SECRET_ROTATIONS = 8
         /** Qobuz format_id do MP3 320 kbps (6 = FLAC 16/44,1; 7 e 27 = Hi-Res). */
         const val MP3_320_FORMAT_ID = 5

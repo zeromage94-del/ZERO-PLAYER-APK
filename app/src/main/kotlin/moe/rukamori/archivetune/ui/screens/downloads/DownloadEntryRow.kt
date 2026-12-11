@@ -208,6 +208,10 @@ internal fun DownloadEntry(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                if (!inProgress && !entry.isCollection && entry.songIds.size == 1) {
+                    // Selo do codec real do download do YouTube Music (OPUS/AAC), sem conversão.
+                    YoutubeCodecBadge(songId = entry.songIds.first())
+                }
                 if (!inProgress) {
                     if (entry.children.isNotEmpty()) {
                         IconButton(onClick = onExpandToggle) {

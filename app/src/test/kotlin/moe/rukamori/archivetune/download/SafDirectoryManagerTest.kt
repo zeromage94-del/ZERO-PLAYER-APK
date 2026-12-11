@@ -1,84 +1,115 @@
 package moe.rukamori.archivetune.download
 
+import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.mockkStatic
-import io.mockk.unmockkAll
+import io.mockk.verify
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Before
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.atomic.AtomicInteger
 
 class SafDirectoryManagerTest {
+    private val resolver = mockk<ContentResolver>(relaxed = true)
+    private val context = mockk<Context>(relaxed = true) { every { contentResolver } returns resolver }
+    private val treeUri = mockk<Uri>(relaxed = true)
+    private val stored = mutableListOf<String?>()
 
-    private lateinit var context: Context
-    private lateinit var safDirectoryManager: SafDirectoryManager
+    private fun manager(root: () -> DocumentFile?, resolverCalls: AtomicInteger = AtomicInteger()) =
+        SafDirectoryManager(
+            context = context,
+            rootResolver = { resolverCalls.incrementAndGet(); root() },
+            storeTreeUri = { stored += it },
+        )
 
-    @Before
-    fun setup() {
-        context = mockk(relaxed = true)
-        every { context.applicationContext } returns context
-        every { context.filesDir } returns java.io.File("/tmp")
-        safDirectoryManager = SafDirectoryManager(context)
-        mockkStatic(DocumentFile::class)
-    }
+    private fun dir(name: String, writable: Boolean = true): DocumentFile =
+        mockk(relaxed = true) {
+            every { this@mockk.name } returns name
+            every { isDirectory } returns true
+            every { exists() } returns true
+            every { canWrite() } returns writable
+        }
 
-    @After
-    fun teardown() {
-        unmockkAll()
+    @Test
+    fun `revoked permission clears the saved folder`() = runBlocking {
+        val saf = manager(root = { throw SecurityException("revogada") })
+        assertNull(saf.getOrCreateAlbumDirectory(treeUri, "Artista", "Album"))
+        assertEquals(listOf<String?>(null), stored)
     }
 
     @Test
-    fun `getOrCreateAlbumDirectory caches folder URIs`() = runBlocking {
-        val baseTreeUri = mockk<Uri>()
-        val rootDir = mockk<DocumentFile>()
-        val artistDir = mockk<DocumentFile>()
-        val albumDir = mockk<DocumentFile>()
-        val artistUri = mockk<Uri>()
-        val albumUri = mockk<Uri>()
-
-        every { DocumentFile.fromTreeUri(context, baseTreeUri) } returns rootDir
-        every { rootDir.canWrite() } returns true
-        every { rootDir.uri } returns baseTreeUri
-        
-        every { rootDir.findFile("Artist") } returns null
-        every { rootDir.createDirectory("Artist") } returns artistDir
-        every { artistDir.uri } returns artistUri
-        
-        every { artistDir.findFile("Album") } returns null
-        every { artistDir.createDirectory("Album") } returns albumDir
-        every { albumDir.uri } returns albumUri
-
-        // First call should create directories
-        val result1 = safDirectoryManager.getOrCreateAlbumDirectory(baseTreeUri, "Artist", "Album")
-        assertNotNull(result1)
-        assertEquals(albumDir, result1)
-
-        // Mock cache hit for artist and album
-        every { DocumentFile.fromTreeUri(context, artistUri) } returns artistDir
-        every { artistDir.exists() } returns true
-        every { DocumentFile.fromTreeUri(context, albumUri) } returns albumDir
-        every { albumDir.exists() } returns true
-
-        // Second call should use cache
-        val result2 = safDirectoryManager.getOrCreateAlbumDirectory(baseTreeUri, "Artist", "Album")
-        assertNotNull(result2)
-        assertEquals(albumDir, result2)
+    fun `read only root clears the saved folder`() = runBlocking {
+        val saf = manager(root = { dir("root", writable = false) })
+        assertNull(saf.getOrCreateAlbumDirectory(treeUri, "Artista", "Album"))
+        assertEquals(listOf<String?>(null), stored)
     }
 
     @Test
-    fun `getRootDirectory handles SecurityException and clears preference`() = runBlocking {
-        val baseTreeUri = mockk<Uri>()
-        
-        every { DocumentFile.fromTreeUri(context, baseTreeUri) } throws SecurityException("Permission denied")
+    fun `folder without write access is never persisted`() = runBlocking {
+        val saf = manager(root = { dir("root", writable = false) })
+        assertFalse(saf.persistTreeUri(treeUri))
+        assertTrue(stored.isEmpty())
+        verify { resolver.releasePersistableUriPermission(treeUri, any()) }
+    }
 
-        val result = safDirectoryManager.getOrCreateAlbumDirectory(baseTreeUri, "Artist", "Album")
-        assertNull(result)
+    @Test
+    fun `writable folder is persisted after the permission is taken`() = runBlocking {
+        val saf = manager(root = { dir("root") })
+        assertTrue(saf.persistTreeUri(treeUri))
+        verify { resolver.takePersistableUriPermission(treeUri, any()) }
+        assertEquals(1, stored.size)
+    }
+
+    @Test
+    fun `concurrent downloads create the artist and album folders only once`() = runBlocking {
+        val album = dir("Album")
+        val artist = dir("Artista").also {
+            every { it.findFile("Album") } returns null
+            every { it.createDirectory("Album") } returns album
+        }
+        val root = dir("root").also {
+            every { it.findFile("Artista") } returns null
+            every { it.createDirectory("Artista") } returns artist
+        }
+        val saf = manager(root = { root })
+        val results = (1..24).map {
+            async(Dispatchers.Default) { saf.getOrCreateAlbumDirectory(treeUri, "Artista", "Album") }
+        }.awaitAll()
+        results.forEach { assertSame(album, it) }
+        verify(exactly = 1) { root.createDirectory("Artista") }
+        verify(exactly = 1) { artist.createDirectory("Album") }
+    }
+
+    @Test
+    fun `cached album folder is reused without resolving the tree again`() = runBlocking {
+        val album = dir("Album")
+        val artist = dir("Artista").also { every { it.findFile("Album") } returns album }
+        val root = dir("root").also { every { it.findFile("Artista") } returns artist }
+        val calls = AtomicInteger()
+        val saf = manager(root = { root }, resolverCalls = calls)
+        assertSame(album, saf.getOrCreateAlbumDirectory(treeUri, "Artista", "Album"))
+        assertSame(album, saf.getOrCreateAlbumDirectory(treeUri, "Artista", "Album"))
+        assertSame(album, saf.findAlbumDirectory(treeUri, "Artista", "Album"))
+        // Só a raiz passa por fromTreeUri; subpastas vêm do cache (nunca fromTreeUri numa subpasta).
+        assertEquals(1, calls.get())
+    }
+
+    @Test
+    fun `fixSafDisplayName repairs doubled or missing extensions`() {
+        assertEquals("Faixa.flac", fixSafDisplayName("Faixa.flac.flac", "Faixa", "flac"))
+        assertEquals("Faixa.flac", fixSafDisplayName("Faixa", "Faixa", "flac"))
+        assertEquals("Faixa.flac", fixSafDisplayName(null, "Faixa", "flac"))
+        assertNull(fixSafDisplayName("Faixa.flac", "Faixa", "flac"))
+        assertNull(fixSafDisplayName("Faixa (1).flac", "Faixa", "flac"))
     }
 }

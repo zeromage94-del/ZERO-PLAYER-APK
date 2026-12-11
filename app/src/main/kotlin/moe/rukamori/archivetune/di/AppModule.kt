@@ -289,6 +289,7 @@ object AppModule {
     ): moe.rukamori.archivetune.flaccore.streaming.FlacStreamRegistry {
         return moe.rukamori.archivetune.flaccore.streaming.FlacStreamRegistry(
             qbdlx = { q, ql -> qbdlxResolver.resolve(q, ql) },
+            qbdlxForDownload = { q, ql -> qbdlxResolver.resolve(q, ql, forDownload = true) },
             providerOrder = { moe.rukamori.archivetune.lossless.losslessProviderOrder(context) },
             dynamicResolvers = { emptyMap() },
         )

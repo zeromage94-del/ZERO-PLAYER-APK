@@ -39,6 +39,8 @@ class DownloadLibraryViewModel
     constructor(
         savedStateHandle: SavedStateHandle,
         private val manageDownloads: ManageDownloadsUseCase,
+        val exportManager: moe.rukamori.archivetune.download.DownloadExportManager,
+        private val qobuzLibrary: moe.rukamori.archivetune.download.QobuzDownloadLibrary,
     ) : ViewModel() {
         private val selectedTab =
             MutableStateFlow(
@@ -52,6 +54,42 @@ class DownloadLibraryViewModel
         private val isSearchActive = MutableStateFlow(false)
         private val sort = MutableStateFlow(DownloadLibrarySort())
         private val pendingRemoval = MutableStateFlow<DownloadRemovalConfirmation?>(null)
+
+        /** Seção "FLAC/MP3 (Qobuz)": arquivos reais no aparelho, filtrados pela busca. */
+        val qobuzDownloads =
+            combine(qobuzLibrary.observe(), query) { items, q ->
+                if (q.isBlank()) items
+                else items.filter { item ->
+                    item.title.contains(q, ignoreCase = true) ||
+                        item.artist.contains(q, ignoreCase = true) ||
+                        item.album.contains(q, ignoreCase = true)
+                }
+            }.catch { emit(emptyList()) }
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+        val pendingQobuzRemoval = MutableStateFlow<List<moe.rukamori.archivetune.download.QobuzDownloadedItem>?>(null)
+
+        fun requestRemoveQobuz(items: List<moe.rukamori.archivetune.download.QobuzDownloadedItem>) {
+            if (items.isNotEmpty()) pendingQobuzRemoval.value = items
+        }
+
+        fun dismissRemoveQobuz() {
+            pendingQobuzRemoval.value = null
+        }
+
+        fun confirmRemoveQobuz() {
+            val items = pendingQobuzRemoval.value ?: return
+            pendingQobuzRemoval.value = null
+            viewModelScope.launch(Dispatchers.IO) {
+                try {
+                    qobuzLibrary.remove(items)
+                } catch (cancel: kotlinx.coroutines.CancellationException) {
+                    throw cancel
+                } catch (error: Exception) {
+                    eventChannel.send(DownloadLibraryEvent.Message(R.string.download_action_failed))
+                }
+            }
+        }
         private val actionJobs = ConcurrentHashMap<String, Job>()
         private val eventChannel = Channel<DownloadLibraryEvent>(Channel.BUFFERED)
         val events = eventChannel.receiveAsFlow()
@@ -240,10 +278,14 @@ class DownloadLibraryViewModel
             actionJobs.remove(key)?.cancel()
             val job =
                 viewModelScope.launch(Dispatchers.IO) {
-                    runCatching(action)
-                        .onFailure {
-                            eventChannel.send(DownloadLibraryEvent.Message(R.string.download_action_failed))
-                        }
+                    try {
+                        action()
+                    } catch (cancel: kotlinx.coroutines.CancellationException) {
+                        // Cancelamento (nova ação com a mesma chave / tela fechada) não é falha.
+                        throw cancel
+                    } catch (error: Exception) {
+                        eventChannel.send(DownloadLibraryEvent.Message(R.string.download_action_failed))
+                    }
                 }
             actionJobs[key] = job
             job.invokeOnCompletion { actionJobs.remove(key, job) }
