@@ -142,7 +142,6 @@ import moe.rukamori.archivetune.lyrics.LyricsHelper
 import moe.rukamori.archivetune.lyrics.LyricsPreloadManager
 import moe.rukamori.archivetune.models.MediaMetadata
 import moe.rukamori.archivetune.models.PersistPlayerState
-import moe.rukamori.archivetune.models.PersistQueue
 import androidx.media3.common.Format
 import moe.rukamori.archivetune.constants.AudioNormalizationKey
 import moe.rukamori.archivetune.db.entities.codecLabel
@@ -1387,7 +1386,7 @@ class MusicService :
     override suspend fun performTrimPlayerCache(limitBytes: Long) = playbackRecoveryEngine.trimPlayerCacheToBytes(limitBytes)
 
     override suspend fun restorePersistentState() {
-        val persistedQueue = readPersistentObject<PersistQueue>(QueuePersistenceStore.PERSISTENT_QUEUE_FILE)
+        val persistedQueue = readPersistedQueue()
         val persistedPlayerState = readPersistentObject<PersistPlayerState>(QueuePersistenceStore.PERSISTENT_PLAYER_STATE_FILE)
         if (persistedQueue != null || persistedPlayerState != null) isRestoringPersistentState = true
         var restoredQueue = false

@@ -46,6 +46,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import kotlinx.coroutines.flow.MutableStateFlow
 import moe.rukamori.archivetune.R
+import moe.rukamori.archivetune.ui.navigation.SettingsRoutes
 import moe.rukamori.archivetune.audiodsp.AudioLabEqPresets
 import moe.rukamori.archivetune.audiodsp.AudioLabSoundProfiles
 import moe.rukamori.archivetune.constants.AudioNormalizationKey
@@ -164,8 +165,8 @@ fun AudioLabScreen(
             bypassed = bypassed,
             isPlaying = isPlaying,
             onToggleBypass = viewModel::toggleBypass,
-            onNavigateEq = { navController.navigate("settings/audio_lab/equalizer") },
-            onNavigateFx = { navController.navigate("settings/audio_lab/fx") },
+            onNavigateEq = { navController.navigate(SettingsRoutes.AUDIO_LAB_EQUALIZER) },
+            onNavigateFx = { navController.navigate(SettingsRoutes.AUDIO_LAB_FX) },
             modifier = Modifier.padding(horizontal = SettingsDimensions.ScreenHorizontalPadding),
         )
 
@@ -484,7 +485,7 @@ fun AudioLabScreen(
                     title = stringResource(R.string.audio_lab_eq_title),
                     subtitle = if (state.eq.enabled) eqPresetName else stringResource(R.string.disabled),
                     active = state.eq.enabled,
-                    onClick = { navController.navigate("settings/audio_lab/equalizer") },
+                    onClick = { navController.navigate(SettingsRoutes.AUDIO_LAB_EQUALIZER) },
                     modifier = Modifier.weight(1f),
                     sketch = {
                         EqualizerSketch(
@@ -511,7 +512,7 @@ fun AudioLabScreen(
                         stringResource(R.string.disabled)
                     },
                     active = activeFxCount > 0,
-                    onClick = { navController.navigate("settings/audio_lab/fx") },
+                    onClick = { navController.navigate(SettingsRoutes.AUDIO_LAB_FX) },
                     modifier = Modifier.weight(1f),
                     sketch = {
                         FxSketch(
@@ -620,7 +621,7 @@ fun AudioLabScreen(
                     title = stringResource(R.string.audio_lab_quality_title),
                     subtitle = qualityDescription,
                     active = losslessEnabled,
-                    onClick = { navController.navigate("settings/audio_lab/quality") },
+                    onClick = { navController.navigate(SettingsRoutes.AUDIO_LAB_QUALITY) },
                     modifier = Modifier.weight(1f),
                     sketch = {
                         QualitySketch(
@@ -638,7 +639,7 @@ fun AudioLabScreen(
                     title = stringResource(R.string.audio_lab_transitions_title),
                     subtitle = transitionsDescription,
                     active = transitionsActive,
-                    onClick = { navController.navigate("settings/audio_lab/transitions") },
+                    onClick = { navController.navigate(SettingsRoutes.AUDIO_LAB_TRANSITIONS) },
                     modifier = Modifier.weight(1f),
                     sketch = {
                         TransitionSketch(
@@ -655,7 +656,7 @@ fun AudioLabScreen(
                 statusLabel = passStatusLabel,
                 subtitle = passSubtitle,
                 active = usbDac != null,
-                onClick = { navController.navigate("settings/audio_lab/pass") },
+                onClick = { navController.navigate(SettingsRoutes.AUDIO_LAB_PASS) },
                 sketch = {
                     PassSketch(
                         plugged = usbDac != null,

@@ -21,6 +21,9 @@ import java.time.LocalDateTime
         Index(
             value = ["albumId"],
         ),
+        Index(value = ["isrc"]),
+        Index(value = ["liked"]),
+        Index(value = ["inLibrary"]),
     ],
 )
 data class SongEntity(

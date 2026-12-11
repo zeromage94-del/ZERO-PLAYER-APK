@@ -26,7 +26,7 @@ import moe.rukamori.archivetune.download.DownloadUtil
 import moe.rukamori.archivetune.extensions.toMediaItem
 import moe.rukamori.archivetune.models.PersistQueue
 import moe.rukamori.archivetune.playback.queue.PlaybackResumptionPlanner
-import moe.rukamori.archivetune.playback.queue.QueuePersistenceStore.Companion.PERSISTENT_QUEUE_FILE
+import moe.rukamori.archivetune.playback.queue.PersistedQueueFile
 import moe.rukamori.archivetune.playback.session.browse.MediaLibraryHomeBrowseResolver
 import moe.rukamori.archivetune.playback.session.browse.MediaLibraryPlaylistBrowseResolver
 import moe.rukamori.archivetune.playback.session.browse.MediaLibraryPlaylistSortHelper
@@ -35,7 +35,6 @@ import moe.rukamori.archivetune.playback.session.browse.MediaLibraryPlaylistSort
 import moe.rukamori.archivetune.playback.session.browse.MediaLibraryPlaylistSortHelper.PLAYLIST_ACTION_SORT
 import moe.rukamori.archivetune.utils.dataStore
 import moe.rukamori.archivetune.utils.getAsync
-import java.io.ObjectInputStream
 import javax.inject.Inject
 
 internal class MediaLibraryPlaybackItemResolver
@@ -89,19 +88,8 @@ internal class MediaLibraryPlaybackItemResolver
                 )
             }
 
-        private fun readPersistentQueue(): PersistQueue? {
-            val file = context.filesDir.resolve(PERSISTENT_QUEUE_FILE)
-            if (!file.exists() || !file.isFile) return null
-            return try {
-                file.inputStream().use { fis ->
-                    ObjectInputStream(fis).use { input ->
-                        input.readObject() as? PersistQueue
-                    }
-                }
-            } catch (e: Exception) {
-                null
-            }
-        }
+        private fun readPersistentQueue(): PersistQueue? =
+            runCatching { PersistedQueueFile(context.filesDir).read() }.getOrNull()
 
         fun onSetMediaItems(
             mediaSession: MediaSession,

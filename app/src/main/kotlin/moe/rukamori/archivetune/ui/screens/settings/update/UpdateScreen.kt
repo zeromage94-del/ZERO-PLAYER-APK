@@ -32,6 +32,7 @@ import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.constants.*
 import moe.rukamori.archivetune.defaultUpdateChannel
 import moe.rukamori.archivetune.ui.component.BottomSheetPageState
+import moe.rukamori.archivetune.ui.navigation.SettingsRoutes
 import moe.rukamori.archivetune.ui.theme.TestThemeWrapper
 import moe.rukamori.archivetune.ui.theme.ThemePreviews
 import moe.rukamori.archivetune.utils.*
@@ -166,7 +167,7 @@ fun UpdateScreen(
         isCheckingForUpdate = isCheckingForUpdate, downloadUrl = downloadUrl,
         onDownloadApk = { if (!useInAppUpdateInstaller) openUpdateUrl(downloadUrl) else installUpdate(downloadUrl) },
         onCheckForUpdate = handleCheckForUpdate,
-        onOpenChangelog = { navController.navigate("settings/changelog?channel=$updateChannel") },
+        onOpenChangelog = { navController.navigate(SettingsRoutes.changelog(updateChannel.name)) },
         onOpenAllReleases = { openUpdateUrl("https://github.com/zeromage94-del/ZERO-PLAYER-APK/releases") },
         latestCommit = latestCommit, onInstallNightly = { installUpdate(Updater.getLatestDownloadUrl()) },
         commits = commits, isLoadingCommits = isLoadingCommits, isExpanded = isExpanded, rotationAngle = rotationAngle,

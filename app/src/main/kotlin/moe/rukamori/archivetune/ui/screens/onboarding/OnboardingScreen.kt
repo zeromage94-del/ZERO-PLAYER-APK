@@ -30,6 +30,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -39,6 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.onboarding.OnboardingCommunityActionUiModel
@@ -56,6 +60,8 @@ import moe.rukamori.archivetune.ui.screens.onboarding.pages.PermissionsPage
 import moe.rukamori.archivetune.ui.screens.onboarding.pages.WelcomePage
 import moe.rukamori.archivetune.ui.theme.LocalArchiveTuneFontFamily
 import moe.rukamori.archivetune.ui.theme.yumaGlassCard
+import moe.rukamori.archivetune.ui.utils.isPermissionPermanentlyDenied
+import moe.rukamori.archivetune.ui.utils.openAppDetailsSettings
 
 @Composable
 fun OnboardingRoute(
@@ -64,10 +70,24 @@ fun OnboardingRoute(
 ) {
     val state by viewModel.screenState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    // Last requested permission, and those the system will no longer prompt for.
+    var pendingPermission by rememberSaveable { mutableStateOf<String?>(null) }
+    var permanentlyDenied by rememberSaveable { mutableStateOf(emptyList<String>()) }
     val permissionLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            val permission = pendingPermission
+            if (!granted && permission != null && context.isPermissionPermanentlyDenied(permission)) {
+                permanentlyDenied = (permanentlyDenied + permission).distinct()
+            }
+            pendingPermission = null
             viewModel.onPermissionResult()
         }
+
+    // Refresh statuses when returning from Android's App info / Settings screens.
+    LifecycleResumeEffect(viewModel) {
+        viewModel.onPermissionResult()
+        onPauseOrDispose { }
+    }
     val settingsLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
             viewModel.onPermissionResult()
@@ -77,7 +97,12 @@ fun OnboardingRoute(
         viewModel.events.collect { event ->
             when (event) {
                 is OnboardingEvent.RequestPermission -> {
-                    permissionLauncher.launch(event.permission)
+                    if (event.permission in permanentlyDenied) {
+                        context.openAppDetailsSettings()
+                    } else {
+                        pendingPermission = event.permission
+                        permissionLauncher.launch(event.permission)
+                    }
                 }
 
                 OnboardingEvent.OpenInstallPackagesSettings -> {

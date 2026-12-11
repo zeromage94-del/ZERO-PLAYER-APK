@@ -52,83 +52,83 @@ internal fun NavGraphBuilder.settingsNavigationRoutes(
     navController: NavHostController,
     updateState: UpdateState,
 ) {
-    composable("settings/account") {
+    composable(SettingsRoutes.ACCOUNT) {
         AccountSettings(navController, updateState)
     }
-    composable("settings/hidden_playlists") {
+    composable(SettingsRoutes.HIDDEN_PLAYLISTS) {
         HiddenPlaylistsScreen(navController)
     }
-    composable("settings/appearance") {
+    composable(SettingsRoutes.APPEARANCE) {
         AppearanceSettings(navController)
     }
-    composable(GraphicsContract.GRAPHICS_SETTINGS_ROUTE) {
+    composable(SettingsRoutes.GRAPHICS) {
         GraphicsSettings(navController)
     }
-    composable("settings/appearance/icon") {
+    composable(SettingsRoutes.APPEARANCE_ICON) {
         IconScreen(navController)
     }
-    composable("settings/appearance/palette_picker") {
+    composable(SettingsRoutes.APPEARANCE_PALETTE_PICKER) {
         PalettePickerScreen(navController)
     }
-    composable("settings/appearance/theme_creator") {
+    composable(SettingsRoutes.APPEARANCE_THEME_CREATOR) {
         ThemeCreatorScreen(navController)
     }
-    composable("settings/content") {
+    composable(SettingsRoutes.CONTENT) {
         ContentSettings(navController)
     }
-    composable("settings/player") {
+    composable(SettingsRoutes.PLAYER) {
         PlayerSettings(navController)
     }
-    composable("settings/audio_lab") {
+    composable(SettingsRoutes.AUDIO_LAB) {
         AudioLabScreen(navController = navController)
     }
-    composable("settings/audio_lab/equalizer") {
+    composable(SettingsRoutes.AUDIO_LAB_EQUALIZER) {
         AudioLabEqualizerScreen(navController = navController)
     }
-    composable("settings/audio_lab/fx") {
+    composable(SettingsRoutes.AUDIO_LAB_FX) {
         AudioFxScreen(navController = navController)
     }
-    composable("settings/audio_lab/quality") {
+    composable(SettingsRoutes.AUDIO_LAB_QUALITY) {
         AudioQualitySourcesScreen(navController = navController)
     }
-    composable("settings/audio_lab/pass") {
+    composable(SettingsRoutes.AUDIO_LAB_PASS) {
         AudioPassScreen(navController = navController)
     }
-    composable("settings/audio_lab/transitions") {
+    composable(SettingsRoutes.AUDIO_LAB_TRANSITIONS) {
         TransitionsScreen(navController = navController)
     }
-    composable("settings/lyrics") {
+    composable(SettingsRoutes.LYRICS) {
         LyricsSettings(navController)
     }
-    composable("settings/internet") {
+    composable(SettingsRoutes.INTERNET) {
         InternetSettings(navController)
     }
-    composable("settings/storage") {
+    composable(SettingsRoutes.STORAGE) {
         StorageSettings(navController)
     }
-    composable("settings/privacy") {
+    composable(SettingsRoutes.PRIVACY) {
         PrivacySettings(navController)
     }
-    composable("settings/backup_restore") {
+    composable(SettingsRoutes.BACKUP_RESTORE) {
         BackupAndRestore(navController)
     }
-    composable("settings/services") {
+    composable(SettingsRoutes.SERVICES) {
         moe.rukamori.archivetune.ui.screens.settings.services.ServicesCenterScreen(navController)
     }
-    composable("settings/integration") {
+    composable(SettingsRoutes.INTEGRATION) {
         IntegrationScreen(navController)
     }
-    composable("settings/spotify/transfer") {
+    composable(SettingsRoutes.SPOTIFY_TRANSFER) {
         SpotifyTransferScreen(navController)
     }
-    composable("settings/ai_integration") {
+    composable(SettingsRoutes.AI_INTEGRATION) {
         AiIntegrationSettings(navController)
     }
-    composable("settings/misc") {
+    composable(SettingsRoutes.MISC) {
         DebugSettings(navController)
     }
     composable(
-        route = "settings/changelog?channel={channel}",
+        route = SettingsRoutes.CHANGELOG_PATTERN,
         arguments =
             listOf(
                 navArgument("channel") {
@@ -145,10 +145,10 @@ internal fun NavGraphBuilder.settingsNavigationRoutes(
             } ?: defaultUpdateChannel
         ChangelogScreen(navController, channel = channel)
     }
-    composable("settings/about") {
+    composable(SettingsRoutes.ABOUT) {
         AboutScreen(navController)
     }
-    composable("settings/po_token") {
+    composable(SettingsRoutes.PO_TOKEN) {
         PoTokenScreen(navController)
     }
     composable(

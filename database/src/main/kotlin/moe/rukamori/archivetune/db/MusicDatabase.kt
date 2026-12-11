@@ -29,6 +29,7 @@ import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -74,7 +75,7 @@ import java.util.concurrent.Executor
 import kotlin.coroutines.resume
 
 private const val TAG = "MusicDatabase"
-private const val CURRENT_VERSION = 40
+private const val CURRENT_VERSION = 41
 
 class MusicDatabase(
     private val delegate: InternalDatabase,
@@ -91,17 +92,20 @@ class MusicDatabase(
     val openHelper: SupportSQLiteOpenHelper
         get() = delegate.openHelper
 
+    // Owned by this instance and cancelled in close(), so caches do not outlive the database.
+    private val cacheScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     private val blockedArtistIdsCache =
         delegate.artistDao
             .blockedArtistIds()
-            .stateIn(CoroutineScope(SupervisorJob() + Dispatchers.IO), SharingStarted.Eagerly, null)
+            .stateIn(cacheScope, SharingStarted.Eagerly, null)
 
     override suspend fun getBlockedArtistIds(): List<String> = blockedArtistIdsCache.filterNotNull().first()
 
     private val blockedArtistNamesCache =
         delegate.artistDao
             .blockedArtistNames()
-            .stateIn(CoroutineScope(SupervisorJob() + Dispatchers.IO), SharingStarted.Eagerly, null)
+            .stateIn(cacheScope, SharingStarted.Eagerly, null)
 
     override suspend fun getBlockedArtistNames(): List<String> = blockedArtistNamesCache.filterNotNull().first()
 
@@ -141,7 +145,10 @@ class MusicDatabase(
         }
     }
 
-    fun close() = delegate.close()
+    fun close() {
+        cacheScope.cancel()
+        delegate.close()
+    }
 
     fun raw(supportSQLiteQuery: SupportSQLiteQuery): Int {
         return openHelper.writableDatabase.query(supportSQLiteQuery).use { it.count }
@@ -440,11 +447,16 @@ abstract class InternalDatabase : RoomDatabase() {
         const val DB_NAME = "song.db"
 
         fun newInstance(context: Context): MusicDatabase {
+            // Versions with an explicit chain to CURRENT_VERSION are excluded: Room keeps only one
+            // migration per (start, end) pair and prefers the one reaching the highest version, so a
+            // UniversalMigration(39, 41) would silently replace MIGRATION_39_40 -> MIGRATION_40_41.
             val universalMigrations =
                 (2 until CURRENT_VERSION)
-                    .filter { it !in 33..35 && it != 38 }
+                    .filter { it !in 33..35 && it !in 38..40 }
                     .map { from -> UniversalMigration(context, from, CURRENT_VERSION) }
                     .toTypedArray()
+
+            backupBeforeUpgrade(context)
 
             fun build(): InternalDatabase =
                 Room
@@ -456,6 +468,7 @@ abstract class InternalDatabase : RoomDatabase() {
                         MIGRATION_35_36,
                         MIGRATION_38_39,
                         MIGRATION_39_40,
+                        MIGRATION_40_41,
                         *universalMigrations,
                     ).addCallback(DatabaseCallback())
                     .fallbackToDestructiveMigration()
@@ -502,13 +515,39 @@ abstract class InternalDatabase : RoomDatabase() {
 
             return MusicDatabase(delegate = db)
         }
+
+        const val UPGRADE_BACKUP_SUFFIX = ".pre-upgrade.bak"
+
+        /**
+         * Copies the on-disk database (and its WAL/SHM side files) before a schema upgrade, so
+         * that a destructive fallback can never be the only copy of the user's library.
+         * No-op for fresh installs or when the file is already at [CURRENT_VERSION].
+         */
+        internal fun backupBeforeUpgrade(context: Context) {
+            val dbFile = context.getDatabasePath(DB_NAME)
+            if (!dbFile.exists()) return
+            runCatching {
+                val version =
+                    SQLiteDatabase.openDatabase(dbFile.path, null, SQLiteDatabase.OPEN_READONLY).use { it.version }
+                if (version <= 0 || version >= CURRENT_VERSION) return
+                listOf("", "-wal", "-shm").forEach { suffix ->
+                    val source = java.io.File(dbFile.path + suffix)
+                    if (source.exists()) {
+                        source.copyTo(java.io.File(dbFile.path + suffix + UPGRADE_BACKUP_SUFFIX), overwrite = true)
+                    }
+                }
+                Log.i(TAG, "Backed up database v$version before upgrade to v$CURRENT_VERSION")
+            }.onFailure { Log.w(TAG, "Database backup before upgrade failed", it) }
+        }
     }
 }
 
 private class DatabaseCallback : RoomDatabase.Callback() {
     override fun onOpen(db: SupportSQLiteDatabase) {
         super.onOpen(db)
-        java.util.concurrent.Executors.newSingleThreadExecutor().execute {
+        val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
+        // shutdown() lets the queued task finish, then releases the thread (no leak per onOpen).
+        executor.execute {
             try {
                 db.query("PRAGMA busy_timeout = 60000").close()
                 db.query("PRAGMA cache_size = -16000").close()
@@ -523,6 +562,7 @@ private class DatabaseCallback : RoomDatabase.Callback() {
                 Log.e(TAG, "Failed to set PRAGMA settings", e)
             }
         }
+        executor.shutdown()
     }
 
     private fun cleanupDuplicatePlaylistsOnOpen(db: SupportSQLiteDatabase) {
@@ -672,7 +712,18 @@ private object SchemaTools {
     ) {
         try {
             val expectedMaster = readMasterEntries(expectedDb)
-            val expectedTables = expectedMaster.filter { it.type == "table" && it.name !in IGNORED_TABLES }
+            val virtualTables =
+                expectedMaster.filter { it.type == "table" && isVirtualTable(it) }
+            // FTS shadow tables are created by SQLite itself together with the virtual table;
+            // creating them again fails with "table song_fts_segments already exists".
+            val shadowTables = virtualTables.flatMapTo(mutableSetOf()) { shadowTableNames(it.name) }
+            val expectedTables =
+                expectedMaster.filter {
+                    it.type == "table" &&
+                        it.name !in IGNORED_TABLES &&
+                        it.name !in shadowTables &&
+                        !isVirtualTable(it)
+                }
             val expectedIndices =
                 expectedMaster.filter { it.type == "index" && it.sql != null && it.tblName !in IGNORED_TABLES }
             val expectedViews = expectedMaster.filter { it.type == "view" && it.sql != null }
@@ -685,14 +736,31 @@ private object SchemaTools {
                 ensureTableSchema(db = db, expectedDb = expectedDb, table = table, expectedIndices = expectedIndices)
             }
 
+            // Recreate virtual (FTS) tables from scratch: they only index content owned by real tables.
+            virtualTables.forEach { table ->
+                db.execSQL("DROP TABLE IF EXISTS `${table.name}`")
+                db.execSQL(table.sql!!)
+            }
+
             expectedViews.forEach { db.execSQL(it.sql!!) }
             expectedTriggers.forEach { db.execSQL(it.sql!!) }
+
+            // External-content FTS tables start empty: rebuild the index from the content table.
+            virtualTables
+                .filter { it.sql.orEmpty().contains("content=", ignoreCase = true) }
+                .forEach { db.execSQL("INSERT INTO `${it.name}`(`${it.name}`) VALUES('rebuild')") }
 
             db.execSQL("PRAGMA foreign_keys=ON")
         } catch (e: Throwable) {
             throw e
         }
     }
+
+    private fun isVirtualTable(entry: MasterEntry): Boolean =
+        entry.sql.orEmpty().trimStart().startsWith("CREATE VIRTUAL TABLE", ignoreCase = true)
+
+    private fun shadowTableNames(virtualTable: String): List<String> =
+        listOf("content", "segments", "segdir", "docsize", "stat").map { "${virtualTable}_$it" }
 
     private fun readIdentityHash(db: SupportSQLiteDatabase): String? =
         runCatching {
@@ -1246,5 +1314,15 @@ private val MIGRATION_39_40 =
                 "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_song_fts_AFTER_INSERT AFTER INSERT ON `song` BEGIN INSERT INTO `song_fts`(`docid`, `title`, `albumName`) VALUES (NEW.`rowid`, NEW.`title`, NEW.`albumName`); END",
             )
             db.execSQL("INSERT INTO `song_fts`(`song_fts`) VALUES('rebuild')")
+        }
+    }
+
+private val MIGRATION_40_41 =
+    object : Migration(40, 41) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_song_isrc` ON `song` (`isrc`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_song_liked` ON `song` (`liked`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_song_inLibrary` ON `song` (`inLibrary`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_event_timestamp` ON `event` (`timestamp`)")
         }
     }

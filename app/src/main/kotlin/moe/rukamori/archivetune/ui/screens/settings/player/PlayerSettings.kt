@@ -43,6 +43,7 @@ import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
 import moe.rukamori.archivetune.LocalPlayerAwareWindowInsets
 import moe.rukamori.archivetune.R
+import moe.rukamori.archivetune.ui.navigation.SettingsRoutes
 import moe.rukamori.archivetune.constants.AudioNormalizationKey
 import moe.rukamori.archivetune.constants.AudioQuality
 import moe.rukamori.archivetune.constants.AudioQualityKey
@@ -283,8 +284,8 @@ fun PlayerSettings(navController: NavController) {
             onQobuzAppSecretChange = onQobuzAppSecretChange,
             onQobuzUserAuthTokenChange = onQobuzUserAuthTokenChange,
             onEqualizerClick = onEqualizerClick,
-            onAudioQualitySourcesClick = { navController.navigate("settings/audio_lab/quality") },
-            onTransitionsClick = { navController.navigate("settings/audio_lab/transitions") },
+            onAudioQualitySourcesClick = { navController.navigate(SettingsRoutes.AUDIO_LAB_QUALITY) },
+            onTransitionsClick = { navController.navigate(SettingsRoutes.AUDIO_LAB_TRANSITIONS) },
         )
     }
 

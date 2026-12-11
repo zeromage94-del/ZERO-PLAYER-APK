@@ -48,7 +48,7 @@ import moe.rukamori.archivetune.library.PortableSyncBundle
 import moe.rukamori.archivetune.library.PortableSyncPlaylist
 import moe.rukamori.archivetune.library.PortableSyncTrack
 import moe.rukamori.archivetune.playback.MusicService
-import moe.rukamori.archivetune.playback.queue.QueuePersistenceStore.Companion.PERSISTENT_QUEUE_FILE
+import moe.rukamori.archivetune.playback.queue.PersistedQueueFile
 import moe.rukamori.archivetune.utils.dataStore
 import moe.rukamori.archivetune.utils.reportException
 import org.xmlpull.v1.XmlPullParser
@@ -433,7 +433,7 @@ class BackupRestoreViewModel
                     }
 
                     try {
-                        context.filesDir.resolve(PERSISTENT_QUEUE_FILE).delete()
+                        PersistedQueueFile(context.filesDir).delete()
                     } catch (_: Exception) {
                     }
 

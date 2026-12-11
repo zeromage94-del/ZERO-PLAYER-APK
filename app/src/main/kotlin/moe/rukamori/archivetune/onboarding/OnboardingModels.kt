@@ -70,7 +70,6 @@ data class OnboardingPermissionData(
 enum class OnboardingPermissionId {
     NOTIFICATIONS,
     LOCAL_AUDIO,
-    MICROPHONE,
     BLUETOOTH_CONNECT,
     NETWORK,
     PLAYBACK_SERVICE,
