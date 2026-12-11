@@ -52,7 +52,7 @@
         android:icon="@mipmap/ic_launcher"
         android:label="${appName}"
         android:roundIcon="@mipmap/ic_launcher_round"
-        android:usesCleartextTraffic="true"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:supportsRtl="false"
         android:theme="@style/Theme.ArchiveTune"
         tools:targetApi="tiramisu">
@@ -84,8 +84,10 @@
                 <data android:host="open.spotify.com" />
                 <data android:pathPrefix="/playlist/" />
                 <data android:pathPrefix="/album/" />
+                <data android:pathPrefix="/track/" />
                 <data android:pathPattern="/intl-.*/playlist/.*" />
                 <data android:pathPattern="/intl-.*/album/.*" />
+                <data android:pathPattern="/intl-.*/track/.*" />
             </intent-filter>
 
             <intent-filter>

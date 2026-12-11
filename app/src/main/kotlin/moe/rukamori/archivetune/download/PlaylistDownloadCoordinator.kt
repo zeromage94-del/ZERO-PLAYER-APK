@@ -38,7 +38,7 @@ enum class PlaylistDownloadFormat(val qobuzFormatId: Int?) {
     YOUTUBE(null),
 }
 
-enum class PlaylistDownloadPhase { IDENTIFYING, QUEUED, CANCELLED }
+enum class PlaylistDownloadPhase { IDENTIFYING, QUEUED, CANCELLED, FAILED }
 
 /** Metadados mínimos de uma faixa acompanhada pelo painel (cancelamento/nova tentativa individual). */
 data class TrackedDownloadMeta(
@@ -186,6 +186,14 @@ object PlaylistDownloadCoordinator {
                     map + (playlistId to job.copy(phase = PlaylistDownloadPhase.CANCELLED))
                 }
                 throw e
+            } catch (e: Exception) {
+                // Falha na identificação (rede, Spotify, banco): o job não pode ficar preso em IDENTIFYING.
+                Timber.tag("PlaylistDownload").e(e, "Playlist download failed while identifying tracks")
+                _jobs.update { map ->
+                    val job = map[playlistId] ?: return@update map
+                    map + (playlistId to job.copy(phase = PlaylistDownloadPhase.FAILED))
+                }
+                persistAsync(appContext)
             }
         }
         return true

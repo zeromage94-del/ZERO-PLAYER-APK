@@ -20,11 +20,12 @@ class AiLyricsTranslator {
                 AiTextService.translateLines(
                     config = config,
                     targetLanguage = normalizeTargetLanguage(targetLanguage),
-                    lines = batch.map { it.text },
+                    lines = batch.associate { it.id to it.text },
                     formatName = document.formatName,
                 )
-            batch.forEachIndexed { index, segment ->
-                translated[segment.id] = batchTranslations[index]
+            // Merge parcial por ID: linha que a IA não devolveu mantém o texto original.
+            batch.forEach { segment ->
+                translated[segment.id] = batchTranslations[segment.id] ?: segment.text
             }
         }
         return document.rebuild(translated)

@@ -23,11 +23,27 @@ class SpotifyCopySnapshots
         private val dir: File
             get() = File(context.filesDir, DIR_NAME)
 
-        fun read(spotifyId: String): Set<String>? {
+        /** Músicas da última cópia sincronizada e o snapshot_id do Spotify naquele momento (se conhecido). */
+        data class Snapshot(
+            val songIds: Set<String>,
+            val snapshotId: String?,
+        )
+
+        fun read(spotifyId: String): Snapshot? {
             val file = fileFor(spotifyId)
             if (!file.exists()) return null
             return try {
-                file.readLines().filterTo(HashSet()) { it.isNotBlank() }
+                val lines = file.readLines()
+                val snapshotId =
+                    lines
+                        .firstOrNull()
+                        ?.takeIf { it.startsWith(SNAPSHOT_PREFIX) }
+                        ?.removePrefix(SNAPSHOT_PREFIX)
+                        ?.takeIf { it.isNotBlank() }
+                Snapshot(
+                    songIds = lines.filterTo(HashSet()) { it.isNotBlank() && !it.startsWith(SNAPSHOT_PREFIX) },
+                    snapshotId = snapshotId,
+                )
             } catch (e: IOException) {
                 Timber.tag(TAG).w(e, "Could not read the copy snapshot of %s", spotifyId)
                 null
@@ -37,12 +53,14 @@ class SpotifyCopySnapshots
         fun write(
             spotifyId: String,
             songIds: Collection<String>,
+            snapshotId: String?,
         ) {
             try {
                 dir.mkdirs()
                 val file = fileFor(spotifyId)
                 val temp = File(dir, "${file.name}.tmp")
-                temp.writeText(songIds.joinToString("\n"))
+                val header = snapshotId?.takeIf { it.isNotBlank() }?.let { listOf(SNAPSHOT_PREFIX + it) }.orEmpty()
+                temp.writeText((header + songIds).joinToString("\n"))
                 if (!temp.renameTo(file)) {
                     file.delete()
                     temp.renameTo(file)
@@ -57,5 +75,6 @@ class SpotifyCopySnapshots
         private companion object {
             const val TAG = "SpotifyCopySnapshots"
             const val DIR_NAME = "spotify_copy_tracks"
+            const val SNAPSHOT_PREFIX = "#snapshot:"
         }
     }

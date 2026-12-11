@@ -54,7 +54,7 @@ internal fun SpotifyPlaylistControls(
     val syncLabel = stringResource(R.string.spotify_reload_playlist)
     val playLabel = stringResource(R.string.play)
     val shuffleLabel = stringResource(R.string.shuffle)
-    val downloadLabel = "Baixar playlist completa"
+    val downloadLabel = stringResource(R.string.playlist_download_title)
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -200,7 +200,7 @@ internal fun SpotifyPlaylistControls(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = if (downloadProgress != null) "Identificando… $downloadProgress" else downloadLabel,
+                        text = if (downloadProgress != null) stringResource(R.string.playlist_download_identifying_progress, downloadProgress) else downloadLabel,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,

@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.innertube.models.ArtistItem
@@ -73,6 +75,16 @@ class SpotifyHomeViewModel @Inject constructor(
     private fun load(force: Boolean = false) {
         if (!force && loadJob?.isActive == true) return
         loadJob?.cancel()
+        // Dados de rede recentes (mesmo de outra instância do ViewModel): não repete as 5 chamadas.
+        val fresh = lastNetworkSuccess
+        if (!force &&
+            fresh != null &&
+            fresh.tokenHash == SpotifyGraphqlClient.accessToken?.hashCode() &&
+            System.currentTimeMillis() - fresh.loadedAtMs < NetworkCacheTtlMs
+        ) {
+            _screenState.value = fresh.state
+            return
+        }
         loadJob = viewModelScope.launch(Dispatchers.IO) {
             val currentJob = coroutineContext[Job]
             if (force) {
@@ -117,11 +129,13 @@ class SpotifyHomeViewModel @Inject constructor(
                 var frequentArtists = emptyList<SpotifyArtist>()
                 var recentItems = emptyList<SpotifyRecentItem>()
 
-                val recentlyPlayedDeferred = async { Spotify.recentlyPlayed(limit = 20) }
-                val topTracksDeferred = async { Spotify.topTracks(limit = 20) }
-                val newReleasesDeferred = async { Spotify.newReleases(limit = 20) }
-                val homeDeferred = async { Spotify.home(sectionItemsLimit = 10) }
-                val topArtistsDeferred = async { Spotify.topArtists(limit = 20) }
+                // No máximo 2 chamadas simultâneas: rajadas de 5 disparavam 429 no Spotify.
+                val permits = Semaphore(2)
+                val recentlyPlayedDeferred = async { permits.withPermit { Spotify.recentlyPlayed(limit = 20) } }
+                val topTracksDeferred = async { permits.withPermit { Spotify.topTracks(limit = 20) } }
+                val newReleasesDeferred = async { permits.withPermit { Spotify.newReleases(limit = 20) } }
+                val homeDeferred = async { permits.withPermit { Spotify.home(sectionItemsLimit = 10) } }
+                val topArtistsDeferred = async { permits.withPermit { Spotify.topArtists(limit = 20) } }
 
                 val recentlyPlayedResult = recentlyPlayedDeferred.await()
                 val topTracksResult = topTracksDeferred.await()
@@ -234,19 +248,26 @@ class SpotifyHomeViewModel @Inject constructor(
                 if (sections.isEmpty() && recentItems.isEmpty() && frequentArtists.isEmpty()) {
                     _screenState.update { SpotifyHomeScreenState.Empty }
                 } else {
-                    _screenState.update {
+                    val success =
                         SpotifyHomeScreenState.Success(
                             sections = sections,
                             recentItems = recentItems,
                             frequentArtists = frequentArtists,
                         )
-                    }
+                    _screenState.update { success }
+                    lastNetworkSuccess =
+                        NetworkSnapshot(
+                            loadedAtMs = System.currentTimeMillis(),
+                            tokenHash = SpotifyGraphqlClient.accessToken?.hashCode(),
+                            state = success,
+                        )
                 }
 
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 if (e is Spotify.SpotifyException && e.statusCode == 401) {
+                    lastNetworkSuccess = null
                     _screenState.update { SpotifyHomeScreenState.Error(R.string.spotify_not_connected, notAuthenticated = true) }
                 } else if (_screenState.value !is SpotifyHomeScreenState.Success) {
                     _screenState.update { SpotifyHomeScreenState.Error(R.string.error_unknown) }
@@ -257,5 +278,18 @@ class SpotifyHomeViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    private class NetworkSnapshot(
+        val loadedAtMs: Long,
+        val tokenHash: Int?,
+        val state: SpotifyHomeScreenState.Success,
+    )
+
+    private companion object {
+        const val NetworkCacheTtlMs = 5 * 60_000L
+
+        @Volatile
+        var lastNetworkSuccess: NetworkSnapshot? = null
     }
 }

@@ -129,17 +129,19 @@ object SpotifyMapper {
         }
     }
 
+    // LinkedHashMap com accessOrder=true muda a estrutura até no get(): acesso sempre sob lock,
+    // pois o matching roda em paralelo em várias corrotinas.
     private fun cachedNormalize(title: String): String {
-        normalizeCache[title]?.let { return it }
+        synchronized(normalizeCache) { normalizeCache[title] }?.let { return it }
         val normalized = normalizeTitle(title)
-        normalizeCache[title] = normalized
+        synchronized(normalizeCache) { normalizeCache[title] = normalized }
         return normalized
     }
 
     private fun cachedBigrams(normalized: String): Set<String> {
-        bigramCache[normalized]?.let { return it }
+        synchronized(bigramCache) { bigramCache[normalized] }?.let { return it }
         val bigrams = if (normalized.length < 2) emptySet() else normalized.windowed(2).toSet()
-        bigramCache[normalized] = bigrams
+        synchronized(bigramCache) { bigramCache[normalized] = bigrams }
         return bigrams
     }
 

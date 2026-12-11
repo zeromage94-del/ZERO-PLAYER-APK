@@ -15,7 +15,7 @@ import moe.rukamori.archivetune.flaccore.model.RateLimitState
  * One shared instance gates every aggregator-bound network call across
  * Stash. This is the dam that stops Stash from accidentally DDoSing
  * community-run services that are themselves running on a single
- * paid Tidal/Qobuz account. The economics: a typical aggregator operator
+ * paid Qobuz account. The economics: a typical aggregator operator
  * pays ~$10-20/mo for one premium account and serves it to thousands of
  * users via a web frontend. A burst of automated traffic from a third-
  * party app trips the upstream provider's abuse heuristics, the operator's

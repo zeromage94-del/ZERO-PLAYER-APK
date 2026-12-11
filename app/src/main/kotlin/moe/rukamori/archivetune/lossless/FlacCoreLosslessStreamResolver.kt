@@ -28,9 +28,10 @@ class FlacCoreLosslessStreamResolver @Inject constructor(
         val query = TrackQuery(
             artist = artistName,
             title = song.title,
-            album = song.album?.title,
+            album = song.album?.title ?: song.song.albumName?.takeIf { it.isNotBlank() },
             isrc = song.song.isrc?.takeIf { it.isNotBlank() },
-            durationMs = song.song.duration * 1000L,
+            // Duração desconhecida (0/-1) vira null: não penaliza o matcher com drift falso.
+            durationMs = song.song.duration.takeIf { it > 0 }?.times(1000L),
             explicit = song.song.explicit
         )
         

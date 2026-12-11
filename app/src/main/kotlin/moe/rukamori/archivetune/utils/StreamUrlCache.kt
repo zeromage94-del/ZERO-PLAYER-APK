@@ -6,7 +6,6 @@
 
 package moe.rukamori.archivetune.utils
 
-import android.util.Log
 import moe.rukamori.archivetune.constants.PlayerStreamClient
 import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.innertube.models.YouTubeClient
@@ -157,8 +156,7 @@ object StreamUrlCache {
     }
 
     fun clearPlaybackAuthCaches() {
-        val trace = Log.getStackTraceString(Throwable())
-        Timber.tag("StreamUrlCache").e("CLEAR_ALL_AUTH CALLED! StackTrace:\n$trace")
+        Timber.tag("StreamUrlCache").d("CLEAR_ALL_AUTH")
         streamUrlCache.clear()
         failedStreamClientsUntil.clear()
         poTokenCache.clear()
@@ -166,8 +164,7 @@ object StreamUrlCache {
     }
 
     fun clearStreamUrls() {
-        val trace = Log.getStackTraceString(Throwable())
-        Timber.tag("StreamUrlCache").e("CLEAR_STREAM_URLS CALLED! StackTrace:\n$trace")
+        Timber.tag("StreamUrlCache").d("CLEAR_STREAM_URLS")
         streamUrlCache.clear()
     }
 

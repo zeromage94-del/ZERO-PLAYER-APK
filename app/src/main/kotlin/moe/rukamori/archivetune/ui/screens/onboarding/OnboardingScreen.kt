@@ -7,7 +7,6 @@
 package moe.rukamori.archivetune.ui.screens.onboarding
 
 import android.content.Intent
-import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -45,7 +44,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import moe.rukamori.archivetune.R
-import moe.rukamori.archivetune.onboarding.OnboardingCommunityActionUiModel
 import moe.rukamori.archivetune.onboarding.OnboardingEvent
 import moe.rukamori.archivetune.onboarding.OnboardingPageId
 import moe.rukamori.archivetune.onboarding.OnboardingPermissionAction
@@ -54,7 +52,6 @@ import moe.rukamori.archivetune.onboarding.OnboardingUiState
 import moe.rukamori.archivetune.onboarding.OnboardingViewModel
 import moe.rukamori.archivetune.ui.screens.onboarding.components.GlassBottomNavigation
 import moe.rukamori.archivetune.ui.screens.onboarding.components.OnboardingContentMaxWidth
-import moe.rukamori.archivetune.ui.screens.onboarding.pages.CommunityPage
 import moe.rukamori.archivetune.ui.screens.onboarding.pages.CustomizationPage
 import moe.rukamori.archivetune.ui.screens.onboarding.pages.PermissionsPage
 import moe.rukamori.archivetune.ui.screens.onboarding.pages.WelcomePage
@@ -115,11 +112,6 @@ fun OnboardingRoute(
                         settingsLauncher.launch(intent)
                     }
                 }
-
-                is OnboardingEvent.OpenUri -> {
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(event.url))
-                    context.startActivity(intent)
-                }
             }
         }
     }
@@ -130,7 +122,6 @@ fun OnboardingRoute(
         onBack = viewModel::onBack,
         onComplete = viewModel::complete,
         onPermissionAction = viewModel::onPermissionAction,
-        onCommunityAction = viewModel::onCommunityAction,
         modifier = modifier,
     )
 }
@@ -142,7 +133,6 @@ fun OnboardingScreen(
     onBack: () -> Unit,
     onComplete: () -> Unit,
     onPermissionAction: (OnboardingPermissionAction) -> Unit,
-    onCommunityAction: (OnboardingCommunityActionUiModel) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -180,7 +170,6 @@ fun OnboardingScreen(
                     onNext = onNext,
                     onBack = onBack,
                     onPermissionAction = onPermissionAction,
-                    onCommunityAction = onCommunityAction,
                     contentPadding = padding,
                 )
             }
@@ -266,7 +255,6 @@ private fun OnboardingSuccessContent(
     onNext: () -> Unit,
     onBack: () -> Unit,
     onPermissionAction: (OnboardingPermissionAction) -> Unit,
-    onCommunityAction: (OnboardingCommunityActionUiModel) -> Unit,
     contentPadding: PaddingValues,
 ) {
     val pagerState =
@@ -315,14 +303,6 @@ private fun OnboardingSuccessContent(
                     CustomizationPage(
                         uiState = uiState,
                         pageIndex = pageIndex,
-                    )
-                }
-
-                OnboardingPageId.COMMUNITY -> {
-                    CommunityPage(
-                        uiState = uiState,
-                        pageIndex = pageIndex,
-                        onCommunityAction = onCommunityAction,
                     )
                 }
             }

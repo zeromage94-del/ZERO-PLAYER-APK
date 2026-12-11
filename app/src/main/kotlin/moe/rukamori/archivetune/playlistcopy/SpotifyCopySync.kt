@@ -94,7 +94,8 @@ class SpotifyCopySync
                 val readAt = System.currentTimeMillis()
 
                 val written = if (plans.isEmpty()) SpotifyCopyWriteResult(0, 0, 0) else writer.writeSpotifyCopies(plans)
-                plans.forEach { plan -> snapshots.write(plan.spotifyId, plan.tracks.map { it.songId }) }
+                val snapshotIds = spotifyPlaylists.associate { it.id to it.snapshotId }
+                plans.forEach { plan -> snapshots.write(plan.spotifyId, plan.tracks.map { it.songId }, snapshotIds[plan.spotifyId]) }
                 SpotifyCopySyncReport(
                     playlists = spotifyPlaylists.size,
                     created = written.created,
@@ -121,12 +122,18 @@ class SpotifyCopySync
             readPermits: Semaphore,
         ): PlanResult {
             if (copy != null && copy.playlist.browseId != null) return PlanResult.UpToDate
-            val synced = copy?.let { snapshots.read(playlist.id) }
+            val snapshot = copy?.let { snapshots.read(playlist.id) }
+            val synced = snapshot?.songIds
             val canSkip = copy != null && synced != null && database.legacyLocalFileMaps(copy.id).isEmpty()
+            // Com snapshot_id dos dois lados ele decide (troca/reordenação mantém a contagem);
+            // sem ele, cai na comparação de contagem.
+            val remoteSnapshotId = playlist.snapshotId?.takeIf { it.isNotBlank() }
+            val snapshotKnown = canSkip && remoteSnapshotId != null && snapshot?.snapshotId != null
+            if (snapshotKnown && remoteSnapshotId == snapshot?.snapshotId) return PlanResult.UpToDate
             val total =
                 playlist.tracks?.total
-                    ?: if (canSkip) countPermits.withPermit { repository.playlistTrackCount(playlist.id) } else null
-            if (canSkip && total != null && total == copy!!.playlist.remoteSongCount) return PlanResult.UpToDate
+                    ?: if (canSkip && !snapshotKnown) countPermits.withPermit { repository.playlistTrackCount(playlist.id) } else null
+            if (canSkip && !snapshotKnown && total != null && total == copy!!.playlist.remoteSongCount) return PlanResult.UpToDate
             return try {
                 val tracks = readPermits.withPermit { repository.playlistTracks(playlist.id) }
                 PlanResult.Write(

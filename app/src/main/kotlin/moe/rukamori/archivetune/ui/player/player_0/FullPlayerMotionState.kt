@@ -31,7 +31,6 @@ internal class FullPlayerMotionState(
     val isOverlayVisibleState: State<Boolean>,
     val isSheetExpandedState: State<Boolean>,
     val coverGestureEnabledState: State<Boolean>,
-    val canPlayCanvasState: State<Boolean>,
     val immersiveCoverAlphaState: State<Float>,
     val immersiveCoverScaleState: State<Float>,
     val controlsOffsetYState: State<Dp>,
@@ -39,7 +38,6 @@ internal class FullPlayerMotionState(
     val isOverlayVisible: Boolean get() = isOverlayVisibleState.value
     val isSheetExpanded: Boolean get() = isSheetExpandedState.value
     val coverGestureEnabled: Boolean get() = coverGestureEnabledState.value
-    val canPlayCanvas: Boolean get() = canPlayCanvasState.value
     val immersiveCoverAlpha: Float get() = immersiveCoverAlphaState.value
     val immersiveCoverScale: Float get() = immersiveCoverScaleState.value
     val controlsOffsetY: Dp get() = controlsOffsetYState.value
@@ -68,21 +66,6 @@ internal fun rememberFullPlayerMotionState(
         derivedStateOf {
             !state.isImmersiveEnabled && !state.isLyricsVisible &&
                 lyricsFractionProvider() < 0.05f && queueFractionProvider() < 0.05f
-        }
-    }
-
-    val canPlayCanvasState = remember(
-        state.isPlaying,
-        state.isImmersiveEnabled,
-        state.isLyricsVisible,
-    ) {
-        derivedStateOf {
-            state.isPlaying &&
-                !state.isImmersiveEnabled &&
-                isSheetExpandedState.value &&
-                !state.isLyricsVisible &&
-                lyricsFractionProvider() < 0.05f &&
-                queueFractionProvider() <= 0.80f
         }
     }
 
@@ -123,7 +106,6 @@ internal fun rememberFullPlayerMotionState(
         isOverlayVisibleState,
         isSheetExpandedState,
         coverGestureEnabledState,
-        canPlayCanvasState,
         immersiveCoverAlphaState,
         immersiveCoverScaleState,
         controlsOffsetYState
@@ -132,7 +114,6 @@ internal fun rememberFullPlayerMotionState(
             isOverlayVisibleState = isOverlayVisibleState,
             isSheetExpandedState = isSheetExpandedState,
             coverGestureEnabledState = coverGestureEnabledState,
-            canPlayCanvasState = canPlayCanvasState,
             immersiveCoverAlphaState = immersiveCoverAlphaState,
             immersiveCoverScaleState = immersiveCoverScaleState,
             controlsOffsetYState = controlsOffsetYState,

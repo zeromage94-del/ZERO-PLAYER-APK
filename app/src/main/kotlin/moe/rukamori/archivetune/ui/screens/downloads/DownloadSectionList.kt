@@ -245,11 +245,15 @@ internal fun DownloadSections(
                 }
 
                 val entries = section.entries
+                // Uma coleção expandida vira um grupo próprio (pai + filhas); as entradas recolhidas
+                // vizinhas formam grupos separados, cada um com cantos arredondados nas pontas.
+                val collapsedSegments =
+                    downloadCollapsedSegments(entries.map { it.id in expandedItemIds && it.children.isNotEmpty() })
                 entries.forEachIndexed { entryIndex, entry ->
                     val isExpanded = entry.id in expandedItemIds
                     val hasChildren = isExpanded && entry.children.isNotEmpty()
-                    val groupCount = if (hasChildren) 1 + entry.children.size else entries.size
-                    val parentIndex = if (hasChildren) 0 else entryIndex
+                    val groupCount = if (hasChildren) 1 + entry.children.size else collapsedSegments[entryIndex].second
+                    val parentIndex = if (hasChildren) 0 else collapsedSegments[entryIndex].first
                     val entryShape = segmentedSettingsItemShape(parentIndex, groupCount)
                     val entryPosition = yumaSegmentPosition(parentIndex, groupCount)
 
@@ -378,4 +382,26 @@ private fun DownloadInProgressStatusBar(
             }
         }
     }
+}
+
+/**
+ * Para cada entrada, (índice, tamanho) do grupo contíguo de entradas recolhidas a que pertence.
+ * Entradas expandidas quebram o grupo; o valor delas não é usado (ficam com (0, 1)).
+ */
+internal fun downloadCollapsedSegments(expanded: List<Boolean>): List<Pair<Int, Int>> {
+    val result = ArrayList<Pair<Int, Int>>(expanded.size)
+    var start = 0
+    while (start < expanded.size) {
+        if (expanded[start]) {
+            result += 0 to 1
+            start++
+            continue
+        }
+        var end = start
+        while (end < expanded.size && !expanded[end]) end++
+        val count = end - start
+        for (k in 0 until count) result += k to count
+        start = end
+    }
+    return result
 }

@@ -121,7 +121,7 @@ internal fun DownloadSortMenu(
                         )
 
                         Text(
-                            text = stringResource(R.string.sort_by_name),
+                            text = stringResource(R.string.sort_by),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,

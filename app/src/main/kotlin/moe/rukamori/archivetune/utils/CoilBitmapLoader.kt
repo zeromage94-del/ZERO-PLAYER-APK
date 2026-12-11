@@ -37,7 +37,14 @@ class CoilBitmapLoader(
                     throw IllegalArgumentException("Empty image data")
                 }
 
-                BitmapFactory.decodeByteArray(data, 0, data.size)?.also { bitmap ->
+                // Arte embutida pode ter vários MB: lê só o cabeçalho e decodifica já reduzida.
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(data, 0, data.size, bounds)
+                val options =
+                    BitmapFactory.Options().apply {
+                        inSampleSize = sampleSizeFor(bounds.outWidth, bounds.outHeight, MaxDecodeDimension)
+                    }
+                BitmapFactory.decodeByteArray(data, 0, data.size, options)?.also { bitmap ->
                     return@future bitmap
                 }
 
@@ -81,4 +88,21 @@ class CoilBitmapLoader(
 
             createBitmap(1, 1)
         }
+
+    private companion object {
+        const val MaxDecodeDimension = 1024
+
+        fun sampleSizeFor(
+            width: Int,
+            height: Int,
+            maxDimension: Int,
+        ): Int {
+            var sample = 1
+            if (width <= 0 || height <= 0) return sample
+            while (width / sample > maxDimension || height / sample > maxDimension) {
+                sample *= 2
+            }
+            return sample
+        }
+    }
 }

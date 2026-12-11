@@ -38,12 +38,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.app.init.SplashGate
-import moe.rukamori.archivetune.constants.AiApiKeyKey
 import moe.rukamori.archivetune.constants.AiApiValidationStatus
 import moe.rukamori.archivetune.constants.AiApiValidationStatusKey
-import moe.rukamori.archivetune.constants.AiCustomEndpointKey
-import moe.rukamori.archivetune.constants.AiProvider
-import moe.rukamori.archivetune.constants.AiProviderKey
+import moe.rukamori.archivetune.constants.OpenAiApiKeyEncryptedKey
 import moe.rukamori.archivetune.constants.AlbumFilter
 import moe.rukamori.archivetune.constants.AlbumFilterKey
 import moe.rukamori.archivetune.constants.AlbumSortDescendingKey
@@ -520,10 +517,7 @@ class LibraryMixViewModel
         private val isTopMixAiAvailable =
             context.dataStore.data
                 .map { prefs ->
-                    val provider = prefs[AiProviderKey].toEnum(AiProvider.NONE)
-                    provider != AiProvider.NONE &&
-                        prefs[AiApiKeyKey].orEmpty().isNotBlank() &&
-                        (provider != AiProvider.CUSTOM || prefs[AiCustomEndpointKey].orEmpty().isNotBlank()) &&
+                    prefs[OpenAiApiKeyEncryptedKey].orEmpty().isNotBlank() &&
                         prefs[AiApiValidationStatusKey].toEnum(AiApiValidationStatus.UNKNOWN) != AiApiValidationStatus.FAILED
                 }.distinctUntilChanged()
                 .stateIn(viewModelScope, SharingStarted.Lazily, false)

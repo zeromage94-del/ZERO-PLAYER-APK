@@ -15,43 +15,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import moe.rukamori.archivetune.data.repository.AccountRepository
 import moe.rukamori.archivetune.utils.ColorExtractor
-import moe.rukamori.archivetune.utils.SavedAccountCollection
 import javax.inject.Inject
 
 @HiltViewModel
-class AccountSettingsViewModel @Inject constructor(
-    private val accountRepository: AccountRepository,
-) : ViewModel() {
+class AccountSettingsViewModel @Inject constructor() : ViewModel() {
 
     private val _uiState = MutableStateFlow(AccountUiState())
     val uiState: StateFlow<AccountUiState> = _uiState.asStateFlow()
-
-    init {
-        observeAccountInfo()
-    }
-
-    private fun observeAccountInfo() {
-        viewModelScope.launch(Dispatchers.IO) {
-            accountRepository.getAccountInfo().collect { info ->
-                _uiState.update { current ->
-                    val status = if (info.isLoggedIn) {
-                        AccountStatus.LoggedIn(
-                            name = info.name,
-                            email = info.email,
-                            handle = info.handle,
-                            avatarUrl = info.avatarUrl,
-                            hasMultipleAccounts = info.savedAccounts.accounts.size > 1
-                        )
-                    } else {
-                        AccountStatus.LoggedOut
-                    }
-                    current.copy(status = status)
-                }
-            }
-        }
-    }
 
     /**
      * Processes avatar ARGB pixel array asynchronously on Dispatchers.IO.
@@ -61,12 +32,6 @@ class AccountSettingsViewModel @Inject constructor(
             _uiState.update { it.copy(isExtractingColor = true) }
             val hex = ColorExtractor.extractVibrantHex(pixels)
             _uiState.update { it.copy(extractedColorHex = hex, isExtractingColor = false) }
-        }
-    }
-
-    fun logout() {
-        viewModelScope.launch(Dispatchers.IO) {
-            accountRepository.logout()
         }
     }
 }

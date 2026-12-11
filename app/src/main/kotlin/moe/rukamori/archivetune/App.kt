@@ -60,6 +60,7 @@ class App :
     SingletonImageLoader.Factory {
     @Inject internal lateinit var syncUtils: dagger.Lazy<SyncUtils>
     @Inject lateinit var deviceGraphicsClassifier: DeviceGraphicsClassifier
+    @Inject internal lateinit var openAiCredentialStore: dagger.Lazy<moe.rukamori.archivetune.ai.OpenAiCredentialStore>
 
     private val workManagerExecutor by lazy {
         val threadIndex = AtomicInteger(1)
@@ -134,8 +135,24 @@ class App :
         } catch (_: Exception) {
         }
 
+        // Logs do módulo flaccore (Qobuz/qbdlx) passam a sair pelo Timber do app.
+        moe.rukamori.archivetune.flaccore.FlacLogger.sink =
+            moe.rukamori.archivetune.flaccore.FlacLogger.Sink { level, tag, message ->
+                val tree = Timber.tag(tag)
+                when {
+                    level.intValue() >= java.util.logging.Level.SEVERE.intValue() -> tree.e(message)
+                    level.intValue() >= java.util.logging.Level.WARNING.intValue() -> tree.w(message)
+                    level.intValue() >= java.util.logging.Level.INFO.intValue() -> tree.i(message)
+                    else -> tree.d(message)
+                }
+            }
         initializeCriticalSync()
         initializeDeferredAsync()
+        // Cifra a chave OpenAI legada (texto plano) e apaga chaves de provedores de IA removidos.
+        applicationScope.launch(Dispatchers.IO) {
+            runCatching { openAiCredentialStore.get().migrateLegacy() }
+                .onFailure { Timber.w(it, "OpenAI credential migration failed") }
+        }
     }
 
     override fun onTrimMemory(level: Int) {

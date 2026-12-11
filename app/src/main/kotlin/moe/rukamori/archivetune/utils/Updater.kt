@@ -406,7 +406,7 @@ object Updater {
             client.get("https://api.github.com/repos/$repo/releases?per_page=$perPage") {
                 headers {
                     append("Accept", "application/vnd.github+json")
-                    append("User-Agent", "YumaPlayerApp")
+                    append("User-Agent", "ZeroPlayerApp")
                     if (!cachedEtag.isNullOrBlank()) {
                         append("If-None-Match", cachedEtag)
                     }
@@ -615,7 +615,7 @@ object Updater {
             }
             val response = client.get(url) {
                 headers {
-                    append("User-Agent", "YumaPlayerApp")
+                    append("User-Agent", "ZeroPlayerApp")
                     append("Accept", "application/vnd.github+json")
                 }
             }.bodyAsText()

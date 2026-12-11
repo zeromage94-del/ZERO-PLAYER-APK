@@ -10,7 +10,6 @@
     <string name="search">Search</string>
     <string name="filter_library">Library</string>
     <string name="shuffle">Shuffle</string>
-    <string name="music_recognition">Music Recognition</string>
     <string name="reset">Reset</string>
     <string name="more">more</string>
     <string name="sort_order_ascending">Ascending</string>
@@ -33,7 +32,6 @@
     <string name="support_development_message">If %1$s is your go-to music player, consider supporting its development. You can star the project on GitHub or make a donation to help fuel new features and updates. Thanks for your support!</string>
     <string name="later">Later</string>
     <string name="support_development_star">Star on GitHub</string>
-    <string name="music_together">YumaPlayer Music Together</string>
     <string name="weeks">Weeks</string>
     <string name="months">Months</string>
     <string name="years">Years</string>

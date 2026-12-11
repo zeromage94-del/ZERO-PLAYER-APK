@@ -17,14 +17,9 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import moe.rukamori.archivetune.ai.AiServiceConfig
 import moe.rukamori.archivetune.ai.AiTextService
-import moe.rukamori.archivetune.constants.AiApiKeyKey
+import moe.rukamori.archivetune.ai.readOpenAiConfig
 import moe.rukamori.archivetune.constants.AiApiValidationStatus
 import moe.rukamori.archivetune.constants.AiApiValidationStatusKey
-import moe.rukamori.archivetune.constants.AiCustomEndpointKey
-import moe.rukamori.archivetune.constants.AiCustomModelKey
-import moe.rukamori.archivetune.constants.AiProvider
-import moe.rukamori.archivetune.constants.AiProviderKey
-import moe.rukamori.archivetune.constants.AiSelectedModelKey
 import moe.rukamori.archivetune.db.entities.Song
 import moe.rukamori.archivetune.extensions.toEnum
 import moe.rukamori.archivetune.innertube.YouTube
@@ -115,21 +110,7 @@ class RefreshLibraryTopMixesUseCase
             return RefreshLibraryTopMixesResult.Success
         }
 
-        private suspend fun readAiConfig(): AiServiceConfig {
-            val prefs = context.dataStore.data.first()
-            val provider = prefs[AiProviderKey].toEnum(AiProvider.NONE)
-            return AiServiceConfig(
-                provider = provider,
-                apiKey = prefs[AiApiKeyKey].orEmpty(),
-                customEndpoint = prefs[AiCustomEndpointKey].orEmpty(),
-                model =
-                    if (provider == AiProvider.CUSTOM) {
-                        prefs[AiCustomModelKey].orEmpty()
-                    } else {
-                        prefs[AiSelectedModelKey].orEmpty()
-                    },
-            )
-        }
+        private suspend fun readAiConfig(): AiServiceConfig = context.readOpenAiConfig()
 
         private suspend fun isAiValidationFailed(): Boolean =
             context.dataStore.data

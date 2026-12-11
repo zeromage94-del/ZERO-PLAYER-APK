@@ -24,11 +24,12 @@ class GlobalLogSanitizerTest {
     }
 
     @Test
-    fun redactsQobuzOpenRouterAndGenericTokens() {
-        val raw = "x-user-auth-token: qobuzSecret123 key=sk-or-v1-1234567890abcdef password=myPass123 access_token=tok_abc"
+    fun redactsQobuzOpenAiAndGenericTokens() {
+        val raw = "x-user-auth-token: qobuzSecret123 key=sk-proj-1234567890abcdef password=myPass123 access_token=tok_abc using sk-abcdefghijklmnop1234"
         val sanitized = LogSanitizer.sanitize(raw)
         assertFalse(sanitized.contains("qobuzSecret123"))
-        assertFalse(sanitized.contains("sk-or-v1-1234567890abcdef"))
+        assertFalse(sanitized.contains("sk-proj-1234567890abcdef"))
+        assertFalse(sanitized.contains("sk-abcdefghijklmnop1234"))
         assertFalse(sanitized.contains("myPass123"))
         assertFalse(sanitized.contains("tok_abc"))
     }

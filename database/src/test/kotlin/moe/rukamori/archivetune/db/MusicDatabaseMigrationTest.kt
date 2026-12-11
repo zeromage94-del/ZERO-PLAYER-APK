@@ -5,6 +5,7 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -21,7 +22,8 @@ import java.io.File
 /**
  * Upgrades real on-disk databases created from the exported Room schemas to the current
  * version through [InternalDatabase.newInstance] (the production path), and checks that
- * user data survives (no destructive fallback), FTS4 search works and v41 indices exist.
+ * user data survives (no destructive fallback), FTS4 search works (v42: unicode61, sem acento)
+ * and v41 indices exist.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -62,6 +64,32 @@ class MusicDatabaseMigrationTest {
             createDatabaseFromSchema(40) { seedLibrary() }
 
             assertMigratedLibrary(openMigratedDatabase())
+        }
+
+    @Test
+    fun version41UpgradesToCurrentRebuildingFtsWithUnicode61() =
+        runBlocking(Dispatchers.IO) {
+            createDatabaseFromSchema(41) { seedLibrary() }
+
+            assertMigratedLibrary(openMigratedDatabase())
+        }
+
+    @Test
+    fun localSearchIgnoresAccentsAndMatchesArtistNames() =
+        runBlocking(Dispatchers.IO) {
+            createDatabaseFromSchema(41) { seedLibrary() }
+            val db = openMigratedDatabase()
+            val sqlite = db.openHelper.writableDatabase
+            sqlite.execSQL("UPDATE song SET inLibrary = 1")
+            sqlite.execSQL("INSERT INTO artist (id, name, lastUpdateTime, isLocal) VALUES ('a1', 'Zeca Pagodinho', 0, 0)")
+            sqlite.execSQL("INSERT INTO song_artist_map (songId, artistId, position) VALUES ('s3', 'a1', 0)")
+
+            assertEquals(listOf("s0"), db.searchSongs("cafe").first().map { it.id })
+            assertEquals(listOf("s0"), db.searchSongs("CAFÉ").first().map { it.id })
+            assertEquals(listOf("s3"), db.searchSongs("pagodinho").first().map { it.id })
+            assertEquals(1, db.searchSongsCount("cafe"))
+            // Substring no meio da palavra continua funcionando (LIKE), como antes do FTS.
+            assertEquals(listOf("s3"), db.searchSongs("amma").first().map { it.id })
         }
 
     @Test
@@ -117,6 +145,7 @@ class MusicDatabaseMigrationTest {
 
     private fun SQLiteDatabase.seedLibrary() {
         listOf(
+            Triple("s0", "Café Noir", null),
             Triple("s1", "Alpha Song", "ISRC0001"),
             Triple("s2", "Beta Song", "ISRC0002"),
             Triple("s3", "Gamma Tune", null),
@@ -135,10 +164,10 @@ class MusicDatabaseMigrationTest {
 
     private suspend fun assertMigratedLibrary(db: MusicDatabase) {
         val sqlite = db.openHelper.writableDatabase
-        assertEquals(41, sqlite.version)
+        assertEquals(42, sqlite.version)
 
         // No destructive fallback: everything seeded before the upgrade is still there.
-        assertEquals(3L, sqlite.longFor("SELECT COUNT(*) FROM song"))
+        assertEquals(4L, sqlite.longFor("SELECT COUNT(*) FROM song"))
         assertEquals(1L, sqlite.longFor("SELECT COUNT(*) FROM event"))
         val playlist = db.getPlaylistById("local")
         assertNotNull(playlist)
@@ -147,7 +176,9 @@ class MusicDatabaseMigrationTest {
 
         // FTS4 index rebuilt from existing rows.
         assertEquals(1L, sqlite.longFor("SELECT COUNT(*) FROM song_fts WHERE song_fts MATCH 'Alpha'"))
-        assertEquals(3L, sqlite.longFor("SELECT COUNT(*) FROM song_fts WHERE song_fts MATCH 'Greek'"))
+        assertEquals(4L, sqlite.longFor("SELECT COUNT(*) FROM song_fts WHERE song_fts MATCH 'Greek'"))
+        // unicode61 remove acentos: "cafe" acha "Café".
+        assertEquals(1L, sqlite.longFor("SELECT COUNT(*) FROM song_fts WHERE song_fts MATCH 'cafe'"))
 
         // Content-sync triggers keep FTS current for new rows.
         sqlite.execSQL("INSERT INTO song (id, title, duration, liked, totalPlayTime) VALUES ('s4', 'Delta Track', 200, 0, 0)")

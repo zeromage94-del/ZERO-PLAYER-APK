@@ -21,7 +21,7 @@ import moe.rukamori.archivetune.auth.CompleteYouTubeLoginUseCase
 import moe.rukamori.archivetune.auth.MissingYouTubeDataSyncIdException
 import moe.rukamori.archivetune.auth.SaveYouTubePoTokenUseCase
 import moe.rukamori.archivetune.auth.UpdateYouTubeLoginContextUseCase
-import moe.rukamori.archivetune.innertube.PlaybackAuthState
+import moe.rukamori.archivetune.innertube.network.PlaybackAuthState
 import timber.log.Timber
 import javax.inject.Inject
 

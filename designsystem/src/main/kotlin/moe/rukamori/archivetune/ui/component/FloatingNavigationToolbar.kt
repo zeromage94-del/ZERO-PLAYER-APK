@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -37,7 +36,6 @@ import moe.rukamori.archivetune.constants.NavigationBarHeight
 import moe.rukamori.archivetune.constants.NavigationBarHideMinScale
 import moe.rukamori.archivetune.constants.NavigationBarHideOffsetY
 import moe.rukamori.archivetune.constants.NavigationBarInnerPaddingHorizontal
-import moe.rukamori.archivetune.constants.NavigationBarOverflowPaddingHorizontal
 import moe.rukamori.archivetune.constants.NavigationBarVisibilityDurationMs
 import moe.rukamori.archivetune.ui.screens.Screens
 import moe.rukamori.archivetune.ui.settings.SettingsDimensions
@@ -69,14 +67,10 @@ fun FloatingNavigationToolbar(
     onShuffleClick: (() -> Unit)? = null,
     shuffleIconRes: Int? = null,
     shuffleContentDescription: String = "",
-    onMusicRecognitionClick: (() -> Unit)? = null,
-    musicRecognitionContentDescription: String = "",
-    onMusicTogetherClick: (() -> Unit)? = null,
     isSelected: (Screens) -> Boolean,
     onItemClick: (Screens, Boolean) -> Unit,
     onSearchItemDoubleClick: (() -> Unit)? = null,
 ) {
-    val hasOverflow = false
     val containerColor = NavBarColors.container(pureBlack)
     val fallbackContainerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainerHigh
 
@@ -200,27 +194,6 @@ fun FloatingNavigationToolbar(
                             if (screen == Screens.Search) onSearchItemDoubleClick else null
                         },
                     )
-                }
-
-                if (hasOverflow) {
-                    Box(
-                        modifier = Modifier
-                            .padding(
-                                start = NavigationBarOverflowPaddingHorizontal,
-                                end = NavigationBarOverflowPaddingHorizontal,
-                            )
-                            .wrapContentSize(),
-                    ) {
-                        ToolbarOverflowMenu(
-                            pureBlack = pureBlack,
-                            onShuffleClick = onShuffleClick,
-                            shuffleIconRes = shuffleIconRes,
-                            shuffleContentDescription = shuffleContentDescription,
-                            onMusicRecognitionClick = onMusicRecognitionClick,
-                            musicRecognitionContentDescription = musicRecognitionContentDescription,
-                            onMusicTogetherClick = onMusicTogetherClick,
-                        )
-                    }
                 }
             }
         }

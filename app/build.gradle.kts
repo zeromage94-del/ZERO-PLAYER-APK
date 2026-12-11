@@ -42,7 +42,7 @@ android {
     defaultConfig {
     applicationId = "com.zeromage.zeroplayer"
         minSdk = 26
-        targetSdk = 37
+        targetSdk = 35
         versionCode = 29
         versionName = "2.0.0"
 
@@ -79,10 +79,7 @@ android {
         buildConfigField("String", "NIGHTLY_BUILD_HASH", "\"$nightlyBuildHash\"")
         buildConfigField("String", "DISTRIBUTION", "\"gms\"")
         buildConfigField("boolean", "UPDATER_AVAILABLE", "true")
-
-        ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
-        }
+        // ABIs definidas só pelos flavors da dimensão "abi": um filtro aqui seria somado a todos eles.
     }
 
     externalNativeBuild {
@@ -251,9 +248,8 @@ ksp {
 }
 
 dependencies {
-implementation(libs.androidx.foundation.layout)
+    implementation(libs.androidx.foundation.layout)
     implementation(libs.animation.core)
-    implementation(libs.foundation.layout)
     //    implementation(libs.app.update.ktx)
     implementation(libs.guava)
     implementation(libs.coroutines.guava)
@@ -334,7 +330,6 @@ implementation(libs.androidx.foundation.layout)
 
     implementation(libs.hilt)
     implementation(libs.re2j)
-    annotationProcessor(libs.kotlin.metadata.jvm)
     ksp(libs.hilt.compiler)
     ksp(libs.kotlin.metadata.jvm)
 
@@ -362,22 +357,13 @@ implementation(libs.androidx.foundation.layout)
     implementation(libs.timber)
     testImplementation(libs.junit)
     testImplementation(libs.turbine)
-    testImplementation("io.mockk:mockk:1.13.8")
+    testImplementation(libs.mockk)
     testImplementation(libs.kotlinx.coroutines.test)
     implementation("androidx.lifecycle:lifecycle-process:2.11.0")
     implementation("androidx.compose.material3.adaptive:adaptive:1.3.0-rc01")
     implementation(libs.webkit)
-    implementation("org.json:json:20240303")
+    implementation(libs.json)
     implementation(libs.kopus)
-}
-
-androidComponents {
-    onVariants(selector().all()) { variant ->
-        val capitalizedVariantName =
-            variant.name.replaceFirstChar { character ->
-                if (character.isLowerCase()) character.titlecase() else character.toString()
-            }
-    }
 }
 
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {

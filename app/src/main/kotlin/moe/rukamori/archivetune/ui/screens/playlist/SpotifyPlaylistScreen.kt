@@ -176,6 +176,7 @@ fun SpotifyPlaylistScreen(
             PlaylistDownloadPhase.IDENTIFYING -> moe.rukamori.archivetune.download.PlaylistOfflineStatus.PROCESSING
             PlaylistDownloadPhase.QUEUED -> moe.rukamori.archivetune.download.PlaylistOfflineStatus.DOWNLOADING
             PlaylistDownloadPhase.CANCELLED -> moe.rukamori.archivetune.download.PlaylistOfflineStatus.CANCELLED
+            PlaylistDownloadPhase.FAILED -> moe.rukamori.archivetune.download.PlaylistOfflineStatus.FAILED
             null -> moe.rukamori.archivetune.download.PlaylistOfflineStatus.NOT_DOWNLOADED
         }
     }

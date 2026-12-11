@@ -4,7 +4,7 @@ import java.io.File
 import java.security.MessageDigest
 
 /**
- * Cache local em disco para traduções de letras via IA (OpenRouter/OpenAI).
+ * Cache local em disco para traduções de letras via IA (OpenAI).
  * Evita chamadas repetidas à API e mantém traduções disponíveis offline.
  */
 internal class AiLyricsDiskCache(
@@ -39,11 +39,15 @@ internal class AiLyricsDiskCache(
             dir.mkdirs()
             val key = cacheKey(lyrics, targetLanguage)
             val target = File(dir, "$key.txt")
-            val tmp = File(dir, "$key.tmp")
-            tmp.writeText(translated, Charsets.UTF_8)
-            if (!tmp.renameTo(target)) {
-                tmp.copyTo(target, overwrite = true)
-                tmp.delete()
+            // Temp com nome único: duas traduções simultâneas da mesma letra não disputam o mesmo arquivo.
+            val tmp = File.createTempFile("$key-", ".tmp", dir)
+            try {
+                tmp.writeText(translated, Charsets.UTF_8)
+                if (!tmp.renameTo(target)) {
+                    tmp.copyTo(target, overwrite = true)
+                }
+            } finally {
+                if (tmp.exists()) tmp.delete()
             }
             pruneIfNeeded()
         }

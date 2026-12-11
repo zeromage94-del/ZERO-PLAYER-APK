@@ -290,7 +290,7 @@ fun ArtistScreen(
             visible = uiState.librarySongs.isNotEmpty() && uiState.libraryArtist?.artist?.isLocal != true,
             scrollContract = lazyListState.asScrollContract(),
             icon = if (showLocal) R.drawable.language else R.drawable.library_music,
-            label = if (showLocal) stringResource(R.string.together_online) else stringResource(R.string.filter_library),
+            label = if (showLocal) stringResource(R.string.artist_filter_online) else stringResource(R.string.filter_library),
             hazeState = fabHazeState,
             onClick = {
                 showLocal = showLocal.not()

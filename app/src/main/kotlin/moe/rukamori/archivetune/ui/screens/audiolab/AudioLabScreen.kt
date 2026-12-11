@@ -45,6 +45,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.ui.navigation.SettingsRoutes
 import moe.rukamori.archivetune.audiodsp.AudioLabEqPresets
@@ -374,27 +375,36 @@ fun AudioLabScreen(
         Spacer(Modifier.height(SettingsDimensions.SectionSpacing))
 
         val autoEqContext = androidx.compose.ui.platform.LocalContext.current
+        val autoEqScope = androidx.compose.runtime.rememberCoroutineScope()
         val autoEqImportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
             androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
         ) { uri ->
             if (uri == null) return@rememberLauncherForActivityResult
-            val text = runCatching {
-                autoEqContext.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-            }.getOrNull().orEmpty()
-            val parsed = moe.rukamori.archivetune.playback.audio.AutoEqParser.parseParametricText(text)
-            if (parsed != null) {
-                viewModel.applyAutoEq(parsed)
-                android.widget.Toast.makeText(
-                    autoEqContext,
-                    "AutoEQ aplicado (${parsed.bandGainsDb.size} bandas, preamp ${parsed.preampDb} dB)",
-                    android.widget.Toast.LENGTH_SHORT,
-                ).show()
-            } else {
-                android.widget.Toast.makeText(
-                    autoEqContext,
-                    "Arquivo AutoEQ inválido (esperado formato ParametricEQ .txt)",
-                    android.widget.Toast.LENGTH_SHORT,
-                ).show()
+            autoEqScope.launch {
+                // Leitura fora da main thread e limitada: um arquivo errado/gigante não trava a UI.
+                val parsed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val text = runCatching {
+                        autoEqContext.contentResolver.openInputStream(uri)?.use { input ->
+                            val bytes = input.readNBytesCompat(AutoEqMaxBytes + 1)
+                            if (bytes.size > AutoEqMaxBytes) null else String(bytes, Charsets.UTF_8)
+                        }
+                    }.getOrNull()
+                    text?.let { moe.rukamori.archivetune.playback.audio.AutoEqParser.parseParametricText(it) }
+                }
+                if (parsed != null) {
+                    viewModel.applyAutoEq(parsed)
+                    android.widget.Toast.makeText(
+                        autoEqContext,
+                        autoEqContext.getString(R.string.autoeq_applied, parsed.bandGainsDb.size, parsed.preampDb.toString()),
+                        android.widget.Toast.LENGTH_SHORT,
+                    ).show()
+                } else {
+                    android.widget.Toast.makeText(
+                        autoEqContext,
+                        autoEqContext.getString(R.string.autoeq_invalid_file),
+                        android.widget.Toast.LENGTH_SHORT,
+                    ).show()
+                }
             }
         }
 
@@ -417,7 +427,7 @@ fun AudioLabScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "AutoEQ por fone (opcional)",
+                        text = stringResource(R.string.autoeq_title),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -425,11 +435,11 @@ fun AudioLabScreen(
                     androidx.compose.material3.TextButton(
                         onClick = { autoEqImportLauncher.launch(arrayOf("text/plain", "*/*")) },
                     ) {
-                        Text("Importar .txt")
+                        Text(stringResource(R.string.autoeq_import))
                     }
                 }
                 Text(
-                    text = "Curvas paramétricas calibradas para fones populares. Desligado por padrão (Áudio Puro).",
+                    text = stringResource(R.string.autoeq_description),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -659,3 +669,19 @@ internal fun outputKindOf(kind: AudioSignalPathState.OutputDeviceKind): moe.ruka
         AudioSignalPathState.OutputDeviceKind.HDMI -> moe.rukamori.archivetune.playback.audio.AudioOutputs.Kind.HDMI
         AudioSignalPathState.OutputDeviceKind.SPEAKER -> moe.rukamori.archivetune.playback.audio.AudioOutputs.Kind.PHONE
     }
+
+private const val AutoEqMaxBytes = 256 * 1024
+
+/** Lê no máximo [limit] bytes (InputStream.readNBytes só existe a partir da API 33). */
+private fun java.io.InputStream.readNBytesCompat(limit: Int): ByteArray {
+    val out = java.io.ByteArrayOutputStream()
+    val buffer = ByteArray(8 * 1024)
+    var remaining = limit
+    while (remaining > 0) {
+        val read = read(buffer, 0, minOf(buffer.size, remaining))
+        if (read < 0) break
+        out.write(buffer, 0, read)
+        remaining -= read
+    }
+    return out.toByteArray()
+}

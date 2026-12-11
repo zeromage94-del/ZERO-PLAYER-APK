@@ -6,6 +6,7 @@
 
 package moe.rukamori.archivetune.innertube
 
+import moe.rukamori.archivetune.innertube.network.PlaybackAuthState
 import io.ktor.client.call.body
 import io.ktor.client.plugins.ClientRequestException
 import io.ktor.http.HttpStatusCode

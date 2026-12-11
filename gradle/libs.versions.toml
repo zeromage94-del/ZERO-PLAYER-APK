@@ -58,7 +58,6 @@ graphicsShapes = "1.0.1"
 coreSplashscreen = "1.0.1"
 googleMaterial = "1.12.0"
 appUpdateKtx = "2.1.0"
-foundationLayout = "1.11.4"
 animationCore = "1.11.4"
 webkit = "1.17.0"
 foundationLayoutVersion = "1.12.0"
@@ -182,7 +181,6 @@ markwon-simple-ext = { module = "io.noties.markwon:simple-ext", version.ref = "m
 
 androidsvg = { module = "com.caverock:androidsvg-aar", version.ref = "androidsvg" }
 aboutlibraries-core = { module = "com.mikepenz:aboutlibraries-core", version.ref = "aboutLibraries" }
-foundation-layout = { group = "androidx.compose.foundation", name = "foundation-layout", version.ref = "foundationLayout" }
 animation-core = { group = "androidx.compose.animation", name = "animation-core", version.ref = "animationCore" }
 haze = { module = "dev.chrisbanes.haze:haze", version.ref = "haze" }
 haze-blur = { module = "dev.chrisbanes.haze:haze-blur", version.ref = "haze" }

@@ -52,34 +52,28 @@ data class SongEntity(
     val likedSpotify: Boolean = false,
 ) {
     fun localToggleLike(source: LikeSource = LikeSource.YTM): SongEntity {
-        return when (source) {
-            LikeSource.YTM -> {
-                val wasLiked = likedYtm || liked
-                val newLikedYtm = !wasLiked
-                val newLikedSpotify = if (wasLiked && !likedYtm) false else likedSpotify
-                val newLiked = newLikedYtm || newLikedSpotify
-                copy(
-                    likedYtm = newLikedYtm,
-                    likedSpotify = newLikedSpotify,
-                    liked = newLiked,
-                    likedDate = if (newLiked) (likedDate ?: LocalDateTime.now()) else null,
-                    inLibrary = if (newLiked) (inLibrary ?: LocalDateTime.now()) else inLibrary,
-                )
+        val wasLiked =
+            when (source) {
+                LikeSource.YTM -> likedYtm || liked
+                LikeSource.SPOTIFY -> likedSpotify || liked
             }
-            LikeSource.SPOTIFY -> {
-                val wasLiked = likedSpotify || liked
-                val newLikedSpotify = !wasLiked
-                val newLikedYtm = if (wasLiked && !likedSpotify) false else likedYtm
-                val newLiked = newLikedYtm || newLikedSpotify
-                copy(
-                    likedSpotify = newLikedSpotify,
-                    likedYtm = newLikedYtm,
-                    liked = newLiked,
-                    likedDate = if (newLiked) (likedDate ?: LocalDateTime.now()) else null,
-                    inLibrary = if (newLiked) (inLibrary ?: LocalDateTime.now()) else inLibrary,
-                )
-            }
+        if (wasLiked) {
+            // Descurtir explícito: a faixa deixa de estar curtida em qualquer origem.
+            // Antes, curtida nas duas origens continuava "liked" após descurtir em uma delas.
+            return copy(
+                liked = false,
+                likedYtm = false,
+                likedSpotify = false,
+                likedDate = null,
+            )
         }
+        return copy(
+            likedYtm = likedYtm || source == LikeSource.YTM,
+            likedSpotify = likedSpotify || source == LikeSource.SPOTIFY,
+            liked = true,
+            likedDate = likedDate ?: LocalDateTime.now(),
+            inLibrary = inLibrary ?: LocalDateTime.now(),
+        )
     }
 
     fun toggleLibrary() =

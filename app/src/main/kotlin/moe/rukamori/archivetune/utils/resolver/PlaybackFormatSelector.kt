@@ -8,7 +8,7 @@ package moe.rukamori.archivetune.utils.resolver
 
 import android.net.ConnectivityManager
 import moe.rukamori.archivetune.constants.AudioQuality
-import moe.rukamori.archivetune.innertube.PlaybackAuthState
+import moe.rukamori.archivetune.innertube.network.PlaybackAuthState
 import moe.rukamori.archivetune.innertube.models.YouTubeClient
 import moe.rukamori.archivetune.innertube.models.response.PlayerResponse
 import moe.rukamori.archivetune.utils.StreamClientUtils

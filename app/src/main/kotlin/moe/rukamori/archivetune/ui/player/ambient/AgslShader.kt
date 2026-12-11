@@ -9,8 +9,12 @@ import android.graphics.RenderEffect
 import android.graphics.RuntimeShader
 import androidx.annotation.RequiresApi
 
+/** Compila o AGSL; devolve null se o driver rejeitar o shader (o chamador usa fallback). */
 @RequiresApi(33)
-internal fun createAgslShader(source: String): Any = RuntimeShader(source)
+internal fun createAgslShaderOrNull(source: String): Any? =
+    runCatching { RuntimeShader(source) }
+        .onFailure { timber.log.Timber.w(it, "AGSL shader compilation failed") }
+        .getOrNull()
 
 @RequiresApi(33)
 internal fun Any.setAgslUniform(name: String, value: Float) {

@@ -75,7 +75,7 @@ import java.util.concurrent.Executor
 import kotlin.coroutines.resume
 
 private const val TAG = "MusicDatabase"
-private const val CURRENT_VERSION = 41
+private const val CURRENT_VERSION = 42
 
 class MusicDatabase(
     private val delegate: InternalDatabase,
@@ -449,10 +449,10 @@ abstract class InternalDatabase : RoomDatabase() {
         fun newInstance(context: Context): MusicDatabase {
             // Versions with an explicit chain to CURRENT_VERSION are excluded: Room keeps only one
             // migration per (start, end) pair and prefers the one reaching the highest version, so a
-            // UniversalMigration(39, 41) would silently replace MIGRATION_39_40 -> MIGRATION_40_41.
+            // UniversalMigration(39, 42) would silently replace MIGRATION_39_40 -> ... -> MIGRATION_41_42.
             val universalMigrations =
                 (2 until CURRENT_VERSION)
-                    .filter { it !in 33..35 && it !in 38..40 }
+                    .filter { it !in 33..35 && it !in 38..41 }
                     .map { from -> UniversalMigration(context, from, CURRENT_VERSION) }
                     .toTypedArray()
 
@@ -469,6 +469,7 @@ abstract class InternalDatabase : RoomDatabase() {
                         MIGRATION_38_39,
                         MIGRATION_39_40,
                         MIGRATION_40_41,
+                        MIGRATION_41_42,
                         *universalMigrations,
                     ).addCallback(DatabaseCallback())
                     .fallbackToDestructiveMigration()
@@ -1324,5 +1325,33 @@ private val MIGRATION_40_41 =
             db.execSQL("CREATE INDEX IF NOT EXISTS `index_song_liked` ON `song` (`liked`)")
             db.execSQL("CREATE INDEX IF NOT EXISTS `index_song_inLibrary` ON `song` (`inLibrary`)")
             db.execSQL("CREATE INDEX IF NOT EXISTS `index_event_timestamp` ON `event` (`timestamp`)")
+        }
+    }
+
+private val SONG_FTS_TRIGGERS =
+    listOf("BEFORE_UPDATE", "BEFORE_DELETE", "AFTER_UPDATE", "AFTER_INSERT").map { "room_fts_content_sync_song_fts_$it" }
+
+/** Recria `song_fts` com o tokenizer `unicode61` (busca sem acento) e reindexa a partir de `song`. */
+private val MIGRATION_41_42 =
+    object : Migration(41, 42) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            SONG_FTS_TRIGGERS.forEach { db.execSQL("DROP TRIGGER IF EXISTS `$it`") }
+            db.execSQL("DROP TABLE IF EXISTS `song_fts`")
+            db.execSQL(
+                "CREATE VIRTUAL TABLE IF NOT EXISTS `song_fts` USING FTS4(`title` TEXT NOT NULL, `albumName` TEXT, tokenize=unicode61, content=`song`)",
+            )
+            db.execSQL(
+                "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_song_fts_BEFORE_UPDATE BEFORE UPDATE ON `song` BEGIN DELETE FROM `song_fts` WHERE `docid`=OLD.`rowid`; END",
+            )
+            db.execSQL(
+                "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_song_fts_BEFORE_DELETE BEFORE DELETE ON `song` BEGIN DELETE FROM `song_fts` WHERE `docid`=OLD.`rowid`; END",
+            )
+            db.execSQL(
+                "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_song_fts_AFTER_UPDATE AFTER UPDATE ON `song` BEGIN INSERT INTO `song_fts`(`docid`, `title`, `albumName`) VALUES (NEW.`rowid`, NEW.`title`, NEW.`albumName`); END",
+            )
+            db.execSQL(
+                "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_song_fts_AFTER_INSERT AFTER INSERT ON `song` BEGIN INSERT INTO `song_fts`(`docid`, `title`, `albumName`) VALUES (NEW.`rowid`, NEW.`title`, NEW.`albumName`); END",
+            )
+            db.execSQL("INSERT INTO `song_fts`(`song_fts`) VALUES('rebuild')")
         }
     }

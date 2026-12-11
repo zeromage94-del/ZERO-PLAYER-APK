@@ -10,6 +10,9 @@
         domain="database"
         path="exoplayer_internal.db" />
     <exclude
-        domain="sharedpref"
-        path="tidal_sync.xml" />
+        domain="file"
+        path="queue.bin" />
+    <exclude
+        domain="file"
+        path="queue_v2.json" />
 </full-backup-content>

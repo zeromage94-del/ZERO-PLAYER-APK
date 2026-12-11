@@ -5,10 +5,8 @@ import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.ai.AiLyricsDocumentParser
 import moe.rukamori.archivetune.ai.AiLyricsSegment
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -18,14 +16,13 @@ import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
 object LyricsTranslator {
-    private const val UNISON_URL = "https://unison.betterlyrics.org/translate"
     private const val GOOGLE_PRIMARY_URL = "https://translate.googleapis.com/translate_a/single"
     private const val GOOGLE_FALLBACK_URL = "https://clients5.google.com/translate_a/single"
 
     private const val MAX_BATCH_ITEMS = 50
     private const val MAX_BATCH_CHARS = 4000
     private const val BATCH_SEPARATOR = "\n\n;\n\n"
-    private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
+    private const val MAX_CACHE_FILES = 200
     private val SAFE_CACHE_KEY_REGEX = Regex("[^a-zA-Z0-9._-]")
 
     private val client: OkHttpClient by lazy {
@@ -210,14 +207,6 @@ object LyricsTranslator {
         }
 
         val translatedSegments = mutableMapOf<Int, String>()
-        val unisonResult = runCatching {
-            translateBatchViaUnison(document.segments, targetIso)
-        }.getOrNull()
-
-        if (unisonResult != null) {
-            translatedSegments.putAll(unisonResult)
-        }
-
         val missingSegments = document.segments.filter { !translatedSegments.containsKey(it.id) }
         if (missingSegments.isNotEmpty()) {
             missingSegments.chunkedForTranslator().forEach { batch ->
@@ -230,49 +219,6 @@ object LyricsTranslator {
         }
 
         document.rebuild(translatedSegments)
-    }
-
-    private fun translateBatchViaUnison(
-        segments: List<AiLyricsSegment>,
-        targetIso: String,
-    ): Map<Int, String> {
-        val linesArray = JSONArray()
-        segments.forEach { linesArray.put(it.text) }
-
-        val payload = JSONObject()
-            .put("lines", linesArray)
-            .put("to", targetIso)
-            .toString()
-
-        val request = Request.Builder()
-            .url(UNISON_URL)
-            .post(payload.toRequestBody(JSON_MEDIA_TYPE))
-            .build()
-
-        client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) {
-                throw IOException("Unison HTTP ${response.code}")
-            }
-            val body = response.body.string()
-            val json = JSONObject(body)
-            val lines = json.optJSONArray("lines") ?: throw IOException("Unison missing lines array")
-
-            val result = mutableMapOf<Int, String>()
-            val count = minOf(segments.size, lines.length())
-            for (i in 0 until count) {
-                val item = lines.optJSONObject(i) ?: continue
-                val needsTranslation = item.optBoolean("needsTranslation", true)
-                if (!needsTranslation) {
-                    result[segments[i].id] = segments[i].text
-                } else {
-                    val translation = item.optString("translation", "").trim()
-                    if (translation.isNotEmpty()) {
-                        result[segments[i].id] = translation
-                    }
-                }
-            }
-            return result
-        }
     }
 
     private fun translateBatchViaGoogle(
@@ -389,6 +335,8 @@ object LyricsTranslator {
         segments: List<AiLyricsSegment>,
     ): Map<Int, String>? {
         if (!cacheFile.exists()) return null
+        // Marca uso recente para a remoção LRU.
+        runCatching { cacheFile.setLastModified(System.currentTimeMillis()) }
         return runCatching {
             val json = JSONObject(cacheFile.readText())
             val lines = json.optJSONArray("lines") ?: return null
@@ -412,14 +360,36 @@ object LyricsTranslator {
         translations: Map<Int, String>,
     ) {
         runCatching {
-            cacheFile.parentFile?.mkdirs()
+            val dir = cacheFile.parentFile ?: return
+            dir.mkdirs()
             val lines = JSONArray()
             segments.forEach { segment ->
                 lines.put(translations[segment.id] ?: segment.text)
             }
             val json = JSONObject().put("lines", lines)
-            cacheFile.writeText(json.toString())
+            // Escrita atômica: temp único no mesmo diretório + rename (sem arquivo meio escrito).
+            val temp = File.createTempFile("tr_", ".tmp", dir)
+            try {
+                temp.writeText(json.toString())
+                if (!temp.renameTo(cacheFile)) {
+                    cacheFile.delete()
+                    if (!temp.renameTo(cacheFile)) throw IOException("Could not move translation cache file")
+                }
+            } finally {
+                if (temp.exists()) temp.delete()
+            }
+            evictOldCacheFiles(dir)
         }
+    }
+
+    /** Mantém no máximo [MAX_CACHE_FILES] traduções, removendo as usadas há mais tempo. */
+    private fun evictOldCacheFiles(dir: File) {
+        val files = dir.listFiles { file -> file.isFile && file.name.endsWith(".json") } ?: return
+        if (files.size <= MAX_CACHE_FILES) return
+        files
+            .sortedBy { it.lastModified() }
+            .take(files.size - MAX_CACHE_FILES)
+            .forEach { runCatching { it.delete() } }
     }
 
     private fun List<AiLyricsSegment>.chunkedForTranslator(): List<List<AiLyricsSegment>> {

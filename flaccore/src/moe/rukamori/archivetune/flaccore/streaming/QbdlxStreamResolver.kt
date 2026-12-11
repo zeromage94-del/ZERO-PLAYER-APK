@@ -33,10 +33,8 @@ class QbdlxStreamResolver(
             logger.d("no_result")
             return null
         }
-        val etspMs = parseEtspMs(result.url) ?: run {
-            logger.w("no_etsp")
-            return null
-        }
+        // URL sem "etsp=" ainda toca: usa validade padrão em vez de descartar o resultado.
+        val etspMs = expiresAtMs(result.url, System.currentTimeMillis())
         logger.d("resolved origin=$ORIGIN expiresInSec=${(etspMs - System.currentTimeMillis()) / 1000}")
         return FlacStreamUrl(
             url = result.url,
@@ -50,15 +48,22 @@ class QbdlxStreamResolver(
         )
     }
 
-    private fun parseEtspMs(url: String): Long? {
-        val match = ETSP_REGEX.find(url) ?: return null
-        val secs = match.groupValues[1].toLongOrNull() ?: return null
-        return secs * 1000L
-    }
-
-    private companion object {
+    internal companion object {
         const val TAG = "QbdlxStreamResolver"
         const val ORIGIN = "qbdlx"
+        const val DEFAULT_TTL_MS = 10 * 60_000L
         val ETSP_REGEX = Regex("""[?&]etsp=(\d+)""")
+
+        fun parseEtspMs(url: String): Long? {
+            val match = ETSP_REGEX.find(url) ?: return null
+            val secs = match.groupValues[1].toLongOrNull() ?: return null
+            return secs * 1000L
+        }
+
+        /** Expiração do "etsp" da URL ou, sem ele, [DEFAULT_TTL_MS] a partir de [nowMs]. */
+        fun expiresAtMs(
+            url: String,
+            nowMs: Long,
+        ): Long = parseEtspMs(url) ?: (nowMs + DEFAULT_TTL_MS)
     }
 }
