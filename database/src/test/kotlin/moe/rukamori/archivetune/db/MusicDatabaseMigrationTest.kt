@@ -2,6 +2,7 @@ package moe.rukamori.archivetune.db
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import android.util.Log
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.Dispatchers
@@ -16,6 +17,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLog
 import org.json.JSONObject
 import java.io.File
 
@@ -72,6 +74,29 @@ class MusicDatabaseMigrationTest {
             createDatabaseFromSchema(41) { seedLibrary() }
 
             assertMigratedLibrary(openMigratedDatabase())
+        }
+
+    /** Every real installation has this index: DatabaseCallback.onOpen creates it outside the Room schema. */
+    @Test
+    fun upgradeWithRuntimePlaylistIndexDoesNotNeedSchemaRepair() =
+        runBlocking(Dispatchers.IO) {
+            listOf(38, 39, 40, 41).forEach { version ->
+                ShadowLog.clear()
+                createDatabaseFromSchema(version) {
+                    seedLibrary()
+                    execSQL(
+                        "CREATE UNIQUE INDEX index_playlist_browseId ON playlist (browseId) WHERE browseId IS NOT NULL",
+                    )
+                }
+
+                assertMigratedLibrary(openMigratedDatabase())
+
+                val errors = ShadowLog.getLogsForTag("MusicDatabase").filter { it.type == Log.ERROR }.map { it.msg }
+                assertEquals("v$version must migrate without the repair fallback", emptyList<String>(), errors)
+                database?.close()
+                database = null
+                deleteDatabaseFiles()
+            }
         }
 
     @Test
