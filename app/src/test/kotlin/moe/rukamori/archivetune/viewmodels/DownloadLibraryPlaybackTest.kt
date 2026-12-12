@@ -9,6 +9,7 @@ package moe.rukamori.archivetune.viewmodels
 import android.net.Uri
 import android.os.SystemClock
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
 import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.DownloadRequest
 import io.mockk.coEvery
@@ -22,8 +23,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
@@ -56,6 +59,7 @@ class DownloadLibraryPlaybackTest {
     private val database = mockk<MusicDatabase>()
     private val repository = mockk<DownloadRepository>(relaxed = true)
     private val screen = CoroutineScope(Dispatchers.Unconfined + Job())
+    private val viewModels = mutableListOf<DownloadLibraryViewModel>()
 
     @Before
     fun setUp() {
@@ -69,6 +73,8 @@ class DownloadLibraryPlaybackTest {
     @After
     fun tearDown() {
         screen.cancel()
+        // Their flows stop five seconds after the screen closes, on a Main that would no longer be there.
+        runBlocking { viewModels.forEach { it.viewModelScope.coroutineContext.job.cancelAndJoin() } }
         Dispatchers.resetMain()
         unmockkAll()
     }
@@ -94,6 +100,7 @@ class DownloadLibraryPlaybackTest {
         val library = mockk<QobuzDownloadLibrary> { every { observe() } returns flowOf(items.toList()) }
         val viewModel =
             DownloadLibraryViewModel(SavedStateHandle(), ManageDownloadsUseCase(repository), mockk(relaxed = true), library, database)
+        viewModels += viewModel
         screen.launch { viewModel.screenState.collect {} }
         screen.launch { viewModel.qobuzDownloads.collect {} }
         withTimeout(5_000) {
