@@ -119,7 +119,6 @@
     <string name="downloading">Sťahuje sa</string>
     <string name="remove_download">Odstrániť sťahovanie</string>
     <string name="download_flac">Stiahnuť FLAC</string>
-    <string name="flac_download_failed">FLAC sťahovanie zlyhalo</string>
     <string name="flac_download_saved">Uložene: %1$s</string>
     <string name="flac_download_deleted">Odstránené: %1$s</string>
     <string name="import_playlist">Importovať playlist</string>

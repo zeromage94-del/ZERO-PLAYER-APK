@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -21,11 +22,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.download.QobuzDownloadedItem
+import moe.rukamori.archivetune.downloads.QobuzQueueUiModel
 import moe.rukamori.archivetune.ui.main.LocalDatabase
 import moe.rukamori.archivetune.ui.screens.settings.components.segmentedSettingsItemShape
 import moe.rukamori.archivetune.ui.settings.SettingsDimensions
@@ -34,6 +38,7 @@ import moe.rukamori.archivetune.ui.utils.formatFileSize
 
 private const val CONTENT_TYPE_QOBUZ_HEADER = "qobuz_header"
 private const val CONTENT_TYPE_QOBUZ_ENTRY = "qobuz_entry"
+private const val CONTENT_TYPE_QOBUZ_QUEUE = "qobuz_queue"
 
 /** Seção "FLAC/MP3 (Qobuz)" da aba Baixados: arquivos reais, com selo de qualidade e remoção. */
 internal fun LazyListScope.qobuzDownloadSection(
@@ -113,6 +118,50 @@ internal fun LazyListScope.qobuzDownloadSection(
         }
     }
     item(key = "qobuz_spacer") { Spacer(Modifier.height(SettingsDimensions.SectionSpacing)) }
+}
+
+/** Fila do Qobuz na aba "Em andamento": quantas faixas faltam, progresso das que estão baixando e cancelar. */
+internal fun LazyListScope.qobuzQueueItem(
+    queue: QobuzQueueUiModel,
+    onCancel: () -> Unit,
+) {
+    if (queue.count == 0) return
+    item(key = "qobuz_queue", contentType = CONTENT_TYPE_QOBUZ_QUEUE) {
+        Surface(
+            shape = segmentedSettingsItemShape(0, 1),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp),
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(text = "FLAC/MP3 (Qobuz)", style = MaterialTheme.typography.bodyLarge)
+                    val songs = pluralStringResource(R.plurals.n_song, queue.count, queue.count)
+                    val speed = stringResource(R.string.download_speed, formatFileSize(queue.speedBytesPerSecond))
+                    Text(
+                        text = if (queue.progress != null) "$songs · $speed" else songs,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    queue.progress?.let { progress ->
+                        LinearProgressIndicator(
+                            progress = { progress },
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        )
+                    }
+                }
+                YdsHeaderActionButton(
+                    icon = R.drawable.close,
+                    contentDescription = stringResource(android.R.string.cancel),
+                    onClick = onCancel,
+                )
+            }
+        }
+    }
+    item(key = "qobuz_queue_gap") { Spacer(Modifier.height(6.dp)) }
 }
 
 /** Selo de codec/qualidade: FLAC 24-bit, FLAC 16-bit, MP3 320, OPUS ou AAC. */

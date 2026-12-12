@@ -205,6 +205,9 @@ class MusicService :
     lateinit var syncUtils: SyncUtils
 
     @Inject
+    internal lateinit var downloadCanceller: dagger.Lazy<moe.rukamori.archivetune.download.DownloadCanceller>
+
+    @Inject
     lateinit var mediaLibrarySessionCallback: MediaLibrarySessionCallback
 
     @Inject
@@ -1385,6 +1388,10 @@ class MusicService :
     override fun onRebind(intent: Intent?) {
         serviceLifecycle.onRebind(intent)
         super.onRebind(intent)
+    }
+
+    override fun stopDownloadsOnTaskRemoved() {
+        downloadCanceller.get().onTaskRemoved()
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {

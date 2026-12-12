@@ -711,7 +711,6 @@
     <string name="widget_no_genres">Noch keine Genres</string>
     <string name="widget_no_recommendations">Noch keine Empfehlungen</string>
     <string name="download_flac">FLAC herunterladen</string>
-    <string name="flac_download_failed">FLAC herunterladen schlug fehl</string>
     <string name="flac_download_saved">Gespeichert: %1$s</string>
     <string name="flac_download_deleted">Gelöscht: %1$s</string>
     <string name="download_progress_percent">%1$d%%</string>

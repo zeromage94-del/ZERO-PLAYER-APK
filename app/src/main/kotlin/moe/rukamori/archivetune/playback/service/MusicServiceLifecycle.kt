@@ -122,6 +122,7 @@ class MusicServiceLifecycle(
         fun updateCurrentMediaMetadata(metadata: MediaMetadata?)
         fun isAppInForeground(): Boolean
         fun handleMediaNotificationDismissedWhilePausedInBackground()
+        fun stopDownloadsOnTaskRemoved()
 
         val database: MusicDatabase
         val lyricsHelper: LyricsHelper
@@ -659,6 +660,7 @@ class MusicServiceLifecycle(
     }
 
     fun onTaskRemoved(rootIntent: Intent?) {
+        delegate.stopDownloadsOnTaskRemoved()
         val stopMusicOnTaskClearEnabled = delegate.dataStore.get(StopMusicOnTaskClearKey, false)
 
         try {

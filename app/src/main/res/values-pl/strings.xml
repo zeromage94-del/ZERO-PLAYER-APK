@@ -177,7 +177,6 @@
     <string name="downloading">Pobieranie</string>
     <string name="remove_download">Usuń pobranie</string>
     <string name="download_flac">Pobierz FLAC</string>
-    <string name="flac_download_failed">Pobranie FLAC nie powiodło się</string>
     <string name="flac_download_saved">Zapisano: %1$s</string>
     <string name="flac_download_deleted">Usunięto: %1$s</string>
     <string name="download_progress_percent">%1$d%%</string>

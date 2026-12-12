@@ -218,6 +218,17 @@ class DownloadUtil
                 }
         }
 
+        /** O lote foi cancelado: o resumo dele não aparece mais, nem depois que a fila parar. */
+        fun discardBatchSummary() {
+            synchronized(batchLock) {
+                batchCompletedIds.clear()
+                batchFailedIds.clear()
+                batchMatchFailedIds.clear()
+            }
+            _batchSummary.value = null
+            NotificationManagerCompat.from(context).cancel(BATCH_SUMMARY_NOTIFICATION_ID)
+        }
+
         fun dismissBatchSummary() {
             _batchSummary.value = null
         }

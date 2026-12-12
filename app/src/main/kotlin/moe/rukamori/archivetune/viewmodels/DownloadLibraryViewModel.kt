@@ -32,6 +32,7 @@ import moe.rukamori.archivetune.downloads.DownloadLibraryUiModel
 import moe.rukamori.archivetune.downloads.DownloadMediaType
 import moe.rukamori.archivetune.downloads.DownloadSectionUiModel
 import moe.rukamori.archivetune.downloads.ManageDownloadsUseCase
+import moe.rukamori.archivetune.downloads.QobuzQueueUiModel
 import moe.rukamori.archivetune.models.MediaMetadata
 import moe.rukamori.archivetune.models.toMediaMetadata
 import timber.log.Timber
@@ -72,6 +73,13 @@ class DownloadLibraryViewModel
                 }
             }.catch { emit(emptyList()) }
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+        /** Downloads do Qobuz na fila ou baixando, para a aba "Em andamento". */
+        val qobuzQueue =
+            manageDownloads
+                .observeQobuzQueue()
+                .catch { emit(QobuzQueueUiModel.Empty) }
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QobuzQueueUiModel.Empty)
 
         val pendingQobuzRemoval = MutableStateFlow<List<moe.rukamori.archivetune.download.QobuzDownloadedItem>?>(null)
 
@@ -296,6 +304,10 @@ class DownloadLibraryViewModel
         fun resume(section: DownloadSectionUiModel) = runAction("section:${section.mediaType}") { manageDownloads.resume(section.songIds) }
         fun remove(section: DownloadSectionUiModel) = runAction("section:${section.mediaType}") { manageDownloads.remove(section.songIds) }
 
+        fun cancelQobuzQueue() = runAction("cancel:qobuz") { manageDownloads.cancelQobuzQueue() }
+
+        fun cancelAll() = runAction("cancel:all") { manageDownloads.cancelAll() }
+
         fun requestRemove(entry: DownloadEntryUiModel) {
             pendingRemoval.value = DownloadRemovalConfirmation.Entry(entry)
         }
@@ -319,7 +331,7 @@ class DownloadLibraryViewModel
 
         private fun runAction(
             key: String,
-            action: () -> Unit,
+            action: suspend () -> Unit,
         ) {
             actionJobs.remove(key)?.cancel()
             val job =

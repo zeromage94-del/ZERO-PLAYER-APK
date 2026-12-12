@@ -867,7 +867,6 @@
     <string name="cast_no_network">Wi-Fiまたはローカルネットワークがありません</string>
     <string name="cast_no_network_desc">Wi-Fiに接続してローカルネットワーク上のCastデバイスを検索してください</string>
     <string name="download_flac">FLACをダウンロード</string>
-    <string name="flac_download_failed">FLACのダウンロードに失敗しました</string>
     <string name="flac_download_saved">セーブ: %1$s</string>
     <string name="flac_download_deleted">削除: %1$s</string>
     <string name="blur_nav_bar">インターフェースのぼかし</string>

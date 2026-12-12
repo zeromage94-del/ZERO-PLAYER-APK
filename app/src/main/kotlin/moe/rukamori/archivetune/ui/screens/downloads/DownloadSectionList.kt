@@ -45,6 +45,7 @@ import moe.rukamori.archivetune.download.QobuzDownloadedItem
 import moe.rukamori.archivetune.downloads.DownloadEntryUiModel
 import moe.rukamori.archivetune.downloads.DownloadMediaType
 import moe.rukamori.archivetune.downloads.DownloadSectionUiModel
+import moe.rukamori.archivetune.downloads.QobuzQueueUiModel
 import moe.rukamori.archivetune.ui.component.EmptyPlaceholder
 import moe.rukamori.archivetune.ui.screens.settings.components.segmentedSettingsItemShape
 import moe.rukamori.archivetune.ui.settings.SettingsDimensions
@@ -82,16 +83,18 @@ internal fun DownloadSections(
     onRequestRemoveEntry: (DownloadEntryUiModel) -> Unit,
     onPauseSection: (DownloadSectionUiModel) -> Unit,
     onResumeSection: (DownloadSectionUiModel) -> Unit,
-    onRemoveSection: (DownloadSectionUiModel) -> Unit,
     onRequestRemoveSection: (DownloadSectionUiModel) -> Unit,
     onRetryFailedEntry: (DownloadEntryUiModel) -> Unit = onResumeEntry,
     onRetryAllFailed: (Collection<String>) -> Unit = {},
     qobuzItems: List<QobuzDownloadedItem> = emptyList(),
     onPlayQobuz: (QobuzDownloadedItem) -> Unit = {},
     onRemoveQobuz: (List<QobuzDownloadedItem>) -> Unit = {},
+    qobuzQueue: QobuzQueueUiModel = QobuzQueueUiModel.Empty,
+    onCancelQobuzQueue: () -> Unit = {},
+    onCancelAll: () -> Unit = {},
 ) {
     var expandedItemIds by remember { mutableStateOf(emptySet<String>()) }
-    if (sections.isEmpty() && (inProgress || qobuzItems.isEmpty())) {
+    if (sections.isEmpty() && (if (inProgress) qobuzQueue.count == 0 else qobuzItems.isEmpty())) {
         EmptyPlaceholder(
             icon =
                 if (query.isNotBlank()) {
@@ -183,14 +186,15 @@ internal fun DownloadSections(
                 contentType = CONTENT_TYPE_STATUS_BAR,
             ) {
                 DownloadInProgressStatusBar(
-                    songCount = uniqueSongCount,
-                    speedBytesPerSecond = totalSpeedBytesPerSecond,
+                    songCount = uniqueSongCount + qobuzQueue.count,
+                    speedBytesPerSecond = totalSpeedBytesPerSecond + qobuzQueue.speedBytesPerSecond,
+                    canPause = activeEntries.isNotEmpty(),
                     allPaused = allPaused,
                     hasFailedSongs = failedSongIds.isNotEmpty(),
                     onPauseAll = { sections.forEach(onPauseSection) },
                     onResumeAll = { sections.forEach(onResumeSection) },
                     onRetryAllFailed = { onRetryAllFailed(failedSongIds) },
-                    onCancelAll = { sections.forEach(onRemoveSection) },
+                    onCancelAll = onCancelAll,
                     modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp).animateItem(),
                 )
             }
@@ -201,6 +205,8 @@ internal fun DownloadSections(
             ) {
                 Spacer(Modifier.height(6.dp))
             }
+
+            qobuzQueueItem(queue = qobuzQueue, onCancel = onCancelQobuzQueue)
 
             itemsIndexed(
                 items = activeEntries,
@@ -320,6 +326,7 @@ internal fun DownloadSections(
 private fun DownloadInProgressStatusBar(
     songCount: Int,
     speedBytesPerSecond: Long,
+    canPause: Boolean,
     allPaused: Boolean,
     hasFailedSongs: Boolean,
     onPauseAll: () -> Unit,
@@ -369,13 +376,16 @@ private fun DownloadInProgressStatusBar(
                         onClick = onRetryAllFailed,
                     )
                 }
-                YdsHeaderActionButton(
-                    icon = if (allPaused) R.drawable.play else R.drawable.pause,
-                    contentDescription = stringResource(
-                        if (allPaused) R.string.resume_download else R.string.pause_download,
-                    ),
-                    onClick = if (allPaused) onResumeAll else onPauseAll,
-                )
+                // Pausar só existe nos downloads do YouTube Music.
+                if (canPause) {
+                    YdsHeaderActionButton(
+                        icon = if (allPaused) R.drawable.play else R.drawable.pause,
+                        contentDescription = stringResource(
+                            if (allPaused) R.string.resume_download else R.string.pause_download,
+                        ),
+                        onClick = if (allPaused) onResumeAll else onPauseAll,
+                    )
+                }
                 YdsHeaderActionButton(
                     icon = R.drawable.close,
                     contentDescription = stringResource(android.R.string.cancel),

@@ -814,7 +814,6 @@
     <string name="widget_listening_time_minutes">%1$d min</string>
     <string name="widget_listening_time_hours_minutes">%1$d h %2$d min</string>
     <string name="download_flac">Descargar FLAC</string>
-    <string name="flac_download_failed">Error al descargar el archivo FLAC</string>
     <string name="flac_download_saved">Guardado: %1$s</string>
     <string name="flac_download_deleted">Eliminado: %1$s</string>
     <string name="add">Añadir</string>

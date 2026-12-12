@@ -12,6 +12,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.DownloadRequest
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
@@ -41,6 +42,7 @@ import moe.rukamori.archivetune.downloads.DownloadMediaType
 import moe.rukamori.archivetune.downloads.DownloadRepository
 import moe.rukamori.archivetune.downloads.DownloadRepositorySnapshot
 import moe.rukamori.archivetune.downloads.ManageDownloadsUseCase
+import moe.rukamori.archivetune.downloads.QobuzQueueUiModel
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -155,5 +157,18 @@ class DownloadLibraryPlaybackTest {
             assertEquals(id, event.queue[event.startIndex].id)
             assertEquals(setOf("a", "b"), event.queue.map { it.id }.toSet())
         }
+    }
+
+    @Test
+    fun cancelAllReachesEverySourceEvenWithoutYouTubeDownloads() = runBlocking {
+        val queue = QobuzQueueUiModel(count = 3, progress = 0.5f, speedBytesPerSecond = 10L)
+        every { repository.observeQobuzQueue() } returns flowOf(queue)
+        val viewModel = openScreen()
+        screen.launch { viewModel.qobuzQueue.collect {} }
+        withTimeout(5_000) { viewModel.qobuzQueue.first { it == queue } }
+
+        viewModel.cancelAll()
+
+        coVerify(timeout = 5_000, exactly = 1) { repository.cancelAll() }
     }
 }

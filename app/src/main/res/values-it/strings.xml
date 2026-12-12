@@ -661,7 +661,6 @@
     <string name="widget_no_genres">Nessun genere</string>
     <string name="widget_no_recommendations">Nessun brano consigliato</string>
     <string name="download_flac">Scarica FLAC</string>
-    <string name="flac_download_failed">Download FLAC fallito</string>
     <string name="flac_download_saved">Salvato: %1$s</string>
     <string name="flac_download_deleted">Cancellato: %1$s</string>
     <string name="download_progress_percent">%1$d%%</string>
