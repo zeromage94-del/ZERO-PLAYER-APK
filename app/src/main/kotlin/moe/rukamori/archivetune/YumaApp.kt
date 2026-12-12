@@ -29,10 +29,14 @@ import kotlinx.coroutines.flow.first
 import moe.rukamori.archivetune.app.init.rememberAppSplashState
 import moe.rukamori.archivetune.constants.AppFontPreference
 import moe.rukamori.archivetune.constants.CustomFontUriKey
+import moe.rukamori.archivetune.constants.ForceHighRefreshRateKey
 import moe.rukamori.archivetune.ui.component.CopiedLinkPrompt
 import moe.rukamori.archivetune.constants.CustomThemeColorKey
 import moe.rukamori.archivetune.constants.DefaultCustomThemeColor
 import moe.rukamori.archivetune.constants.DefaultDynamicTheme
+import moe.rukamori.archivetune.ui.screens.settings.ApplyRefreshRate
+import moe.rukamori.archivetune.ui.screens.settings.graphics.GraphicsContract
+import moe.rukamori.archivetune.ui.screens.settings.rememberSupportedHighestFps
 import moe.rukamori.archivetune.ui.theme.ZeroTheme
 import moe.rukamori.archivetune.constants.DarkModeKey
 import moe.rukamori.archivetune.constants.DisableAnimationsKey
@@ -110,6 +114,12 @@ fun YumaApp(
     val disableAnimations by rememberPreference(
         DisableAnimationsKey,
         defaultValue = defaultDisableAnimations,
+    )
+    val forceHighRefreshRate by rememberPreference(ForceHighRefreshRateKey, defaultValue = false)
+    val highestFps = rememberSupportedHighestFps()
+    ApplyRefreshRate(
+        isEnabled = forceHighRefreshRate && highestFps > GraphicsContract.HIGH_REFRESH_RATE_THRESHOLD_FPS,
+        targetFps = highestFps,
     )
     val marqueeEnabled by rememberPreference(
         MarqueeEnabledKey,

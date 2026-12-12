@@ -9,7 +9,10 @@ import android.graphics.RenderEffect
 import android.graphics.RuntimeShader
 import androidx.annotation.RequiresApi
 
-/** Compila o AGSL; devolve null se o driver rejeitar o shader (o chamador usa fallback). */
+/**
+ * Compila o AGSL; devolve null se o Android recusar o código (o chamador usa fallback). O driver da GPU só
+ * compila depois, na render thread, e esse erro não chega aqui: use poucos shaders e nunca crie um num gesto.
+ */
 @RequiresApi(33)
 internal fun createAgslShaderOrNull(source: String): Any? =
     runCatching { RuntimeShader(source) }

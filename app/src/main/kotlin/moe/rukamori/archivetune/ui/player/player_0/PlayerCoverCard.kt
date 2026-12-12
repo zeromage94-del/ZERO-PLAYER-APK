@@ -103,6 +103,7 @@ fun PlayerCoverCard(
                     placeholderMemoryCacheKey(holdOverCleanUrl)
                 }
             }
+            .playerCoverSize(context)
             .build()
     }
 
@@ -276,6 +277,7 @@ fun PlayerCoverCard(
                                     placeholderMemoryCacheKey(holdOverSlotUrl)
                                 }
                             }
+                            .playerCoverSize(context)
                             .build()
                     }
                     val slotPainter = rememberAsyncImagePainter(model = slotRequest)

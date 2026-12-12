@@ -17,6 +17,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 
+/**
+ * Asks for [targetFps] while [isEnabled]. To be used once, at the root of the app: the request ends when it
+ * leaves the screen. Disabled, it changes nothing, and the system chooses the rate.
+ */
 @Composable
 fun ApplyRefreshRate(
     isEnabled: Boolean,
@@ -25,22 +29,10 @@ fun ApplyRefreshRate(
     val context = LocalContext.current
     val view = LocalView.current
     val activity = remember(context) { context.findActivity() }
-    val requestedFps = if (isEnabled) targetFps else AppearanceContract.DEFAULT_REFRESH_RATE_REQUEST
 
-    DisposableEffect(view, activity, requestedFps) {
-        applyRefreshRate(
-            view = view,
-            activity = activity,
-            requestedFps = requestedFps,
-        )
-
-        onDispose {
-            applyRefreshRate(
-                view = view,
-                activity = activity,
-                requestedFps = AppearanceContract.DEFAULT_REFRESH_RATE_REQUEST,
-            )
-        }
+    DisposableEffect(view, activity, isEnabled, targetFps) {
+        val restore = if (isEnabled) requestRefreshRate(view, activity, targetFps) else null
+        onDispose { restore?.invoke() }
     }
 }
 
@@ -57,23 +49,20 @@ fun rememberSupportedHighestFps(): Float {
     }
 }
 
-private fun applyRefreshRate(
+/** Returns what undoes the request. */
+private fun requestRefreshRate(
     view: View,
     activity: Activity?,
-    requestedFps: Float,
-) {
+    fps: Float,
+): () -> Unit {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-        view.setRequestedFrameRate(requestedFps)
-        return
+        view.requestedFrameRate = fps
+        return { view.requestedFrameRate = View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT }
     }
-
-    activity?.window?.let { window ->
-        val attributes = window.attributes
-        if (attributes.preferredRefreshRate != requestedFps) {
-            attributes.preferredRefreshRate = requestedFps
-            window.attributes = attributes
-        }
-    }
+    val window = activity?.window ?: return {}
+    val previous = window.attributes.preferredRefreshRate
+    window.attributes = window.attributes.apply { preferredRefreshRate = fps }
+    return { window.attributes = window.attributes.apply { preferredRefreshRate = previous } }
 }
 
 private tailrec fun Context.findActivity(): Activity? =

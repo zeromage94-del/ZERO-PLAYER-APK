@@ -52,14 +52,15 @@ internal class SheetMotionController(
                     translationY.animateTo(
                         targetValue = targetY,
                         initialVelocity = initialVelocity,
-                        animationSpec = animationSpec
+                        animationSpec = animationSpec.endingWithin(HALF_PIXEL)
                     )
                 }
                 launch {
+                    // The fraction falls as the sheet goes down, hence the sign.
                     expansionFraction.animateTo(
                         targetValue = targetFraction,
-                        initialVelocity = initialVelocity / velocityScale,
-                        animationSpec = animationSpec
+                        initialVelocity = -initialVelocity / velocityScale,
+                        animationSpec = animationSpec.endingWithin(HALF_PIXEL / velocityScale)
                     )
                 }
             }
@@ -86,3 +87,5 @@ internal class SheetMotionController(
         }
     }
 }
+
+private const val HALF_PIXEL = 0.5f

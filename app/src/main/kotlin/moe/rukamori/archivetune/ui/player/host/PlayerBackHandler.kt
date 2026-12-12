@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -27,7 +28,11 @@ internal fun PlayerBackHandler(
             .distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = false)
 
-    BackHandler(enabled = playerExpansionAnimatable.value > 0.5f) {
+    val isPlayerOpen by remember(playerExpansionAnimatable) {
+        derivedStateOf { playerExpansionAnimatable.value > 0.5f }
+    }
+
+    BackHandler(enabled = isPlayerOpen) {
         when {
             isPlayerLyricsVisible -> {
                 playerViewModel.setLyricsVisible(false)

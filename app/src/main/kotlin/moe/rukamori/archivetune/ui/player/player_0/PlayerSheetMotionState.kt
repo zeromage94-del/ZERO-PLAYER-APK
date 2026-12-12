@@ -9,9 +9,7 @@ package moe.rukamori.archivetune.ui.player.player_0
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.AnimationVector1D
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.MutatorMutex
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -33,12 +31,14 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.LocalAnimationsDisabled
 import moe.rukamori.archivetune.constants.FloatingToolbarHorizontalPadding
 import moe.rukamori.archivetune.ui.player.host.PlayerDockGeometry
 import moe.rukamori.archivetune.ui.player.player_0.scoped.FullPlayerVisualState
 import moe.rukamori.archivetune.ui.player.player_0.scoped.SheetMotionController
+import moe.rukamori.archivetune.ui.player.player_0.scoped.SheetMotionSpecs
 import moe.rukamori.archivetune.ui.player.player_0.scoped.SheetVisualState
 import moe.rukamori.archivetune.ui.player.player_0.scoped.rememberFullPlayerVisualState
 import moe.rukamori.archivetune.ui.player.player_0.scoped.rememberSheetVisualState
@@ -46,10 +46,7 @@ import moe.rukamori.archivetune.ui.state.PlayerSheetState
 import moe.rukamori.archivetune.ui.state.PlayerUiState
 import moe.rukamori.archivetune.ui.theme.YdsInsets
 
-private val TapSheetAnimationSpec: AnimationSpec<Float> = spring(
-    dampingRatio = 0.78f,
-    stiffness = Spring.StiffnessMediumLow,
-)
+private val TapSheetAnimationSpec: AnimationSpec<Float> = SheetMotionSpecs.sheet()
 
 @Stable
 internal class PlayerSheetMotionScope(
@@ -107,30 +104,49 @@ internal class PlayerSheetMotionScope(
             isSheetSettlingState.value = value
         }
 
-    fun collapse() {
-        scope.launch {
-            if (isSheetSettlingState.value) return@launch
-            isSheetSettlingState.value = true
-            try {
-                motionController.animateTo(false, true, collapsedY, animationSpec = tapAnimationSpec)
-                currentSheetState = PlayerSheetState.COLLAPSED
-            } finally {
-                isSheetSettlingState.value = false
-            }
-        }
-    }
+    /** The finger is moving the player, the queue or the lyrics. */
+    var isDragging by mutableStateOf(false)
 
-    fun expand() {
-        scope.launch {
-            if (isSheetSettlingState.value) return@launch
-            isSheetSettlingState.value = true
-            try {
-                motionController.animateTo(true, true, collapsedY, animationSpec = tapAnimationSpec)
-                currentSheetState = PlayerSheetState.EXPANDED
-            } finally {
-                isSheetSettlingState.value = false
+    /** Something of the player is moving. To be read in a derived state: it depends on what changes every frame. */
+    val isInMotion: Boolean
+        get() =
+            isDragging ||
+                isSheetSettling ||
+                translationY.isRunning ||
+                expansionFraction.isRunning ||
+                lyricsFraction.isRunning ||
+                queueFraction.isRunning ||
+                visualOvershootScaleY.isRunning ||
+                offsetAnimatable.isRunning ||
+                isPreparingLyricsProvider() ||
+                isPreparingQueueProvider() ||
+                predictiveBackProgress > 0f
+
+    private var settleJob: Job? = null
+
+    fun collapse() = settle(expanded = false)
+
+    fun expand() = settle(expanded = true)
+
+    /** Answers at once, also in the middle of the opposite movement, which goes on from its current speed. */
+    private fun settle(expanded: Boolean) {
+        settleJob?.cancel()
+        settleJob =
+            scope.launch {
+                isSheetSettlingState.value = true
+                try {
+                    motionController.animateTo(
+                        targetExpanded = expanded,
+                        canExpand = true,
+                        collapsedY = collapsedY,
+                        animationSpec = tapAnimationSpec,
+                        initialVelocity = translationY.velocity,
+                    )
+                    currentSheetState = if (expanded) PlayerSheetState.EXPANDED else PlayerSheetState.COLLAPSED
+                } finally {
+                    if (settleJob === coroutineContext[Job]) isSheetSettlingState.value = false
+                }
             }
-        }
     }
 }
 
@@ -190,7 +206,7 @@ internal fun rememberPlayerSheetMotionScope(
     val visualOvershootScaleY = remember { Animatable(1f) }
     val predictiveBackProgressState = remember { mutableStateOf(0f) }
     val isSheetSettlingState = remember { mutableStateOf(false) }
-    val predictiveBackProgress by predictiveBackProgressState
+    val predictiveBackProgressProvider = remember { { predictiveBackProgressState.value } }
 
     val offsetAnimatable = remember { Animatable(0f) }
 
@@ -214,7 +230,7 @@ internal fun rememberPlayerSheetMotionScope(
                     withFrameNanos { }
                     lyricsFraction.animateTo(
                         targetValue = 1f,
-                        animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)
+                        animationSpec = SheetMotionSpecs.layer
                     )
                 } finally {
                     isPreparingLyricsState.value = false
@@ -222,14 +238,14 @@ internal fun rememberPlayerSheetMotionScope(
             } else {
                 lyricsFraction.animateTo(
                     targetValue = 1f,
-                    animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)
+                    animationSpec = SheetMotionSpecs.layer
                 )
             }
         } else {
             isPreparingLyricsState.value = false
             lyricsFraction.animateTo(
                 targetValue = 0f,
-                animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)
+                animationSpec = SheetMotionSpecs.layer
             )
         }
     }
@@ -240,7 +256,7 @@ internal fun rememberPlayerSheetMotionScope(
             if (queueFraction.targetValue != 0f) {
                 queueFraction.animateTo(
                     targetValue = 0f,
-                    animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)
+                    animationSpec = SheetMotionSpecs.layer
                 )
             }
         } else {
@@ -251,7 +267,7 @@ internal fun rememberPlayerSheetMotionScope(
                     withFrameNanos { }
                     queueFraction.animateTo(
                         targetValue = 0.45f,
-                        animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)
+                        animationSpec = SheetMotionSpecs.layer
                     )
                 } finally {
                     isPreparingQueueState.value = false
@@ -259,7 +275,7 @@ internal fun rememberPlayerSheetMotionScope(
             } else if (queueFraction.value < 0.05f && queueFraction.targetValue < 0.05f && !isPreparingQueueState.value) {
                 queueFraction.animateTo(
                     targetValue = 0.45f,
-                    animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)
+                    animationSpec = SheetMotionSpecs.layer
                 )
             }
         }
@@ -282,7 +298,7 @@ internal fun rememberPlayerSheetMotionScope(
                         if (currentState.isQueueVisible) {
                             queueFraction.animateTo(
                                 targetValue = target,
-                                animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)
+                                animationSpec = SheetMotionSpecs.layer
                             )
                         }
                     } finally {
@@ -292,7 +308,7 @@ internal fun rememberPlayerSheetMotionScope(
             } else {
                 queueFraction.animateTo(
                     targetValue = target,
-                    animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)
+                    animationSpec = SheetMotionSpecs.layer
                 )
             }
         }
@@ -303,7 +319,7 @@ internal fun rememberPlayerSheetMotionScope(
         scope.launch {
             queueFraction.animateTo(
                 targetValue = 0f,
-                animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)
+                animationSpec = SheetMotionSpecs.layer
             )
         }
         currentOnCloseQueueClick()
@@ -333,7 +349,7 @@ internal fun rememberPlayerSheetMotionScope(
             translationY = translationY,
             expansionFraction = expansionFraction,
             mutex = mutatorMutex,
-            defaultAnimationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow),
+            defaultAnimationSpec = SheetMotionSpecs.sheet(),
             expandedY = expandedY
         )
     }
@@ -341,7 +357,7 @@ internal fun rememberPlayerSheetMotionScope(
     LaunchedEffect(collapsedY, motionController) {
         if (currentSheetState == PlayerSheetState.COLLAPSED) {
             if (translationY.value >= screenHeightPx - 1f && collapsedY < screenHeightPx) {
-                translationY.animateTo(collapsedY, spring(stiffness = Spring.StiffnessMediumLow))
+                translationY.animateTo(collapsedY, SheetMotionSpecs.sheet())
             } else {
                 motionController.syncToExpansion(collapsedY)
             }
@@ -365,7 +381,7 @@ internal fun rememberPlayerSheetMotionScope(
     val sheetVisualState = rememberSheetVisualState(
         showPlayerContentArea = true,
         collapsedStateHorizontalPadding = collapsedHorizontalInset,
-        predictiveBackCollapseProgress = predictiveBackProgress,
+        predictiveBackCollapseProgress = predictiveBackProgressProvider,
         currentSheetContentState = currentSheetState,
         playerContentExpansionFraction = expansionFraction,
         containerHeight = screenHeightDp,

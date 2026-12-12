@@ -58,7 +58,6 @@ import moe.rukamori.archivetune.constants.HomeBackgroundStyleKey
 import moe.rukamori.archivetune.constants.RandomHomeBackgroundOnStartupKey
 import moe.rukamori.archivetune.ui.component.PreferenceGroup
 import moe.rukamori.archivetune.ui.component.SwitchPreference
-import moe.rukamori.archivetune.ui.screens.settings.ApplyRefreshRate
 import moe.rukamori.archivetune.ui.screens.settings.BlurRadiusSliderItem
 import moe.rukamori.archivetune.ui.screens.settings.HomeBackgroundSelector
 import moe.rukamori.archivetune.ui.screens.settings.HomeBackgroundSliderItem
@@ -93,7 +92,6 @@ fun GraphicsSettings(navController: NavController) {
 
     val supportedHighestFps = rememberSupportedHighestFps()
     val isHighRefreshRateSupported = supportedHighestFps > GraphicsContract.HIGH_REFRESH_RATE_THRESHOLD_FPS
-    ApplyRefreshRate(isEnabled = forceHighRefreshRate && isHighRefreshRateSupported, targetFps = supportedHighestFps)
 
     val state = GraphicsSettingsUiState(
         blurNavBar = blurNavBar,

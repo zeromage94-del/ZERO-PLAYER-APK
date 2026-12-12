@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -42,7 +43,7 @@ internal fun PlayerImmersiveCoverCarousel(
     carousel: SongCarousel,
     state: PlayerUiState,
     immersiveTransitionAlpha: Float,
-    queueArtworkFade: Float,
+    queueArtworkFade: () -> Float,
     lyricsFractionProvider: () -> Float,
     queueFractionProvider: () -> Float,
     modifier: Modifier = Modifier,
@@ -56,10 +57,10 @@ internal fun PlayerImmersiveCoverCarousel(
 
     var artworkWidthPx by remember { mutableFloatStateOf(0f) }
 
-    val isImmersiveSwipeEnabled = state.isImmersiveEnabled &&
-        !state.isLyricsVisible &&
-        lyricsFractionProvider() < 0.05f &&
-        queueFractionProvider() < 0.05f
+    val areSheetsClosed by remember(lyricsFractionProvider, queueFractionProvider) {
+        derivedStateOf { lyricsFractionProvider() < 0.05f && queueFractionProvider() < 0.05f }
+    }
+    val isImmersiveSwipeEnabled = state.isImmersiveEnabled && !state.isLyricsVisible && areSheetsClosed
 
     Box(
         modifier = modifier
@@ -88,6 +89,7 @@ internal fun PlayerImmersiveCoverCarousel(
                                 placeholderMemoryCacheKey(holdOverUrl)
                             }
                         }
+                        .playerCoverSize(context)
                         .build()
                 }
                 val slotPainter = rememberAsyncImagePainter(model = slotRequest)
@@ -98,11 +100,11 @@ internal fun PlayerImmersiveCoverCarousel(
                         .graphicsLayer {
                             val o = carousel.offsetOf(slot)
                             val hideForMorph = isCurrent && state.isImmersiveEnabled && (coverMorphState?.isMorphActive() == true)
-                            alpha = if (abs(o) >= 1f || hideForMorph) 0f else immersiveTransitionAlpha * queueArtworkFade
+                            alpha = if (abs(o) >= 1f || hideForMorph) 0f else immersiveTransitionAlpha * queueArtworkFade()
                             translationX = o * size.width
                             clip = true
                         }
-                        .artworkBottomFade(immersiveTransitionAlpha * queueArtworkFade)
+                        .artworkBottomFade { immersiveTransitionAlpha * queueArtworkFade() }
                 ) {
                     Image(
                         painter = slotPainter,

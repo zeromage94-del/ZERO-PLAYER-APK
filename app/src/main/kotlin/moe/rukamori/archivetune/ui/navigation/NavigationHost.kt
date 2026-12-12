@@ -9,6 +9,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,6 +31,7 @@ import dev.chrisbanes.haze.hazeSource
 import moe.rukamori.archivetune.BuildConfig
 import moe.rukamori.archivetune.constants.UpdateChannel
 import moe.rukamori.archivetune.defaultUpdateChannel
+import moe.rukamori.archivetune.ui.component.HighFrameRateWhile
 import moe.rukamori.archivetune.ui.navigation.navigationEnterTransition
 import moe.rukamori.archivetune.ui.navigation.navigationExitTransition
 import moe.rukamori.archivetune.ui.navigation.navigationPopEnterTransition
@@ -94,102 +96,106 @@ fun NavigationHost(
         navigationItems.map(Screens::route)
     }
 
-    SharedTransitionLayout {
-        CompositionLocalProvider(LocalSharedTransitionScope provides this) {
-            NavHost(
-                navController = navController,
-                startDestination =
-                    when (tabOpenedFromShortcut ?: defaultOpenTab) {
-                        NavigationTab.HOME -> Screens.Home.route
-                        NavigationTab.LIBRARY -> Screens.Library.route
-                        else -> Screens.Home.route
+    // Two screens are on display only while one replaces the other.
+    val visibleEntries by navController.visibleEntries.collectAsState()
+    HighFrameRateWhile(inMotion = { visibleEntries.size > 1 }) {
+        SharedTransitionLayout {
+            CompositionLocalProvider(LocalSharedTransitionScope provides this) {
+                NavHost(
+                    navController = navController,
+                    startDestination =
+                        when (tabOpenedFromShortcut ?: defaultOpenTab) {
+                            NavigationTab.HOME -> Screens.Home.route
+                            NavigationTab.LIBRARY -> Screens.Library.route
+                            else -> Screens.Home.route
+                        },
+                    enterTransition = {
+                        navigationEnterTransition(
+                            disableAnimations = disableAnimations,
+                            topLevelScreens = topLevelScreens,
+                        )
                     },
-                enterTransition = {
-                    navigationEnterTransition(
-                        disableAnimations = disableAnimations,
-                        topLevelScreens = topLevelScreens,
-                    )
-                },
-                exitTransition = {
-                    navigationExitTransition(
-                        disableAnimations = disableAnimations,
-                        topLevelScreens = topLevelScreens,
-                    )
-                },
-                popEnterTransition = {
-                    navigationPopEnterTransition(
-                        disableAnimations = disableAnimations,
-                        topLevelScreens = topLevelScreens,
-                    )
-                },
-                popExitTransition = {
-                    navigationPopExitTransition(
-                        disableAnimations = disableAnimations,
-                        topLevelScreens = topLevelScreens,
-                    )
-                },
-                modifier =
-                    modifier
-                        .then(if (hazeState != null) Modifier.hazeSource(hazeState) else Modifier)
-                        .then(
-                            if (isTvDevice) {
-                                Modifier
-                                    .focusRequester(contentAreaFocusRequester)
-                                    .focusGroup()
-                                    .focusable()
-                            } else {
-                                Modifier
-                            },
-                        ).nestedScroll(
-                            topAppBarScrollBehavior.nestedScrollConnection,
-                        ),
-            ) {
-                if (BuildConfig.UPDATER_AVAILABLE) {
-                    yumaComposable(
-                        route = SettingsRoutes.UPDATE_PATTERN,
-                        arguments =
-                            listOf(
-                                navArgument("autostart") {
-                                    type = NavType.StringType
-                                    nullable = true
-                                    defaultValue = null
+                    exitTransition = {
+                        navigationExitTransition(
+                            disableAnimations = disableAnimations,
+                            topLevelScreens = topLevelScreens,
+                        )
+                    },
+                    popEnterTransition = {
+                        navigationPopEnterTransition(
+                            disableAnimations = disableAnimations,
+                            topLevelScreens = topLevelScreens,
+                        )
+                    },
+                    popExitTransition = {
+                        navigationPopExitTransition(
+                            disableAnimations = disableAnimations,
+                            topLevelScreens = topLevelScreens,
+                        )
+                    },
+                    modifier =
+                        modifier
+                            .then(if (hazeState != null) Modifier.hazeSource(hazeState) else Modifier)
+                            .then(
+                                if (isTvDevice) {
+                                    Modifier
+                                        .focusRequester(contentAreaFocusRequester)
+                                        .focusGroup()
+                                        .focusable()
+                                } else {
+                                    Modifier
                                 },
-                                navArgument("download") {
-                                    type = NavType.StringType
-                                    nullable = true
-                                    defaultValue = null
-                                },
+                            ).nestedScroll(
+                                topAppBarScrollBehavior.nestedScrollConnection,
                             ),
-                    ) { backStackEntry ->
-                        val autostart = backStackEntry.arguments?.let { args ->
-                            val raw = args.getString("autostart") ?: args.getString("download")
-                            raw == "1" || raw.equals("true", ignoreCase = true)
-                        } ?: false
+                ) {
+                    if (BuildConfig.UPDATER_AVAILABLE) {
+                        yumaComposable(
+                            route = SettingsRoutes.UPDATE_PATTERN,
+                            arguments =
+                                listOf(
+                                    navArgument("autostart") {
+                                        type = NavType.StringType
+                                        nullable = true
+                                        defaultValue = null
+                                    },
+                                    navArgument("download") {
+                                        type = NavType.StringType
+                                        nullable = true
+                                        defaultValue = null
+                                    },
+                                ),
+                        ) { backStackEntry ->
+                            val autostart = backStackEntry.arguments?.let { args ->
+                                val raw = args.getString("autostart") ?: args.getString("download")
+                                raw == "1" || raw.equals("true", ignoreCase = true)
+                            } ?: false
 
-                        UpdateScreen(
+                            UpdateScreen(
+                                navController = navController,
+                                onUpToDate = onClearUpdateBadge,
+                                autostart = autostart,
+                            )
+                        }
+                    }
+
+                    yumaComposable(SettingsRoutes.ROOT) {
+                        SettingsScreen(
                             navController = navController,
-                            onUpToDate = onClearUpdateBadge,
-                            autostart = autostart,
+                            updateState = updateState,
+                            onClearUpdateBadge = onClearUpdateBadge,
                         )
                     }
-                }
 
-                yumaComposable(SettingsRoutes.ROOT) {
-                    SettingsScreen(
-                        navController = navController,
-                        updateState = updateState,
-                        onClearUpdateBadge = onClearUpdateBadge,
+                    navigationBuilder(
+                        navController,
+                        topAppBarScrollBehavior,
+                        updateState,
+                        disableAnimations,
+                        homeScrollConnection = homeScrollConnection,
+                        searchScrollConnection = searchScrollConnection,
                     )
                 }
-
-                navigationBuilder(
-                    navController,
-                    topAppBarScrollBehavior,
-                    updateState,
-                    disableAnimations,
-                    homeScrollConnection = homeScrollConnection,
-                    searchScrollConnection = searchScrollConnection,
-                )
             }
         }
     }

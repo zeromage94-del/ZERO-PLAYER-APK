@@ -27,7 +27,6 @@ import kotlin.coroutines.cancellation.CancellationException
 internal fun PlayerSheetPredictiveBackHandler(
     enabled: Boolean,
     currentSheetState: PlayerSheetState,
-    predictiveBackFractionValue: Float,
     onPredictiveBackFractionChanged: (Float) -> Unit,
     sheetCollapsedTargetY: Float,
     sheetExpandedTargetY: Float,

@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
@@ -45,6 +48,14 @@ internal fun BoxScope.NavigationToolbarBridge(
     onSearchItemDoubleClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val isPlayerOpen by remember(playerExpansionAnimatable) {
+        derivedStateOf { playerExpansionAnimatable.value >= SettingsDimensions.FullyExpandedThreshold }
+    }
+    // Turning the blur on costs whole frames: never while the player covers the bar or comes off it.
+    val isPlayerAtRest by remember(playerExpansionAnimatable) {
+        derivedStateOf { playerExpansionAnimatable.value < PLAYER_AT_REST_FRACTION }
+    }
+
     FloatingNavigationToolbar(
         items = navigationItems,
         pureBlack = pureBlack,
@@ -52,10 +63,10 @@ internal fun BoxScope.NavigationToolbarBridge(
         hazeState = hazeState,
         blurNavBar = blurNavBar,
         blurRadius = blurRadius,
-        showBorder = !isMiniPlayerActive || playerExpansionAnimatable.value >= SettingsDimensions.FullyExpandedThreshold,
-        blurEnabled = bottomNavigationBarHeight != 0.dp &&
-            playerExpansionAnimatable.value < bottomNavigationBarHeight.coerceAtMost(navVisibleHeight) / navVisibleHeight,
-        visibilityFactor = scrollVisibilityFactor * (1f - playerExpansionAnimatable.value.coerceIn(0f, 1f)),
+        showBorder = !isMiniPlayerActive || isPlayerOpen,
+        blurEnabled = bottomNavigationBarHeight != 0.dp && isPlayerAtRest,
+        visibilityFactor = scrollVisibilityFactor,
+        coveredFraction = { playerExpansionAnimatable.value },
         modifier =
             modifier
                 .fillMaxWidth()
@@ -92,3 +103,5 @@ internal fun BoxScope.NavigationToolbarBridge(
         onSearchItemDoubleClick = onSearchItemDoubleClick,
     )
 }
+
+private const val PLAYER_AT_REST_FRACTION = 0.01f

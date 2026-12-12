@@ -47,7 +47,8 @@ fun rememberAmbientClock(running: Boolean = true): () -> Float {
             withInfiniteAnimationFrameNanos { nanos ->
                 if (startNanos < 0L) startNanos = nanos
                 val elapsedSec = (nanos - startNanos) / 1_000_000_000f
-                time.floatValue = (resumeFrom + elapsedSec) % LoopSeconds
+                // In steps: the frames between two of them change nothing and do not draw it again.
+                time.floatValue = floor((resumeFrom + elapsedSec) % LoopSeconds * StepsPerSecond) / StepsPerSecond
             }
         }
     }
@@ -75,7 +76,7 @@ fun AmbientBackdrop(
                         onDrawBehind {
                             if (size.width < 1f || size.height < 1f) return@onDrawBehind
                             // Tempo lido só na fase de desenho: avança o quadro sem recompor.
-                            val t = floor(currentTime() * StepsPerSecond) / StepsPerSecond
+                            val t = currentTime()
                             shader.setAgslUniform("resolution", size.width, size.height)
                             shader.setAgslUniform("time", t)
                             shader.setAgslColorUniform("seamLeft", colors.tone(ToneSeamLeft).toArgb())
@@ -99,7 +100,7 @@ fun AmbientBackdrop(
                         onDrawBehind {
                             if (size.width < 1f || size.height < 1f) return@onDrawBehind
                             drawRect(deep)
-                            val t = floor(currentTime() * StepsPerSecond) / StepsPerSecond * (2f * PI.toFloat() / LoopSeconds)
+                            val t = currentTime() * (2f * PI.toFloat() / LoopSeconds)
                             translate(size.width * (0.24f + 0.18f * sin(t * 2.0f + 0.4f)), size.height * (0.58f + 0.12f * cos(t * 4.0f))) {
                                 drawCircle(radialLeft, radius = radius, center = Offset.Zero)
                             }

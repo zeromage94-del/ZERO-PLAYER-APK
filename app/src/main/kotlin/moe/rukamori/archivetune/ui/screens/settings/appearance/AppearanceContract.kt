@@ -16,7 +16,6 @@ import moe.rukamori.archivetune.constants.SplashShapePreference
 internal object AppearanceContract {
     const val HIGH_REFRESH_RATE_THRESHOLD_FPS = 60.5f
     const val DEFAULT_STANDARD_REFRESH_RATE_FPS = 60f
-    const val DEFAULT_REFRESH_RATE_REQUEST = 0f
 
     val HOME_BACKGROUND_PARALLAX_RANGE = 0.1f..1.5f
     val HOME_BACKGROUND_BRIGHTNESS_RANGE = 0.1f..1.5f

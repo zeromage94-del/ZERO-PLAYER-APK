@@ -190,10 +190,9 @@ fun PlayerBackgroundLayers(
             blurOverlayAlpha = blurOverlayAlpha
         )
 
-        val queueArtworkFade by remember {
-            derivedStateOf {
-                (1f - (currentQueueProvider() - 0.45f) / (0.85f - 0.45f)).coerceIn(0f, 1f)
-            }
+        // Read while drawing: the queue changes it on every frame.
+        val queueArtworkFade = remember {
+            { (1f - (currentQueueProvider() - 0.45f) / (0.85f - 0.45f)).coerceIn(0f, 1f) }
         }
 
         if (carousel != null && carousel.slots.isNotEmpty()) {
@@ -210,12 +209,7 @@ fun PlayerBackgroundLayers(
                 onAction = onAction
             )
         } else {
-            val painters = rememberPlayerBackgroundPainters(
-                targetUrl = targetUrl,
-                needsBlur = needsBlur
-            )
-
-            val painter = painters.currentClearPainter
+            val painter = rememberPlayerClearPainter(targetUrl)
             if (painter != null) {
                 Image(
                     painter = painter,
@@ -224,7 +218,7 @@ fun PlayerBackgroundLayers(
                         .fillMaxWidth()
                         .aspectRatio(0.75f)
                         .align(Alignment.TopCenter)
-                        .artworkBottomFade(immersiveTransitionAlpha * queueArtworkFade),
+                        .artworkBottomFade { immersiveTransitionAlpha * queueArtworkFade() },
                     contentScale = ContentScale.Crop,
                     alignment = Alignment.TopCenter
                 )

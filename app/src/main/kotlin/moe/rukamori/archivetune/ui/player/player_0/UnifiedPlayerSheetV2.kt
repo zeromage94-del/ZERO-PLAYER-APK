@@ -36,6 +36,7 @@ import moe.rukamori.archivetune.constants.BlurNavBarKey
 import moe.rukamori.archivetune.constants.DisableBlurKey
 import moe.rukamori.archivetune.constants.EnableHapticFeedbackKey
 import moe.rukamori.archivetune.playback.audio.AudioSignalPathState
+import moe.rukamori.archivetune.ui.component.HighFrameRateWhile
 import moe.rukamori.archivetune.ui.component.LikeBurstOverlay
 import moe.rukamori.archivetune.ui.component.LikeBurstState
 import moe.rukamori.archivetune.ui.player.host.MiniPlayerDropState
@@ -166,83 +167,89 @@ fun UnifiedPlayerSheetV2(
             statusBarTopPx = statusBarTopPx,
         )
 
-        PlayerSheetScaffold(
-            sheetVisualState = motionScope.sheetVisualState,
-            currentSheetState = motionScope.currentSheetState,
-            expansionFraction = motionScope.expansionFraction,
-            offsetAnimatable = motionScope.offsetAnimatable,
-            visualOvershootScaleY = motionScope.visualOvershootScaleY,
-            miniDismissGestureHandler = gestures.miniDismissGestureHandler,
-            dragHandler = gestures.dragHandler,
-            screenHeightPx = motionScope.screenHeightPx,
-            screenWidthPx = motionScope.screenWidthPx,
-            density = density,
-            pillShape = pillShape,
-            backdropModifier = Modifier
-                .playerSheetBackdrop(
-                    hazeState = hazeState,
-                    hazeStyle = miniHazeStyle,
-                    backgroundBrush = backgroundGradient,
-                    pureBlack = pureBlack,
-                    expansionFractionProvider = { motionScope.expansionFraction.value },
-                )
-                .playerSheetGlassBorder(
-                    expansionFractionProvider = { motionScope.expansionFraction.value },
-                    density = density
-                ),
-            dropState = dropState,
-            content = {
-                Box(
-                    modifier = Modifier.hazeSource(overlayHazeState)
-                ) {
-                    CompositionLocalProvider(
-                        LocalSongCarousel provides carousel,
-                        LocalCoverMorphState provides coverMorphState,
+        HighFrameRateWhile(
+            inMotion = { motionScope.isInMotion },
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            PlayerSheetScaffold(
+                sheetVisualState = motionScope.sheetVisualState,
+                currentSheetState = motionScope.currentSheetState,
+                expansionFraction = motionScope.expansionFraction,
+                offsetAnimatable = motionScope.offsetAnimatable,
+                visualOvershootScaleY = motionScope.visualOvershootScaleY,
+                miniDismissGestureHandler = gestures.miniDismissGestureHandler,
+                dragHandler = gestures.dragHandler,
+                screenHeightPx = motionScope.screenHeightPx,
+                screenWidthPx = motionScope.screenWidthPx,
+                density = density,
+                pillShape = pillShape,
+                backdropModifier = Modifier
+                    .playerSheetBackdrop(
+                        hazeState = hazeState,
+                        hazeStyle = miniHazeStyle,
+                        backgroundBrush = backgroundGradient,
+                        pureBlack = pureBlack,
+                        expansionFractionProvider = { motionScope.expansionFraction.value },
+                        inMotionProvider = { motionScope.isInMotion },
+                    )
+                    .playerSheetGlassBorder(
+                        expansionFractionProvider = { motionScope.expansionFraction.value },
+                        density = density
+                    ),
+                dropState = dropState,
+                content = {
+                    Box(
+                        modifier = Modifier.hazeSource(overlayHazeState)
                     ) {
-                        UnifiedPlayerSheetLayers(
-                            state = state,
-                            queueState = queueState,
-                            updateState = updateState,
-                            likeBurst = likeBurstState,
-                            miniHorizontalInset = collapsedHorizontalInset,
-                            expansionFractionProvider = { motionScope.expansionFraction.value },
-                            lyricsFractionProvider = motionScope.lyricsFractionProvider,
-                            queueFractionProvider = motionScope.queueFractionProvider,
-                            isPreparingLyricsProvider = motionScope.isPreparingLyricsProvider,
-                            isPreparingQueueProvider = motionScope.isPreparingQueueProvider,
-                            playbackProgress = playbackProgress,
-                            fullPlayerVisualState = motionScope.fullPlayerVisualState,
-                            onAction = onAction,
-                            onCloseLyricsClick = onCloseLyricsClick,
-                            onCloseQueueClick = motionScope.handleCloseQueue,
-                            onMoreQueueClick = { isQueueMenuVisible = true },
-                            onOpenQueue = motionScope.handleOpenQueue,
-                            onMoreLyricsClick = { isLyricsMenuVisible = true },
-                            onSearchLyricsClick = onSearchLyricsClick,
-                            onCollapseClick = { motionScope.collapse() },
-                            onExpandClick = { motionScope.expand() },
-                            onSeek = onSeek,
-                            onSeekStarted = onSeekStarted,
-                            onBackgroundStyleChanged = onBackgroundStyleChanged,
-                            onImmersiveChanged = onImmersiveChanged,
-                            onOpenSettingsMenu = { screen ->
-                                menuInitialScreen = screen
-                                showSettingsMenu = true
-                            },
-                            dragHandler = gestures.dragHandler,
-                            onBadgeClick = { showSignalPathOverlay = !showSignalPathOverlay },
-                        )
+                        CompositionLocalProvider(
+                            LocalSongCarousel provides carousel,
+                            LocalCoverMorphState provides coverMorphState,
+                        ) {
+                            UnifiedPlayerSheetLayers(
+                                state = state,
+                                queueState = queueState,
+                                updateState = updateState,
+                                likeBurst = likeBurstState,
+                                miniHorizontalInset = collapsedHorizontalInset,
+                                expansionFractionProvider = { motionScope.expansionFraction.value },
+                                lyricsFractionProvider = motionScope.lyricsFractionProvider,
+                                queueFractionProvider = motionScope.queueFractionProvider,
+                                isPreparingLyricsProvider = motionScope.isPreparingLyricsProvider,
+                                isPreparingQueueProvider = motionScope.isPreparingQueueProvider,
+                                playbackProgress = playbackProgress,
+                                fullPlayerVisualState = motionScope.fullPlayerVisualState,
+                                onAction = onAction,
+                                onCloseLyricsClick = onCloseLyricsClick,
+                                onCloseQueueClick = motionScope.handleCloseQueue,
+                                onMoreQueueClick = { isQueueMenuVisible = true },
+                                onOpenQueue = motionScope.handleOpenQueue,
+                                onMoreLyricsClick = { isLyricsMenuVisible = true },
+                                onSearchLyricsClick = onSearchLyricsClick,
+                                onCollapseClick = { motionScope.collapse() },
+                                onExpandClick = { motionScope.expand() },
+                                onSeek = onSeek,
+                                onSeekStarted = onSeekStarted,
+                                onBackgroundStyleChanged = onBackgroundStyleChanged,
+                                onImmersiveChanged = onImmersiveChanged,
+                                onOpenSettingsMenu = { screen ->
+                                    menuInitialScreen = screen
+                                    showSettingsMenu = true
+                                },
+                                dragHandler = gestures.dragHandler,
+                                onBadgeClick = { showSignalPathOverlay = !showSignalPathOverlay },
+                            )
+                        }
+
+                        LikeBurstOverlay(state = likeBurstState)
                     }
-
-                    LikeBurstOverlay(state = likeBurstState)
                 }
-            }
-        )
+            )
 
-        CoverMorphLayer(
-            state = state,
-            morphState = coverMorphState,
-        )
+            CoverMorphLayer(
+                state = state,
+                morphState = coverMorphState,
+            )
+        }
 
         PlayerSheetDialogs(
             state = state,

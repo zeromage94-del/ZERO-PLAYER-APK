@@ -267,6 +267,7 @@ internal fun CoverMorphLayer(
                     diskCacheKey(cleanUrl)
                 }
             }
+            .playerCoverSize(context)
             .build()
     }
     val asyncPainter = rememberAsyncImagePainter(model = request)

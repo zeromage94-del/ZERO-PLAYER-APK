@@ -8,8 +8,6 @@ package moe.rukamori.archivetune.ui.player.player_0
 
 import android.view.View
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -17,6 +15,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.ui.player.player_0.buttons.PlayerAction
 import moe.rukamori.archivetune.ui.player.player_0.scoped.PlayerSheetPredictiveBackHandler
+import moe.rukamori.archivetune.ui.player.player_0.scoped.SheetMotionSpecs
 import moe.rukamori.archivetune.ui.player.player_0.scoped.SheetVerticalDragGestureHandler
 import moe.rukamori.archivetune.ui.state.PlayerSheetState
 import moe.rukamori.archivetune.ui.state.PlayerUiState
@@ -70,14 +69,14 @@ internal fun rememberPlayerSheetGestures(
             screenWidthPxProvider = { motionScope.screenWidthPx },
             currentSheetStateProvider = { motionScope.currentSheetState },
             visualOvershootScaleY = motionScope.visualOvershootScaleY,
-            onDraggingChange = {},
+            onDraggingChange = { motionScope.isDragging = it },
             onDraggingPlayerAreaChange = {},
             onAnimateSheet = { targetExpanded, spec, velocity ->
                 motionScope.motionController.animateTo(
                     targetExpanded = targetExpanded,
                     canExpand = true,
                     collapsedY = motionScope.collapsedY,
-                    animationSpec = spec ?: spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow),
+                    animationSpec = spec ?: SheetMotionSpecs.sheet(),
                     initialVelocity = velocity
                 )
             },
@@ -103,7 +102,7 @@ internal fun rememberPlayerSheetGestures(
     ) {
         if (motionScope.lyricsFraction.value > 0.01f || state.isLyricsVisible) {
             motionScope.scope.launch {
-                motionScope.lyricsFraction.animateTo(0f, spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow))
+                motionScope.lyricsFraction.animateTo(0f, SheetMotionSpecs.layer)
             }
             currentOnCloseLyricsClick()
         }
@@ -115,7 +114,6 @@ internal fun rememberPlayerSheetGestures(
     PlayerSheetPredictiveBackHandler(
         enabled = motionScope.currentSheetState == PlayerSheetState.EXPANDED && !motionScope.isSheetSettling && !state.isLyricsVisible && !state.isQueueVisible,
         currentSheetState = motionScope.currentSheetState,
-        predictiveBackFractionValue = motionScope.predictiveBackProgress,
         onPredictiveBackFractionChanged = { motionScope.predictiveBackProgress = it },
         sheetCollapsedTargetY = motionScope.collapsedY,
         sheetExpandedTargetY = motionScope.expandedY,

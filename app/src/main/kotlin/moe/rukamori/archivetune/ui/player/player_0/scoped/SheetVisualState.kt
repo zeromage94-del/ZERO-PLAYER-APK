@@ -36,7 +36,8 @@ internal data class SheetVisualState(
 internal fun rememberSheetVisualState(
     showPlayerContentArea: Boolean,
     collapsedStateHorizontalPadding: Dp,
-    predictiveBackCollapseProgress: Float,
+    /** Read while laying out and drawing: the gesture changes it on every frame. */
+    predictiveBackCollapseProgress: () -> Float,
     currentSheetContentState: PlayerSheetState,
     playerContentExpansionFraction: Animatable<Float, AnimationVector1D>,
     containerHeight: Dp,
@@ -58,14 +59,14 @@ internal fun rememberSheetVisualState(
 
     val miniHeightPx = remember(density) { with(density) { miniPlayerHeightDp.toPx() } }
     val containerHeightPx = remember(containerHeight, density) { with(density) { containerHeight.toPx() } }
-    val predictiveBackCollapseProgressState = rememberUpdatedState(predictiveBackCollapseProgress)
 
     val visualSheetTranslationYProvider: () -> Float = remember(
         currentSheetTranslationY,
+        predictiveBackCollapseProgress,
         sheetCollapsedTargetY
     ) {
         {
-            val progress = predictiveBackCollapseProgressState.value
+            val progress = predictiveBackCollapseProgress()
             currentSheetTranslationY.value * (1f - progress) + (sheetCollapsedTargetY * progress)
         }
     }
@@ -81,7 +82,7 @@ internal fun rememberSheetVisualState(
     ) {
         {
             if (showPlayerContentArea) {
-                val effectiveFraction = playerContentExpansionFraction.value * (1f - predictiveBackCollapseProgress)
+                val effectiveFraction = playerContentExpansionFraction.value * (1f - predictiveBackCollapseProgress())
                 val safeFraction = effectiveFraction.coerceIn(0f, 1f)
                 val translationY = visualSheetTranslationYProvider()
 
@@ -110,7 +111,7 @@ internal fun rememberSheetVisualState(
         {
             val collapsedCornerTarget = 32.dp
             val expandedTarget = 0.dp
-            val effectiveFraction = playerContentExpansionFraction.value * (1f - predictiveBackCollapseProgress)
+            val effectiveFraction = playerContentExpansionFraction.value * (1f - predictiveBackCollapseProgress())
             val safeFraction = effectiveFraction.coerceIn(0f, 1f)
 
             if (showPlayerContentArea) {
@@ -133,7 +134,7 @@ internal fun rememberSheetVisualState(
         {
             val collapsedRadius = 32.dp
             val expandedTarget = 0.dp
-            val effectiveFraction = playerContentExpansionFraction.value * (1f - predictiveBackCollapseProgress)
+            val effectiveFraction = playerContentExpansionFraction.value * (1f - predictiveBackCollapseProgress())
             val safeFraction = effectiveFraction.coerceIn(0f, 1f)
 
             if (showPlayerContentArea) {
@@ -161,7 +162,7 @@ internal fun rememberSheetVisualState(
     ) {
         {
             if (showPlayerContentArea) {
-                val effectiveFraction = playerContentExpansionFraction.value * (1f - predictiveBackCollapseProgress)
+                val effectiveFraction = playerContentExpansionFraction.value * (1f - predictiveBackCollapseProgress())
                 val safeFraction = effectiveFraction.coerceIn(0f, 1f)
                 androidx.compose.ui.util.lerp(collapsedStateHorizontalPaddingPx, 0f, safeFraction)
             } else {

@@ -9,8 +9,6 @@ package moe.rukamori.archivetune.ui.player.player_0.scoped
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.AnimationVector1D
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.pointer.util.VelocityTracker
@@ -257,10 +255,7 @@ internal class SheetVerticalDragGestureHandler(
                 launch {
                     visualOvershootScaleY.animateTo(
                         targetValue = 1f,
-                        animationSpec = spring(
-                            dampingRatio = 0.78f,
-                            stiffness = Spring.StiffnessMediumLow
-                        )
+                        animationSpec = SheetMotionSpecs.sheet()
                     )
                 }
 
@@ -268,10 +263,7 @@ internal class SheetVerticalDragGestureHandler(
                     launch {
                         targetFractionAnimatable.animateTo(
                             targetValue = targetFraction,
-                            animationSpec = spring(
-                                dampingRatio = 0.78f,
-                                stiffness = Spring.StiffnessMediumLow
-                            ),
+                            animationSpec = SheetMotionSpecs.layer,
                             initialVelocity = l2Velocity
                         )
                     }
@@ -279,10 +271,7 @@ internal class SheetVerticalDragGestureHandler(
                         launch {
                             onAnimateSheet(
                                 true,
-                                spring(
-                                    dampingRatio = 0.78f,
-                                    stiffness = Spring.StiffnessMediumLow
-                                ),
+                                SheetMotionSpecs.sheet(),
                                 verticalVelocity
                             )
                         }
@@ -293,10 +282,7 @@ internal class SheetVerticalDragGestureHandler(
                     launch {
                         targetFractionAnimatable.animateTo(
                             targetValue = 0f,
-                            animationSpec = spring(
-                                dampingRatio = 0.78f,
-                                stiffness = Spring.StiffnessMediumLow
-                            ),
+                            animationSpec = SheetMotionSpecs.layer,
                             initialVelocity = l2Velocity
                         )
                     }
@@ -314,10 +300,7 @@ internal class SheetVerticalDragGestureHandler(
                             launch {
                                 onAnimateSheet(
                                     true,
-                                    spring(
-                                        dampingRatio = 0.78f,
-                                        stiffness = Spring.StiffnessMediumLow
-                                    ),
+                                    SheetMotionSpecs.sheet(),
                                     verticalVelocity
                                 )
                             }
@@ -329,19 +312,13 @@ internal class SheetVerticalDragGestureHandler(
                                 visualOvershootScaleY.snapTo(initialSquash)
                                 visualOvershootScaleY.animateTo(
                                     targetValue = 1f,
-                                    animationSpec = spring(
-                                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                                        stiffness = Spring.StiffnessVeryLow
-                                    )
+                                    animationSpec = SheetMotionSpecs.squash
                                 )
                             }
                             launch {
                                 onAnimateSheet(
                                     false,
-                                    spring(
-                                        dampingRatio = dynamicDamping,
-                                        stiffness = Spring.StiffnessLow
-                                    ),
+                                    SheetMotionSpecs.sheet(dynamicDamping),
                                     verticalVelocity
                                 )
                             }
@@ -367,19 +344,13 @@ internal class SheetVerticalDragGestureHandler(
                     launch {
                         visualOvershootScaleY.animateTo(
                             targetValue = 1f,
-                            animationSpec = spring(
-                                dampingRatio = 0.78f,
-                                stiffness = Spring.StiffnessMediumLow
-                            )
+                            animationSpec = SheetMotionSpecs.sheet()
                         )
                     }
                     launch {
                         onAnimateSheet(
                             true,
-                            spring(
-                                dampingRatio = 0.78f,
-                                stiffness = Spring.StiffnessMediumLow
-                            ),
+                            SheetMotionSpecs.sheet(),
                             verticalVelocity
                         )
                     }
@@ -393,19 +364,13 @@ internal class SheetVerticalDragGestureHandler(
                         visualOvershootScaleY.snapTo(initialSquash)
                         visualOvershootScaleY.animateTo(
                             targetValue = 1f,
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioMediumBouncy,
-                                stiffness = Spring.StiffnessVeryLow
-                            )
+                            animationSpec = SheetMotionSpecs.squash
                         )
                     }
                     launch {
                         onAnimateSheet(
                             false,
-                            spring(
-                                dampingRatio = dynamicDamping,
-                                stiffness = Spring.StiffnessLow
-                            ),
+                            SheetMotionSpecs.sheet(dynamicDamping),
                             verticalVelocity
                         )
                     }

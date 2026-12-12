@@ -13,20 +13,19 @@ import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.request.crossfade
+import coil3.request.transformations
+import coil3.size.Scale
+import moe.rukamori.archivetune.utils.FastBlurTransformation
 
-internal data class PlayerBackgroundPainters(
-    val currentClearPainter: Painter?,
-    val currentBlurPainter: Painter?
-)
+/** Stretched over the screen, this blur looks like one of 56 dp over the whole player. */
+private const val BlurredCoverSizePx = 128
+private const val BlurredCoverRadiusPx = 11
 
+/** The cover for the background, or null while there is none. */
 @Composable
-internal fun rememberPlayerBackgroundPainters(
-    targetUrl: String?,
-    needsBlur: Boolean
-): PlayerBackgroundPainters {
+internal fun rememberPlayerClearPainter(targetUrl: String?): Painter? {
     val context = LocalContext.current
-
-    val clearImageRequest = remember(targetUrl) {
+    val request = remember(targetUrl) {
         ImageRequest.Builder(context)
             .data(targetUrl)
             .apply {
@@ -35,69 +34,59 @@ internal fun rememberPlayerBackgroundPainters(
                     diskCacheKey(targetUrl)
                 }
             }
+            .playerCoverSize(context)
             .crossfade(500)
             .build()
     }
 
-    val clearPainter = rememberAsyncImagePainter(model = clearImageRequest)
-    var currentClearPainter by remember { mutableStateOf<Painter?>(null) }
-
-    LaunchedEffect(clearPainter, targetUrl) {
+    val painter = rememberAsyncImagePainter(model = request)
+    var current by remember { mutableStateOf<Painter?>(null) }
+    LaunchedEffect(painter, targetUrl) {
         if (targetUrl == null) {
-            currentClearPainter = null
+            current = null
             return@LaunchedEffect
         }
-        clearPainter.state.collect { s ->
-            when (s) {
-                is AsyncImagePainter.State.Success -> {
-                    if (s.result.request.data == targetUrl) {
-                        currentClearPainter = s.painter
-                    }
-                }
-                is AsyncImagePainter.State.Error -> {
-                    currentClearPainter = null
-                }
+        painter.state.collect { state ->
+            when (state) {
+                is AsyncImagePainter.State.Success -> if (state.result.request.data == targetUrl) current = state.painter
+                is AsyncImagePainter.State.Error -> current = null
                 else -> {}
             }
         }
     }
+    return current
+}
 
-    var activeBlurPainter by remember { mutableStateOf<Painter?>(null) }
-
-    val blurPainter = if (needsBlur) {
-        val blurImageRequest = remember(targetUrl) {
-            ImageRequest.Builder(context)
-                .data(targetUrl)
-                .apply {
-                    if (targetUrl != null) {
-                        memoryCacheKey("blur:$targetUrl")
-                        diskCacheKey(targetUrl)
-                    }
+/**
+ * The cover already blurred, in a small picture kept in memory. The GPU only has to stretch it, so it
+ * costs the same to draw as any other picture while the player moves. Keeps the last one while the next loads.
+ */
+@Composable
+internal fun rememberPlayerBlurPainter(targetUrl: String?): Painter? {
+    val context = LocalContext.current
+    val request = remember(targetUrl) {
+        ImageRequest.Builder(context)
+            .data(targetUrl)
+            .apply {
+                if (targetUrl != null) {
+                    memoryCacheKey("player-blur:$targetUrl")
+                    diskCacheKey(targetUrl)
                 }
-                .size(300)
-                .allowHardware(true)
-                .crossfade(400)
-                .build()
-        }
-        rememberAsyncImagePainter(model = blurImageRequest)
-    } else {
-        null
-    }
-
-    LaunchedEffect(blurPainter) {
-        blurPainter?.state?.collect { s ->
-            if (s is AsyncImagePainter.State.Success) {
-                activeBlurPainter = s.painter
             }
+            .size(BlurredCoverSizePx)
+            .scale(Scale.FILL)
+            .allowHardware(false)
+            .transformations(FastBlurTransformation(radius = BlurredCoverRadiusPx))
+            .crossfade(400)
+            .build()
+    }
+
+    val painter = rememberAsyncImagePainter(model = request)
+    var current by remember { mutableStateOf<Painter?>(null) }
+    LaunchedEffect(painter) {
+        painter.state.collect { state ->
+            if (state is AsyncImagePainter.State.Success) current = state.painter
         }
     }
-
-    val currentBlurPainter = activeBlurPainter ?: currentClearPainter
-
-    return remember(currentClearPainter, currentBlurPainter) {
-        PlayerBackgroundPainters(
-            currentClearPainter = currentClearPainter,
-            currentBlurPainter = currentBlurPainter
-        )
-    }
+    return current
 }

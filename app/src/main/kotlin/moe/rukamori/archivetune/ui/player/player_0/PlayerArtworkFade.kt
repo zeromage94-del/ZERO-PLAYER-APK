@@ -64,8 +64,9 @@ internal fun Modifier.playerArtworkFade(
         }
     }
 
-internal fun Modifier.artworkBottomFade(alpha: Float): Modifier = this
+internal fun Modifier.artworkBottomFade(alphaProvider: () -> Float): Modifier = this
     .graphicsLayer {
+        val alpha = alphaProvider()
         this.alpha = alpha
         this.compositingStrategy = if (alpha > 0.01f) CompositingStrategy.Offscreen else CompositingStrategy.Auto
     }
@@ -79,7 +80,7 @@ internal fun Modifier.artworkBottomFade(alpha: Float): Modifier = this
             endY = size.height
         )
         onDrawWithContent {
-            if (alpha < 0.01f) return@onDrawWithContent
+            if (alphaProvider() < 0.01f) return@onDrawWithContent
             drawContent()
             drawRect(
                 brush = maskBrush,

@@ -15,8 +15,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,6 +66,8 @@ fun FloatingNavigationToolbar(
     blurEnabled: Boolean = true,
     blurNavBar: Boolean = true,
     visibilityFactor: Float = 1f,
+    /** How much of the bar another sheet covers. Read while drawing: it follows that sheet frame by frame. */
+    coveredFraction: () -> Float = { 0f },
     onShuffleClick: (() -> Unit)? = null,
     shuffleIconRes: Int? = null,
     shuffleContentDescription: String = "",
@@ -98,7 +102,10 @@ fun FloatingNavigationToolbar(
         label = "FloatingToolbarVisibility",
     )
 
-    if (animatedVisibilityFactor <= 0.01f) return
+    val currentCoveredFraction by rememberUpdatedState(coveredFraction)
+    val isCovered by remember { derivedStateOf { currentCoveredFraction() >= 0.99f } }
+
+    if (animatedVisibilityFactor <= 0.01f || isCovered) return
 
     val gestureState = rememberNavigationBarGestureState(
         items = items,
@@ -125,15 +132,16 @@ fun FloatingNavigationToolbar(
     Box(
         modifier = modifier
             .graphicsLayer {
-                val hideOffsetY = NavigationBarHideOffsetY.toPx() * (1f - animatedVisibilityFactor)
+                val visibility = animatedVisibilityFactor * (1f - currentCoveredFraction().coerceIn(0f, 1f))
+                val hideOffsetY = NavigationBarHideOffsetY.toPx() * (1f - visibility)
                 translationY = hideOffsetY + gestureState.barTranslationYAnimatable.value
                 translationX = gestureState.barTranslationXAnimatable.value
 
-                val baseScale = lerp(NavigationBarHideMinScale, 1.0f, animatedVisibilityFactor)
+                val baseScale = lerp(NavigationBarHideMinScale, 1.0f, visibility)
                 val scale = baseScale * gestureState.barScaleAnimatable.value
                 scaleX = scale
                 scaleY = scale
-                alpha = animatedVisibilityFactor
+                alpha = visibility
             }
             .fillMaxWidth()
             .height(NavigationBarHeight)
@@ -147,7 +155,8 @@ fun FloatingNavigationToolbar(
                         performanceMode = HazePerformanceMode.Fixed(SettingsDimensions.HazeQualityFraction),
                     )
                 } else {
-                    Modifier.background(fallbackContainerColor)
+                    // Waiting for the blur, the bar keeps the color it has with it.
+                    Modifier.background(if (hazeState != null && blurNavBar) containerColor else fallbackContainerColor)
                 },
             )
             .then(

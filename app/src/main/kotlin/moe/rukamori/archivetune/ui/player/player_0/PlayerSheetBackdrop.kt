@@ -12,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -39,6 +40,7 @@ import dev.chrisbanes.haze.blur.HazeColorEffect
 import dev.chrisbanes.haze.blur.hazeBlur
 import moe.rukamori.archivetune.constants.BlurNavBarKey
 import moe.rukamori.archivetune.constants.DisableBlurKey
+import moe.rukamori.archivetune.ui.player.player_0.scoped.isMiniPlayerBlurAllowed
 import moe.rukamori.archivetune.ui.settings.SettingsDimensions
 import moe.rukamori.archivetune.utils.rememberPreference
 
@@ -90,40 +92,41 @@ internal fun Modifier.playerSheetBackdrop(
     pureBlack: Boolean = false,
     blurNavBar: Boolean? = null,
     expansionFractionProvider: () -> Float = { 0f },
+    inMotionProvider: () -> Boolean = { false },
 ): Modifier = this.composed {
     val (blurNavBarPref) = rememberPreference(BlurNavBarKey, defaultValue = true)
     val (disableBlur) = rememberPreference(DisableBlurKey, defaultValue = false)
     val effectiveBlurNavBar = blurNavBar ?: blurNavBarPref
 
-    val baseBackground = if (pureBlack) {
+    if (pureBlack) {
         Modifier.background(Color.Black)
-    } else {
-        Modifier.background(backgroundBrush)
-    }
-
-    if (hazeState != null && !pureBlack && effectiveBlurNavBar && !disableBlur) {
-        val currentProvider by rememberUpdatedState(expansionFractionProvider)
+    } else if (hazeState != null && effectiveBlurNavBar && !disableBlur) {
+        val currentFraction by rememberUpdatedState(expansionFractionProvider)
+        val currentInMotion by rememberUpdatedState(inMotionProvider)
         val isBlurEnabled by remember {
-            derivedStateOf { currentProvider() < 0.99f }
-        }
-        val dynamicStyle = remember(hazeStyle, isBlurEnabled) {
-            hazeStyle.then {
-                blurEnabled(isBlurEnabled)
-            }
+            derivedStateOf { isMiniPlayerBlurAllowed(currentFraction(), currentInMotion()) }
         }
         if (isBlurEnabled) {
             Modifier.hazeBlur(
                 input = HazeInput.Sources(hazeState),
-                style = dynamicStyle,
+                style = hazeStyle,
                 performanceMode = HazePerformanceMode.Fixed(SettingsDimensions.HazeQualityFraction),
             )
         } else {
-            baseBackground
+            // Starts from the color of the blurred mini player, so that leaving and returning to the blur does not flash.
+            val restColor = MaterialTheme.colorScheme.surfaceContainer
+            Modifier.drawBehind {
+                val covered = (currentFraction() / RestColorFadeFraction).coerceIn(0f, 1f)
+                if (covered < 1f) drawRect(restColor)
+                if (covered > 0f) drawRect(backgroundBrush, alpha = covered)
+            }
         }
     } else {
-        baseBackground
+        Modifier.background(backgroundBrush)
     }
 }
+
+private const val RestColorFadeFraction = 0.3f
 
 internal fun Modifier.playerSheetGlassBorder(
     expansionFractionProvider: () -> Float,
