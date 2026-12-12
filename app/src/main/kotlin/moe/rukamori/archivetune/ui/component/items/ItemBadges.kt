@@ -31,6 +31,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -51,6 +53,7 @@ import androidx.media3.exoplayer.offline.Download.STATE_DOWNLOADING
 import androidx.media3.exoplayer.offline.Download.STATE_QUEUED
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import moe.rukamori.archivetune.ui.main.LocalDownloadedTracks
 import moe.rukamori.archivetune.ui.main.LocalPlayerConnection
 import moe.rukamori.archivetune.R
 import kotlin.math.abs
@@ -219,6 +222,22 @@ fun ItemLibraryBadge(modifier: Modifier = Modifier) {
                 .size(18.dp)
                 .padding(end = 2.dp),
     )
+}
+
+/** [state], ou "baixada" quando a mesma música já está no aparelho com outro ID ou em outro álbum. */
+@Composable
+internal fun rememberDownloadState(
+    state: Int?,
+    title: String,
+    artist: String,
+    durationSec: Int?,
+    album: String? = null,
+): Int? {
+    val tracks = LocalDownloadedTracks.current
+    val onDevice by remember(tracks, title, artist, durationSec, album) {
+        derivedStateOf { tracks.value?.find(title, artist, durationSec, album) != null }
+    }
+    return state ?: if (onDevice) STATE_COMPLETED else null
 }
 
 @Composable

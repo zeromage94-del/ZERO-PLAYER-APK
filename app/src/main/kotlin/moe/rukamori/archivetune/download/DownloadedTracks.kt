@@ -1,0 +1,258 @@
+package moe.rukamori.archivetune.download
+
+import kotlinx.coroutines.flow.distinctUntilChanged
+import android.content.ContentUris
+import android.content.Context
+import android.net.Uri
+import android.os.Build
+import android.provider.DocumentsContract
+import android.provider.MediaStore
+import androidx.core.net.toUri
+import dagger.hilt.EntryPoint
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transform
+import moe.rukamori.archivetune.constants.DownloadLocationUriKey
+import moe.rukamori.archivetune.db.MusicDatabase
+import moe.rukamori.archivetune.db.entities.Song
+import moe.rukamori.archivetune.utils.dataStore
+import moe.rukamori.archivetune.utils.getAsync
+import timber.log.Timber
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.math.abs
+
+/** Uma música que já está no aparelho: arquivo FLAC/MP3 ([uri]) ou download do YouTube Music ([youtubeId]). */
+data class DownloadedTrack(
+    val title: String,
+    val artist: String,
+    val durationSec: Int?,
+    val album: String = "",
+    val sizeBytes: Long = 0L,
+    val uri: Uri? = null,
+    val codec: String? = null,
+    val youtubeId: String? = null,
+)
+
+/**
+ * O que está baixado, procurado pela música e não pelo ID: em outra playlist a mesma música costuma vir
+ * com outro ID, outro álbum ou o título escrito de outro jeito.
+ */
+class DownloadedTracks(tracks: List<DownloadedTrack> = emptyList()) {
+    private class Entry(val track: DownloadedTrack, val artists: Set<String>)
+
+    private val byTitle: Map<String, List<Entry>> =
+        tracks.mapNotNull { track ->
+            val key = titleKey(track.title).takeIf(String::isNotEmpty) ?: return@mapNotNull null
+            key to Entry(track, artistKeys(track.artist))
+        }.groupBy({ it.first }, { it.second })
+
+    /**
+     * Mesmo título e versão, um artista em comum e a mesma duração (até [DURATION_TOLERANCE_SEC] s). Sem a
+     * duração de um dos lados, só vale se o álbum for o mesmo. FLAC vem antes de MP3, e MP3 antes do YouTube.
+     */
+    fun find(
+        title: String,
+        artist: String,
+        durationSec: Int?,
+        album: String? = null,
+        accept: (DownloadedTrack) -> Boolean = { true },
+    ): DownloadedTrack? {
+        val duration = durationSec?.takeIf { it > 0 }
+        val albumKey = album?.let(LibraryCheck::wordsKey).orEmpty()
+        return candidates(title, artist)
+            .filter { track ->
+                if (duration != null && track.durationSec != null) {
+                    abs(track.durationSec - duration) <= DURATION_TOLERANCE_SEC
+                } else {
+                    albumKey.isNotEmpty() && LibraryCheck.wordsKey(track.album) == albumKey
+                }
+            }.filter(accept)
+            .maxWithOrNull(compareBy({ it.rank }, { it.sizeBytes }))
+    }
+
+    /** Há uma música baixada com este título e artista, mas falta a duração para ter certeza. */
+    fun mayHave(
+        title: String,
+        artist: String,
+    ): Boolean = candidates(title, artist).isNotEmpty()
+
+    private fun candidates(
+        title: String,
+        artist: String,
+    ): List<DownloadedTrack> {
+        val artists = artistKeys(artist)
+        // Vídeos do YouTube costumam vir como "Artista - Título".
+        val withoutArtist = title.substringAfter(" - ", "").takeIf { LibraryCheck.wordsKey(title.substringBefore(" - ")) in artists }
+        val entries = byTitle[titleKey(title)] ?: withoutArtist?.let { byTitle[titleKey(it)] } ?: return emptyList()
+        return entries.filter { it.artists.any(artists::contains) }.map { it.track }
+    }
+
+    private val DownloadedTrack.rank: Int
+        get() =
+            when {
+                codec == "flac" -> 2
+                uri != null -> 1
+                else -> 0
+            }
+
+    internal companion object {
+        const val DURATION_TOLERANCE_SEC = 3
+
+        /** Um remaster é a mesma gravação; as outras versões (ao vivo, remix, acústica...) não são. */
+        private val REMASTER =
+            Regex("""\s*[-–(\[]\s*(\d{4}\s+)?(digital(ly)?\s+)?remaster(ed)?(\s+\d{4})?(\s+version)?\s*[)\]]?\s*$""", RegexOption.IGNORE_CASE)
+        private val SAME_RECORDING_TAGS = setOf("remaster", "deluxe", "explicit", "clean")
+        private val OTHER_VERSION = Regex("""\b(sped\s*up|slowed|nightcore|reverb|8d|karaoke|extended|edit|version|vers[aã]o)\b""", RegexOption.IGNORE_CASE)
+        private val ARTIST_SEPARATORS = Regex("""[,;•/&]|\s(?:e|and|x|feat\.?|ft\.?|with|com)\s""", RegexOption.IGNORE_CASE)
+
+        /** Numa versão diferente o que está entre parênteses conta ("X (Fulano Remix)"), senão não. */
+        fun titleKey(title: String): String {
+            val clean = REMASTER.replace(title.replace('_', ' '), "")
+            val versions = LibraryCheck.versionTags(clean) - SAME_RECORDING_TAGS
+            return if (versions.isEmpty() && !OTHER_VERSION.containsMatchIn(clean)) {
+                LibraryCheck.normalizedKey(clean)
+            } else {
+                LibraryCheck.wordsKey(clean)
+            }
+        }
+
+        fun artistKeys(artist: String): Set<String> =
+            (artist.replace('_', '/').split(ARTIST_SEPARATORS) + artist)
+                .map(LibraryCheck::wordsKey)
+                .filterTo(HashSet(), String::isNotEmpty)
+    }
+}
+
+/** Mantém [DownloadedTracks] em dia com a pasta de downloads e com os downloads do YouTube Music. */
+@Singleton
+class DownloadedTrackCatalog
+    @Inject
+    constructor(
+        @ApplicationContext private val context: Context,
+        database: MusicDatabase,
+        downloadUtil: DownloadUtil,
+    ) {
+        private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+        /** `null` até a primeira leitura. Durante um lote, uma leitura por [REFRESH_INTERVAL_MS] basta. */
+        val tracks: StateFlow<DownloadedTracks?> =
+            combine(
+                // Cada reprodução regrava a linha da música: só interessa quando muda o que está baixado.
+                database.downloadedSongs().distinctUntilChanged { old, new ->
+                    old.size == new.size && old.indices.all { old[it].song.id == new[it].song.id && old[it].song.dateDownload == new[it].song.dateDownload }
+                },
+                downloadUtil.completedDownloadIds,
+                ::Pair,
+            )
+                .conflate()
+                .transform { (songs, youtubeIds) ->
+                    emit(DownloadedTracks(files() + youtubeTracks(songs, youtubeIds)))
+                    delay(REFRESH_INTERVAL_MS)
+                }.stateIn(scope, SharingStarted.Lazily, null)
+
+        suspend fun current(): DownloadedTracks = tracks.filterNotNull().first()
+
+        private fun youtubeTracks(songs: List<Song>, youtubeIds: Set<String>): List<DownloadedTrack> =
+            songs.filter { it.song.id in youtubeIds }.map { song ->
+                DownloadedTrack(
+                    title = song.song.title,
+                    artist = song.artists.joinToString { it.name },
+                    durationSec = song.song.duration.takeIf { it > 0 },
+                    album = song.song.albumName.orEmpty(),
+                    youtubeId = song.song.id,
+                )
+            }
+
+        private suspend fun files(): List<DownloadedTrack> =
+            try {
+                queryFiles(listOf(DownloadStorage.ROOT_DIR, DownloadStorage.LEGACY_ROOT_DIR).map { "Music/$it/" } + listOfNotNull(chosenFolder()))
+            } catch (error: SecurityException) {
+                Timber.tag(TAG).w(error, "Sem acesso aos arquivos baixados")
+                emptyList()
+            } catch (error: RuntimeException) {
+                Timber.tag(TAG).w(error, "Não deu para listar os arquivos baixados")
+                emptyList()
+            }
+
+        /** Caminho da pasta escolhida pelo usuário, quando ela fica no armazenamento que o Android indexa. */
+        private suspend fun chosenFolder(): String? {
+            val tree = context.dataStore.getAsync(DownloadLocationUriKey, "").takeIf(String::isNotEmpty)?.toUri() ?: return null
+            val path = runCatching { DocumentsContract.getTreeDocumentId(tree) }.getOrNull()?.substringAfter(':', "").orEmpty()
+            return path.trim('/').takeIf(String::isNotEmpty)?.plus("/")
+        }
+
+        private fun queryFiles(roots: List<String>): List<DownloadedTrack> {
+            val modern = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+            val collection =
+                if (modern) {
+                    MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
+                } else {
+                    MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+                }
+
+            @Suppress("DEPRECATION")
+            val pathColumn = if (modern) MediaStore.MediaColumns.RELATIVE_PATH else MediaStore.MediaColumns.DATA
+            val found = ArrayList<DownloadedTrack>()
+            context.contentResolver.query(
+                collection,
+                arrayOf(
+                    MediaStore.MediaColumns._ID,
+                    MediaStore.MediaColumns.DISPLAY_NAME,
+                    MediaStore.MediaColumns.SIZE,
+                    MediaStore.Audio.Media.DURATION,
+                    pathColumn,
+                ),
+                roots.joinToString(" OR ") { "$pathColumn LIKE ?" },
+                roots.map { if (modern) "$it%" else "%/$it%" }.toTypedArray(),
+                null,
+            )?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    val name = cursor.getString(1) ?: continue
+                    val path = cursor.getString(4) ?: continue
+                    // <pasta>/<Artista>/<Álbum>/<Título>.<ext>: vale até para arquivos sem etiquetas.
+                    val root = roots.filter { if (modern) path.startsWith(it) else "/$it" in path }.maxByOrNull { it.length } ?: continue
+                    val folders = path.substringAfter(root).split('/')
+                    val artist = folders.first().takeIf { folders.size > 1 }.orEmpty()
+                    val codec = name.substringAfterLast('.', "").lowercase()
+                    if (artist.isEmpty() || codec !in PLAYABLE_FILES) continue
+                    val uri = ContentUris.withAppendedId(collection, cursor.getLong(0))
+                    found +=
+                        DownloadedTrack(
+                            title = name.substringBeforeLast('.'),
+                            artist = artist,
+                            album = folders[1].takeIf { folders.size > 2 }.orEmpty(),
+                            durationSec = cursor.getLong(3).takeIf { it > 0L }?.let { ((it + 500L) / 1000L).toInt() },
+                            sizeBytes = cursor.getLong(2),
+                            uri = uri,
+                            codec = codec,
+                        )
+                }
+            }
+            return found
+        }
+
+        private companion object {
+            const val TAG = "DownloadedTracks"
+            const val REFRESH_INTERVAL_MS = 2_000L
+            val PLAYABLE_FILES = setOf("flac", "mp3")
+        }
+    }
+
+@EntryPoint
+@InstallIn(SingletonComponent::class)
+interface DownloadedTrackCatalogEntryPoint {
+    fun downloadedTrackCatalog(): DownloadedTrackCatalog
+}

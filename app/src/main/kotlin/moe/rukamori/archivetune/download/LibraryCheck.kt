@@ -37,6 +37,9 @@ object LibraryCheck {
         return NON_WORD.replace(fold(base), " ").trim()
     }
 
+    /** Só letras e números, sem acento, com tudo o que está entre parênteses. */
+    fun wordsKey(text: String): String = NON_WORD.replace(fold(text), " ").trim()
+
     fun versionTags(title: String): Set<String> =
         VERSION_TAGS.filterValues { it.containsMatchIn(title) }.keys
 

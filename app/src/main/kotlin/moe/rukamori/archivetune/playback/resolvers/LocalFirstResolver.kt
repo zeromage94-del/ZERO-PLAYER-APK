@@ -10,16 +10,24 @@ import androidx.media3.datasource.DataSpec
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import moe.rukamori.archivetune.constants.PlaybackSource
 import moe.rukamori.archivetune.db.entities.FormatEntity
 import moe.rukamori.archivetune.db.entities.Song
+import moe.rukamori.archivetune.download.DownloadedTrack
 import moe.rukamori.archivetune.download.FlacDownloader
+import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.models.MediaMetadata
 import moe.rukamori.archivetune.playback.MusicService
+import moe.rukamori.archivetune.playback.crossfade.isSourceFullyCached
+import moe.rukamori.archivetune.playback.crossfade.isTrackFullyCached
 import moe.rukamori.archivetune.spotify.SPOTIFY_PLACEHOLDER_PREFIX
 import moe.rukamori.archivetune.spotify.SpotifyPlaceholders
 import timber.log.Timber
 import java.io.InterruptedIOException
+
+/** Procurar a música entre as baixadas é rápido; se demorar, toca por streaming em vez de travar. */
+private const val LookupWaitMs = 1_500L
 
 /**
  * Local-First: toca o FLAC/MP3 já baixado (0 ms de rede, funciona offline), antes de procurar o par no
@@ -80,16 +88,8 @@ private suspend fun MusicService.findLocalFirstMatch(
 
     val mediaId = ids.first()
     val scanAlways = currentPlaybackSource == PlaybackSource.FLAC || connectivityManager.activeNetwork == null
-    for (id in ids) {
-        val song =
-            database.getSongByIdBlocking(id)
-                ?: SpotifyPlaceholders.metadataFor(id)?.toTransientSong()
-                ?: if (id == mediaId) {
-                    ((dataSpec.customData as? MediaMetadata) ?: queueMetadataSnapshot[id])?.toTransientSong()
-                } else {
-                    null
-                }
-                ?: continue
+    val songs = ids.mapNotNull { id -> localFirstSong(dataSpec, id, isPlaying = id == mediaId)?.let { id to it } }
+    for ((id, song) in songs) {
         // Varrer pastas custa caro: ouvindo o YouTube com rede, só vale para o que foi baixado.
         if (!scanAlways && !SpotifyPlaceholders.isPlaceholder(id) && song.song.dateDownload == null) continue
         LocalAudioIndex.find(
@@ -100,8 +100,63 @@ private suspend fun MusicService.findLocalFirstMatch(
             album = song.song.albumName.orEmpty(),
         )?.let { return it }
     }
-    return null
+    // Mesma música baixada com outro ID, em outro álbum ou por outra playlist.
+    return songs.firstNotNullOfOrNull { (id, song) ->
+        downloadedTrack(id, song) { it.uri != null }?.let { LocalAudioIndex.adopt(this, mediaId, it) }
+    }
 }
+
+private fun MusicService.localFirstSong(
+    dataSpec: DataSpec,
+    id: String,
+    isPlaying: Boolean,
+): Song? =
+    database.getSongByIdBlocking(id)
+        ?: SpotifyPlaceholders.metadataFor(id)?.toTransientSong()
+        ?: if (isPlaying) {
+            ((dataSpec.customData as? MediaMetadata) ?: queueMetadataSnapshot[id])?.toTransientSong()
+        } else {
+            null
+        }
+
+private suspend fun MusicService.downloadedTrack(
+    id: String,
+    song: Song,
+    accept: (DownloadedTrack) -> Boolean,
+): DownloadedTrack? {
+    val tracks = withTimeoutOrNull(LookupWaitMs) { downloadedTrackCatalog.get().current() } ?: return null
+    val title = song.song.title
+    val artist = song.artistFolderName()
+    tracks.find(title, artist, song.song.duration, song.song.albumName, accept)?.let { return it }
+    if (song.song.duration > 0 || SpotifyPlaceholders.isPlaceholder(id) || !tracks.mayHave(title, artist)) return null
+    // A página do artista e o Início do YouTube Music não mandam a duração: pergunta só quando pode ser a mesma.
+    val duration =
+        withTimeoutOrNull(LookupWaitMs) { YouTube.queue(listOf(id)).getOrNull()?.firstOrNull { it.id == id }?.duration }
+    return tracks.find(title, artist, duration, accept = accept)
+}
+
+/** ID do YouTube com que esta música já foi baixada, quando não é o que vai tocar. */
+internal fun MusicService.downloadedYouTubeIdFor(
+    dataSpec: DataSpec,
+    mediaId: String,
+): String? =
+    try {
+        runBlocking(Dispatchers.IO) {
+            if (isTrackFullyCached(mediaId)) return@runBlocking null
+            localFirstIds(mediaId)
+                .firstNotNullOfOrNull { id -> localFirstSong(dataSpec, id, isPlaying = id == mediaId)?.let { id to it } }
+                ?.let { (id, song) -> downloadedTrack(id, song) { track -> track.youtubeId?.let { isSourceFullyCached(it, PlaybackSource.YT_MUSIC) } == true } }
+                ?.youtubeId
+                ?.takeIf { it != mediaId }
+        }
+    } catch (e: InterruptedException) {
+        throw InterruptedIOException("Download lookup cancelled").apply { initCause(e) }
+    } catch (e: CancellationException) {
+        throw InterruptedIOException("Download lookup cancelled").apply { initCause(e) }
+    } catch (e: Exception) {
+        Timber.tag("FLAC_PLAYBACK").w(e, "Download lookup failed for %s", mediaId)
+        null
+    }
 
 private fun MediaMetadata.toTransientSong(): Song = createTransientSongFromMedia(this)
 

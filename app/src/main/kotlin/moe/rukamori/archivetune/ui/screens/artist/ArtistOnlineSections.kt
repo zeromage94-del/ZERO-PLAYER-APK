@@ -112,6 +112,7 @@ fun LazyListScope.artistOnlineSections(
                         subtitle = songItem.artists.joinToString { it.name },
                         thumbnailUrl = songItem.thumbnail,
                         durationMs = (songItem.duration ?: 0) * 1000L,
+                        album = songItem.album?.name,
                         isExplicit = songItem.explicit,
                         onClick = {
                             if (songItem.id == mediaMetadata?.id) {

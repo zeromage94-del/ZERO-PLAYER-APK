@@ -209,6 +209,9 @@ class MusicService :
     internal lateinit var downloadCanceller: dagger.Lazy<moe.rukamori.archivetune.download.DownloadCanceller>
 
     @Inject
+    internal lateinit var downloadedTrackCatalog: dagger.Lazy<moe.rukamori.archivetune.download.DownloadedTrackCatalog>
+
+    @Inject
     lateinit var mediaLibrarySessionCallback: MediaLibrarySessionCallback
 
     @Inject

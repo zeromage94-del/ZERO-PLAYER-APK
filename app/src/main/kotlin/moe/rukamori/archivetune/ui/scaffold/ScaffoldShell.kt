@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -25,6 +26,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import com.valentinilk.shimmer.LocalShimmerTheme
+import dagger.hilt.android.EntryPointAccessors
 import moe.rukamori.archivetune.LocalAnimationsDisabled
 import moe.rukamori.archivetune.LocalBlurDisabled
 import moe.rukamori.archivetune.LocalMarqueeEnabled
@@ -34,6 +36,7 @@ import moe.rukamori.archivetune.constants.SearchSource
 import moe.rukamori.archivetune.constants.UpdateChannel
 import moe.rukamori.archivetune.db.MusicDatabase
 import moe.rukamori.archivetune.download.DownloadUtil
+import moe.rukamori.archivetune.download.DownloadedTrackCatalogEntryPoint
 import moe.rukamori.archivetune.home.effects.HomeBackgroundSettings
 import moe.rukamori.archivetune.home.effects.LocalHomeBackgroundStyle
 import moe.rukamori.archivetune.home.effects.ScreenBackground
@@ -49,6 +52,7 @@ import moe.rukamori.archivetune.ui.component.splash.SplashOverlay
 import moe.rukamori.archivetune.ui.haptics.LocalYumaHaptics
 import moe.rukamori.archivetune.ui.main.LocalDatabase
 import moe.rukamori.archivetune.ui.main.LocalDownloadUtil
+import moe.rukamori.archivetune.ui.main.LocalDownloadedTracks
 import moe.rukamori.archivetune.ui.main.LocalPlayerConnection
 import moe.rukamori.archivetune.ui.main.LocalSyncUtils
 import moe.rukamori.archivetune.ui.player.host.PlayerOverlayHost
@@ -116,6 +120,13 @@ fun ScaffoldShell(
         }
 
         val scaffoldHazeState = rememberScaffoldHazeState(blurNavBar = appState.blurNavBar)
+        val downloadedTracks =
+            remember(activity) {
+                EntryPointAccessors
+                    .fromApplication(activity.applicationContext, DownloadedTrackCatalogEntryPoint::class.java)
+                    .downloadedTrackCatalog()
+                    .tracks
+            }.collectAsState()
 
         CompositionLocalProvider(
             LocalYumaHaptics provides appState.yumaHaptics,
@@ -129,6 +140,7 @@ fun ScaffoldShell(
             LocalPlayerConnection provides playerConnection,
             LocalPlayerAwareWindowInsets provides appState.playerAwareWindowInsets,
             LocalDownloadUtil provides downloadUtil,
+            LocalDownloadedTracks provides downloadedTracks,
             LocalShimmerTheme provides ShimmerTheme,
             LocalSyncUtils provides syncUtils,
             LocalBottomSheetPageState provides bottomSheetPageState,

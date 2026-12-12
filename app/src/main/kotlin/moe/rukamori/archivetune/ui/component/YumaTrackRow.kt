@@ -134,6 +134,7 @@ fun YumaTrackRow(
             segmentCount = segmentCount,
             trailingContent = trailingContent,
             modifier = modifier,
+            album = song.song.albumName,
         )
     }
 
@@ -166,7 +167,7 @@ fun YumaTrackRow(
     showLikedIcon: Boolean = true,
     showInLibraryIcon: Boolean = false,
     inLibrary: Boolean = false,
-    showDownloadIcon: Boolean = false,
+    showDownloadIcon: Boolean = true,
     downloadState: Int? = null,
     downloadProgress: Float = -1f,
     showSongIconPlaceholder: Boolean = false,
@@ -181,6 +182,7 @@ fun YumaTrackRow(
     trailingContent: (@Composable RowScope.() -> Unit)? = null,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    album: String? = null,
 ) {
     val pureBlack by rememberPreference(PureBlackKey, defaultValue = false)
     val animationsDisabled = LocalAnimationsDisabled.current
@@ -307,9 +309,9 @@ fun YumaTrackRow(
                         if (showInLibraryIcon && inLibrary) {
                             ItemLibraryBadge()
                         }
-                        if (showDownloadIcon && downloadState != null) {
+                        if (showDownloadIcon) {
                             ItemDownloadBadge(
-                                downloadState,
+                                rememberDownloadState(downloadState, title, subtitle, (durationMs / 1000L).toInt(), album),
                                 percent = downloadProgress,
                             )
                         }

@@ -88,6 +88,7 @@ fun LazyListScope.chartsSongSections(
                             subtitle = song.artists.joinToString { it.name },
                             thumbnailUrl = song.thumbnail,
                             durationMs = (song.duration ?: 0) * 1000L,
+                            album = song.album?.name,
                             isExplicit = song.explicit,
                             onClick = { onSongClick(song) },
                             onLongClick = { onSongLongClick(song) },

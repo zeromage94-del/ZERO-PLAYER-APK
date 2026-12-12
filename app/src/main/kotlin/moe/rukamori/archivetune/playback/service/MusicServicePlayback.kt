@@ -38,6 +38,7 @@ import moe.rukamori.archivetune.playback.engine.streamCacheKey
 import moe.rukamori.archivetune.playback.engine.validateLegacyCacheKeyAcrossCaches
 import moe.rukamori.archivetune.playback.engine.ytStreamCacheKey
 import moe.rukamori.archivetune.playback.recovery.PlaybackRecoveryEngine
+import moe.rukamori.archivetune.playback.resolvers.downloadedYouTubeIdFor
 import moe.rukamori.archivetune.playback.resolvers.effectiveSource
 import moe.rukamori.archivetune.playback.resolvers.formatForSource
 import moe.rukamori.archivetune.playback.resolvers.getOrResolveContentLength
@@ -73,6 +74,18 @@ internal fun MusicService.resolvePlaybackDataSpec(
         resolveLocalFirstDataSpec(dataSpec, mediaId)?.let { localDataSpec ->
             setActualPlaybackSource(mediaId, PlaybackSource.FLAC)
             return localDataSpec
+        }
+        val canUseYouTubeDownload =
+            allowCacheShortCircuit && (currentPlaybackSource == PlaybackSource.YT_MUSIC || connectivityManager.activeNetwork == null)
+        if (canUseYouTubeDownload) {
+            downloadedYouTubeIdFor(dataSpec, mediaId)?.let { youtubeId ->
+                Timber.tag("PlaybackTiming").i("[$mediaId] already downloaded as $youtubeId")
+                return resolvePlaybackDataSpec(
+                    dataSpec = dataSpec.buildUpon().setUri(youtubeId).setKey(youtubeId).build(),
+                    allowCacheShortCircuit = true,
+                    allowLocalFile = false,
+                )
+            }
         }
     }
     if (SpotifyPlaceholders.isPlaceholder(mediaId)) {

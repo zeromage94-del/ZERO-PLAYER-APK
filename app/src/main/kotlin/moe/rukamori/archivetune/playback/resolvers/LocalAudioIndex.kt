@@ -11,7 +11,11 @@ import android.content.SharedPreferences
 import android.net.Uri
 import android.os.SystemClock
 import kotlinx.coroutines.CancellationException
+import moe.rukamori.archivetune.download.AudioEntry
+import moe.rukamori.archivetune.download.DownloadStorage
+import moe.rukamori.archivetune.download.DownloadedTrack
 import moe.rukamori.archivetune.download.FlacDownloader
+import moe.rukamori.archivetune.download.LibraryCheck
 import timber.log.Timber
 import java.util.concurrent.ConcurrentHashMap
 
@@ -32,6 +36,7 @@ internal object LocalAudioIndex {
 
     private val hits = ConcurrentHashMap<String, FlacDownloader.LocalAudioMatch>()
     private val misses = ConcurrentHashMap<String, Long>()
+    private val rejected = ConcurrentHashMap<String, Long>()
 
     suspend fun find(
         context: Context,
@@ -91,9 +96,36 @@ internal object LocalAudioIndex {
         }
     }
 
+    /** Arquivo da mesma musica baixada com outro ID ou album: vale se ainda abre e esta inteiro. */
+    fun adopt(
+        context: Context,
+        mediaId: String,
+        track: DownloadedTrack,
+    ): FlacDownloader.LocalAudioMatch? {
+        val uri = track.uri ?: return null
+        if (isRecent(rejected[mediaId])) return null
+        val header =
+            DownloadStorage.readHeader(
+                AudioEntry(track.title, track.sizeBytes, uri) { context.contentResolver.openInputStream(uri) },
+            )
+        val found =
+            if (track.codec == "flac") {
+                val info = LibraryCheck.parseStreamInfo(header)?.takeIf { LibraryCheck.isHealthy(track.sizeBytes, header) } ?: return null
+                FlacDownloader.LocalAudioMatch(uri, "flac", info.bitsPerSample, info.sampleRate, track.sizeBytes)
+            } else {
+                if (header.isEmpty() || track.sizeBytes < LibraryCheck.MIN_AUDIO_BYTES) return null
+                FlacDownloader.LocalAudioMatch(uri, "mp3", null, 44100, track.sizeBytes)
+            }
+        hits[mediaId] = found
+        return found
+    }
+
     /** O arquivo abriu mas nao tocou: usa streaming por [MissTtlMs] em vez de repetir o mesmo erro. */
     fun reject(mediaId: String) {
-        if (hits.remove(mediaId) != null) misses[mediaId] = SystemClock.elapsedRealtime()
+        if (hits.remove(mediaId) == null) return
+        val now = SystemClock.elapsedRealtime()
+        misses[mediaId] = now
+        rejected[mediaId] = now
     }
 
     fun invalidate() {
@@ -115,10 +147,9 @@ internal object LocalAudioIndex {
         )
     }
 
-    private fun isRecentMiss(mediaId: String): Boolean {
-        val missAt = misses[mediaId] ?: return false
-        return SystemClock.elapsedRealtime() - missAt < MissTtlMs
-    }
+    private fun isRecentMiss(mediaId: String): Boolean = isRecent(misses[mediaId])
+
+    private fun isRecent(at: Long?): Boolean = at != null && SystemClock.elapsedRealtime() - at < MissTtlMs
 
     private fun preferences(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PreferencesName, Context.MODE_PRIVATE)

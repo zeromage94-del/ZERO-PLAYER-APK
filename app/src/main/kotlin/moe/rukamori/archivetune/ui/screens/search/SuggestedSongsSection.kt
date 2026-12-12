@@ -110,6 +110,7 @@ internal fun SuggestedSongsSection(
                         subtitle = joinByBullet(song.artists.joinToString { it.name }, song.viewCountText),
                         thumbnailUrl = song.thumbnail,
                         durationMs = (song.duration ?: 0) * 1000L,
+                        album = song.album?.name,
                         isExplicit = song.explicit,
                         albumIndex = index + 1,
                         onClick = {
