@@ -79,7 +79,7 @@ internal fun DownloadSections(
     onOpenEntry: (DownloadEntryUiModel) -> Unit,
     onPauseEntry: (DownloadEntryUiModel) -> Unit,
     onResumeEntry: (DownloadEntryUiModel) -> Unit,
-    onRemoveEntry: (DownloadEntryUiModel) -> Unit,
+    onCancelEntry: (DownloadEntryUiModel) -> Unit,
     onRequestRemoveEntry: (DownloadEntryUiModel) -> Unit,
     onPauseSection: (DownloadSectionUiModel) -> Unit,
     onResumeSection: (DownloadSectionUiModel) -> Unit,
@@ -221,7 +221,7 @@ internal fun DownloadSections(
                     onOpen = { onOpenEntry(entry) },
                     onPause = { onPauseEntry(entry) },
                     onResume = { onResumeEntry(entry) },
-                    onRemove = { onRemoveEntry(entry) },
+                    onRemove = { onCancelEntry(entry) },
                     onRetryFailed = { onRetryFailedEntry(entry) },
                     modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp),
                 )

@@ -25,6 +25,7 @@ import moe.rukamori.archivetune.download.DownloadFailureReason
 import moe.rukamori.archivetune.download.DownloadUtil
 import moe.rukamori.archivetune.download.FlacDownloader
 import moe.rukamori.archivetune.download.cancelQobuzDownloads
+import moe.rukamori.archivetune.download.unfinishedDownloadIds
 import moe.rukamori.archivetune.playback.ExoDownloadService
 import moe.rukamori.archivetune.spotify.SpotifyPlaceholders
 import javax.inject.Inject
@@ -49,6 +50,9 @@ interface DownloadRepository {
     fun retryFailed(songIds: Collection<String>)
 
     fun remove(songIds: Collection<String>)
+
+    /** Removes the ones that have not finished; downloaded songs are kept. */
+    fun cancel(songIds: Collection<String>)
 
     /** Qobuz downloads waiting or running. */
     fun observeQobuzQueue(): Flow<QobuzQueueUiModel>
@@ -159,6 +163,11 @@ class Media3DownloadRepository
                     false,
                 )
             }
+        }
+
+        override fun cancel(songIds: Collection<String>) {
+            val known = downloadUtil.downloads.value
+            remove(unfinishedDownloadIds(emptyList(), songIds.mapNotNull(known::get), keepPaused = false))
         }
 
         override fun observeQobuzQueue(): Flow<QobuzQueueUiModel> =

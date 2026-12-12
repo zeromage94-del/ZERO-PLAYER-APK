@@ -273,7 +273,7 @@ private fun DownloadPager(
             onOpenEntry = viewModel::open,
             onPauseEntry = viewModel::pause,
             onResumeEntry = viewModel::resume,
-            onRemoveEntry = viewModel::remove,
+            onCancelEntry = viewModel::cancel,
             onRequestRemoveEntry = viewModel::requestRemove,
             onPauseSection = viewModel::pause,
             onResumeSection = viewModel::resume,

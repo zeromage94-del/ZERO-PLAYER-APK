@@ -38,6 +38,7 @@ import moe.rukamori.archivetune.db.entities.Song
 import moe.rukamori.archivetune.db.entities.SongEntity
 import moe.rukamori.archivetune.download.QobuzDownloadLibrary
 import moe.rukamori.archivetune.download.QobuzDownloadedItem
+import moe.rukamori.archivetune.downloads.DownloadEntryUiModel
 import moe.rukamori.archivetune.downloads.DownloadMediaType
 import moe.rukamori.archivetune.downloads.DownloadRepository
 import moe.rukamori.archivetune.downloads.DownloadRepositorySnapshot
@@ -170,5 +171,19 @@ class DownloadLibraryPlaybackTest {
         viewModel.cancelAll()
 
         coVerify(timeout = 5_000, exactly = 1) { repository.cancelAll() }
+    }
+
+    @Test
+    fun cancellingACollectionInProgressIsNotARemovalOfTheWholeCollection() = runBlocking {
+        val viewModel = openScreen()
+        val entry = mockk<DownloadEntryUiModel> {
+            every { id } returns "playlist"
+            every { songIds } returns listOf("done", "queued")
+        }
+
+        viewModel.cancel(entry)
+
+        coVerify(timeout = 5_000, exactly = 1) { repository.cancel(listOf("done", "queued")) }
+        coVerify(exactly = 0) { repository.remove(any()) }
     }
 }
