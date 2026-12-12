@@ -8,6 +8,9 @@
 
 package moe.rukamori.archivetune.ui.screens.settings
 
+import moe.rukamori.archivetune.utils.mergeLogEntries
+import moe.rukamori.archivetune.utils.PerformanceTelemetry
+import moe.rukamori.archivetune.utils.LogcatLineParser
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -250,8 +253,21 @@ private fun LogViewerPanel() {
     }
     var levelsMenuExpanded by remember { mutableStateOf(false) }
 
+    val performance by PerformanceTelemetry.history.collectAsState()
+    val measureNow: () -> Unit = {
+        coroutineScope.launch {
+            try {
+                PerformanceTelemetry.measure(context)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("DebugSettings", "Unable to measure performance", e)
+            }
+        }
+    }
+
     LaunchedEffect(Unit) {
-        runCatching { moe.rukamori.archivetune.utils.PerformanceTelemetry.sampleNow(context) }
+        measureNow()
         while (isActive) {
             logcatEntries = readLogcatEntries()
             delay(2000L)
@@ -259,15 +275,8 @@ private fun LogViewerPanel() {
     }
 
     val allEntries =
-        remember(allLogs, logcatEntries, clearTimestamp) {
-            val seen = HashSet<String>()
-            (allLogs + logcatEntries)
-                .filter { it.time >= clearTimestamp }
-                .sortedBy { it.time }
-                .filter { entry ->
-                    val key = "${entry.time / 100}|${entry.level}|${entry.message.take(80)}"
-                    seen.add(key)
-                }
+        remember(allLogs, logcatEntries, performance, clearTimestamp) {
+            mergeLogEntries(allLogs, logcatEntries, performance, clearTimestamp)
         }
 
     val filtered =
@@ -328,6 +337,12 @@ private fun LogViewerPanel() {
                 val levelMatch = selectedLevels.contains(entry.level)
                 tagMatch && levelMatch
             }
+        }
+
+    // O desempenho vai junto no compartilhamento, qualquer que seja o filtro da lista.
+    val sharedEntries =
+        remember(filtered, performance, clearTimestamp) {
+            mergeLogEntries(filtered, emptyList(), performance, clearTimestamp)
         }
 
     val listState = rememberLazyListState()
@@ -524,7 +539,7 @@ private fun LogViewerPanel() {
                     selected = filterMode == 0,
                     onClick = {
                         filterMode = 0
-                        runCatching { moe.rukamori.archivetune.utils.PerformanceTelemetry.sampleNow(context) }
+                        measureNow()
                     },
                 )
                 YumaChip(
@@ -553,6 +568,8 @@ private fun LogViewerPanel() {
                     onClick = { filterMode = 6 },
                 )
             }
+
+            if (filterMode == 0) PerformanceLiveCard(onMeasure = measureNow)
 
             Surface(
                 shape = RoundedCornerShape(16.dp),
@@ -616,9 +633,9 @@ private fun LogViewerPanel() {
                     label = stringResource(R.string.share),
                     selected = false,
                     onClick = {
-                        if (filtered.isEmpty()) return@YumaChip
+                        if (sharedEntries.isEmpty()) return@YumaChip
                         val sb = StringBuilder()
-                        filtered.forEach { sb.appendLine(GlobalLog.format(it)) }
+                        sharedEntries.forEach { sb.appendLine(GlobalLog.format(it)) }
                         val send =
                             Intent(Intent.ACTION_SEND).apply {
                                 type = "text/plain"
@@ -638,14 +655,14 @@ private fun LogViewerPanel() {
 
                 YumaChip(
                     label = stringResource(R.string.export),
-                    selected = filtered.isNotEmpty(),
+                    selected = sharedEntries.isNotEmpty(),
                     onClick = {
-                        if (filtered.isEmpty() || !exportInProgress.compareAndSet(false, true)) {
+                        if (sharedEntries.isEmpty() || !exportInProgress.compareAndSet(false, true)) {
                             return@YumaChip
                         }
                         coroutineScope.launch {
                             try {
-                                exportAndShareLogs(context, filtered)
+                                exportAndShareLogs(context, sharedEntries)
                             } catch (exception: Exception) {
                                 if (exception is kotlinx.coroutines.CancellationException) throw exception
                                 Log.e("DebugSettings", "Unable to export logs", exception)
@@ -1238,7 +1255,7 @@ private fun NerdStatCard(
 }
 
 @Composable
-private fun NerdStatChip(
+internal fun NerdStatChip(
     icon: Int,
     label: String,
     value: String,
@@ -1288,30 +1305,14 @@ private suspend fun readLogcatEntries(): List<LogEntry> =
         val result = mutableListOf<LogEntry>()
         try {
             val pid = Process.myPid()
-            val sdf = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US)
             val currentYear = Calendar.getInstance().get(Calendar.YEAR)
-            val pattern = Regex("""^(\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3})\s+([VDIWEF])/(.+?)\(\s*\d+\):\s*(.*)$""")
             val process =
                 ProcessBuilder("logcat", "--pid=$pid", "-v", "time", "-t", "500")
                     .redirectErrorStream(true)
                     .start()
             BufferedReader(InputStreamReader(process.inputStream)).use { reader ->
                 reader.forEachLine { line ->
-                    val match = pattern.matchEntire(line.trim()) ?: return@forEachLine
-                    val (timeStr, levelChar, tag, message) = match.destructured
-                    val level =
-                        when (levelChar) {
-                            "V" -> Log.VERBOSE
-                            "D" -> Log.DEBUG
-                            "I" -> Log.INFO
-                            "W" -> Log.WARN
-                            "E" -> Log.ERROR
-                            else -> return@forEachLine
-                        }
-                    val cal = Calendar.getInstance()
-                    cal.time = sdf.parse(timeStr) ?: return@forEachLine
-                    cal.set(Calendar.YEAR, currentYear)
-                    result.add(LogEntry(time = cal.timeInMillis, level = level, tag = tag.trim(), message = message))
+                    LogcatLineParser.parse(line, currentYear)?.let(result::add)
                 }
             }
             process.waitFor()

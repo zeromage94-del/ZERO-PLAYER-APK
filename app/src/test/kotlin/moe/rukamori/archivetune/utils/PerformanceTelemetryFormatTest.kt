@@ -30,6 +30,7 @@ class PerformanceTelemetryFormatTest {
         assertTrue(line.contains("CPU=7.4% (threads=42)"))
         assertTrue(line.contains("RAM=128/512MB heap (64MB native, 210MB PSS, sysFree=4096/12288MB)"))
         assertTrue(line.contains("GPU/FPS=59.8fps (jank=1/60, maxFrame=19.5ms, GLES=3.2)"))
+        assertTrue(line.contains("DISPLAY=60Hz"))
         assertTrue(line.contains("BAT=82% (discharging, 32.5°C, -350mA / 1.40W)"))
     }
 }

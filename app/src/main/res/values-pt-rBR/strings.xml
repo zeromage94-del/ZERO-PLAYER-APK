@@ -670,6 +670,16 @@
     <string name="log_level_warning">Aviso</string>
     <string name="log_level_error">Erro</string>
     <string name="filter_all_logs">Todos</string>
+    <string name="perf_live_title">Desempenho ao vivo</string>
+    <string name="perf_measure_now">Medir agora</string>
+    <string name="perf_cpu">CPU</string>
+    <string name="perf_fps">FPS / tela</string>
+    <string name="perf_janks">Quadros lentos</string>
+    <string name="perf_worst_frame">Pior quadro</string>
+    <string name="perf_heap">RAM (heap)</string>
+    <string name="perf_native_pss">RAM (nativa / PSS)</string>
+    <string name="perf_battery">Bateria</string>
+    <string name="perf_power">Corrente / potência</string>
     <string name="clear">Limpar</string>
     <string name="logs_empty_message">Os logs aparecerão aqui quando disponíveis</string>
     <string name="real_time_playback_stats">Estatísticas de reprodução em tempo real</string>

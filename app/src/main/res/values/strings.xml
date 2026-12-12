@@ -796,6 +796,16 @@
     <string name="log_level_warning">Warning</string>
     <string name="log_level_error">Error</string>
     <string name="filter_all_logs">All</string>
+    <string name="perf_live_title">Live performance</string>
+    <string name="perf_measure_now">Measure now</string>
+    <string name="perf_cpu">CPU</string>
+    <string name="perf_fps">FPS / display</string>
+    <string name="perf_janks">Slow frames</string>
+    <string name="perf_worst_frame">Worst frame</string>
+    <string name="perf_heap">RAM (heap)</string>
+    <string name="perf_native_pss">RAM (native / PSS)</string>
+    <string name="perf_battery">Battery</string>
+    <string name="perf_power">Current / power</string>
     <string name="clear">Clear</string>
     <string name="export">Export</string>
     <string name="logs_empty_message">Logs will appear here when available</string>

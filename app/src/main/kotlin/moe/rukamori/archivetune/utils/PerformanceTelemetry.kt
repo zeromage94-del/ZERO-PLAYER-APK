@@ -1,28 +1,35 @@
 package moe.rukamori.archivetune.utils
 
+import android.app.Activity
 import android.app.ActivityManager
+import android.app.Application
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.hardware.display.DisplayManager
 import android.os.BatteryManager
+import android.os.Bundle
 import android.os.Debug
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
+import android.util.Log
 import android.view.Choreographer
+import android.view.Display
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import timber.log.Timber
+import kotlinx.coroutines.withContext
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicInteger
-import java.util.concurrent.atomic.AtomicLong
 
 data class PerformanceSnapshot(
     val cpuPercent: Double,
@@ -43,6 +50,8 @@ data class PerformanceSnapshot(
     val batteryTempC: Double,
     val batteryCurrentMa: Double?,
     val batteryPowerW: Double?,
+    val refreshRateHz: Double = 60.0,
+    val timeMs: Long = 0L,
 ) {
     fun formatLogLine(): String {
         val powerStr = if (batteryCurrentMa != null && batteryPowerW != null) {
@@ -55,7 +64,7 @@ data class PerformanceSnapshot(
         val chargeState = if (isCharging) "charging" else "discharging"
         return String.format(
             Locale.US,
-            "CPU=%.1f%% (threads=%d) | RAM=%d/%dMB heap (%dMB native, %dMB PSS, sysFree=%d/%dMB) | GPU/FPS=%.1ffps (jank=%d/%d, maxFrame=%.1fms, GLES=%s) | BAT=%d%% (%s, %.1f°C%s)",
+            "CPU=%.1f%% (threads=%d) | RAM=%d/%dMB heap (%dMB native, %dMB PSS, sysFree=%d/%dMB) | GPU/FPS=%.1ffps (jank=%d/%d, maxFrame=%.1fms, GLES=%s) | DISPLAY=%.0fHz | BAT=%d%% (%s, %.1f°C%s)",
             cpuPercent,
             threadCount,
             heapUsedMb,
@@ -69,6 +78,7 @@ data class PerformanceSnapshot(
             totalFrames,
             maxFrameMs,
             glEsVersion,
+            refreshRateHz,
             batteryPct,
             chargeState,
             batteryTempC,
@@ -77,72 +87,209 @@ data class PerformanceSnapshot(
     }
 }
 
+/** Guarda as últimas [capacity] amostras; a mais antiga sai primeiro. */
+internal class PerformanceHistory(private val capacity: Int) {
+    private val entries = MutableStateFlow<List<PerformanceSnapshot>>(emptyList())
+    val flow: StateFlow<List<PerformanceSnapshot>> = entries.asStateFlow()
+
+    fun add(snapshot: PerformanceSnapshot) {
+        entries.value = (entries.value + snapshot).takeLast(capacity)
+    }
+}
+
+/**
+ * Quadro mais longo do que isto conta como jank. O orçamento é um período da tela (8,33 ms a 120 Hz) e a margem de
+ * meio período separa a variação normal do vsync de um quadro realmente perdido.
+ */
+internal fun jankThresholdNs(refreshRateHz: Double): Long =
+    (1_000_000_000.0 / (refreshRateHz.takeIf { it >= 1.0 && it.isFinite() } ?: 60.0) * 1.5).toLong()
+
+/** Intervalos entre quadros acumulados desde a última leitura. */
+internal class FrameStats {
+    data class Window(val frames: Int, val janks: Int, val fps: Double, val maxFrameMs: Double)
+
+    private var refreshRateHz = 60.0
+    private var lastFrameNs = 0L
+    private var frames = 0
+    private var janks = 0
+    private var totalNs = 0L
+    private var maxNs = 0L
+
+    @Synchronized
+    fun setRefreshRate(hz: Double) {
+        refreshRateHz = hz
+    }
+
+    @Synchronized
+    fun refreshRate(): Double = refreshRateHz
+
+    @Synchronized
+    fun onFrame(frameTimeNs: Long) {
+        val delta = frameTimeNs - lastFrameNs
+        if (lastFrameNs > 0L && delta in 1_000_000L..1_000_000_000L) {
+            frames++
+            totalNs += delta
+            if (delta > jankThresholdNs(refreshRateHz)) janks++
+            if (delta > maxNs) maxNs = delta
+        }
+        lastFrameNs = frameTimeNs
+    }
+
+    /** Depois de uma pausa, o intervalo até o próximo quadro não é um quadro lento. */
+    @Synchronized
+    fun pause() {
+        lastFrameNs = 0L
+    }
+
+    @Synchronized
+    fun drain(): Window {
+        val fps = if (totalNs > 0L) (frames * 1_000_000_000.0 / totalNs).coerceIn(0.0, 240.0) else 0.0
+        return Window(frames, janks, fps, maxNs / 1_000_000.0).also {
+            frames = 0
+            janks = 0
+            totalNs = 0L
+            maxNs = 0L
+        }
+    }
+}
+
 /**
  * Coletor leve de telemetria de desempenho (CPU, RAM, GPU/FPS e Bateria).
- * Emite logs periódicos no Timber/GlobalLog com tag "PerfTelemetry" para diagnóstico real.
+ * As amostras ficam num histórico próprio ([history]), que o GlobalLog cheio não apaga, e também saem no GlobalLog e
+ * no logcat com a tag "PerfTelemetry". A escrita não usa Timber: o R8 remove Timber.i do Release.
  */
 object PerformanceTelemetry {
     const val TAG = "PerfTelemetry"
     private const val SAMPLE_INTERVAL_MS = 30_000L
-    private const val JANK_THRESHOLD_NS = 16_666_667L // > 16.6ms (60fps)
+    private const val HISTORY_SIZE = 200
+
+    /** Uma janela menor do que esta daria CPU e FPS sem sentido: vale a amostra anterior. */
+    private const val MIN_WINDOW_MS = 500L
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val started = AtomicBoolean(false)
     private var periodicJob: Job? = null
 
+    private val sampleLock = Any()
     private var lastWallMs = 0L
     private var lastCpuMs = 0L
 
-    // Métricas leves de frames via Choreographer (GPU/render)
-    private val frameCount = AtomicInteger(0)
-    private val jankCount = AtomicInteger(0)
-    private val totalFrameNs = AtomicLong(0L)
-    private val maxFrameNs = AtomicLong(0L)
-    private var lastFrameNanos = 0L
+    private val samples = PerformanceHistory(HISTORY_SIZE)
+    val history: StateFlow<List<PerformanceSnapshot>> = samples.flow
+    private val _latest = MutableStateFlow<PerformanceSnapshot?>(null)
+    val latest: StateFlow<PerformanceSnapshot?> = _latest.asStateFlow()
+
+    // Métricas leves de frames via Choreographer (GPU/render). Só rodam com o app em primeiro plano.
+    private val frameStats = FrameStats()
+    private var startedActivities = 0
+    private var framesRunning = false
 
     private val frameCallback = object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNanos: Long) {
-            if (!started.get()) return
-            if (lastFrameNanos > 0L) {
-                val delta = frameTimeNanos - lastFrameNanos
-                if (delta in 1_000_000L..1_000_000_000L) {
-                    frameCount.incrementAndGet()
-                    totalFrameNs.addAndGet(delta)
-                    if (delta > JANK_THRESHOLD_NS) jankCount.incrementAndGet()
-                    var prevMax = maxFrameNs.get()
-                    while (delta > prevMax && !maxFrameNs.compareAndSet(prevMax, delta)) {
-                        prevMax = maxFrameNs.get()
-                    }
-                }
-            }
-            lastFrameNanos = frameTimeNanos
+            if (!framesRunning) return
+            frameStats.onFrame(frameTimeNanos)
             Choreographer.getInstance().postFrameCallback(this)
         }
     }
 
+    private val lifecycleCallbacks = object : Application.ActivityLifecycleCallbacks {
+        override fun onActivityStarted(activity: Activity) {
+            startedActivities++
+            updateRefreshRate(activity)
+            if (framesRunning) return
+            framesRunning = true
+            Choreographer.getInstance().postFrameCallback(frameCallback)
+        }
+
+        override fun onActivityStopped(activity: Activity) {
+            startedActivities = (startedActivities - 1).coerceAtLeast(0)
+            if (startedActivities > 0) return
+            framesRunning = false
+            Choreographer.getInstance().removeFrameCallback(frameCallback)
+            frameStats.pause()
+        }
+
+        override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+
+        override fun onActivityResumed(activity: Activity) = Unit
+
+        override fun onActivityPaused(activity: Activity) = Unit
+
+        override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+
+        override fun onActivityDestroyed(activity: Activity) = Unit
+    }
+
+    private fun updateRefreshRate(context: Context) {
+        val display = context.getSystemService(DisplayManager::class.java)?.getDisplay(Display.DEFAULT_DISPLAY) ?: return
+        frameStats.setRefreshRate(display.refreshRate.toDouble())
+    }
+
+    /** Chamar em Application.onCreate, antes da primeira Activity. */
     fun start(context: Context) {
         if (!started.compareAndSet(false, true)) return
         val appContext = context.applicationContext
         lastWallMs = SystemClock.elapsedRealtime()
         lastCpuMs = Process.getElapsedCpuTime()
 
-        Handler(Looper.getMainLooper()).post {
-            runCatching { Choreographer.getInstance().postFrameCallback(frameCallback) }
-        }
+        (appContext as? Application)?.registerActivityLifecycleCallbacks(lifecycleCallbacks)
+        appContext.getSystemService(DisplayManager::class.java)?.registerDisplayListener(
+            object : DisplayManager.DisplayListener {
+                override fun onDisplayChanged(displayId: Int) {
+                    if (displayId == Display.DEFAULT_DISPLAY) updateRefreshRate(appContext)
+                }
+
+                override fun onDisplayAdded(displayId: Int) = Unit
+
+                override fun onDisplayRemoved(displayId: Int) = Unit
+            },
+            Handler(Looper.getMainLooper()),
+        )
 
         periodicJob = scope.launch {
             // Primeira amostra rápida 5s após iniciar o app
             delay(5_000L)
             while (isActive) {
                 runCatching { sampleNow(appContext) }
+                    .onFailure { Log.w(TAG, "Performance sample failed: ${it.javaClass.simpleName}") }
                 delay(SAMPLE_INTERVAL_MS)
             }
         }
     }
 
-    fun sampleNow(context: Context): PerformanceSnapshot {
-        val appContext = context.applicationContext
+    /** [sampleNow] fora da main thread, para a interface. */
+    suspend fun measure(
+        context: Context,
+        record: Boolean = true,
+    ): PerformanceSnapshot = withContext(Dispatchers.Default) { sampleNow(context, record) }
 
+    /**
+     * Mede agora. Com [record] a amostra entra no histórico e nos logs; sem ele só atualiza [latest] (painel ao vivo).
+     * Faz chamadas ao sistema que bloqueiam: não chamar na main thread.
+     */
+    fun sampleNow(
+        context: Context,
+        record: Boolean = true,
+    ): PerformanceSnapshot =
+        synchronized(sampleLock) {
+            val previous = _latest.value
+            val snapshot =
+                if (previous != null && SystemClock.elapsedRealtime() - lastWallMs < MIN_WINDOW_MS) {
+                    previous
+                } else {
+                    collect(context.applicationContext)
+                }
+            _latest.value = snapshot
+            if (record && history.value.lastOrNull() !== snapshot) {
+                samples.add(snapshot)
+                val line = snapshot.formatLogLine()
+                GlobalLog.append(Log.INFO, TAG, line)
+                Log.i(TAG, line)
+            }
+            snapshot
+        }
+
+    private fun collect(appContext: Context): PerformanceSnapshot {
         // 1. CPU do processo
         val nowWall = SystemClock.elapsedRealtime()
         val nowCpu = Process.getElapsedCpuTime()
@@ -174,16 +321,7 @@ object PerformanceTelemetry {
         }.getOrDefault("?")
 
         // 3. GPU / Render FPS (amostra acumulada desde a última leitura)
-        val frames = frameCount.getAndSet(0)
-        val janks = jankCount.getAndSet(0)
-        val sumNs = totalFrameNs.getAndSet(0L)
-        val maxNs = maxFrameNs.getAndSet(0L)
-        val fps = if (frames > 0 && sumNs > 0L) {
-            (frames.toDouble() * 1_000_000_000.0 / sumNs.toDouble()).coerceIn(0.0, 240.0)
-        } else {
-            0.0
-        }
-        val maxFrameMs = maxNs / 1_000_000.0
+        val frames = frameStats.drain()
 
         // 4. Bateria (nível, carregamento, temperatura, corrente e potência)
         val batteryIntent = runCatching {
@@ -213,7 +351,7 @@ object PerformanceTelemetry {
             null
         }
 
-        val snapshot = PerformanceSnapshot(
+        return PerformanceSnapshot(
             cpuPercent = cpuPct,
             threadCount = threads,
             heapUsedMb = heapUsedMb,
@@ -222,18 +360,18 @@ object PerformanceTelemetry {
             pssMb = pssMb,
             sysAvailMb = sysAvailMb,
             sysTotalMb = sysTotalMb,
-            fps = fps,
-            jankFrames = janks,
-            totalFrames = frames,
-            maxFrameMs = maxFrameMs,
+            fps = frames.fps,
+            jankFrames = frames.janks,
+            totalFrames = frames.frames,
+            maxFrameMs = frames.maxFrameMs,
             glEsVersion = glEsVersion,
             batteryPct = batteryPct,
             isCharging = isCharging,
             batteryTempC = batteryTempC,
             batteryCurrentMa = currentMa,
             batteryPowerW = powerW,
+            refreshRateHz = frameStats.refreshRate(),
+            timeMs = System.currentTimeMillis(),
         )
-        Timber.tag(TAG).i(snapshot.formatLogLine())
-        return snapshot
     }
 }
