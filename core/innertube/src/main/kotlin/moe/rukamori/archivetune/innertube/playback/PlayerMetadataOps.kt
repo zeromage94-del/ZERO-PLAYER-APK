@@ -6,6 +6,7 @@
 
 package moe.rukamori.archivetune.innertube.playback
 
+import io.ktor.client.plugins.ClientRequestException
 import io.ktor.client.call.body
 import moe.rukamori.archivetune.innertube.InnerTube
 import moe.rukamori.archivetune.innertube.models.AlbumItem
@@ -19,6 +20,11 @@ import moe.rukamori.archivetune.innertube.models.YouTubeClient.Companion.WEB_REM
 import moe.rukamori.archivetune.innertube.models.response.BrowseResponse
 import moe.rukamori.archivetune.innertube.models.response.GetTranscriptResponse
 import moe.rukamori.archivetune.innertube.pages.RelatedPage
+
+/** Vídeo sem transcrição (o YouTube responde 400 FAILED_PRECONDITION). Situação comum: sem stacktrace. */
+class TranscriptUnavailableException(
+    val status: Int,
+) : Exception("Transcript unavailable (HTTP $status)", null, false, false)
 
 internal object PlayerMetadataOps {
     suspend fun lyrics(
@@ -83,7 +89,13 @@ internal object PlayerMetadataOps {
         innerTube: InnerTube,
         videoId: String,
     ): Result<String> = runCatching {
-        val response = innerTube.getTranscript(WEB, videoId).body<GetTranscriptResponse>()
+        val response =
+            try {
+                innerTube.getTranscript(WEB, videoId).body<GetTranscriptResponse>()
+            } catch (e: ClientRequestException) {
+                // A mensagem do Ktor traz a URL inteira, com a chave da API.
+                throw TranscriptUnavailableException(e.response.status.value)
+            }
         response.actions
             ?.firstOrNull()
             ?.updateEngagementPanelAction

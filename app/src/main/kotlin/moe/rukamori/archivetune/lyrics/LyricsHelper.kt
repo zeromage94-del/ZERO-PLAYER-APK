@@ -19,7 +19,6 @@ import moe.rukamori.archivetune.lyrics.providers.YouLyPlusLyricsProvider
 import moe.rukamori.archivetune.lyrics.providers.YouTubeLyricsProvider
 import moe.rukamori.archivetune.lyrics.providers.YouTubeSubtitleLyricsProvider
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -60,8 +59,10 @@ import moe.rukamori.archivetune.utils.dataStore
 import moe.rukamori.archivetune.utils.reportException
 import okhttp3.Credentials
 import okhttp3.OkHttpClient
+import java.io.IOException
 import java.net.Proxy
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -108,7 +109,9 @@ class LyricsHelper
             override fun sizeOf(key: RequestKey, value: String): Int =
                 (value.length.toLong() * 2L).coerceIn(1L, Int.MAX_VALUE.toLong()).toInt()
         }
-        private val inFlight = mutableMapOf<RequestKey, CompletableDeferred<String>>()
+        private val inFlight = InFlightRequests<RequestKey, String>(scope)
+        private val knownMissing =
+            NegativeCache<MissingKey>(MISSING_TTL_MS, MAX_MISSING_ENTRIES) { SystemClock.elapsedRealtime() }
         private val providerPermits = Semaphore(MAX_CONCURRENT_PROVIDERS)
 
         suspend fun getLyrics(
@@ -134,50 +137,27 @@ class LyricsHelper
             request: RequestKey,
             providers: List<LyricsProvider>,
         ): String {
-            while (true) {
-                currentCoroutineContext().ensureActive()
-                val candidate = CompletableDeferred<String>()
-                val generation: Long
-                val shared: CompletableDeferred<String>
+            val generation: Long
+            synchronized(cacheLock) {
+                singleLyricsCache.get(request)?.let { return it }
+                generation = cacheGeneration
+            }
+            if (request.missingKey() in knownMissing) return LYRICS_NOT_FOUND
+            return inFlight.await(request) {
+                if (!isNetworkAvailable()) return@await LYRICS_NOT_FOUND
+                val answered = AtomicBoolean(false)
+                val lyrics = fetchPriorityLyrics(providers, request) { answered.set(true) }
                 synchronized(cacheLock) {
-                    singleLyricsCache.get(request)?.let { return it }
-                    generation = cacheGeneration
-                    shared = inFlight.getOrPut(request) { candidate }
-                }
-                if (shared !== candidate) {
-                    try {
-                        return shared.await()
-                    } catch (e: CancellationException) {
-                        currentCoroutineContext().ensureActive()
-                        continue
-                    }
-                }
-
-                try {
-                    val lyrics = if (isNetworkAvailable()) {
-                        fetchPriorityLyrics(providers, request)
-                    } else {
-                        LYRICS_NOT_FOUND
-                    }
-                    currentCoroutineContext().ensureActive()
-                    synchronized(cacheLock) {
-                        if (generation == cacheGeneration && lyrics != LYRICS_NOT_FOUND) {
+                    if (generation == cacheGeneration) {
+                        if (lyrics != LYRICS_NOT_FOUND) {
                             singleLyricsCache.put(request, lyrics)
+                        } else if (answered.get() && isNetworkAvailable()) {
+                            // Só conta como "sem letra" se algum provedor respondeu; queda de rede não conta.
+                            knownMissing.add(request.missingKey())
                         }
                     }
-                    shared.complete(lyrics)
-                    return lyrics
-                } catch (e: Throwable) {
-                    synchronized(cacheLock) {
-                        if (inFlight[request] === shared) inFlight.remove(request)
-                    }
-                    shared.completeExceptionally(e)
-                    throw e
-                } finally {
-                    synchronized(cacheLock) {
-                        if (inFlight[request] === shared) inFlight.remove(request)
-                    }
                 }
+                lyrics
             }
         }
 
@@ -230,7 +210,7 @@ class LyricsHelper
                                         } catch (e: CancellationException) {
                                             throw e
                                         } catch (e: Exception) {
-                                            reportException(e)
+                                            logFailure(provider, e)
                                         }
                                     }
                                 }
@@ -279,12 +259,13 @@ class LyricsHelper
         private suspend fun fetchPriorityLyrics(
             providers: List<LyricsProvider>,
             request: RequestKey,
+            onProviderAnswered: () -> Unit,
         ): String = supervisorScope {
             if (providers.isEmpty()) return@supervisorScope LYRICS_NOT_FOUND
             val pending = providers.mapIndexed { index, provider ->
                 async(Dispatchers.IO) {
                     providerPermits.withPermit {
-                        fetchProviderLyrics(provider, request)?.let { lyrics ->
+                        fetchProviderLyrics(provider, request, onProviderAnswered)?.let { lyrics ->
                             withContext(Dispatchers.Default) {
                                 Candidate(index, lyrics, lyricsQuality(lyrics))
                             }
@@ -337,6 +318,7 @@ class LyricsHelper
         private suspend fun fetchProviderLyrics(
             provider: LyricsProvider,
             request: RequestKey,
+            onProviderAnswered: () -> Unit,
         ): String? =
             try {
                 val result = withTimeoutOrNull(PROVIDER_TIMEOUT_MS) {
@@ -350,13 +332,15 @@ class LyricsHelper
                 } else {
                     result.fold(
                         onSuccess = { lyrics ->
+                            onProviderAnswered()
                             withContext(Dispatchers.Default) {
                                 LrcParser.lyricsOrNotFound(lyrics).takeIf { it != LYRICS_NOT_FOUND }
                             }
                         },
                         onFailure = {
                             if (it is CancellationException) throw it
-                            reportException(it)
+                            if (it !is IOException) onProviderAnswered()
+                            logFailure(provider, it)
                             null
                         },
                     )
@@ -364,7 +348,7 @@ class LyricsHelper
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                reportException(e)
+                logFailure(provider, e)
                 null
             }
 
@@ -372,6 +356,15 @@ class LyricsHelper
             LrcParser.hasWordSyncedLyrics(lyrics) -> WORD_SYNCED_QUALITY
             LrcParser.isTtml(lyrics) || LrcParser.isLineSyncedLrc(lyrics) -> 1
             else -> 0
+        }
+
+        /** Faixa sem letra é rotina: uma linha basta, sem stacktrace e sem URL com chave de API. */
+        private fun logFailure(
+            provider: LyricsProvider,
+            error: Throwable,
+        ) {
+            val reason = error.message?.lineSequence()?.firstOrNull()?.take(MAX_FAILURE_LOG_CHARS)
+            GlobalLog.append(Log.INFO, "LyricsHelper", "${provider.name}: ${reason ?: error.javaClass.simpleName}")
         }
 
         private fun logTimeout(provider: LyricsProvider) {
@@ -413,7 +406,8 @@ class LyricsHelper
                 cacheGeneration++
                 cache.evictAll()
                 singleLyricsCache.evictAll()
-                inFlight.clear()
+                knownMissing.clear()
+                inFlight.forgetAll()
             }
         }
 
@@ -422,7 +416,8 @@ class LyricsHelper
                 cacheGeneration++
                 cache.remove(request)
                 singleLyricsCache.remove(request)
-                inFlight.remove(request)
+                knownMissing.remove(request.missingKey())
+                inFlight.forget(request)
             }
         }
 
@@ -432,6 +427,17 @@ class LyricsHelper
             val artists: String,
             val album: String?,
             val duration: Int,
+            val providers: List<String>,
+        ) {
+            /** A duração varia alguns segundos entre as telas; só importa saber se ela é conhecida. */
+            fun missingKey() = MissingKey(mediaId, title, artists, duration > 0, providers)
+        }
+
+        private data class MissingKey(
+            val mediaId: String,
+            val title: String,
+            val artists: String,
+            val hasDuration: Boolean,
             val providers: List<String>,
         )
 
@@ -461,6 +467,9 @@ class LyricsHelper
             private const val PROVIDER_PRIORITY_GRACE_MS = 350L
             private const val SEARCH_CACHE_TTL_MS = 120_000L
             private const val WORD_SYNCED_QUALITY = 2
+            private const val MISSING_TTL_MS = 12 * 60_000L
+            private const val MAX_MISSING_ENTRIES = 300
+            private const val MAX_FAILURE_LOG_CHARS = 200
         }
     }
 

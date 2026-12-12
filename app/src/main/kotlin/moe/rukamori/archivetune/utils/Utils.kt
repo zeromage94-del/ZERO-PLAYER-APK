@@ -10,8 +10,11 @@ import android.content.Context
 import android.content.res.Configuration
 import java.util.Locale
 
+private const val MaxReportedTraceChars = 16_000
+
 fun reportException(throwable: Throwable) {
-    throwable.printStackTrace()
+    // Erros do Ktor trazem a URL com `?key=...` na mensagem: nunca vão para o logcat sem passar pelo filtro.
+    System.err.println(LogSanitizer.sanitize(throwable.stackTraceToString(), maxLength = MaxReportedTraceChars))
 }
 
 @Suppress("DEPRECATION")

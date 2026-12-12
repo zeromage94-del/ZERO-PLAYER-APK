@@ -43,9 +43,9 @@ object Unison {
             }
 
             install(HttpTimeout) {
-                requestTimeoutMillis = 20000
-                connectTimeoutMillis = 15000
-                socketTimeoutMillis = 20000
+                requestTimeoutMillis = 7000
+                connectTimeoutMillis = 6000
+                socketTimeoutMillis = 7000
             }
 
             defaultRequest {
@@ -57,6 +57,9 @@ object Unison {
     }
 
     var logger: ((String) -> Unit)? = null
+
+    /** Faixas do Spotify (`spotify:...`) não existem no índice por vídeo: buscar por ID só gera 404. */
+    internal fun isYouTubeId(id: String): Boolean = id.isNotBlank() && !id.startsWith("spotify:", ignoreCase = true)
 
     private suspend fun fetchEntry(
         videoId: String?,
@@ -70,7 +73,7 @@ object Unison {
 
         if (cleanTitle.isBlank() || cleanArtist.isBlank()) return null
 
-        if (!videoId.isNullOrBlank()) {
+        if (videoId != null && isYouTubeId(videoId)) {
             logger?.invoke("Fetching Unison lyrics by videoId: $videoId")
             val byId = fetchByVideoId(videoId)
             if (byId != null) return byId
@@ -89,7 +92,6 @@ object Unison {
             logger?.invoke("Unison videoId response status: ${response.status}")
             if (!response.status.isSuccess()) return null
             val body = response.bodyAsText()
-            logger?.invoke("Unison videoId raw response: $body")
             val parsed = runCatching { jsonFormat.decodeFromString<UnisonResponse>(body) }.getOrNull()
             parsed?.takeIf { it.success }?.data?.takeIf { it.lyrics.isNotBlank() }
         } catch (e: CancellationException) {
@@ -106,7 +108,6 @@ object Unison {
             logger?.invoke("Unison ID response status: ${response.status}")
             if (!response.status.isSuccess()) return null
             val body = response.bodyAsText()
-            logger?.invoke("Unison ID raw response: ${body.take(200)}")
             val parsed = runCatching { jsonFormat.decodeFromString<UnisonResponse>(body) }.getOrNull()
             parsed?.takeIf { it.success }?.data?.takeIf { it.lyrics.isNotBlank() }
         } catch (e: CancellationException) {
@@ -135,7 +136,6 @@ object Unison {
             logger?.invoke("Unison metadata response status: ${response.status}")
             if (!response.status.isSuccess()) return null
             val body = response.bodyAsText()
-            logger?.invoke("Unison metadata raw response: $body")
             val parsed = runCatching { jsonFormat.decodeFromString<UnisonResponse>(body) }.getOrNull()
             parsed?.takeIf { it.success }?.data?.takeIf { it.lyrics.isNotBlank() }
         } catch (e: CancellationException) {
@@ -168,7 +168,6 @@ object Unison {
             logger?.invoke("Unison search response status: ${response.status}")
             if (!response.status.isSuccess()) return emptyList()
             val body = response.bodyAsText()
-            logger?.invoke("Unison search raw response: ${body.take(200)}")
             val parsed = runCatching { jsonFormat.decodeFromString<UnisonSearchResponse>(body) }.getOrNull()
             val summaries = parsed?.takeIf { it.success }?.data.orEmpty()
             val entries = mutableListOf<UnisonEntry>()

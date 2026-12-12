@@ -27,13 +27,12 @@ object YouLyPlus {
     private const val TTML_PATH = "v1/ttml/get"
     private const val LYRICS_PATH = "v2/lyrics/get"
 
-    private val baseUrls =
+    // Fora da lista por estarem quebrados: prjktla.my.id (HTTP 530), atomix.one (SSL inválido)
+    // e lyricsplus-seven.vercel.app (HTTP 402).
+    internal val baseUrls =
         listOf(
             "https://lyricsplus.binimum.org/",
-            "https://lyricsplus.prjktla.my.id/",
             "https://lyricsplus.prjktla.workers.dev/",
-            "https://lyricsplus.atomix.one/",
-            "https://lyricsplus-seven.vercel.app/",
         )
 
     private val jsonFormat by lazy {
@@ -47,9 +46,9 @@ object YouLyPlus {
     private val client by lazy {
         HttpClient(OkHttp) {
             install(HttpTimeout) {
-                requestTimeoutMillis = 20000
-                connectTimeoutMillis = 15000
-                socketTimeoutMillis = 20000
+                requestTimeoutMillis = 6000
+                connectTimeoutMillis = 6000
+                socketTimeoutMillis = 6000
             }
 
             defaultRequest {
