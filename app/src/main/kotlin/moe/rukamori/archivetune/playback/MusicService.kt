@@ -8,6 +8,7 @@
 
 package moe.rukamori.archivetune.playback
 
+import moe.rukamori.archivetune.playback.audio.PreferredDeviceGate
 import moe.rukamori.archivetune.audiodsp.CustomEqualizerAudioProcessor
 import moe.rukamori.archivetune.audiodsp.EightDAudioProcessor
 import moe.rukamori.archivetune.audiodsp.LoudnessAudioProcessor
@@ -253,9 +254,11 @@ class MusicService :
         audioOutputs.select(deviceId)
     }
 
+    private val preferredDeviceGate = PreferredDeviceGate<ExoPlayer>()
+
     private fun applyOutputRoute(device: AudioDeviceInfo?) {
-        if (playerEngineHolder.isLocalPlayerInitialized) localPlayer.setPreferredAudioDevice(device)
-        secondaryCrossfadePlayer?.setPreferredAudioDevice(device)
+        val players = listOfNotNull(if (playerEngineHolder.isLocalPlayerInitialized) localPlayer else null, secondaryCrossfadePlayer)
+        players.filter { preferredDeviceGate.shouldApply(it, device?.id) }.forEach { it.setPreferredAudioDevice(device) }
     }
 
     fun clearPassBlockers() {
@@ -366,7 +369,6 @@ class MusicService :
             scope = scope,
             ioScope = ioScope,
             dataStore = dataStore,
-            onAudioOutputDeviceChanged = { onAudioOutputDeviceChanged() },
             ensureAudioEffects = { ensureAudioEffects(it) },
             desiredEqSettings = configCollector.desiredEqSettings,
         )
@@ -390,7 +392,6 @@ class MusicService :
     internal var audioRouteRecoveryJob: Job? get() = audioPolicyHolder.audioRouteRecoveryJob; set(v) { audioPolicyHolder.audioRouteRecoveryJob = v }
     internal var audiblePlaybackRecoveryJob: Job? get() = audioPolicyHolder.audiblePlaybackRecoveryJob; set(v) { audioPolicyHolder.audiblePlaybackRecoveryJob = v }
     internal var lastAudioOutputDeviceSignature: String? get() = audioPolicyHolder.lastAudioOutputDeviceSignature; set(v) { audioPolicyHolder.lastAudioOutputDeviceSignature = v }
-    internal var lastAudioRouteRecoveryRealtimeMs: Long get() = audioPolicyHolder.lastAudioRouteRecoveryRealtimeMs; set(v) { audioPolicyHolder.lastAudioRouteRecoveryRealtimeMs = v }
 
     internal val serviceLifecycle: MusicServiceLifecycle by lazy {
         MusicServiceLifecycle(
@@ -1469,8 +1470,11 @@ class MusicService :
     override fun stopForegroundService() = serviceSessionHolder.stopForegroundService(this)
     override fun stopSelfService() = stopSelf()
     override fun startSelfService() { runCatching { startService(Intent(this, MusicService::class.java)) }.onFailure { reportException(it) } }
-    override fun registerAudioDeviceCallback() = audioPolicyHolder.registerAudioDeviceCallback(mainLooper, currentAudioOutputDeviceSignature())
-    override fun unregisterAudioDeviceCallback() = audioPolicyHolder.unregisterAudioDeviceCallback()
+    override fun registerAudioDeviceCallback() {
+        lastAudioOutputDeviceSignature = currentAudioOutputDeviceSignature()
+        audioOutputs.onDevicesChanged = { onAudioOutputDeviceChanged() }
+    }
+    override fun unregisterAudioDeviceCallback() { audioOutputs.onDevicesChanged = {} }
     override fun cancelStreamPrefetch() = this.cancelPrefetch()
     override fun cancelEffectiveVolumeRamp() = audioPolicyHolder.cancelEffectiveVolumeRamp()
     override fun cancelAudioRouteRecovery() = audioPolicyHolder.cancelAudioRouteRecovery()

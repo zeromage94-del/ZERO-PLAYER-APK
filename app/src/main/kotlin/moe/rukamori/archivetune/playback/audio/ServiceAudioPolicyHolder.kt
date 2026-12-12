@@ -10,16 +10,12 @@ package moe.rukamori.archivetune.playback.audio
 
 import android.content.Context
 import android.database.ContentObserver
-import android.media.AudioDeviceCallback
-import android.media.AudioDeviceInfo
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.audiofx.BassBoost
 import android.media.audiofx.Equalizer
 import android.media.audiofx.LoudnessEnhancer
 import android.media.audiofx.Virtualizer
-import android.os.Handler
-import android.os.Looper
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
@@ -42,7 +38,6 @@ class ServiceAudioPolicyHolder(
     private val scope: CoroutineScope,
     private val ioScope: CoroutineScope,
     private val dataStore: DataStore<Preferences>,
-    private val onAudioOutputDeviceChanged: () -> Unit,
     private val ensureAudioEffects: (Int) -> Unit,
     var desiredEqSettings: MutableStateFlow<EqSettings> =
         MutableStateFlow(
@@ -68,18 +63,6 @@ class ServiceAudioPolicyHolder(
     var audioRouteRecoveryJob: Job? = null
     var audiblePlaybackRecoveryJob: Job? = null
     var lastAudioOutputDeviceSignature: String? = null
-    var lastAudioRouteRecoveryRealtimeMs: Long = 0L
-
-    val audioDeviceCallback =
-        object : AudioDeviceCallback() {
-            override fun onAudioDevicesAdded(addedDevices: Array<AudioDeviceInfo>) {
-                if (addedDevices.any { it.isSink }) onAudioOutputDeviceChanged()
-            }
-
-            override fun onAudioDevicesRemoved(removedDevices: Array<AudioDeviceInfo>) {
-                if (removedDevices.any { it.isSink }) onAudioOutputDeviceChanged()
-            }
-        }
 
     var pauseOnDeviceMuteEnabled: Boolean = false
     var deviceMutePlaybackRecoveryVolumePercent: Int = 0
@@ -122,15 +105,6 @@ class ServiceAudioPolicyHolder(
                 ).setOnAudioFocusChangeListener { focusChange -> onAudioFocusChange(focusChange) }
                 .setAcceptsDelayedFocusGain(true).build()
         }
-    }
-
-    fun registerAudioDeviceCallback(mainLooper: Looper, currentDeviceSignature: String?) {
-        audioManager.registerAudioDeviceCallback(audioDeviceCallback, Handler(mainLooper))
-        lastAudioOutputDeviceSignature = currentDeviceSignature
-    }
-
-    fun unregisterAudioDeviceCallback() {
-        audioManager.unregisterAudioDeviceCallback(audioDeviceCallback)
     }
 
     fun cancelAudioRouteRecovery() {

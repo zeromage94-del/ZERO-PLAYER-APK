@@ -5,6 +5,9 @@
  */
 package moe.rukamori.archivetune.playback.audio
 
+import moe.rukamori.archivetune.utils.get
+import moe.rukamori.archivetune.constants.PureSoundKey
+import moe.rukamori.archivetune.constants.DefaultPureSound
 import moe.rukamori.archivetune.playback.MusicService
 import moe.rukamori.archivetune.playback.PlaybackConstants
 import moe.rukamori.archivetune.playback.crossfade.cancelCrossfade
@@ -222,36 +225,41 @@ internal fun MusicService.updateAudiblePlaybackRecovery() {
     }
 }
 
+/**
+ * Um fone conectou ou desconectou. O Android já levou o som para a saída nova; aqui nada toca no
+ * AudioTrack. Só os efeitos do Android, quando ligados, precisam ser recriados na saída nova.
+ */
 internal fun MusicService.onAudioOutputDeviceChanged() {
     if (!isPlayerInitialized()) return
     val outputSignature = currentAudioOutputDeviceSignature()
     if (outputSignature == lastAudioOutputDeviceSignature) return
     lastAudioOutputDeviceSignature = outputSignature
     cancelCrossfade(resetVolume = true, resetPauseAtEnd = true)
-    player.setAudioAttributes(playbackAudioAttributes(), false)
     audioRouteRecoveryJob?.cancel()
     audioRouteRecoveryJob = scope.launch {
+        // O Bluetooth anuncia A2DP e BLE em sequência: uma recriação só para a rajada inteira.
         delay(AudioPolicyConstants.AUDIO_ROUTE_CHANGE_DEBOUNCE_MS.milliseconds)
-        recoverAudioRouteAfterDeviceChange()
+        rebindAudioEffectsAfterRouteChange()
     }
 }
 
-internal suspend fun MusicService.recoverAudioRouteAfterDeviceChange() {
+internal fun MusicService.rebindAudioEffectsAfterRouteChange() {
     if (!isPlayerInitialized()) return
-    rebindAudioEffectsAfterRouteChange()
+    val needed = shouldRebindEffectsAfterRouteChange(
+        sessionOpened = isAudioEffectSessionOpened,
+        pureSound = dataStore.get(PureSoundKey, DefaultPureSound),
+        internalEqualizerActive = isEqualizerServiceActive,
+        settings = desiredEqSettings.value,
+    )
+    if (!needed) return
+    // A sessão de áudio é a mesma: basta recriar os efeitos, sem fechá-la nem esperar com o som sem efeito.
+    releaseAudioEffectInstances()
+    ensureAudioEffects(localPlayer.audioSessionId)
 }
 
-internal suspend fun MusicService.rebindAudioEffectsAfterRouteChange() {
-    if (!isAudioEffectSessionOpened) return
-    closeAudioEffectSession()
-    if (!player.playWhenReady) return
-    delay(AudioPolicyConstants.AUDIO_EFFECT_ROUTE_REBIND_DELAY_MS.milliseconds)
-    openAudioEffectSession()
-}
-
-
+/** Só saídas de música entram: o canal de chamada (SCO) do fone não muda por onde a música sai. */
 internal fun MusicService.currentAudioOutputDeviceSignature(): String = runCatching {
-    audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).asSequence().filter { it.isSink }.sortedWith(
+    audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).asSequence().filter { it.isSink && AudioOutputs.kindOf(it.type) != null }.sortedWith(
         compareBy<android.media.AudioDeviceInfo>({ it.type }, { it.id }, { it.productName?.toString().orEmpty() })
     ).joinToString(separator = "|") { device -> "${device.type}:${device.id}:${device.productName?.toString().orEmpty()}" }
 }.getOrDefault("")

@@ -97,11 +97,17 @@ class AudioOutputs(private val context: Context) {
 
     var onRouteChanged: (AudioDeviceInfo?) -> Unit = {}
 
+    /** Chamado na thread principal depois que a rota já foi atualizada; é o único aviso de conexão do app. */
+    var onDevicesChanged: () -> Unit = {}
+
     @Volatile
     private var mixedDevice: AudioDeviceInfo? = null
 
     private val callback = object : AudioDeviceCallback() {
-        override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) = routeChanged()
+        override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
+            routeChanged()
+            onDevicesChanged()
+        }
 
         override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) {
             if (removedDevices.any { it.id == chosenId }) chosenId = null
@@ -110,6 +116,7 @@ class AudioOutputs(private val context: Context) {
                 _mixer.value = null
             }
             routeChanged()
+            onDevicesChanged()
         }
     }
 
@@ -182,7 +189,7 @@ class AudioOutputs(private val context: Context) {
         val preferred = preferredDevice()
         val active = activeDevice()
         val activeKind = active?.let { kindOf(it.type) }
-        fixedOutputRate = systemMixerRate.takeIf { resampler && (activeKind == Kind.PHONE || activeKind == Kind.WIRED) }
+        fixedOutputRate = fixedRateFor(activeKind, resampler, systemMixerRate, fixedOutputRate)
         _devices.value = outputs()
             .mapNotNull { info -> kindOf(info.type)?.let { info to it } }
             .map { (info, kind) ->
