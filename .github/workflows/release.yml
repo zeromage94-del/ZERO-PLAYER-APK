@@ -463,11 +463,7 @@ jobs:
           DISTRIBUTION="${{ steps.variant.outputs.distribution }}"
           RELEASE_DIR="${{ steps.release_dir.outputs.release_dir }}"
           mkdir -p "$RELEASE_DIR/out"
-          if [ "$DISTRIBUTION" = "gms" ]; then
-            APK="$(find "$RELEASE_DIR" -type f \( -name "*-signed.apk" -o -name "*-unsigned-signed.apk" \) | head -n 1)"
-          else
-            APK="$(find "$RELEASE_DIR" -maxdepth 1 -type f -name "*.apk" ! -name "*-signed.apk" ! -name "*-unsigned-signed.apk" | head -n 1)"
-          fi
+          APK="$(find "$RELEASE_DIR" -type f \( -name "*-signed.apk" -o -name "*-unsigned-signed.apk" \) | head -n 1)"
           if [ -z "${APK:-}" ] || [ ! -f "$APK" ]; then
             echo "Could not find APK for DISTRIBUTION=$DISTRIBUTION in $RELEASE_DIR"
             find "$RELEASE_DIR" -maxdepth 2 -type f -print || true
@@ -608,7 +604,11 @@ jobs:
           - `app-gms-mobile-universal-release.apk`: funciona em qualquer celular (arquivo maior).
           - `app-foss-*`: variante sem serviços do Google (sem Chromecast).
 
-          **Novidades desta versão (2.0.1)**
+          **Novidades desta versão (2.0.2)**
+          - Corrigida a assinatura dos APKs app-foss-*: agora usam a chave oficial do projeto, igual aos app-gms-*. Na 2.0.1 e na 2.0.0, o app-foss-mobile-universal-release.apk não instalava.
+          - Se você usa o app-foss-mobile-arm64-release.apk de uma versão anterior, desinstale-o antes de instalar esta: a assinatura mudou. Desinstalar apaga os dados do app; faça um backup antes. Quem usa app-gms-* atualiza normalmente.
+
+          **Da versão 2.0.1**
           - Áudio Puro: FLAC 24-bit agora sai em 24-bit por padrão, sem ser reduzido para 16-bit. Com equalizador, efeitos, transições, pular silêncio ou mudança de velocidade ligados, o app usa 16-bit enquanto eles estiverem ativos.
           - FLAC decodificado por FFmpeg dentro do próprio app, sem depender do decodificador do aparelho.
           - A fila de reprodução é restaurada ao reabrir o app.
