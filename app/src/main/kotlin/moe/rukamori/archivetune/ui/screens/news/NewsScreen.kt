@@ -217,6 +217,8 @@ fun NewsScreen(
     ) { innerPadding ->
         AnimatedContent(
             targetState = uiState,
+            // Filtrar a busca muda a lista, não a tela: sem isto tudo piscava a cada letra digitada.
+            contentKey = { it::class },
             transitionSpec = {
                 fadeIn(spring(stiffness = Spring.StiffnessMediumLow)) togetherWith
                     fadeOut(spring(stiffness = Spring.StiffnessMediumLow))

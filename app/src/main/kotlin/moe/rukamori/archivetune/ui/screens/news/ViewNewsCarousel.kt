@@ -21,11 +21,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
 import androidx.compose.material3.carousel.rememberCarouselState
@@ -127,21 +126,11 @@ internal fun ViewNewsMetaRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (item.important) {
-            AssistChip(
-                onClick = {},
-                label = {
-                    Text(
-                        text = stringResource(R.string.news_important_badge),
-                        fontWeight = FontWeight.Bold,
-                    )
-                },
-                colors =
-                    AssistChipDefaults.assistChipColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer,
-                        labelColor = MaterialTheme.colorScheme.onErrorContainer,
-                    ),
-                border = null,
-                shape = MaterialTheme.shapes.large,
+            NewsLabel(
+                text = stringResource(R.string.news_important_badge),
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.errorContainer,
+                contentColor = MaterialTheme.colorScheme.onErrorContainer,
             )
         }
 
@@ -156,26 +145,36 @@ internal fun ViewNewsMetaRow(
                 }
             }
 
-        AssistChip(
-            onClick = {},
-            label = {
-                Text(
-                    text = stringResource(R.string.news_author_on_date, item.author, formattedDate),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            },
-            colors =
-                AssistChipDefaults.assistChipColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    labelColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                ),
-            border = null,
-            shape = MaterialTheme.shapes.large,
+        NewsLabel(
+            text = stringResource(R.string.news_author_on_date, item.author, formattedDate),
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
             modifier = Modifier.weight(1f, fill = false),
         )
     }
 }
+
+/** Só informa: não é um botão, então não reage ao toque. */
+@Composable
+private fun NewsLabel(
+    text: String,
+    color: Color,
+    contentColor: Color,
+    modifier: Modifier = Modifier,
+    fontWeight: FontWeight? = null,
+) {
+    Surface(color = color, contentColor = contentColor, shape = MaterialTheme.shapes.large, modifier = modifier) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = fontWeight,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+    }
+}
+
 @Composable
 internal fun ViewNewsFullImageDialog(
     imageUrl: String,

@@ -182,10 +182,12 @@ internal fun StatsPeriodSelector(
         }
 
         AnimatedContent(
-            targetState = selectedOption,
+            // Os chips vão junto do estado: quem sai da tela mantém os textos que tinha.
+            targetState = Triple(selectedOption, chips, indexChips),
+            contentKey = { it.first },
             transitionSpec = { slideInHorizontally() + fadeIn() togetherWith slideOutHorizontally() + fadeOut() },
             label = "statsPeriodChips",
-        ) {
+        ) { (_, shownChips, selectedChip) ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -193,10 +195,10 @@ internal fun StatsPeriodSelector(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Spacer(Modifier.width(0.dp))
-                chips.forEach { (value, label) ->
+                shownChips.forEach { (value, label) ->
                     YumaChip(
                         label = label,
-                        selected = indexChips == value,
+                        selected = selectedChip == value,
                         onClick = { onValueUpdate(value) },
                     )
                 }

@@ -187,8 +187,9 @@ class FlacDownloadWorker(
         title: String,
         artist: String,
         album: String,
+        tags: FlacMetadataWriter.Tags? = null,
     ) {
-        FlacDownloader.markDownloaded(entryPoint.database(), song.song)
+        FlacDownloader.markDownloaded(entryPoint.database(), song.song, tags)
         LocalAudioIndex.remember(
             context = context,
             mediaId = song.song.id,
@@ -414,7 +415,7 @@ class FlacDownloadWorker(
                         mime = mime,
                     ) { o -> writeFinal(tmp, o, container, tags, cover) }
 
-            registerDownloaded(entryPoint, song, title, artist, album)
+            registerDownloaded(entryPoint, song, title, artist, album, tags)
             val savedBytes = saved.bytes.takeIf { it > 0L } ?: tmp.takeIf { it.exists() }?.length() ?: 0L
             val elapsedMs = android.os.SystemClock.elapsedRealtime() - startedAtMs
             Timber.tag("DownloadBench").i(

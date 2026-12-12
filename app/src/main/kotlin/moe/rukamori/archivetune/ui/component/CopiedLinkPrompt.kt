@@ -99,9 +99,12 @@ fun CopiedLinkPrompt(
         }
     }
 
-    val current = found
+    // Na saída o aviso ainda está na tela: mantém o texto do link que mostrava.
+    var shown by remember { mutableStateOf<CopiedLinks.Found?>(null) }
+    found?.let { shown = it }
+    val current = shown
     AnimatedVisibility(
-        visible = current != null,
+        visible = found != null,
         modifier = modifier,
         enter = slideInVertically { -it } + fadeIn(),
         exit = slideOutVertically { -it } + fadeOut(),

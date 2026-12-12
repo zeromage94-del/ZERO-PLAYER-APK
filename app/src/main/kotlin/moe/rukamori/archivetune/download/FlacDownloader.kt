@@ -167,11 +167,17 @@ object FlacDownloader {
      * Marca a faixa como baixada sem perder a atualização: insere a linha se ainda não existe
      * (IGNORE) e grava `dateDownload` sobre o estado atual do banco, numa transação só.
      */
-    suspend fun markDownloaded(database: MusicDatabase, song: SongEntity) {
+    suspend fun markDownloaded(database: MusicDatabase, song: SongEntity, tags: FlacMetadataWriter.Tags? = null) {
         database.withTransaction {
             insert(song)
             val current = getSongByIdBlocking(song.id)?.song ?: song
-            if (current.dateDownload == null) update(current.copy(dateDownload = LocalDateTime.now()))
+            val updated =
+                current.copy(
+                    dateDownload = current.dateDownload ?: LocalDateTime.now(),
+                    year = current.year ?: tags?.date?.take(4)?.toIntOrNull(),
+                    isrc = current.isrc ?: tags?.isrc,
+                )
+            if (updated != current) update(updated)
         }
     }
 

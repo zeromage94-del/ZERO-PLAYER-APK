@@ -85,6 +85,7 @@ import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.constants.PlaybackSource
 import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.innertube.models.MediaInfo
+import moe.rukamori.archivetune.playback.resolvers.LOCAL_FILE_PLAYBACK_URL
 import moe.rukamori.archivetune.playback.resolvers.formatForSource
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -237,14 +238,16 @@ fun ShowMediaInfoContent(
     val durationSec = song?.song?.duration?.takeIf { it > 0 } ?: currentMediaMetadata?.takeIf { isCurrentTrack }?.duration?.takeIf { it > 0 }
     val durationText = durationSec?.let { makeTimeString(it * 1000L, context) }
     val releaseText = song?.song?.year?.takeIf { it > 0 }?.toString() ?: info?.uploadDate?.takeIf { it.isNotBlank() }
-    val isrcText = song?.song?.isrc?.takeIf { it.isNotBlank() }
+    val isrcText =
+        song?.song?.isrc?.takeIf { it.isNotBlank() }
+            ?: currentMediaMetadata?.takeIf { isCurrentTrack }?.isrc?.takeIf { it.isNotBlank() }
     val localPlaybackUri =
         currentFormat?.playbackUrl?.takeIf {
             it.startsWith("file://") || it.startsWith("content://") || it.startsWith("/")
         }
     val audioSourceLabel =
         when {
-            song?.song?.isLocal == true || localPlaybackUri != null -> "Local"
+            song?.song?.isLocal == true || localPlaybackUri != null || currentFormat?.playbackUrl == LOCAL_FILE_PLAYBACK_URL -> "Local"
             selectedSource == PlaybackSource.FLAC -> "FLAC (Lossless)"
             currentFormat != null -> "YouTube Music"
             else -> notInformedText

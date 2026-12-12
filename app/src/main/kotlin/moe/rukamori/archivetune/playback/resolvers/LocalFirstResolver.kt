@@ -26,6 +26,9 @@ import moe.rukamori.archivetune.spotify.SpotifyPlaceholders
 import timber.log.Timber
 import java.io.InterruptedIOException
 
+/** Marca, no formato da faixa, que o som vem de um arquivo do aparelho. */
+internal const val LOCAL_FILE_PLAYBACK_URL = "local_offline"
+
 /** Procurar a música entre as baixadas é rápido; se demorar, toca por streaming em vez de travar. */
 private const val LookupWaitMs = 1_500L
 
@@ -173,6 +176,6 @@ private fun FlacDownloader.LocalAudioMatch.toFormatEntity(id: String): FormatEnt
         sampleRate = sampleRateHz,
         contentLength = sizeBytes,
         loudnessDb = null,
-        playbackUrl = "local_offline",
+        playbackUrl = LOCAL_FILE_PLAYBACK_URL,
         bitsPerSample = bitsPerSample,
     )

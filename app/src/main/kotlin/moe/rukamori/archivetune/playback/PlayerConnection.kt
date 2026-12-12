@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.firstOrNull
+import moe.rukamori.archivetune.playback.resolvers.LOCAL_FILE_PLAYBACK_URL
 import moe.rukamori.archivetune.utils.YTPlayerUtils
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.launch
@@ -131,7 +132,7 @@ class PlayerConnection(
             currentFormat,
         ) { metadata, selectedSource, actualSources, format ->
             val id = metadata?.id ?: return@combine ""
-            if (format?.playbackUrl == "local_offline") {
+            if (format?.playbackUrl == LOCAL_FILE_PLAYBACK_URL) {
                 return@combine if (format.codecs.equals("mp3", ignoreCase = true)) "MP3 320 Offline" else "FLAC Offline"
             }
             val actual = actualSources[id] ?: return@combine ""
