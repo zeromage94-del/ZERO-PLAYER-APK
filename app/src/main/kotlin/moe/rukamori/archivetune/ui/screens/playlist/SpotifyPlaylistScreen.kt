@@ -171,10 +171,14 @@ fun SpotifyPlaylistScreen(
         downloadJob?.takeIf { it.phase == PlaylistDownloadPhase.IDENTIFYING }
             ?.let { "${it.processed}/${it.total}" }
 
-    val offlineStatus = remember(downloadJob?.phase) {
+    // Depois de tudo na fila, só o painel sabe se ainda baixa ou se já terminou.
+    var panelStatus by remember(playlistIdKey, downloadJob?.startedAtMs) {
+        mutableStateOf<moe.rukamori.archivetune.download.PlaylistOfflineStatus?>(null)
+    }
+    val offlineStatus = remember(downloadJob?.phase, panelStatus) {
         when (downloadJob?.phase) {
             PlaylistDownloadPhase.IDENTIFYING -> moe.rukamori.archivetune.download.PlaylistOfflineStatus.PROCESSING
-            PlaylistDownloadPhase.QUEUED -> moe.rukamori.archivetune.download.PlaylistOfflineStatus.DOWNLOADING
+            PlaylistDownloadPhase.QUEUED -> panelStatus ?: moe.rukamori.archivetune.download.PlaylistOfflineStatus.DOWNLOADING
             PlaylistDownloadPhase.CANCELLED -> moe.rukamori.archivetune.download.PlaylistOfflineStatus.CANCELLED
             PlaylistDownloadPhase.FAILED -> moe.rukamori.archivetune.download.PlaylistOfflineStatus.FAILED
             null -> moe.rukamori.archivetune.download.PlaylistOfflineStatus.NOT_DOWNLOADED
@@ -334,6 +338,7 @@ fun SpotifyPlaylistScreen(
                         moe.rukamori.archivetune.ui.screens.playlist.download.PlaylistDownloadPanelHost(
                             playlistId = playlistIdKey,
                             downloadUtil = downloadUtil,
+                            onStatusChange = { panelStatus = it },
                             onResume = database?.takeIf { tracks.isNotEmpty() }?.let { db ->
                                 { format: PlaylistDownloadFormat ->
                                     PlaylistDownloadCoordinator.start(

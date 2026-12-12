@@ -227,4 +227,24 @@ class PlaylistDownloadProgressStateTest {
         assertEquals(1_500_000L, snapAvg.averageSpeedBytesPerSec)
         assertEquals(20_000_000L, snapAvg.estimatedTotalBytes)
     }
+
+    @Test
+    fun aRestoredRequestHasNoAverageSpeed() {
+        val job = PlaylistDownloadJob(
+            playlistId = "p",
+            format = PlaylistDownloadFormat.YOUTUBE,
+            total = 1,
+            trackedIds = listOf("s1"),
+            phase = PlaylistDownloadPhase.QUEUED,
+            startedAtMs = 1_000L,
+            restored = true,
+        )
+        val snap = PlaylistDownloadProgressCalculator.compute(
+            job = job,
+            trackStates = mapOf("s1" to TrackDownloadSnapshot("s1", "A", TrackTransferState.SUCCEEDED, bytesDownloaded = 1_000_000_000L)),
+            nowElapsedMs = 2_500L, // aberto há pouco: 1 GB em 1,5 s seria uma velocidade falsa
+        )
+        assertEquals(0L, snap.averageSpeedBytesPerSec)
+        assertEquals(PlaylistOfflineStatus.COMPLETED, snap.status)
+    }
 }

@@ -65,6 +65,8 @@ data class PlaylistDownloadJob(
     val trackedMeta: Map<String, TrackedDownloadMeta> = emptyMap(),
     val phase: PlaylistDownloadPhase = PlaylistDownloadPhase.IDENTIFYING,
     val startedAtMs: Long = SystemClock.elapsedRealtime(),
+    /** Lido do disco: [startedAtMs] é a hora em que o app reabriu, não a do pedido. */
+    val restored: Boolean = false,
     val firstQueuedAtMs: Long? = null,
     val identifiedAtMs: Long? = null,
 )
@@ -435,6 +437,7 @@ object PlaylistDownloadCoordinator {
                             trackedIds = ids,
                             trackedMeta = meta,
                             phase = phase,
+                            restored = true,
                         ),
                     )
                 }

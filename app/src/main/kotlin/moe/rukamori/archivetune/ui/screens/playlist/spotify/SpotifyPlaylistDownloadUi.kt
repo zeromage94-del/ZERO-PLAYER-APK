@@ -381,11 +381,11 @@ internal fun SpotifyPlaylistDownloadPanel(
                 }
             }
 
-            // Ações do painel
-            Row(
+            // Ações do painel: passam para a linha de baixo quando não cabem
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 if (snapshot.activeTracks.isNotEmpty()) {
                     TextButton(onClick = {
@@ -409,7 +409,6 @@ internal fun SpotifyPlaylistDownloadPanel(
                         )
                     }
                 }
-                Spacer(modifier = Modifier.weight(1f))
                 if (snapshot.canRetry) {
                     FilledTonalButton(onClick = onRetryFailed) {
                         Text(stringResource(R.string.playlist_download_retry_errors, snapshot.failedSongIds.size))

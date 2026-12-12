@@ -171,7 +171,7 @@ object PlaylistDownloadProgressCalculator {
         val estimatedTotalBytes = maxOf(bytesTransferred, tracksToTransfer.toLong() * avgTrackBytes)
 
         val elapsedSec = ((nowElapsedMs - job.startedAtMs).coerceAtLeast(0L)) / 1000.0
-        val averageSpeedBytesPerSec = if (elapsedSec >= 1.0 && bytesTransferred > 0L) {
+        val averageSpeedBytesPerSec = if (!job.restored && elapsedSec >= 1.0 && bytesTransferred > 0L) {
             (bytesTransferred / elapsedSec).roundToLong()
         } else {
             speedBytesPerSec

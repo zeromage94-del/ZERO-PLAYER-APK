@@ -1,8 +1,10 @@
 package moe.rukamori.archivetune.ui.screens.playlist.download
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -21,6 +23,7 @@ import moe.rukamori.archivetune.download.PlaylistDownloadCoordinator
 import moe.rukamori.archivetune.download.PlaylistDownloadFormat
 import moe.rukamori.archivetune.download.PlaylistDownloadPhase
 import moe.rukamori.archivetune.download.PlaylistDownloadProgressCalculator
+import moe.rukamori.archivetune.download.PlaylistOfflineStatus
 import moe.rukamori.archivetune.download.TrackDownloadSnapshot
 import moe.rukamori.archivetune.download.TrackTransferState
 import moe.rukamori.archivetune.ui.screens.playlist.spotify.SpotifyPlaylistDownload
@@ -41,6 +44,8 @@ fun PlaylistDownloadPanelHost(
     downloadUtil: DownloadUtil,
     onResume: ((PlaylistDownloadFormat) -> Unit)?,
     modifier: Modifier = Modifier,
+    /** O estado que o painel mostra, para quem também o mostra fora dele. */
+    onStatusChange: (PlaylistOfflineStatus) -> Unit = {},
 ) {
     val context = LocalContext.current
     // Verificação de arquivo uma vez por faixa concluída (não a cada atualização de progresso).
@@ -140,6 +145,8 @@ fun PlaylistDownloadPanelHost(
     }.collectAsStateWithLifecycle(initialValue = null)
 
     val snap = downloadSnapshot ?: return
+    val currentOnStatusChange by rememberUpdatedState(onStatusChange)
+    LaunchedEffect(snap.status) { currentOnStatusChange(snap.status) }
     SpotifyPlaylistDownloadPanel(
         snapshot = snap,
         onCancelAll = {
