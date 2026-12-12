@@ -130,23 +130,21 @@ object SpotifyPlaylistDownload {
             } else {
                 emptyMap()
             }
-        // Downloads Qobuz já pendentes (de um pedido anterior ou do player): não entram de novo.
+        // Downloads Qobuz já pendentes (de um pedido anterior ou do player): não entram de novo, a não
+        // ser que estejam na fila em outro formato; aí vale o último pedido.
         // .await() é cancelável: cancelar o pedido não fica preso esperando o WorkManager.
-        val pendingQobuz: Set<String> =
+        val pendingQobuz: PendingQobuz =
             if (qobuz) {
                 try {
-                    WorkManager.getInstance(appContext).getWorkInfosByTag(FlacDownloader.TAG).await()
-                        .filter { !it.state.isFinished }
-                        .flatMap { info -> info.tags.mapNotNull { it.removePrefix(FlacDownloader.SONG_TAG_PREFIX).takeIf { id -> id != it } } }
-                        .toSet()
+                    pendingQobuzOf(WorkManager.getInstance(appContext).getWorkInfosByTag(FlacDownloader.TAG).await(), wantsMp3)
                 } catch (cancel: CancellationException) {
                     throw cancel
                 } catch (error: Exception) {
                     Timber.w(error, "Não deu para ler a fila de downloads; seguindo sem deduplicar a fila")
-                    emptySet()
+                    PendingQobuz()
                 }
             } else {
-                emptySet()
+                PendingQobuz()
             }
         // Playlists e álbuns do YouTube Music já vêm identificados: as músicas entram no banco em blocos, numa
         // transação cada, em vez de uma transação por faixa.
@@ -228,6 +226,22 @@ object SpotifyPlaylistDownload {
             is DownloadTrackSeed.Spotify -> track.name
         }
 
+    /** Músicas na fila do Qobuz, separadas por já estarem ou não no formato pedido agora. */
+    internal class PendingQobuz(
+        val sameFormat: Set<String> = emptySet(),
+        val otherFormat: Set<String> = emptySet(),
+    )
+
+    internal fun pendingQobuzOf(infos: List<WorkInfo>, wantsMp3: Boolean): PendingQobuz {
+        fun idsOf(works: List<WorkInfo>) =
+            works.flatMap { info ->
+                info.tags.mapNotNull { it.removePrefix(FlacDownloader.SONG_TAG_PREFIX).takeIf { id -> id != it } }
+            }.toSet()
+        val (same, other) =
+            infos.filter { !it.state.isFinished }.partition { (FlacDownloader.MP3_TAG in it.tags) == wantsMp3 }
+        return PendingQobuz(idsOf(same), idsOf(other))
+    }
+
     private suspend fun enqueueOne(
         appContext: Context,
         database: MusicDatabase,
@@ -238,7 +252,7 @@ object SpotifyPlaylistDownload {
         wantsMp3: Boolean,
         safManager: SafDirectoryManager?,
         queuedIds: MutableSet<String>,
-        pendingQobuz: Set<String>,
+        pendingQobuz: PendingQobuz,
         pendingYoutubeIds: Set<String>,
         alreadyDownloadedIds: Set<String>,
         insertedIds: Set<String>,
@@ -251,7 +265,7 @@ object SpotifyPlaylistDownload {
             // Duas faixas que apontam para a mesma música: baixa uma vez.
             !queuedIds.add(metadata.id) ->
                 PlaylistTrackEvent.AlreadyDownloaded(metadata.id, metadata.title)
-            qobuz && metadata.id in pendingQobuz ->
+            qobuz && metadata.id in pendingQobuz.sameFormat ->
                 PlaylistTrackEvent.AlreadyQueued(metadata.id, metadata.title, artistStr, albumStr)
             !qobuz && metadata.id in pendingYoutubeIds ->
                 PlaylistTrackEvent.AlreadyQueued(metadata.id, metadata.title, artistStr, albumStr)
@@ -289,6 +303,7 @@ object SpotifyPlaylistDownload {
                     albumStr,
                     formatId = format.qobuzFormatId,
                     trackNumber = trackNumber,
+                    replacePending = metadata.id in pendingQobuz.otherFormat,
                 )
                 PlaylistTrackEvent.Queued(metadata.id, metadata.title, artistStr, albumStr)
             }

@@ -9,6 +9,7 @@ package moe.rukamori.archivetune.ui.screens.playlist.spotify
 import android.content.Context
 import android.net.Uri
 import androidx.media3.exoplayer.offline.DownloadService
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import io.mockk.coEvery
 import io.mockk.every
@@ -73,5 +74,28 @@ class SpotifyPlaylistDownloadOrderTest {
     fun youtubeDownloadIsQueuedAfterTheRowIsCommitted() {
         assertEquals(1, start(PlaylistDownloadFormat.YOUTUBE).queued)
         assertEquals(listOf("begin", "commit", "enqueue"), steps)
+    }
+
+    @Test
+    fun aTrackQueuedInAnotherFormatIsNotTakenAsAlreadyQueued() {
+        fun work(id: String, workState: WorkInfo.State, vararg extra: String) =
+            mockk<WorkInfo> {
+                every { state } returns workState
+                every { tags } returns setOf(FlacDownloader.TAG, FlacDownloader.SONG_TAG_PREFIX + id) + extra
+            }
+        val queue =
+            listOf(
+                work("flac", WorkInfo.State.ENQUEUED),
+                work("mp3", WorkInfo.State.ENQUEUED, FlacDownloader.MP3_TAG),
+                work("finished", WorkInfo.State.SUCCEEDED, FlacDownloader.MP3_TAG),
+            )
+
+        val forFlac = SpotifyPlaylistDownload.pendingQobuzOf(queue, wantsMp3 = false)
+        assertEquals(setOf("flac"), forFlac.sameFormat)
+        assertEquals(setOf("mp3"), forFlac.otherFormat)
+
+        val forMp3 = SpotifyPlaylistDownload.pendingQobuzOf(queue, wantsMp3 = true)
+        assertEquals(setOf("mp3"), forMp3.sameFormat)
+        assertEquals(setOf("flac"), forMp3.otherFormat)
     }
 }

@@ -39,6 +39,9 @@ object FlacDownloader {
     /** Tag "song:<id>" em cada pedido: o painel da playlist acompanha cada música pela fila. */
     const val SONG_TAG_PREFIX = "song:"
 
+    /** Só nos pedidos de MP3 320: um pedido novo em FLAC da mesma música troca o que ainda está na fila. */
+    const val MP3_TAG = "mp3_320"
+
     /** Tag "queued:<ms>" com a hora do pedido: com [OUT_FINISHED_AT] diz quais faixas formam o lote atual. */
     const val QUEUED_TAG_PREFIX = "queued:"
 
@@ -85,6 +88,8 @@ object FlacDownloader {
         formatId: Int? = null,
         trackNumber: Int? = null,
         discNumber: Int? = null,
+        /** Troca o pedido desta música que ainda não terminou (ex.: estava na fila em outro formato). */
+        replacePending: Boolean = false,
     ) {
         val data =
             Data.Builder()
@@ -115,9 +120,11 @@ object FlacDownloader {
                 .addTag(TAG)
                 .addTag(SONG_TAG_PREFIX + songId)
                 .addTag(QUEUED_TAG_PREFIX + System.currentTimeMillis())
+                .apply { if (formatId == FORMAT_MP3_320) addTag(MP3_TAG) }
                 .build()
 
-        WorkManager.getInstance(context).enqueueUniqueWork("flac_download_$songId", ExistingWorkPolicy.KEEP, request)
+        val policy = if (replacePending) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP
+        WorkManager.getInstance(context).enqueueUniqueWork("flac_download_$songId", policy, request)
     }
 
     /** Reenfileira, com o mesmo formato, tudo o que falhou (cada falha guarda os dados do pedido). */
