@@ -29,6 +29,7 @@ import moe.rukamori.archivetune.playback.crossfade.cancelCrossfade
 import moe.rukamori.archivetune.playback.crossfade.isTrackFullyCached
 import moe.rukamori.archivetune.playback.engine.LEGACY_FLAC_CACHE_KEY_PREFIX
 import moe.rukamori.archivetune.playback.engine.STREAM_V2_FLAC_PREFIX
+import moe.rukamori.archivetune.playback.engine.UnreadableDownloads
 import moe.rukamori.archivetune.playback.engine.extractMediaIdFromCacheKey
 import moe.rukamori.archivetune.playback.engine.flacCacheKey
 import moe.rukamori.archivetune.playback.engine.flacStreamCacheKey
@@ -285,14 +286,23 @@ internal fun MusicService.createPlaybackRecoveryEngine(): PlaybackRecoveryEngine
                         removeExtractorPlaybackUrl(mediaId)
                         val v2Key = ytStreamCacheKey(mediaId)
                         runCatching { playerCache.removeResource(v2Key) }
+                        runCatching { playerCache.removeResource(mediaId) }
                         val hasKnownLength = runCatching {
                             downloadCache.getContentMetadata(v2Key).get(androidx.media3.datasource.cache.ContentMetadata.KEY_CONTENT_LENGTH, -1L) > 0L
                         }.getOrDefault(false)
                         if (hasKnownLength && !isKeyFullyCached(v2Key, mediaId)) {
                             runCatching { downloadCache.removeResource(v2Key) }
                         }
+                        // Tamanho do arquivo descartado: o próximo formato seria cortado por ele.
+                        contentLengthCache.remove(v2Key)
+                        contentLengthCache.remove(mediaId)
                     }
                 }
+            }
+            override fun handleCacheCorruptionRecovery(mediaId: String) {
+                handleStreamFailureRecovery(mediaId)
+                // O download permanente não é apagado aqui; com rede, a nova tentativa toca por streaming.
+                if (isNetworkConnected.value) UnreadableDownloads.add(mediaId)
             }
             override fun removeExtractorPlaybackUrl(mediaId: String) {
                 extractorPlaybackUrlCache.remove(mediaId)

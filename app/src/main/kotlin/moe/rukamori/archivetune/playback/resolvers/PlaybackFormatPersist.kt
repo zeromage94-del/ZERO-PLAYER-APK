@@ -137,6 +137,10 @@ internal fun MusicService.persistPlaybackFormat(
             .substringAfter("codecs=", "")
             .removeSurrounding("\"")
             .substringBefore("\"")
+    // Antes de qualquer byte novo: o parcial guardado sob a mesma chave pode ser de outro formato.
+    if (prepareCachedStreamFormat(playerCache, ytStreamCacheKey(mediaId), format.itag, format.contentLength)) {
+        contentLengthCache.remove(ytStreamCacheKey(mediaId))
+    }
     resolvedContentLength.takeIf { it > 0L }?.let {
         contentLengthCache[ytStreamCacheKey(mediaId)] = it
     }
@@ -191,7 +195,7 @@ internal fun MusicService.persistPlaybackFormat(
         expiresInSeconds = playbackData.streamExpiresInSeconds,
         authFingerprint = playbackData.authFingerprint,
     )
-    val targetDataKey = resolveTargetDataKey(mediaId, PlaybackSource.YT_MUSIC)
+    val targetDataKey = resolveYtTargetDataKey(mediaId, format.contentLength)
     val specWithKey = if (dataSpec.key != targetDataKey) dataSpec.buildUpon().setKey(targetDataKey).build() else dataSpec
     val resolvedDataSpec = specWithKey.withUri(streamUrl.toUri())
     val length =

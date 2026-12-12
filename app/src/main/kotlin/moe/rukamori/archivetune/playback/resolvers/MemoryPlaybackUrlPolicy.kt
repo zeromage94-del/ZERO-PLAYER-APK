@@ -69,6 +69,18 @@ internal fun MusicService.resolveTargetDataKey(mediaId: String, source: Playback
     return versioned
 }
 
+/**
+ * Chave onde gravar o streaming do YouTube. A chave antiga (`<id>`) guarda os bytes do download: só serve
+ * se for o mesmo arquivo; outro formato ali se misturaria ao download.
+ */
+internal fun MusicService.resolveYtTargetDataKey(mediaId: String, contentLength: Long?): String {
+    val versioned = ytStreamCacheKey(mediaId)
+    val target = resolveTargetDataKey(mediaId, PlaybackSource.YT_MUSIC)
+    if (target == versioned || contentLength == null || contentLength <= 0L) return target
+    val recordedLength = resolveFlacKeyMetadataLength(target, listOf(downloadCache, playerCache))
+    return if (recordedLength > 0L && recordedLength != contentLength) versioned else target
+}
+
 /** Origens lossless reais (Qobuz). Provedores lossless antigos de terceiros foram removidos. */
 private val QobuzOrigins = setOf("qobuz", "qbdlx")
 
@@ -184,12 +196,16 @@ internal fun MusicService.resolveFromMemoryUrlPolicy(
             null
         }
         val resolvedLength = effectiveFormat?.contentLength?.takeIf { it > 0L } ?: knownContentLength
+        if (prepareCachedStreamFormat(playerCache, ytStreamCacheKey(mediaId), cachedPlayback.itag, resolvedLength)) {
+            contentLengthCache.remove(ytStreamCacheKey(mediaId))
+        }
         return buildResolvedPlaybackDataSpec(
             dataSpec = dataSpec,
             mediaId = mediaId,
             cached = cachedPlayback.toAuthScopedCacheValue(),
             knownContentLength = resolvedLength,
             storedFormat = effectiveFormat,
+            explicitKey = resolveYtTargetDataKey(mediaId, resolvedLength),
         )
     }
 

@@ -55,10 +55,12 @@ class StreamErrorRouter(
             return RecoveryDecision.SkipNext
         }
         val isLocalMedia = currentMediaId.isLocalMediaId()
-        val isFullyCachedMedia = cacheOps.isTrackFullyCached(currentMediaId)
+        // Uma faixa do Spotify toca com o ID do YouTube: os bytes e as URLs a limpar estão sob esse ID.
+        val streamMediaId = SpotifyPlaceholders.streamIdFor(currentMediaId)
+        val isFullyCachedMedia = cacheOps.isTrackFullyCached(streamMediaId)
         val hasAnyCachedData =
             classifiers.hasAnyCachedData(
-                mediaId = currentMediaId,
+                mediaId = streamMediaId,
                 isFullyCached = isFullyCachedMedia,
                 cacheOps.downloadCache,
                 cacheOps.playerCache,
@@ -76,9 +78,9 @@ class StreamErrorRouter(
                 networkStallReviver.waitOnNetworkError()
                 return RecoveryDecision.WaitForNetwork
             } else if (isConnectionError) {
-                cacheOps.invalidatePlaybackUrlCache(currentMediaId)
+                cacheOps.invalidatePlaybackUrlCache(streamMediaId)
                 scope.launch(Dispatchers.IO) {
-                    cacheOps.playerCache.removeResource(moe.rukamori.archivetune.playback.engine.ytStreamCacheKey(currentMediaId))
+                    cacheOps.playerCache.removeResource(moe.rukamori.archivetune.playback.engine.ytStreamCacheKey(streamMediaId))
                 }
                 if (networkStallReviver.forceRevivePlayback()) return RecoveryDecision.Retry
             }
@@ -86,7 +88,7 @@ class StreamErrorRouter(
 
         if (error.errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND) {
             scope.launch(Dispatchers.IO) {
-                cacheOps.handleStreamFailureRecovery(currentMediaId)
+                cacheOps.handleStreamFailureRecovery(streamMediaId)
             }
         }
 
@@ -109,7 +111,7 @@ class StreamErrorRouter(
 
         val retryableStreamFailure = classifiers.findRetryableStreamFailure(error)
         if (retryableStreamFailure != null) {
-            cacheOps.invalidatePlaybackUrlCache(currentMediaId)
+            cacheOps.invalidatePlaybackUrlCache(streamMediaId)
             if (retryPlaybackAfterStreamFailure(currentMediaId, isFullyCachedMedia, retryableStreamFailure)) {
                 return RecoveryDecision.Retry
             }
@@ -125,10 +127,10 @@ class StreamErrorRouter(
                 isFullyCachedMedia,
             )
 
-            YTPlayerUtils.invalidateCachedStreamUrls(currentMediaId)
+            YTPlayerUtils.invalidateCachedStreamUrls(streamMediaId)
 
             scope.launch(Dispatchers.IO) {
-                cacheOps.handleStreamFailureRecovery(currentMediaId)
+                cacheOps.handleCacheCorruptionRecovery(streamMediaId)
                 withContext(Dispatchers.Main) {
                     if (playerActions.registerRetryAttempt(currentMediaId)) {
                         playerActions.seekTo(mediaItemIndex, resumePosition)
@@ -142,9 +144,9 @@ class StreamErrorRouter(
         }
 
         if (!isLocalMedia && !isFullyCachedMedia && YTPlayerUtils.isBotDetectionException(error)) {
-            cacheOps.invalidatePlaybackUrlCache(currentMediaId)
-            cacheOps.removeExtractorPlaybackUrl(currentMediaId)
-            YTPlayerUtils.invalidateCachedStreamUrls(currentMediaId)
+            cacheOps.invalidatePlaybackUrlCache(streamMediaId)
+            cacheOps.removeExtractorPlaybackUrl(streamMediaId)
+            YTPlayerUtils.invalidateCachedStreamUrls(streamMediaId)
             YTPlayerUtils.clearPlaybackAuthCaches()
             if (playerActions.registerRetryAttempt(currentMediaId)) {
                 Timber.tag(TAG).i("Retrying playback for %s after bot-detection source error", currentMediaId)
@@ -154,13 +156,13 @@ class StreamErrorRouter(
         }
 
         if (!isLocalMedia && !isFullyCachedMedia && YTPlayerUtils.isBadStreamPlayerResponseException(error)) {
-            cacheOps.invalidatePlaybackUrlCache(currentMediaId)
-            cacheOps.removeExtractorPlaybackUrl(currentMediaId)
-            YTPlayerUtils.invalidateCachedStreamUrls(currentMediaId)
+            cacheOps.invalidatePlaybackUrlCache(streamMediaId)
+            cacheOps.removeExtractorPlaybackUrl(streamMediaId)
+            YTPlayerUtils.invalidateCachedStreamUrls(streamMediaId)
             if (playerActions.registerRetryAttempt(currentMediaId)) {
                 scope.launch(Dispatchers.IO) {
                     runCatching {
-                        YTPlayerUtils.recoverFromBadStreamPlayerResponse(currentMediaId)
+                        YTPlayerUtils.recoverFromBadStreamPlayerResponse(streamMediaId)
                     }.onFailure {
                         Timber.tag(TAG).w(
                             it,
@@ -184,9 +186,9 @@ class StreamErrorRouter(
         }
 
         if (!isLocalMedia && !isFullyCachedMedia && classifiers.isRetryableRemoteParserFailure(error)) {
-            cacheOps.invalidatePlaybackUrlCache(currentMediaId)
-            cacheOps.removeExtractorPlaybackUrl(currentMediaId)
-            YTPlayerUtils.invalidateCachedStreamUrls(currentMediaId)
+            cacheOps.invalidatePlaybackUrlCache(streamMediaId)
+            cacheOps.removeExtractorPlaybackUrl(streamMediaId)
+            YTPlayerUtils.invalidateCachedStreamUrls(streamMediaId)
             if (playerActions.registerRetryAttempt(currentMediaId)) {
                 Timber.tag(TAG).i(
                     "Retrying playback for %s after parser source error %d",
@@ -234,12 +236,13 @@ class StreamErrorRouter(
     ): Boolean {
         if (isFullyCachedMedia) return false
 
+        val streamMediaId = SpotifyPlaceholders.streamIdFor(mediaId)
         val failedUrl = responseException.dataSpec.uri.toString()
         val requestProfile = StreamClientUtils.resolveRequestProfile(failedUrl)
         val authFingerprint = YouTube.currentPlaybackAuthState().fingerprint
         val extractorAuthFingerprint = EXTRACTOR_CACHE_FINGERPRINT_PREFIX + authFingerprint
-        val cachedFailedUrl = cacheOps.getCachedFailedPlaybackUrl(mediaId, failedUrl)
-        val cachedExtractorFailedUrl = cacheOps.getCachedExtractorFailedPlaybackUrl(mediaId, failedUrl)
+        val cachedFailedUrl = cacheOps.getCachedFailedPlaybackUrl(streamMediaId, failedUrl)
+        val cachedExtractorFailedUrl = cacheOps.getCachedExtractorFailedPlaybackUrl(streamMediaId, failedUrl)
         val failedExpiredUrl =
             YTPlayerUtils.isExpiredOrNearExpiredStreamUrl(failedUrl) ||
                 (
@@ -259,12 +262,12 @@ class StreamErrorRouter(
                     } == true
                 )
 
-        cacheOps.invalidatePlaybackUrlCache(mediaId)
-        cacheOps.invalidateLosslessUrlCache(mediaId)
-        cacheOps.removeExtractorPlaybackUrl(mediaId)
-        YTPlayerUtils.invalidateCachedStreamUrls(mediaId)
+        cacheOps.invalidatePlaybackUrlCache(streamMediaId)
+        cacheOps.invalidateLosslessUrlCache(streamMediaId)
+        cacheOps.removeExtractorPlaybackUrl(streamMediaId)
+        YTPlayerUtils.invalidateCachedStreamUrls(streamMediaId)
         if (!failedExpiredUrl && cachedExtractorFailedUrl == null && requestProfile.clientKey.isNotEmpty()) {
-            YTPlayerUtils.markStreamClientFailed(mediaId, requestProfile.clientKey, responseException.responseCode)
+            YTPlayerUtils.markStreamClientFailed(streamMediaId, requestProfile.clientKey, responseException.responseCode)
         }
 
         if (!playerActions.registerRetryAttempt(mediaId)) {

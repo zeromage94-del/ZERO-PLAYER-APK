@@ -8,6 +8,7 @@ import androidx.media3.datasource.cache.Cache
 import moe.rukamori.archivetune.constants.PlaybackSource
 import java.io.File
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
 internal const val STREAM_V2_YT_PREFIX = "stream_v2_YT_MUSIC_"
 internal const val STREAM_V2_FLAC_PREFIX = "stream_v2_FLAC_"
@@ -112,12 +113,32 @@ internal fun validateLegacyCacheKey(cache: Cache, legacyKey: String, source: Pla
     return validateLegacyHeader(header.copyOf(bytesRead), source)
 }
 
+/**
+ * Downloads cujos bytes o extrator recusou nesta execução. Sem isto a nova tentativa abria o mesmo arquivo
+ * corrompido. O cabeçalho válido não basta: o erro costuma estar no meio do arquivo.
+ */
+internal object UnreadableDownloads {
+    private val mediaIds = ConcurrentHashMap.newKeySet<String>()
+
+    fun add(mediaId: String) {
+        mediaIds += mediaId
+    }
+
+    /** Chamado quando a faixa é baixada de novo ou removida. */
+    fun remove(mediaId: String) {
+        mediaIds -= mediaId
+    }
+
+    fun contains(mediaId: String): Boolean = mediaId in mediaIds
+}
+
 internal fun validateLegacyCacheKeyAcrossCaches(
     downloadCache: Cache,
     playerCache: Cache,
     legacyKey: String,
     source: PlaybackSource,
 ): Boolean {
+    if (UnreadableDownloads.contains(legacyKey)) return false
     val downloadSpans = runCatching { downloadCache.getCachedSpans(legacyKey) }.getOrNull().orEmpty()
     val playerSpans = runCatching { playerCache.getCachedSpans(legacyKey) }.getOrNull().orEmpty()
 
