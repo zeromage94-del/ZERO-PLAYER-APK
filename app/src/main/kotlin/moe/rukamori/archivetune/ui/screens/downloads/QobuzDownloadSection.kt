@@ -29,6 +29,7 @@ import moe.rukamori.archivetune.download.QobuzDownloadedItem
 import moe.rukamori.archivetune.ui.main.LocalDatabase
 import moe.rukamori.archivetune.ui.screens.settings.components.segmentedSettingsItemShape
 import moe.rukamori.archivetune.ui.settings.SettingsDimensions
+import moe.rukamori.archivetune.ui.theme.yumaClickable
 import moe.rukamori.archivetune.ui.utils.formatFileSize
 
 private const val CONTENT_TYPE_QOBUZ_HEADER = "qobuz_header"
@@ -37,6 +38,7 @@ private const val CONTENT_TYPE_QOBUZ_ENTRY = "qobuz_entry"
 /** Seção "FLAC/MP3 (Qobuz)" da aba Baixados: arquivos reais, com selo de qualidade e remoção. */
 internal fun LazyListScope.qobuzDownloadSection(
     items: List<QobuzDownloadedItem>,
+    onPlay: (QobuzDownloadedItem) -> Unit,
     onRemoveAll: () -> Unit,
     onRemove: (QobuzDownloadedItem) -> Unit,
 ) {
@@ -74,7 +76,7 @@ internal fun LazyListScope.qobuzDownloadSection(
         Surface(
             shape = segmentedSettingsItemShape(index, items.size),
             color = MaterialTheme.colorScheme.surfaceContainer,
-            modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp),
+            modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp).yumaClickable { onPlay(item) },
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),

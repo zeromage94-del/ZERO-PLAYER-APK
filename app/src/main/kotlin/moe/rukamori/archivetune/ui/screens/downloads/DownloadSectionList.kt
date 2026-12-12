@@ -87,6 +87,7 @@ internal fun DownloadSections(
     onRetryFailedEntry: (DownloadEntryUiModel) -> Unit = onResumeEntry,
     onRetryAllFailed: (Collection<String>) -> Unit = {},
     qobuzItems: List<QobuzDownloadedItem> = emptyList(),
+    onPlayQobuz: (QobuzDownloadedItem) -> Unit = {},
     onRemoveQobuz: (List<QobuzDownloadedItem>) -> Unit = {},
 ) {
     var expandedItemIds by remember { mutableStateOf(emptySet<String>()) }
@@ -222,6 +223,7 @@ internal fun DownloadSections(
         } else {
             qobuzDownloadSection(
                 items = qobuzItems,
+                onPlay = onPlayQobuz,
                 onRemoveAll = { onRemoveQobuz(qobuzItems) },
                 onRemove = { onRemoveQobuz(listOf(it)) },
             )

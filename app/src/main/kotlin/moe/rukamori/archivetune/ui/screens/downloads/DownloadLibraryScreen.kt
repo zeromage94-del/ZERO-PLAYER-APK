@@ -281,6 +281,7 @@ private fun DownloadPager(
             onRetryFailedEntry = viewModel::retryFailed,
             onRetryAllFailed = viewModel::retryFailed,
             qobuzItems = qobuzItems,
+            onPlayQobuz = viewModel::playQobuz,
             onRemoveQobuz = viewModel::requestRemoveQobuz,
         )
     }
