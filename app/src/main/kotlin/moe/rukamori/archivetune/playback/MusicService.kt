@@ -933,6 +933,7 @@ class MusicService :
                     audioLabStore.resetAllFx()
                 }
                 dataStore.edit { prefs ->
+                    prefs[HiResOutputKey] = true
                     prefs[AudioNormalizationKey] = false
                     prefs[moe.rukamori.archivetune.constants.CrossfadeEnabledKey] = false
                     prefs[moe.rukamori.archivetune.constants.AutomixEnabledKey] = false
@@ -952,17 +953,15 @@ class MusicService :
             }
 
         // Saída Hi-Res (HiResOutputKey): 24/32-bit/float só chega ao AudioTrack quando nenhum DSP 16-bit
-        // está ativo (EQ, efeitos, velocidade, transições, pular silêncio); volume/normalização são ganho
+        // está ativo (EQ, efeitos, transições, pular silêncio; velocidade/tom no PrecisionSink); volume/normalização são ganho
         // do AudioTrack e funcionam em float. O MediaCodec continua sem receber KEY_PCM_ENCODING=FLOAT
         // (PrecisionSink mascara), então o quirk dos decoders Samsung c2.sec.* não volta.
         combine(
-            dataStore.data.map { it[HiResOutputKey] ?: false }.distinctUntilChanged(),
-            passBlockers,
+            dataStore.data,
+            audioLabStore.state,
             audioLabStore.bypassed,
-        ) { hiRes, blockers, bypassed ->
-            // DSP em bypass (Áudio Lab desligado): EQ/efeitos configurados não processam o áudio.
-            val effective = if (bypassed) blockers - setOf(PassBlocker.EQUALIZER, PassBlocker.AUDIO_FX) else blockers
-            hiRes && effective.none { it in HiResIncompatibleBlockers }
+        ) { prefs, lab, bypassed ->
+            PureSound.hiResAllowed(prefs, LabSound.of(lab), bypassed)
         }.distinctUntilChanged()
             .collect(scope) { allowed ->
                 audioOutputs.floatAllowed = allowed
@@ -1212,15 +1211,6 @@ class MusicService :
 
     private companion object {
         val LosslessCodecs = setOf("FLAC", "ALAC", "WAV", "PCM", "AIFF")
-
-        /** Bloqueios cujo processamento só existe em PCM 16-bit (ficariam inativos em float). */
-        val HiResIncompatibleBlockers = setOf(
-            PassBlocker.EQUALIZER,
-            PassBlocker.AUDIO_FX,
-            PassBlocker.SPEED,
-            PassBlocker.TRANSITIONS,
-            PassBlocker.SILENCE_OR_HAPTICS,
-        )
     }
     internal fun ensureScopesActive() {
         if (!scopeJob.isActive) scopeJob = Job()

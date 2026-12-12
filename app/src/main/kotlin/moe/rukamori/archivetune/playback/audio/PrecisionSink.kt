@@ -9,6 +9,7 @@ package moe.rukamori.archivetune.playback.audio
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.audio.AudioSink
@@ -50,6 +51,39 @@ class PrecisionSink(
     private var out: ByteBuffer? = null
     private var dither = 0x2545F491
 
+    // Velocidade/tom e pular silêncio só existem na cadeia 16-bit: em float o DefaultAudioSink os ignora e
+    // devolve 1x ao player. Enquanto estiverem em uso, o hi-res vira 16-bit aqui, na thread de playback.
+    private var tempo = PlaybackParameters.DEFAULT
+    private var skipSilence = false
+    private var reapplyTempo = false
+
+    /** O delegate ainda segura o buffer original (não consumido por inteiro): não dá para trocar de formato. */
+    private var inFlight = false
+
+    private fun hiResAllowed() = outputs.floatAllowed && tempo == PlaybackParameters.DEFAULT && !skipSilence
+
+    override fun setPlaybackParameters(playbackParameters: PlaybackParameters) {
+        tempo = playbackParameters
+        if (configuredAllowed) reapplyTempo = true
+        super.setPlaybackParameters(playbackParameters)
+    }
+
+    override fun getPlaybackParameters(): PlaybackParameters =
+        if (reapplyTempo) tempo else super.getPlaybackParameters()
+
+    override fun setSkipSilenceEnabled(skipSilenceEnabled: Boolean) {
+        skipSilence = skipSilenceEnabled
+        if (configuredAllowed) reapplyTempo = true
+        super.setSkipSilenceEnabled(skipSilenceEnabled)
+    }
+
+    private fun reapplyTempoIfNeeded() {
+        if (!reapplyTempo) return
+        reapplyTempo = false
+        super.setPlaybackParameters(tempo)
+        super.setSkipSilenceEnabled(skipSilence)
+    }
+
     override fun getFormatSupport(format: Format): Int {
         // Never advertise SINK_FORMAT_SUPPORTED_DIRECTLY for ENCODING_PCM_FLOAT on the standard
         // Android mixer path: doing so triggers MediaCodecAudioRenderer to request
@@ -68,11 +102,12 @@ class PrecisionSink(
         handedFormat = null
         inspector?.onSinkConfigured(inputFormat)
         applyConfiguration()
+        reapplyTempoIfNeeded()
     }
 
     private fun applyConfiguration() {
         val format = inputFormat ?: return
-        configuredAllowed = outputs.floatAllowed
+        configuredAllowed = hiResAllowed()
         configuredTarget = outputs.fixedOutputRate
         configuredCap = outputs.effectRateCap
         val encoding = format.pcmEncoding
@@ -123,12 +158,15 @@ class PrecisionSink(
     }
 
     override fun handleBuffer(buffer: ByteBuffer, presentationTimeUs: Long, encodedAccessUnitCount: Int): Boolean {
-        if (pending == null && inputFormat != null &&
-            (configuredAllowed != outputs.floatAllowed || configuredTarget != outputs.fixedOutputRate || configuredCap != outputs.effectRateCap)
+        if (pending == null && !inFlight && inputFormat != null &&
+            (configuredAllowed != hiResAllowed() || configuredTarget != outputs.fixedOutputRate || configuredCap != outputs.effectRateCap)
         ) {
             applyConfiguration()
         }
-        if (!processing) return super.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)
+        if (!inFlight) reapplyTempoIfNeeded()
+        if (!processing) {
+            return super.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount).also { inFlight = !it }
+        }
 
         if (pending == null || pendingSource !== buffer) {
             pending = rework(buffer, inputFormat!!)
@@ -160,6 +198,7 @@ class PrecisionSink(
     override fun isEnded(): Boolean = pending == null && super.isEnded()
 
     override fun flush() {
+        inFlight = false
         pending = null
         pendingSource = null
         resampler?.reset()
@@ -167,6 +206,7 @@ class PrecisionSink(
     }
 
     override fun reset() {
+        inFlight = false
         pending = null
         pendingSource = null
         resampler?.reset()

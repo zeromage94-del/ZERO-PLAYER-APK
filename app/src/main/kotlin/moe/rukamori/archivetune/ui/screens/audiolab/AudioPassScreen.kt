@@ -83,6 +83,7 @@ import moe.rukamori.archivetune.constants.AudioPassFixedVolumeKey
 import moe.rukamori.archivetune.constants.AudioPassMode
 import moe.rukamori.archivetune.constants.AudioPassModeKey
 import moe.rukamori.archivetune.constants.HiFiResamplerKey
+import moe.rukamori.archivetune.constants.DefaultHiResOutput
 import moe.rukamori.archivetune.constants.HiResOutputKey
 import moe.rukamori.archivetune.constants.PreferUsbDacKey
 import moe.rukamori.archivetune.constants.UsbPassthroughKey
@@ -157,7 +158,7 @@ fun AudioPassScreen(navController: NavController) {
     var showBlockersOffer by remember { mutableStateOf(false) }
 
     val (preferUsb, onPreferUsb) = rememberPreference(PreferUsbDacKey, defaultValue = false)
-    val (hiRes, onHiRes) = rememberPreference(HiResOutputKey, defaultValue = false)
+    val (hiRes, onHiRes) = rememberPreference(HiResOutputKey, defaultValue = DefaultHiResOutput)
     val (resampler, onResampler) = rememberPreference(HiFiResamplerKey, defaultValue = false)
     val (passthrough, onPassthrough) = rememberPreference(UsbPassthroughKey, defaultValue = false)
     val (mode, onMode) = rememberEnumPreference(AudioPassModeKey, defaultValue = AudioPassMode.Default)

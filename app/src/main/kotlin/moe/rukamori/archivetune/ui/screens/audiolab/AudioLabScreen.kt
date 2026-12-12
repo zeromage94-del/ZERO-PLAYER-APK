@@ -57,7 +57,9 @@ import moe.rukamori.archivetune.constants.AutomixEnabledKey
 import moe.rukamori.archivetune.constants.CrossfadeDurationKey
 import moe.rukamori.archivetune.constants.CrossfadeEnabledKey
 import moe.rukamori.archivetune.constants.DeviceAudioProfilesKey
+import moe.rukamori.archivetune.constants.DefaultHiResOutput
 import moe.rukamori.archivetune.constants.EnableLosslessKey
+import moe.rukamori.archivetune.constants.HiResOutputKey
 import moe.rukamori.archivetune.constants.LosslessProviderOrderKey
 import moe.rukamori.archivetune.constants.PlaybackSource
 import moe.rukamori.archivetune.constants.PlaybackSourceKey
@@ -106,6 +108,7 @@ fun AudioLabScreen(
     val (crossfadeDurationSeconds) = rememberPreference(CrossfadeDurationKey, defaultValue = 5f)
     val (automixEnabled, onAutomixEnabledChange) = rememberPreference(AutomixEnabledKey, defaultValue = false)
     val (transitionMode, onTransitionModeChange) = rememberEnumPreference(TransitionModeKey, defaultValue = TransitionMode.OFF)
+    val (hiResOutput, onHiResOutputChange) = rememberPreference(HiResOutputKey, defaultValue = DefaultHiResOutput)
     val (deviceProfilesRaw, onDeviceProfilesRawChange) = rememberPreference(DeviceAudioProfilesKey, defaultValue = "")
     val deviceProfiles = remember(deviceProfilesRaw) { DeviceAudioProfileMap.parse(deviceProfilesRaw) }
     // O perfil por dispositivo (PURE_AUDIO) é aplicado pelo MusicService ao trocar de saída,
@@ -176,6 +179,7 @@ fun AudioLabScreen(
         val isPureAudioActive =
             !state.eq.enabled &&
                 activeFxCount == 0 &&
+                hiResOutput &&
                 !audioNormalization &&
                 !crossfadeEnabled &&
                 !automixEnabled &&
@@ -269,6 +273,7 @@ fun AudioLabScreen(
                 Button(
                     onClick = {
                         viewModel.resetAllFx()
+                        onHiResOutputChange(true)
                         onAudioNormalizationChange(false)
                         onCrossfadeEnabledChange(false)
                         onAutomixEnabledChange(false)

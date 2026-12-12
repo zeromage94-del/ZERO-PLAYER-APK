@@ -264,6 +264,9 @@ val AudioLabStateJsonKey = stringPreferencesKey("audioLabStateJson")
 val PreferUsbDacKey = booleanPreferencesKey("preferUsbDac")
 val UsbPassthroughKey = booleanPreferencesKey("usbDacPassthrough")
 val HiResOutputKey = booleanPreferencesKey("hiResFloatOutput")
+
+/** Ligado por padrão: sem efeitos, o FLAC 24-bit sai em 24-bit (float), sem truncar para 16-bit. */
+const val DefaultHiResOutput = true
 val HiFiResamplerKey = booleanPreferencesKey("hiFiResampler")
 val AudioPassModeKey = stringPreferencesKey("audioPassMode")
 val AudioPassFixedVolumeKey = booleanPreferencesKey("audioPassFixedVolume")

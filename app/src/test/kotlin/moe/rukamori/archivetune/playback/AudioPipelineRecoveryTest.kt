@@ -3,6 +3,7 @@ package moe.rukamori.archivetune.playback
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.audio.AudioSink
@@ -136,6 +137,43 @@ class AudioPipelineRecoveryTest {
 
         assertEquals(C.ENCODING_PCM_24BIT, configuredFormat.captured.pcmEncoding)
         assertEquals(96_000, configuredFormat.captured.sampleRate)
+    }
+
+    @Test
+    fun precisionSink_speedChangeMidTrack_waitsForBufferThenSwitchesTo16BitAndKeepsSpeed() {
+        val delegate = mockk<AudioSink>(relaxed = true)
+        val encodings = mutableListOf<Int>()
+        every { delegate.configure(any(), any(), any()) } answers { encodings += firstArg<Format>().pcmEncoding }
+        every { delegate.playbackParameters } returns PlaybackParameters.DEFAULT
+        val outputs = mockk<AudioOutputs>(relaxed = true)
+        every { outputs.floatAllowed } returns true
+        every { outputs.fixedOutputRate } returns null
+        every { outputs.effectRateCap } returns null
+        val sink = PrecisionSink(delegate, outputs)
+        val speed = PlaybackParameters(0.5f)
+        sink.configure(pcmFormat(C.ENCODING_PCM_FLOAT, sampleRate = 96_000, channels = 2), 0, null)
+
+        // o delegate ainda segura o primeiro buffer: trocar o formato agora quebraria o contrato dele
+        val first = ByteBuffer.allocateDirect(64).order(ByteOrder.LITTLE_ENDIAN)
+        every { delegate.handleBuffer(any(), any(), any()) } returns false
+        sink.handleBuffer(first, 0, 1)
+        sink.setPlaybackParameters(speed)
+        sink.handleBuffer(first, 0, 1)
+        assertEquals(listOf(C.ENCODING_PCM_FLOAT), encodings)
+        assertEquals(speed, sink.playbackParameters)
+
+        every { delegate.handleBuffer(any(), any(), any()) } answers {
+            firstArg<ByteBuffer>().let { it.position(it.limit()) }
+            true
+        }
+        sink.handleBuffer(first, 0, 1)
+        sink.handleBuffer(ByteBuffer.allocateDirect(64).order(ByteOrder.LITTLE_ENDIAN), 1_000, 1)
+        assertEquals(listOf(C.ENCODING_PCM_FLOAT, C.ENCODING_PCM_16BIT), encodings)
+        verify(exactly = 2) { delegate.setPlaybackParameters(speed) }
+
+        sink.setPlaybackParameters(PlaybackParameters.DEFAULT)
+        sink.handleBuffer(ByteBuffer.allocateDirect(64).order(ByteOrder.LITTLE_ENDIAN), 2_000, 1)
+        assertEquals(C.ENCODING_PCM_FLOAT, encodings.last())
     }
 
     @Test
