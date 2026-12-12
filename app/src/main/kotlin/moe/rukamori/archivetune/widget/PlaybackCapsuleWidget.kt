@@ -18,7 +18,6 @@ import androidx.glance.GlanceTheme
 import androidx.glance.LocalSize
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.LinearProgressIndicator
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
@@ -77,7 +76,7 @@ private fun PlaybackCapsuleContent(context: Context) {
                 GlanceModifier
                     .fillMaxSize()
                     .background(palette.surface)
-                    .cornerRadius(30.dp)
+                    .cornerRadius(WidgetDimens.Corner)
                     .padding(if (compact) 6.dp else 8.dp)
                     .clickable(openArchiveTuneAction(context)),
         ) {
@@ -147,33 +146,18 @@ private fun PlaybackCapsuleLayout(
 
             if (state.isAvailable) {
                 Spacer(GlanceModifier.width(if (compact) 8.dp else 10.dp))
-                WidgetControlButton(
+                WidgetPlayPauseButton(
+                    state = state,
+                    palette = palette,
+                    context = context,
                     modifier = GlanceModifier.size(if (compact) 50.dp else 56.dp),
-                    action = playPauseAction(),
-                    icon = if (state.isPlaying) R.drawable.pause else R.drawable.play,
-                    contentDescription =
-                        context.getString(
-                            if (state.isPlaying) R.string.widget_pause else R.string.play,
-                        ),
-                    backgroundColor = palette.primaryContainer,
-                    contentColor = palette.onPrimaryContainer,
-                    cornerRadius = if (state.isPlaying) 15.dp else 28.dp,
                     iconSize = if (compact) 24.dp else 28.dp,
                 )
             }
         }
 
         if (state.isAvailable && state.playbackPosition > 0f) {
-            LinearProgressIndicator(
-                progress = state.playbackPosition,
-                color = palette.progress,
-                backgroundColor = palette.progressTrack,
-                modifier =
-                    GlanceModifier
-                        .fillMaxWidth()
-                        .height(if (compact) 5.dp else 6.dp)
-                        .cornerRadius(3.dp),
-            )
+            WidgetProgressBar(state = state, palette = palette)
         }
     }
 }

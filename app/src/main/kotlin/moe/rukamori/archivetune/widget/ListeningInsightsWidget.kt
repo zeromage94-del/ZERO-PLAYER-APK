@@ -77,7 +77,7 @@ private fun ListeningInsightsContent(context: Context) {
                 GlanceModifier
                     .fillMaxSize()
                     .background(palette.surface)
-                    .cornerRadius(30.dp)
+                    .cornerRadius(WidgetDimens.Corner)
                     .padding(if (compact) 10.dp else 14.dp)
                     .clickable(openArchiveTuneAction(context)),
         ) {
@@ -286,17 +286,11 @@ private fun ListeningInsightsHeader(
 
         if (playbackState.isAvailable) {
             Spacer(GlanceModifier.width(10.dp))
-            WidgetControlButton(
+            WidgetPlayPauseButton(
+                state = playbackState,
+                palette = palette,
+                context = context,
                 modifier = GlanceModifier.size(48.dp),
-                action = playPauseAction(),
-                icon = if (playbackState.isPlaying) R.drawable.pause else R.drawable.play,
-                contentDescription =
-                    context.getString(
-                        if (playbackState.isPlaying) R.string.widget_pause else R.string.play,
-                    ),
-                backgroundColor = palette.primaryContainer,
-                contentColor = palette.onPrimaryContainer,
-                cornerRadius = if (playbackState.isPlaying) 14.dp else 24.dp,
                 iconSize = 24.dp,
             )
         }

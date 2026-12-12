@@ -6,6 +6,7 @@
 
 package moe.rukamori.archivetune.widget
 
+import androidx.compose.ui.graphics.luminance
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -35,11 +36,7 @@ import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.ContentScale
-import androidx.glance.layout.Row
 import androidx.glance.layout.fillMaxSize
-import androidx.glance.layout.fillMaxWidth
-import androidx.glance.layout.height
-import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.material3.ColorProviders
 import androidx.glance.unit.ColorProvider
@@ -65,6 +62,9 @@ internal data class WidgetPalette(
     val onSurfaceVariant: ColorProvider,
     val primaryContainer: ColorProvider,
     val onPrimaryContainer: ColorProvider,
+    /** Fill of the main action while music plays, and of the progress bar. */
+    val accent: ColorProvider,
+    val onAccent: ColorProvider,
     val secondaryContainer: ColorProvider,
     val onSecondaryContainer: ColorProvider,
     val progress: ColorProvider,
@@ -102,6 +102,8 @@ internal fun rememberWidgetPalette(dominantColor: Int?): WidgetPalette {
             surface = GlanceTheme.colors.surface,
             onSurface = GlanceTheme.colors.onSurface,
             onSurfaceVariant = GlanceTheme.colors.onSurfaceVariant,
+            accent = GlanceTheme.colors.primary,
+            onAccent = GlanceTheme.colors.onPrimary,
             primaryContainer = GlanceTheme.colors.primaryContainer,
             onPrimaryContainer = GlanceTheme.colors.onPrimaryContainer,
             secondaryContainer = GlanceTheme.colors.secondaryContainer,
@@ -113,33 +115,20 @@ internal fun rememberWidgetPalette(dominantColor: Int?): WidgetPalette {
     }
 
     return remember(dominantColor) {
-        val dominant = Color(dominantColor)
-        val dark = dominant.isDark()
-        val surface =
-            if (dark) {
-                dominant.blendWith(Color.Black, 0.24f)
-            } else {
-                dominant.blendWith(Color.White, 0.76f)
-            }
-        val onSurface = if (dark) Color.White else Color.Black
-        val progress =
-            if (dark) {
-                Color.White
-            } else {
-                dominant.blendWith(Color.Black, 0.28f)
-            }
-
+        val colors = widgetColorsFrom(Color(dominantColor))
         WidgetPalette(
-            surface = ColorProvider(surface),
-            onSurface = ColorProvider(onSurface),
-            onSurfaceVariant = ColorProvider(onSurface.copy(alpha = 0.72f)),
-            primaryContainer = ColorProvider(onSurface.copy(alpha = if (dark) 0.2f else 0.12f)),
-            onPrimaryContainer = ColorProvider(onSurface),
-            secondaryContainer = ColorProvider(onSurface.copy(alpha = if (dark) 0.13f else 0.08f)),
-            onSecondaryContainer = ColorProvider(onSurface),
-            progress = ColorProvider(progress),
-            progressTrack = ColorProvider(onSurface.copy(alpha = if (dark) 0.22f else 0.14f)),
-            artworkFallback = ColorProvider(onSurface.copy(alpha = if (dark) 0.11f else 0.08f)),
+            surface = ColorProvider(colors.surface),
+            onSurface = ColorProvider(colors.onSurface),
+            onSurfaceVariant = ColorProvider(colors.onSurfaceVariant),
+            accent = ColorProvider(colors.accent),
+            onAccent = ColorProvider(colors.surface),
+            primaryContainer = ColorProvider(colors.strongContainer),
+            onPrimaryContainer = ColorProvider(colors.onSurface),
+            secondaryContainer = ColorProvider(colors.container),
+            onSecondaryContainer = ColorProvider(colors.onSurface),
+            progress = ColorProvider(colors.accent),
+            progressTrack = ColorProvider(colors.track),
+            artworkFallback = ColorProvider(colors.container),
         )
     }
 }
@@ -201,7 +190,7 @@ internal fun WidgetControlButton(
     backgroundColor: ColorProvider,
     contentColor: ColorProvider,
     cornerRadius: Dp,
-    iconSize: Dp = 22.dp,
+    iconSize: Dp = 24.dp,
 ) {
     Box(
         modifier =
@@ -270,66 +259,6 @@ internal object ArchiveTuneWidgetColors {
         )
 }
 
-@Composable
-internal fun WidgetExpressiveControlPill(
-    state: WidgetPlaybackState,
-    palette: WidgetPalette,
-    context: Context,
-    modifier: GlanceModifier = GlanceModifier,
-) {
-    Box(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .height(50.dp)
-                .background(palette.secondaryContainer)
-                .cornerRadius(25.dp),
-    ) {
-        Row(
-            modifier =
-                GlanceModifier
-                    .fillMaxSize()
-                    .padding(horizontal = 3.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            WidgetControlButton(
-                modifier = GlanceModifier.size(44.dp),
-                action = skipPreviousAction(),
-                icon = R.drawable.skip_previous,
-                contentDescription = context.getString(R.string.widget_previous),
-                backgroundColor = ColorProvider(Color.Transparent),
-                contentColor = palette.onSecondaryContainer,
-                cornerRadius = 22.dp,
-            )
-            WidgetControlButton(
-                modifier =
-                    GlanceModifier
-                        .defaultWeight()
-                        .height(44.dp),
-                action = playPauseAction(),
-                icon = if (state.isPlaying) R.drawable.pause else R.drawable.play,
-                contentDescription =
-                    context.getString(
-                        if (state.isPlaying) R.string.widget_pause else R.string.play,
-                    ),
-                backgroundColor = palette.primaryContainer,
-                contentColor = palette.onPrimaryContainer,
-                cornerRadius = if (state.isPlaying) 13.dp else 22.dp,
-                iconSize = 26.dp,
-            )
-            WidgetControlButton(
-                modifier = GlanceModifier.size(44.dp),
-                action = skipNextAction(),
-                icon = R.drawable.skip_next,
-                contentDescription = context.getString(R.string.next),
-                backgroundColor = ColorProvider(Color.Transparent),
-                contentColor = palette.onSecondaryContainer,
-                cornerRadius = 22.dp,
-            )
-        }
-    }
-}
-
 private object WidgetArtworkCache {
     private const val CacheSizeBytes = 4 * 1024 * 1024
 
@@ -388,6 +317,66 @@ private fun calculateInSampleSize(
     }
 
     return sampleSize.coerceAtLeast(1)
+}
+
+/** Opaque colors made from the cover. The minimum contrasts hold for every cover, light or dark. */
+internal data class WidgetColors(
+    val surface: Color,
+    val onSurface: Color,
+    val onSurfaceVariant: Color,
+    val accent: Color,
+    val container: Color,
+    val strongContainer: Color,
+    val track: Color,
+)
+
+internal fun widgetColorsFrom(dominant: Color): WidgetColors {
+    val dark = dominant.isDark()
+    val onSurface = if (dark) Color.White else Color.Black
+    val away = if (dark) Color.Black else Color.White
+    val surface =
+        dominant
+            .blendWith(away, if (dark) 0.24f else 0.76f)
+            .blendedUntil(away) { contrastRatio(it, onSurface) >= MIN_TEXT_SURFACE_CONTRAST }
+    return WidgetColors(
+        surface = surface,
+        onSurface = onSurface,
+        onSurfaceVariant = onSurface.blendWith(surface, 0.2f),
+        accent =
+            dominant
+                .blendWith(onSurface, if (dark) 0.7f else 0.28f)
+                .blendedUntil(onSurface) { contrastRatio(it, surface) >= MIN_ACCENT_CONTRAST },
+        container = surface.blendWith(onSurface, if (dark) 0.12f else 0.08f),
+        strongContainer = surface.blendWith(onSurface, if (dark) 0.2f else 0.16f),
+        track = surface.blendWith(onSurface, if (dark) 0.24f else 0.18f),
+    )
+}
+
+private const val MIN_TEXT_SURFACE_CONTRAST = 8f
+private const val MIN_ACCENT_CONTRAST = 4.5f
+private const val BLEND_STEP = 0.08f
+
+private inline fun Color.blendedUntil(
+    target: Color,
+    enough: (Color) -> Boolean,
+): Color {
+    var color = this
+    var fraction = 0f
+    while (!enough(color) && fraction < 1f) {
+        fraction += BLEND_STEP
+        color = blendWith(target, fraction)
+    }
+    return color
+}
+
+/** WCAG contrast ratio of two opaque colors, from 1 to 21. */
+internal fun contrastRatio(
+    first: Color,
+    second: Color,
+): Float {
+    val a = first.luminance()
+    val b = second.luminance()
+    return (maxOf(a, b) + 0.05f) / (minOf(a, b) + 0.05f)
 }
 
 private fun Color.isDark(): Boolean = red * 0.299f + green * 0.587f + blue * 0.114f < 0.52f

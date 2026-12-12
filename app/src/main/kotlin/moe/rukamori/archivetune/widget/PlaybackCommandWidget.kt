@@ -18,7 +18,6 @@ import androidx.glance.GlanceTheme
 import androidx.glance.LocalSize
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.LinearProgressIndicator
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
@@ -70,14 +69,14 @@ private fun PlaybackCommandContent(context: Context) {
     ) {
         val palette = rememberWidgetPalette(state.dominantColor)
         val size = LocalSize.current
-        val compact = size.width < 240.dp || size.height < 124.dp
+        val compact = size.width < 240.dp || size.height < 164.dp
 
         Box(
             modifier =
                 GlanceModifier
                     .fillMaxSize()
                     .background(palette.surface)
-                    .cornerRadius(30.dp)
+                    .cornerRadius(WidgetDimens.Corner)
                     .padding(if (compact) 10.dp else 14.dp)
                     .clickable(openArchiveTuneAction(context)),
         ) {
@@ -139,17 +138,11 @@ private fun PlaybackCommandCompact(
 
         if (state.isAvailable) {
             Spacer(GlanceModifier.width(10.dp))
-            WidgetControlButton(
+            WidgetPlayPauseButton(
+                state = state,
+                palette = palette,
+                context = context,
                 modifier = GlanceModifier.size(56.dp),
-                action = playPauseAction(),
-                icon = if (state.isPlaying) R.drawable.pause else R.drawable.play,
-                contentDescription =
-                    context.getString(
-                        if (state.isPlaying) R.string.widget_pause else R.string.play,
-                    ),
-                backgroundColor = palette.primaryContainer,
-                contentColor = palette.onPrimaryContainer,
-                cornerRadius = if (state.isPlaying) 16.dp else 28.dp,
                 iconSize = 28.dp,
             )
         }
@@ -162,6 +155,11 @@ private fun PlaybackCommandPanel(
     palette: WidgetPalette,
     context: Context,
 ) {
+    if (!state.isAvailable) {
+        WidgetEmptyState(palette = palette, context = context, stacked = true)
+        return
+    }
+    val hasRoomForProgress = LocalSize.current.height >= 180.dp
     Column(modifier = GlanceModifier.fillMaxSize()) {
         Row(
             modifier = GlanceModifier.fillMaxWidth(),
@@ -208,83 +206,38 @@ private fun PlaybackCommandPanel(
 
         Spacer(GlanceModifier.defaultWeight())
 
-        if (state.isAvailable) {
-            Row(
-                modifier = GlanceModifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                WidgetControlButton(
-                    modifier = GlanceModifier.size(52.dp),
-                    action = skipPreviousAction(),
-                    icon = R.drawable.skip_previous,
-                    contentDescription = context.getString(R.string.widget_previous),
-                    backgroundColor = palette.secondaryContainer,
-                    contentColor = palette.onSecondaryContainer,
-                    cornerRadius = 26.dp,
-                )
-                Spacer(GlanceModifier.width(8.dp))
-                WidgetControlButton(
-                    modifier =
-                        GlanceModifier
-                            .defaultWeight()
-                            .height(60.dp),
-                    action = playPauseAction(),
-                    icon = if (state.isPlaying) R.drawable.pause else R.drawable.play,
-                    contentDescription =
-                        context.getString(
-                            if (state.isPlaying) R.string.widget_pause else R.string.play,
-                        ),
-                    backgroundColor = palette.primaryContainer,
-                    contentColor = palette.onPrimaryContainer,
-                    cornerRadius = if (state.isPlaying) 18.dp else 30.dp,
-                    iconSize = 32.dp,
-                )
-                Spacer(GlanceModifier.width(8.dp))
-                WidgetControlButton(
-                    modifier = GlanceModifier.size(52.dp),
-                    action = skipNextAction(),
-                    icon = R.drawable.skip_next,
-                    contentDescription = context.getString(R.string.next),
-                    backgroundColor = palette.secondaryContainer,
-                    contentColor = palette.onSecondaryContainer,
-                    cornerRadius = 26.dp,
-                )
-            }
+        Row(
+            modifier = GlanceModifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            WidgetSkipButton(
+                next = false,
+                palette = palette,
+                context = context,
+                modifier = GlanceModifier.size(52.dp),
+            )
+            Spacer(GlanceModifier.width(8.dp))
+            WidgetPlayPauseButton(
+                state = state,
+                palette = palette,
+                context = context,
+                modifier = GlanceModifier
+                        .defaultWeight()
+                        .height(60.dp),
+                iconSize = 32.dp,
+            )
+            Spacer(GlanceModifier.width(8.dp))
+            WidgetSkipButton(
+                next = true,
+                palette = palette,
+                context = context,
+                modifier = GlanceModifier.size(52.dp),
+            )
+        }
 
-            if (state.playbackPosition > 0f) {
-                Spacer(GlanceModifier.height(10.dp))
-                LinearProgressIndicator(
-                    progress = state.playbackPosition,
-                    color = palette.progress,
-                    backgroundColor = palette.progressTrack,
-                    modifier =
-                        GlanceModifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .cornerRadius(3.dp),
-                )
-            }
-        } else {
-            Box(
-                modifier =
-                    GlanceModifier
-                        .fillMaxWidth()
-                        .height(54.dp)
-                        .background(palette.secondaryContainer)
-                        .cornerRadius(27.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = context.getString(R.string.widget_tap_to_open),
-                    style =
-                        TextStyle(
-                            color = palette.onSecondaryContainer,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                        ),
-                    maxLines = 1,
-                )
-            }
+        if (state.playbackPosition > 0f && hasRoomForProgress) {
+            Spacer(GlanceModifier.height(10.dp))
+            WidgetProgressBar(state = state, palette = palette)
         }
     }
 }

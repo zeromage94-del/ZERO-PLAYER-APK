@@ -6,13 +6,15 @@
 
 package moe.rukamori.archivetune.playback.host
 
-import moe.rukamori.archivetune.playback.MusicService
-
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.net.Uri
+import android.os.PowerManager
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.mutablePreferencesOf
+import androidx.glance.GlanceId
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.state.updateAppWidgetState
@@ -24,6 +26,8 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
+import java.io.File
+import java.io.OutputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,8 +36,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.extensions.SilentHandler
+import moe.rukamori.archivetune.playback.MusicService
 import moe.rukamori.archivetune.utils.reportException
 import moe.rukamori.archivetune.widget.AlbumArtWidget
 import moe.rukamori.archivetune.widget.ListeningInsightsWidget
@@ -47,7 +53,6 @@ import moe.rukamori.archivetune.widget.PlaybackDeckWidget
 import moe.rukamori.archivetune.widget.PlaybackSpotlightWidget
 import moe.rukamori.archivetune.widget.WidgetInsightsSnapshot
 import moe.rukamori.archivetune.widget.toWidgetPreferenceValue
-import java.io.File
 
 internal class MusicServiceWidgetUpdater(
     private val service: MusicService,
@@ -55,32 +60,56 @@ internal class MusicServiceWidgetUpdater(
     private val scope: CoroutineScope,
     private val loadWidgetInsights: LoadWidgetInsightsUseCase,
 ) {
+    private val updates = WidgetUpdateQueue(scope) { pushState() }
+    private val covers = WidgetCoverCache { uri -> loadCover(Uri.parse(uri)) }
+    private val lastPushed = HashMap<Class<out GlanceAppWidget>, Pair<List<GlanceId>, WidgetSnapshot>>()
+    private var shownProgress = 0f
     private var progressJob: Job? = null
 
-    fun update() {
-        scope.launch(SilentHandler) {
-            pushState()
-        }
-    }
+    /** To be called when something the widgets show has changed: song, play or pause, seek, cover. */
+    fun update() = updates.request()
 
     fun updateProgressTracking() {
         progressJob?.cancel()
-        if (player.isPlaying && player.duration > 0) {
-            progressJob =
-                scope.launch(SilentHandler) {
-                    while (isActive && player.isPlaying) {
-                        updateProgress(player.playbackProgress())
-                        delay(1_000)
-                    }
+        progressJob = null
+        if (!player.isPlaying || player.duration <= 0) return
+        progressJob =
+            scope.launch(SilentHandler) {
+                while (isActive && player.isPlaying) {
+                    delay(WIDGET_PROGRESS_INTERVAL_MS)
+                    val progress = player.playbackProgress()
+                    val worthIt =
+                        shouldPushWidgetProgress(
+                            installed = hasProgressWidget(),
+                            interactive = isScreenOn(),
+                            shown = shownProgress,
+                            current = progress,
+                        )
+                    // Outside this job: a pause cancels it, and must not stop an update half way.
+                    if (worthIt) scope.launch(SilentHandler) { updates.exclusive { updateProgress(progress) } }
                 }
-        }
+            }
+    }
+
+    private fun isScreenOn(): Boolean = service.getSystemService(PowerManager::class.java)?.isInteractive != false
+
+    private suspend fun hasProgressWidget(): Boolean {
+        val manager = GlanceAppWidgetManager(service)
+        return playbackWidgets.any { it.showsProgress && manager.getGlanceIds(it.widgetClass).isNotEmpty() }
     }
 
     private suspend fun pushState() {
+        val manager = GlanceAppWidgetManager(service)
+        val installed =
+            playbackWidgets.mapNotNull { target ->
+                manager.getGlanceIds(target.widgetClass).takeIf { it.isNotEmpty() }?.let { target to it }
+            }
+        lastPushed.keys.retainAll(installed.mapTo(HashSet()) { (target, _) -> target.widgetClass })
+        if (installed.isEmpty()) return
+
         val mediaItem = player.currentMediaItem
         val meta = mediaItem?.mediaMetadata
-        val artFile = meta?.artworkUri?.let { cacheAlbumArt(it) }
-        val dominantColor = artFile?.let { extractDominantColor(it) }
+        val cover = meta?.artworkUri?.let { coverSoon(it.toString()) }
         val snapshot =
             WidgetSnapshot(
                 title = meta?.title?.toString() ?: service.getString(R.string.no_track_playing),
@@ -88,20 +117,25 @@ internal class MusicServiceWidgetUpdater(
                 isPlaying = player.isPlaying,
                 isAvailable = mediaItem != null,
                 playbackPosition = player.playbackProgress(),
-                artPath = artFile?.absolutePath,
-                dominantColor = dominantColor,
+                artPath = cover?.file?.absolutePath,
+                dominantColor = cover?.dominantColor,
                 insights = WidgetInsightsSnapshot.Empty,
             )
+        shownProgress = snapshot.playbackPosition
 
-        playbackWidgets.forEach { target ->
-            updateWidget(target, snapshot)
+        installed.forEach { (target, ids) ->
+            val previous = lastPushed[target.widgetClass]
+            if (previous != null && previous.first == ids && previous.second.looksLike(snapshot)) return@forEach
+            updateWidget(target, ids, snapshot)
+            lastPushed[target.widgetClass] = ids to snapshot
         }
     }
 
     private suspend fun updateProgress(progress: Float) {
-        progressWidgets.forEach { target ->
-            val ids = GlanceAppWidgetManager(service).getGlanceIds(target.widgetClass)
-            ids.forEach { id ->
+        shownProgress = progress
+        val manager = GlanceAppWidgetManager(service)
+        playbackWidgets.filter { it.showsProgress }.forEach { target ->
+            manager.getGlanceIds(target.widgetClass).forEach { id ->
                 updateAppWidgetState(service, PreferencesGlanceStateDefinition, id) { prefs ->
                     prefs.toMutableWidgetPreferences().apply {
                         this[MusicWidgetKeys.PLAYBACK_POSITION] = progress
@@ -109,16 +143,15 @@ internal class MusicServiceWidgetUpdater(
                 }
                 target.widget.update(service, id)
             }
+            lastPushed.computeIfPresent(target.widgetClass) { _, (ids, shown) -> ids to shown.copy(playbackPosition = progress) }
         }
     }
 
     private suspend fun updateWidget(
         target: WidgetTarget,
+        ids: List<GlanceId>,
         snapshot: WidgetSnapshot,
     ) {
-        val ids = GlanceAppWidgetManager(service).getGlanceIds(target.widgetClass)
-        if (ids.isEmpty()) return
-
         val targetSnapshot =
             if (target.requiresInsights) {
                 snapshot.copy(insights = loadInsightsSnapshot())
@@ -221,59 +254,76 @@ internal class MusicServiceWidgetUpdater(
             WidgetInsightsSnapshot.Empty
         }
 
+    /** A slow network must not keep the old song on the widget: the names go first and the cover comes later. */
+    private suspend fun coverSoon(uri: String): WidgetCover? {
+        var finished = false
+        val cover = withTimeoutOrNull(COVER_TIMEOUT_MS) { covers.get(uri).also { finished = true } }
+        if (!finished) scope.launch(SilentHandler) { if (covers.get(uri) != null) updates.request() }
+        return cover
+    }
+
+    private suspend fun loadCover(uri: Uri): WidgetCover? {
+        val file = cacheAlbumArt(uri) ?: return null
+        return WidgetCover(file, extractDominantColor(file))
+    }
+
     private suspend fun cacheAlbumArt(uri: Uri): File? =
         withContext(Dispatchers.IO) {
             val dest = File(service.cacheDir, "widget_art_${Integer.toHexString(uri.toString().hashCode())}.jpg")
-
-            if (uri.scheme == "content" || uri.scheme == "file") {
-                return@withContext try {
-                    service.contentResolver.openInputStream(uri)?.use { src ->
-                        dest.outputStream().use { dst -> src.copyTo(dst) }
-                    }
-                    if (dest.exists() && dest.length() > 0) dest else null
-                } catch (_: Exception) {
-                    null
-                }
-            }
-
-            if (uri.scheme == "https" || uri.scheme == "http") {
-                return@withContext try {
-                    val loader = service.applicationContext.imageLoader
-                    val request =
-                        ImageRequest
-                            .Builder(service.applicationContext)
-                            .data(uri.toString())
-                            .size(512, 512)
-                            .allowHardware(false)
-                            .build()
-                    val result = loader.execute(request)
-                    if (result is SuccessResult) {
-                        val bitmap = result.image.toBitmap()
-                        dest.outputStream().use { out ->
-                            bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, out)
-                        }
-                        if (dest.exists() && dest.length() > 0) dest else null
-                    } else {
-                        null
-                    }
-                } catch (_: Exception) {
-                    null
-                }
-            }
-
-            null
-        }
-
-    private suspend fun extractDominantColor(file: File): Int? =
-        withContext(Dispatchers.Default) {
             try {
-                val bitmap = BitmapFactory.decodeFile(file.absolutePath) ?: return@withContext null
-                val palette = Palette.from(bitmap).generate()
-                palette.getDarkVibrantColor(
-                    palette.getDominantColor(android.graphics.Color.DKGRAY),
-                )
+                when (uri.scheme) {
+                    // The content behind a local address can change.
+                    "content", "file" ->
+                        service.contentResolver.openInputStream(uri)?.use { src -> dest.replaceWith { src.copyTo(it) } }
+
+                    "https", "http" ->
+                        if (dest.length() == 0L) {
+                            val request =
+                                ImageRequest
+                                    .Builder(service.applicationContext)
+                                    .data(uri.toString())
+                                    .size(COVER_SIZE_PX, COVER_SIZE_PX)
+                                    .allowHardware(false)
+                                    .build()
+                            val result = service.applicationContext.imageLoader.execute(request) as? SuccessResult
+                            result?.image?.toBitmap()?.let { bitmap ->
+                                dest.replaceWith { bitmap.compress(Bitmap.CompressFormat.JPEG, COVER_JPEG_QUALITY, it) }
+                            }
+                        }
+                }
+                dest.takeIf { it.length() > 0L }
+            } catch (cancel: CancellationException) {
+                throw cancel
             } catch (_: Exception) {
                 null
+            }
+        }
+
+    /** Writes to a temporary file first, so that an interrupted write never leaves half a cover behind. */
+    private fun File.replaceWith(write: (OutputStream) -> Unit) {
+        val part = File(parentFile, "$name.part")
+        part.outputStream().use(write)
+        if (!part.renameTo(this)) part.delete()
+    }
+
+    /** The palette does not need a large image: the cover is decoded at 128 px at most and released at once. */
+    private suspend fun extractDominantColor(file: File): Int? =
+        withContext(Dispatchers.Default) {
+            var bitmap: Bitmap? = null
+            try {
+                val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(file.absolutePath, options)
+                options.inSampleSize = paletteSampleSize(options.outWidth, options.outHeight)
+                options.inJustDecodeBounds = false
+                bitmap = BitmapFactory.decodeFile(file.absolutePath, options)
+                bitmap?.let { small ->
+                    val palette = Palette.from(small).generate()
+                    palette.getDarkVibrantColor(palette.getDominantColor(Color.DKGRAY))
+                }
+            } catch (_: Exception) {
+                null
+            } finally {
+                bitmap?.recycle()
             }
         }
 
@@ -289,39 +339,40 @@ internal class MusicServiceWidgetUpdater(
         val artPath: String?,
         val dominantColor: Int?,
         val insights: WidgetInsightsSnapshot,
-    )
+    ) {
+        /** Same content on the widget: only the position moved, and not enough to notice. */
+        fun looksLike(other: WidgetSnapshot): Boolean =
+            copy(playbackPosition = other.playbackPosition) == other &&
+                !isVisibleWidgetProgress(playbackPosition, other.playbackPosition)
+    }
 
     private data class WidgetTarget(
         val widgetClass: Class<out GlanceAppWidget>,
         val widget: GlanceAppWidget,
+        val showsProgress: Boolean = true,
         val requiresInsights: Boolean = false,
     )
 
     private companion object {
+        const val COVER_SIZE_PX = 512
+        const val COVER_TIMEOUT_MS = 4_000L
+        const val COVER_JPEG_QUALITY = 88
+
         val playbackWidgets =
             listOf(
                 WidgetTarget(MusicWidget::class.java, MusicWidget()),
                 WidgetTarget(NowPlayingCardWidget::class.java, NowPlayingCardWidget()),
                 WidgetTarget(PlaybackDeckWidget::class.java, PlaybackDeckWidget()),
-                WidgetTarget(AlbumArtWidget::class.java, AlbumArtWidget()),
+                WidgetTarget(AlbumArtWidget::class.java, AlbumArtWidget(), showsProgress = false),
                 WidgetTarget(PlaybackCapsuleWidget::class.java, PlaybackCapsuleWidget()),
                 WidgetTarget(PlaybackSpotlightWidget::class.java, PlaybackSpotlightWidget()),
                 WidgetTarget(PlaybackCommandWidget::class.java, PlaybackCommandWidget()),
                 WidgetTarget(
                     widgetClass = ListeningInsightsWidget::class.java,
                     widget = ListeningInsightsWidget(),
+                    showsProgress = false,
                     requiresInsights = true,
                 ),
-            )
-
-        val progressWidgets =
-            listOf(
-                WidgetTarget(MusicWidget::class.java, MusicWidget()),
-                WidgetTarget(NowPlayingCardWidget::class.java, NowPlayingCardWidget()),
-                WidgetTarget(PlaybackDeckWidget::class.java, PlaybackDeckWidget()),
-                WidgetTarget(PlaybackCapsuleWidget::class.java, PlaybackCapsuleWidget()),
-                WidgetTarget(PlaybackSpotlightWidget::class.java, PlaybackSpotlightWidget()),
-                WidgetTarget(PlaybackCommandWidget::class.java, PlaybackCommandWidget()),
             )
     }
 }

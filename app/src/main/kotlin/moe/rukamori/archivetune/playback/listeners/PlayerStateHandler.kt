@@ -183,6 +183,7 @@ internal class PlayerStateHandler(
             if (!crossfadeHooks.crossfadeHandoffInProgress) {
                 crossfadeHooks.cancelCrossfade(resetVolume = true, resetPauseAtEnd = true)
             }
+            widgetDelegate.update()
         }
         if (!crossfadeHooks.isCrossfading && !crossfadeHooks.crossfadeHandoffInProgress) {
             crossfadeHooks.scheduleCrossfade()

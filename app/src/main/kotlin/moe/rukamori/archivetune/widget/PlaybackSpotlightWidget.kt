@@ -18,7 +18,6 @@ import androidx.glance.GlanceTheme
 import androidx.glance.LocalSize
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.LinearProgressIndicator
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
@@ -79,10 +78,15 @@ private fun PlaybackSpotlightContent(context: Context) {
                 GlanceModifier
                     .fillMaxSize()
                     .background(palette.surface)
-                    .cornerRadius(30.dp)
+                    .cornerRadius(WidgetDimens.Corner)
                     .padding(padding)
                     .clickable(openArchiveTuneAction(context)),
         ) {
+            if (!state.isAvailable && !compact) {
+                WidgetEmptyState(palette = palette, context = context, stacked = true)
+                return@Box
+            }
+
             WidgetArtwork(
                 artPath = state.artPath,
                 context = context,
@@ -116,20 +120,13 @@ private fun PlaybackSpotlightOverlay(
     ) {
         if (compact) {
             if (state.isAvailable) {
-                WidgetControlButton(
-                    modifier =
-                        GlanceModifier
+                WidgetPlayPauseButton(
+                    state = state,
+                    palette = palette,
+                    context = context,
+                    modifier = GlanceModifier
                             .padding(bottom = 8.dp)
                             .size(54.dp),
-                    action = playPauseAction(),
-                    icon = if (state.isPlaying) R.drawable.pause else R.drawable.play,
-                    contentDescription =
-                        context.getString(
-                            if (state.isPlaying) R.string.widget_pause else R.string.play,
-                        ),
-                    backgroundColor = palette.primaryContainer,
-                    contentColor = palette.onPrimaryContainer,
-                    cornerRadius = if (state.isPlaying) 15.dp else 27.dp,
                     iconSize = 27.dp,
                 )
             } else {
@@ -196,17 +193,11 @@ private fun PlaybackSpotlightOverlay(
 
                     if (state.isAvailable) {
                         Spacer(GlanceModifier.width(8.dp))
-                        WidgetControlButton(
+                        WidgetPlayPauseButton(
+                            state = state,
+                            palette = palette,
+                            context = context,
                             modifier = GlanceModifier.size(52.dp),
-                            action = playPauseAction(),
-                            icon = if (state.isPlaying) R.drawable.pause else R.drawable.play,
-                            contentDescription =
-                                context.getString(
-                                    if (state.isPlaying) R.string.widget_pause else R.string.play,
-                                ),
-                            backgroundColor = palette.primaryContainer,
-                            contentColor = palette.onPrimaryContainer,
-                            cornerRadius = if (state.isPlaying) 14.dp else 26.dp,
                             iconSize = 26.dp,
                         )
                     }
@@ -214,16 +205,7 @@ private fun PlaybackSpotlightOverlay(
 
                 if (state.isAvailable && state.playbackPosition > 0f) {
                     Spacer(GlanceModifier.height(7.dp))
-                    LinearProgressIndicator(
-                        progress = state.playbackPosition,
-                        color = palette.progress,
-                        backgroundColor = palette.progressTrack,
-                        modifier =
-                            GlanceModifier
-                                .fillMaxWidth()
-                                .height(5.dp)
-                                .cornerRadius(3.dp),
-                    )
+                    WidgetProgressBar(state = state, palette = palette)
                 }
             }
         }

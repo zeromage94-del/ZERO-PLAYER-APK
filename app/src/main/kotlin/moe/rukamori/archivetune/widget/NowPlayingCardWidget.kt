@@ -19,7 +19,6 @@ import androidx.glance.GlanceTheme
 import androidx.glance.LocalSize
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.LinearProgressIndicator
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
@@ -32,7 +31,6 @@ import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
-import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
@@ -88,11 +86,11 @@ private fun NowPlayingCardContent(context: Context) {
                 GlanceModifier
                     .fillMaxSize()
                     .background(palette.surface)
-                    .cornerRadius(28.dp)
+                    .cornerRadius(WidgetDimens.Corner)
                     .padding(12.dp)
                     .clickable(openArchiveTuneAction(context)),
         ) {
-            if (size.height < 108.dp) {
+            if (size.height < 132.dp) {
                 NowPlayingCardBar(state = state, palette = palette, context = context)
             } else {
                 NowPlayingCardPanel(
@@ -157,17 +155,11 @@ private fun NowPlayingCardBar(
 
         if (state.isAvailable) {
             Spacer(GlanceModifier.width(8.dp))
-            WidgetControlButton(
-                modifier = GlanceModifier.size(46.dp),
-                action = playPauseAction(),
-                icon = if (state.isPlaying) R.drawable.pause else R.drawable.play,
-                contentDescription =
-                    context.getString(
-                        if (state.isPlaying) R.string.widget_pause else R.string.play,
-                    ),
-                backgroundColor = palette.primaryContainer,
-                contentColor = palette.onPrimaryContainer,
-                cornerRadius = if (state.isPlaying) 13.dp else 23.dp,
+            WidgetPlayPauseButton(
+                state = state,
+                palette = palette,
+                context = context,
+                modifier = GlanceModifier.size(WidgetDimens.MinTouch),
                 iconSize = 22.dp,
             )
         }
@@ -183,7 +175,12 @@ private fun NowPlayingCardPanel(
     context: Context,
     size: DpSize,
 ) {
-    val artworkSize = (size.height - 24.dp).coerceIn(72.dp, 160.dp)
+    if (!state.isAvailable) {
+        WidgetEmptyState(palette = palette, context = context, stacked = false)
+        return
+    }
+    // Leaves the controls at least the width of three comfortable buttons.
+    val artworkSize = minOf(size.height - 24.dp, size.width - 190.dp).coerceIn(56.dp, 160.dp)
 
     Row(
         modifier = GlanceModifier.fillMaxSize(),
@@ -215,7 +212,7 @@ private fun NowPlayingCardPanel(
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
                     ),
-                maxLines = 2,
+                maxLines = if (size.height >= 164.dp) 2 else 1,
             )
 
             Spacer(GlanceModifier.height(3.dp))
@@ -232,43 +229,11 @@ private fun NowPlayingCardPanel(
 
             Spacer(GlanceModifier.defaultWeight())
 
-            if (state.isAvailable) {
-                WidgetExpressiveControlPill(state = state, palette = palette, context = context)
-            } else {
-                Box(
-                    modifier =
-                        GlanceModifier
-                            .fillMaxWidth()
-                            .height(50.dp)
-                            .background(palette.secondaryContainer)
-                            .cornerRadius(25.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = context.getString(R.string.widget_tap_to_open),
-                        style =
-                            TextStyle(
-                                color = palette.onSecondaryContainer,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium,
-                            ),
-                        maxLines = 1,
-                    )
-                }
-            }
+            WidgetExpressiveControlPill(state = state, palette = palette, context = context)
 
-            if (state.isAvailable && state.playbackPosition > 0f) {
+            if (state.playbackPosition > 0f && size.height >= 148.dp) {
                 Spacer(GlanceModifier.height(8.dp))
-                LinearProgressIndicator(
-                    progress = state.playbackPosition,
-                    color = palette.progress,
-                    backgroundColor = palette.progressTrack,
-                    modifier =
-                        GlanceModifier
-                            .fillMaxWidth()
-                            .height(5.dp)
-                            .cornerRadius(3.dp),
-                )
+                WidgetProgressBar(state = state, palette = palette)
             }
         }
     }
