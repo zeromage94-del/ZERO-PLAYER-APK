@@ -110,7 +110,8 @@ fun AccountSettings(
             ytmSync = session.ytmSync,
             forceSyncOnAccountSwitch = session.forceSyncOnAccountSwitch,
             spotifyState = spotifyState,
-            useSpotifyHome = session.useSpotifyHome,
+            // Without a Spotify session the home shown is the default one.
+            useSpotifyHome = session.useSpotifyHome && spotifyState.isAuthenticated,
             showSpotifyPlaylists = session.showSpotifyPlaylists,
             spotifySyncLikes = session.spotifySyncLikes,
             hideYtmLikedSongs = session.hideYtmLikedSongs,

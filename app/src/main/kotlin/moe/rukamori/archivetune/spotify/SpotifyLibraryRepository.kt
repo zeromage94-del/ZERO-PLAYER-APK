@@ -65,6 +65,15 @@ class SpotifyLibraryRepository
             likedRepository.clear()
         }
 
+        suspend fun expireSession() {
+            sessionRepository.expireSession()
+            playlistsRepository.clear()
+            likedRepository.clear()
+        }
+
+        /** Runs [block]; when Spotify answers 401, renews the access token and runs it once more. */
+        suspend fun <T> withTokenRetry(block: suspend () -> T): T = sessionRepository.spotifyCallWithTokenRetry(block)
+
         suspend fun refreshPlaylists(): List<SpotifyPlaylist> = playlistsRepository.refreshPlaylists()
 
         suspend fun playlistsWithoutCounts(): List<SpotifyPlaylist> = playlistsRepository.playlistsWithoutCounts()
@@ -80,6 +89,8 @@ class SpotifyLibraryRepository
 
 data class SpotifyAccountSession(
     val isAuthenticated: Boolean = false,
+    /** There is no session, or Spotify refused it. False when Spotify could not be reached. */
+    val isExpired: Boolean = false,
     val accountName: String = "",
     val accountAvatarUrl: String? = null,
 )

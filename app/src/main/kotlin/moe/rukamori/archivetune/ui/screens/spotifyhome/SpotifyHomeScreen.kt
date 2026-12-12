@@ -168,6 +168,13 @@ fun SpotifyHomeScreen(
     )
 
     LaunchedEffect(viewModel) {
+        // The ViewModel outlives a switch to the default home: after a new login it has to load again.
+        if ((viewModel.screenState.value as? SpotifyHomeScreenState.Error)?.notAuthenticated == true) {
+            viewModel.onAction(SpotifyHomeAction.Refresh)
+        }
+    }
+
+    LaunchedEffect(viewModel) {
         viewModel.navigationEvents.collect { event ->
             when (event) {
                 is SpotifyHomeNavigationEvent.OpenArtist -> navController.navigate("artist/${event.id}")

@@ -7,6 +7,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -21,10 +22,16 @@ import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.innertube.models.ArtistItem
 import moe.rukamori.archivetune.models.SpotifyRecentItem
+import moe.rukamori.archivetune.spotify.library.isSpotifySessionRejected
 import moe.rukamori.archivetune.spotify.models.SpotifyArtist
+import moe.rukamori.archivetune.spotify.models.SpotifyHomeFeed
 import moe.rukamori.archivetune.spotify.models.SpotifyHomeFeedItem
+import moe.rukamori.archivetune.spotify.models.SpotifyPaging
+import moe.rukamori.archivetune.spotify.models.SpotifyRecentlyPlayed
 import moe.rukamori.archivetune.spotify.models.SpotifyTrack
+import moe.rukamori.archivetune.utils.reportException
 import timber.log.Timber
+import java.io.IOException
 import javax.inject.Inject
 
 @HiltViewModel
@@ -120,28 +127,23 @@ class SpotifyHomeViewModel @Inject constructor(
 
             try {
                 val session = repository.restoreSession()
-                if (!session.isAuthenticated) {
-                    _screenState.update { SpotifyHomeScreenState.Error(R.string.spotify_not_connected, notAuthenticated = true) }
+                if (session.isExpired) {
+                    onSessionExpired()
                     return@launch
                 }
+                // Sem rede: a sessão pode ser válida, então ela fica e a tela oferece tentar de novo.
+                if (!session.isAuthenticated) throw IOException("Spotify could not be reached")
 
                 val sections = mutableListOf<SpotifyHomeSection>()
                 var frequentArtists = emptyList<SpotifyArtist>()
                 var recentItems = emptyList<SpotifyRecentItem>()
 
-                // No máximo 2 chamadas simultâneas: rajadas de 5 disparavam 429 no Spotify.
-                val permits = Semaphore(2)
-                val recentlyPlayedDeferred = async { permits.withPermit { Spotify.recentlyPlayed(limit = 20) } }
-                val topTracksDeferred = async { permits.withPermit { Spotify.topTracks(limit = 20) } }
-                val newReleasesDeferred = async { permits.withPermit { Spotify.newReleases(limit = 20) } }
-                val homeDeferred = async { permits.withPermit { Spotify.home(sectionItemsLimit = 10) } }
-                val topArtistsDeferred = async { permits.withPermit { Spotify.topArtists(limit = 20) } }
-
-                val recentlyPlayedResult = recentlyPlayedDeferred.await()
-                val topTracksResult = topTracksDeferred.await()
-                val newReleasesResult = newReleasesDeferred.await()
-                val homeResult = homeDeferred.await()
-                val topArtistsResult = topArtistsDeferred.await()
+                val feed = repository.withTokenRetry { fetchFeed() }
+                val recentlyPlayedResult = feed.recentlyPlayed
+                val topTracksResult = feed.topTracks
+                val newReleasesResult = feed.newReleases
+                val homeResult = feed.home
+                val topArtistsResult = feed.topArtists
 
                 recentlyPlayedResult.onSuccess { recentlyPlayed ->
                     val recentTracks = recentlyPlayed.items.map { it.track }.filter { it.name.isNotBlank() }
@@ -266,9 +268,8 @@ class SpotifyHomeViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (e is Spotify.SpotifyException && e.statusCode == 401) {
-                    lastNetworkSuccess = null
-                    _screenState.update { SpotifyHomeScreenState.Error(R.string.spotify_not_connected, notAuthenticated = true) }
+                if (e.isSpotifySessionRejected()) {
+                    onSessionExpired()
                 } else if (_screenState.value !is SpotifyHomeScreenState.Success) {
                     _screenState.update { SpotifyHomeScreenState.Error(R.string.error_unknown) }
                 }
@@ -278,6 +279,52 @@ class SpotifyHomeViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    /** Esquece a sessão recusada e volta para a tela inicial padrão, que substitui esta na hora. */
+    private suspend fun onSessionExpired() {
+        lastNetworkSuccess = null
+        _screenState.value = SpotifyHomeScreenState.Error(R.string.spotify_not_connected, notAuthenticated = true)
+        try {
+            repository.expireSession()
+        } catch (e: IOException) {
+            reportException(e)
+        }
+    }
+
+    /** Lança o erro 401 quando o Spotify recusou todas as chamadas; uma recusa isolada não encerra a sessão. */
+    private suspend fun fetchFeed(): SpotifyHomeFeedResults =
+        coroutineScope {
+            // No máximo 2 chamadas simultâneas: rajadas de 5 disparavam 429 no Spotify.
+            val permits = Semaphore(2)
+            val recentlyPlayed = async { permits.withPermit { Spotify.recentlyPlayed(limit = 20) } }
+            val topTracks = async { permits.withPermit { Spotify.topTracks(limit = 20) } }
+            val newReleases = async { permits.withPermit { Spotify.newReleases(limit = 20) } }
+            val home = async { permits.withPermit { Spotify.home(sectionItemsLimit = 10) } }
+            val topArtists = async { permits.withPermit { Spotify.topArtists(limit = 20) } }
+            val results =
+                SpotifyHomeFeedResults(
+                    recentlyPlayed = recentlyPlayed.await(),
+                    topTracks = topTracks.await(),
+                    newReleases = newReleases.await(),
+                    home = home.await(),
+                    topArtists = topArtists.await(),
+                )
+            if (results.all.none { it.isSuccess }) {
+                results.all.firstNotNullOfOrNull { result -> result.exceptionOrNull()?.takeIf { it.isSpotifySessionRejected() } }
+                    ?.let { throw it }
+            }
+            results
+        }
+
+    private class SpotifyHomeFeedResults(
+        val recentlyPlayed: Result<SpotifyRecentlyPlayed>,
+        val topTracks: Result<SpotifyPaging<SpotifyTrack>>,
+        val newReleases: Result<NewReleasesResponse>,
+        val home: Result<SpotifyHomeFeed>,
+        val topArtists: Result<SpotifyPaging<SpotifyArtist>>,
+    ) {
+        val all: List<Result<*>> get() = listOf(recentlyPlayed, topTracks, newReleases, home, topArtists)
     }
 
     private class NetworkSnapshot(
