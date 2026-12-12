@@ -604,7 +604,10 @@ jobs:
           - `app-gms-mobile-universal-release.apk`: funciona em qualquer celular (arquivo maior).
           - `app-foss-*`: variante sem serviços do Google (sem Chromecast).
 
-          **Novidades desta versão (2.0.3)**
+          **Novidades desta versão (2.0.4)**
+          - Corrigido: o app fechava ao tocar ou preparar certas músicas do Spotify, às vezes logo ao abrir. O erro existia desde a 1.4.5. Basta atualizar: o app remove sozinho os registros defeituosos.
+
+          **Da versão 2.0.3**
           - A fila de reprodução é mantida ao atualizar da 2.0.0 ou de uma versão anterior. Quem já passou pela 2.0.1 ou 2.0.2 não recupera a fila antiga.
           - Downloads de playlists grandes atualizam a notificação no máximo uma vez por segundo, e o Android não descarta mais atualizações.
           - Atualização do banco de dados corrigida: a biblioteca migra direto, sem precisar do reparo automático.

@@ -77,6 +77,9 @@ import kotlin.coroutines.resume
 private const val TAG = "MusicDatabase"
 private const val CURRENT_VERSION = 42
 
+/** `spotify:<id>` is a track still waiting for a YouTube match, so it can never be the match itself. */
+private fun isSpotifyPlaceholderId(songId: String): Boolean = songId.startsWith("spotify:")
+
 class MusicDatabase(
     private val delegate: InternalDatabase,
 ) : LyricsDao by delegate.lyricsDao,
@@ -174,7 +177,7 @@ class MusicDatabase(
                 )
             }
 
-            if (!mediaMetadata.spotifyTrackId.isNullOrBlank()) {
+            if (!mediaMetadata.spotifyTrackId.isNullOrBlank() && !isSpotifyPlaceholderId(mediaMetadata.id)) {
                 this.insert(
                     SpotifyMatchEntity(
                         spotifyId = mediaMetadata.spotifyTrackId,
@@ -293,7 +296,7 @@ class MusicDatabase(
                 )
             }
 
-            if (!mediaMetadata.spotifyTrackId.isNullOrBlank()) {
+            if (!mediaMetadata.spotifyTrackId.isNullOrBlank() && !isSpotifyPlaceholderId(song.id)) {
                 this.insert(
                     SpotifyMatchEntity(
                         spotifyId = mediaMetadata.spotifyTrackId,
@@ -546,6 +549,7 @@ abstract class InternalDatabase : RoomDatabase() {
 private class DatabaseCallback : RoomDatabase.Callback() {
     override fun onOpen(db: SupportSQLiteDatabase) {
         super.onOpen(db)
+        deletePlaceholderSpotifyMatches(db)
         val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
         // shutdown() lets the queued task finish, then releases the thread (no leak per onOpen).
         executor.execute {
@@ -564,6 +568,18 @@ private class DatabaseCallback : RoomDatabase.Callback() {
             }
         }
         executor.shutdown()
+    }
+
+    /**
+     * v1.4.5 to v2.0.3 stored `spotify:<id>` as the YouTube match of `<id>`, which made playback resolve
+     * the track to itself forever. Runs before any other query, so the bad rows are never read.
+     */
+    private fun deletePlaceholderSpotifyMatches(db: SupportSQLiteDatabase) {
+        try {
+            db.execSQL("DELETE FROM spotify_match WHERE youtubeId GLOB 'spotify:*'")
+        } catch (e: Exception) {
+            Log.w(TAG, "Placeholder match cleanup skipped", e)
+        }
     }
 
     private fun cleanupDuplicatePlaylistsOnOpen(db: SupportSQLiteDatabase) {
