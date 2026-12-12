@@ -199,6 +199,7 @@ object PlaybackStreamFetcher {
         audioQuality: AudioQuality,
         connectivityManager: ConnectivityManager,
         networkMetered: Boolean? = null,
+        pinnedFormat: PinnedStreamFormat? = null,
     ): Result<PlaybackData> {
         return try {
             Timber.tag(logTag).i("Fetching download response for videoId: $videoId, playlistId: $playlistId")
@@ -213,6 +214,7 @@ object PlaybackStreamFetcher {
                         connectivityManager = connectivityManager,
                         preferredStreamClient = preferredStreamClient,
                         networkMetered = networkMetered,
+                        pinnedFormat = pinnedFormat,
                         allowVisionOs = true,
                     )
 
@@ -228,6 +230,8 @@ object PlaybackStreamFetcher {
                     preferredStreamClient.name,
                     videoId,
                 )
+                // Cada tentativa já percorre todos os clientes: repetir durante um bloqueio só o prolonga.
+                if (lastError is BotDetectionPlaybackException) break
             }
 
             throw lastError ?: IllegalStateException("Failed to resolve download stream for $videoId")
