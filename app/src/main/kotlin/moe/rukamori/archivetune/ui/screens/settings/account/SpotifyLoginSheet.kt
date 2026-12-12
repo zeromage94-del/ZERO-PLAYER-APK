@@ -9,6 +9,7 @@
 package moe.rukamori.archivetune.ui.screens.settings
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Message
@@ -293,7 +294,7 @@ fun SpotifyLoginSheet(
                                     onActiveWebViewChanged = { webView = it },
                                 )
                             mainWebView = this
-                            resetAuthWebViewSession(context, this) {
+                            resetSpotifyLoginSession(context, this) {
                                 loadUrl(SpotifyAuth.LOGIN_URL)
                             }
                         }
@@ -527,14 +528,27 @@ private val SpotifyCookieOrigins =
         "https://open.spotify.com",
     )
 
+/** Começa um login limpo no Spotify sem tocar nos cookies do YouTube, que ficam no mesmo [CookieManager]. */
+internal fun resetSpotifyLoginSession(
+    context: Context,
+    webView: WebView,
+    onReady: () -> Unit,
+) {
+    resetAuthWebViewSession(context, webView, clearCookies = false) {
+        CookieManager.getInstance().expireSpotifyCookies()
+        onReady()
+    }
+}
+
 private fun CookieManager.expireSpotifyCookies() {
     SpotifyCookieOrigins.forEach { origin ->
         getCookie(origin)
             ?.split(';')
             ?.mapNotNull { it.substringBefore('=').trim().takeIf(String::isNotEmpty) }
             ?.forEach { name ->
-                setCookie(origin, "$name=; Max-Age=0; Path=/")
-                setCookie(origin, "$name=; Max-Age=0; Path=/; Domain=.spotify.com")
+                // Secure: sem ele o WebView recusa alterar cookies `__Host-` e `__Secure-`.
+                setCookie(origin, "$name=; Max-Age=0; Path=/; Secure")
+                setCookie(origin, "$name=; Max-Age=0; Path=/; Secure; Domain=.spotify.com")
             }
     }
     flush()

@@ -176,6 +176,34 @@ class AudioPipelineRecoveryTest {
         assertEquals(C.ENCODING_PCM_FLOAT, encodings.last())
     }
 
+    /** Efeito ligado e desligado no meio de uma faixa que começou sem ele: o decoder segue em float. */
+    @Test
+    fun precisionSink_effectTurnedOffMidTrack_returnsTo24BitOnTheNextBuffer() {
+        val delegate = mockk<AudioSink>(relaxed = true)
+        val encodings = mutableListOf<Int>()
+        every { delegate.configure(any(), any(), any()) } answers { encodings += firstArg<Format>().pcmEncoding }
+        every { delegate.handleBuffer(any(), any(), any()) } answers {
+            firstArg<ByteBuffer>().let { it.position(it.limit()) }
+            true
+        }
+        val outputs = mockk<AudioOutputs>(relaxed = true)
+        var allowed = true
+        every { outputs.floatAllowed } answers { allowed }
+        every { outputs.fixedOutputRate } returns null
+        every { outputs.effectRateCap } returns null
+        val sink = PrecisionSink(delegate, outputs)
+        fun play() = sink.handleBuffer(ByteBuffer.allocateDirect(64).order(ByteOrder.LITTLE_ENDIAN), 0, 1)
+
+        sink.configure(pcmFormat(C.ENCODING_PCM_FLOAT, sampleRate = 96_000, channels = 2), 0, null)
+        play()
+        allowed = false
+        play()
+        allowed = true
+        play()
+
+        assertEquals(listOf(C.ENCODING_PCM_FLOAT, C.ENCODING_PCM_16BIT, C.ENCODING_PCM_FLOAT), encodings)
+    }
+
     @Test
     fun precisionSink_24BitHiRes_convertsCleanlyTo16BitWithoutClippingSpeedupOrDcOffset() {
         val delegate = mockk<AudioSink>(relaxed = true)

@@ -30,6 +30,7 @@ import androidx.media3.datasource.cache.CacheDataSink
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.offline.Download
+import androidx.media3.exoplayer.offline.DownloadIndex
 import androidx.media3.exoplayer.offline.DownloadManager
 import androidx.media3.exoplayer.offline.DownloadNotificationHelper
 import androidx.media3.exoplayer.offline.DownloadProgress
@@ -106,6 +107,12 @@ data class DownloadBatchSummary(
     val timestampMs: Long,
     val matchFailed: Int = 0,
 )
+
+/** Percorre o índice e fecha o cursor sempre, inclusive quando a leitura falha no meio. */
+internal inline fun DownloadIndex.forEachDownload(action: (Download) -> Unit) =
+    getDownloads().use { cursor ->
+        while (cursor.moveToNext()) action(cursor.download)
+    }
 
 @Singleton
 class DownloadUtil
@@ -498,13 +505,11 @@ class DownloadUtil
             downloadScope.launch {
                 val result = mutableMapOf<String, Download>()
                 val completed = mutableSetOf<String>()
-                downloadManager.downloadIndex.getDownloads().use { cursor ->
-                    while (cursor.moveToNext()) {
-                        val download = cursor.download.toProgressSnapshot()
-                        result[download.request.id] = download
-                        if (download.state == Download.STATE_COMPLETED) {
-                            completed.add(download.request.id)
-                        }
+                downloadManager.downloadIndex.forEachDownload {
+                    val download = it.toProgressSnapshot()
+                    result[download.request.id] = download
+                    if (download.state == Download.STATE_COMPLETED) {
+                        completed.add(download.request.id)
                     }
                 }
                 downloads.value = result
