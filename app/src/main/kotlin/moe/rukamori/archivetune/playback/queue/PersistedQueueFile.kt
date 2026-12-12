@@ -11,7 +11,8 @@ import java.io.ObjectInputStream
  *
  * - Writes are atomic: `queue_v2.json.tmp` is fully written and synced, then renamed.
  * - Reads fall back to the legacy Java-serialized [LEGACY_QUEUE_FILE] once: a readable
- *   legacy queue is migrated to JSON; an unreadable one (e.g. renamed by R8) is discarded.
+ *   legacy queue is migrated to JSON, including those whose classes R8 renamed
+ *   ([LegacyQueueReader]); an unreadable one is discarded.
  * - All access goes through one process-wide lock, shared by MusicService and the
  *   media library resolver.
  */
@@ -56,6 +57,8 @@ internal class PersistedQueueFile(
                 legacyFile.inputStream().use { input ->
                     ObjectInputStream(input).use { it.readObject() as? PersistQueue }
                 }
+            }.recoverCatching {
+                legacyFile.inputStream().use(LegacyQueueReader::read)
             }.onFailure { Timber.tag(TAG).w(it, "Discarding unreadable legacy $LEGACY_QUEUE_FILE") }
                 .getOrNull()
 
