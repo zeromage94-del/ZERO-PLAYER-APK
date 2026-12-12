@@ -276,4 +276,27 @@ class DownloadCancellerTest {
         assertEquals(listOf(1, 5, 1), listOf(batch.completed, batch.total, batch.failed))
         assertNull(qobuzQueueOf(listOf(work("c", WorkInfo.State.ENQUEUED))).progress)
     }
+
+    /** "Cancel" on the notice at the top of the app: the playlist must not stay "in the queue". */
+    @Test
+    fun cancellingTheActiveDownloadsCancelsTheirPlaylistRequest() = runBlocking {
+        identifyingPlaylist("mine", PlaylistDownloadFormat.YOUTUBE, "a", "b")
+        identifyingPlaylist("other", PlaylistDownloadFormat.YOUTUBE, "c")
+
+        PlaylistDownloadCoordinator.cancelYouTubeRequests(context, setOf("b"), completedYoutubeIds = setOf("a"))
+
+        awaitPhase("mine", PlaylistDownloadPhase.CANCELLED)
+        assertEquals(PlaylistDownloadPhase.IDENTIFYING, PlaylistDownloadCoordinator.jobs.value.getValue("other").phase)
+    }
+
+    @Test
+    fun aTrackCancelledAloneLeavesItsPlaylistRequest() = runBlocking {
+        identifyingPlaylist("playlist", PlaylistDownloadFormat.YOUTUBE, "a", "b")
+
+        PlaylistDownloadCoordinator.onYouTubeTracksCancelled(context, setOf("b"))
+
+        val job = PlaylistDownloadCoordinator.jobs.value.getValue("playlist")
+        assertEquals(listOf("a"), job.trackedIds)
+        assertEquals(PlaylistDownloadPhase.IDENTIFYING, job.phase)
+    }
 }

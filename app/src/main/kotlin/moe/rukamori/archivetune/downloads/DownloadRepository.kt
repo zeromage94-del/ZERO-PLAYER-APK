@@ -24,6 +24,7 @@ import moe.rukamori.archivetune.download.DownloadCanceller
 import moe.rukamori.archivetune.download.DownloadFailureReason
 import moe.rukamori.archivetune.download.DownloadUtil
 import moe.rukamori.archivetune.download.FlacDownloader
+import moe.rukamori.archivetune.download.PlaylistDownloadCoordinator
 import moe.rukamori.archivetune.download.cancelQobuzDownloads
 import moe.rukamori.archivetune.download.unfinishedDownloadIds
 import moe.rukamori.archivetune.playback.ExoDownloadService
@@ -172,7 +173,9 @@ class Media3DownloadRepository
 
         override fun cancel(songIds: Collection<String>) {
             val known = downloadUtil.downloads.value
-            remove(unfinishedDownloadIds(emptyList(), songIds.mapNotNull(known::get), keepPaused = false))
+            val cancelled = unfinishedDownloadIds(emptyList(), songIds.mapNotNull(known::get), keepPaused = false)
+            remove(cancelled)
+            PlaylistDownloadCoordinator.onYouTubeTracksCancelled(context, cancelled.toSet())
         }
 
         override fun observeQobuzQueue(): Flow<QobuzQueueUiModel> =

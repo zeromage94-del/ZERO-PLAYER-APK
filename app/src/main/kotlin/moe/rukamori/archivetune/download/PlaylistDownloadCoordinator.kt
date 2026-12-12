@@ -299,6 +299,30 @@ object PlaylistDownloadCoordinator {
             }
         }
 
+    /** Cancela os pedidos de playlist que têm alguma das [songIds] na fila do YouTube Music. */
+    fun cancelYouTubeRequests(context: Context, songIds: Set<String>, completedYoutubeIds: Set<String>) {
+        _jobs.value.values
+            .filter { job -> job.format == PlaylistDownloadFormat.YOUTUBE && job.trackedIds.any { it in songIds } }
+            .forEach { cancel(context, it.playlistId, completedYoutubeIds) }
+    }
+
+    /** Músicas canceladas uma a uma: saem do pedido, senão o painel as mostraria na fila para sempre. */
+    fun onYouTubeTracksCancelled(context: Context, songIds: Set<String>) =
+        updateJobs(context) { job ->
+            if (job.format != PlaylistDownloadFormat.YOUTUBE || job.trackedIds.none { it in songIds }) return@updateJobs job
+            val remaining = job.trackedIds.filterNot { it in songIds }
+            job.copy(
+                trackedIds = remaining,
+                trackedMeta = job.trackedMeta - songIds,
+                phase =
+                    if (remaining.isEmpty() && job.phase == PlaylistDownloadPhase.QUEUED) {
+                        PlaylistDownloadPhase.CANCELLED
+                    } else {
+                        job.phase
+                    },
+            )
+        }
+
     private fun updateJobs(context: Context, transform: (PlaylistDownloadJob) -> PlaylistDownloadJob) {
         val before = _jobs.value
         _jobs.update { map -> map.mapValues { (_, job) -> transform(job) } }
@@ -312,6 +336,7 @@ object PlaylistDownloadCoordinator {
         if (job.format == PlaylistDownloadFormat.YOUTUBE) {
             if (songId !in completedYoutubeIds) {
                 DownloadService.sendRemoveDownload(appContext, ExoDownloadService::class.java, songId, false)
+                onYouTubeTracksCancelled(appContext, setOf(songId))
             }
         } else {
             FlacDownloader.cancelTrack(appContext, songId)

@@ -6,6 +6,7 @@
 package moe.rukamori.archivetune.ui.scaffold
 
 import android.net.Uri
+import moe.rukamori.archivetune.download.PlaylistDownloadCoordinator
 import moe.rukamori.archivetune.ui.navigation.SettingsRoutes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -414,6 +415,11 @@ fun BoxScope.GlobalDialogsHost(
             val idsToCancel = activeDownloadIds.toList()
             if (idsToCancel.isNotEmpty()) {
                 activeSessionDismissed = true
+                PlaylistDownloadCoordinator.cancelYouTubeRequests(
+                    context = context,
+                    songIds = idsToCancel.toSet(),
+                    completedYoutubeIds = downloadUtil.completedDownloadIds.value,
+                )
                 sendRemoveDownloads(context, idsToCancel)
             }
         },
