@@ -52,6 +52,7 @@ import moe.rukamori.archivetune.playback.queue.PersistedQueueFile
 import moe.rukamori.archivetune.utils.dataStore
 import moe.rukamori.archivetune.utils.reportException
 import org.xmlpull.v1.XmlPullParser
+import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.InputStreamReader
@@ -165,6 +166,25 @@ internal fun readCsvRecords(reader: Reader): Sequence<List<String>> =
         }
     }
 
+/**
+ * Troca o banco por [stagedDir], já com os arquivos prontos. Apaga antes todos os auxiliares: um `-wal` do banco
+ * antigo seria aplicado pelo SQLite sobre o banco restaurado. Chamar só com o banco fechado.
+ */
+internal fun replaceDatabaseFiles(
+    dbFile: File,
+    stagedDir: File,
+) {
+    val staged = stagedDir.resolve(dbFile.name)
+    check(staged.isFile) { "Staged database is missing" }
+    listOf("", "-wal", "-shm", "-journal").forEach { suffix ->
+        val current = dbFile.resolveSibling(dbFile.name + suffix)
+        check(current.delete() || !current.exists()) { "Could not replace ${current.name}" }
+    }
+    stagedDir.listFiles().orEmpty().filter { it.name.startsWith(dbFile.name) }.sortedByDescending { it.name }.forEach { file ->
+        check(file.renameTo(dbFile.resolveSibling(file.name))) { "Could not restore ${file.name}" }
+    }
+}
+
 @HiltViewModel
 class BackupRestoreViewModel
     @Inject
@@ -210,7 +230,7 @@ class BackupRestoreViewModel
                             listOf(
                                 dbFile,
                                 dbFile.resolveSibling("${InternalDatabase.DB_NAME}-wal"),
-                                dbFile.resolveSibling("${InternalDatabase.DB_NAME}-shm"),
+                                // Sem o -shm: ele não guarda dados, e lê-lo com o banco aberto solta as travas do SQLite.
                                 dbFile.resolveSibling("${InternalDatabase.DB_NAME}-journal"),
                             ).filter { it.exists() }
                         } else {
@@ -261,30 +281,32 @@ class BackupRestoreViewModel
                                 completedUnits++
 
                                 val buffer = ByteArray(BUFFER_SIZE)
-                                dbFiles.forEach { file ->
-                                    val fileSize = file.length().coerceAtLeast(1L)
-                                    var bytesCopied = 0L
-                                    emit(
-                                        context.getString(R.string.backup_step_copying_file, file.name),
-                                        unitFraction = 0f,
-                                        indeterminate = false,
-                                    )
-                                    zipStream.putNextEntry(ZipEntry(file.name))
-                                    FileInputStream(file).use { input ->
-                                        while (true) {
-                                            val read = input.read(buffer)
-                                            if (read <= 0) break
-                                            zipStream.write(buffer, 0, read)
-                                            bytesCopied += read
-                                            emit(
-                                                context.getString(R.string.backup_step_copying_file, file.name),
-                                                unitFraction = bytesCopied.toFloat() / fileSize.toFloat(),
-                                                indeterminate = false,
-                                            )
+                                database.withFilesUnchanged {
+                                    dbFiles.forEach { file ->
+                                        val fileSize = file.length().coerceAtLeast(1L)
+                                        var bytesCopied = 0L
+                                        emit(
+                                            context.getString(R.string.backup_step_copying_file, file.name),
+                                            unitFraction = 0f,
+                                            indeterminate = false,
+                                        )
+                                        zipStream.putNextEntry(ZipEntry(file.name))
+                                        FileInputStream(file).use { input ->
+                                            while (true) {
+                                                val read = input.read(buffer)
+                                                if (read <= 0) break
+                                                zipStream.write(buffer, 0, read)
+                                                bytesCopied += read
+                                                emit(
+                                                    context.getString(R.string.backup_step_copying_file, file.name),
+                                                    unitFraction = bytesCopied.toFloat() / fileSize.toFloat(),
+                                                    indeterminate = false,
+                                                )
+                                            }
                                         }
+                                        zipStream.closeEntry()
+                                        completedUnits++
                                     }
-                                    zipStream.closeEntry()
-                                    completedUnits++
                                 }
                             }
                         }
@@ -348,7 +370,6 @@ class BackupRestoreViewModel
                                     includeLibrary && (
                                         name == InternalDatabase.DB_NAME ||
                                             name == "${InternalDatabase.DB_NAME}-wal" ||
-                                            name == "${InternalDatabase.DB_NAME}-shm" ||
                                             name == "${InternalDatabase.DB_NAME}-journal"
                                     )
                                 )
@@ -367,13 +388,12 @@ class BackupRestoreViewModel
                     }
 
                     completedUnits++
+                    // O banco atual só é fechado e trocado depois que o backup foi lido inteiro.
+                    val currentDbFile = context.getDatabasePath(InternalDatabase.DB_NAME)
+                    val stagedDir = currentDbFile.resolveSibling("restore_staging")
                     if (includeLibrary) {
-                        emit(context.getString(R.string.restore_step_stopping_playback), indeterminate = true)
-                        runCatching { context.stopService(Intent(context, MusicService::class.java)) }
-                        runCatching { database.awaitIdle() }
-                        runCatching { database.checkpoint() }
-                        runCatching { database.close() }
-                        completedUnits++
+                        stagedDir.deleteRecursively()
+                        check(stagedDir.mkdirs()) { "Could not create ${stagedDir.name}" }
                     }
 
                     context.applicationContext.contentResolver.openInputStream(uri)?.use { stream ->
@@ -402,15 +422,10 @@ class BackupRestoreViewModel
 
                                     InternalDatabase.DB_NAME,
                                     "${InternalDatabase.DB_NAME}-wal",
-                                    "${InternalDatabase.DB_NAME}-shm",
                                     "${InternalDatabase.DB_NAME}-journal",
                                     -> {
                                         emit(context.getString(R.string.restore_step_restoring_file, name), indeterminate = true)
-                                        val dbFile = context.getDatabasePath(name)
-                                        if (dbFile.exists()) {
-                                            dbFile.delete()
-                                        }
-                                        FileOutputStream(dbFile).use { out ->
+                                        FileOutputStream(stagedDir.resolve(name)).use { out ->
                                             zip.copyTo(out)
                                         }
                                     }
@@ -419,6 +434,17 @@ class BackupRestoreViewModel
                                 entry = zip.nextEntry
                             }
                         }
+                    }
+
+                    if (includeLibrary) {
+                        emit(context.getString(R.string.restore_step_stopping_playback), indeterminate = true)
+                        runCatching { context.stopService(Intent(context, MusicService::class.java)) }
+                        runCatching { database.awaitIdle() }
+                        runCatching { database.checkpoint() }
+                        runCatching { database.close() }
+                        replaceDatabaseFiles(currentDbFile, stagedDir)
+                        stagedDir.deleteRecursively()
+                        completedUnits++
                     }
 
                     emitProgress(
