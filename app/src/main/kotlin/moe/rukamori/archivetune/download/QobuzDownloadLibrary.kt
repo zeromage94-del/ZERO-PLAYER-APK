@@ -1,5 +1,6 @@
 package moe.rukamori.archivetune.download
 
+import android.net.Uri
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -24,6 +25,8 @@ data class QobuzDownloadedItem(
     val thumbnailUrl: String?,
     val badge: String,
     val sizeBytes: Long,
+    /** Arquivo no aparelho: de onde sai a capa embutida quando não há uma no banco. */
+    val fileUri: Uri? = null,
 )
 
 /** Selo de qualidade do arquivo: "FLAC 24-bit", "FLAC 16-bit" ou "MP3 320". */
@@ -72,6 +75,7 @@ class QobuzDownloadLibrary @Inject constructor(
                 thumbnailUrl = song.song.thumbnailUrl,
                 badge = qobuzBadge(it.codec, it.bitsPerSample),
                 sizeBytes = it.sizeBytes,
+                fileUri = it.uri,
             )
         }
         cache[key] = stamp to item

@@ -1,5 +1,7 @@
 package moe.rukamori.archivetune.download
 
+import androidx.work.WorkInfo
+import androidx.core.app.NotificationManagerCompat
 import android.content.Context
 import android.net.Uri
 import android.widget.Toast
@@ -37,9 +39,13 @@ object FlacDownloader {
     /** Tag "song:<id>" em cada pedido: o painel da playlist acompanha cada música pela fila. */
     const val SONG_TAG_PREFIX = "song:"
 
+    /** Tag "queued:<ms>" com a hora do pedido: com [OUT_FINISHED_AT] diz quais faixas formam o lote atual. */
+    const val QUEUED_TAG_PREFIX = "queued:"
+
     /** Saída do worker: bytes gravados, extensão real do arquivo (flac/mp3) e motivo específico de falha. */
     const val OUT_BYTES = "bytes"
     const val OUT_EXT = "ext"
+    const val OUT_FINISHED_AT = "finishedAt"
     const val OUT_FAILURE_REASON = "failureReason"
     const val OUT_FAILURE_DETAIL = "failureDetail"
 
@@ -108,9 +114,36 @@ object FlacDownloader {
                 .setInputData(data)
                 .addTag(TAG)
                 .addTag(SONG_TAG_PREFIX + songId)
+                .addTag(QUEUED_TAG_PREFIX + System.currentTimeMillis())
                 .build()
 
         WorkManager.getInstance(context).enqueueUniqueWork("flac_download_$songId", ExistingWorkPolicy.KEEP, request)
+    }
+
+    /** Reenfileira, com o mesmo formato, tudo o que falhou (cada falha guarda os dados do pedido). */
+    suspend fun retryAllFailed(context: Context) {
+        val app = context.applicationContext
+        val notifications = NotificationManagerCompat.from(app)
+        WorkManager.getInstance(app).getWorkInfosByTagFlow(TAG).first()
+            .filter { it.state == WorkInfo.State.FAILED }
+            .forEach { info ->
+                val out = info.outputData
+                val songId = out.getString("songId") ?: return@forEach
+                val title = out.getString("title") ?: return@forEach
+                notifications.cancel(title.hashCode())
+                downloadFlac(
+                    context = app,
+                    songId = songId,
+                    title = title,
+                    artist = out.getString("artist").orEmpty(),
+                    album = out.getString("album").orEmpty(),
+                    // O formato pedido (ex.: MP3 320) volta junto: antes a nova tentativa virava FLAC.
+                    formatId = out.getInt(KEY_FORMAT_ID, -1).takeIf { it >= 0 },
+                    trackNumber = out.getInt(KEY_TRACK_NUMBER, 0).takeIf { it > 0 },
+                    discNumber = out.getInt(KEY_DISC_NUMBER, 0).takeIf { it > 0 },
+                )
+            }
+        notifications.cancel(FlacDownloadWorker.FAILED_SUMMARY_ID)
     }
 
     /** Cancela o download de uma única faixa sem apagar arquivos já concluídos. */

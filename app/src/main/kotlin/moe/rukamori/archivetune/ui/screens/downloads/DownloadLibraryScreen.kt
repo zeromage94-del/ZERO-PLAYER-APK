@@ -78,7 +78,7 @@ fun DownloadLibraryScreen(
                 is DownloadLibraryEvent.PlaySong -> {
                     playerConnection?.playQueue(
                         ListQueue(
-                            title = event.metadata.title,
+                            title = event.queueTitleRes?.let(navController.context::getString) ?: event.metadata.title,
                             items = event.queue.map { metadata -> metadata.toMediaItem() },
                             startIndex = event.startIndex,
                         ),
@@ -258,6 +258,8 @@ private fun DownloadPager(
 ) {
     val qobuzItems by viewModel.qobuzDownloads.collectAsStateWithLifecycle()
     val qobuzQueue by viewModel.qobuzQueue.collectAsStateWithLifecycle()
+    val batch by viewModel.batch.collectAsStateWithLifecycle()
+    val formatFilter by viewModel.formatFilter.collectAsStateWithLifecycle()
     HorizontalPager(
         state = pagerState,
         modifier = Modifier.fillMaxSize(),
@@ -279,13 +281,18 @@ private fun DownloadPager(
             onResumeSection = viewModel::resume,
             onRequestRemoveSection = viewModel::requestRemove,
             onRetryFailedEntry = viewModel::retryFailed,
-            onRetryAllFailed = viewModel::retryFailed,
+            onRetryAllFailed = viewModel::retryAllFailed,
             qobuzItems = qobuzItems,
             onPlayQobuz = viewModel::playQobuz,
             onRemoveQobuz = viewModel::requestRemoveQobuz,
             qobuzQueue = qobuzQueue,
             onCancelQobuzQueue = viewModel::cancelQobuzQueue,
             onCancelAll = viewModel::cancelAll,
+            batch = batch,
+            formatFilter = formatFilter,
+            onSelectFormat = viewModel::selectFormat,
+            onPlayAll = { viewModel.playAll(shuffle = false) },
+            onShuffleAll = { viewModel.playAll(shuffle = true) },
         )
     }
 }

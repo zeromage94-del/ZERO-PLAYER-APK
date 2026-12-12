@@ -43,6 +43,8 @@ data class DownloadEntryUiModel(
     val completedCount: Int = 0,
     val failedCount: Int = 0,
     val isCollection: Boolean = songIds.size > 1,
+    /** Bytes on the device of the songs that finished. */
+    val sizeBytes: Long = 0L,
 )
 
 internal data class AggregateDownloadStatus(
@@ -112,6 +114,7 @@ data class DownloadSectionUiModel(
 data class DownloadLibraryUiModel(
     val downloadedSections: List<DownloadSectionUiModel>,
     val progressSections: List<DownloadSectionUiModel>,
+    val batchItems: List<DownloadBatchItem> = emptyList(),
 ) {
     val isEmpty: Boolean = downloadedSections.isEmpty() && progressSections.isEmpty()
 }
@@ -130,6 +133,8 @@ class ManageDownloadsUseCase
         fun resume(songIds: Collection<String>) = repository.resume(songIds)
 
         fun retryFailed(songIds: Collection<String>) = repository.retryFailed(songIds)
+
+        suspend fun retryFailedQobuz() = repository.retryFailedQobuz()
 
         fun remove(songIds: Collection<String>) = repository.remove(songIds)
 
@@ -243,6 +248,18 @@ class ManageDownloadsUseCase
             return DownloadLibraryUiModel(
                 downloadedSections = downloadedSections,
                 progressSections = progressSections,
+                batchItems = snapshot.downloads.values.mapNotNull { it.toBatchItem() },
+            )
+        }
+
+        private fun Download.toBatchItem(): DownloadBatchItem? {
+            if (!state.isTrackedState()) return null
+            val finished = state == Download.STATE_COMPLETED || state == Download.STATE_FAILED
+            return DownloadBatchItem(
+                queuedAtMs = startTimeMs,
+                finishedAtMs = updateTimeMs.takeIf { finished },
+                failed = state == Download.STATE_FAILED,
+                progress = percentDownloaded.takeIf { it >= 0f }?.div(100f) ?: 0f,
             )
         }
 
@@ -478,6 +495,7 @@ class ManageDownloadsUseCase
                 completedCount = status.completedCount,
                 failedCount = status.failedCount,
                 isCollection = status.isCollection,
+                sizeBytes = entries.filter { it.state == Download.STATE_COMPLETED }.sumOf { it.bytesDownloaded },
             )
         }
 

@@ -2262,4 +2262,9 @@
     <string name="playlist_status_completed">Fully downloaded</string>
     <string name="playlist_status_failed">With failures</string>
     <string name="playlist_status_cancelled">Cancelled</string>
+    <string name="downloads_space_used">%1$s on this device</string>
+    <string name="downloads_filter_all">All</string>
+    <string name="downloads_batch_progress">%1$d of %2$d done</string>
+    <string name="downloads_qobuz_title">FLAC/MP3 (Qobuz)</string>
+    <string name="downloads_qobuz_remove_all">Remove all Qobuz downloads</string>
 </resources>

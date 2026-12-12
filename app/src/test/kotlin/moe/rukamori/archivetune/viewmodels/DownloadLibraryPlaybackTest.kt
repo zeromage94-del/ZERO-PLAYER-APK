@@ -161,6 +161,75 @@ class DownloadLibraryPlaybackTest {
     }
 
     @Test
+    fun playAllAndShuffleQueueEveryListedSongOfBothSources() = runBlocking {
+        youtube(songs = listOf(song("a", "A"), song("b", "B")), playlists = emptyList(), maps = emptyList())
+        val viewModel = openScreen(qobuz("q1", "One"), qobuz("q2", "Two"))
+
+        viewModel.playAll(shuffle = false)
+        val inOrder = viewModel.nextPlay()
+        assertEquals(listOf("q1", "q2"), inOrder.queue.map { it.id }.take(2))
+        assertEquals(setOf("q1", "q2", "a", "b"), inOrder.queue.map { it.id }.toSet())
+        assertEquals(0, inOrder.startIndex)
+
+        viewModel.playAll(shuffle = true)
+        val shuffled = viewModel.nextPlay()
+        assertEquals(inOrder.queue.map { it.id }.toSet(), shuffled.queue.map { it.id }.toSet())
+        assertEquals(shuffled.queue.first().id, shuffled.metadata.id)
+    }
+
+    @Test
+    fun theFormatFilterChangesTheListAndWhatPlayAllPlays() = runBlocking {
+        youtube(songs = listOf(song("a", "A")), playlists = emptyList(), maps = emptyList())
+        val mp3 = qobuz("q2", "Two").copy(badge = "MP3 320")
+        val viewModel = openScreen(qobuz("q1", "One"), mp3)
+
+        for ((format, ids) in listOf(
+            DownloadFormatFilter.FLAC to setOf("q1"),
+            DownloadFormatFilter.MP3 to setOf("q2"),
+            DownloadFormatFilter.YOUTUBE to setOf("a"),
+            DownloadFormatFilter.ALL to setOf("q1", "q2", "a"),
+        )) {
+            viewModel.selectFormat(format)
+            val youtubeListed = "a" in ids
+            withTimeout(5_000) {
+                viewModel.qobuzDownloads.first { items -> items.map { it.songId }.toSet() == ids - "a" }
+                viewModel.screenState.first {
+                    (it as? DownloadLibraryScreenState.Success)?.library?.downloadedSections?.isNotEmpty() == youtubeListed
+                }
+            }
+            viewModel.playAll(shuffle = false)
+            assertEquals(ids, viewModel.nextPlay().queue.map { it.id }.toSet())
+        }
+    }
+
+    @Test
+    fun summaryCountsEachSongOnceAndAddsTheSizes() = runBlocking {
+        val playlist = Playlist(PlaylistEntity(id = "LP1", name = "Mix"), songCount = 2, songThumbnails = emptyList())
+        youtube(
+            songs = listOf(song("a", "A"), song("b", "B")),
+            playlists = listOf(playlist),
+            maps = listOf(PlaylistSongMap(playlistId = "LP1", songId = "a"), PlaylistSongMap(playlistId = "LP1", songId = "b")),
+        )
+        val viewModel = openScreen(qobuz("q1", "One"))
+        val sections =
+            (viewModel.screenState.value as DownloadLibraryScreenState.Success).library.downloadedSections.map { section ->
+                section.copy(entries = section.entries.map { it.copy(sizeBytes = 10L) })
+            }
+
+        assertEquals(DownloadedSummary(3, 1_020L), downloadedSummaryOf(sections, viewModel.qobuzDownloads.value))
+    }
+
+    @Test
+    fun retryAllFailedCoversBothSources() = runBlocking {
+        val viewModel = openScreen()
+
+        viewModel.retryAllFailed(listOf("a"))
+
+        coVerify(timeout = 5_000, exactly = 1) { repository.retryFailed(listOf("a")) }
+        coVerify(timeout = 5_000, exactly = 1) { repository.retryFailedQobuz() }
+    }
+
+    @Test
     fun cancelAllReachesEverySourceEvenWithoutYouTubeDownloads() = runBlocking {
         val queue = QobuzQueueUiModel(count = 3, progress = 0.5f, speedBytesPerSecond = 10L)
         every { repository.observeQobuzQueue() } returns flowOf(queue)

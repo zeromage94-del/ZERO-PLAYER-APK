@@ -1,5 +1,23 @@
 package moe.rukamori.archivetune.ui.screens.downloads
 
+import moe.rukamori.archivetune.ui.theme.yumaSegmentPosition
+import moe.rukamori.archivetune.ui.theme.yumaGlassCard
+import moe.rukamori.archivetune.ui.theme.YumaSegmentPosition
+import moe.rukamori.archivetune.ui.theme.LocalYumaColors
+import moe.rukamori.archivetune.ui.settings.SettingsAnimations
+import moe.rukamori.archivetune.app.init.EmbeddedCover
+import coil3.request.ImageRequest
+import coil3.compose.AsyncImage
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.draw.clip
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.layout.size
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -39,6 +57,7 @@ import moe.rukamori.archivetune.ui.utils.formatFileSize
 private const val CONTENT_TYPE_QOBUZ_HEADER = "qobuz_header"
 private const val CONTENT_TYPE_QOBUZ_ENTRY = "qobuz_entry"
 private const val CONTENT_TYPE_QOBUZ_QUEUE = "qobuz_queue"
+private val DownloadCoverSize = 56.dp
 
 /** Seção "FLAC/MP3 (Qobuz)" da aba Baixados: arquivos reais, com selo de qualidade e remoção. */
 internal fun LazyListScope.qobuzDownloadSection(
@@ -55,19 +74,19 @@ internal fun LazyListScope.qobuzDownloadSection(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "FLAC/MP3 (Qobuz)",
+                    text = stringResource(R.string.downloads_qobuz_title),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    text = "${items.size} faixas · ${formatFileSize(items.sumOf { it.sizeBytes })}",
+                    text = pluralStringResource(R.plurals.n_song, items.size, items.size),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             YdsHeaderActionButton(
                 icon = R.drawable.delete,
-                contentDescription = "Remover todos os downloads do Qobuz",
+                contentDescription = stringResource(R.string.downloads_qobuz_remove_all),
                 onClick = onRemoveAll,
             )
         }
@@ -78,46 +97,120 @@ internal fun LazyListScope.qobuzDownloadSection(
         key = { _, item -> "qobuz:${item.songId}" },
         contentType = { _, _ -> CONTENT_TYPE_QOBUZ_ENTRY },
     ) { index, item ->
-        Surface(
+        QobuzDownloadRow(
+            item = item,
             shape = segmentedSettingsItemShape(index, items.size),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp).yumaClickable { onPlay(item) },
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = item.title,
-                        style = MaterialTheme.typography.bodyLarge,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = listOf(item.artist, item.album).filter { it.isNotBlank() }.joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                CodecBadge(item.badge)
-                Text(
-                    text = formatFileSize(item.sizeBytes),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                YdsHeaderActionButton(
-                    icon = R.drawable.delete,
-                    contentDescription = "Remover download",
-                    onClick = { onRemove(item) },
-                )
-            }
-        }
+            position = yumaSegmentPosition(index, items.size),
+            onPlay = { onPlay(item) },
+            onRemove = { onRemove(item) },
+            modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp).animateItem(),
+        )
     }
     item(key = "qobuz_spacer") { Spacer(Modifier.height(SettingsDimensions.SectionSpacing)) }
+}
+
+@Composable
+private fun QobuzDownloadRow(
+    item: QobuzDownloadedItem,
+    shape: Shape,
+    position: YumaSegmentPosition,
+    onPlay: () -> Unit,
+    onRemove: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalYumaColors.current
+    Row(
+        modifier =
+            modifier
+                .yumaClickable(pressedScale = SettingsAnimations.PressScale, onClick = onPlay)
+                .yumaGlassCard(
+                    shape = shape,
+                    backgroundColor = colors.glassBackground,
+                    borderColor = colors.glassBorder,
+                    position = position,
+                    strokeWidth = SettingsDimensions.GlassBorderThickness,
+                ).clip(shape)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        DownloadedCover(thumbnailUrl = item.thumbnailUrl, fileUri = item.fileUri)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = item.title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = listOf(item.artist, item.album).filter { it.isNotBlank() }.joinToString(" · "),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            DownloadFormatLine(badge = item.badge, sizeBytes = item.sizeBytes)
+        }
+        YdsHeaderActionButton(
+            icon = R.drawable.delete,
+            contentDescription = stringResource(R.string.remove_download),
+            onClick = onRemove,
+        )
+    }
+}
+
+/** Capa do banco; sem ela (ou sem rede para buscá-la), a que está gravada no próprio arquivo. */
+@Composable
+private fun DownloadedCover(
+    thumbnailUrl: String?,
+    fileUri: Uri?,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val sizePx = with(LocalDensity.current) { DownloadCoverSize.roundToPx() }
+    var useFile by remember(thumbnailUrl, fileUri) { mutableStateOf(thumbnailUrl == null) }
+    val source: Any? = if (useFile) fileUri?.let(::EmbeddedCover) else thumbnailUrl
+    val request =
+        remember(source, sizePx) {
+            ImageRequest.Builder(context).data(source).size(sizePx).build()
+        }
+    val placeholder = painterResource(R.drawable.music_note)
+    AsyncImage(
+        model = request,
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        placeholder = placeholder,
+        error = placeholder,
+        fallback = placeholder,
+        onError = { if (!useFile && fileUri != null) useFile = true },
+        modifier = modifier.size(DownloadCoverSize).clip(RoundedCornerShape(SettingsDimensions.LibrarySmallRadius)),
+    )
+}
+
+/** Selo de formato e tamanho do arquivo, embaixo do nome da faixa. */
+@Composable
+internal fun DownloadFormatLine(
+    badge: String,
+    sizeBytes: Long,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.padding(top = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        CodecBadge(badge)
+        if (sizeBytes > 0L) {
+            Text(
+                text = formatFileSize(sizeBytes),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
+    }
 }
 
 /** Fila do Qobuz na aba "Em andamento": quantas faixas faltam, progresso das que estão baixando e cancelar. */
@@ -138,7 +231,7 @@ internal fun LazyListScope.qobuzQueueItem(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(text = "FLAC/MP3 (Qobuz)", style = MaterialTheme.typography.bodyLarge)
+                    Text(text = stringResource(R.string.downloads_qobuz_title), style = MaterialTheme.typography.bodyLarge)
                     val songs = pluralStringResource(R.plurals.n_song, queue.count, queue.count)
                     val speed = stringResource(R.string.download_speed, formatFileSize(queue.speedBytesPerSecond))
                     Text(
@@ -164,13 +257,14 @@ internal fun LazyListScope.qobuzQueueItem(
     item(key = "qobuz_queue_gap") { Spacer(Modifier.height(6.dp)) }
 }
 
-/** Selo de codec/qualidade: FLAC 24-bit, FLAC 16-bit, MP3 320, OPUS ou AAC. */
+/** Selo de codec/qualidade: FLAC 24-bit, FLAC 16-bit, MP3 320, YT, YT OPUS ou YT AAC. */
 @Composable
 internal fun CodecBadge(label: String, modifier: Modifier = Modifier) {
     Text(
         text = label,
         style = MaterialTheme.typography.labelSmall,
         fontWeight = FontWeight.Bold,
+        maxLines = 1,
         color = MaterialTheme.colorScheme.onSecondaryContainer,
         modifier = modifier
             .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(6.dp))
@@ -178,13 +272,12 @@ internal fun CodecBadge(label: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** Selo OPUS/AAC de um download do YouTube Music, a partir do formato salvo no banco. */
+/** Selo de um download do YouTube Music: "YT" e, quando o banco sabe, o codec real (OPUS/AAC). */
 @Composable
-internal fun YoutubeCodecBadge(songId: String, modifier: Modifier = Modifier) {
+internal fun youtubeBadge(songId: String): String {
     val database = LocalDatabase.current
     val format by remember(songId) { database.format(songId) }.collectAsState(initial = null)
-    val label = youtubeCodecLabel(format?.mimeType, format?.codecs) ?: return
-    CodecBadge(label, modifier)
+    return listOfNotNull("YT", youtubeCodecLabel(format?.mimeType, format?.codecs)).joinToString(" ")
 }
 
 internal fun youtubeCodecLabel(mimeType: String?, codecs: String?): String? {

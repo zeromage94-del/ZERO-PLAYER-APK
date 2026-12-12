@@ -6,6 +6,7 @@
 
 package moe.rukamori.archivetune.download
 
+import moe.rukamori.archivetune.downloads.currentDownloadBatch
 import android.app.job.JobInfo
 import android.app.job.JobScheduler
 import android.content.ComponentName
@@ -102,8 +103,12 @@ class DownloadCancellerTest {
         id: String,
         workState: WorkInfo.State,
         workProgress: Data = Data.EMPTY,
+        output: Data = Data.EMPTY,
+        queuedAt: Long = 100L,
     ) = mockk<WorkInfo> {
-        every { tags } returns setOf(FlacDownloader.TAG, FlacDownloader.SONG_TAG_PREFIX + id)
+        every { tags } returns
+            setOf(FlacDownloader.TAG, FlacDownloader.SONG_TAG_PREFIX + id, FlacDownloader.QUEUED_TAG_PREFIX + queuedAt)
+        every { outputData } returns output
         every { state } returns workState
         every { progress } returns workProgress
     }
@@ -255,14 +260,20 @@ class DownloadCancellerTest {
                     work("a", WorkInfo.State.RUNNING, workDataOf("done" to 30L, "total" to 100L, "speed" to 5L)),
                     work("b", WorkInfo.State.RUNNING, workDataOf("done" to 50L, "total" to 100L, "speed" to 7L)),
                     work("c", WorkInfo.State.ENQUEUED),
-                    work("d", WorkInfo.State.SUCCEEDED),
-                    work("e", WorkInfo.State.FAILED),
+                    work("d", WorkInfo.State.SUCCEEDED, output = workDataOf(FlacDownloader.OUT_FINISHED_AT to 150L)),
+                    work("e", WorkInfo.State.FAILED, output = workDataOf(FlacDownloader.OUT_FINISHED_AT to 160L)),
+                    work("f", WorkInfo.State.CANCELLED),
+                    // Finished by a version that did not write down the time.
+                    work("g", WorkInfo.State.SUCCEEDED),
                 ),
             )
 
         assertEquals(3, queue.count)
         assertEquals(0.4f, queue.progress!!, 0.001f)
         assertEquals(12L, queue.speedBytesPerSecond)
+        assertEquals(1, queue.failedCount)
+        val batch = currentDownloadBatch(queue.batchItems)!!
+        assertEquals(listOf(1, 5, 1), listOf(batch.completed, batch.total, batch.failed))
         assertNull(qobuzQueueOf(listOf(work("c", WorkInfo.State.ENQUEUED))).progress)
     }
 }

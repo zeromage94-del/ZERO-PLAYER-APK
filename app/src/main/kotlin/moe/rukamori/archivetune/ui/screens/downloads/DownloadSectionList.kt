@@ -6,10 +6,11 @@
 
 package moe.rukamori.archivetune.ui.screens.downloads
 
+import moe.rukamori.archivetune.viewmodels.downloadedSummaryOf
+import moe.rukamori.archivetune.viewmodels.DownloadFormatFilter
+import moe.rukamori.archivetune.downloads.DownloadBatchProgress
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
@@ -22,9 +23,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,12 +30,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import moe.rukamori.archivetune.LocalPlayerAwareWindowInsets
 import moe.rukamori.archivetune.R
@@ -49,13 +43,10 @@ import moe.rukamori.archivetune.downloads.QobuzQueueUiModel
 import moe.rukamori.archivetune.ui.component.EmptyPlaceholder
 import moe.rukamori.archivetune.ui.screens.settings.components.segmentedSettingsItemShape
 import moe.rukamori.archivetune.ui.settings.SettingsDimensions
-import moe.rukamori.archivetune.ui.theme.LocalYumaColors
-import moe.rukamori.archivetune.ui.theme.YumaSegmentPosition
-import moe.rukamori.archivetune.ui.theme.yumaGlassCard
-import moe.rukamori.archivetune.ui.utils.formatFileSize
 import moe.rukamori.archivetune.ui.theme.yumaSegmentPosition
 
 private const val CONTENT_TYPE_SECTION_HEADER = "download_section_header"
+private const val CONTENT_TYPE_FORMAT_CHIPS = "download_format_chips"
 private const val CONTENT_TYPE_STATUS_BAR = "download_status_bar"
 private const val CONTENT_TYPE_DOWNLOAD_ENTRY = "download_entry"
 private const val CONTENT_TYPE_CHILD_ENTRY = "download_child_entry"
@@ -92,9 +83,18 @@ internal fun DownloadSections(
     qobuzQueue: QobuzQueueUiModel = QobuzQueueUiModel.Empty,
     onCancelQobuzQueue: () -> Unit = {},
     onCancelAll: () -> Unit = {},
+    batch: DownloadBatchProgress? = null,
+    formatFilter: DownloadFormatFilter = DownloadFormatFilter.ALL,
+    onSelectFormat: (DownloadFormatFilter) -> Unit = {},
+    onPlayAll: () -> Unit = {},
+    onShuffleAll: () -> Unit = {},
 ) {
     var expandedItemIds by remember { mutableStateOf(emptySet<String>()) }
-    if (sections.isEmpty() && (if (inProgress) qobuzQueue.count == 0 else qobuzItems.isEmpty())) {
+    val nothingListed =
+        sections.isEmpty() &&
+            if (inProgress) qobuzQueue.count == 0 && qobuzQueue.failedCount == 0 else qobuzItems.isEmpty()
+    // Com um formato escolhido os filtros continuam na tela, senão não haveria como voltar.
+    if (nothingListed && (inProgress || formatFilter == DownloadFormatFilter.ALL)) {
         EmptyPlaceholder(
             icon =
                 if (query.isNotBlank()) {
@@ -185,12 +185,13 @@ internal fun DownloadSections(
                 key = "in_progress_status_bar",
                 contentType = CONTENT_TYPE_STATUS_BAR,
             ) {
-                DownloadInProgressStatusBar(
+                DownloadBatchCard(
+                    batch = batch,
                     songCount = uniqueSongCount + qobuzQueue.count,
                     speedBytesPerSecond = totalSpeedBytesPerSecond + qobuzQueue.speedBytesPerSecond,
                     canPause = activeEntries.isNotEmpty(),
                     allPaused = allPaused,
-                    hasFailedSongs = failedSongIds.isNotEmpty(),
+                    hasFailedSongs = failedSongIds.isNotEmpty() || qobuzQueue.failedCount > 0,
                     onPauseAll = { sections.forEach(onPauseSection) },
                     onResumeAll = { sections.forEach(onResumeSection) },
                     onRetryAllFailed = { onRetryAllFailed(failedSongIds) },
@@ -227,6 +228,32 @@ internal fun DownloadSections(
                 )
             }
         } else {
+            if (!nothingListed) {
+                item(key = "downloaded_summary", contentType = CONTENT_TYPE_STATUS_BAR) {
+                    DownloadedSummaryHeader(
+                        summary = remember(sections, qobuzItems) { downloadedSummaryOf(sections, qobuzItems) },
+                        onPlayAll = onPlayAll,
+                        onShuffleAll = onShuffleAll,
+                        modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp),
+                    )
+                }
+            }
+            item(key = "format_chips", contentType = CONTENT_TYPE_FORMAT_CHIPS) {
+                DownloadFormatChips(
+                    selected = formatFilter,
+                    onSelect = onSelectFormat,
+                    modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp),
+                )
+            }
+            if (nothingListed) {
+                item(key = "nothing_in_format") {
+                    EmptyPlaceholder(
+                        icon = R.drawable.offline,
+                        text = stringResource(R.string.no_matching_downloads),
+                        modifier = Modifier.fillMaxWidth().animateItem(),
+                    )
+                }
+            }
             qobuzDownloadSection(
                 items = qobuzItems,
                 onPlay = onPlayQobuz,
@@ -317,80 +344,6 @@ internal fun DownloadSections(
                 ) {
                     Spacer(Modifier.height(SettingsDimensions.SectionSpacing))
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DownloadInProgressStatusBar(
-    songCount: Int,
-    speedBytesPerSecond: Long,
-    canPause: Boolean,
-    allPaused: Boolean,
-    hasFailedSongs: Boolean,
-    onPauseAll: () -> Unit,
-    onResumeAll: () -> Unit,
-    onRetryAllFailed: () -> Unit,
-    onCancelAll: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = LocalYumaColors.current
-    val shape = RoundedCornerShape(SettingsDimensions.SegmentedCornerLarge)
-
-    Box(
-        modifier = modifier
-            .yumaGlassCard(
-                shape = shape,
-                backgroundColor = colors.glassBackground,
-                borderColor = colors.glassBorder,
-                position = YumaSegmentPosition.Single,
-                strokeWidth = SettingsDimensions.GlassBorderThickness,
-            )
-            .clip(shape)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            val countText = pluralStringResource(R.plurals.n_song, songCount, songCount)
-            val speedText = stringResource(R.string.download_speed, formatFileSize(speedBytesPerSecond))
-
-            Text(
-                text = "$countText · $speedText",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (hasFailedSongs) {
-                    YdsHeaderActionButton(
-                        icon = R.drawable.replay,
-                        contentDescription = stringResource(R.string.retry_failed_downloads),
-                        onClick = onRetryAllFailed,
-                    )
-                }
-                // Pausar só existe nos downloads do YouTube Music.
-                if (canPause) {
-                    YdsHeaderActionButton(
-                        icon = if (allPaused) R.drawable.play else R.drawable.pause,
-                        contentDescription = stringResource(
-                            if (allPaused) R.string.resume_download else R.string.pause_download,
-                        ),
-                        onClick = if (allPaused) onResumeAll else onPauseAll,
-                    )
-                }
-                YdsHeaderActionButton(
-                    icon = R.drawable.close,
-                    contentDescription = stringResource(android.R.string.cancel),
-                    onClick = onCancelAll,
-                )
             }
         }
     }

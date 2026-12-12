@@ -69,12 +69,19 @@ class FlacDownloadWorker(
                 androidx.work.Data.Builder()
                     .putAll(inputData)
                     .putAll(result.outputData)
+                    .putLong(FlacDownloader.OUT_FINISHED_AT, System.currentTimeMillis())
                     .build()
             Result.failure(merged)
         } else {
             // Arquivo novo no aparelho: o Local-First precisa reprocurar faixas antes marcadas como ausentes.
-            if (result is Result.Success) LocalAudioIndex.invalidate()
-            result
+            if (result !is Result.Success) return result
+            LocalAudioIndex.invalidate()
+            Result.success(
+                androidx.work.Data.Builder()
+                    .putAll(result.outputData)
+                    .putLong(FlacDownloader.OUT_FINISHED_AT, System.currentTimeMillis())
+                    .build(),
+            )
         }
     }
 
@@ -393,7 +400,15 @@ class FlacDownloadWorker(
                 (target as? AlbumFolder.FileFolder)
                     ?.takeIf { container != "flac" }
                     ?.moveInto(tmp, baseName, ext, mime)
-                    ?: target.write(baseName, ext, mime) { o -> writeFinal(tmp, o, container, tags, cover) }
+                    ?: DownloadStorage.writeWithFallback(
+                        context = context,
+                        target = target,
+                        artist = artist,
+                        album = FlacDownloader.folderAlbumName(album, song.song.albumName),
+                        baseName = baseName,
+                        ext = ext,
+                        mime = mime,
+                    ) { o -> writeFinal(tmp, o, container, tags, cover) }
 
             registerDownloaded(entryPoint, song, title, artist, album)
             val savedBytes = saved.bytes.takeIf { it > 0L } ?: tmp.takeIf { it.exists() }?.length() ?: 0L

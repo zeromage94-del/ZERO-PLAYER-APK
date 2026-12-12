@@ -19,6 +19,13 @@ enum class DownloadLibraryTab {
     PROGRESS,
 }
 
+enum class DownloadFormatFilter {
+    ALL,
+    FLAC,
+    MP3,
+    YOUTUBE,
+}
+
 enum class DownloadLibrarySortField {
     NAME,
     DATE_MODIFIED,
@@ -98,6 +105,8 @@ sealed interface DownloadLibraryEvent {
         val metadata: MediaMetadata,
         val queue: ImmutableList<MediaMetadata>,
         val startIndex: Int,
+        /** Name of the queue; null uses the title of the song. */
+        @StringRes val queueTitleRes: Int? = null,
     ) : DownloadLibraryEvent
 }
 

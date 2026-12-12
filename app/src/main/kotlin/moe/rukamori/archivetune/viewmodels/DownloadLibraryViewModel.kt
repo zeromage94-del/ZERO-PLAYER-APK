@@ -6,6 +6,9 @@
 
 package moe.rukamori.archivetune.viewmodels
 
+import moe.rukamori.archivetune.downloads.currentDownloadBatch
+import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.flow.asStateFlow
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -61,16 +64,13 @@ class DownloadLibraryViewModel
         private val isSearchActive = MutableStateFlow(false)
         private val sort = MutableStateFlow(DownloadLibrarySort())
         private val pendingRemoval = MutableStateFlow<DownloadRemovalConfirmation?>(null)
+        private val selectedFormat = MutableStateFlow(DownloadFormatFilter.ALL)
+        val formatFilter = selectedFormat.asStateFlow()
 
-        /** Seção "FLAC/MP3 (Qobuz)": arquivos reais no aparelho, filtrados pela busca. */
+        /** Seção "FLAC/MP3 (Qobuz)": arquivos reais no aparelho, filtrados pela busca e pelo formato. */
         val qobuzDownloads =
-            combine(qobuzLibrary.observe(), query) { items, q ->
-                if (q.isBlank()) items
-                else items.filter { item ->
-                    item.title.contains(q, ignoreCase = true) ||
-                        item.artist.contains(q, ignoreCase = true) ||
-                        item.album.contains(q, ignoreCase = true)
-                }
+            combine(qobuzLibrary.observe(), query, selectedFormat) { items, q, format ->
+                items.filter { it.matches(format, q) }
             }.catch { emit(emptyList()) }
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -104,6 +104,22 @@ class DownloadLibraryViewModel
                 }
             }
         }
+
+        private val libraryResults =
+            manageDownloads
+                .observe()
+                .map<DownloadLibraryUiModel, DownloadLibraryResult> { DownloadLibraryResult.Data(it) }
+                .catch { emit(DownloadLibraryResult.Failure) }
+                .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), replay = 1)
+
+        /** Quanto do lote atual (YouTube Music + Qobuz) já terminou. */
+        val batch =
+            combine(libraryResults, qobuzQueue) { result, queue ->
+                currentDownloadBatch((result as? DownloadLibraryResult.Data)?.library?.batchItems.orEmpty() + queue.batchItems)
+            }.distinctUntilChanged()
+                .flowOn(Dispatchers.Default)
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
         private val actionJobs = ConcurrentHashMap<String, Job>()
         private val eventChannel = Channel<DownloadLibraryEvent>(Channel.BUFFERED)
         val events = eventChannel.receiveAsFlow()
@@ -127,12 +143,10 @@ class DownloadLibraryViewModel
 
         val screenState =
             combine(
-                manageDownloads
-                    .observe()
-                    .map<DownloadLibraryUiModel, DownloadLibraryResult> { DownloadLibraryResult.Data(it) }
-                    .catch { emit(DownloadLibraryResult.Failure) },
+                libraryResults,
                 screenControls,
-            ) { result, controls ->
+                selectedFormat,
+            ) { result, controls, format ->
                 when (result) {
                     is DownloadLibraryResult.Data -> {
                         if (result.library.isEmpty) {
@@ -146,7 +160,7 @@ class DownloadLibraryViewModel
                         } else {
                             DownloadLibraryScreenState.Success(
                                 selectedTab = controls.selectedTab,
-                                library = result.library.filteredBy(controls.query).sortedBy(controls.sort),
+                                library = result.library.filteredBy(controls.query).filteredBy(format).sortedBy(controls.sort),
                                 query = controls.query,
                                 isSearchActive = controls.isSearchActive,
                                 sort = controls.sort,
@@ -182,6 +196,10 @@ class DownloadLibraryViewModel
 
         fun selectTab(tab: DownloadLibraryTab) {
             selectedTab.value = tab
+        }
+
+        fun selectFormat(format: DownloadFormatFilter) {
+            selectedFormat.value = format
         }
 
         fun activateSearch() {
@@ -229,18 +247,7 @@ class DownloadLibraryViewModel
             val listed = qobuzDownloads.value
             val items = if (listed.any { it.songId == item.songId }) listed else listOf(item)
             viewModelScope.launch(Dispatchers.IO) {
-                val songsById =
-                    try {
-                        items.map { it.songId }.chunked(SONG_QUERY_CHUNK)
-                            .flatMap { database.getSongsByIds(it) }
-                            .associateBy { it.song.id }
-                    } catch (cancel: kotlinx.coroutines.CancellationException) {
-                        throw cancel
-                    } catch (error: Exception) {
-                        Timber.w(error, "Could not load the downloaded songs; playing with the listed names")
-                        emptyMap()
-                    }
-                val queue = items.map { songsById[it.songId]?.toMediaMetadata() ?: it.toMediaMetadata() }
+                val queue = qobuzMetadata(items)
                 val startIndex = items.indexOfFirst { it.songId == item.songId }
                 eventChannel.send(
                     DownloadLibraryEvent.PlaySong(
@@ -250,6 +257,40 @@ class DownloadLibraryViewModel
                     ),
                 )
             }
+        }
+
+        /** Toca tudo o que está listado em Baixados (com a busca e o filtro atuais), em ordem ou embaralhado. */
+        fun playAll(shuffle: Boolean) {
+            val qobuz = qobuzDownloads.value
+            val youtube = currentDownloadedSongEntries().mapNotNull { it.playbackMetadata }
+            if (qobuz.isEmpty() && youtube.isEmpty()) return
+            viewModelScope.launch(Dispatchers.IO) {
+                val listed = (qobuzMetadata(qobuz) + youtube).distinctBy { it.id }
+                val queue = if (shuffle) listed.shuffled() else listed
+                eventChannel.send(
+                    DownloadLibraryEvent.PlaySong(
+                        metadata = queue.first(),
+                        queue = ImmutableList.copyOf(queue),
+                        startIndex = 0,
+                        queueTitleRes = R.string.downloads,
+                    ),
+                )
+            }
+        }
+
+        private suspend fun qobuzMetadata(items: List<QobuzDownloadedItem>): List<MediaMetadata> {
+            val songsById =
+                try {
+                    items.map { it.songId }.chunked(SONG_QUERY_CHUNK)
+                        .flatMap { database.getSongsByIds(it) }
+                        .associateBy { it.song.id }
+                } catch (cancel: kotlinx.coroutines.CancellationException) {
+                    throw cancel
+                } catch (error: Exception) {
+                    Timber.w(error, "Could not load the downloaded songs; playing with the listed names")
+                    emptyMap()
+                }
+            return items.map { songsById[it.songId]?.toMediaMetadata() ?: it.toMediaMetadata() }
         }
 
         private fun QobuzDownloadedItem.toMediaMetadata(): MediaMetadata =
@@ -298,7 +339,14 @@ class DownloadLibraryViewModel
         fun pause(entry: DownloadEntryUiModel) = runAction(entry.id) { manageDownloads.pause(entry.songIds) }
         fun resume(entry: DownloadEntryUiModel) = runAction(entry.id) { manageDownloads.resume(entry.songIds) }
         fun retryFailed(entry: DownloadEntryUiModel) = runAction("retry:${entry.id}") { manageDownloads.retryFailed(entry.songIds) }
-        fun retryFailed(songIds: Collection<String>) = runAction("retry:batch") { manageDownloads.retryFailed(songIds) }
+
+        /** Tudo o que falhou, nas duas fontes. */
+        fun retryAllFailed(songIds: Collection<String>) =
+            runAction("retry:batch") {
+                manageDownloads.retryFailed(songIds)
+                manageDownloads.retryFailedQobuz()
+            }
+
         /** X of an entry in progress: what is already downloaded stays. */
         fun cancel(entry: DownloadEntryUiModel) = runAction(entry.id) { manageDownloads.cancel(entry.songIds) }
         fun remove(entry: DownloadEntryUiModel) = runAction(entry.id) { manageDownloads.remove(entry.songIds) }

@@ -6,6 +6,7 @@
 
 package moe.rukamori.archivetune.downloads
 
+import moe.rukamori.archivetune.download.FlacDownloader
 import androidx.compose.runtime.Immutable
 import androidx.work.WorkInfo
 
@@ -16,6 +17,9 @@ data class QobuzQueueUiModel(
     /** Progress of the tracks being downloaded now; null while none has reported its size. */
     val progress: Float?,
     val speedBytesPerSecond: Long,
+    /** Tracks that failed and can be tried again. */
+    val failedCount: Int = 0,
+    val batchItems: List<DownloadBatchItem> = emptyList(),
 ) {
     companion object {
         val Empty = QobuzQueueUiModel(count = 0, progress = null, speedBytesPerSecond = 0L)
@@ -39,5 +43,34 @@ internal fun qobuzQueueOf(infos: List<WorkInfo>): QobuzQueueUiModel {
                 (done.toFloat() / transfers.sumOf { it.getLong("total", 0L) }).coerceIn(0f, 1f)
             },
         speedBytesPerSecond = transfers.sumOf { it.getLong("speed", 0L) },
+        failedCount = infos.count { it.state == WorkInfo.State.FAILED },
+        batchItems = infos.mapNotNull { it.toBatchItem() },
+    )
+}
+
+/** Null when cancelled, and for the ones queued by a version that did not write down the time. */
+private fun WorkInfo.toBatchItem(): DownloadBatchItem? {
+    if (state == WorkInfo.State.CANCELLED) return null
+    val queuedAt =
+        tags.firstNotNullOfOrNull { tag ->
+            if (tag.startsWith(FlacDownloader.QUEUED_TAG_PREFIX)) {
+                tag.removePrefix(FlacDownloader.QUEUED_TAG_PREFIX).toLongOrNull()
+            } else {
+                null
+            }
+        }
+    if (!state.isFinished) {
+        val total = progress.getLong("total", -1L)
+        return DownloadBatchItem(
+            queuedAtMs = queuedAt ?: Long.MAX_VALUE,
+            finishedAtMs = null,
+            progress = if (total > 0L) progress.getLong("done", 0L).toFloat() / total else 0f,
+        )
+    }
+    val finishedAt = outputData.getLong(FlacDownloader.OUT_FINISHED_AT, 0L).takeIf { it > 0L } ?: return null
+    return DownloadBatchItem(
+        queuedAtMs = queuedAt ?: return null,
+        finishedAtMs = finishedAt,
+        failed = state == WorkInfo.State.FAILED,
     )
 }

@@ -49,6 +49,9 @@ interface DownloadRepository {
 
     fun retryFailed(songIds: Collection<String>)
 
+    /** Queues again every Qobuz track that failed. */
+    suspend fun retryFailedQobuz()
+
     fun remove(songIds: Collection<String>)
 
     /** Removes the ones that have not finished; downloaded songs are kept. */
@@ -153,6 +156,8 @@ class Media3DownloadRepository
                 }
             }
         }
+
+        override suspend fun retryFailedQobuz() = FlacDownloader.retryAllFailed(context)
 
         override fun remove(songIds: Collection<String>) {
             songIds.distinct().forEach { songId ->

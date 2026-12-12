@@ -55,7 +55,11 @@ internal fun App.createAppImageLoader(context: PlatformContext): ImageLoader {
         }
         .diskCache(diskCache)
         .diskCachePolicy(imageCacheConfig.policy)
-        .components { add(YouTubeThumbnailFallbackInterceptor()) }
+        .components {
+            add(YouTubeThumbnailFallbackInterceptor())
+            add(EmbeddedCoverKeyer())
+            add(EmbeddedCoverFetcher.Factory(this@createAppImageLoader))
+        }
         .build()
 }
 

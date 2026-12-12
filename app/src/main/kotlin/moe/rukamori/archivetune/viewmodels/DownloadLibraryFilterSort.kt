@@ -6,6 +6,9 @@
 
 package moe.rukamori.archivetune.viewmodels
 
+import moe.rukamori.archivetune.downloads.DownloadMediaType
+import moe.rukamori.archivetune.download.QobuzDownloadedItem
+import androidx.compose.runtime.Immutable
 import moe.rukamori.archivetune.downloads.DownloadEntryUiModel
 import moe.rukamori.archivetune.downloads.DownloadLibraryUiModel
 import moe.rukamori.archivetune.downloads.DownloadSectionUiModel
@@ -27,6 +30,48 @@ internal fun DownloadLibraryUiModel.filteredBy(query: String): DownloadLibraryUi
     return copy(
         downloadedSections = downloadedSections.filteredSections(),
         progressSections = progressSections.filteredSections(),
+    )
+}
+
+/** FLAC and MP3 files come from Qobuz, so with one of them selected the YouTube Music downloads leave the list. */
+internal fun DownloadLibraryUiModel.filteredBy(format: DownloadFormatFilter): DownloadLibraryUiModel =
+    when (format) {
+        DownloadFormatFilter.ALL, DownloadFormatFilter.YOUTUBE -> this
+        DownloadFormatFilter.FLAC, DownloadFormatFilter.MP3 -> copy(downloadedSections = emptyList())
+    }
+
+internal fun QobuzDownloadedItem.matches(
+    format: DownloadFormatFilter,
+    query: String,
+): Boolean {
+    val formatMatches =
+        when (format) {
+            DownloadFormatFilter.ALL -> true
+            DownloadFormatFilter.FLAC -> badge.startsWith("FLAC")
+            DownloadFormatFilter.MP3 -> badge.startsWith("MP3")
+            DownloadFormatFilter.YOUTUBE -> false
+        }
+    val text = query.trim()
+    return formatMatches &&
+        (text.isEmpty() || listOf(title, artist, album).any { it.contains(text, ignoreCase = true) })
+}
+
+/** How many songs are listed in Downloaded and the space they take. */
+@Immutable
+internal data class DownloadedSummary(
+    val songCount: Int,
+    val sizeBytes: Long,
+)
+
+internal fun downloadedSummaryOf(
+    sections: List<DownloadSectionUiModel>,
+    qobuzItems: List<QobuzDownloadedItem>,
+): DownloadedSummary {
+    // Playlists and albums repeat the songs of the song section.
+    val songs = sections.firstOrNull { it.mediaType == DownloadMediaType.SONG }?.entries.orEmpty()
+    return DownloadedSummary(
+        songCount = songs.size + qobuzItems.size,
+        sizeBytes = songs.sumOf { it.sizeBytes } + qobuzItems.sumOf { it.sizeBytes },
     )
 }
 

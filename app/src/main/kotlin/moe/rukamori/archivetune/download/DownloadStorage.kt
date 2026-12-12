@@ -1,5 +1,6 @@
 package moe.rukamori.archivetune.download
 
+import kotlinx.coroutines.CancellationException
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
@@ -197,7 +198,7 @@ private class CountingOutputStream(private val delegate: OutputStream) : OutputS
 /**
  * Onde os downloads FLAC/MP3 moram.
  *
- * - Pasta SAF configurada: tudo lá (`<pasta>/<Artista>/<Álbum>`).
+ * - Pasta SAF configurada: tudo lá (`<pasta>/<Artista>/<Álbum>`). Se ela recusar a escrita, vale a pasta padrão.
  * - Sem SAF, Android 10+: `Music/ZeroPlayer/<Artista>/<Álbum>` via MediaStore (sem permissão extra).
  * - Sem SAF, Android 9-: arquivo comum em `Music/ZeroPlayer` (WRITE_EXTERNAL_STORAGE até API 28).
  * - Leitura legada: `Music/YumaPlayer` continua sendo consultada para não perder downloads antigos.
@@ -227,10 +228,25 @@ object DownloadStorage {
         val app = context.applicationContext
         val tree = treeUri(app)
         if (tree != null) {
-            val dir = saf.getOrCreateAlbumDirectory(tree, artist, album)
-                ?: return Target.Unavailable("SAF folder not writable or permission revoked; reverted to Music/$ROOT_DIR")
-            return Target.Ready(AlbumFolder.Saf(app, dir))
+            safAlbumDirectory(saf, tree, artist, album)?.let { return Target.Ready(AlbumFolder.Saf(app, it)) }
+            Timber.tag(TAG).w("Pasta escolhida indisponível; este download vai para Music/%s", ROOT_DIR)
         }
+        return defaultTarget(app, artist, album)
+    }
+
+    /** Pasta do álbum dentro da pasta escolhida, ou null se ela não aceita escrita por qualquer motivo. */
+    private suspend fun safAlbumDirectory(saf: SafDirectoryManager, tree: Uri, artist: String, album: String): DocumentFile? =
+        try {
+            saf.getOrCreateAlbumDirectory(tree, artist, album)
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (e: Exception) {
+            Timber.tag(TAG).w(e, "Não deu para criar a pasta do álbum na pasta escolhida")
+            null
+        }
+
+    /** Pasta padrão `Music/ZeroPlayer`: MediaStore no Android 10+, arquivo comum antes disso. */
+    internal fun defaultTarget(app: Context, artist: String, album: String): Target {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             return Target.Ready(AlbumFolder.MediaStoreFolder(app, relativePath(ROOT_DIR, artist, album), writable = true))
         }
@@ -243,16 +259,48 @@ object DownloadStorage {
     }
 
     /**
-     * Pastas onde a faixa pode já existir (sem criar nada): SAF quando configurado; senão
-     * `Music/ZeroPlayer` e a pasta legada `Music/YumaPlayer` (somente leitura).
+     * Grava em [target]. Se a pasta escolhida recusar a escrita no meio do caminho (permissão revogada,
+     * cartão removido), grava na pasta padrão na mesma tentativa, sem baixar a faixa de novo.
+     */
+    internal fun writeWithFallback(
+        context: Context,
+        target: AlbumFolder,
+        artist: String,
+        album: String,
+        baseName: String,
+        ext: String,
+        mime: String,
+        writer: (OutputStream) -> Unit,
+    ): SavedAudio =
+        try {
+            target.write(baseName, ext, mime, writer)
+        } catch (e: Exception) {
+            if (target !is AlbumFolder.Saf) throw e
+            val fallback = (defaultTarget(context.applicationContext, artist, album) as? Target.Ready)?.folder ?: throw e
+            Timber.tag(TAG).w(e, "A pasta escolhida recusou '%s'; gravando em Music/%s", baseName, ROOT_DIR)
+            fallback.write(baseName, ext, mime, writer)
+        }
+
+    /**
+     * Pastas onde a faixa pode já existir (sem criar nada): a pasta SAF, quando configurada, depois
+     * `Music/ZeroPlayer` (que também recebe o que a pasta SAF recusou) e a pasta legada
+     * `Music/YumaPlayer` (somente leitura).
      */
     suspend fun readFolders(context: Context, saf: SafDirectoryManager, artist: String, album: String): List<AlbumFolder> {
         val app = context.applicationContext
         val tree = treeUri(app)
-        if (tree != null) {
-            return listOfNotNull(saf.findAlbumDirectory(tree, artist, album)?.let { AlbumFolder.Saf(app, it) })
-        }
-        return defaultRoots().mapNotNull { (root, writable) ->
+        val chosen =
+            tree?.let { uri ->
+                try {
+                    saf.findAlbumDirectory(uri, artist, album)?.let { AlbumFolder.Saf(app, it) }
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (e: Exception) {
+                    Timber.tag(TAG).w(e, "Pasta escolhida inacessível para leitura")
+                    null
+                }
+            }
+        return listOfNotNull(chosen) + defaultRoots().mapNotNull { (root, writable) ->
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 AlbumFolder.MediaStoreFolder(app, relativePath(root, artist, album), writable)
             } else {
