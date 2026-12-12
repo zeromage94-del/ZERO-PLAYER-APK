@@ -115,6 +115,9 @@ class PassRouterSink(
     private fun finishRetiring(): Boolean {
         val old = retiring ?: return true
         val ended = try {
+            // Chamado a cada handleBuffer de propósito: DefaultAudioSink/PrecisionSink só concluem o drain
+            // quando conseguem escrever tudo e são idempotentes após handledEndOfStream (mesmo contrato que
+            // o MediaCodecAudioRenderer usa em renderToEndOfStream).
             old.playToEndOfStream()
             old.isEnded
         } catch (failure: PassFailure) {

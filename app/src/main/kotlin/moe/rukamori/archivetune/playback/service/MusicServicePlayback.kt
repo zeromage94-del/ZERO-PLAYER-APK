@@ -169,10 +169,10 @@ internal fun MusicService.resolvePlaybackDataSpec(
         effectiveSource(source = currentSource, shouldBypassFlac = shouldBypassFlac && !isFlacFullyCached)
     }
 
-    if (!audioNormalizationFactorCache.containsKey(mediaId)) {
+    if (audioNormalizationEnabled && !audioNormalizationFactorCache.containsKey(mediaId)) {
         scope.launch(Dispatchers.IO) {
             database.formatForSource(mediaId, effectiveSource).firstOrNull()?.let {
-                audioNormalizationFactorCache[mediaId] = calculateAudioNormalizationFactor(it, normalizeAudio = true)
+                audioNormalizationFactorCache[mediaId] = calculateAudioNormalizationFactor(it, normalizeAudio = audioNormalizationEnabled)
             }
         }
     }

@@ -10,7 +10,6 @@ import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -31,10 +30,6 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.sin
-
-private val sharedAmbientShader: Any? by lazy {
-    if (Build.VERSION.SDK_INT >= 33) createAgslShader(AmbientShaderSource) else null
-}
 
 private const val LoopSeconds = 52f
 private const val Downscale = 4
@@ -67,8 +62,8 @@ fun AmbientBackdrop(
     time: () -> Float = rememberAmbientClock(running),
 ) {
     val currentTime by rememberUpdatedState(time)
-    val step by remember { derivedStateOf { floor(currentTime() * StepsPerSecond) } }
-    val shader = sharedAmbientShader
+    // Shader por instância (sem estado global compartilhado entre telas); null se o driver rejeitar o AGSL.
+    val shader = remember { if (Build.VERSION.SDK_INT >= 33) createAgslShaderOrNull(AmbientShaderSource) else null }
 
     Spacer(
         modifier = modifier
@@ -78,8 +73,11 @@ fun AmbientBackdrop(
                     Modifier.drawWithCache {
                         val brush = ShaderBrush(shader.asAgslPaintShader())
                         onDrawBehind {
+                            if (size.width < 1f || size.height < 1f) return@onDrawBehind
+                            // Tempo lido só na fase de desenho: avança o quadro sem recompor.
+                            val t = floor(currentTime() * StepsPerSecond) / StepsPerSecond
                             shader.setAgslUniform("resolution", size.width, size.height)
-                            shader.setAgslUniform("time", step / StepsPerSecond)
+                            shader.setAgslUniform("time", t)
                             shader.setAgslColorUniform("seamLeft", colors.tone(ToneSeamLeft).toArgb())
                             shader.setAgslColorUniform("seamRight", colors.tone(ToneSeamRight).toArgb())
                             shader.setAgslColorUniform("deep", colors.tone(ToneDeep).toArgb())
@@ -90,27 +88,26 @@ fun AmbientBackdrop(
                 } else {
                     Modifier.drawWithCache {
                         val deep = colors.tone(ToneDeep)
-                        val radius = size.maxDimension * 0.55f
+                        val radius = (size.maxDimension * 0.55f).coerceAtLeast(1f)
+                        val seamLeft = colors.tone(ToneSeamLeft)
+                        val seamRight = colors.tone(ToneSeamRight)
+                        val accent = colors.tone(ToneAccent)
+                        // Gradientes criados uma vez por tamanho/cores; por quadro só a posição muda.
+                        val radialLeft = Brush.radialGradient(listOf(seamLeft, seamLeft.copy(alpha = 0f)), Offset.Zero, radius)
+                        val radialRight = Brush.radialGradient(listOf(seamRight, seamRight.copy(alpha = 0f)), Offset.Zero, radius)
+                        val radialAccent = Brush.radialGradient(listOf(accent, accent.copy(alpha = 0f)), Offset.Zero, radius)
                         onDrawBehind {
+                            if (size.width < 1f || size.height < 1f) return@onDrawBehind
                             drawRect(deep)
-                            val t = step / StepsPerSecond * (2f * PI.toFloat() / LoopSeconds)
-                            val blobs = listOf(
-                                colors.tone(ToneSeamLeft) to (0.24f + 0.18f * sin(t * 2.0f + 0.4f) to 0.58f + 0.12f * cos(t * 4.0f)),
-                                colors.tone(ToneSeamRight) to (0.76f + 0.18f * cos(t * 2.0f + 1.3f) to 0.60f + 0.12f * sin(t * 4.0f + 0.7f)),
-                                colors.tone(ToneAccent) to (0.54f + 0.24f * sin(t * 2.0f + 3.4f) to 0.42f + 0.18f * cos(t * 4.0f + 0.4f)),
-                            )
-                            blobs.forEach { (tone, pos) ->
-                                val (nx, ny) = pos
-                                val cx = size.width * nx
-                                val cy = size.height * ny
-                                val radial = Brush.radialGradient(
-                                    colors = listOf(tone, tone.copy(alpha = 0f)),
-                                    center = Offset.Zero,
-                                    radius = radius,
-                                )
-                                translate(cx, cy) {
-                                    drawCircle(radial, radius = radius, center = Offset.Zero)
-                                }
+                            val t = floor(currentTime() * StepsPerSecond) / StepsPerSecond * (2f * PI.toFloat() / LoopSeconds)
+                            translate(size.width * (0.24f + 0.18f * sin(t * 2.0f + 0.4f)), size.height * (0.58f + 0.12f * cos(t * 4.0f))) {
+                                drawCircle(radialLeft, radius = radius, center = Offset.Zero)
+                            }
+                            translate(size.width * (0.76f + 0.18f * cos(t * 2.0f + 1.3f)), size.height * (0.60f + 0.12f * sin(t * 4.0f + 0.7f))) {
+                                drawCircle(radialRight, radius = radius, center = Offset.Zero)
+                            }
+                            translate(size.width * (0.54f + 0.24f * sin(t * 2.0f + 3.4f)), size.height * (0.42f + 0.18f * cos(t * 4.0f + 0.4f))) {
+                                drawCircle(radialAccent, radius = radius, center = Offset.Zero)
                             }
                         }
                     }
@@ -154,8 +151,9 @@ float pool(float2 p, float2 centre, float spread) {
 }
 
 half4 main(float2 fragCoord) {
-    float2 uv = fragCoord / resolution;
-    float aspect = resolution.y / max(resolution.x, 1.0);
+    float2 safeRes = max(resolution, float2(1.0));
+    float2 uv = fragCoord / safeRes;
+    float aspect = safeRes.y / safeRes.x;
     float2 p = float2(uv.x, uv.y * aspect);
     float w = TAU / 26.0;
     float t = time;
@@ -172,12 +170,14 @@ half4 main(float2 fragCoord) {
     float2 pLight = float2(0.48 + 0.36 * sin(t * w * 2.0 + 2.6), (0.50 + 0.34 * cos(t * w + 0.9)) * aspect);
     col = mix(col, float3(accent.rgb), pool(p, pLight, 2.0) * 0.80);
 
-    float2 c = uv - 0.5;
+    float2 c = uv - float2(0.5);
     col *= 1.0 - dot(c, c) * 0.22;
     col *= 1.0 - 0.16 * smoothstep(0.65, 1.0, uv.y);
 
-    float grain = fract(sin(dot(fragCoord, float2(12.9898, 78.233))) * 43758.5453);
+    // Grão por sequência R2 (sem sin() de argumento grande, estável em GPUs mediump).
+    float grain = fract(dot(fragCoord, float2(0.7548776662, 0.5698402909)));
     col += (grain - 0.5) / 255.0;
+    col = clamp(col, float3(0.0), float3(1.0));
     return half4(half3(col), 1.0);
 }
 """

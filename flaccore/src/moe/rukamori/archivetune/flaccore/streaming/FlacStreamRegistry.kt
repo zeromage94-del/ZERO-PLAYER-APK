@@ -13,16 +13,18 @@ import moe.rukamori.archivetune.flaccore.model.TrackQuery
  */
 class FlacStreamRegistry(
     private val qbdlx: suspend (TrackQuery, Int) -> FlacStreamUrl?,
+    /** Mesmo resolvedor, mas pelo caminho de download (com rate limit). Padrão: [qbdlx]. */
+    private val qbdlxForDownload: suspend (TrackQuery, Int) -> FlacStreamUrl? = qbdlx,
     private val providerOrder: suspend () -> List<String> = { listOf("qbdlx") },
     private val dynamicResolvers: suspend () -> Map<String, suspend (TrackQuery, Int) -> FlacStreamUrl?> = { emptyMap() },
 ) {
     private val logger = FlacLogger(TAG)
     var timeoutMs = 35_000L
 
-    suspend fun resolve(query: TrackQuery, requestedQuality: Int): FlacStreamUrl? {
+    suspend fun resolve(query: TrackQuery, requestedQuality: Int, forDownload: Boolean = false): FlacStreamUrl? {
         val dynamic = dynamicResolvers()
         val available = buildMap<String, suspend (TrackQuery, Int) -> FlacStreamUrl?> {
-            put("qbdlx", qbdlx)
+            put("qbdlx", if (forDownload) qbdlxForDownload else qbdlx)
             putAll(dynamic)
         }
 

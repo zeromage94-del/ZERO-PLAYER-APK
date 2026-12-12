@@ -32,13 +32,13 @@ object LogSanitizer {
         // Authorization / Bearer tokens
         Regex("""(?i)(Authorization\s*[:=]\s*)(Bearer\s+|Basic\s+)?[^\s,;'"}\]]+""") to "$1$REDACTED",
         Regex("""(?i)\b(Bearer\s+)[A-Za-z0-9\-._~+/]+=*""") to "$1$REDACTED",
-        // Custom auth headers (Qobuz, Tidal, Spotify)
+        // Custom auth headers (Qobuz, Spotify)
         Regex("""(?i)(x-user-auth-token\s*[:=]\s*)[^\s,;'"}\]]+""") to "$1$REDACTED",
         Regex("""(?i)(Cookie\s*[:=]\s*)[^\r\n]+""") to "$1$REDACTED",
         Regex("""(?i)(Set-Cookie\s*[:=]\s*)[^\r\n]+""") to "$1$REDACTED",
-        // Spotify sp_dc cookie & OpenRouter / API keys
+        // Spotify sp_dc cookie & OpenAI-style API keys (sk-..., sk-proj-...)
         Regex("""(?i)\b(sp_dc\s*[:=]\s*)[^\s;,'"&}\]]+""") to "$1$REDACTED",
-        Regex("""\bsk-or-[A-Za-z0-9_-]{8,}\b""") to REDACTED,
+        Regex("""\bsk-[A-Za-z0-9_-]{16,}\b""") to REDACTED,
         Regex("""\bgh[pousr]_[A-Za-z0-9]{16,}\b""") to REDACTED,
         // Generic key=value / JSON secrets
         Regex("""(?i)(["']?(?:access_token|refresh_token|id_token|auth_token|user_auth_token|api_key|apiKey|client_secret|password|passwd|secret|token)["']?\s*[:=]\s*["']?)[^\s,;'"&}\]]+""") to "$1$REDACTED",

@@ -83,6 +83,7 @@ import moe.rukamori.archivetune.constants.AudioPassFixedVolumeKey
 import moe.rukamori.archivetune.constants.AudioPassMode
 import moe.rukamori.archivetune.constants.AudioPassModeKey
 import moe.rukamori.archivetune.constants.HiFiResamplerKey
+import moe.rukamori.archivetune.constants.DefaultHiResOutput
 import moe.rukamori.archivetune.constants.HiResOutputKey
 import moe.rukamori.archivetune.constants.PreferUsbDacKey
 import moe.rukamori.archivetune.constants.UsbPassthroughKey
@@ -157,7 +158,7 @@ fun AudioPassScreen(navController: NavController) {
     var showBlockersOffer by remember { mutableStateOf(false) }
 
     val (preferUsb, onPreferUsb) = rememberPreference(PreferUsbDacKey, defaultValue = false)
-    val (hiRes, onHiRes) = rememberPreference(HiResOutputKey, defaultValue = false)
+    val (hiRes, onHiRes) = rememberPreference(HiResOutputKey, defaultValue = DefaultHiResOutput)
     val (resampler, onResampler) = rememberPreference(HiFiResamplerKey, defaultValue = false)
     val (passthrough, onPassthrough) = rememberPreference(UsbPassthroughKey, defaultValue = false)
     val (mode, onMode) = rememberEnumPreference(AudioPassModeKey, defaultValue = AudioPassMode.Default)
@@ -453,7 +454,7 @@ private fun SignalPathHeroCard(
         }
 
         if (passthrough && mode.exclusive) {
-            statusLine(status)?.let { line ->
+            statusLine(status, AudioPass.nativeMissing(mode))?.let { line ->
                 Text(
                     text = line,
                     style = MaterialTheme.typography.bodySmall,
@@ -782,7 +783,7 @@ private fun OutputModeSection(
         }
 
         if (passthrough) {
-            statusLine(status)?.let { line ->
+            statusLine(status, AudioPass.nativeMissing(mode))?.let { line ->
                 Text(
                     text = line,
                     style = MaterialTheme.typography.bodySmall,
@@ -1115,9 +1116,13 @@ private fun PillButton(text: String, enabled: Boolean = true, onClick: () -> Uni
 }
 
 @Composable
-internal fun statusLine(status: AudioPass.Status?): String? = when (status) {
+internal fun statusLine(status: AudioPass.Status?, nativeMissing: Boolean = false): String? = when (status) {
     null, AudioPass.Status.Off -> null
-    AudioPass.Status.Waiting -> stringResource(R.string.audiopass_now_waiting)
+    AudioPass.Status.Waiting -> if (nativeMissing) {
+        stringResource(R.string.audiopass_native_missing)
+    } else {
+        stringResource(R.string.audiopass_now_waiting)
+    }
     is AudioPass.Status.Fell -> stringResource(R.string.audiopass_now_fell, khz(status.sampleRate), status.sourceBits.toString())
     is AudioPass.Status.Playing -> when {
         !status.exact -> stringResource(R.string.audiopass_now_inexact, status.device)

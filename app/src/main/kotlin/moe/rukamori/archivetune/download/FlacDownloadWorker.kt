@@ -10,7 +10,6 @@ import android.content.pm.ServiceInfo
 import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
-import android.os.Environment
 import android.util.LruCache
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
@@ -34,7 +33,6 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.R
-import moe.rukamori.archivetune.constants.DownloadLocationUriKey
 import moe.rukamori.archivetune.constants.FlacQuality
 import moe.rukamori.archivetune.constants.FlacDownloadQualityKey
 import moe.rukamori.archivetune.db.entities.ArtistEntity
@@ -62,8 +60,6 @@ class FlacDownloadWorker(
     params: WorkerParameters
 ) : CoroutineWorker(context, params) {
 
-    private val safDirectoryManager = SafDirectoryManager(context)
-
     override suspend fun doWork(): Result {
         val result = doDownload()
         // Falha devolve os dados de entrada + motivo específico: a ação "Tentar de novo" e a fila usam isso.
@@ -75,6 +71,8 @@ class FlacDownloadWorker(
                     .build()
             Result.failure(merged)
         } else {
+            // Arquivo novo no aparelho: o Local-First precisa reprocurar faixas antes marcadas como ausentes.
+            if (result is Result.Success) moe.rukamori.archivetune.playback.resolvers.LocalAudioIndex.invalidate()
             result
         }
     }
@@ -90,7 +88,12 @@ class FlacDownloadWorker(
             title.ifBlank { "(unknown)" },
             detail.orEmpty(),
         )
-        return Result.failure(workDataOf(FlacDownloader.OUT_FAILURE_REASON to reason.name))
+        return Result.failure(
+            workDataOf(
+                FlacDownloader.OUT_FAILURE_REASON to reason.name,
+                FlacDownloader.OUT_FAILURE_DETAIL to detail.orEmpty().take(300),
+            ),
+        )
     }
 
     private suspend fun doDownload(): Result = withContext(Dispatchers.IO) {
@@ -103,9 +106,17 @@ class FlacDownloadWorker(
         val wantsMp3 = requestedFormatId == FlacDownloader.FORMAT_MP3_320
         val startedAtMs = android.os.SystemClock.elapsedRealtime()
 
-        // Fase 1 (rede): aguarda 1 dos 4 slots de rede (ou 2 em bateria <= 20% fora da tomada).
+        // Fase 0 (disco, sem rede e sem notificação): destino gravável e faixa já baixada.
+        // Validar o armazenamento ANTES de setForeground evita a tempestade de notificações de
+        // downloads que iam falhar de qualquer jeito (STORAGE_UNAVAILABLE).
+        val prepared = when (val prep = prepare(songId, title, artist, album, wantsMp3)) {
+            is Preparation.Done -> return@withContext prep.result
+            is Preparation.Ready -> prep
+        }
+
+        // Fase 1 (rede): aguarda 1 dos slots de rede (ou 2 em bateria <= 20% fora da tomada).
         // Assim que os bytes chegam no .part, o slot de rede é liberado imediatamente para a próxima faixa
-        // enquanto a gravação de tags/capa roda no diskWriteSemaphore (2 slots de disco).
+        // enquanto a gravação de tags/capa roda no diskWriteSemaphore.
         val lowBattery = isLowBatteryUnplugged()
         val runNetwork: suspend () -> NetworkOutcome = {
             downloadLimiter.withPermit {
@@ -116,7 +127,7 @@ class FlacDownloadWorker(
                 setProgress(workDataOf("active" to true, "done" to 0L, "total" to -1L, "speed" to 0L))
                 runCatching { setForeground(createForegroundInfo(title)) }
                 lastForegroundNotifyNs.set(System.nanoTime())
-                downloadPhaseWithPermit(songId, title, artist, album, wantsMp3)
+                downloadPhaseWithPermit(prepared, title, artist, album, wantsMp3)
             }
         }
         val netOutcome = if (lowBattery) {
@@ -134,6 +145,16 @@ class FlacDownloadWorker(
         }
     }
 
+    private sealed interface Preparation {
+        data class Done(val result: Result) : Preparation
+        data class Ready(
+            val song: Song,
+            val target: AlbumFolder,
+            val quality: FlacQuality,
+            val entryPoint: FlacDownloaderEntryPoint,
+        ) : Preparation
+    }
+
     private sealed interface NetworkOutcome {
         data class Done(val result: Result) : NetworkOutcome
         data class ReadyToFinalize(
@@ -142,27 +163,23 @@ class FlacDownloadWorker(
             val artist: String,
             val album: String,
             val baseName: String,
-            val fileName: String,
             val tmp: File,
-            val safAlbumDir: androidx.documentfile.provider.DocumentFile?,
-            val localAlbumDir: File?,
+            val target: AlbumFolder,
             val coverArtUrl: String?,
             val entryPoint: FlacDownloaderEntryPoint,
         ) : NetworkOutcome
     }
 
-    private suspend fun downloadPhaseWithPermit(
+    private suspend fun prepare(
         songId: String,
         title: String,
         artist: String,
         album: String,
         wantsMp3: Boolean,
-    ): NetworkOutcome {
-
-        val treeUriString = context.dataStore.getAsync(DownloadLocationUriKey, "")
-
+    ): Preparation {
         val entryPoint =
             EntryPointAccessors.fromApplication(context.applicationContext, FlacDownloaderEntryPoint::class.java)
+        val saf = entryPoint.safDirectoryManager()
 
         val song =
             entryPoint.database().song(songId).first()
@@ -172,93 +189,74 @@ class FlacDownloadWorker(
                 )
 
         val folderAlbum = FlacDownloader.folderAlbumName(album, song.song.albumName)
-
         val quality =
             context.dataStore.getAsync(FlacDownloadQualityKey, FlacQuality.HI_RES.name).toEnum(FlacQuality.HI_RES)
-
         val requestedBits = if (quality == FlacQuality.CD) 16 else 24
 
-        val baseName = sanitizeFileName(title)
-        val fileName = "$baseName.flac"
+        val target = when (val t = DownloadStorage.writeTarget(context, saf, artist, folderAlbum)) {
+            is DownloadStorage.Target.Ready -> t.folder
+            is DownloadStorage.Target.Unavailable -> {
+                showDownloadError(title)
+                return Preparation.Done(failWithReason(FlacDownloader.FlacFailureReason.STORAGE_UNAVAILABLE, title, t.detail))
+            }
+        }
 
         // 1) Já existe a mesma faixa (mesmo com outro nome/acento/feat.), íntegra e com qualidade suficiente?
-        val treeUri = treeUriString.takeIf { it.isNotEmpty() }?.let { Uri.parse(it) }
-        val safAlbumDir =
-            if (treeUri != null) {
-                safDirectoryManager.getOrCreateAlbumDirectory(treeUri, artist, folderAlbum)
-                    ?: return NetworkOutcome.Done(failWithReason(FlacDownloader.FlacFailureReason.STORAGE_UNAVAILABLE, title))
-            } else {
-                null
+        // Procura no destino e na pasta legada (Music/YumaPlayer) sem criar nada.
+        val folders = (listOf(target) + DownloadStorage.readFolders(context, saf, artist, folderAlbum)).distinctBy { it.key() }
+        for (folder in folders) {
+            val entries = folder.entries()
+            val flac = DownloadStorage.findHealthyFlac(entries, title)
+            if (flac != null &&
+                LibraryCheck.existingIsAdequate(LibraryCheck.parseStreamInfo(flac.second), requestedBits, 44100)
+            ) {
+                FlacDownloader.markDownloaded(entryPoint.database(), song.song)
+                return Preparation.Done(Result.success(workDataOf(FlacDownloader.OUT_BYTES to flac.first.length, FlacDownloader.OUT_EXT to "flac")))
             }
-        val localAlbumDir =
-            if (treeUri == null) {
-                val musicDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
-                File(File(File(musicDir, "YumaPlayer"), sanitizeFileName(artist)), sanitizeFileName(folderAlbum)).also {
-                    if (!it.exists()) it.mkdirs()
-                }
-            } else {
-                null
-            }
-        if (safAlbumDir != null) {
-            val names = safAlbumDir.listFiles().mapNotNull { it.name }
-            val match = LibraryCheck.findExisting(title, names)?.let { safAlbumDir.findFile(it) }
-            if (match != null && match.exists()) {
-                val header = readHeader { context.contentResolver.openInputStream(match.uri) }
-                val info = LibraryCheck.parseStreamInfo(header)
-                if (LibraryCheck.isHealthy(match.length(), header) &&
-                    LibraryCheck.existingIsAdequate(info, requestedBits, 44100)
-                ) {
-                    entryPoint.database().update(song.song.copy(dateDownload = LocalDateTime.now()))
-                    return NetworkOutcome.Done(Result.success(workDataOf(FlacDownloader.OUT_BYTES to match.length(), FlacDownloader.OUT_EXT to "flac")))
-                }
-            }
-        } else if (localAlbumDir != null) {
-            val names = localAlbumDir.list()?.toList().orEmpty()
-            val match = LibraryCheck.findExisting(title, names)?.let { File(localAlbumDir, it) }
-            if (match != null && match.exists()) {
-                val header = readHeader { match.inputStream() }
-                val info = LibraryCheck.parseStreamInfo(header)
-                if (LibraryCheck.isHealthy(match.length(), header) &&
-                    LibraryCheck.existingIsAdequate(info, requestedBits, 44100)
-                ) {
-                    entryPoint.database().update(song.song.copy(dateDownload = LocalDateTime.now()))
-                    return NetworkOutcome.Done(Result.success(workDataOf(FlacDownloader.OUT_BYTES to match.length(), FlacDownloader.OUT_EXT to "flac")))
+            // 1b) MP3 320 pedido e o MP3 já está na pasta (um FLAC íntegro já foi aceito acima).
+            if (wantsMp3) {
+                DownloadStorage.findHealthyMp3(entries, title)?.let { mp3 ->
+                    FlacDownloader.markDownloaded(entryPoint.database(), song.song)
+                    return Preparation.Done(Result.success(workDataOf(FlacDownloader.OUT_BYTES to mp3.length, FlacDownloader.OUT_EXT to "mp3")))
                 }
             }
         }
+        return Preparation.Ready(song, target, quality, entryPoint)
+    }
 
-        // 1b) MP3 320 pedido e o MP3 já está na pasta (um FLAC íntegro já foi aceito acima).
-        if (wantsMp3) {
-            val existingMp3Bytes: Long? = when {
-                safAlbumDir != null -> safAlbumDir.listFiles()
-                    .firstOrNull { f -> f.name?.let { LibraryCheck.isMp3Of(title, it) } == true }
-                    ?.length()
-                    ?.takeIf { it >= LibraryCheck.MIN_AUDIO_BYTES }
-                localAlbumDir != null -> localAlbumDir.listFiles()
-                    ?.firstOrNull { LibraryCheck.isMp3Of(title, it.name) }
-                    ?.length()
-                    ?.takeIf { it >= LibraryCheck.MIN_AUDIO_BYTES }
-                else -> null
-            }
-            if (existingMp3Bytes != null) {
-                entryPoint.database().update(song.song.copy(dateDownload = LocalDateTime.now()))
-                return NetworkOutcome.Done(Result.success(workDataOf(FlacDownloader.OUT_BYTES to existingMp3Bytes, FlacDownloader.OUT_EXT to "mp3")))
-            }
-        }
+    private fun AlbumFolder.key(): String = when (this) {
+        is AlbumFolder.Saf -> "saf:${dir.uri}"
+        is AlbumFolder.MediaStoreFolder -> "ms:$relativePath"
+        is AlbumFolder.FileFolder -> "file:${dir.absolutePath}"
+    }
+
+    private suspend fun downloadPhaseWithPermit(
+        prepared: Preparation.Ready,
+        title: String,
+        artist: String,
+        album: String,
+        wantsMp3: Boolean,
+    ): NetworkOutcome {
+        val song = prepared.song
+        val entryPoint = prepared.entryPoint
+        val baseName = sanitizeFileName(title)
 
         // 2) Só agora consulta a fonte: já estamos dentro do slot ativo do downloadLimiter.
+        // Caminho de download: SEMPRE pelo rate limiter do Qobuz (nunca bypass em lote).
         val resolver = entryPoint.losslessStreamResolver()
-        val streamUrl = if (wantsMp3) resolver.resolveFormat(song, FlacDownloader.FORMAT_MP3_320) else resolver.resolve(song, quality)
+        val streamUrl =
+            if (wantsMp3) resolver.resolveFormatForDownload(song, FlacDownloader.FORMAT_MP3_320)
+            else resolver.resolveForDownload(song, prepared.quality)
         downloadLimiter.report(success = streamUrl != null)
         if (streamUrl == null) {
             showDownloadError(title)
-            return NetworkOutcome.Done(failWithReason(FlacDownloader.FlacFailureReason.SOURCE_UNAVAILABLE, title))
+            return NetworkOutcome.Done(failWithReason(FlacDownloader.FlacFailureReason.SOURCE_UNAVAILABLE, title, "no stream url (not found, rate limited or token invalid)"))
         }
 
-        // 3) Baixa para um arquivo temporário oculto na PRÓPRIA pasta de destino local (evita lotar /data
-        // e permite renameTo atômico sem cópia dupla para MP3). Em SAF, prefere externalCacheDir.
+        // 3) Arquivo temporário: na própria pasta quando é arquivo comum (renameTo atômico sem cópia
+        // dupla para MP3); em SAF/MediaStore, no cache externo do app.
         val tmpDir =
-            localAlbumDir
+            (prepared.target as? AlbumFolder.FileFolder)?.dir
                 ?: File(context.externalCacheDir ?: context.cacheDir, "flac_download").apply { mkdirs() }
         val tmp = File(tmpDir, ".${id}.part")
         if (tmp.exists()) tmp.delete() // começa limpo; a retomada por Range acontece dentro de downloadResilient
@@ -270,10 +268,8 @@ class FlacDownloadWorker(
                     artist = artist,
                     album = album,
                     baseName = baseName,
-                    fileName = fileName,
                     tmp = tmp,
-                    safAlbumDir = safAlbumDir,
-                    localAlbumDir = localAlbumDir,
+                    target = prepared.target,
                     coverArtUrl = streamUrl.coverArtUrl ?: song.song.thumbnailUrl,
                     entryPoint = entryPoint,
                 )
@@ -330,10 +326,8 @@ class FlacDownloadWorker(
         val artist = ready.artist
         val album = ready.album
         val baseName = ready.baseName
-        val fileName = ready.fileName
         val tmp = ready.tmp
-        val safAlbumDir = ready.safAlbumDir
-        val localAlbumDir = ready.localAlbumDir
+        val target = ready.target
         val entryPoint = ready.entryPoint
         return try {
             // 4) Confere o que chegou: FLAC nativo íntegro recebe tags + capa; outro formato não é chamado de FLAC.
@@ -359,48 +353,31 @@ class FlacDownloadWorker(
                 else -> "audio/mpeg"
             }
             val cover = if (container == "flac") fetchCover(ready.coverArtUrl) else null
+            val artists = song.artists.map { it.name }.filter { it.isNotBlank() }.ifEmpty { listOf(artist) }
             val tags = FlacMetadataWriter.Tags(
                 title = song.song.title.ifBlank { title },
-                artists = song.artists.map { it.name }.filter { it.isNotBlank() }.ifEmpty { listOf(artist) },
+                artists = artists,
                 album = song.song.albumName ?: album.takeIf { it.isNotBlank() },
                 date = song.song.year?.toString(),
                 isrc = song.song.isrc,
+                albumArtist = artist.takeIf { it.isNotBlank() } ?: artists.firstOrNull(),
+                trackNumber = inputData.getInt(FlacDownloader.KEY_TRACK_NUMBER, 0).takeIf { it > 0 }?.toString(),
+                discNumber = inputData.getInt(FlacDownloader.KEY_DISC_NUMBER, 0).takeIf { it > 0 }?.toString(),
             )
 
             // Só substitui um arquivo existente (quebrado ou de qualidade menor) depois que o novo está pronto.
-            var savedPath = ""
-            if (safAlbumDir != null) {
-                safAlbumDir.listFiles().mapNotNull { it.name }
-                    .let { LibraryCheck.findExisting(title, it) }
-                    ?.let { safAlbumDir.findFile(it) }?.delete()
-                val file = safAlbumDir.createFile(mime, "$baseName.$ext") ?: return Result.failure()
-                try {
-                    val out = context.contentResolver.openOutputStream(file.uri) ?: error("Sem acesso à pasta")
-                    out.use { o -> writeFinal(tmp, o, container, tags, cover) }
-                } catch (e: Exception) {
-                    file.delete()
-                    throw e
-                }
-                savedPath = file.uri.path ?: fileName
-            } else if (localAlbumDir != null) {
-                localAlbumDir.list()?.toList().orEmpty()
-                    .let { LibraryCheck.findExisting(title, it) }
-                    ?.let { File(localAlbumDir, it) }?.delete()
-                val file = File(localAlbumDir, "$baseName.$ext")
-                try {
-                    if (container != "flac" && tmp.renameTo(file)) {
-                        // MP3/M4A/OGG na mesma partição: rename atômico sem cópia dupla!
-                    } else {
-                        FileOutputStream(file).use { o -> writeFinal(tmp, o, container, tags, cover) }
-                    }
-                } catch (e: Exception) {
-                    file.delete()
-                    throw e
-                }
-                savedPath = file.absolutePath
-            }
-            entryPoint.database().update(song.song.copy(dateDownload = LocalDateTime.now()))
-            val savedBytes = if (tmp.exists()) tmp.length() else File(savedPath).takeIf { savedPath.isNotEmpty() && it.exists() }?.length() ?: 0L
+            val existing = target.entries()
+            LibraryCheck.findExisting(title, existing.map { it.name })
+                ?.let { name -> existing.firstOrNull { it.name == name } }
+                ?.let { target.delete(it) }
+            val saved =
+                (target as? AlbumFolder.FileFolder)
+                    ?.takeIf { container != "flac" }
+                    ?.moveInto(tmp, baseName, ext, mime)
+                    ?: target.write(baseName, ext, mime) { o -> writeFinal(tmp, o, container, tags, cover) }
+
+            FlacDownloader.markDownloaded(entryPoint.database(), song.song)
+            val savedBytes = saved.bytes.takeIf { it > 0L } ?: tmp.takeIf { it.exists() }?.length() ?: 0L
             val elapsedMs = android.os.SystemClock.elapsedRealtime() - startedAtMs
             Timber.tag("DownloadBench").i(
                 "saved '%s' %s %d bytes in %d ms (%.2f MB/s)",
@@ -410,29 +387,31 @@ class FlacDownloadWorker(
             // o progresso fica na notificação e na tela de downloads.
             if (queuedOthers == 0) {
                 withContext(Dispatchers.Main) {
-                    val msg = context.getString(R.string.flac_download_saved, savedPath) +
+                    val msg = context.getString(R.string.flac_download_saved, saved.displayPath) +
                         if (container != "flac") " (${ext.uppercase()})" else ""
                     Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                 }
             }
             Result.success(androidx.work.workDataOf(FlacDownloader.OUT_BYTES to savedBytes, FlacDownloader.OUT_EXT to ext))
         } catch (e: IOException) {
-            // Queda de conexão / timeout: retenta (com backoff do WorkManager) até um limite,
-            // em vez de falhar o download de vez no primeiro tropeço de rede.
+            // Queda de conexão / disco: retenta (com backoff do WorkManager) até um limite,
+            // em vez de falhar o download de vez no primeiro tropeço.
             if (runAttemptCount < MAX_NETWORK_ATTEMPTS) {
                 Result.retry()
             } else {
                 showDownloadError(title)
-                Result.failure()
+                failWithReason(FlacDownloader.FlacFailureReason.WRITE_ERROR, title, e.message ?: e.javaClass.simpleName)
             }
         } catch (e: CancellationException) {
             throw e // cancelado pelo usuário (botão Cancelar): não é erro
+        } catch (e: SecurityException) {
+            showDownloadError(title)
+            failWithReason(FlacDownloader.FlacFailureReason.STORAGE_UNAVAILABLE, title, e.message ?: "SecurityException")
         } catch (e: Exception) {
             showDownloadError(title)
-            return Result.failure()
+            failWithReason(FlacDownloader.FlacFailureReason.UNKNOWN, title, "${e.javaClass.simpleName}: ${e.message.orEmpty()}")
         } finally {
             tmp.delete()
-            safDirectoryManager.clearCache()
         }
     }
 
@@ -501,10 +480,12 @@ class FlacDownloadWorker(
         }.getOrDefault(0)
 
     /**
-     * Tenta download paralelo multi-segmento (4 conexões HTTP Range simultâneas) quando o servidor
+     * Tenta download paralelo multi-segmento (2 conexões HTTP Range simultâneas) quando o servidor
      * anuncia Accept-Ranges: bytes e o arquivo tem >= 2 MB. Satura conexões Wi-Fi 5GHz >200 Mbps
      * mesmo quando o CDN limita a velocidade por conexão TCP individual.
      */
+    private class ParallelRangeUnsupported(message: String) : IOException(message)
+
     private suspend fun tryParallelRangeDownload(streamUrl: String, tmp: File): DlResult? {
         val headReq = Request.Builder()
             .url(streamUrl)
@@ -551,8 +532,19 @@ class FlacDownloadWorker(
                                     .header("Range", "bytes=${rangeStart + segWritten}-$rangeEnd")
                                     .build()
                                 httpClient.newCall(req).execute().use { resp ->
-                                    if (resp.code != HttpURLConnection.HTTP_PARTIAL && resp.code != HttpURLConnection.HTTP_OK) {
-                                        throw IOException("Segment HTTP ${resp.code}")
+                                    // Modo paralelo exige 206 + Content-Range exato. Um 200 traria o
+                                    // arquivo desde o byte 0 e seria gravado no meio do FLAC (corrupção
+                                    // silenciosa): aborta o paralelo e cai no download linear.
+                                    if (!RangeSegmentValidator.isValidPartialSegment(
+                                            code = resp.code,
+                                            contentRange = resp.header("Content-Range"),
+                                            expectedStart = rangeStart + segWritten,
+                                            expectedEnd = rangeEnd,
+                                            expectedTotal = totalBytes,
+                                        )
+                                    ) {
+                                        if (resp.code in RETRYABLE_STATUS) throw IOException("Segment HTTP ${resp.code}")
+                                        throw ParallelRangeUnsupported("segment $idx HTTP ${resp.code} range=${resp.header("Content-Range")}")
                                     }
                                     java.io.RandomAccessFile(tmp, "rw").use { raf ->
                                         raf.seek(rangeStart + segWritten)
@@ -590,6 +582,8 @@ class FlacDownloadWorker(
                                 }
                             } catch (e: CancellationException) {
                                 throw e
+                            } catch (e: ParallelRangeUnsupported) {
+                                throw e // servidor não respeita Range: sem novas tentativas em paralelo
                             } catch (e: IOException) {
                                 if (++segAttempt > 2) throw e
                                 backoff(segAttempt)
@@ -609,8 +603,9 @@ class FlacDownloadWorker(
         } catch (e: CancellationException) {
             tmp.delete()
             throw e
-        } catch (_: Exception) {
-            // Fallback transparente para download sequencial resiliente
+        } catch (e: Exception) {
+            // Fallback transparente para download sequencial resiliente (conexão única).
+            Timber.tag("FlacDownloadWorker").d("Range paralelo abortado: %s", e.message)
             tmp.delete()
             null
         }
@@ -618,7 +613,7 @@ class FlacDownloadWorker(
 
     /**
      * Baixa [streamUrl] para [tmp] de forma resiliente com pool de conexões HTTP (OkHttp),
-     * usando 4 segmentos paralelos por HTTP Range em arquivos >= 2 MB (satura Wi-Fi 5GHz) com
+     * usando 2 segmentos paralelos por HTTP Range em arquivos >= 2 MB com
      * fallback automático para stream único retomável por Range.
      */
     private suspend fun downloadResilient(streamUrl: String, tmp: File): DlResult {
@@ -827,20 +822,16 @@ class FlacDownloadWorker(
         }
         val notification = builder.build()
 
-        return if (Build.VERSION.SDK_INT >= 34) {
+        // ID agregado fixo: todos os workers atualizam a MESMA notificação (antes cada faixa criava a
+        // sua e uma playlist estourava o limite de ~5 atualizações/s do NotificationManager).
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             ForegroundInfo(
-                title.hashCode(),
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-            )
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            ForegroundInfo(
-                title.hashCode(),
+                FLAC_DOWNLOAD_NOTIFICATION_ID,
                 notification,
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
             )
         } else {
-            ForegroundInfo(title.hashCode(), notification)
+            ForegroundInfo(FLAC_DOWNLOAD_NOTIFICATION_ID, notification)
         }
     }
 
@@ -850,6 +841,8 @@ class FlacDownloadWorker(
         const val GROUP_FAILED = "zero_flac_failed"
         const val GROUP_ACTIVE = "zero_flac_active"
         const val FAILED_SUMMARY_ID = 0x5A_F1AC
+        /** Notificação foreground única (agregada) de todos os downloads FLAC/MP3 em andamento. */
+        const val FLAC_DOWNLOAD_NOTIFICATION_ID = 0x5A_F1AD
         // Máximo de reagendamentos do worker (WorkManager) em erro de rede antes de desistir.
         const val MAX_NETWORK_ATTEMPTS = 5
         // Máximo de tentativas internas (com retomada por Range) dentro de um único download.
@@ -859,8 +852,8 @@ class FlacDownloadWorker(
         // Status HTTP transitórios que merecem nova tentativa (rede/limite), não falha imediata.
         val RETRYABLE_STATUS = setOf(408, 425, 429, 500, 502, 503, 504)
 
-        // Pool compartilhado de conexões HTTP/TLS para downloads paralelos (4 segmentos x 6 faixas).
-        private const val PARALLEL_SEGMENTS = 4
+        // Pool compartilhado de conexões HTTP/TLS: no máximo 2 segmentos x 4 faixas = 8 conexões.
+        private const val PARALLEL_SEGMENTS = 2
         private const val PARALLEL_MIN_BYTES = 2L * 1024L * 1024L
 
         private val httpClient: OkHttpClient by lazy {
@@ -886,8 +879,8 @@ class FlacDownloadWorker(
             coverCache.evictAll()
         }
 
-        // Concorrência adaptativa para Qobuz (6 simultâneos no 5GHz; cai até 2 se houver 429/5xx).
-        private val downloadLimiter = AdaptiveLimiter(min = 2, max = 6, initial = 6)
+        // Concorrência adaptativa para Qobuz (até 4 simultâneos; cai até 2 se houver 429/5xx).
+        private val downloadLimiter = AdaptiveLimiter(min = 2, max = 4, initial = 3)
         // Redução suave para 2 slots quando a bateria está <= 20% fora do carregador.
         private val lowBatterySemaphore = Semaphore(2)
         // Pool de disco separado (3 slots) para reescrever tags FLAC sem travar os slots de rede.

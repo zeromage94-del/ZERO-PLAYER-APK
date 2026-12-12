@@ -18,10 +18,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
+import kotlinx.coroutines.CoroutineScope
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.db.MusicDatabase
 import moe.rukamori.archivetune.db.entities.Album
 import moe.rukamori.archivetune.db.entities.AlbumWithSongs
+import moe.rukamori.archivetune.download.DownloadTrackSeed
 import moe.rukamori.archivetune.download.DownloadUtil
 import moe.rukamori.archivetune.playback.PlayerConnection
 import moe.rukamori.archivetune.playback.queues.LocalAlbumRadio
@@ -31,11 +33,10 @@ import moe.rukamori.archivetune.ui.component.YumaBackButton
 import moe.rukamori.archivetune.ui.component.YumaTopBarTitle
 import moe.rukamori.archivetune.ui.menu.AlbumMenu
 import moe.rukamori.archivetune.ui.menu.SelectionSongMenu
-import moe.rukamori.archivetune.ui.utils.HeaderDownloadItem
+import moe.rukamori.archivetune.ui.screens.playlist.download.PlaylistDownloadLauncherState
+import moe.rukamori.archivetune.ui.screens.playlist.download.albumDownloadJobId
 import moe.rukamori.archivetune.ui.utils.HeaderDownloadState
 import moe.rukamori.archivetune.ui.utils.backToMain
-import moe.rukamori.archivetune.ui.utils.sendAddMissingDownloads
-import moe.rukamori.archivetune.ui.utils.sendRemoveDownloads
 
 @Composable
 fun AlbumEffects(
@@ -63,6 +64,9 @@ fun rememberAlbumActions(
     menuState: MenuState,
     navController: NavController,
     context: Context,
+    downloadLauncher: PlaylistDownloadLauncherState,
+    coroutineScope: CoroutineScope,
+    onRequestRemoveDownloads: (List<String>) -> Unit,
 ): AlbumActions {
     val downloadState = downloadUiState.downloadState
     val downloads = downloadUiState.downloads
@@ -137,24 +141,19 @@ fun rememberAlbumActions(
                 onDownload = {
                     when (downloadState) {
                         HeaderDownloadState.Completed -> {
-                            sendRemoveDownloads(
-                                context = context,
-                                songIds = currentAlbumWithSongs.songs.map { it.id },
-                            )
+                            // Apagar o álbum inteiro só depois de confirmar.
+                            onRequestRemoveDownloads(currentAlbumWithSongs.songs.map { it.id })
                         }
 
                         else -> {
                             downloadUiState.dismissed = false
-                            sendAddMissingDownloads(
-                                context = context,
-                                songs =
-                                    currentAlbumWithSongs.songs.map {
-                                        HeaderDownloadItem(
-                                            id = it.id,
-                                            title = it.song.title,
-                                        )
-                                    },
-                                downloads = downloads,
+                            // Mesmo seletor das playlists: FLAC Qobuz, MP3 320 Qobuz ou YouTube Music.
+                            val songs = currentAlbumWithSongs.songs
+                            downloadLauncher.open(
+                                scope = coroutineScope,
+                                jobId = albumDownloadJobId(currentAlbumWithSongs.album.id),
+                                name = currentAlbumWithSongs.album.title,
+                                loadSeeds = { songs.mapIndexed { index, song -> DownloadTrackSeed.of(song, trackNumber = index + 1) } },
                             )
                         }
                     }

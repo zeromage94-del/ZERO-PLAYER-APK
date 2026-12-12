@@ -1,9 +1,11 @@
 package moe.rukamori.archivetune.playback
 
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import moe.rukamori.archivetune.constants.AudioNormalizationKey
 import moe.rukamori.archivetune.constants.AudioQuality
 import moe.rukamori.archivetune.constants.AudioQualityKey
+import moe.rukamori.archivetune.constants.HiResOutputKey
 import moe.rukamori.archivetune.constants.LowDataModeKey
 import moe.rukamori.archivetune.constants.PureSoundKey
 import moe.rukamori.archivetune.constants.SkipSilenceKey
@@ -56,5 +58,30 @@ class PureSoundTest {
         prefs[TransitionModeKey] = TransitionMode.OFF.name
         prefs[LowDataModeKey] = true
         assertTrue(PureSound.brokenBy(prefs, LabSound()))
+    }
+
+    @Test
+    fun `instalacao nova e som puro entregam 24-bit sem truncar`() {
+        assertTrue(PureSound.hiResAllowed(mutablePreferencesOf(), LabSound(), labBypassed = false))
+        val prefs = mutablePreferencesOf(HiResOutputKey to false)
+        assertFalse(PureSound.hiResAllowed(prefs, LabSound(), labBypassed = false))
+        prefs.applyPureSound()
+        assertTrue(PureSound.hiResAllowed(prefs, LabSound(), labBypassed = false))
+    }
+
+    @Test
+    fun `processamento que so existe em 16-bit desliga a saida hi-res`() {
+        fun allowed(lab: LabSound = LabSound(), bypassed: Boolean = false, vararg prefs: Preferences.Pair<*>) =
+            PureSound.hiResAllowed(mutablePreferencesOf(*prefs), lab, bypassed)
+
+        assertFalse(allowed(LabSound(eq = true)))
+        assertFalse(allowed(LabSound(reverb = true)))
+        assertFalse(allowed(prefs = arrayOf(SkipSilenceKey to true)))
+        TransitionMode.entries.filter { it != TransitionMode.OFF }.forEach {
+            assertFalse(it.name, allowed(prefs = arrayOf(TransitionModeKey to it.name)))
+        }
+        // EQ em bypass não processa; normalização é ganho do AudioTrack e funciona em float
+        assertTrue(allowed(LabSound(eq = true), bypassed = true))
+        assertTrue(allowed(prefs = arrayOf(AudioNormalizationKey to true)))
     }
 }

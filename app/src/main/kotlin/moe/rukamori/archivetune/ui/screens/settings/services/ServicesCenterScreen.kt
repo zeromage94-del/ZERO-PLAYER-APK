@@ -29,6 +29,7 @@ import androidx.navigation.NavController
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.ui.component.PreferenceEntry
 import moe.rukamori.archivetune.ui.component.PreferenceGroup
+import moe.rukamori.archivetune.ui.navigation.SettingsRoutes
 import moe.rukamori.archivetune.ui.screens.settings.components.YumaSettingsScaffold
 import moe.rukamori.archivetune.ui.settings.SettingsDimensions
 
@@ -95,7 +96,7 @@ fun ServicesCenterScreen(
                     description = snapshot.youtubeAccount
                         ?: stringResource(R.string.service_youtube_hint),
                     icon = { Icon(painterResource(R.drawable.account), null) },
-                    onClick = { navController.navigate("settings/account") },
+                    onClick = { navController.navigate(SettingsRoutes.ACCOUNT) },
                     showChevron = true,
                 )
             }
@@ -114,7 +115,7 @@ fun ServicesCenterScreen(
                     },
                     description = snapshot.spotifyAccount ?: stringResource(R.string.service_spotify_hint),
                     icon = { Icon(painterResource(R.drawable.music_note), null) },
-                    onClick = { navController.navigate("settings/account") },
+                    onClick = { navController.navigate(SettingsRoutes.ACCOUNT) },
                     showChevron = true,
                 )
             }
@@ -137,7 +138,7 @@ fun ServicesCenterScreen(
                     },
                     description = qobuzMissingText(snapshot),
                     icon = { Icon(painterResource(R.drawable.lock), null) },
-                    onClick = { navController.navigate("settings/audio_lab/quality") },
+                    onClick = { navController.navigate(SettingsRoutes.AUDIO_LAB_QUALITY) },
                     showChevron = true,
                 )
             }

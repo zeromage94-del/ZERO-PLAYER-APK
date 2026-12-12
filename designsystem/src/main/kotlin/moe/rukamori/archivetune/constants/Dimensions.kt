@@ -58,7 +58,6 @@ const val NavigationTabSelectionDurationMs = 320
 const val NavigationTabContentDurationMs = 250
 
 // Overflow menu slot
-val NavigationBarOverflowPaddingHorizontal = 4.dp
 
 
 val MiniPlayerHeight = 64.dp

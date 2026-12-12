@@ -197,7 +197,7 @@ internal object UsbAudioDescriptors {
         val setting = settings.firstOrNull() ?: return null
         val control = setting.controlInterface
         val outputs = entities.values.filter { it.subtype == 0x03 && it.terminalType != 0x0101 && entities[control to it.id] === it }
-        val found = mutableSetOf<VolumeUnit>()
+        val found = mutableListOf<Pair<Entity, VolumeUnit>>()
         for (output in outputs) {
             var id = output.source.firstOrNull() ?: continue
             var unit: VolumeUnit? = null
@@ -211,16 +211,22 @@ internal object UsbAudioDescriptors {
                 if (entity.source.size != 1) break
                 id = entity.source.first()
             }
-            if (id == setting.terminalLink && unit != null) found += unit
+            if (id == setting.terminalLink && unit != null) found += output to unit
         }
-        return found.singleOrNull()
+        // DACs com várias saídas (ex.: 3.5 mm + 4.4 mm balanceada): preferir o terminal Headphones (0x0302)
+        // em vez de desistir do controle de volume quando há mais de uma unidade.
+        return found.firstOrNull { it.first.terminalType == HeadphonesTerminal }?.second
+            ?: found.firstOrNull()?.second
     }
+
+    private const val HeadphonesTerminal = 0x0302
 
     fun plans(dac: Dac, rate: Int, channels: Int, sourceBits: Int): List<Plan> =
         dac.settings
-            .filter { it.channels == channels && it.bitResolution >= sourceBits && it.subslot * 8 >= it.bitResolution }
+            // Faixas mono também tocam em settings 2ch (upmix L=R no PassPcm): a maioria dos DACs USB só expõe estéreo.
+            .filter { PassPcm.canCarry(channels, it.channels) && it.bitResolution >= sourceBits && it.subslot * 8 >= it.bitResolution }
             .filter { s -> s.uac2 || s.rates.any { (low, high) -> rate in low..high } }
-            .sortedWith(compareBy({ it.subslot }, { it.bitResolution }))
+            .sortedWith(compareBy({ it.channels != channels }, { it.subslot }, { it.bitResolution }))
             .mapNotNull { s -> planFor(s, rate) }
 
     private fun planFor(s: Setting, rate: Int): Plan? {

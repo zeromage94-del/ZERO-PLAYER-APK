@@ -34,6 +34,9 @@ data class TrackQuery(
      */
     fun searchTerms(): List<String> = buildList {
         isrc?.takeIf { it.isNotBlank() }?.let(::add)
+        // Metadados vindos do YouTube: "Artista - Topic", "ArtistaVEVO", "(Official Video)", "[HD]".
+        val artist = stripArtistNoise(this@TrackQuery.artist)
+        val title = stripTitleNoise(this@TrackQuery.title)
         val full = "$artist $title".trim()
         add(full)
         val primary = artist.substringBefore(",").trim()
@@ -57,6 +60,23 @@ data class TrackQuery(
             """\s+-\s+(?:from\b.*|\d{4}\s+remaster(?:ed)?.*|remaster(?:ed)?.*|.*?\b(?:version|edit)\b.*|original(?:\s+\w+)*\s+mix.*|spider-man\b.*|.*?soundtrack.*)""",
             RegexOption.IGNORE_CASE,
         )
+
+        private val ARTIST_NOISE_REGEX = Regex("""(?i)\s*-\s*topic\s*$|\s*vevo\s*$""")
+        private val TITLE_NOISE_REGEX = Regex(
+            """(?i)\s*[(\[]\s*(?:official\s+(?:music\s+)?(?:video|audio)|official\s+lyrics?\s+video|lyrics?\s+video|visualizer|hd|hq|4k)\s*[)\]]|\s+-\s+official\s+(?:music\s+)?(?:video|audio)\s*$""",
+        )
+
+        /** Remove sufixos de canal do YouTube ("- Topic", "VEVO") do nome do artista. */
+        fun stripArtistNoise(rawArtist: String): String =
+            rawArtist.replace(ARTIST_NOISE_REGEX, "").trim().ifEmpty { rawArtist.trim() }
+
+        /** Remove marcas de vídeo do YouTube ("(Official Video)", "[HD]", "[4K]"...) do título. */
+        fun stripTitleNoise(rawTitle: String): String =
+            rawTitle
+                .replace(TITLE_NOISE_REGEX, " ")
+                .replace(Regex("""\s+"""), " ")
+                .trim()
+                .ifEmpty { rawTitle.trim() }
 
         fun stripBenignTitleSuffixes(rawTitle: String): String =
             rawTitle

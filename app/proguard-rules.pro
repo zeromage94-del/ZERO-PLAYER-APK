@@ -101,6 +101,9 @@
 ## Queue Persistence Rules
 # Keep queue-related classes to prevent serialization issues in release builds
 -keep class moe.rukamori.archivetune.models.PersistQueue { *; }
+# MediaMetadata (module :database) is nested in the legacy queue.bin payload; keep it so the
+# one-time migration to queue_v2.json can still deserialize queues saved by older Release builds.
+-keep class moe.rukamori.archivetune.models.MediaMetadata** { *; }
 -keep class moe.rukamori.archivetune.models.PersistPlayerState { *; }
 -keep class moe.rukamori.archivetune.models.QueueData { *; }
 -keep class moe.rukamori.archivetune.models.QueueType { *; }

@@ -69,6 +69,9 @@ internal fun MusicService.resolveTargetDataKey(mediaId: String, source: Playback
     return versioned
 }
 
+/** Origens lossless reais (Qobuz). Provedores lossless antigos de terceiros foram removidos. */
+private val QobuzOrigins = setOf("qobuz", "qbdlx")
+
 internal fun MusicService.buildResolvedFlacDataSpec(
     dataSpec: DataSpec,
     mediaId: String,
@@ -76,10 +79,9 @@ internal fun MusicService.buildResolvedFlacDataSpec(
     explicitKey: String? = null,
 ): DataSpec {
     val headers = mutableMapOf<String, String>()
-    if (streamUrl.origin in listOf("squid", "kennyy", "arcod", "qobuz", "qbdlx")) {
+    if (streamUrl.origin in QobuzOrigins) {
         headers["User-Agent"] =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
-        headers["Referer"] = "https://music.youtube.com/"
     }
 
     val targetKey = explicitKey ?: resolveTargetDataKey(mediaId, PlaybackSource.FLAC)
@@ -105,7 +107,7 @@ internal fun MusicService.buildResolvedFlacDataSpec(
                 itag = 0,
                 mimeType = "audio/flac",
                 codecs = streamUrl.codec ?: "flac",
-                bitrate = streamUrl.bitrateKbps ?: 0,
+                bitrate = (streamUrl.bitrateKbps ?: 0) * 1000,
                 sampleRate = streamUrl.sampleRateHz,
                 contentLength = preservedLength,
                 loudnessDb = existing?.loudnessDb,

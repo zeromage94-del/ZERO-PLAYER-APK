@@ -555,7 +555,6 @@ private fun formatChannelCount(channels: Int): String? = when {
 @Composable
 private fun processorLabel(processor: AudioSignalPathState.DspProcessor): String = when (processor) {
     AudioSignalPathState.DspProcessor.CUSTOM_EQ -> stringResource(R.string.signal_path_dsp_eq)
-    AudioSignalPathState.DspProcessor.STAGE -> stringResource(R.string.signal_path_dsp_stage)
     AudioSignalPathState.DspProcessor.SPATIAL -> stringResource(R.string.signal_path_dsp_spatial)
     AudioSignalPathState.DspProcessor.REVERB -> stringResource(R.string.signal_path_dsp_reverb)
     AudioSignalPathState.DspProcessor.LOUDNESS -> stringResource(R.string.signal_path_dsp_loudness)

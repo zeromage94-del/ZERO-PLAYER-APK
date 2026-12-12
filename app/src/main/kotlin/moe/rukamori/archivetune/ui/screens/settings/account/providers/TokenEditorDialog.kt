@@ -124,7 +124,7 @@ fun TokenEditorDialog(
         },
         isMasked = false,
         extraContent = {
-            InfoLabel(text = "Cole o cookie do YouTube Music (contendo SAPISID / __Secure-3PAPISID) diretamente aqui ou no formato completo.")
+            InfoLabel(text = stringResource(R.string.token_editor_cookie_hint))
         },
     )
 }

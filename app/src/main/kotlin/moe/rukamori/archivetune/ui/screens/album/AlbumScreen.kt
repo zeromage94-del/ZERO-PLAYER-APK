@@ -21,6 +21,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -61,6 +64,13 @@ import moe.rukamori.archivetune.ui.screens.album.albumOtherVersionsSection
 import moe.rukamori.archivetune.ui.screens.album.albumSongsSection
 import moe.rukamori.archivetune.ui.screens.album.albumStatePlaceholders
 import moe.rukamori.archivetune.ui.screens.album.rememberAlbumActions
+import moe.rukamori.archivetune.download.PlaylistDownloadCoordinator
+import moe.rukamori.archivetune.ui.screens.playlist.download.ConfirmRemoveCollectionDownloadsDialog
+import moe.rukamori.archivetune.ui.screens.playlist.download.PlaylistDownloadLauncherDialogs
+import moe.rukamori.archivetune.ui.screens.playlist.download.PlaylistDownloadPanelHost
+import moe.rukamori.archivetune.ui.screens.playlist.download.albumDownloadJobId
+import moe.rukamori.archivetune.ui.screens.playlist.download.rememberPlaylistDownloadLauncher
+import moe.rukamori.archivetune.ui.utils.sendRemoveDownloads
 import moe.rukamori.archivetune.ui.screens.album.rememberAlbumDownloadUiState
 import moe.rukamori.archivetune.ui.screens.album.rememberAlbumSelectionState
 import moe.rukamori.archivetune.ui.screens.album.rememberAlbumUiState
@@ -97,6 +107,9 @@ fun AlbumScreen(
     val selectionState = rememberAlbumSelectionState(screenUiState.albumWithSongs, hideExplicit)
     val downloadUiState = rememberAlbumDownloadUiState()
     val hazeState = remember { HazeState() }
+    val downloadLauncher = rememberPlaylistDownloadLauncher()
+    var pendingRemoveIds by remember { mutableStateOf<List<String>?>(null) }
+    LaunchedEffect(Unit) { PlaylistDownloadCoordinator.ensureLoaded(context) }
 
     AlbumEffects(
         albumWithSongs = screenUiState.albumWithSongs,
@@ -113,6 +126,9 @@ fun AlbumScreen(
             menuState = menuState,
             navController = navController,
             context = context,
+            downloadLauncher = downloadLauncher,
+            coroutineScope = scope,
+            onRequestRemoveDownloads = { ids -> pendingRemoveIds = ids },
         )
 
     val currentAlbumWithSongs = screenUiState.albumWithSongs
@@ -161,6 +177,14 @@ fun AlbumScreen(
                         disableBlur = disableBlur,
                         onArtistClick = { artistId -> navController.navigate("artist/$artistId") },
                     )
+
+                    item(key = "album_download_panel") {
+                        PlaylistDownloadPanelHost(
+                            playlistId = albumDownloadJobId(currentAlbumWithSongs.album.id),
+                            downloadUtil = downloadUtil,
+                            onResume = null,
+                        )
+                    }
 
                     albumSongsSection(
                         wrappedSongs = selectionState.wrappedSongs,
@@ -246,5 +270,17 @@ fun AlbumScreen(
                 },
             )
         }
+    }
+
+    PlaylistDownloadLauncherDialogs(downloadLauncher)
+    pendingRemoveIds?.let { ids ->
+        ConfirmRemoveCollectionDownloadsDialog(
+            trackCount = ids.size,
+            onConfirm = {
+                pendingRemoveIds = null
+                sendRemoveDownloads(context = context, songIds = ids)
+            },
+            onDismiss = { pendingRemoveIds = null },
+        )
     }
 }

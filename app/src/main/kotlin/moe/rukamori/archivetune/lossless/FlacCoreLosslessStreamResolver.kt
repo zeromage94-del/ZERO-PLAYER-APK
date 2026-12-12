@@ -15,18 +15,27 @@ class FlacCoreLosslessStreamResolver @Inject constructor(
 ) : LosslessStreamResolver {
     override suspend fun resolve(song: Song, quality: FlacQuality): StreamUrl? = resolveFormat(song, quality.streamQuality)
 
-    override suspend fun resolveFormat(song: Song, formatId: Int): StreamUrl? {
+    override suspend fun resolveFormat(song: Song, formatId: Int): StreamUrl? = resolveInternal(song, formatId, forDownload = false)
+
+    override suspend fun resolveForDownload(song: Song, quality: FlacQuality): StreamUrl? =
+        resolveInternal(song, quality.streamQuality, forDownload = true)
+
+    override suspend fun resolveFormatForDownload(song: Song, formatId: Int): StreamUrl? =
+        resolveInternal(song, formatId, forDownload = true)
+
+    private suspend fun resolveInternal(song: Song, formatId: Int, forDownload: Boolean): StreamUrl? {
         val artistName = song.artists.mapNotNull { it.name.takeIf(String::isNotBlank) }.joinToString(", ")
         val query = TrackQuery(
             artist = artistName,
             title = song.title,
-            album = song.album?.title,
+            album = song.album?.title ?: song.song.albumName?.takeIf { it.isNotBlank() },
             isrc = song.song.isrc?.takeIf { it.isNotBlank() },
-            durationMs = song.song.duration * 1000L,
+            // Duração desconhecida (0/-1) vira null: não penaliza o matcher com drift falso.
+            durationMs = song.song.duration.takeIf { it > 0 }?.times(1000L),
             explicit = song.song.explicit
         )
         
-        val flacUrl = registry.resolve(query, formatId) ?: return null
+        val flacUrl = registry.resolve(query, formatId, forDownload) ?: return null
         
         return StreamUrl(
             url = flacUrl.url,

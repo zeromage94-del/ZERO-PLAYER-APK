@@ -24,6 +24,7 @@ internal fun MusicService.getOrCreateStreamPrefetcher(): StreamPrefetcher {
     val prefetcher = StreamPrefetcher(
         cacheSpec = PrefetchCacheSpec(
             downloadCache = downloadCache,
+            playerCache = playerCache,
             extractorPlaybackUrlCache = extractorPlaybackUrlCache,
             losslessUrlCache = losslessUrlCache,
             remotePlaybackTrackingUrlCache = remotePlaybackTrackingUrlCache,
@@ -64,8 +65,11 @@ internal fun MusicService.getOrCreateStreamPrefetcher(): StreamPrefetcher {
             override fun createTransientSong(metadata: MediaMetadata) =
                 moe.rukamori.archivetune.playback.resolvers.createTransientSongFromMedia(metadata)
 
+            override val audioNormalizationEnabled: Boolean
+                get() = this@getOrCreateStreamPrefetcher.audioNormalizationEnabled
+
             override fun calculateAudioNormalization(format: FormatEntity) =
-                this@getOrCreateStreamPrefetcher.calculateAudioNormalizationFactor(format, normalizeAudio = true)
+                this@getOrCreateStreamPrefetcher.calculateAudioNormalizationFactor(format, normalizeAudio = audioNormalizationEnabled)
 
             override fun kickOffTrackAnalysis(mediaId: String, mediaItem: MediaItem?) {
                 this@getOrCreateStreamPrefetcher.kickOffTrackAnalysis(mediaId, mediaItem)

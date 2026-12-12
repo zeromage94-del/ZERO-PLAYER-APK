@@ -45,7 +45,6 @@ class BuildOnboardingUiStateUseCase
                 versionName = BuildConfig.VERSION_NAME,
                 pages = pages,
                 permissions = ImmutableList.copyOf(data.permissions.map { it.toUiModel() }),
-                communityActions = communityActions,
             )
 
         private fun variantLabelResId(): Int =
@@ -69,7 +68,6 @@ class BuildOnboardingUiStateUseCase
             when (this) {
                 OnboardingPermissionId.NOTIFICATIONS -> R.string.onboarding_permission_notifications_title
                 OnboardingPermissionId.LOCAL_AUDIO -> R.string.permission_storage_title
-                OnboardingPermissionId.MICROPHONE -> R.string.music_recognition_permission_title
                 OnboardingPermissionId.BLUETOOTH_CONNECT -> R.string.onboarding_permission_bluetooth_connect_title
                 OnboardingPermissionId.NETWORK -> R.string.onboarding_permission_network_title
                 OnboardingPermissionId.PLAYBACK_SERVICE -> R.string.onboarding_permission_playback_service_title
@@ -82,7 +80,6 @@ class BuildOnboardingUiStateUseCase
             when (this) {
                 OnboardingPermissionId.NOTIFICATIONS -> R.string.onboarding_permission_notifications_desc
                 OnboardingPermissionId.LOCAL_AUDIO -> R.string.permission_storage_desc
-                OnboardingPermissionId.MICROPHONE -> R.string.music_recognition_permission_desc
                 OnboardingPermissionId.BLUETOOTH_CONNECT -> R.string.onboarding_permission_bluetooth_connect_desc
                 OnboardingPermissionId.NETWORK -> R.string.onboarding_permission_network_desc
                 OnboardingPermissionId.PLAYBACK_SERVICE -> R.string.onboarding_permission_playback_service_desc
@@ -95,7 +92,6 @@ class BuildOnboardingUiStateUseCase
             when (this) {
                 OnboardingPermissionId.NOTIFICATIONS -> R.drawable.music_note
                 OnboardingPermissionId.LOCAL_AUDIO -> R.drawable.storage
-                OnboardingPermissionId.MICROPHONE -> R.drawable.mic
                 OnboardingPermissionId.BLUETOOTH_CONNECT -> R.drawable.bluetooth
                 OnboardingPermissionId.NETWORK -> R.drawable.wifi_proxy
                 OnboardingPermissionId.PLAYBACK_SERVICE -> R.drawable.library_music
@@ -128,9 +124,6 @@ class BuildOnboardingUiStateUseCase
                         iconResId = R.drawable.format_paint,
                     ),
                 )
-
-            // sem pedidos de estrela, doação ou convites externos no onboarding
-            val communityActions = ImmutableList.of<OnboardingCommunityActionUiModel>()
         }
     }
 

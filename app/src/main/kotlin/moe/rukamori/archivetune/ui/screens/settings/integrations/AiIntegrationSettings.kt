@@ -91,18 +91,12 @@ import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.LocalPlayerAwareWindowInsets
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.ai.AiModelOption
-import moe.rukamori.archivetune.constants.AiApiKeyKey
 import moe.rukamori.archivetune.constants.AiApiValidationStatus
 import moe.rukamori.archivetune.constants.AiApiValidationStatusKey
-import moe.rukamori.archivetune.constants.AiCustomEndpointKey
-import moe.rukamori.archivetune.constants.AiCustomModelKey
-import moe.rukamori.archivetune.constants.AiProvider
-import moe.rukamori.archivetune.constants.AiProviderKey
 import moe.rukamori.archivetune.constants.AiSelectedModelKey
+import moe.rukamori.archivetune.constants.OpenAiApiKeyEncryptedKey
 import moe.rukamori.archivetune.ui.component.DefaultDialog
-import moe.rukamori.archivetune.ui.component.EditTextPreference
 import moe.rukamori.archivetune.ui.component.IconButton
-import moe.rukamori.archivetune.ui.component.ListPreference
 import moe.rukamori.archivetune.ui.component.PreferenceEntry
 import moe.rukamori.archivetune.ui.component.PreferenceGroup
 import moe.rukamori.archivetune.ui.utils.backToMain
@@ -121,13 +115,12 @@ fun AiIntegrationSettings(
     val context = LocalContext.current
     val actionState by viewModel.actionState.collectAsStateWithLifecycle()
     val availableModels by viewModel.availableModels.collectAsStateWithLifecycle()
-    val (provider, setProvider) = rememberEnumPreference(AiProviderKey, AiProvider.NONE)
-    val (apiKey, setApiKey) = rememberPreference(AiApiKeyKey, "")
-    val (customEndpoint, setCustomEndpoint) = rememberPreference(AiCustomEndpointKey, "")
+    // Só a presença do blob cifrado é lida na UI; a chave em claro nunca sai do ViewModel.
+    val (encryptedApiKey) = rememberPreference(OpenAiApiKeyEncryptedKey, "")
+    val hasApiKey = encryptedApiKey.isNotBlank()
     val (validationStatus, setValidationStatus) =
         rememberEnumPreference(AiApiValidationStatusKey, AiApiValidationStatus.UNKNOWN)
     val (selectedModel, setSelectedModel) = rememberPreference(AiSelectedModelKey, "")
-    val (customModel, setCustomModel) = rememberPreference(AiCustomModelKey, "")
     var showApiKeyDialog by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -136,29 +129,14 @@ fun AiIntegrationSettings(
         }
     }
 
-    val hasCustomEndpoint = provider != AiProvider.CUSTOM || customEndpoint.isNotBlank()
-    val hasApiConfiguration = provider != AiProvider.NONE && apiKey.isNotBlank() && hasCustomEndpoint
-    val hasModelConfiguration =
-        when (provider) {
-            AiProvider.CUSTOM -> customModel.isNotBlank()
-            AiProvider.NONE -> false
-            else -> selectedModel.isNotBlank()
-        }
-    val canUseModelPicker =
-        provider != AiProvider.NONE &&
-            provider != AiProvider.CUSTOM &&
-            apiKey.isNotBlank()
-    val canTestApi = hasApiConfiguration && hasModelConfiguration && !actionState.isTesting
+    val canTestApi = hasApiKey && !actionState.isTesting
 
     if (showApiKeyDialog) {
         ApiKeyDialog(
-            value = apiKey,
+            hasStoredKey = hasApiKey,
             onDismiss = { showApiKeyDialog = false },
-            onSave = { value ->
-                setApiKey(value.trim())
-                setValidationStatus(AiApiValidationStatus.UNKNOWN)
-                viewModel.clearAvailableModels()
-            },
+            onSave = viewModel::saveApiKey,
+            onRemove = viewModel::removeApiKey,
         )
     }
 
@@ -169,87 +147,32 @@ fun AiIntegrationSettings(
     ) {
         PreferenceGroup(title = stringResource(R.string.ai_provider_settings)) {
             item {
-                ListPreference(
-                    title = { Text(stringResource(R.string.ai_provider)) },
-                    description = stringResource(R.string.ai_provider_desc),
-                    icon = { Icon(painterResource(R.drawable.auto_awesome), null) },
-                    selectedValue = provider,
-                    values =
-                        listOf(
-                            AiProvider.CHATGPT,
-                            AiProvider.GEMINI,
-                            AiProvider.CLAUDE,
-                            AiProvider.OPENROUTER,
-                            AiProvider.CUSTOM,
-                            AiProvider.NONE,
-                        ),
-                    valueText = { it.label() },
-                    onValueSelected = { selectedProvider ->
-                        if (provider != selectedProvider) {
-                            setSelectedModel("")
-                            viewModel.clearAvailableModels()
-                        }
-                        setProvider(selectedProvider)
-                        setValidationStatus(AiApiValidationStatus.UNKNOWN)
-                    },
-                )
-            }
-
-            item(visible = provider == AiProvider.CUSTOM) {
-                EditTextPreference(
-                    title = { Text(stringResource(R.string.ai_custom_endpoint)) },
-                    icon = { Icon(painterResource(R.drawable.website), null) },
-                    value = customEndpoint,
-                    onValueChange = {
-                        setCustomEndpoint(it.trim())
-                        setValidationStatus(AiApiValidationStatus.UNKNOWN)
-                        viewModel.clearError()
-                    },
-                    isInputValid = { it.startsWith("https://") || it.startsWith("http://") },
+                PreferenceEntry(
+                    title = { Text(stringResource(R.string.ai_api_key)) },
+                    description =
+                        if (hasApiKey) {
+                            stringResource(R.string.ai_api_key_configured)
+                        } else {
+                            stringResource(R.string.ai_api_key_missing)
+                        },
+                    icon = { Icon(painterResource(R.drawable.token), null) },
+                    onClick = { showApiKeyDialog = true },
                 )
             }
 
             item {
-                PreferenceEntry(
-                    title = { Text(stringResource(R.string.ai_api_key)) },
-                    description =
-                        if (apiKey.isBlank()) {
-                            stringResource(R.string.ai_api_key_missing)
-                        } else {
-                            stringResource(R.string.ai_api_key_configured)
-                        },
-                    icon = { Icon(painterResource(R.drawable.token), null) },
-                    onClick = { showApiKeyDialog = true },
-                    isEnabled = provider != AiProvider.NONE,
-                )
-            }
-
-            item(visible = provider != AiProvider.NONE && provider != AiProvider.CUSTOM) {
                 ModelPickerPreference(
                     selectedModel = selectedModel,
                     availableModels = availableModels,
                     isFetching = actionState.isFetchingModels,
-                    isEnabled = canUseModelPicker,
-                    canFetch = apiKey.isNotBlank() && !actionState.isFetchingModels,
+                    isEnabled = hasApiKey,
+                    canFetch = hasApiKey && !actionState.isFetchingModels,
                     onModelSelected = {
                         setSelectedModel(it)
                         setValidationStatus(AiApiValidationStatus.UNKNOWN)
                         viewModel.clearError()
                     },
-                    onFetch = { viewModel.fetchModels(provider, apiKey, customEndpoint) },
-                )
-            }
-
-            item(visible = provider == AiProvider.CUSTOM) {
-                EditTextPreference(
-                    title = { Text(stringResource(R.string.ai_model)) },
-                    icon = { Icon(painterResource(R.drawable.auto_awesome), null) },
-                    value = customModel,
-                    onValueChange = {
-                        setCustomModel(it)
-                        setValidationStatus(AiApiValidationStatus.UNKNOWN)
-                        viewModel.clearError()
-                    },
+                    onFetch = viewModel::fetchModels,
                 )
             }
 
@@ -344,11 +267,13 @@ fun AiIntegrationSettings(
 
 @Composable
 private fun ApiKeyDialog(
-    value: String,
+    hasStoredKey: Boolean,
     onDismiss: () -> Unit,
     onSave: (String) -> Unit,
+    onRemove: () -> Unit,
 ) {
-    var field by remember { mutableStateOf(TextFieldValue(value)) }
+    // A chave salva fica cifrada e nunca volta para o campo: digitar substitui a atual.
+    var field by remember { mutableStateOf(TextFieldValue("")) }
 
     DefaultDialog(
         onDismiss = onDismiss,
@@ -357,9 +282,14 @@ private fun ApiKeyDialog(
         buttons = {
             ApiKeyDialogButtons(
                 canSave = field.text.isNotBlank(),
+                canRemove = hasStoredKey,
                 onDismiss = onDismiss,
                 onSave = {
-                    onSave(field.text)
+                    onSave(field.text.trim())
+                    onDismiss()
+                },
+                onRemove = {
+                    onRemove()
                     onDismiss()
                 },
             )
@@ -379,9 +309,19 @@ private fun ApiKeyDialog(
 @Composable
 private fun RowScope.ApiKeyDialogButtons(
     canSave: Boolean,
+    canRemove: Boolean,
     onDismiss: () -> Unit,
     onSave: () -> Unit,
+    onRemove: () -> Unit,
 ) {
+    if (canRemove) {
+        TextButton(onClick = onRemove, shapes = ButtonDefaults.shapes()) {
+            Text(
+                text = stringResource(R.string.ai_remove_credential),
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+    }
     TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) {
         Text(stringResource(android.R.string.cancel))
     }
@@ -393,17 +333,6 @@ private fun RowScope.ApiKeyDialogButtons(
         Text(stringResource(R.string.save))
     }
 }
-
-@Composable
-private fun AiProvider.label(): String =
-    when (this) {
-        AiProvider.CHATGPT -> "ChatGPT"
-        AiProvider.GEMINI -> "Gemini"
-        AiProvider.CLAUDE -> "Claude"
-        AiProvider.OPENROUTER -> "OpenRouter"
-        AiProvider.CUSTOM -> stringResource(R.string.custom)
-        AiProvider.NONE -> stringResource(R.string.ai_provider_none)
-    }
 
 @Composable
 private fun AiApiValidationStatus.label(): String =

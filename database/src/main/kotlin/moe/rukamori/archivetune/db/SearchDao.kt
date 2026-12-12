@@ -25,13 +25,64 @@ interface SearchDao {
         previewSize: Int = Int.MAX_VALUE,
     ): Flow<List<Song>>
 
+    /**
+     * Título por FTS4 `unicode61` (ignora acento: "cafe" acha "Café"), título por substring (como
+     * antes) ou nome de qualquer artista da faixa.
+     */
+    @Transaction
+    @Query(
+        """
+        SELECT song.* FROM song
+        WHERE song.inLibrary IS NOT NULL AND (
+            song.rowid IN (SELECT docid FROM song_fts WHERE song_fts MATCH :ftsQuery)
+            OR song.title LIKE '%' || :query || '%'
+            OR EXISTS (
+                SELECT 1 FROM song_artist_map JOIN artist ON artist.id = song_artist_map.artistId
+                WHERE song_artist_map.songId = song.id AND artist.name LIKE '%' || :query || '%'
+            )
+        )
+        LIMIT :previewSize
+        """,
+    )
+    fun searchSongsFtsInternal(
+        query: String,
+        ftsQuery: String,
+        previewSize: Int = Int.MAX_VALUE,
+    ): Flow<List<Song>>
+
     fun searchSongs(
         query: String,
         previewSize: Int = Int.MAX_VALUE,
-    ): Flow<List<Song>> = searchSongsInternal(query, previewSize)
+    ): Flow<List<Song>> {
+        val ftsQuery = FtsQuerySanitizer.toFtsPrefixQuery(query) ?: return searchSongsInternal(query, previewSize)
+        return searchSongsFtsInternal(query, ftsQuery, previewSize)
+    }
 
     @Query("SELECT COUNT(1) FROM song WHERE title LIKE '%' || :query || '%' AND inLibrary IS NOT NULL")
-    suspend fun searchSongsCount(query: String): Int
+    suspend fun searchSongsCountInternal(query: String): Int
+
+    @Query(
+        """
+        SELECT COUNT(1) FROM song
+        WHERE song.inLibrary IS NOT NULL AND (
+            song.rowid IN (SELECT docid FROM song_fts WHERE song_fts MATCH :ftsQuery)
+            OR song.title LIKE '%' || :query || '%'
+            OR EXISTS (
+                SELECT 1 FROM song_artist_map JOIN artist ON artist.id = song_artist_map.artistId
+                WHERE song_artist_map.songId = song.id AND artist.name LIKE '%' || :query || '%'
+            )
+        )
+        """,
+    )
+    suspend fun searchSongsFtsCountInternal(
+        query: String,
+        ftsQuery: String,
+    ): Int
+
+    suspend fun searchSongsCount(query: String): Int {
+        val ftsQuery = FtsQuerySanitizer.toFtsPrefixQuery(query) ?: return searchSongsCountInternal(query)
+        return searchSongsFtsCountInternal(query, ftsQuery)
+    }
 
     @Transaction
     @SuppressWarnings(RoomWarnings.QUERY_MISMATCH)

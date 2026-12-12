@@ -1,7 +1,11 @@
 package moe.rukamori.archivetune.ui.screens.playlist.spotify
 
+import android.content.Context
+import android.net.Uri
 import android.os.Environment
 import android.os.StatFs
+import android.provider.DocumentsContract
+import android.system.Os
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -41,21 +45,30 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.R
+import moe.rukamori.archivetune.constants.DownloadLocationUriKey
 import moe.rukamori.archivetune.download.PlaylistDownloadFormat
+import moe.rukamori.archivetune.download.PlaylistDownloadFormatOptions
 import moe.rukamori.archivetune.download.PlaylistDownloadProgressCalculator
 import moe.rukamori.archivetune.download.PlaylistDownloadSnapshot
 import moe.rukamori.archivetune.download.PlaylistOfflineStatus
 import moe.rukamori.archivetune.download.TrackTransferState
+import moe.rukamori.archivetune.utils.dataStore
+import moe.rukamori.archivetune.utils.getAsync
 
 @Composable
 internal fun PlaylistDownloadFormatDialog(
@@ -66,17 +79,16 @@ internal fun PlaylistDownloadFormatDialog(
     onDismiss: () -> Unit,
     onConfirm: (PlaylistDownloadFormat) -> Unit,
 ) {
-    val safeInitial = when {
-        !canDownloadQobuz -> PlaylistDownloadFormat.YOUTUBE
-        initialFormat == PlaylistDownloadFormat.YOUTUBE -> PlaylistDownloadFormat.FLAC
-        else -> initialFormat
-    }
+    val safeInitial = PlaylistDownloadFormatOptions.initialSelection(initialFormat, canDownloadQobuz)
     var selected by remember(safeInitial) { mutableStateOf(safeInitial) }
-    val freeBytes = remember { availableDownloadBytes() }
+    val context = LocalContext.current
+    val freeBytes by produceState<Long?>(initialValue = null) {
+        value = withContext(Dispatchers.IO) { availableDownloadBytes(context.applicationContext) }
+    }
     val selectedEstimatedBytes = remember(trackCount, selected) {
         PlaylistDownloadProgressCalculator.estimatePlaylistBytes(trackCount, selected)
     }
-    val lowSpaceWarning = freeBytes != null && selectedEstimatedBytes > freeBytes
+    val lowSpaceWarning = freeBytes?.let { selectedEstimatedBytes > it } == true
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -89,27 +101,34 @@ internal fun PlaylistDownloadFormatDialog(
         },
         title = {
             Text(
-                text = "Baixar playlist completa",
+                text = stringResource(R.string.playlist_download_title),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
             )
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                val freeLabel = freeBytes?.let { " · Espaço livre: ${PlaylistDownloadProgressCalculator.formatBytes(it)}" }.orEmpty()
+                val freeLabel = freeBytes?.let {
+                    " · " + stringResource(R.string.playlist_download_free_space, PlaylistDownloadProgressCalculator.formatBytes(it))
+                }.orEmpty()
                 Text(
-                    text = "\"$playlistName\" · $trackCount músicas$freeLabel. Faixas já baixadas ou na fila serão puladas.",
+                    text = stringResource(R.string.playlist_download_summary, playlistName, trackCount, freeLabel),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (lowSpaceWarning && freeBytes != null) {
+                val free = freeBytes
+                if (lowSpaceWarning && free != null) {
                     Surface(
                         shape = RoundedCornerShape(10.dp),
                         color = MaterialTheme.colorScheme.errorContainer,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(
-                            text = "Atenção: o tamanho estimado (~${PlaylistDownloadProgressCalculator.formatBytes(selectedEstimatedBytes)}) pode superar o espaço livre (${PlaylistDownloadProgressCalculator.formatBytes(freeBytes)}). Considere MP3 320 kbps ou liberar espaço.",
+                            text = stringResource(
+                                R.string.playlist_download_low_space,
+                                PlaylistDownloadProgressCalculator.formatBytes(selectedEstimatedBytes),
+                                PlaylistDownloadProgressCalculator.formatBytes(free),
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onErrorContainer,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
@@ -117,50 +136,42 @@ internal fun PlaylistDownloadFormatDialog(
                     }
                 }
 
-                if (canDownloadQobuz) {
-                    val flacEst = PlaylistDownloadProgressCalculator.formatBytes(
-                        PlaylistDownloadProgressCalculator.estimatePlaylistBytes(trackCount, PlaylistDownloadFormat.FLAC),
+                // As 3 opções aparecem SEMPRE (Spotify e YouTube Music): FLAC, MP3 320 e YouTube Music.
+                for (option in PlaylistDownloadFormatOptions.options(canDownloadQobuz)) {
+                    val est = PlaylistDownloadProgressCalculator.formatBytes(
+                        PlaylistDownloadProgressCalculator.estimatePlaylistBytes(trackCount, option.format),
                     )
-                    val mp3Est = PlaylistDownloadProgressCalculator.formatBytes(
-                        PlaylistDownloadProgressCalculator.estimatePlaylistBytes(trackCount, PlaylistDownloadFormat.MP3_320),
-                    )
+                    val (optionTitle, optionSubtitle) = when (option.format) {
+                        PlaylistDownloadFormat.FLAC ->
+                            stringResource(R.string.playlist_format_flac_title) to
+                                if (canDownloadQobuz) stringResource(R.string.playlist_format_flac_desc, est)
+                                else stringResource(R.string.playlist_format_flac_needs_qobuz)
+                        PlaylistDownloadFormat.MP3_320 ->
+                            stringResource(R.string.playlist_format_mp3_title) to
+                                if (canDownloadQobuz) stringResource(R.string.playlist_format_mp3_desc, est)
+                                else stringResource(R.string.playlist_format_mp3_needs_qobuz)
+                        PlaylistDownloadFormat.YOUTUBE ->
+                            stringResource(R.string.playlist_format_youtube_title) to
+                                stringResource(R.string.playlist_format_youtube_desc, est)
+                    }
                     FormatOptionCard(
-                        title = "FLAC (Melhor qualidade)",
-                        subtitle = "Lossless original do Qobuz (CD / Hi-Res), sem conversão · est. ~$flacEst.",
-                        selected = selected == PlaylistDownloadFormat.FLAC,
-                        enabled = true,
-                        onClick = { selected = PlaylistDownloadFormat.FLAC },
-                    )
-
-                    FormatOptionCard(
-                        title = "MP3 320 kbps",
-                        subtitle = "MP3 320 kbps nativo do Qobuz (menor espaço, sem conversão) · est. ~$mp3Est.",
-                        selected = selected == PlaylistDownloadFormat.MP3_320,
-                        enabled = true,
-                        onClick = { selected = PlaylistDownloadFormat.MP3_320 },
-                    )
-                } else {
-                    val ytEst = PlaylistDownloadProgressCalculator.formatBytes(
-                        PlaylistDownloadProgressCalculator.estimatePlaylistBytes(trackCount, PlaylistDownloadFormat.YOUTUBE),
-                    )
-                    FormatOptionCard(
-                        title = "YouTube Music (sem licença Qobuz)",
-                        subtitle = "Conecte sua conta Qobuz na Central de Serviços para baixar em FLAC ou MP3 320 · est. ~$ytEst.",
-                        selected = selected == PlaylistDownloadFormat.YOUTUBE,
-                        enabled = true,
-                        onClick = { selected = PlaylistDownloadFormat.YOUTUBE },
+                        title = optionTitle,
+                        subtitle = optionSubtitle,
+                        selected = selected == option.format,
+                        enabled = option.enabled,
+                        onClick = { selected = option.format },
                     )
                 }
             }
         },
         confirmButton = {
             Button(onClick = { onConfirm(selected) }) {
-                Text("Baixar agora")
+                Text(stringResource(R.string.playlist_download_now))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancelar")
+                Text(stringResource(R.string.cancel))
             }
         },
     )
@@ -324,7 +335,7 @@ internal fun SpotifyPlaylistDownloadPanel(
                     }
                     if (snapshot.averageSpeedBytesPerSec > 0L && snapshot.averageSpeedBytesPerSec != snapshot.speedBytesPerSec) {
                         Text(
-                            text = "Média: ${PlaylistDownloadProgressCalculator.formatSpeed(snapshot.averageSpeedBytesPerSec)}",
+                            text = stringResource(R.string.playlist_download_average, PlaylistDownloadProgressCalculator.formatSpeed(snapshot.averageSpeedBytesPerSec)),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -343,7 +354,7 @@ internal fun SpotifyPlaylistDownloadPanel(
                     }
                     if (etaText != null) {
                         Text(
-                            text = "Restante: $etaText",
+                            text = stringResource(R.string.playlist_download_remaining, etaText),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -357,14 +368,14 @@ internal fun SpotifyPlaylistDownloadPanel(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 val identified = (snapshot.total - snapshot.identifying).coerceAtLeast(0)
-                MetricPill("Identificadas: $identified/${snapshot.total}")
-                MetricPill("Baixadas: ${snapshot.totalCompleted}")
-                if (snapshot.identifying > 0) MetricPill("Identificando: ${snapshot.identifying}")
-                if (snapshot.downloading > 0) MetricPill("Baixando: ${snapshot.downloading}")
-                if (snapshot.queued > 0) MetricPill("Na fila: ${snapshot.queued}")
+                MetricPill(stringResource(R.string.playlist_download_identified, identified, snapshot.total))
+                MetricPill(stringResource(R.string.playlist_download_downloaded_count, snapshot.totalCompleted))
+                if (snapshot.identifying > 0) MetricPill(stringResource(R.string.playlist_download_identifying_count, snapshot.identifying))
+                if (snapshot.downloading > 0) MetricPill(stringResource(R.string.playlist_download_downloading_count, snapshot.downloading))
+                if (snapshot.queued > 0) MetricPill(stringResource(R.string.playlist_download_queued_count, snapshot.queued))
                 if (snapshot.totalErrors > 0) {
                     MetricPill(
-                        text = "Erros: ${snapshot.totalErrors}",
+                        text = stringResource(R.string.playlist_download_errors_count, snapshot.totalErrors),
                         isError = true,
                     )
                 }
@@ -381,7 +392,10 @@ internal fun SpotifyPlaylistDownloadPanel(
                         showQueueDetails = !showQueueDetails
                         if (showQueueDetails) showFailedDetails = false
                     }) {
-                        Text(if (showQueueDetails) "Ocultar fila" else "Ver fila (${snapshot.activeTracks.size})")
+                        Text(
+                            if (showQueueDetails) stringResource(R.string.playlist_download_hide_queue)
+                            else stringResource(R.string.playlist_download_show_queue, snapshot.activeTracks.size),
+                        )
                     }
                 }
                 if (snapshot.failedTracks.isNotEmpty() && onRetryTrack != null) {
@@ -389,13 +403,16 @@ internal fun SpotifyPlaylistDownloadPanel(
                         showFailedDetails = !showFailedDetails
                         if (showFailedDetails) showQueueDetails = false
                     }) {
-                        Text(if (showFailedDetails) "Ocultar erros" else "Ver erros (${snapshot.failedTracks.size})")
+                        Text(
+                            if (showFailedDetails) stringResource(R.string.playlist_download_hide_errors)
+                            else stringResource(R.string.playlist_download_show_errors, snapshot.failedTracks.size),
+                        )
                     }
                 }
                 Spacer(modifier = Modifier.weight(1f))
                 if (snapshot.canRetry) {
                     FilledTonalButton(onClick = onRetryFailed) {
-                        Text("Tentar erros (${snapshot.failedSongIds.size})")
+                        Text(stringResource(R.string.playlist_download_retry_errors, snapshot.failedSongIds.size))
                     }
                 }
                 if (onResume != null &&
@@ -403,17 +420,17 @@ internal fun SpotifyPlaylistDownloadPanel(
                     (snapshot.status == PlaylistOfflineStatus.CANCELLED || snapshot.status == PlaylistOfflineStatus.PARTIAL)
                 ) {
                     FilledTonalButton(onClick = onResume) {
-                        Text("Retomar")
+                        Text(stringResource(R.string.playlist_download_resume))
                     }
                 }
                 if (snapshot.canCancel) {
                     OutlinedButton(onClick = onCancelAll) {
-                        Text("Cancelar tudo")
+                        Text(stringResource(R.string.playlist_download_cancel_all))
                     }
                 }
                 if (snapshot.canDismiss) {
                     TextButton(onClick = onDismiss) {
-                        Text("Fechar")
+                        Text(stringResource(R.string.playlist_download_close))
                     }
                 }
             }
@@ -433,9 +450,11 @@ internal fun SpotifyPlaylistDownloadPanel(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
+                                val downloadingLabel = stringResource(R.string.playlist_status_downloading)
+                                val queuedLabel = stringResource(R.string.playlist_status_queued)
                                 val sub = when (track.state) {
                                     TrackTransferState.DOWNLOADING -> buildString {
-                                        append("Baixando")
+                                        append(downloadingLabel)
                                         if (track.bytesTotal > 0L) {
                                             val p = ((track.bytesDownloaded * 100) / track.bytesTotal).toInt().coerceIn(0, 100)
                                             append(" · $p%")
@@ -444,7 +463,7 @@ internal fun SpotifyPlaylistDownloadPanel(
                                             append(" · ${PlaylistDownloadProgressCalculator.formatSpeed(track.speedBytesPerSec)}")
                                         }
                                     }
-                                    TrackTransferState.QUEUED -> "Na fila"
+                                    TrackTransferState.QUEUED -> queuedLabel
                                     else -> ""
                                 }
                                 if (sub.isNotEmpty()) {
@@ -461,7 +480,7 @@ internal fun SpotifyPlaylistDownloadPanel(
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.close),
-                                    contentDescription = "Cancelar faixa",
+                                    contentDescription = stringResource(R.string.playlist_download_cancel_track),
                                     modifier = Modifier.size(16.dp),
                                 )
                             }
@@ -469,7 +488,7 @@ internal fun SpotifyPlaylistDownloadPanel(
                     }
                     if (snapshot.activeTracks.size > 12) {
                         Text(
-                            text = "+${snapshot.activeTracks.size - 12} faixas na fila…",
+                            text = stringResource(R.string.playlist_download_more_queued, snapshot.activeTracks.size - 12),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -494,7 +513,7 @@ internal fun SpotifyPlaylistDownloadPanel(
                                 modifier = Modifier.weight(1f),
                             )
                             TextButton(onClick = { onRetryTrack?.invoke(track.songId) }) {
-                                Text("Tentar")
+                                Text(stringResource(R.string.playlist_download_retry))
                             }
                         }
                     }
@@ -576,23 +595,44 @@ private fun MetricPill(
     }
 }
 
-internal fun playlistStatusLabel(status: PlaylistOfflineStatus): String = when (status) {
-    PlaylistOfflineStatus.NOT_DOWNLOADED -> "Não baixada"
-    PlaylistOfflineStatus.PROCESSING -> "Em processamento"
-    PlaylistOfflineStatus.QUEUED -> "Na fila"
-    PlaylistOfflineStatus.DOWNLOADING -> "Baixando"
-    PlaylistOfflineStatus.PARTIAL -> "Parcialmente baixada"
-    PlaylistOfflineStatus.COMPLETED -> "Baixada completamente"
-    PlaylistOfflineStatus.FAILED -> "Com falhas"
-    PlaylistOfflineStatus.CANCELLED -> "Cancelada"
-}
+@Composable
+internal fun playlistStatusLabel(status: PlaylistOfflineStatus): String = stringResource(
+    when (status) {
+        PlaylistOfflineStatus.NOT_DOWNLOADED -> R.string.playlist_status_not_downloaded
+        PlaylistOfflineStatus.PROCESSING -> R.string.playlist_status_processing
+        PlaylistOfflineStatus.QUEUED -> R.string.playlist_status_queued
+        PlaylistOfflineStatus.DOWNLOADING -> R.string.playlist_status_downloading
+        PlaylistOfflineStatus.PARTIAL -> R.string.playlist_status_partial
+        PlaylistOfflineStatus.COMPLETED -> R.string.playlist_status_completed
+        PlaylistOfflineStatus.FAILED -> R.string.playlist_status_failed
+        PlaylistOfflineStatus.CANCELLED -> R.string.playlist_status_cancelled
+    },
+)
 
-private fun availableDownloadBytes(): Long? =
-    runCatching {
-        val yumaDir = java.io.File(
-            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC),
-            "YumaPlayer",
-        )
-        val target = if (yumaDir.exists()) yumaDir else Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
-        StatFs(target.path).availableBytes
+/**
+ * Espaço livre do volume onde o download será gravado: a pasta SAF escolhida pelo usuário
+ * quando houver (pode ser cartão SD), senão Music/ do armazenamento interno.
+ */
+private suspend fun availableDownloadBytes(context: Context): Long? {
+    val tree = context.dataStore.getAsync(DownloadLocationUriKey, "").takeIf { it.isNotEmpty() }?.let(Uri::parse)
+    if (tree == null) {
+        return runCatching {
+            // Music/ZeroPlayer fica no mesmo volume de Music/: o espaço livre é o do volume.
+            StatFs(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC).path).availableBytes
+        }.getOrNull()
+    }
+    return runCatching {
+        val document = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+        context.contentResolver.openFileDescriptor(document, "r")?.use { pfd ->
+            val stat = Os.fstatvfs(pfd.fileDescriptor)
+            stat.f_bavail * stat.f_frsize
+        }
+    }.getOrNull() ?: runCatching {
+        // Provedores que não abrem diretório: "primary:" é o armazenamento interno.
+        if (DocumentsContract.getTreeDocumentId(tree).startsWith("primary:")) {
+            StatFs(Environment.getExternalStorageDirectory().path).availableBytes
+        } else {
+            null
+        }
     }.getOrNull()
+}

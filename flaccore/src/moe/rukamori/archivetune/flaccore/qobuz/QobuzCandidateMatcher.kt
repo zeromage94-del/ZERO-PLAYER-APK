@@ -1,6 +1,7 @@
 package moe.rukamori.archivetune.flaccore.qobuz
 
 import moe.rukamori.archivetune.flaccore.model.TrackQuery
+import java.text.Normalizer
 import kotlin.math.abs
 
 /*
@@ -16,6 +17,8 @@ import kotlin.math.abs
  * model into these parameters.
  */
 object QobuzCandidateMatcher {
+
+    private val COMBINING_MARKS_REGEX = Regex("\\p{Mn}+")
 
     /** Threshold below which a candidate is rejected outright. */
     const val MIN_CONFIDENCE = 0.5f
@@ -121,7 +124,11 @@ object QobuzCandidateMatcher {
      * sensibly.
      */
     fun normalize(s: String): String =
-        s.lowercase()
+        TrackQuery.stripTitleNoise(TrackQuery.stripArtistNoise(s))
+            // "Café" e "Cafe" viram o mesmo token: remove acentos (NFD + marcas combinantes).
+            .let { Normalizer.normalize(it, Normalizer.Form.NFD) }
+            .replace(COMBINING_MARKS_REGEX, "")
+            .lowercase()
             .replace(Regex("\\([^)]*\\)"), " ")
             .replace(Regex("\\[[^]]*\\]"), " ")
             .replace(TrackQuery.DASH_BENIGN_SUFFIX_REGEX, " ")

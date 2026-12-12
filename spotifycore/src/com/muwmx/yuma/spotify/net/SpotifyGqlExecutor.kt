@@ -23,7 +23,10 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.serialization.kotlinx.json.json
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -33,6 +36,7 @@ import moe.rukamori.archivetune.spotify.arr
 import moe.rukamori.archivetune.spotify.str
 import okhttp3.Dispatcher
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 object SpotifyGqlExecutor {
@@ -101,6 +105,9 @@ object SpotifyGqlExecutor {
         if (response.status == HttpStatusCode.Unauthorized) {
             throw Spotify.SpotifyException(401, "Token expired or invalid")
         }
+        if (response.status == HttpStatusCode.TooManyRequests) {
+            SpotifyRateLimiter.Global.register429(response.headers["Retry-After"], 0)
+        }
         if (response.status.value !in 200..299) {
             val bodyText = parseErrorResponseBody(response)
             SpotifyGraphqlClient.log("E", "REST $method $endpoint FAILED: ${response.status.value} — ${bodyText.take(200)}")
@@ -119,7 +126,42 @@ object SpotifyGqlExecutor {
         val isPersistedQueryNotFound: Boolean,
     )
 
+    private val inFlightGql = ConcurrentHashMap<String, CompletableDeferred<GqlResult>>()
+
+    /**
+     * Executa a query GQL. Chamadas idênticas simultâneas (mesma operação e corpo) compartilham
+     * uma única requisição em vez de multiplicar o tráfego que gera 429.
+     */
     suspend fun executeGqlWithRetries(
+        operationName: String,
+        token: String,
+        body: JsonObject,
+    ): GqlResult {
+        val key = "$operationName|${token.hashCode()}|$body"
+        val own = CompletableDeferred<GqlResult>()
+        val existing = inFlightGql.putIfAbsent(key, own)
+        if (existing != null) {
+            try {
+                return existing.await()
+            } catch (e: CancellationException) {
+                // A chamada dona foi cancelada; se esta ainda está ativa, executa por conta própria.
+                currentCoroutineContext().ensureActive()
+            }
+            return executeGqlAttempts(operationName, token, body)
+        }
+        try {
+            val result = executeGqlAttempts(operationName, token, body)
+            own.complete(result)
+            return result
+        } catch (t: Throwable) {
+            own.completeExceptionally(t)
+            throw t
+        } finally {
+            inFlightGql.remove(key, own)
+        }
+    }
+
+    private suspend fun executeGqlAttempts(
         operationName: String,
         token: String,
         body: JsonObject,
@@ -129,10 +171,13 @@ object SpotifyGqlExecutor {
             val retrySuffix = if (attempt > 0) " [retry $attempt]" else ""
             SpotifyGraphqlClient.log("D", "GQL POST $operationName (token: ${token.take(8)}...)$retrySuffix")
 
-            val response = gqlClient.post(GQL_URL) {
-                header("Authorization", "Bearer $token")
-                setBody(TextContent(body.toString(), ContentType.Application.Json.withParameter("charset", "UTF-8")))
-            }
+            val response =
+                SpotifyRateLimiter.Global.withPermit {
+                    gqlClient.post(GQL_URL) {
+                        header("Authorization", "Bearer $token")
+                        setBody(TextContent(body.toString(), ContentType.Application.Json.withParameter("charset", "UTF-8")))
+                    }
+                }
 
             SpotifyGraphqlClient.log("D", "GQL POST $operationName -> ${response.status.value}")
 
@@ -140,10 +185,11 @@ object SpotifyGqlExecutor {
                 throw Spotify.SpotifyException(401, "Token expired or invalid")
             }
             if (response.status == HttpStatusCode.TooManyRequests) {
-                val retryAfter = response.headers["Retry-After"]?.toLongOrNull() ?: (2L * (attempt + 1))
+                // Cooldown global: as demais chamadas também esperam antes de tentar de novo.
+                val waitMs = SpotifyRateLimiter.Global.register429(response.headers["Retry-After"], attempt)
+                val retryAfter = (waitMs + 999) / 1000
                 if (attempt < maxRetries - 1) {
                     SpotifyGraphqlClient.log("W", "GQL $operationName -> 429, waiting ${retryAfter}s (attempt ${attempt + 1}/$maxRetries)")
-                    delay(retryAfter * 1000)
                     continue
                 }
                 throw Spotify.SpotifyException(429, "Rate limited", retryAfterSec = retryAfter)
@@ -183,24 +229,27 @@ object SpotifyGqlExecutor {
         for (attempt in 0 until maxRetries) {
             val retrySuffix = if (attempt > 0) " [retry $attempt]" else ""
             SpotifyGraphqlClient.log("D", "REST GET $endpoint (token: ${token.take(8)}...)$retrySuffix")
-            val response = restClient.get(endpoint) {
-                header("Authorization", "Bearer $token")
-                block()
-            }
+            val response =
+                SpotifyRateLimiter.Global.withPermit {
+                    restClient.get(endpoint) {
+                        header("Authorization", "Bearer $token")
+                        block()
+                    }
+                }
             SpotifyGraphqlClient.log("D", "REST GET $endpoint -> ${response.status.value}")
 
             if (response.status == HttpStatusCode.Unauthorized) {
                 throw Spotify.SpotifyException(401, "Token expired or invalid")
             }
             if (response.status == HttpStatusCode.TooManyRequests) {
-                val retryAfter = response.headers["Retry-After"]?.toLongOrNull() ?: (2L * (attempt + 1))
+                val waitMs = SpotifyRateLimiter.Global.register429(response.headers["Retry-After"], attempt)
+                val retryAfter = (waitMs + 999) / 1000
                 if (failFastOn429 || retryAfter > maxRetryDelaySec) {
                     SpotifyGraphqlClient.log("W", "REST $endpoint -> 429, failing fast (retryAfter=${retryAfter}s)")
                     throw Spotify.SpotifyException(429, "Rate limited", retryAfterSec = retryAfter)
                 }
                 if (attempt < maxRetries - 1) {
                     SpotifyGraphqlClient.log("W", "REST $endpoint -> 429, waiting ${retryAfter}s (attempt ${attempt + 1}/$maxRetries)")
-                    delay(retryAfter * 1000)
                     continue
                 }
                 throw Spotify.SpotifyException(429, "Rate limited", retryAfterSec = retryAfter)
@@ -218,10 +267,12 @@ object SpotifyGqlExecutor {
     ): T {
         val token = requireToken(endpoint, "REST POST")
         val response =
-            restClient.post(endpoint) {
-                header("Authorization", "Bearer $token")
-                if (body != null) setBody(body)
-                block()
+            SpotifyRateLimiter.Global.withPermit {
+                restClient.post(endpoint) {
+                    header("Authorization", "Bearer $token")
+                    if (body != null) setBody(body)
+                    block()
+                }
             }
         return checkResponse(response, "POST", endpoint).body()
     }
@@ -233,10 +284,12 @@ object SpotifyGqlExecutor {
     ): T {
         val token = requireToken(endpoint, "REST PUT")
         val response =
-            restClient.put(endpoint) {
-                header("Authorization", "Bearer $token")
-                if (body != null) setBody(body)
-                block()
+            SpotifyRateLimiter.Global.withPermit {
+                restClient.put(endpoint) {
+                    header("Authorization", "Bearer $token")
+                    if (body != null) setBody(body)
+                    block()
+                }
             }
         return checkResponse(response, "PUT", endpoint).body()
     }
@@ -247,9 +300,11 @@ object SpotifyGqlExecutor {
     ): T {
         val token = requireToken(endpoint, "REST DELETE")
         val response =
-            restClient.delete(endpoint) {
-                header("Authorization", "Bearer $token")
-                block()
+            SpotifyRateLimiter.Global.withPermit {
+                restClient.delete(endpoint) {
+                    header("Authorization", "Bearer $token")
+                    block()
+                }
             }
         return checkResponse(response, "DELETE", endpoint).body()
     }

@@ -195,5 +195,5 @@ object YouTube : YouTubeSearchFacade by SearchClient, YouTubePlayerFacade by Pla
     suspend fun accountDataSyncId(): Result<String> = AuthSessionStore.accountDataSyncId()
 
     typealias SearchFilter = moe.rukamori.archivetune.innertube.SearchFilter
-    typealias LibraryFilter = moe.rukamori.archivetune.innertube.LibraryFilter
+    typealias LibraryFilter = moe.rukamori.archivetune.innertube.library.LibraryFilter
 }

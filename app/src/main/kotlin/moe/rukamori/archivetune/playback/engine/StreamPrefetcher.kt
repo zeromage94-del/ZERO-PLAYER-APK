@@ -62,7 +62,10 @@ private const val EXTRACTOR_CACHE_FINGERPRINT_PREFIX = "archivetune_extractor:"
 private const val EXTRACTOR_CACHE_TTL_MS = 5 * 60 * 1000L
 
 internal class PrefetchCacheSpec(
+    /** Só leitura (metadata de tamanho); o prefetch nunca grava no cache permanente de downloads. */
     val downloadCache: Cache,
+    /** Cache LRU do player: destino exclusivo do pré-carregamento. */
+    val playerCache: Cache,
     val extractorPlaybackUrlCache: ConcurrentHashMap<String, AuthScopedCacheValue>, val losslessUrlCache: StreamUrlCache,
     val remotePlaybackTrackingUrlCache: ConcurrentHashMap<String, String>, val contentLengthCache: ConcurrentHashMap<String, Long>,
     val audioNormalizationFactorCache: ConcurrentHashMap<String, Float>,
@@ -88,6 +91,7 @@ internal class StreamPrefetcher(
         val database: MusicDatabase; val streamingExtractionManager: StreamingExtractionManager
         val losslessStreamResolver: LosslessStreamResolver; val dataStore: DataStore<Preferences>
         fun createTransientSong(metadata: MediaMetadata): Song
+        val audioNormalizationEnabled: Boolean
         fun calculateAudioNormalization(format: FormatEntity): Float
         fun kickOffTrackAnalysis(mediaId: String, mediaItem: MediaItem?)
     }
@@ -177,20 +181,20 @@ internal class StreamPrefetcher(
                         val song = delegate.database.song(mediaId).firstOrNull() ?: metadata?.let { delegate.createTransientSong(it) }
                         if (song != null) {
                             val cachedFlac = if (delegate.enableMemoryCache) cacheSpec.losslessUrlCache.get(cacheKey) else null
-                            val flacResult = cachedFlac ?: delegate.losslessStreamResolver.resolve(song, flacQuality)
+                            // Prefetch em background respeita o rate limiter do Qobuz (caminho "ForDownload").
+                            val flacResult = cachedFlac ?: delegate.losslessStreamResolver.resolveForDownload(song, flacQuality)
                             if (flacResult != null && flacResult.url.isNotBlank()) {
                                 if (targetGeneration != prefetchTimelineGeneration.get() || !isActive) return@launch
                                 if (delegate.enableMemoryCache) {
                                     cacheSpec.losslessUrlCache.put("${mediaId}_${PlaybackSource.FLAC.name}", flacResult)
                                 }
-                                if (flacResult.origin in listOf("squid", "kennyy", "arcod", "qobuz", "qbdlx")) {
+                                if (flacResult.origin in listOf("qobuz", "qbdlx")) {
                                     requestHeaders["User-Agent"] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
-                                    requestHeaders["Referer"] = "https://music.youtube.com/"
                                 }
                                 val flacTargetKey = flacStreamCacheKey(mediaId)
                                 val flacFormatId = "${mediaId}_${PlaybackSource.FLAC.name}"
                                 val inMemoryLength = cacheSpec.contentLengthCache[flacTargetKey]
-                                val metadataLength = resolveFlacKeyMetadataLength(flacTargetKey, listOf(cacheSpec.downloadCache))
+                                val metadataLength = resolveFlacKeyMetadataLength(flacTargetKey, listOf(cacheSpec.playerCache, cacheSpec.downloadCache))
                                 val externalLength = inMemoryLength?.takeIf { it > 0L } ?: metadataLength
 
                                 delegate.database.transaction {
@@ -208,7 +212,8 @@ internal class StreamPrefetcher(
                                         itag = 0,
                                         mimeType = "audio/flac",
                                         codecs = flacResult.codec ?: "flac",
-                                        bitrate = flacResult.bitrateKbps ?: 0,
+                                        // FormatEntity.bitrate é em bps (igual aos formatos do YouTube).
+                                        bitrate = (flacResult.bitrateKbps ?: 0) * 1000,
                                         sampleRate = flacResult.sampleRateHz,
                                         contentLength = preservedLength,
                                         loudnessDb = existing?.loudnessDb,
@@ -245,7 +250,9 @@ internal class StreamPrefetcher(
                                     cacheSpec.contentLengthCache[ytStreamCacheKey(mediaId)] = len
                                 }
                                 val formatEntity = FormatEntity(id = "${mediaId}_${PlaybackSource.YT_MUSIC.name}", itag = format.itag, mimeType = format.mimeType.split(";")[0], codecs = codecs, bitrate = format.bitrate, sampleRate = format.audioSampleRate, contentLength = len, loudnessDb = res.audioConfig?.loudnessDb, perceptualLoudnessDb = res.audioConfig?.perceptualLoudnessDb, playbackUrl = res.playbackTracking?.videostatsPlaybackUrl?.baseUrl)
-                                cacheSpec.audioNormalizationFactorCache[mediaId] = delegate.calculateAudioNormalization(formatEntity)
+                                if (delegate.audioNormalizationEnabled) {
+                                    cacheSpec.audioNormalizationFactorCache[mediaId] = delegate.calculateAudioNormalization(formatEntity)
+                                }
                                 delegate.database.query { upsert(formatEntity) }
                                 YouTubeStreamUrlCache.putCachedStreamUrl(
                                     mediaId = mediaId,
@@ -262,7 +269,9 @@ internal class StreamPrefetcher(
                 }
 
                 if (targetGeneration != prefetchTimelineGeneration.get() || !isActive) return@launch
-                val cache = cacheSpec.downloadCache
+                // Pré-carregamento é temporário: vai para o playerCache (LRU configurado pelo usuário),
+                // nunca para o downloadCache permanente (sem eviction).
+                val cache = cacheSpec.playerCache
 
                 if (downloadUrl.isNullOrBlank() || delegate.isSourceFullyCached(mediaId, effectiveSource)) {
                     if (delegate.isSourceFullyCached(mediaId, effectiveSource)) delegate.kickOffTrackAnalysis(mediaId, nextMediaItem)
@@ -290,7 +299,8 @@ internal class StreamPrefetcher(
                 }
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Throwable) {
+            } catch (e: Exception) {
+                Timber.tag(TAG).d(e, "Prefetch skipped: %s", mediaId)
             } finally {
                 if (moe.rukamori.archivetune.BuildConfig.DEBUG) {
                     PlaybackTiming.markPrefetchEnd(mediaId)

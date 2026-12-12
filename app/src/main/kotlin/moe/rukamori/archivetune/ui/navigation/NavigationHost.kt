@@ -146,7 +146,7 @@ fun NavigationHost(
             ) {
                 if (BuildConfig.UPDATER_AVAILABLE) {
                     yumaComposable(
-                        route = "settings/update?autostart={autostart}&download={download}",
+                        route = SettingsRoutes.UPDATE_PATTERN,
                         arguments =
                             listOf(
                                 navArgument("autostart") {
@@ -174,7 +174,7 @@ fun NavigationHost(
                     }
                 }
 
-                yumaComposable("settings") {
+                yumaComposable(SettingsRoutes.ROOT) {
                     SettingsScreen(
                         navController = navController,
                         updateState = updateState,

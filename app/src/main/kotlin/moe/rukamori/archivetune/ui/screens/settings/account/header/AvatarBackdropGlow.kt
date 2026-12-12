@@ -239,7 +239,12 @@ private fun AgslBackdropGlow(
         }
     }
 
-    val shader = remember { RuntimeShader(AVATAR_WARP_SHADER) }
+    // Compilação AGSL pode falhar em drivers específicos: cai no gradiente sem crash.
+    val shader = remember { runCatching { RuntimeShader(AVATAR_WARP_SHADER) }.getOrNull() }
+    if (shader == null) {
+        FallbackBackdropGlow(accentColor = accentColor, modifier = modifier)
+        return
+    }
     val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
     val bitmapShader = remember(avatarBitmap) {
@@ -247,39 +252,52 @@ private fun AgslBackdropGlow(
             BitmapShader(it, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
         }
     }
+    // O uniform `avatarTex` precisa estar sempre vinculado, mesmo sem avatar.
+    val emptyInputShader = remember {
+        BitmapShader(
+            Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888),
+            Shader.TileMode.CLAMP,
+            Shader.TileMode.CLAMP,
+        )
+    }
+    val brush = remember(shader) { ShaderBrush(shader) }
+    val matrix = remember { Matrix() }
 
     Canvas(
         modifier = modifier
             .fillMaxWidth()
             .height(260.dp + statusBarHeight)
     ) {
-        shader.setFloatUniform("resolution", size.width, size.height)
-        shader.setFloatUniform("time", currentTime)
-        shader.setColorUniform(
-            "baseColor",
-            android.graphics.Color.valueOf(
-                accentColor.red,
-                accentColor.green,
-                accentColor.blue,
-                1.0f
+        if (size.width < 1f || size.height < 1f) return@Canvas
+        val configured = runCatching {
+            shader.setFloatUniform("resolution", size.width, size.height)
+            shader.setFloatUniform("time", currentTime)
+            shader.setColorUniform(
+                "baseColor",
+                android.graphics.Color.valueOf(
+                    accentColor.red,
+                    accentColor.green,
+                    accentColor.blue,
+                    1.0f
+                )
             )
-        )
 
-        if (bitmapShader != null && avatarBitmap != null) {
-            val matrix = Matrix()
-            matrix.setScale(
-                size.width / avatarBitmap.width.toFloat(),
-                size.height / avatarBitmap.height.toFloat()
-            )
-            bitmapShader.setLocalMatrix(matrix)
+            if (bitmapShader != null && avatarBitmap != null && avatarBitmap.width > 0 && avatarBitmap.height > 0) {
+                matrix.setScale(
+                    size.width / avatarBitmap.width.toFloat(),
+                    size.height / avatarBitmap.height.toFloat()
+                )
+                bitmapShader.setLocalMatrix(matrix)
 
-            shader.setFloatUniform("hasAvatar", 1.0f)
-            shader.setInputShader("avatarTex", bitmapShader)
-        } else {
-            shader.setFloatUniform("hasAvatar", 0.0f)
-        }
+                shader.setFloatUniform("hasAvatar", 1.0f)
+                shader.setInputShader("avatarTex", bitmapShader)
+            } else {
+                shader.setFloatUniform("hasAvatar", 0.0f)
+                shader.setInputShader("avatarTex", emptyInputShader)
+            }
+        }.isSuccess
 
-        drawRect(brush = ShaderBrush(shader))
+        if (configured) drawRect(brush = brush)
     }
 }
 

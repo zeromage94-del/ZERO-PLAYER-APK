@@ -12,4 +12,6 @@ interface FlacDownloaderEntryPoint {
     fun losslessStreamResolver(): LosslessStreamResolver
 
     fun database(): MusicDatabase
+
+    fun safDirectoryManager(): SafDirectoryManager
 }

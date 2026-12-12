@@ -150,7 +150,6 @@
     <string name="cast_no_network">Wi-Fi அல்லது லோக்கல் நெட்ஒர்க் இல்லை</string>
     <string name="cast_no_network_desc">உங்கள் லோக்கல் நெட்வொர்க்கில் உள்ள Cast சாதனங்களைக் கண்டறிய Wi-Fi உடன் இணையுங்கள்.</string>
     <string name="shuffle">ஷஃபிள்</string>
-    <string name="music_recognition">இசை அடையாளம் காணுதல்</string>
     <string name="reset">மீட்டமை</string>
     <string name="details">விவரங்கள்</string>
 </resources>

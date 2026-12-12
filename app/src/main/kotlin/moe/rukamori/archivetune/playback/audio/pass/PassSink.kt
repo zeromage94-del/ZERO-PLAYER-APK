@@ -45,7 +45,7 @@ class PassSink(private val pass: AudioPass) : AudioSink {
     fun configure(format: Format, source: Format?) {
         val bits = PassPcm.sourceBits(format.pcmEncoding, source?.pcmEncoding)
         val open = transport
-        if (open != null && (open.sampleRate != format.sampleRate || open.channels != format.channelCount || open.bits < bits)) {
+        if (open != null && (open.sampleRate != format.sampleRate || !PassPcm.canCarry(format.channelCount, open.channels) || open.bits < bits)) {
             closeTransport()
         }
         input = format
@@ -113,7 +113,7 @@ class PassSink(private val pass: AudioPass) : AudioSink {
         val size = frames * output.channels * output.bits / 8
         val out = scratch?.takeIf { it.capacity() >= size } ?: ByteBuffer.allocateDirect(maxOf(size, 16_384)).order(ByteOrder.LITTLE_ENDIAN).also { scratch = it }
         out.clear()
-        val wasExact = PassPcm.convert(input, format.pcmEncoding, format.channelCount, sourceBits, output.bits, out, muted)
+        val wasExact = PassPcm.convert(input, format.pcmEncoding, format.channelCount, sourceBits, output.bits, out, muted, output.channels)
         out.flip()
         if (!wasExact && exact) {
             exact = false

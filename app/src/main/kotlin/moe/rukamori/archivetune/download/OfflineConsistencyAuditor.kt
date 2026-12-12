@@ -127,7 +127,9 @@ object OfflineConsistencyAuditor {
         }
         sweep(File(context.cacheDir, "flac_download"))
         context.externalCacheDir?.let { sweep(File(it, "flac_download")) }
-        sweep(File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "YumaPlayer"))
+        val musicDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
+        sweep(File(musicDir, DownloadStorage.ROOT_DIR))
+        sweep(File(musicDir, DownloadStorage.LEGACY_ROOT_DIR))
         return removed
     }
 
@@ -140,32 +142,21 @@ object OfflineConsistencyAuditor {
                 walkSaf(context, root, out)
             }
         } else {
-            val root = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "YumaPlayer")
-            if (root.isDirectory) {
-                walkLocal(root, out)
-            }
-        }
-        return out
-    }
-
-    private fun walkLocal(dir: File, out: MutableList<String>) {
-        for (child in dir.listFiles().orEmpty()) {
-            if (child.isDirectory) {
-                if (child.name == "_Revisar (Zero Player)") continue
-                walkLocal(child, out)
-            } else {
-                val name = child.name
+            // Pasta padrão (Music/ZeroPlayer, gravada via MediaStore no Android 10+) e a legada
+            // (Music/YumaPlayer): sem isso, downloads novos seriam tratados como órfãos.
+            for (entry in DownloadStorage.defaultRootEntries(context)) {
+                val name = entry.name
                 when {
                     name.endsWith(".flac", ignoreCase = true) -> {
-                        val header = readHeader { child.inputStream() }
-                        if (LibraryCheck.isHealthy(child.length(), header)) out.add(name)
+                        if (LibraryCheck.isHealthy(entry.length, DownloadStorage.readHeader(entry))) out.add(name)
                     }
                     name.endsWith(".mp3", ignoreCase = true) -> {
-                        if (child.length() >= LibraryCheck.MIN_AUDIO_BYTES) out.add(name)
+                        if (entry.length >= LibraryCheck.MIN_AUDIO_BYTES) out.add(name)
                     }
                 }
             }
         }
+        return out
     }
 
     private fun walkSaf(context: Context, dir: DocumentFile, out: MutableList<String>) {

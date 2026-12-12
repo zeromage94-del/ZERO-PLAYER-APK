@@ -449,12 +449,13 @@ class DownloadUtil
             downloadScope.launch {
                 val result = mutableMapOf<String, Download>()
                 val completed = mutableSetOf<String>()
-                val cursor = downloadManager.downloadIndex.getDownloads()
-                while (cursor.moveToNext()) {
-                    val download = cursor.download.toProgressSnapshot()
-                    result[download.request.id] = download
-                    if (download.state == Download.STATE_COMPLETED) {
-                        completed.add(download.request.id)
+                downloadManager.downloadIndex.getDownloads().use { cursor ->
+                    while (cursor.moveToNext()) {
+                        val download = cursor.download.toProgressSnapshot()
+                        result[download.request.id] = download
+                        if (download.state == Download.STATE_COMPLETED) {
+                            completed.add(download.request.id)
+                        }
                     }
                 }
                 downloads.value = result

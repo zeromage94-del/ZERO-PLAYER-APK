@@ -114,6 +114,9 @@ internal fun MusicService.createQueuePersistenceStore(): QueuePersistenceStore {
 internal inline fun <reified T> MusicService.readPersistentObject(fileName: String): T? =
     queuePersistenceStore.readPersistentObject(fileName)
 
+internal fun MusicService.readPersistedQueue(): PersistQueue? =
+    queuePersistenceStore.readPersistedQueue()
+
 internal fun MusicService.clearPersistedQueueFiles() {
     queuePersistenceStore.clearPersistedQueueFiles()
 }

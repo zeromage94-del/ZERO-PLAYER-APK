@@ -7,7 +7,7 @@
 package moe.rukamori.archivetune.utils.resolver
 
 import moe.rukamori.archivetune.constants.PlayerStreamClient
-import moe.rukamori.archivetune.innertube.PlaybackAuthState
+import moe.rukamori.archivetune.innertube.network.PlaybackAuthState
 import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.innertube.models.YouTubeClient.Companion.WEB_REMIX
 import moe.rukamori.archivetune.utils.BotDetectionPlaybackException

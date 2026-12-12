@@ -6,20 +6,8 @@
 
 package moe.rukamori.archivetune.ui.screens.settings.account
 
-sealed interface AccountStatus {
-    data object Loading : AccountStatus
-    data object LoggedOut : AccountStatus
-    data class LoggedIn(
-        val name: String,
-        val email: String,
-        val handle: String,
-        val avatarUrl: String?,
-        val hasMultipleAccounts: Boolean
-    ) : AccountStatus
-}
-
+/** Estado consumido pela tela de Conta: só a cor extraída do avatar (dados da conta vêm do AccountSettings). */
 data class AccountUiState(
-    val status: AccountStatus = AccountStatus.Loading,
     val extractedColorHex: String? = null,
-    val isExtractingColor: Boolean = false
+    val isExtractingColor: Boolean = false,
 )

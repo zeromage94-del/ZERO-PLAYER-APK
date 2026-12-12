@@ -6,6 +6,7 @@
 package moe.rukamori.archivetune.ui.scaffold
 
 import android.net.Uri
+import moe.rukamori.archivetune.ui.navigation.SettingsRoutes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -250,8 +251,10 @@ fun BoxScope.GlobalDialogsHost(
         androidx.compose.material3.Button(
             onClick = {
                 bottomSheetPageState.dismiss()
-                if (BuildConfig.DISTRIBUTION.equals("gms", ignoreCase = true) || BuildConfig.DISTRIBUTION.equals("foss", ignoreCase = true)) {
-                    navController.navigate("settings/update?autostart=1") {
+                if (BuildConfig.UPDATER_AVAILABLE &&
+                    (BuildConfig.DISTRIBUTION.equals("gms", ignoreCase = true) || BuildConfig.DISTRIBUTION.equals("foss", ignoreCase = true))
+                ) {
+                    navController.navigate(SettingsRoutes.UPDATE_AUTOSTART) {
                         launchSingleTop = true
                     }
                 } else {
@@ -268,8 +271,10 @@ fun BoxScope.GlobalDialogsHost(
                     try {
                         uriHandler.openUri(releaseUrl)
                     } catch (_: Exception) {
-                        navController.navigate("settings/update") {
-                            launchSingleTop = true
+                        if (BuildConfig.UPDATER_AVAILABLE) {
+                            navController.navigate(SettingsRoutes.UPDATE) {
+                                launchSingleTop = true
+                            }
                         }
                     }
                 }

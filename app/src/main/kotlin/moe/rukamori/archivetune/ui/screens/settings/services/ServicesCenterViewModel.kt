@@ -71,7 +71,7 @@ class ServicesCenterViewModel @Inject constructor(
                 qobuzEnabled = p[EnableQobuzKey] ?: true,
                 qobuzHasAppId = !p[QobuzAppIdKey].isNullOrBlank(),
                 qobuzHasAppSecret = !p[QobuzAppSecretKey].isNullOrBlank(),
-                qobuzSecretCount = p[QobuzAppSecretKey].orEmpty().split(Regex("[,;\\s]+")).count { it.isNotBlank() },
+                qobuzSecretCount = moe.rukamori.archivetune.flaccore.qbdlx.QobuzSecrets.parse(p[QobuzAppSecretKey]).size,
                 qobuzHasToken = !p[QobuzUserAuthTokenKey].isNullOrBlank(),
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ServicesSnapshot())

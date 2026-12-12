@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.ColorUtils
 import moe.rukamori.archivetune.ui.player.ambient.asAgslPaintShader
-import moe.rukamori.archivetune.ui.player.ambient.createAgslShader
+import moe.rukamori.archivetune.ui.player.ambient.createAgslShaderOrNull
 import moe.rukamori.archivetune.ui.player.ambient.setAgslUniform
 import kotlin.math.cos
 import kotlin.math.floor
@@ -93,7 +93,7 @@ internal fun MeshGradient(
     alpha: () -> Float,
     modifier: Modifier = Modifier,
 ) {
-    val shader = remember { if (Build.VERSION.SDK_INT >= 33) createAgslShader(MeshShaderSource) else null }
+    val shader = remember { if (Build.VERSION.SDK_INT >= 33) createAgslShaderOrNull(MeshShaderSource) else null }
     val shaderBrush = remember(shader) {
         if (shader != null && Build.VERSION.SDK_INT >= 33) ShaderBrush(shader.asAgslPaintShader()) else null
     }

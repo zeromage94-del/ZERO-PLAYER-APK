@@ -208,6 +208,10 @@ internal fun DownloadEntry(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                if (!inProgress && !entry.isCollection && entry.songIds.size == 1) {
+                    // Selo do codec real do download do YouTube Music (OPUS/AAC), sem conversão.
+                    YoutubeCodecBadge(songId = entry.songIds.first())
+                }
                 if (!inProgress) {
                     if (entry.children.isNotEmpty()) {
                         IconButton(onClick = onExpandToggle) {
@@ -243,7 +247,10 @@ internal fun DownloadEntry(
                             onClick = onRetryFailed,
                         )
                     }
-                    if (!entry.failed || entry.isCollection) {
+                    // Coleção falha em que tudo já terminou (ok ou erro): não há o que pausar/retomar, só tentar de novo.
+                    val collectionHasPendingWork =
+                        entry.isCollection && entry.completedCount + entry.failedCount < entry.totalCount
+                    if (!entry.failed || collectionHasPendingWork) {
                         YdsHeaderActionButton(
                             icon = if (entry.paused) R.drawable.play else R.drawable.pause,
                             contentDescription =

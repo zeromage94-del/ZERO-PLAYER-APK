@@ -7,7 +7,6 @@
 package moe.rukamori.archivetune.ui.screens.onboarding
 
 import android.content.Intent
-import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -30,6 +29,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -39,9 +41,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import moe.rukamori.archivetune.R
-import moe.rukamori.archivetune.onboarding.OnboardingCommunityActionUiModel
 import moe.rukamori.archivetune.onboarding.OnboardingEvent
 import moe.rukamori.archivetune.onboarding.OnboardingPageId
 import moe.rukamori.archivetune.onboarding.OnboardingPermissionAction
@@ -50,12 +52,13 @@ import moe.rukamori.archivetune.onboarding.OnboardingUiState
 import moe.rukamori.archivetune.onboarding.OnboardingViewModel
 import moe.rukamori.archivetune.ui.screens.onboarding.components.GlassBottomNavigation
 import moe.rukamori.archivetune.ui.screens.onboarding.components.OnboardingContentMaxWidth
-import moe.rukamori.archivetune.ui.screens.onboarding.pages.CommunityPage
 import moe.rukamori.archivetune.ui.screens.onboarding.pages.CustomizationPage
 import moe.rukamori.archivetune.ui.screens.onboarding.pages.PermissionsPage
 import moe.rukamori.archivetune.ui.screens.onboarding.pages.WelcomePage
 import moe.rukamori.archivetune.ui.theme.LocalArchiveTuneFontFamily
 import moe.rukamori.archivetune.ui.theme.yumaGlassCard
+import moe.rukamori.archivetune.ui.utils.isPermissionPermanentlyDenied
+import moe.rukamori.archivetune.ui.utils.openAppDetailsSettings
 
 @Composable
 fun OnboardingRoute(
@@ -64,10 +67,24 @@ fun OnboardingRoute(
 ) {
     val state by viewModel.screenState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    // Last requested permission, and those the system will no longer prompt for.
+    var pendingPermission by rememberSaveable { mutableStateOf<String?>(null) }
+    var permanentlyDenied by rememberSaveable { mutableStateOf(emptyList<String>()) }
     val permissionLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            val permission = pendingPermission
+            if (!granted && permission != null && context.isPermissionPermanentlyDenied(permission)) {
+                permanentlyDenied = (permanentlyDenied + permission).distinct()
+            }
+            pendingPermission = null
             viewModel.onPermissionResult()
         }
+
+    // Refresh statuses when returning from Android's App info / Settings screens.
+    LifecycleResumeEffect(viewModel) {
+        viewModel.onPermissionResult()
+        onPauseOrDispose { }
+    }
     val settingsLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
             viewModel.onPermissionResult()
@@ -77,7 +94,12 @@ fun OnboardingRoute(
         viewModel.events.collect { event ->
             when (event) {
                 is OnboardingEvent.RequestPermission -> {
-                    permissionLauncher.launch(event.permission)
+                    if (event.permission in permanentlyDenied) {
+                        context.openAppDetailsSettings()
+                    } else {
+                        pendingPermission = event.permission
+                        permissionLauncher.launch(event.permission)
+                    }
                 }
 
                 OnboardingEvent.OpenInstallPackagesSettings -> {
@@ -90,11 +112,6 @@ fun OnboardingRoute(
                         settingsLauncher.launch(intent)
                     }
                 }
-
-                is OnboardingEvent.OpenUri -> {
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(event.url))
-                    context.startActivity(intent)
-                }
             }
         }
     }
@@ -105,7 +122,6 @@ fun OnboardingRoute(
         onBack = viewModel::onBack,
         onComplete = viewModel::complete,
         onPermissionAction = viewModel::onPermissionAction,
-        onCommunityAction = viewModel::onCommunityAction,
         modifier = modifier,
     )
 }
@@ -117,7 +133,6 @@ fun OnboardingScreen(
     onBack: () -> Unit,
     onComplete: () -> Unit,
     onPermissionAction: (OnboardingPermissionAction) -> Unit,
-    onCommunityAction: (OnboardingCommunityActionUiModel) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -155,7 +170,6 @@ fun OnboardingScreen(
                     onNext = onNext,
                     onBack = onBack,
                     onPermissionAction = onPermissionAction,
-                    onCommunityAction = onCommunityAction,
                     contentPadding = padding,
                 )
             }
@@ -241,7 +255,6 @@ private fun OnboardingSuccessContent(
     onNext: () -> Unit,
     onBack: () -> Unit,
     onPermissionAction: (OnboardingPermissionAction) -> Unit,
-    onCommunityAction: (OnboardingCommunityActionUiModel) -> Unit,
     contentPadding: PaddingValues,
 ) {
     val pagerState =
@@ -290,14 +303,6 @@ private fun OnboardingSuccessContent(
                     CustomizationPage(
                         uiState = uiState,
                         pageIndex = pageIndex,
-                    )
-                }
-
-                OnboardingPageId.COMMUNITY -> {
-                    CommunityPage(
-                        uiState = uiState,
-                        pageIndex = pageIndex,
-                        onCommunityAction = onCommunityAction,
                     )
                 }
             }

@@ -40,6 +40,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.WindowInsets
+import moe.rukamori.archivetune.ui.navigation.SettingsRoutes
 import moe.rukamori.archivetune.ui.screens.settings.components.YumaSettingsScaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -414,7 +415,7 @@ fun InternetSettings(navController: NavController) {
                         title = { Text(stringResource(R.string.po_token_generation)) },
                         description = stringResource(R.string.settings_po_token_subtitle),
                         icon = { Icon(painterResource(R.drawable.token), null) },
-                        onClick = { navController.navigate("settings/po_token") },
+                        onClick = { navController.navigate(SettingsRoutes.PO_TOKEN) },
                         showChevron = true,
                     )
                 }

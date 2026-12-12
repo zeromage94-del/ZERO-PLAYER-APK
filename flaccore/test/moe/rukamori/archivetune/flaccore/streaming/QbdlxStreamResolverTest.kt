@@ -8,6 +8,7 @@ import moe.rukamori.archivetune.flaccore.qbdlx.QbdlxQobuzSource
 import moe.rukamori.archivetune.flaccore.qbdlx.QbdlxResolvedStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class QbdlxStreamResolverTest {
@@ -35,7 +36,7 @@ class QbdlxStreamResolverTest {
     }
 
     @Test
-    fun `returns null if url has no etsp`() = runTest {
+    fun `url without etsp is kept with default ten minute ttl`() = runTest {
         coEvery { source.isEnabledForStreaming() } returns true
         coEvery { source.resolveImmediate(query, quality) } returns QbdlxResolvedStream(
             url = "https://example.com/stream.flac",
@@ -47,8 +48,18 @@ class QbdlxStreamResolverTest {
             sourceTrackId = "123"
         )
 
+        val before = System.currentTimeMillis()
         val result = resolver.resolve(query, quality)
-        assertNull(result)
+        val after = System.currentTimeMillis()
+        assertEquals("https://example.com/stream.flac", result?.url)
+        val expiresAt = result!!.expiresAtMs
+        assertTrue(expiresAt in (before + QbdlxStreamResolver.DEFAULT_TTL_MS)..(after + QbdlxStreamResolver.DEFAULT_TTL_MS))
+    }
+
+    @Test
+    fun `expiresAtMs prefers etsp over default ttl`() {
+        assertEquals(1_700_000_000_000L, QbdlxStreamResolver.expiresAtMs("https://x/y.flac?a=1&etsp=1700000000", nowMs = 5L))
+        assertEquals(5L + QbdlxStreamResolver.DEFAULT_TTL_MS, QbdlxStreamResolver.expiresAtMs("https://x/y.flac?etsp=abc", nowMs = 5L))
     }
 
     @Test

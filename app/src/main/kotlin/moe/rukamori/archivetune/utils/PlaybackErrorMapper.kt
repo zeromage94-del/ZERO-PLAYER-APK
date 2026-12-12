@@ -9,7 +9,7 @@ package moe.rukamori.archivetune.utils
 import androidx.media3.common.PlaybackException
 import io.ktor.client.plugins.ClientRequestException
 import io.ktor.http.HttpStatusCode
-import moe.rukamori.archivetune.innertube.PlaybackAuthState
+import moe.rukamori.archivetune.innertube.network.PlaybackAuthState
 import moe.rukamori.archivetune.innertube.models.response.PlayerResponse
 import timber.log.Timber
 import java.util.Locale

@@ -15,8 +15,11 @@
             domain="database"
             path="exoplayer_internal.db" />
         <exclude
-            domain="sharedpref"
-            path="tidal_sync.xml" />
+            domain="file"
+            path="queue.bin" />
+        <exclude
+            domain="file"
+            path="queue_v2.json" />
     </cloud-backup>
     <device-transfer>
         <exclude
@@ -29,7 +32,10 @@
             domain="database"
             path="exoplayer_internal.db" />
         <exclude
-            domain="sharedpref"
-            path="tidal_sync.xml" />
+            domain="file"
+            path="queue.bin" />
+        <exclude
+            domain="file"
+            path="queue_v2.json" />
     </device-transfer>
 </data-extraction-rules>

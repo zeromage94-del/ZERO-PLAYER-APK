@@ -10,19 +10,11 @@ import android.content.Context
 import androidx.datastore.preferences.core.edit
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.ai.AiLyricsTranslator
-import moe.rukamori.archivetune.ai.AiServiceConfig
-import moe.rukamori.archivetune.constants.AiApiKeyKey
+import moe.rukamori.archivetune.ai.readOpenAiConfig
 import moe.rukamori.archivetune.constants.AiApiValidationStatus
 import moe.rukamori.archivetune.constants.AiApiValidationStatusKey
-import moe.rukamori.archivetune.constants.AiCustomEndpointKey
-import moe.rukamori.archivetune.constants.AiCustomModelKey
-import moe.rukamori.archivetune.constants.AiProvider
-import moe.rukamori.archivetune.constants.AiProviderKey
-import moe.rukamori.archivetune.constants.AiSelectedModelKey
-import moe.rukamori.archivetune.extensions.toEnum
 import moe.rukamori.archivetune.utils.dataStore
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -44,17 +36,7 @@ class LyricsTranslationUseCaseImpl @Inject constructor(
         aiDiskCache.get(lyrics, resolvedTarget)?.let { cached ->
             return@withContext cached
         }
-        val prefs = context.dataStore.data.first()
-        val config = AiServiceConfig(
-            provider = prefs[AiProviderKey].toEnum(AiProvider.NONE),
-            apiKey = prefs[AiApiKeyKey].orEmpty(),
-            customEndpoint = prefs[AiCustomEndpointKey].orEmpty(),
-            model = if (prefs[AiProviderKey].toEnum(AiProvider.NONE) == AiProvider.CUSTOM) {
-                prefs[AiCustomModelKey].orEmpty()
-            } else {
-                prefs[AiSelectedModelKey].orEmpty()
-            },
-        )
+        val config = context.readOpenAiConfig()
         val translatedLyrics = AiLyricsTranslator().translate(
             config = config,
             lyrics = lyrics,
@@ -81,10 +63,12 @@ class LyricsTranslationUseCaseImpl @Inject constructor(
         val resolvedTarget = targetLanguage.ifBlank {
             context.resources.configuration.locales[0]?.toLanguageTag().orEmpty().ifBlank { "en" }
         }
+        // SHA-256 do texto: hashCode() de 32 bits colide e serviria a tradução de outra letra.
+        val lyricsDigest = sha256Hex(lyrics)
         val cacheKey = if (!trackId.isNullOrBlank()) {
-            "${trackId}_${lyrics.hashCode()}"
+            "${trackId}_$lyricsDigest"
         } else {
-            lyrics.hashCode().toString()
+            lyricsDigest
         }
         LyricsTranslator.translate(
             lyrics = lyrics,
@@ -94,3 +78,9 @@ class LyricsTranslationUseCaseImpl @Inject constructor(
         )
     }
 }
+
+private fun sha256Hex(text: String): String =
+    java.security.MessageDigest
+        .getInstance("SHA-256")
+        .digest(text.toByteArray(Charsets.UTF_8))
+        .joinToString("") { "%02x".format(it) }

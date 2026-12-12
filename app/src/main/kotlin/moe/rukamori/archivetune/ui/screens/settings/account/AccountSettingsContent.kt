@@ -102,6 +102,7 @@ internal fun AccountSettingsContent(
                         accentColor = extractedColor ?: MaterialTheme.colorScheme.primary,
                         isLoggedIn = state.isLoggedIn,
                         isViewportVisible = isHeaderInViewport,
+                        onAvatarPixelsReady = actions.onAvatarPixelsReady,
                         onAccountActionClick = actions.onOpenAccountMenu,
                     )
                 }

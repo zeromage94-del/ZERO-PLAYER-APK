@@ -93,6 +93,24 @@ class SourceIsolatedValidatorTest {
     }
 
     @Test
+    fun flacWithAnId3TagInFrontIsAcceptedFromTheFile() {
+        // ID3v2.4, sem flags, tamanho synchsafe 0x00 0x00 0x00 0x05 = 5 bytes de tag.
+        val id3Header = byteArrayOf('I'.code.toByte(), 'D'.code.toByte(), '3'.code.toByte(), 4, 0, 0, 0, 0, 0, 5)
+        val flac = byteArrayOf('f'.code.toByte(), 'L'.code.toByte(), 'a'.code.toByte(), 'C'.code.toByte())
+        val bytes = id3Header + ByteArray(5) + flac + ByteArray(16)
+
+        assertEquals(15L, id3v2TagEnd(bytes))
+        assertTrue(validateLegacyHeader(bytes, PlaybackSource.FLAC))
+        assertFalse(validateLegacyHeader(id3Header + ByteArray(5) + ByteArray(4), PlaybackSource.FLAC))
+
+        val file = File.createTempFile("id3flac", ".bin").apply { writeBytes(bytes); deleteOnExit() }
+        val span = CacheSpan("k", 0L, bytes.size.toLong(), 0L, file)
+        val cache = mockk<Cache>()
+        every { cache.getCachedSpans("k") } returns TreeSet<CacheSpan>().apply { add(span) }
+        assertTrue(validateLegacyCacheKey(cache, "k", PlaybackSource.FLAC))
+    }
+
+    @Test
     fun testNestedCachesStrictValidation() {
         val flacFile = File.createTempFile("valid_flac", ".bin").apply {
             deleteOnExit()

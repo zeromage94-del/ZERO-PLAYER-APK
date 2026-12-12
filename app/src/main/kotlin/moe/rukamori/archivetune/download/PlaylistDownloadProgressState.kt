@@ -147,6 +147,7 @@ object PlaylistDownloadProgressCalculator {
             isIdentifying -> PlaylistOfflineStatus.PROCESSING
             queued > 0 -> PlaylistOfflineStatus.QUEUED
             job.phase == PlaylistDownloadPhase.CANCELLED && totalCompleted == 0 -> PlaylistOfflineStatus.CANCELLED
+            job.phase == PlaylistDownloadPhase.FAILED && totalCompleted == 0 -> PlaylistOfflineStatus.FAILED
             total > 0 && totalCompleted >= total && totalErrors == 0 -> PlaylistOfflineStatus.COMPLETED
             totalErrors > 0 && totalCompleted == 0 -> PlaylistOfflineStatus.FAILED
             totalErrors > 0 && totalCompleted > 0 -> PlaylistOfflineStatus.PARTIAL

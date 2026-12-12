@@ -21,6 +21,7 @@ import androidx.navigation.compose.rememberNavController
 import moe.rukamori.archivetune.BuildConfig
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.spotify.SpotifyAccountViewModel
+import moe.rukamori.archivetune.ui.navigation.SettingsRoutes
 import moe.rukamori.archivetune.ui.screens.login.buildLoginRoute
 import moe.rukamori.archivetune.ui.screens.settings.account.AccountSettingsContent
 import moe.rukamori.archivetune.ui.screens.settings.account.AccountSettingsViewModel
@@ -159,9 +160,9 @@ fun AccountSettings(
             },
             onSpotifySyncLikesChange = session.onSpotifySyncLikesChange,
             onHideYtmLikedSongsChange = session.onHideYtmLikedSongsChange,
-            onNavigateSpotifyTransfer = { navController.navigate("settings/spotify/transfer") },
-            onNavigateIntegration = { navController.navigate("settings/integration") },
-            onNavigateHiddenPlaylists = { navController.navigate("settings/hidden_playlists") },
+            onNavigateSpotifyTransfer = { navController.navigate(SettingsRoutes.SPOTIFY_TRANSFER) },
+            onNavigateIntegration = { navController.navigate(SettingsRoutes.INTEGRATION) },
+            onNavigateHiddenPlaylists = { navController.navigate(SettingsRoutes.HIDDEN_PLAYLISTS) },
             onTokenRowClick = modals.openTokenEditor,
             onRevealToken = modals.revealToken,
         )

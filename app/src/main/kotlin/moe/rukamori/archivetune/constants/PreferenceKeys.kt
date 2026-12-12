@@ -64,31 +64,8 @@ val SliderStyleKey = stringPreferencesKey("sliderStyle")
 val SwipeToSongKey = booleanPreferencesKey("SwipeToSong")
 val PlayerDesignStyleKey = stringPreferencesKey("playerDesignStyle")
 val HidePlayerThumbnailKey = booleanPreferencesKey("hidePlayerThumbnail")
-val ArchiveTuneCanvasKey = booleanPreferencesKey("archiveTuneCanvas")
-val CanvasSourceKey = stringPreferencesKey("canvasSource")
 val CropThumbnailToSquareKey = booleanPreferencesKey("cropThumbnailToSquare")
 
-val AodThumbnailShapeKey = stringPreferencesKey("aodThumbnailShape")
-val AodThumbnailSizeKey = floatPreferencesKey("aodThumbnailSize")
-val AodThumbnailShapeRotationKey = intPreferencesKey("aodThumbnailShapeRotation")
-val AodShowThumbnailKey = booleanPreferencesKey("aodShowThumbnail")
-val AodShowArtistKey = booleanPreferencesKey("aodShowArtist")
-val AodShowAlbumKey = booleanPreferencesKey("aodShowAlbum")
-val AodShowProgressKey = booleanPreferencesKey("aodShowProgress")
-val AodShowTimeLabelsKey = booleanPreferencesKey("aodShowTimeLabels")
-val AodShowControlsKey = booleanPreferencesKey("aodShowControls")
-val AodShowExitButtonKey = booleanPreferencesKey("aodShowExitButton")
-val AodArtworkGlowKey = booleanPreferencesKey("aodArtworkGlow")
-val AodBackgroundStyleKey = stringPreferencesKey("aodBackgroundStyle")
-val AodAccentStyleKey = stringPreferencesKey("aodAccentStyle")
-val AodContentPositionKey = stringPreferencesKey("aodContentPosition")
-val AodTextAlignmentKey = stringPreferencesKey("aodTextAlignment")
-val AodControlStyleKey = stringPreferencesKey("aodControlStyle")
-val AodControlSizeKey = floatPreferencesKey("aodControlSize")
-val AodHorizontalPaddingKey = floatPreferencesKey("aodHorizontalPadding")
-val AodVerticalSpacingKey = floatPreferencesKey("aodVerticalSpacing")
-val AodTitleMaxLinesKey = intPreferencesKey("aodTitleMaxLines")
-val AodAmbientIntensityKey = floatPreferencesKey("aodAmbientIntensity")
 val SeekExtraSeconds = booleanPreferencesKey("seekExtraSeconds")
 val DisableBlurKey = booleanPreferencesKey("disableBlur")
 val BlurRadiusKey = floatPreferencesKey("blurRadius")
@@ -108,57 +85,6 @@ val HomeBackgroundParallaxStrengthKey = floatPreferencesKey("homeBackgroundParal
 val HomeBackgroundBrightnessKey = floatPreferencesKey("homeBackgroundBrightness")
 val GraphicsPresetAppliedKey = booleanPreferencesKey("graphicsPresetApplied")
 val RecapDismissedYearKey = intPreferencesKey("recapDismissedYear")
-
-enum class AodThumbnailShape {
-    ROUNDED,
-    SQUARE,
-    CIRCLE,
-    PILL,
-    ARCH,
-    SLANTED,
-    DIAMOND,
-    PENTAGON,
-    TRIANGLE,
-    HEART,
-    FLOWER,
-    CLOVER_4,
-    COOKIE_6,
-    COOKIE_9,
-    SUNNY,
-    SOFT_BURST,
-    GHOSTISH,
-    PIXEL_CIRCLE,
-}
-
-enum class AodBackgroundStyle {
-    PURE_BLACK,
-    SOFT_RADIAL,
-    TONAL_EDGE,
-    AMBIENT_GLOW,
-}
-
-enum class AodAccentStyle {
-    MONOCHROME,
-    THEME,
-}
-
-enum class AodContentPosition {
-    TOP,
-    CENTER,
-    BOTTOM,
-}
-
-enum class AodTextAlignment {
-    START,
-    CENTER,
-    END,
-}
-
-enum class AodControlStyle {
-    FILLED,
-    TONAL,
-    MINIMAL,
-}
 
 enum class SliderStyle {
     Standard,
@@ -180,11 +106,8 @@ val AppLanguageKey = stringPreferencesKey("appLanguage")
 val ContentLanguageKey = stringPreferencesKey("contentLanguage")
 val ContentCountryKey = stringPreferencesKey("contentCountry")
 val PlaylistSuggestionSourceKey = stringPreferencesKey("playlistSuggestionSource")
-val EnableKugouKey = booleanPreferencesKey("enableKugou")
 val EnableLrcLibKey = booleanPreferencesKey("enableLrclib")
-val EnableBetterLyricsKey = booleanPreferencesKey("enableBetterLyrics")
 val EnableYouLyPlusLyricsKey = booleanPreferencesKey("enableYouLyPlusLyrics")
-val EnableSimpMusicLyricsKey = booleanPreferencesKey("enableSimpMusicLyrics")
 val EnableUnisonLyricsKey = booleanPreferencesKey("enableUnisonLyrics")
 val HideExplicitKey = booleanPreferencesKey("hideExplicit")
 val HideVideoKey = booleanPreferencesKey("hideVideo")
@@ -210,59 +133,15 @@ val LocalSongsExcludedFoldersKey = stringSetPreferencesKey("local_songs_excluded
 val LocalSongsSortTypeKey = stringPreferencesKey("local_songs_sort_type")
 val LocalSongsSortDescendingKey = booleanPreferencesKey("local_songs_sort_descending")
 
-val TogetherDisplayNameKey = stringPreferencesKey("together_display_name")
-val TogetherClientIdKey = stringPreferencesKey("together_client_id")
-val TogetherDefaultPortKey = intPreferencesKey("together_default_port")
-val TogetherAllowGuestsToAddTracksKey = booleanPreferencesKey("together_allow_guests_add_tracks")
-val TogetherAllowGuestsToControlPlaybackKey = booleanPreferencesKey("together_allow_guests_control_playback")
-val TogetherRequireHostApprovalToJoinKey = booleanPreferencesKey("together_require_host_approval_to_join")
-val TogetherLastJoinLinkKey = stringPreferencesKey("together_last_join_link")
-val TogetherWelcomeShownKey = booleanPreferencesKey("together_welcome_shown")
-val TogetherOnlineServersKey = stringPreferencesKey("togetherOnlineServers")
-
-// ListenBrainz scrobbling
-val ListenBrainzEnabledKey = booleanPreferencesKey("listenbrainz_enabled")
-val ListenBrainzTokenKey = stringPreferencesKey("listenbrainz_token")
-
-val AiProviderKey = stringPreferencesKey("ai_provider")
-val AiCustomEndpointKey = stringPreferencesKey("ai_custom_endpoint")
-val AiApiKeyKey = stringPreferencesKey("ai_api_key")
+/** Chave da API OpenAI cifrada (Keystore AES-GCM, Base64 de IV+ciphertext). */
+val OpenAiApiKeyEncryptedKey = stringPreferencesKey("openai_api_key_enc")
 val AiApiValidationStatusKey = stringPreferencesKey("ai_api_validation_status")
 val AiSelectedModelKey = stringPreferencesKey("ai_selected_model")
-val AiCustomModelKey = stringPreferencesKey("ai_custom_model")
-
-enum class AiProvider {
-    CHATGPT,
-    GEMINI,
-    CLAUDE,
-    OPENROUTER,
-    CUSTOM,
-    NONE,
-}
 
 enum class AiApiValidationStatus {
     UNKNOWN,
     SUCCESS,
     FAILED,
-}
-
-// Last.fm scrobbling
-val LastFMSessionKey = stringPreferencesKey("lastfmSession")
-val LastFMUsernameKey = stringPreferencesKey("lastfmUsername")
-val LastFMProviderKey = stringPreferencesKey("lastfmProvider")
-val LastFMCustomEndpointKey = stringPreferencesKey("lastfmCustomEndpoint")
-val LastFMApiKeyOverrideKey = stringPreferencesKey("lastfmApiKeyOverride")
-val LastFMSecretOverrideKey = stringPreferencesKey("lastfmSecretOverride")
-val EnableLastFMScrobblingKey = booleanPreferencesKey("lastfmScrobblingEnable")
-val LastFMUseNowPlaying = booleanPreferencesKey("lastfmUseNowPlaying")
-val ScrobbleDelayPercentKey = floatPreferencesKey("scrobbleDelayPercent")
-val ScrobbleMinSongDurationKey = intPreferencesKey("scrobbleMinSongDuration")
-val ScrobbleDelaySecondsKey = intPreferencesKey("scrobbleDelaySeconds")
-
-enum class LastFmProvider {
-    LASTFM,
-    LIBREFM,
-    CUSTOM,
 }
 
 val PlaybackSourceKey = stringPreferencesKey("playbackSource")
@@ -385,6 +264,9 @@ val AudioLabStateJsonKey = stringPreferencesKey("audioLabStateJson")
 val PreferUsbDacKey = booleanPreferencesKey("preferUsbDac")
 val UsbPassthroughKey = booleanPreferencesKey("usbDacPassthrough")
 val HiResOutputKey = booleanPreferencesKey("hiResFloatOutput")
+
+/** Ligado por padrão: sem efeitos, o FLAC 24-bit sai em 24-bit (float), sem truncar para 16-bit. */
+const val DefaultHiResOutput = true
 val HiFiResamplerKey = booleanPreferencesKey("hiFiResampler")
 val AudioPassModeKey = stringPreferencesKey("audioPassMode")
 val AudioPassFixedVolumeKey = booleanPreferencesKey("audioPassFixedVolume")
@@ -416,7 +298,6 @@ enum class AudioPassMode(val minSdk: Int) {
 val MaxImageCacheSizeKey = intPreferencesKey("maxImageCacheSize")
 val SmartTrimmerKey = booleanPreferencesKey("smartTrimmer")
 val MaxSongCacheSizeKey = intPreferencesKey("maxSongCacheSize")
-val MaxCanvasCacheSizeKey = intPreferencesKey("maxCanvasCacheSize")
 val StorageFolderIdKey = stringPreferencesKey("storageFolderId")
 val StorageFolderTreeUriKey = stringPreferencesKey("storageFolderTreeUri")
 val StorageFolderPathKey = stringPreferencesKey("storageFolderPath")
@@ -425,47 +306,6 @@ val StorageFolderDisplayNameKey = stringPreferencesKey("storageFolderDisplayName
 val PauseListenHistoryKey = booleanPreferencesKey("pauseListenHistory")
 val PauseSearchHistoryKey = booleanPreferencesKey("pauseSearchHistory")
 val DisableScreenshotKey = booleanPreferencesKey("disableScreenshot")
-
-val DiscordTokenKey = stringPreferencesKey("discordToken")
-val DiscordRefreshTokenKey = stringPreferencesKey("discordRefreshToken")
-val DiscordTokenExpiresAtKey = longPreferencesKey("discordTokenExpiresAt")
-val DiscordInfoDismissedKey = booleanPreferencesKey("discordInfoDismissed")
-val DiscordUsernameKey = stringPreferencesKey("discordUsername")
-val DiscordNameKey = stringPreferencesKey("discordName")
-val DiscordAvatarUrlKey = stringPreferencesKey("discordAvatarUrl")
-val EnableDiscordRPCKey = booleanPreferencesKey("discordRPCEnable")
-
-// Discord activity customization keys
-val DiscordActivityNameKey = stringPreferencesKey("discordActivityName")
-val DiscordActivityDetailsKey = stringPreferencesKey("discordActivityDetails")
-val DiscordActivityStateKey = stringPreferencesKey("discordActivityState")
-
-// Custom button labels and urls for Discord activity buttons
-val DiscordActivityButton1LabelKey = stringPreferencesKey("discordActivityButton1Label")
-val DiscordActivityButton1UrlSourceKey = stringPreferencesKey("discordActivityButton1UrlSource")
-val DiscordActivityButton1CustomUrlKey = stringPreferencesKey("discordActivityButton1CustomUrl")
-val DiscordActivityButton2LabelKey = stringPreferencesKey("discordActivityButton2Label")
-val DiscordActivityButton2UrlSourceKey = stringPreferencesKey("discordActivityButton2UrlSource")
-val DiscordActivityButton2CustomUrlKey = stringPreferencesKey("discordActivityButton2CustomUrl")
-val DiscordActivityButton1EnabledKey = booleanPreferencesKey("discordActivityButton1Enabled")
-val DiscordActivityButton2EnabledKey = booleanPreferencesKey("discordActivityButton2Enabled")
-val DiscordShowWhenPausedKey = booleanPreferencesKey("discordShowWhenPaused")
-
-// Activity type for Discord presence (PLAYING, STREAMING, LISTENING, WATCHING, COMPETING)
-val DiscordActivityTypeKey = stringPreferencesKey("discordActivityType")
-val DiscordPresenceStatusKey = stringPreferencesKey("discordPresenceStatus") // "ONLINE", "IDLE", "DND", "INVISIBLE"
-
-// Discord image selection keys
-// Values for type keys: "thumbnail", "artist", "appicon", "custom"
-val DiscordLargeImageTypeKey = stringPreferencesKey("discordLargeImageType")
-val DiscordLargeTextSourceKey = stringPreferencesKey("discordLargeTextSource")
-val DiscordLargeTextCustomKey = stringPreferencesKey("discordLargeTextCustom")
-val DiscordLargeImageCustomUrlKey = stringPreferencesKey("discordLargeImageCustomUrl")
-val DiscordSmallImageTypeKey = stringPreferencesKey("discordSmallImageType")
-val DiscordSmallImageCustomUrlKey = stringPreferencesKey("discordSmallImageCustomUrl")
-
-// Activity platform (discord client platform) selection
-val DiscordActivityPlatformKey = stringPreferencesKey("discordActivityPlatform")
 
 val TranslatorContextsKey = stringPreferencesKey("translatorContexts")
 val TranslatorTargetLangKey = stringPreferencesKey("translatorTargetLang")
@@ -917,9 +757,6 @@ val GitHubReleasesLastCheckedAtKey = longPreferencesKey("github_releases_last_ch
 val GitHubReleasesFingerprintKey = stringPreferencesKey("github_releases_fingerprint")
 val DismissedUpdateVersionKey = stringPreferencesKey("dismissed_update_version")
 
-val TogetherOnlineEndpointCacheKey = stringPreferencesKey("together_online_endpoint_cache")
-val TogetherOnlineEndpointLastCheckedAtKey = longPreferencesKey("together_online_endpoint_last_checked_at")
-
 enum class UpdateChannel {
     STABLE,
     NIGHTLY,
@@ -930,5 +767,4 @@ val SponsorBlockEnabledKey = booleanPreferencesKey("sponsorBlockEnabled")
 val SponsorBlockCategoriesKey = stringSetPreferencesKey("sponsorBlockCategories")
 val SponsorBlockApiUrlKey = stringPreferencesKey("sponsorBlockApiUrl")
 
-val AddonRepositoriesKey = stringPreferencesKey("addonRepositories")
 val DeviceAudioProfilesKey = stringPreferencesKey("deviceAudioProfiles")

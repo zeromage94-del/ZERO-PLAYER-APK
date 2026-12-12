@@ -33,7 +33,7 @@ import moe.rukamori.archivetune.ui.screens.search.OnlineSearchResultArgument
 import moe.rukamori.archivetune.ui.screens.search.OnlineSearchResultRoute
 import moe.rukamori.archivetune.ui.screens.search.SearchScreen
 import moe.rukamori.archivetune.ui.screens.spotifyhome.SpotifyHomeScreen
-import moe.rukamori.archivetune.ui.screens.stats.route.StatsScreen
+import moe.rukamori.archivetune.ui.screens.stats.StatsScreen
 import moe.rukamori.archivetune.ui.screens.recap.RecapRoute
 import moe.rukamori.archivetune.ui.state.UpdateState
 import moe.rukamori.archivetune.utils.rememberPreference

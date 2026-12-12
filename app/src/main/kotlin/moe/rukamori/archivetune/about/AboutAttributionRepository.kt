@@ -470,9 +470,9 @@ class AboutAttributionRepository
         )
 
         private companion object {
-            const val GitHubCommitsUrl = "https://api.github.com/repos/MuwMx/YumaPlayer/commits"
+            const val GitHubCommitsUrl = "https://api.github.com/repos/zeromage94-del/ZERO-PLAYER-APK/commits"
             const val GitHubTranslationResourceUrl =
-                "https://api.github.com/repos/MuwMx/YumaPlayer/contents/app/src/main/res"
+                "https://api.github.com/repos/zeromage94-del/ZERO-PLAYER-APK/contents/app/src/main/res"
             const val TranslationResourceRoot = "app/src/main/res"
             const val TranslationResourcePrefix = "values-"
             const val TranslationCommitMessagePrefix = "Translated using Weblate"

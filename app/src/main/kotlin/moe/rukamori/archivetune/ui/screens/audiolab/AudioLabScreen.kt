@@ -29,7 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,7 +45,9 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.R
+import moe.rukamori.archivetune.ui.navigation.SettingsRoutes
 import moe.rukamori.archivetune.audiodsp.AudioLabEqPresets
 import moe.rukamori.archivetune.audiodsp.AudioLabSoundProfiles
 import moe.rukamori.archivetune.constants.AudioNormalizationKey
@@ -55,7 +57,9 @@ import moe.rukamori.archivetune.constants.AutomixEnabledKey
 import moe.rukamori.archivetune.constants.CrossfadeDurationKey
 import moe.rukamori.archivetune.constants.CrossfadeEnabledKey
 import moe.rukamori.archivetune.constants.DeviceAudioProfilesKey
+import moe.rukamori.archivetune.constants.DefaultHiResOutput
 import moe.rukamori.archivetune.constants.EnableLosslessKey
+import moe.rukamori.archivetune.constants.HiResOutputKey
 import moe.rukamori.archivetune.constants.LosslessProviderOrderKey
 import moe.rukamori.archivetune.constants.PlaybackSource
 import moe.rukamori.archivetune.constants.PlaybackSourceKey
@@ -104,20 +108,21 @@ fun AudioLabScreen(
     val (crossfadeDurationSeconds) = rememberPreference(CrossfadeDurationKey, defaultValue = 5f)
     val (automixEnabled, onAutomixEnabledChange) = rememberPreference(AutomixEnabledKey, defaultValue = false)
     val (transitionMode, onTransitionModeChange) = rememberEnumPreference(TransitionModeKey, defaultValue = TransitionMode.OFF)
+    val (hiResOutput, onHiResOutputChange) = rememberPreference(HiResOutputKey, defaultValue = DefaultHiResOutput)
     val (deviceProfilesRaw, onDeviceProfilesRawChange) = rememberPreference(DeviceAudioProfilesKey, defaultValue = "")
     val deviceProfiles = remember(deviceProfilesRaw) { DeviceAudioProfileMap.parse(deviceProfilesRaw) }
+    // O perfil por dispositivo (PURE_AUDIO) é aplicado pelo MusicService ao trocar de saída,
+    // com esta tela aberta ou não (MusicService.observeDeviceAudioProfiles).
 
-    LaunchedEffect(signalPath.output.deviceKind, deviceProfiles) {
-        if (isPlaying && deviceProfiles.modeFor(signalPath.output.deviceKind) == DeviceAudioProfileMode.PURE_AUDIO) {
-            if (state.eq.enabled || state.stage.enabled || state.reverb.enabled || state.loudness.enabled || state.spatial.enabled || state.eightD.enabled) {
-                viewModel.resetAllFx()
-            }
-            if (audioNormalization) onAudioNormalizationChange(false)
-            if (crossfadeEnabled) onCrossfadeEnabledChange(false)
-            if (automixEnabled) onAutomixEnabledChange(false)
-            if (transitionMode != TransitionMode.OFF) onTransitionModeChange(TransitionMode.OFF)
-        }
+    val outputs = playerConnection?.service?.audioOutputs
+    val realDevices by remember(outputs) { outputs?.devices ?: MutableStateFlow(emptyList()) }.collectAsStateWithLifecycle(emptyList())
+    val realMixer by remember(outputs) { outputs?.mixer ?: MutableStateFlow(null) }.collectAsStateWithLifecycle(null)
+    val bluetoothWatcher = remember { moe.rukamori.archivetune.playback.audio.BluetoothCodecWatcher(context) }
+    DisposableEffect(bluetoothWatcher) {
+        bluetoothWatcher.start()
+        onDispose { bluetoothWatcher.stop() }
     }
+    val bluetoothState by bluetoothWatcher.state.collectAsStateWithLifecycle()
 
     ListenToAudioTap(active = isPlaying)
 
@@ -164,8 +169,8 @@ fun AudioLabScreen(
             bypassed = bypassed,
             isPlaying = isPlaying,
             onToggleBypass = viewModel::toggleBypass,
-            onNavigateEq = { navController.navigate("settings/audio_lab/equalizer") },
-            onNavigateFx = { navController.navigate("settings/audio_lab/fx") },
+            onNavigateEq = { navController.navigate(SettingsRoutes.AUDIO_LAB_EQUALIZER) },
+            onNavigateFx = { navController.navigate(SettingsRoutes.AUDIO_LAB_FX) },
             modifier = Modifier.padding(horizontal = SettingsDimensions.ScreenHorizontalPadding),
         )
 
@@ -173,56 +178,40 @@ fun AudioLabScreen(
 
         val isPureAudioActive =
             !state.eq.enabled &&
-                !state.stage.enabled &&
                 activeFxCount == 0 &&
+                hiResOutput &&
                 !audioNormalization &&
                 !crossfadeEnabled &&
                 !automixEnabled &&
                 transitionMode == TransitionMode.OFF
 
-        val routeSnapshot = remember(signalPath, isPureAudioActive, isPlaying) {
+        val routeSnapshot = remember(signalPath, isPureAudioActive, isPlaying, realDevices, realMixer, bluetoothState) {
             val sr = signalPath.decoder.sampleRateHz.takeIf { it > 0 } ?: signalPath.source.sampleRateHz
             val bits = signalPath.decoder.bitDepth.takeIf { it > 0 } ?: signalPath.source.bitsPerSample
             val outRate = signalPath.output.sampleRateHz.takeIf { it > 0 }
             val outName = signalPath.output.deviceName.ifBlank { signalPath.output.deviceKind.name }
-            val outKind = when (signalPath.output.deviceKind.name.uppercase()) {
-                "USB" -> moe.rukamori.archivetune.playback.audio.AudioOutputs.Kind.USB
-                "BLUETOOTH" -> moe.rukamori.archivetune.playback.audio.AudioOutputs.Kind.BLUETOOTH
-                "WIRED" -> moe.rukamori.archivetune.playback.audio.AudioOutputs.Kind.WIRED
-                "HDMI" -> moe.rukamori.archivetune.playback.audio.AudioOutputs.Kind.HDMI
-                else -> moe.rukamori.archivetune.playback.audio.AudioOutputs.Kind.PHONE
-            }
-            val fakeDevice = moe.rukamori.archivetune.playback.audio.AudioOutputs.Device(
-                id = 0,
-                type = 0,
-                name = outName,
-                kind = outKind,
-                isActive = true,
-                isChosen = false,
-                maxSampleRate = outRate,
-            )
-            val fakeMixer = if (outRate != null) {
-                moe.rukamori.archivetune.playback.audio.AudioOutputs.Mixer(
-                    deviceName = outName,
-                    sampleRate = outRate,
-                    encoding = 0,
-                    bitPerfect = signalPath.dsp.activeProcessors.isEmpty() &&
-                        isPureAudioActive &&
-                        outRate == sr &&
-                        outKind == moe.rukamori.archivetune.playback.audio.AudioOutputs.Kind.USB,
+            // Mapeamento pelo enum (nunca por .name: "USB_DAC" != "USB" fazia todo DAC virar alto-falante).
+            val outKind = outputKindOf(signalPath.output.deviceKind)
+            // Saída real do AudioOutputs; o snapshot sintético só é usado se o serviço ainda não publicou dispositivos.
+            val activeDevice = realDevices.firstOrNull { it.isActive }
+                ?: moe.rukamori.archivetune.playback.audio.AudioOutputs.Device(
+                    id = 0,
+                    type = 0,
+                    name = outName,
+                    kind = outKind,
+                    isActive = true,
+                    isChosen = false,
+                    maxSampleRate = outRate,
                 )
-            } else {
-                null
-            }
             if (sr > 0) {
                 moe.rukamori.archivetune.playback.audio.AudioRouteDiagnostics.buildSnapshot(
                     sourceMime = signalPath.source.codec.ifBlank { if (signalPath.source.isLossless) "audio/flac" else "audio/pcm" },
                     sourceSampleRateHz = sr,
                     sourceBitDepth = bits.takeIf { it > 0 },
                     dspActive = signalPath.dsp.activeProcessors.isNotEmpty() || !isPureAudioActive,
-                    activeDevice = fakeDevice,
-                    mixer = fakeMixer,
-                    bluetoothState = moe.rukamori.archivetune.playback.audio.BluetoothCodecWatcher.State.None,
+                    activeDevice = activeDevice,
+                    mixer = realMixer,
+                    bluetoothState = bluetoothState,
                     systemMixerRateHz = outRate ?: 48_000,
                 )
             } else {
@@ -284,6 +273,7 @@ fun AudioLabScreen(
                 Button(
                     onClick = {
                         viewModel.resetAllFx()
+                        onHiResOutputChange(true)
                         onAudioNormalizationChange(false)
                         onCrossfadeEnabledChange(false)
                         onAutomixEnabledChange(false)
@@ -390,27 +380,36 @@ fun AudioLabScreen(
         Spacer(Modifier.height(SettingsDimensions.SectionSpacing))
 
         val autoEqContext = androidx.compose.ui.platform.LocalContext.current
+        val autoEqScope = androidx.compose.runtime.rememberCoroutineScope()
         val autoEqImportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
             androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
         ) { uri ->
             if (uri == null) return@rememberLauncherForActivityResult
-            val text = runCatching {
-                autoEqContext.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-            }.getOrNull().orEmpty()
-            val parsed = moe.rukamori.archivetune.playback.audio.AutoEqParser.parseParametricText(text)
-            if (parsed != null) {
-                viewModel.applyAutoEq(parsed)
-                android.widget.Toast.makeText(
-                    autoEqContext,
-                    "AutoEQ aplicado (${parsed.bandGainsDb.size} bandas, preamp ${parsed.preampDb} dB)",
-                    android.widget.Toast.LENGTH_SHORT,
-                ).show()
-            } else {
-                android.widget.Toast.makeText(
-                    autoEqContext,
-                    "Arquivo AutoEQ inválido (esperado formato ParametricEQ .txt)",
-                    android.widget.Toast.LENGTH_SHORT,
-                ).show()
+            autoEqScope.launch {
+                // Leitura fora da main thread e limitada: um arquivo errado/gigante não trava a UI.
+                val parsed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val text = runCatching {
+                        autoEqContext.contentResolver.openInputStream(uri)?.use { input ->
+                            val bytes = input.readNBytesCompat(AutoEqMaxBytes + 1)
+                            if (bytes.size > AutoEqMaxBytes) null else String(bytes, Charsets.UTF_8)
+                        }
+                    }.getOrNull()
+                    text?.let { moe.rukamori.archivetune.playback.audio.AutoEqParser.parseParametricText(it) }
+                }
+                if (parsed != null) {
+                    viewModel.applyAutoEq(parsed)
+                    android.widget.Toast.makeText(
+                        autoEqContext,
+                        autoEqContext.getString(R.string.autoeq_applied, parsed.bandGainsDb.size, parsed.preampDb.toString()),
+                        android.widget.Toast.LENGTH_SHORT,
+                    ).show()
+                } else {
+                    android.widget.Toast.makeText(
+                        autoEqContext,
+                        autoEqContext.getString(R.string.autoeq_invalid_file),
+                        android.widget.Toast.LENGTH_SHORT,
+                    ).show()
+                }
             }
         }
 
@@ -433,7 +432,7 @@ fun AudioLabScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "AutoEQ por fone (opcional)",
+                        text = stringResource(R.string.autoeq_title),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -441,11 +440,11 @@ fun AudioLabScreen(
                     androidx.compose.material3.TextButton(
                         onClick = { autoEqImportLauncher.launch(arrayOf("text/plain", "*/*")) },
                     ) {
-                        Text("Importar .txt")
+                        Text(stringResource(R.string.autoeq_import))
                     }
                 }
                 Text(
-                    text = "Curvas paramétricas calibradas para fones populares. Desligado por padrão (Áudio Puro).",
+                    text = stringResource(R.string.autoeq_description),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -484,7 +483,7 @@ fun AudioLabScreen(
                     title = stringResource(R.string.audio_lab_eq_title),
                     subtitle = if (state.eq.enabled) eqPresetName else stringResource(R.string.disabled),
                     active = state.eq.enabled,
-                    onClick = { navController.navigate("settings/audio_lab/equalizer") },
+                    onClick = { navController.navigate(SettingsRoutes.AUDIO_LAB_EQUALIZER) },
                     modifier = Modifier.weight(1f),
                     sketch = {
                         EqualizerSketch(
@@ -511,7 +510,7 @@ fun AudioLabScreen(
                         stringResource(R.string.disabled)
                     },
                     active = activeFxCount > 0,
-                    onClick = { navController.navigate("settings/audio_lab/fx") },
+                    onClick = { navController.navigate(SettingsRoutes.AUDIO_LAB_FX) },
                     modifier = Modifier.weight(1f),
                     sketch = {
                         FxSketch(
@@ -620,7 +619,7 @@ fun AudioLabScreen(
                     title = stringResource(R.string.audio_lab_quality_title),
                     subtitle = qualityDescription,
                     active = losslessEnabled,
-                    onClick = { navController.navigate("settings/audio_lab/quality") },
+                    onClick = { navController.navigate(SettingsRoutes.AUDIO_LAB_QUALITY) },
                     modifier = Modifier.weight(1f),
                     sketch = {
                         QualitySketch(
@@ -638,7 +637,7 @@ fun AudioLabScreen(
                     title = stringResource(R.string.audio_lab_transitions_title),
                     subtitle = transitionsDescription,
                     active = transitionsActive,
-                    onClick = { navController.navigate("settings/audio_lab/transitions") },
+                    onClick = { navController.navigate(SettingsRoutes.AUDIO_LAB_TRANSITIONS) },
                     modifier = Modifier.weight(1f),
                     sketch = {
                         TransitionSketch(
@@ -655,7 +654,7 @@ fun AudioLabScreen(
                 statusLabel = passStatusLabel,
                 subtitle = passSubtitle,
                 active = usbDac != null,
-                onClick = { navController.navigate("settings/audio_lab/pass") },
+                onClick = { navController.navigate(SettingsRoutes.AUDIO_LAB_PASS) },
                 sketch = {
                     PassSketch(
                         plugged = usbDac != null,
@@ -665,4 +664,29 @@ fun AudioLabScreen(
             )
         }
     }
+}
+
+internal fun outputKindOf(kind: AudioSignalPathState.OutputDeviceKind): moe.rukamori.archivetune.playback.audio.AudioOutputs.Kind =
+    when (kind) {
+        AudioSignalPathState.OutputDeviceKind.USB_DAC -> moe.rukamori.archivetune.playback.audio.AudioOutputs.Kind.USB
+        AudioSignalPathState.OutputDeviceKind.BLUETOOTH -> moe.rukamori.archivetune.playback.audio.AudioOutputs.Kind.BLUETOOTH
+        AudioSignalPathState.OutputDeviceKind.WIRED -> moe.rukamori.archivetune.playback.audio.AudioOutputs.Kind.WIRED
+        AudioSignalPathState.OutputDeviceKind.HDMI -> moe.rukamori.archivetune.playback.audio.AudioOutputs.Kind.HDMI
+        AudioSignalPathState.OutputDeviceKind.SPEAKER -> moe.rukamori.archivetune.playback.audio.AudioOutputs.Kind.PHONE
+    }
+
+private const val AutoEqMaxBytes = 256 * 1024
+
+/** Lê no máximo [limit] bytes (InputStream.readNBytes só existe a partir da API 33). */
+private fun java.io.InputStream.readNBytesCompat(limit: Int): ByteArray {
+    val out = java.io.ByteArrayOutputStream()
+    val buffer = ByteArray(8 * 1024)
+    var remaining = limit
+    while (remaining > 0) {
+        val read = read(buffer, 0, minOf(buffer.size, remaining))
+        if (read < 0) break
+        out.write(buffer, 0, read)
+        remaining -= read
+    }
+    return out.toByteArray()
 }

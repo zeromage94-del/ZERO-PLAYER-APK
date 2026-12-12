@@ -16,11 +16,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.remember
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.scale
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.allowHardware
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -35,9 +39,19 @@ internal fun ProfileHeroAvatar(
     onAvatarPixelsReady: ((IntArray) -> Unit)? = null,
 ) {
     val coroutineScope = rememberCoroutineScope()
+    val context = LocalContext.current
+    // Bitmap de software: getPixels/scale em bitmap HARDWARE lança IllegalStateException.
+    val request =
+        remember(avatarUrl) {
+            ImageRequest
+                .Builder(context)
+                .data(avatarUrl)
+                .allowHardware(false)
+                .build()
+        }
 
     AsyncImage(
-        model = avatarUrl,
+        model = request,
         placeholder = painterResource(R.drawable.person),
         error = painterResource(R.drawable.person),
         fallback = painterResource(R.drawable.person),
@@ -46,14 +60,15 @@ internal fun ProfileHeroAvatar(
         onSuccess = { successResult ->
             val drawable = successResult.result.image
             val bitmap = (drawable as? coil3.BitmapImage)?.bitmap
-            if (bitmap != null) {
-                if (onAvatarPixelsReady != null) {
-                    val pixels = IntArray(bitmap.width * bitmap.height)
-                    bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-                    onAvatarPixelsReady(pixels)
-                }
-
+            if (bitmap != null && bitmap.config != Bitmap.Config.HARDWARE) {
                 coroutineScope.launch(Dispatchers.Default) {
+                    if (onAvatarPixelsReady != null) {
+                        val pixels = IntArray(bitmap.width * bitmap.height)
+                        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+                        withContext(Dispatchers.Main) {
+                            onAvatarPixelsReady(pixels)
+                        }
+                    }
                     val scaled = bitmap.scale(192, 192)
                     val blurred = ImageBlurUtils.blur(scaled, 8f)
                     withContext(Dispatchers.Main) {

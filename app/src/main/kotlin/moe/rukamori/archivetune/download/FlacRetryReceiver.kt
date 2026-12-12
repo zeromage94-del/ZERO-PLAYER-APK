@@ -31,12 +31,17 @@ class FlacRetryReceiver : BroadcastReceiver() {
                     val songId = out.getString("songId") ?: return@forEach
                     val title = out.getString("title") ?: return@forEach
                     nm.cancel(title.hashCode())
+                    // O formato pedido (ex.: MP3 320) volta junto: antes a nova tentativa virava FLAC.
+                    val formatId = out.getInt(FlacDownloader.KEY_FORMAT_ID, -1).takeIf { it >= 0 }
                     FlacDownloader.downloadFlac(
                         context = app,
                         songId = songId,
                         title = title,
                         artist = out.getString("artist").orEmpty(),
                         album = out.getString("album").orEmpty(),
+                        formatId = formatId,
+                        trackNumber = out.getInt(FlacDownloader.KEY_TRACK_NUMBER, 0).takeIf { it > 0 },
+                        discNumber = out.getInt(FlacDownloader.KEY_DISC_NUMBER, 0).takeIf { it > 0 },
                     )
                 }
                 nm.cancel(FlacDownloadWorker.FAILED_SUMMARY_ID)

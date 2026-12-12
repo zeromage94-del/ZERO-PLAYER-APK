@@ -15,7 +15,7 @@ import moe.rukamori.archivetune.flaccore.model.RateLimitState
  * One shared instance gates every aggregator-bound network call across
  * Stash. This is the dam that stops Stash from accidentally DDoSing
  * community-run services that are themselves running on a single
- * paid Tidal/Qobuz account. The economics: a typical aggregator operator
+ * paid Qobuz account. The economics: a typical aggregator operator
  * pays ~$10-20/mo for one premium account and serves it to thousands of
  * users via a web frontend. A burst of automated traffic from a third-
  * party app trips the upstream provider's abuse heuristics, the operator's
@@ -109,6 +109,8 @@ class AggregatorRateLimiter {
 
     companion object {
         private const val TAG = "AggregatorRateLimiter"
+        private const val JITTER_MAX_MS = 750L
+        const val DEFAULT_MAX_BATCH_WAIT_MS = 150_000L
     }
 
     /**
@@ -179,6 +181,22 @@ class AggregatorRateLimiter {
         return acquire(sourceId)
     }
 
+    /**
+     * Como [acquire], mas para trabalho em lote (downloads): se a fonte estiver pausada por pouco
+     * tempo (um 429 / Retry-After de até [maxWaitMs]), espera a pausa acabar em vez de falhar na hora.
+     * Pausas longas (circuit breaker) continuam devolvendo false.
+     */
+    suspend fun acquireWaiting(sourceId: String, maxWaitMs: Long = DEFAULT_MAX_BATCH_WAIT_MS): Boolean {
+        var waited = 0L
+        while (true) {
+            val remaining = mutex.withLock { bucketFor(sourceId).blockedUntilMs - clock.nowMs() }
+            if (remaining <= 0L) return acquire(sourceId)
+            if (waited + remaining > maxWaitMs) return false
+            delay(remaining)
+            waited += remaining
+        }
+    }
+
     /** Record a successful response. Resets the failure counter. */
     suspend fun reportSuccess(sourceId: String) {
         mutex.withLock { bucketFor(sourceId).consecutiveFailures = 0 }
@@ -215,12 +233,15 @@ class AggregatorRateLimiter {
      * the configured backoff period — caller-side logic should not retry
      * before then, and [acquire] will return false for that interval.
      */
-    suspend fun reportRateLimited(sourceId: String) {
+    suspend fun reportRateLimited(sourceId: String, retryAfterMs: Long = 0L) {
         mutex.withLock {
             val bucket = bucketFor(sourceId)
             val cfg = configFor(sourceId)
             val now = clock.nowMs()
-            bucket.blockedUntilMs = now + cfg.backoff429Ms
+            // Respeita o Retry-After do servidor quando ele pede mais que o backoff padrão,
+            // com um pequeno jitter para que pedidos paralelos não voltem todos no mesmo instante.
+            val pause = maxOf(cfg.backoff429Ms, retryAfterMs) + (0L..JITTER_MAX_MS).random()
+            bucket.blockedUntilMs = maxOf(bucket.blockedUntilMs, now + pause)
             bucket.totalRateLimited++
 
             // Auto-backoff: track 429 timestamps in a rolling 60-second

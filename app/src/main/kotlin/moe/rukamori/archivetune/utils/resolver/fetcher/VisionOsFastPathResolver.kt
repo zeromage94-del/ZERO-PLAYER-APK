@@ -9,7 +9,7 @@ package moe.rukamori.archivetune.utils.resolver.fetcher
 import android.net.ConnectivityManager
 import moe.rukamori.archivetune.cipher.CipherTrace
 import moe.rukamori.archivetune.constants.AudioQuality
-import moe.rukamori.archivetune.innertube.PlaybackAuthState
+import moe.rukamori.archivetune.innertube.network.PlaybackAuthState
 import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.innertube.models.YouTubeClient.Companion.VISIONOS
 import moe.rukamori.archivetune.innertube.models.response.PlayerResponse

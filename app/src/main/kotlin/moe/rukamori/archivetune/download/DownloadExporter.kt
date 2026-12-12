@@ -62,7 +62,7 @@ object DownloadExporter {
                     incomplete++
                 }
             }
-            withContext(Dispatchers.Main) { onProgress(index + 1, songIds.size) }
+            onProgress(index + 1, songIds.size)
         }
         DownloadExportResult(exported = exported, alreadyThere = alreadyThere, incomplete = incomplete)
     }
@@ -99,6 +99,55 @@ object DownloadExporter {
         } finally {
             source.close()
         }
+    }
+
+    /**
+     * Copia os arquivos FLAC/MP3 do Qobuz (já gravados em Music/ZeroPlayer ou na pasta SAF) para a
+     * pasta de exportação, mantendo o nome original. Nada é convertido.
+     */
+    suspend fun exportLocalFiles(
+        context: Context,
+        treeUri: Uri,
+        entries: List<AudioEntry>,
+        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+    ): DownloadExportResult = withContext(Dispatchers.IO) {
+        val root = DocumentFile.fromTreeUri(context, treeUri)
+            ?: return@withContext DownloadExportResult(0, 0, entries.size)
+        val existing = root.listFiles().mapNotNullTo(HashSet()) { it.name }
+        var exported = 0
+        var alreadyThere = 0
+        var incomplete = 0
+        entries.forEachIndexed { index, entry ->
+            if (entry.name in existing) {
+                alreadyThere++
+            } else {
+                val mime = if (entry.name.endsWith(".flac", ignoreCase = true)) "audio/flac" else "audio/mpeg"
+                val baseName = entry.name.substringBeforeLast('.')
+                val target = root.createFile(mime, baseName)?.also { created ->
+                    fixSafDisplayName(created.name, baseName, entry.name.substringAfterLast('.'))?.let(created::renameTo)
+                }
+                val ok = target != null && try {
+                    entry.open()?.use { input ->
+                        context.contentResolver.openOutputStream(target.uri)?.use { out -> input.copyTo(out, 64 * 1024) }
+                    } != null
+                } catch (e: CancellationException) {
+                    target.delete()
+                    throw e
+                } catch (e: Exception) {
+                    Timber.w(e, "Falha ao exportar %s", entry.name)
+                    false
+                }
+                if (ok) {
+                    existing += entry.name
+                    exported++
+                } else {
+                    target?.delete()
+                    incomplete++
+                }
+            }
+            onProgress(index + 1, entries.size)
+        }
+        DownloadExportResult(exported = exported, alreadyThere = alreadyThere, incomplete = incomplete)
     }
 
     private data class Container(val extension: String, val mimeType: String)

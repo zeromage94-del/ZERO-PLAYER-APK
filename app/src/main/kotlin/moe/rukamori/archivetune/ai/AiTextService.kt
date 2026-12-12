@@ -15,27 +15,22 @@ import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
-import moe.rukamori.archivetune.BuildConfig
-import moe.rukamori.archivetune.constants.AiProvider
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 class AiServiceException(
     message: String,
     cause: Throwable? = null,
+    val status: Int? = null,
 ) : Exception(message, cause)
 
+/** Cliente de IA exclusivo da OpenAI (Chat Completions). */
 object AiTextService {
     private const val OpenAiEndpoint = "https://api.openai.com/v1/chat/completions"
     private const val OpenAiModelsEndpoint = "https://api.openai.com/v1/models"
-    private const val GeminiBaseEndpoint = "https://generativelanguage.googleapis.com/v1beta"
-    private const val ClaudeEndpoint = "https://api.anthropic.com/v1/messages"
-    private const val ClaudeModelsEndpoint = "https://api.anthropic.com/v1/models"
-    private const val OpenRouterEndpoint = "https://openrouter.ai/api/v1/chat/completions"
-    private const val OpenRouterModelsEndpoint = "https://openrouter.ai/api/v1/models?output_modalities=text"
-    private const val OpenRouterReferer = "https://github.com/MuwMx/YumaPlayer"
-    private const val OpenRouterTitle = "YumaPlayer"
+    internal const val DefaultModel = "gpt-4o"
 
     private val client =
         HttpClient(OkHttp) {
@@ -49,14 +44,17 @@ object AiTextService {
             }
         }
 
+    /** Chamada real à API: falha com [AiServiceException] se a chave/modelo não responderem. */
     suspend fun test(config: AiServiceConfig) {
+        val model = config.model.ifBlank { DefaultModel }
         val response =
             complete(
-                config = config.copy(model = config.model.ifBlank { defaultModelFor(config.provider) }),
+                config = config.copy(model = model),
                 systemPrompt = "You are a health check endpoint. Reply with OK only.",
                 userPrompt = "Reply exactly OK.",
                 temperature = 0.0,
-                maxTokens = 256,
+                // Modelos de raciocínio consomem tokens internos antes de responder.
+                maxTokens = if (isReasoningModel(model)) 2048 else 256,
             ).trim()
         val cleaned = response.trim().trimEnd('.', '!', ' ')
         if (!cleaned.equals("OK", ignoreCase = true) && !cleaned.uppercase().contains("OK")) {
@@ -64,34 +62,39 @@ object AiTextService {
         }
     }
 
+    /**
+     * Traduz linhas identificadas por ID. Linhas ausentes na resposta ficam fora do mapa
+     * (o chamador mantém o original); só falha se a resposta não trouxer nenhuma linha válida.
+     */
     suspend fun translateLines(
         config: AiServiceConfig,
         targetLanguage: String,
-        lines: List<String>,
+        lines: Map<Int, String>,
         formatName: String,
-    ): List<String> {
-        if (lines.isEmpty()) return emptyList()
+    ): Map<Int, String> {
+        if (lines.isEmpty()) return emptyMap()
         val payload = JSONArray()
-        lines.forEach { payload.put(it) }
+        lines.forEach { (id, text) -> payload.put(JSONObject().put("id", id).put("text", text)) }
         val response =
             complete(
                 config = config,
                 systemPrompt =
                     """
                     You are an expert song lyrics translator.
-                    Translate each input string into $targetLanguage with natural, accurate lyric phrasing.
+                    Translate the "text" of each input item into $targetLanguage with natural, accurate lyric phrasing.
                     Preserve meaning, tone, profanity level, names, repeated hooks, and line-level intent.
-                    Do not add timestamps, IDs, XML, markdown, explanations, or extra lines.
-                    Return only a JSON array of strings with exactly ${lines.size} items in the same order.
-                    The caller will reconstruct the $formatName lyrics container separately.
+                    Do not add timestamps, XML, markdown, explanations, or extra items.
+                    Return only a JSON object in the form {"lines":[{"id":<same id>,"text":"<translation>"}]}.
+                    Keep every id exactly as received. The caller will reconstruct the $formatName lyrics container separately.
                     """.trimIndent(),
                 userPrompt = payload.toString(),
                 temperature = 0.15,
                 maxTokens = 8192,
+                jsonMode = true,
             )
-        val array = extractJsonArray(response)
-        require(array.length() == lines.size) { "AI response changed the lyric segment count" }
-        return List(array.length()) { index -> array.optString(index) }
+        val translated = parseTranslationById(response, lines.keys)
+        if (translated.isEmpty()) throw AiServiceException("AI response did not contain any translated line")
+        return translated
     }
 
     suspend fun complete(
@@ -100,119 +103,57 @@ object AiTextService {
         userPrompt: String,
         temperature: Double = 0.2,
         maxTokens: Int = 4096,
+        jsonMode: Boolean = false,
     ): String {
-        if (!config.canCallApi) throw AiServiceException("AI provider is not configured")
-        val model = config.model.ifBlank { defaultModelFor(config.provider) }
-        return when (config.provider) {
-            AiProvider.CHATGPT -> {
-                completeOpenAiCompatible(
-                    endpoint = OpenAiEndpoint,
-                    apiKey = config.apiKey,
-                    model = model,
-                    systemPrompt = systemPrompt,
-                    userPrompt = userPrompt,
-                    temperature = temperature,
-                    maxTokens = maxTokens,
-                )
-            }
-
-            AiProvider.CUSTOM -> {
-                completeOpenAiCompatible(
-                    endpoint = config.customEndpoint,
-                    apiKey = config.apiKey,
-                    model = model,
-                    systemPrompt = systemPrompt,
-                    userPrompt = userPrompt,
-                    temperature = temperature,
-                    maxTokens = maxTokens,
-                )
-            }
-
-            AiProvider.GEMINI -> {
-                completeGemini(
-                    apiKey = config.apiKey,
-                    model = model,
-                    systemPrompt = systemPrompt,
-                    userPrompt = userPrompt,
-                    temperature = temperature,
-                    maxTokens = maxTokens,
-                )
-            }
-
-            AiProvider.CLAUDE -> {
-                completeClaude(
-                    apiKey = config.apiKey,
-                    model = model,
-                    systemPrompt = systemPrompt,
-                    userPrompt = userPrompt,
-                    temperature = temperature,
-                    maxTokens = maxTokens,
-                )
-            }
-
-            AiProvider.OPENROUTER -> {
-                completeOpenAiCompatible(
-                    endpoint = OpenRouterEndpoint,
-                    apiKey = config.apiKey,
-                    model = model,
-                    systemPrompt = systemPrompt,
-                    userPrompt = userPrompt,
-                    temperature = temperature,
-                    maxTokens = maxTokens,
-                    extraHeaders = openRouterHeaders(),
-                )
-            }
-
-            AiProvider.NONE -> {
-                throw AiServiceException("AI provider is disabled")
+        if (!config.canCallApi) throw AiServiceException("OpenAI API key is not configured")
+        val model = config.model.ifBlank { DefaultModel }
+        val body =
+            buildChatCompletionBody(
+                model = model,
+                systemPrompt = systemPrompt,
+                userPrompt = userPrompt,
+                temperature = temperature,
+                maxTokens = maxTokens,
+                jsonMode = jsonMode,
+            )
+        return try {
+            postChatCompletion(config.apiKey, body)
+        } catch (e: AiServiceException) {
+            // Alguns modelos novos recusam "temperature": tenta uma vez sem o parâmetro.
+            if (body.has("temperature") && e.status == 400 && e.message.orEmpty().contains("temperature", ignoreCase = true)) {
+                body.remove("temperature")
+                postChatCompletion(config.apiKey, body)
+            } else {
+                throw e
             }
         }
     }
 
     suspend fun fetchModels(config: AiServiceConfig): List<AiModelOption> {
-        if (!config.canCallApi) throw AiServiceException("AI provider is not configured")
-        return when (config.provider) {
-            AiProvider.CHATGPT -> fetchOpenAiModels(config.apiKey)
-            AiProvider.GEMINI -> fetchGeminiModels(config.apiKey)
-            AiProvider.CLAUDE -> fetchClaudeModels(config.apiKey)
-            AiProvider.OPENROUTER -> fetchOpenRouterModels(config.apiKey)
-            AiProvider.CUSTOM, AiProvider.NONE -> emptyList()
-        }
-    }
-
-    private suspend fun completeOpenAiCompatible(
-        endpoint: String,
-        apiKey: String,
-        model: String,
-        systemPrompt: String,
-        userPrompt: String,
-        temperature: Double,
-        maxTokens: Int,
-        extraHeaders: Map<String, String> = emptyMap(),
-    ): String {
-        val messages =
-            JSONArray()
-                .put(JSONObject().put("role", "system").put("content", systemPrompt))
-                .put(JSONObject().put("role", "user").put("content", userPrompt))
-        val body =
-            JSONObject()
-                .put("model", model)
-                .put("messages", messages)
-                .put("temperature", temperature)
-                .put("max_tokens", maxTokens)
-                .toString()
+        if (!config.canCallApi) throw AiServiceException("OpenAI API key is not configured")
         val response =
-            client.post(endpoint.trim()) {
-                header("Authorization", "Bearer ${apiKey.trim()}")
-                extraHeaders.forEach { (key, value) -> header(key, value) }
-                contentType(ContentType.Application.Json)
-                setBody(body)
+            client.get(OpenAiModelsEndpoint) {
+                header("Authorization", "Bearer ${config.apiKey.trim()}")
             }
         val raw = response.bodyAsText()
         if (response.status.value !in 200..299) throw apiException(response.status.value, raw)
-        val json = JSONObject(raw)
+        return parseChatModels(raw)
+    }
+
+    private suspend fun postChatCompletion(
+        apiKey: String,
+        body: JSONObject,
+    ): String {
+        val response =
+            client.post(OpenAiEndpoint) {
+                header("Authorization", "Bearer ${apiKey.trim()}")
+                contentType(ContentType.Application.Json)
+                setBody(body.toString())
+            }
+        val raw = response.bodyAsText()
+        if (response.status.value !in 200..299) throw apiException(response.status.value, raw)
         val content =
-            json
+            JSONObject(raw)
                 .optJSONArray("choices")
                 ?.optJSONObject(0)
                 ?.optJSONObject("message")
@@ -221,191 +162,107 @@ object AiTextService {
         return content ?: throw AiServiceException("AI API returned an empty response")
     }
 
-    private suspend fun completeGemini(
-        apiKey: String,
-        model: String,
-        systemPrompt: String,
-        userPrompt: String,
-        temperature: Double,
-        maxTokens: Int,
-    ): String {
-        val endpoint = "$GeminiBaseEndpoint/models/${model.trim()}:generateContent?key=${apiKey.trim()}"
-        val body =
-            JSONObject()
-                .put(
-                    "contents",
-                    JSONArray().put(
-                        JSONObject().put(
-                            "parts",
-                            JSONArray().put(
-                                JSONObject().put("text", "$systemPrompt\n\n$userPrompt"),
-                            ),
-                        ),
-                    ),
-                ).put(
-                    "generationConfig",
-                    JSONObject()
-                        .put("temperature", temperature)
-                        .put("maxOutputTokens", maxTokens),
-                ).toString()
-        val response =
-            client.post(endpoint) {
-                contentType(ContentType.Application.Json)
-                setBody(body)
-            }
-        val raw = response.bodyAsText()
-        if (response.status.value !in 200..299) throw apiException(response.status.value, raw)
-        val content =
-            JSONObject(raw)
-                .optJSONArray("candidates")
-                ?.optJSONObject(0)
-                ?.optJSONObject("content")
-                ?.optJSONArray("parts")
-                ?.optJSONObject(0)
-                ?.optString("text")
-                ?.takeIf { it.isNotBlank() }
-        return content ?: throw AiServiceException("AI API returned an empty response")
+    /** Modelos de raciocínio (o1/o3/o4/gpt-5*) não aceitam `temperature` nem `max_tokens`. */
+    internal fun isReasoningModel(model: String): Boolean {
+        val id = model.trim().lowercase(Locale.ROOT).substringAfterLast('/')
+        return ReasoningPrefixes.any { prefix -> id == prefix || id.startsWith("$prefix-") || id.startsWith("$prefix.") }
     }
 
-    private suspend fun completeClaude(
-        apiKey: String,
+    internal fun buildChatCompletionBody(
         model: String,
         systemPrompt: String,
         userPrompt: String,
         temperature: Double,
         maxTokens: Int,
-    ): String {
+        jsonMode: Boolean = false,
+    ): JSONObject {
+        val messages =
+            JSONArray()
+                .put(JSONObject().put("role", "system").put("content", systemPrompt))
+                .put(JSONObject().put("role", "user").put("content", userPrompt))
         val body =
             JSONObject()
                 .put("model", model)
-                .put("max_tokens", maxTokens)
-                .put("temperature", temperature)
-                .put("system", systemPrompt)
-                .put(
-                    "messages",
-                    JSONArray().put(
-                        JSONObject()
-                            .put("role", "user")
-                            .put("content", userPrompt),
-                    ),
-                ).toString()
-        val response =
-            client.post(ClaudeEndpoint) {
-                header("x-api-key", apiKey.trim())
-                header("anthropic-version", "2023-06-01")
-                contentType(ContentType.Application.Json)
-                setBody(body)
-            }
-        val raw = response.bodyAsText()
-        if (response.status.value !in 200..299) throw apiException(response.status.value, raw)
-        val content =
-            JSONObject(raw)
-                .optJSONArray("content")
-                ?.let { array ->
-                    buildString {
-                        for (index in 0 until array.length()) {
-                            val part = array.optJSONObject(index) ?: continue
-                            if (part.optString("type") == "text") append(part.optString("text"))
-                        }
-                    }
-                }?.takeIf { it.isNotBlank() }
-        return content ?: throw AiServiceException("AI API returned an empty response")
+                .put("messages", messages)
+                .put("max_completion_tokens", maxTokens)
+        if (!isReasoningModel(model)) body.put("temperature", temperature)
+        if (jsonMode) body.put("response_format", JSONObject().put("type", "json_object"))
+        return body
     }
 
-    private fun defaultModelFor(provider: AiProvider): String =
-        when (provider) {
-            AiProvider.CHATGPT -> "gpt-4o"
-            AiProvider.GEMINI -> "gemini-3.5-flash"
-            AiProvider.CLAUDE -> "claude-3-haiku-20240307"
-            AiProvider.OPENROUTER -> "openrouter/free"
-            AiProvider.CUSTOM -> throw AiServiceException("No AI model configured")
-            AiProvider.NONE -> throw AiServiceException("AI provider is disabled")
-        }
+    /** `/v1/models` devolve também áudio, imagem, embeddings etc.; só modelos de chat servem aqui. */
+    internal fun isChatModel(id: String): Boolean {
+        val normalized = id.trim().lowercase(Locale.ROOT)
+        if (normalized.isEmpty()) return false
+        if (NonChatMarkers.any { normalized.contains(it) }) return false
+        return normalized.startsWith("gpt-") ||
+            normalized.startsWith("chatgpt-") ||
+            normalized.startsWith("ft:gpt-") ||
+            isReasoningModel(normalized)
+    }
 
-    private suspend fun fetchOpenAiModels(apiKey: String): List<AiModelOption> {
-        val response =
-            client.get(OpenAiModelsEndpoint) {
-                header("Authorization", "Bearer ${apiKey.trim()}")
-            }
-        val raw = response.bodyAsText()
-        if (response.status.value !in 200..299) throw apiException(response.status.value, raw)
+    internal fun parseChatModels(raw: String): List<AiModelOption> {
         val data = JSONObject(raw).optJSONArray("data") ?: return emptyList()
         return buildList {
             for (i in 0 until data.length()) {
-                val obj = data.optJSONObject(i) ?: continue
-                val id = obj.optString("id").takeIf { it.isNotBlank() } ?: continue
-                add(AiModelOption(id = id, displayName = id))
+                val id = data.optJSONObject(i)?.optString("id")?.takeIf { it.isNotBlank() } ?: continue
+                if (isChatModel(id)) add(AiModelOption(id = id, displayName = id))
             }
-        }.sortedBy { it.id }
+        }.distinctBy { it.id }.sortedBy { it.id }
     }
 
-    private suspend fun fetchGeminiModels(apiKey: String): List<AiModelOption> {
-        val response = client.get("$GeminiBaseEndpoint/models?key=${apiKey.trim()}")
-        val raw = response.bodyAsText()
-        if (response.status.value !in 200..299) throw apiException(response.status.value, raw)
-        val models = JSONObject(raw).optJSONArray("models") ?: return emptyList()
-        return buildList {
-            for (i in 0 until models.length()) {
-                val obj = models.optJSONObject(i) ?: continue
-                val methods = obj.optJSONArray("supportedGenerationMethods")
-                val supportsGenerate =
-                    (0 until (methods?.length() ?: 0)).any {
-                        methods?.optString(it) == "generateContent"
-                    }
-                if (!supportsGenerate) continue
-                val id = obj.optString("name").removePrefix("models/").takeIf { it.isNotBlank() } ?: continue
-                val displayName = obj.optString("displayName").ifBlank { id }
-                add(AiModelOption(id = id, displayName = displayName))
-            }
+    /** Lê `{"lines":[{"id","text"}]}` (ou array solto) e devolve só IDs esperados com texto não vazio. */
+    internal fun parseTranslationById(
+        raw: String,
+        expectedIds: Set<Int>,
+    ): Map<Int, String> {
+        val cleaned =
+            raw
+                .trim()
+                .removePrefix("```json")
+                .removePrefix("```")
+                .removeSuffix("```")
+                .trim()
+        val items =
+            runCatching {
+                val start = cleaned.indexOf('{')
+                val arrayStart = cleaned.indexOf('[')
+                if (start >= 0 && (arrayStart < 0 || start < arrayStart)) {
+                    val obj = JSONObject(cleaned.substring(start, cleaned.lastIndexOf('}') + 1))
+                    obj.optJSONArray("lines") ?: obj.optJSONArray("translations")
+                } else {
+                    extractJsonArray(cleaned)
+                }
+            }.getOrNull() ?: return emptyMap()
+        val result = LinkedHashMap<Int, String>()
+        for (index in 0 until items.length()) {
+            val item = items.optJSONObject(index) ?: continue
+            if (!item.has("id")) continue
+            val id = item.optInt("id", Int.MIN_VALUE)
+            if (id !in expectedIds) continue
+            val text = item.optString("text").takeIf { it.isNotBlank() } ?: continue
+            result[id] = text
         }
+        return result
     }
 
-    private suspend fun fetchClaudeModels(apiKey: String): List<AiModelOption> {
-        val response =
-            client.get(ClaudeModelsEndpoint) {
-                header("x-api-key", apiKey.trim())
-                header("anthropic-version", "2023-06-01")
-            }
-        val raw = response.bodyAsText()
-        if (response.status.value !in 200..299) throw apiException(response.status.value, raw)
-        val data = JSONObject(raw).optJSONArray("data") ?: return emptyList()
-        return buildList {
-            for (i in 0 until data.length()) {
-                val obj = data.optJSONObject(i) ?: continue
-                val id = obj.optString("id").takeIf { it.isNotBlank() } ?: continue
-                val displayName = obj.optString("display_name").ifBlank { id }
-                add(AiModelOption(id = id, displayName = displayName))
-            }
-        }
-    }
+    private val ReasoningPrefixes = listOf("o1", "o3", "o4", "gpt-5")
 
-    private suspend fun fetchOpenRouterModels(apiKey: String): List<AiModelOption> {
-        val response =
-            client.get(OpenRouterModelsEndpoint) {
-                header("Authorization", "Bearer ${apiKey.trim()}")
-                openRouterHeaders().forEach { (key, value) -> header(key, value) }
-            }
-        val raw = response.bodyAsText()
-        if (response.status.value !in 200..299) throw apiException(response.status.value, raw)
-        val data = JSONObject(raw).optJSONArray("data") ?: return emptyList()
-        val models = buildList {
-            for (i in 0 until data.length()) {
-                val obj = data.optJSONObject(i) ?: continue
-                val id = obj.optString("id").takeIf { it.isNotBlank() } ?: continue
-                val displayName = obj.optString("name").ifBlank { id }
-                add(AiModelOption(id = id, displayName = displayName))
-            }
-        }.sortedWith(
-            compareBy<AiModelOption, String>(String.CASE_INSENSITIVE_ORDER) { it.displayName },
-        )
-        val freeRouter = AiModelOption(id = "openrouter/free", displayName = "OpenRouter Free Router (Gratuito)")
-        return listOf(freeRouter) + models.filterNot { it.id == "openrouter/free" }
-    }
-
-    private fun openRouterHeaders(): Map<String, String> =
-        mapOf(
-            "HTTP-Referer" to OpenRouterReferer,
-            "X-OpenRouter-Title" to "$OpenRouterTitle ${BuildConfig.VERSION_NAME}",
+    private val NonChatMarkers =
+        listOf(
+            "whisper",
+            "tts",
+            "dall-e",
+            "embedding",
+            "moderation",
+            "babbage",
+            "davinci",
+            "sora",
+            "realtime",
+            "audio",
+            "transcribe",
+            "image",
+            "instruct",
         )
 
     private fun apiException(
@@ -415,6 +272,6 @@ object AiTextService {
         val message =
             runCatching { JSONObject(raw).readErrorMessage() }.getOrNull()
                 ?: raw.take(240).ifBlank { "HTTP $status" }
-        return AiServiceException("AI API failed ($status): $message")
+        return AiServiceException("AI API failed ($status): $message", status = status)
     }
 }

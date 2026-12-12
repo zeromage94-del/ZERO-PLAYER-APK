@@ -23,7 +23,7 @@ class LosslessStreamResolverTest {
                 return StreamUrl(
                     url = "https://example.com/flac",
                     expiresAtMs = 0L,
-                    origin = "squid"
+                    origin = "qbdlx"
                 )
             }
         }
@@ -48,15 +48,14 @@ class LosslessStreamResolverTest {
         val headers = mutableMapOf<String, String>()
         
         if (losslessResult != null && losslessResult.url.isNotBlank()) {
-            if (losslessResult.origin in listOf("squid", "kennyy", "arcod", "qobuz")) {
+            if (losslessResult.origin in setOf("qobuz", "qbdlx")) {
                 headers["User-Agent"] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
-                headers["Referer"] = "https://music.youtube.com/"
             }
             resolvedUrl = losslessResult.url
         }
 
         assertEquals("https://example.com/flac", resolvedUrl)
-        assertEquals("https://music.youtube.com/", headers["Referer"])
+        assertNotNull(headers["User-Agent"])
     }
 
     @Test
@@ -67,7 +66,7 @@ class LosslessStreamResolverTest {
                 return StreamUrl(
                     url = "https://example.com/flac",
                     expiresAtMs = 0L,
-                    origin = "squid"
+                    origin = "qbdlx"
                 )
             }
         }
@@ -92,14 +91,13 @@ class LosslessStreamResolverTest {
         val headers = mutableMapOf<String, String>()
         
         if (losslessResult != null && losslessResult.url.isNotBlank()) {
-            if (losslessResult.origin in listOf("squid", "kennyy", "arcod", "qobuz")) {
+            if (losslessResult.origin in setOf("qobuz", "qbdlx")) {
                 headers["User-Agent"] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
-                headers["Referer"] = "https://music.youtube.com/"
             }
             resolvedUrl = losslessResult.url
         }
 
         assertEquals("https://youtube.com/fallback", resolvedUrl)
-        assertEquals(null, headers["Referer"])
+        assertNull(headers["User-Agent"])
     }
 }

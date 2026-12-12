@@ -225,7 +225,6 @@
     <string name="disable_screenshot">Keela ekraanitõmmised</string>
     <string name="disable_screenshot_desc">Kui see eelistus on kasutusel, siis ekraanitõmmiste tegemine ja rakenduse vaade Viimaste rakenduste all on keelatud.</string>
     <string name="enable_lrclib">Kasuta laulusõnade kuvamiseks teenusepakkujat LrcLib</string>
-    <string name="enable_kugou">Kasuta laulusõnade kuvamiseks teenusepakkujat KuGou</string>
     <string name="hide_explicit">Peida ebasobilik sisu</string>
     <string name="hide_video">Peida muusikavideod</string>
     <string name="backup_restore">Varundamine ja taastamine</string>
@@ -234,16 +233,9 @@
     <string name="backup_create_success">Varukoopia tegemine õnnestus</string>
     <string name="backup_create_failed">Varukoopia tegemine ei õnnestunud</string>
     <string name="restore_failed">Varukoopiast taastamine ei õnnestunud</string>
-    <string name="discord_integration">Lõiming Discordiga</string>
     <string name="dismiss">Loobu</string>
     <string name="options">Valikud</string>
     <string name="preview">Eelvaade</string>
-    <string name="enable_discord_rpc">Näita oma tegevust Zero Player\'i rakenduses Discordi olekuteatena</string>
-    <string name="scrobbling">Kraasimine</string>
-    <string name="lastfm_integration">Last.fm-i lõiming</string>
-    <string name="enable_scrobbling">Lülita kraasimine sisse</string>
-    <string name="lastfm_now_playing">Uuenda hetkel esitamisel loo andmeid</string>
-    <string name="scrobbling_configuration">Kraasimise seadistused</string>
     <string name="added_to_playlist">Lisatud „%s“ esitusloendisse</string>
     <string name="added_n_songs_to_playlist">%1$d lugu on isatud „%2$s“ esitusloendisse</string>
     <string name="added_to_n_playlists">Lisatud %d-te esitusloendisse</string>
@@ -362,7 +354,6 @@
     <string name="lyrics_click_change">Vaheta laulusõnu klõpsimisega</string>
     <string name="lyrics_auto_scroll">Keri laulusõnu automaatselt</string>
     <string name="lyrics_text_size">Laulusõnade teksti suurus</string>
-    <string name="discord">Discord</string>
     <string name="player_design_style">Pleieri kujundus</string>
     <string name="player_design_v1">Klassikaline</string>
     <string name="player_design_v2">Moodne</string>
@@ -427,9 +418,6 @@
     <string name="default_lib_chips">Muuda muusikakogu vaikimisi nupukest</string>
     <string name="player_design_v5">Väikene</string>
     <string name="sensitivity_percentage">%1$d%%</string>
-    <string name="canvas_cache">Kanvaapuhver</string>
-    <string name="clear_canvas_cache">Kustuta kanvaapuhvri sisu</string>
-    <string name="clear_canvas_cache_dialog">Kas oled kindel, et soovid kustutada kogu kanvaapuhvri sisu?</string>
     <string name="playlist_private_title">See esitusloend oli privaatne</string>
     <string name="playlist_private_desc">Sul puudub ligipääs sellele esitusloendile.</string>
     <string name="audio_crossfade_title">Ristsulatus</string>

@@ -47,6 +47,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import moe.rukamori.archivetune.LocalPlayerAwareWindowInsets
 import moe.rukamori.archivetune.R
+import moe.rukamori.archivetune.ui.navigation.SettingsRoutes
 import moe.rukamori.archivetune.constants.GridThumbnailHeight
 import moe.rukamori.archivetune.ui.component.EmptyPlaceholder
 import moe.rukamori.archivetune.ui.component.LocalMenuState
@@ -107,7 +108,7 @@ fun AccountScreen(
                 handle = profile.handle,
                 isLoggedIn = profile.name.isNotBlank(),
                 isViewportVisible = isHeaderInViewport,
-                onAccountActionClick = { navController.navigate("settings/account") },
+                onAccountActionClick = { navController.navigate(SettingsRoutes.ACCOUNT) },
             )
         }
 

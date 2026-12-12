@@ -81,6 +81,7 @@ internal class QueuePersistenceStore(
     }
 
     private val persistentStateLock = Any()
+    private val queueFile = PersistedQueueFile(filesDir)
     private val persistentSaveGeneration = AtomicLong(0L)
     private val restoredQueueHydrationGeneration = AtomicLong(0L)
     @Volatile
@@ -111,6 +112,9 @@ internal class QueuePersistenceStore(
         }
     }
 
+    /** Reads `queue_v2.json`, migrating or discarding a legacy `queue.bin` when needed. */
+    fun readPersistedQueue(): PersistQueue? = queueFile.read()
+
     fun writePersistentObject(fileName: String, payload: Serializable) {
         val persistentFile = filesDir.resolve(fileName)
         val tempFile = filesDir.resolve("$fileName.tmp")
@@ -138,8 +142,9 @@ internal class QueuePersistenceStore(
         saveJob?.cancel()
         saveJob = null
         persistentSaveGeneration.incrementAndGet()
+        queueFile.delete()
         synchronized(persistentStateLock) {
-            listOf(PERSISTENT_QUEUE_FILE, PERSISTENT_PLAYER_STATE_FILE, PERSISTENT_AUTOMIX_FILE).forEach { fileName ->
+            listOf(PERSISTENT_PLAYER_STATE_FILE, PERSISTENT_AUTOMIX_FILE).forEach { fileName ->
                 val persistentFile = filesDir.resolve(fileName)
                 val tempFile = filesDir.resolve("$fileName.tmp")
                 runCatching {
@@ -215,7 +220,7 @@ internal class QueuePersistenceStore(
 
         withContext(ioDispatcher) {
             if (saveGeneration != persistentSaveGeneration.get()) return@withContext
-            writePersistentObject(PERSISTENT_QUEUE_FILE, snapshot.first)
+            queueFile.write(snapshot.first).onFailure { reportException(it) }
             if (saveGeneration != persistentSaveGeneration.get()) return@withContext
             writePersistentObject(PERSISTENT_PLAYER_STATE_FILE, snapshot.second)
         }
@@ -302,7 +307,7 @@ internal class QueuePersistenceStore(
     companion object {
         private const val TAG = "QueuePersistenceStore"
         private const val SAVE_DEBOUNCE_MS = 500L
-        const val PERSISTENT_QUEUE_FILE = "queue.bin"
+        const val PERSISTENT_QUEUE_FILE = PersistedQueueFile.QUEUE_JSON_FILE
         const val PERSISTENT_PLAYER_STATE_FILE = "player_state.bin"
         const val PERSISTENT_AUTOMIX_FILE = "automix.bin"
 

@@ -5,6 +5,8 @@ import androidx.datastore.preferences.core.Preferences
 import moe.rukamori.archivetune.constants.AudioQuality
 import moe.rukamori.archivetune.constants.AudioQualityKey
 import moe.rukamori.archivetune.constants.AutomixEnabledKey
+import moe.rukamori.archivetune.constants.DefaultHiResOutput
+import moe.rukamori.archivetune.constants.HiResOutputKey
 import moe.rukamori.archivetune.constants.LowDataModeKey
 import moe.rukamori.archivetune.constants.PureSoundAppliedKey
 import moe.rukamori.archivetune.constants.PureSoundKey
@@ -35,6 +37,25 @@ object PureSound {
     /** O usuário escolheu um efeito (ou economia de dados) depois de ligar o som puro. */
     fun brokenBy(prefs: Preferences, lab: LabSound): Boolean =
         blockers(prefs, lab).isNotEmpty() || (prefs[LowDataModeKey] ?: false)
+
+    /** Bloqueios cujo processamento só existe em PCM 16-bit (ficariam inativos em float). */
+    private val HiResIncompatibleBlockers = setOf(
+        PassBlocker.EQUALIZER,
+        PassBlocker.AUDIO_FX,
+        PassBlocker.TRANSITIONS,
+        PassBlocker.SILENCE_OR_HAPTICS,
+    )
+
+    /**
+     * 24/32-bit pode chegar ao AudioTrack sem truncar? Só quando nada que exige PCM 16-bit está ativo:
+     * em float o DefaultAudioSink ignora os AudioProcessors. Velocidade/tom são tratados no [PrecisionSink].
+     * [labBypassed]: com o Áudio Lab em bypass, EQ/efeitos configurados não processam o áudio.
+     */
+    fun hiResAllowed(prefs: Preferences, lab: LabSound, labBypassed: Boolean): Boolean {
+        val active = blockers(prefs, lab) -
+            if (labBypassed) setOf(PassBlocker.EQUALIZER, PassBlocker.AUDIO_FX) else emptySet()
+        return (prefs[HiResOutputKey] ?: DefaultHiResOutput) && active.none { it in HiResIncompatibleBlockers }
+    }
 }
 
 /** Aplica o som puro nas preferências (os efeitos do Audio Lab são desligados à parte). */
@@ -44,6 +65,7 @@ fun MutablePreferences.applyPureSound() {
     this[AutomixEnabledKey] = false
     this[LowDataModeKey] = false
     this[AudioQualityKey] = AudioQuality.HIGHEST.name
+    this[HiResOutputKey] = true
     this[PureSoundKey] = true
     this[PureSoundAppliedKey] = true
 }

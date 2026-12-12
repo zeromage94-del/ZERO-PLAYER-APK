@@ -55,6 +55,7 @@ import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.delay
 import moe.rukamori.archivetune.LocalAnimationsDisabled
 import moe.rukamori.archivetune.R
+import moe.rukamori.archivetune.ui.navigation.SettingsRoutes
 import moe.rukamori.archivetune.constants.AppBarHeight
 import moe.rukamori.archivetune.constants.DisableBlurKey
 import moe.rukamori.archivetune.ui.screens.Screens
@@ -214,7 +215,7 @@ fun ScaffoldTopAppBar(
                     onNavigateHistory = { navController.navigate("history") },
                     onNavigateNews = { navController.navigate("news") },
                     onNavigateNewRelease = { navController.navigate("new_release") },
-                    onNavigateSettings = { navController.navigate("settings") },
+                    onNavigateSettings = { navController.navigate(SettingsRoutes.ROOT) },
                     hazeState = hazeState,
                     blurRadius = blurRadius,
                     blurNavBar = blurNavBar,

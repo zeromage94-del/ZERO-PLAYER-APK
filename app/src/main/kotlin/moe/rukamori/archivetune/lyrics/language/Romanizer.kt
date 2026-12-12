@@ -9,7 +9,6 @@ package moe.rukamori.archivetune.lyrics.language
 import moe.rukamori.archivetune.lyrics.model.LyricsEntry
 
 import android.icu.text.Transliterator
-import android.util.LruCache
 import com.atilika.kuromoji.ipadic.Tokenizer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -238,7 +237,7 @@ object Romanizer {
                     "ᆬᄂ" to "nn",
                     "ᆬᄅ" to "nn",
                     "ᆬᄆ" to "nm",
-                    "ᆬㅎ" to "nch",
+                    "ᆬᄒ" to "nch",
                     "ᆭ" to "n",
                     "ᆭᄋ" to "nh",
                     "ᆭᄅ" to "nn",
@@ -366,7 +365,11 @@ object Romanizer {
         Tokenizer()
     }
 
-    private val romanizationCache = LruCache<String, String>(200)
+    // LRU (accessOrder) sempre acessado sob synchronized; sem android.util para rodar em teste JVM.
+    private val romanizationCache =
+        object : LinkedHashMap<String, String>(200, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean = size > 200
+        }
 
     /**
      * Converts a Katakana string to Romaji.
@@ -473,7 +476,8 @@ object Romanizer {
 
             // Handle sokuon (ッ) - gemination
             if (!consumed && katakana[i] == 'ッ') {
-                val nextCharToDouble = nextKatakana?.getOrNull(0)
+                // Consoante dobrada: primeiro o próximo kana do mesmo token, depois o do token seguinte.
+                val nextCharToDouble = katakana.getOrNull(i + 1) ?: nextKatakana?.getOrNull(0)
                 if (nextCharToDouble != null) {
                     val nextCharRomaji =
                         KANA_ROMAJI_MAP[nextCharToDouble.toString()]?.getOrNull(0)?.toString()
@@ -766,7 +770,8 @@ object Romanizer {
     ): String? {
         if (word.isBlank()) return null
 
-        val key = "$word|${preferences.hashCode()}"
+        // O mesmo ideograma romaniza diferente em japonês e chinês: o script da linha entra na chave.
+        val key = "$word|${romanizationScript(lineText, preferences)}|${preferences.hashCode()}"
         val cached = synchronized(romanizationCache) {
             romanizationCache.get(key)
         }
@@ -791,6 +796,19 @@ object Romanizer {
         }
         return result
     }
+
+    private fun romanizationScript(
+        lineText: String,
+        preferences: LyricsRomanizationPreferences,
+    ): String =
+        when {
+            preferences.romanizeJapanese && looksJapanese(lineText) -> "ja"
+            preferences.romanizeKorean && isKorean(lineText) -> "ko"
+            preferences.romanizeHindi && isHindi(lineText) -> "hi"
+            preferences.romanizeChinese && isChinese(lineText) -> "zh"
+            preferences.romanizeOther && hasOtherRomanizableScript(lineText) -> "other"
+            else -> "none"
+        }
 
     private suspend fun romanizeWithIcu(text: String): String =
         withContext(Dispatchers.Default) {

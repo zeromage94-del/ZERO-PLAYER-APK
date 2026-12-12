@@ -6,7 +6,7 @@
 
 package moe.rukamori.archivetune.innertube.pages
 
-import moe.rukamori.archivetune.innertube.PlaybackAuthState
+import moe.rukamori.archivetune.innertube.network.PlaybackAuthState
 import moe.rukamori.archivetune.innertube.YouTube
 import io.ktor.http.URLBuilder
 import io.ktor.http.parseQueryString

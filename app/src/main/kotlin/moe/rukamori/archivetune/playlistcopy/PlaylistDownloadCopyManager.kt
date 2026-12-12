@@ -157,7 +157,18 @@ class PlaylistDownloadCopyManager
                 runCatching { downloadUtil.downloadManager.downloadIndex.getDownload(songId) }.getOrNull()
                     ?: downloadUtil.downloads.value[songId]
             val state = download?.state
-            val length = download?.contentLength ?: -1L
+            // Muitos downloads do YouTube concluem com contentLength desconhecido (-1): o tamanho real
+            // fica nos metadados do cache, ou nos bytes baixados. Sem isso, toda faixa íntegra virava
+            // "quebrada" e era baixada de novo.
+            val length =
+                download?.contentLength?.takeIf { it > 0L }
+                    ?: runCatching {
+                        androidx.media3.datasource.cache.ContentMetadata.getContentLength(
+                            downloadUtil.downloadCache.getContentMetadata(songId),
+                        )
+                    }.getOrNull()?.takeIf { it > 0L }
+                    ?: download?.bytesDownloaded?.takeIf { it > 0L && state == Download.STATE_COMPLETED }
+                    ?: -1L
             val cached =
                 if (state == Download.STATE_COMPLETED && length > 0L) {
                     runCatching { downloadUtil.downloadCache.getCachedBytes(songId, 0L, length) }.getOrDefault(0L)
@@ -231,9 +242,11 @@ class PlaylistDownloadCopyManager
             currentBatchIds()
                 .filter { downloads[it]?.state != Download.STATE_COMPLETED }
                 .forEach { id -> DownloadService.sendRemoveDownload(context, ExoDownloadService::class.java, id, false) }
-            val st = _state.value
-            if (st is State.Downloading) _state.value = st.copy(cancelled = true, finished = true)
-            synchronized(lock) { job?.cancel() }
+            synchronized(lock) {
+                val st = _state.value
+                if (st is State.Downloading) _state.value = st.copy(cancelled = true, finished = true)
+                job?.cancel()
+            }
         }
 
         fun dismiss() {

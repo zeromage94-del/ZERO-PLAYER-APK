@@ -343,7 +343,9 @@ class MusicServiceLifecycle(
         delegate.registerAudioDeviceCallback()
         audioDeviceCallbackRegistered = true
 
-        if (!hasCalledStartForeground) ensureStartedAsForeground()
+        // Sem startForeground incondicional: acordado por bind (widget/MediaBrowser/Auto) em background,
+        // o Android 14+ lançaria ForegroundServiceStartNotAllowedException. A promoção acontece em
+        // onStartCommand (startForegroundService) e ao iniciar reprodução.
 
         delegate.updateNotification()
 

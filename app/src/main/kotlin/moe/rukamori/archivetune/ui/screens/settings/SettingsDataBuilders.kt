@@ -19,6 +19,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavController
 import moe.rukamori.archivetune.BuildConfig
 import moe.rukamori.archivetune.R
+import moe.rukamori.archivetune.ui.navigation.SettingsRoutes
 
 @Composable
 fun buildSettingsGroups(
@@ -40,7 +41,7 @@ fun buildSettingsGroups(
                             title = stringResource(R.string.account),
                             subtitle = stringResource(R.string.settings_account_subtitle),
                             accentColor = MaterialTheme.colorScheme.primary,
-                            onClick = { navController.navigate("settings/account") },
+                            onClick = { navController.navigate(SettingsRoutes.ACCOUNT) },
                         ),
                         SettingsItem(
                             key = "services",
@@ -48,7 +49,7 @@ fun buildSettingsGroups(
                             title = stringResource(R.string.services_center_title),
                             subtitle = stringResource(R.string.settings_services_subtitle),
                             accentColor = MaterialTheme.colorScheme.tertiary,
-                            onClick = { navController.navigate("settings/services") },
+                            onClick = { navController.navigate(SettingsRoutes.SERVICES) },
                         ),
                         SettingsItem(
                             key = "ai_integration",
@@ -56,7 +57,7 @@ fun buildSettingsGroups(
                             title = stringResource(R.string.ai_integration),
                             subtitle = stringResource(R.string.ai_integration_desc),
                             accentColor = MaterialTheme.colorScheme.secondary,
-                            onClick = { navController.navigate("settings/ai_integration") },
+                            onClick = { navController.navigate(SettingsRoutes.AI_INTEGRATION) },
                         ),
                     ),
             ),
@@ -74,7 +75,7 @@ fun buildSettingsGroups(
                             title = stringResource(R.string.appearance),
                             subtitle = stringResource(R.string.settings_appearance_subtitle),
                             accentColor = MaterialTheme.colorScheme.secondary,
-                            onClick = { navController.navigate("settings/appearance") },
+                            onClick = { navController.navigate(SettingsRoutes.APPEARANCE) },
                         ),
                         SettingsItem(
                             key = "lyrics",
@@ -82,7 +83,7 @@ fun buildSettingsGroups(
                             title = stringResource(R.string.lyrics),
                             subtitle = stringResource(R.string.settings_lyrics_subtitle),
                             accentColor = MaterialTheme.colorScheme.primary,
-                            onClick = { navController.navigate("settings/lyrics") },
+                            onClick = { navController.navigate(SettingsRoutes.LYRICS) },
                         ),
                         SettingsItem(
                             key = "stats",
@@ -108,7 +109,7 @@ fun buildSettingsGroups(
                             title = stringResource(R.string.player_and_audio),
                             subtitle = stringResource(R.string.settings_player_subtitle),
                             accentColor = MaterialTheme.colorScheme.primary,
-                            onClick = { navController.navigate("settings/player") },
+                            onClick = { navController.navigate(SettingsRoutes.PLAYER) },
                         ),
                         SettingsItem(
                             key = "audio_lab",
@@ -116,7 +117,7 @@ fun buildSettingsGroups(
                             title = stringResource(R.string.audio_lab_title),
                             subtitle = stringResource(R.string.audio_lab_subtitle),
                             accentColor = MaterialTheme.colorScheme.secondary,
-                            onClick = { navController.navigate("settings/audio_lab") },
+                            onClick = { navController.navigate(SettingsRoutes.AUDIO_LAB) },
                         ),
                         SettingsItem(
                             key = "content",
@@ -124,7 +125,7 @@ fun buildSettingsGroups(
                             title = stringResource(R.string.content),
                             subtitle = stringResource(R.string.settings_content_subtitle),
                             accentColor = MaterialTheme.colorScheme.secondary,
-                            onClick = { navController.navigate("settings/content") },
+                            onClick = { navController.navigate(SettingsRoutes.CONTENT) },
                         ),
                         SettingsItem(
                             key = "storage",
@@ -132,7 +133,7 @@ fun buildSettingsGroups(
                             title = stringResource(R.string.storage),
                             subtitle = stringResource(R.string.settings_storage_subtitle),
                             accentColor = MaterialTheme.colorScheme.tertiary,
-                            onClick = { navController.navigate("settings/storage") },
+                            onClick = { navController.navigate(SettingsRoutes.STORAGE) },
                         ),
                         SettingsItem(
                             key = "backup_restore",
@@ -140,7 +141,7 @@ fun buildSettingsGroups(
                             title = stringResource(R.string.backup_restore),
                             subtitle = stringResource(R.string.settings_backup_restore_subtitle),
                             accentColor = MaterialTheme.colorScheme.primary,
-                            onClick = { navController.navigate("settings/backup_restore") },
+                            onClick = { navController.navigate(SettingsRoutes.BACKUP_RESTORE) },
                         ),
                     ),
             ),
@@ -158,7 +159,7 @@ fun buildSettingsGroups(
                             title = stringResource(R.string.internet),
                             subtitle = stringResource(R.string.settings_internet_subtitle),
                             accentColor = MaterialTheme.colorScheme.tertiary,
-                            onClick = { navController.navigate("settings/internet") },
+                            onClick = { navController.navigate(SettingsRoutes.INTERNET) },
                         ),
                     ),
             ),
@@ -177,7 +178,7 @@ fun buildSettingsGroups(
                                 title = stringResource(R.string.settings_behavior_title),
                                 subtitle = stringResource(R.string.settings_behavior_subtitle),
                                 accentColor = MaterialTheme.colorScheme.primary,
-                                onClick = { navController.navigate("settings/privacy") },
+                                onClick = { navController.navigate(SettingsRoutes.PRIVACY) },
                             ),
                         )
                         if (isAndroid12OrLater) {
@@ -223,7 +224,7 @@ fun buildSettingsGroups(
                                     showUpdateIndicator = hasUpdate,
                                     badge = if (hasUpdate) "v${BuildConfig.VERSION_NAME}" else BuildConfig.VERSION_NAME,
                                     accentColor = MaterialTheme.colorScheme.primary,
-                                    onClick = { navController.navigate("settings/update") },
+                                    onClick = { navController.navigate(SettingsRoutes.UPDATE) },
                                 ),
                             )
                         }
@@ -234,7 +235,7 @@ fun buildSettingsGroups(
                                 title = stringResource(R.string.debug_logs),
                                 subtitle = stringResource(R.string.experiment_settings),
                                 accentColor = MaterialTheme.colorScheme.secondary,
-                                onClick = { navController.navigate("settings/misc") },
+                                onClick = { navController.navigate(SettingsRoutes.MISC) },
                             ),
                         )
                         add(
@@ -245,7 +246,7 @@ fun buildSettingsGroups(
                                 subtitle = "v${BuildConfig.VERSION_NAME}",
                                 showUpdateIndicator = false,
                                 accentColor = MaterialTheme.colorScheme.primary,
-                                onClick = { navController.navigate("settings/about") },
+                                onClick = { navController.navigate(SettingsRoutes.ABOUT) },
                             ),
                         )
                     },

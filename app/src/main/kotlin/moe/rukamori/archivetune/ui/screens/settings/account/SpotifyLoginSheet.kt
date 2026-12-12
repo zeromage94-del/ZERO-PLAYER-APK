@@ -135,9 +135,8 @@ fun SpotifyLoginSheet(
             mainWebView?.takeIf { it !== webView }?.destroySpotifyLoginWebView()
             webView = null
             mainWebView = null
-            CookieManager.getInstance().apply {
-                removeAllCookies { flush() }
-            }
+            // Expira só os cookies do Spotify: a sessão do YouTube (mesmo CookieManager) fica intacta.
+            CookieManager.getInstance().expireSpotifyCookies()
         }
     }
 
@@ -207,7 +206,7 @@ fun SpotifyLoginSheet(
                     trailingIcon = {
                         TextButton(onClick = {
                             clipboard.getText()?.text?.trim()?.takeIf { it.isNotBlank() }?.let { spDcInput = it }
-                        }) { Text("Colar") }
+                        }) { Text(stringResource(R.string.paste)) }
                     },
                 )
                 Button(
@@ -518,4 +517,25 @@ private fun String.toSpotifyCookieOrigin(): String? {
             ?.takeIf { it.equals("https", ignoreCase = true) || it.equals("http", ignoreCase = true) }
             ?: "https"
     return "$scheme://$host"
+}
+
+private val SpotifyCookieOrigins =
+    listOf(
+        "https://spotify.com",
+        "https://www.spotify.com",
+        "https://accounts.spotify.com",
+        "https://open.spotify.com",
+    )
+
+private fun CookieManager.expireSpotifyCookies() {
+    SpotifyCookieOrigins.forEach { origin ->
+        getCookie(origin)
+            ?.split(';')
+            ?.mapNotNull { it.substringBefore('=').trim().takeIf(String::isNotEmpty) }
+            ?.forEach { name ->
+                setCookie(origin, "$name=; Max-Age=0; Path=/")
+                setCookie(origin, "$name=; Max-Age=0; Path=/; Domain=.spotify.com")
+            }
+    }
+    flush()
 }

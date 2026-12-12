@@ -1,5 +1,6 @@
 package moe.rukamori.archivetune.innertube
 
+import moe.rukamori.archivetune.innertube.network.PlaybackAuthState
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import moe.rukamori.archivetune.innertube.models.AccountChannel

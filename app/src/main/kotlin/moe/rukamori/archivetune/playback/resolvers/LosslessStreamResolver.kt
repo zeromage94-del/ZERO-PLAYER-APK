@@ -19,4 +19,10 @@ interface LosslessStreamResolver {
 
     /** Pede um format_id específico do Qobuz (ex.: 5 = MP3 320). null = a fonte não oferece. */
     suspend fun resolveFormat(song: Song, formatId: Int): StreamUrl? = null
+
+    /** Caminho de download (faixa ou playlist): respeita o rate limiter da fonte. */
+    suspend fun resolveForDownload(song: Song, quality: FlacQuality): StreamUrl? = resolve(song, quality)
+
+    /** Caminho de download com format_id explícito (ex.: 5 = MP3 320): respeita o rate limiter. */
+    suspend fun resolveFormatForDownload(song: Song, formatId: Int): StreamUrl? = resolveFormat(song, formatId)
 }

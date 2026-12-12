@@ -70,6 +70,20 @@ class QbdlxQobuzSource(
         return resolveInternal(query, bypassRateLimit = true, requestedQuality = requestedQuality)
     }
 
+    /**
+     * Resolve para download (faixa avulsa ou playlist inteira): passa SEMPRE pelo
+     * [AggregatorRateLimiter] (token bucket + Retry-After + breaker). Lotes de centenas de faixas
+     * nunca podem disparar rajadas contra o Qobuz da conta do usuário. Pausas curtas de 429 são
+     * aguardadas; breaker aberto devolve null.
+     */
+    suspend fun resolveForDownload(
+        query: TrackQuery,
+        requestedQuality: Int? = null,
+    ): QbdlxResolvedStream? {
+        if (!isEnabledForStreaming()) return null
+        return resolveInternal(query, bypassRateLimit = false, requestedQuality = requestedQuality)
+    }
+
     // ── Internals ───────────────────────────────────────────────────────
 
     private suspend fun resolveInternal(
@@ -264,7 +278,7 @@ class QbdlxQobuzSource(
         bypassRateLimit: Boolean,
         block: suspend () -> T,
     ): T? {
-        if (!bypassRateLimit && !rateLimiter.acquire(id)) return null
+        if (!bypassRateLimit && !rateLimiter.acquireWaiting(id)) return null
         return try {
             block().also { rateLimiter.reportSuccess(id) }
         } catch (e: QbdlxAuthException) {
@@ -272,7 +286,11 @@ class QbdlxQobuzSource(
         } catch (e: CancellationException) {
             throw e // never swallow cancellation as a failure
         } catch (e: QbdlxApiException) {
-            if (e.status == 429) rateLimiter.reportRateLimited(id) else rateLimiter.reportFailure(id)
+            when {
+                e.status == 429 -> rateLimiter.reportRateLimited(id, e.retryAfterMs)
+                e.status == 503 && e.retryAfterMs > 0L -> rateLimiter.reportRateLimited(id, e.retryAfterMs)
+                else -> rateLimiter.reportFailure(id)
+            }
             logger.w("qbdlx api call failed status=${e.status}")
             null
         } catch (e: Exception) {

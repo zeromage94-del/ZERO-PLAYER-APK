@@ -41,12 +41,9 @@ import androidx.compose.ui.unit.sp
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.ui.component.YumaDropdownMenu
 import moe.rukamori.archivetune.ui.component.YumaDropdownMenuItem
-import moe.rukamori.archivetune.constants.AiApiKeyKey
 import moe.rukamori.archivetune.constants.AiApiValidationStatus
 import moe.rukamori.archivetune.constants.AiApiValidationStatusKey
-import moe.rukamori.archivetune.constants.AiCustomEndpointKey
-import moe.rukamori.archivetune.constants.AiProvider
-import moe.rukamori.archivetune.constants.AiProviderKey
+import moe.rukamori.archivetune.constants.OpenAiApiKeyEncryptedKey
 import moe.rukamori.archivetune.ui.player.player_0.buttons.PlayerAction
 import moe.rukamori.archivetune.ui.state.PlayerUiState
 import moe.rukamori.archivetune.ui.theme.LocalArchiveTuneFontFamily
@@ -63,15 +60,11 @@ internal fun LyricsMenuTranslate(
     val context = LocalContext.current
     val languages = remember(context) { moe.rukamori.archivetune.utils.TranslatorLanguages.load(context) }
 
-    val (aiProvider) = rememberEnumPreference(AiProviderKey, AiProvider.NONE)
-    val (aiApiKey) = rememberPreference(AiApiKeyKey, "")
-    val (aiCustomEndpoint) = rememberPreference(AiCustomEndpointKey, "")
+    val (encryptedAiApiKey) = rememberPreference(OpenAiApiKeyEncryptedKey, "")
     val (aiValidationStatus) = rememberEnumPreference(AiApiValidationStatusKey, AiApiValidationStatus.UNKNOWN)
 
-    val isAiProviderConfigured = aiProvider != AiProvider.NONE
-    val isAiTranslationEnabled = isAiProviderConfigured &&
-            aiApiKey.isNotBlank() &&
-            (aiProvider != moe.rukamori.archivetune.constants.AiProvider.CUSTOM || aiCustomEndpoint.isNotBlank()) &&
+    val isOpenAiConfigured = encryptedAiApiKey.isNotBlank()
+    val isAiTranslationEnabled = isOpenAiConfigured &&
             aiValidationStatus != moe.rukamori.archivetune.constants.AiApiValidationStatus.FAILED
 
     var useAi by remember { mutableStateOf(isAiTranslationEnabled) }

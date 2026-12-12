@@ -112,9 +112,26 @@ fun StorageSettings(
     viewModel: StorageSettingsViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
-    val imageDiskCache = context.imageLoader.diskCache ?: return
-    val playerCache = LocalPlayerConnection.current?.service?.playerCache ?: return
-    val downloadCache = LocalPlayerConnection.current?.service?.downloadCache ?: return
+    val imageDiskCache = context.imageLoader.diskCache
+    val playerService = LocalPlayerConnection.current?.service
+    val playerCache = playerService?.playerCache
+    val downloadCache = playerService?.downloadCache
+    if (imageDiskCache == null || playerCache == null || downloadCache == null) {
+        // Serviço do player ainda não conectado: mostra a tela com Voltar em vez de ficar em branco.
+        YumaSettingsScaffold(
+            title = { Text(stringResource(R.string.storage)) },
+            onBackClick = navController::navigateUp,
+            onBackLongClick = navController::backToMain,
+        ) {
+            Text(
+                text = stringResource(R.string.please_wait),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
+            )
+        }
+        return
+    }
     val screenState by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 

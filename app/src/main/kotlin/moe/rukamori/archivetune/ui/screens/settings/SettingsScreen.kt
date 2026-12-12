@@ -28,9 +28,13 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.navigation.NavController
 import moe.rukamori.archivetune.BuildConfig
 import moe.rukamori.archivetune.R
+import moe.rukamori.archivetune.ui.navigation.SettingsRoutes
+import moe.rukamori.archivetune.ui.utils.isPermissionPermanentlyDenied
+import moe.rukamori.archivetune.ui.utils.openAppDetailsSettings
 import moe.rukamori.archivetune.ui.state.UpdateState
 import moe.rukamori.archivetune.ui.theme.TestThemeWrapper
 import moe.rukamori.archivetune.ui.theme.ThemePreviews
@@ -91,6 +95,23 @@ fun SettingsScreen(
         )
     }
 
+    fun refreshPermissionState() {
+        isStorageGranted =
+            ContextCompat.checkSelfPermission(context, storagePermission) == PackageManager.PERMISSION_GRANTED
+        isNotificationGranted =
+            notificationPermission == null ||
+            ContextCompat.checkSelfPermission(context, notificationPermission) == PackageManager.PERMISSION_GRANTED
+    }
+
+    // Permissions denied after a request whose system dialog will no longer be shown.
+    var permanentlyDenied by remember { mutableStateOf(emptySet<String>()) }
+
+    // Re-check when returning from Android's App info screen.
+    LifecycleResumeEffect(Unit) {
+        refreshPermissionState()
+        onPauseOrDispose { }
+    }
+
     val permissionLauncher =
         rememberLauncherForActivityResult(
             ActivityResultContracts.RequestMultiplePermissions(),
@@ -99,6 +120,12 @@ fun SettingsScreen(
             if (notificationPermission != null) {
                 isNotificationGranted = result[notificationPermission] == true || isNotificationGranted
             }
+            permanentlyDenied =
+                result
+                    .filterValues { granted -> !granted }
+                    .keys
+                    .filter { context.isPermissionPermanentlyDenied(it) }
+                    .toSet()
         }
 
     val shouldShowPermissionHint = !isStorageGranted || !isNotificationGranted
@@ -115,8 +142,10 @@ fun SettingsScreen(
             SettingsUpdateBanner(
                 latestVersion = latestVersionName,
                 onClick = {
-                    if (BuildConfig.DISTRIBUTION == "gms" || BuildConfig.DISTRIBUTION == "foss") {
-                        navController.navigate("settings/update")
+                    if (BuildConfig.UPDATER_AVAILABLE &&
+                        (BuildConfig.DISTRIBUTION == "gms" || BuildConfig.DISTRIBUTION == "foss")
+                    ) {
+                        navController.navigate(SettingsRoutes.UPDATE)
                     } else {
                         val releaseUrl = Updater.getLatestDownloadUrl().ifBlank {
                             "https://github.com/zeromage94-del/ZERO-PLAYER-APK/releases/latest"
@@ -124,7 +153,9 @@ fun SettingsScreen(
                         try {
                             uriHandler.openUri(releaseUrl)
                         } catch (_: Exception) {
-                            navController.navigate("settings/update")
+                            if (BuildConfig.UPDATER_AVAILABLE) {
+                                navController.navigate(SettingsRoutes.UPDATE)
+                            }
                         }
                     }
                 },
@@ -146,7 +177,10 @@ fun SettingsScreen(
                                 add(notificationPermission)
                             }
                         }
-                    if (toRequest.isNotEmpty()) {
+                    if (toRequest.isNotEmpty() && toRequest.all { it in permanentlyDenied }) {
+                        // System dialog no longer shows: send the user to App info instead.
+                        context.openAppDetailsSettings()
+                    } else if (toRequest.isNotEmpty()) {
                         permissionLauncher.launch(toRequest.toTypedArray())
                     }
                 },

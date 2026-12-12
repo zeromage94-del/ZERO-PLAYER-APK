@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import moe.rukamori.archivetune.LocalPlayerAwareWindowInsets
 import moe.rukamori.archivetune.R
+import moe.rukamori.archivetune.download.QobuzDownloadedItem
 import moe.rukamori.archivetune.downloads.DownloadEntryUiModel
 import moe.rukamori.archivetune.downloads.DownloadMediaType
 import moe.rukamori.archivetune.downloads.DownloadSectionUiModel
@@ -85,9 +86,11 @@ internal fun DownloadSections(
     onRequestRemoveSection: (DownloadSectionUiModel) -> Unit,
     onRetryFailedEntry: (DownloadEntryUiModel) -> Unit = onResumeEntry,
     onRetryAllFailed: (Collection<String>) -> Unit = {},
+    qobuzItems: List<QobuzDownloadedItem> = emptyList(),
+    onRemoveQobuz: (List<QobuzDownloadedItem>) -> Unit = {},
 ) {
     var expandedItemIds by remember { mutableStateOf(emptySet<String>()) }
-    if (sections.isEmpty()) {
+    if (sections.isEmpty() && (inProgress || qobuzItems.isEmpty())) {
         EmptyPlaceholder(
             icon =
                 if (query.isNotBlank()) {
@@ -131,7 +134,18 @@ internal fun DownloadSections(
                         .filter { it.mediaType == DownloadMediaType.SONG }
                         .flatMap { section -> section.entries.filter { it.failed }.flatMap { it.songIds } }
                         .ifEmpty {
-                            activeEntries.filter { it.failedCount > 0 }.flatMap { it.songIds }
+                            // Coleções (álbum/playlist): só as faixas que falharam, nunca a coleção inteira.
+                            activeEntries
+                                .filter { it.failedCount > 0 || it.failed }
+                                .flatMap { entry ->
+                                    if (entry.children.isNotEmpty()) {
+                                        entry.children.filter { it.failed }.flatMap { it.songIds }
+                                    } else if (entry.failed && entry.songIds.size == 1) {
+                                        entry.songIds
+                                    } else {
+                                        emptyList()
+                                    }
+                                }
                         }.distinct()
                 InProgressSummary(
                     activeEntries = activeEntries,
@@ -206,6 +220,11 @@ internal fun DownloadSections(
                 )
             }
         } else {
+            qobuzDownloadSection(
+                items = qobuzItems,
+                onRemoveAll = { onRemoveQobuz(qobuzItems) },
+                onRemove = { onRemoveQobuz(listOf(it)) },
+            )
             sections.forEach { section ->
                 item(
                     key = "header:${section.mediaType}",
@@ -226,11 +245,15 @@ internal fun DownloadSections(
                 }
 
                 val entries = section.entries
+                // Uma coleção expandida vira um grupo próprio (pai + filhas); as entradas recolhidas
+                // vizinhas formam grupos separados, cada um com cantos arredondados nas pontas.
+                val collapsedSegments =
+                    downloadCollapsedSegments(entries.map { it.id in expandedItemIds && it.children.isNotEmpty() })
                 entries.forEachIndexed { entryIndex, entry ->
                     val isExpanded = entry.id in expandedItemIds
                     val hasChildren = isExpanded && entry.children.isNotEmpty()
-                    val groupCount = if (hasChildren) 1 + entry.children.size else entries.size
-                    val parentIndex = if (hasChildren) 0 else entryIndex
+                    val groupCount = if (hasChildren) 1 + entry.children.size else collapsedSegments[entryIndex].second
+                    val parentIndex = if (hasChildren) 0 else collapsedSegments[entryIndex].first
                     val entryShape = segmentedSettingsItemShape(parentIndex, groupCount)
                     val entryPosition = yumaSegmentPosition(parentIndex, groupCount)
 
@@ -359,4 +382,26 @@ private fun DownloadInProgressStatusBar(
             }
         }
     }
+}
+
+/**
+ * Para cada entrada, (índice, tamanho) do grupo contíguo de entradas recolhidas a que pertence.
+ * Entradas expandidas quebram o grupo; o valor delas não é usado (ficam com (0, 1)).
+ */
+internal fun downloadCollapsedSegments(expanded: List<Boolean>): List<Pair<Int, Int>> {
+    val result = ArrayList<Pair<Int, Int>>(expanded.size)
+    var start = 0
+    while (start < expanded.size) {
+        if (expanded[start]) {
+            result += 0 to 1
+            start++
+            continue
+        }
+        var end = start
+        while (end < expanded.size && !expanded[end]) end++
+        val count = end - start
+        for (k in 0 until count) result += k to count
+        start = end
+    }
+    return result
 }

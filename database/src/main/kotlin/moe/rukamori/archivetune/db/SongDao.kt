@@ -878,6 +878,11 @@ interface SongDao {
     @Query("SELECT * FROM song WHERE id IN (:songIds)")
     suspend fun getSongsByIds(songIds: List<String>): List<Song>
 
+    /** Músicas marcadas como baixadas (YouTube Music ou arquivo FLAC/MP3 do Qobuz). */
+    @Transaction
+    @Query("SELECT * FROM song WHERE dateDownload IS NOT NULL ORDER BY dateDownload DESC")
+    fun downloadedSongs(): Flow<List<Song>>
+
     @Transaction
     @Query("SELECT * FROM song_artist_map WHERE songId = :songId")
     fun songArtistMap(songId: String): List<SongArtistMap>

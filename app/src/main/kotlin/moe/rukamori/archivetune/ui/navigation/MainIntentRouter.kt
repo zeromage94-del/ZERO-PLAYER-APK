@@ -22,7 +22,12 @@ import moe.rukamori.archivetune.playback.PlayerConnection
 import moe.rukamori.archivetune.playback.queues.ListQueue
 import moe.rukamori.archivetune.playback.queues.Queue
 import moe.rukamori.archivetune.playback.service.MusicServiceBinding
+import moe.rukamori.archivetune.spotify.Spotify
+import moe.rukamori.archivetune.spotify.SpotifyPlaybackResolver
+import moe.rukamori.archivetune.spotify.SpotifyTracksQueue
 import moe.rukamori.archivetune.utils.IntentParser
+import moe.rukamori.archivetune.utils.SpotifyLinks
+import timber.log.Timber
 import moe.rukamori.archivetune.utils.reportException
 
 class MainIntentRouter(
@@ -115,6 +120,31 @@ class MainIntentRouter(
         }
     }
 
+    private fun playSpotifyTrack(trackId: String) {
+        startMusicServiceSafely()
+        activity.lifecycleScope.launch {
+            val track = withContext(Dispatchers.IO) {
+                Spotify.tracksByIds(listOf(trackId)).getOrNull()?.firstOrNull()
+            }
+            if (track == null) {
+                Timber.w("Spotify track link: track %s not found", trackId)
+                return@launch
+            }
+            val meta = withContext(Dispatchers.IO) {
+                SpotifyPlaybackResolver.resolveToMetadata(track, activity.database)
+            } ?: return@launch
+            pendingDeepLinkQueue = SpotifyTracksQueue(
+                title = track.name,
+                allTracks = listOf(track),
+                startIndex = 0,
+                preloadItem = meta,
+                totalCount = 1,
+                hasCustomOrder = true,
+            )
+            playPendingDeepLinkQueueIfReady()
+        }
+    }
+
     fun handleIntent(
         intent: Intent?,
         navController: NavHostController,
@@ -129,10 +159,18 @@ class MainIntentRouter(
 
         // Link de playlist/álbum do Spotify (aberto, compartilhado, colado ou copiado): abre a tela
         // da playlist, onde dá para ver as faixas e baixar.
-        val spotifyLink = moe.rukamori.archivetune.utils.SpotifyLinks.find(intent.dataString)
-            ?: moe.rukamori.archivetune.utils.SpotifyLinks.find(intent.getStringExtra(Intent.EXTRA_TEXT))
+        val spotifyLink = SpotifyLinks.find(intent.dataString)
+            ?: SpotifyLinks.find(intent.getStringExtra(Intent.EXTRA_TEXT))
         if (spotifyLink != null) {
             navigateWhenReady(navController, spotifyLink.route)
+            return
+        }
+
+        // Link de faixa do Spotify: toca a faixa (mesmo caminho do "Tocar" do menu da faixa).
+        val spotifyTrackId = SpotifyLinks.findTrackId(intent.dataString)
+            ?: SpotifyLinks.findTrackId(intent.getStringExtra(Intent.EXTRA_TEXT))
+        if (spotifyTrackId != null) {
+            playSpotifyTrack(spotifyTrackId)
             return
         }
 

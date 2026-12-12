@@ -34,7 +34,7 @@ class SpotifyCopySyncTest {
         coEvery { repository.restoreSession() } returns SpotifyAccountSession(isAuthenticated = true)
         coEvery { repository.playlistsWithoutCounts() } returns emptyList()
         every { database.playlistsByCreateDateAsc() } returns flowOf(emptyList())
-        every { snapshots.read(any()) } returns setOf("spotify:1", "spotify:2")
+        every { snapshots.read(any()) } returns SpotifyCopySnapshots.Snapshot(setOf("spotify:1", "spotify:2"), snapshotId = null)
     }
 
     private fun spotifyPlaylist(
@@ -88,8 +88,8 @@ class SpotifyCopySyncTest {
             assertEquals(listOf(null, null), plans.captured.map { it.existingCopyId })
             coVerify(exactly = 1) { writer.writeSpotifyCopies(any()) }
             // What each copy was given is recorded, so songs removed from it later stay removed.
-            coVerify { snapshots.write("a", listOf("spotify:1", "spotify:2")) }
-            coVerify { snapshots.write("b", listOf("spotify:3")) }
+            coVerify { snapshots.write("a", listOf("spotify:1", "spotify:2"), null) }
+            coVerify { snapshots.write("b", listOf("spotify:3"), null) }
         }
 
     @Test
@@ -119,7 +119,7 @@ class SpotifyCopySyncTest {
             sync.sync()
 
             assertNull(plans.captured.single().syncedSongIds)
-            coVerify { snapshots.write("a", listOf("spotify:1", "spotify:2")) }
+            coVerify { snapshots.write("a", listOf("spotify:1", "spotify:2"), null) }
         }
 
     @Test
@@ -213,6 +213,31 @@ class SpotifyCopySyncTest {
             sync.sync()
 
             assertEquals(listOf("a"), plans.captured.map { it.spotifyId })
+        }
+
+    @Test
+    fun aMatchingSnapshotIdSkipsTheCopyAndAChangedOneRereadsIt() =
+        runBlocking {
+            // "a": mesma contagem, snapshot diferente (faixa trocada) -> relê.
+            // "b": contagem diferente, snapshot igual -> nada mudou de fato.
+            spotifyPlaylists.value =
+                listOf(
+                    SpotifyPlaylist(id = "a", name = "Playlist a", snapshotId = "new-a", tracks = SpotifyPlaylistTracksRef(total = 2)),
+                    SpotifyPlaylist(id = "b", name = "Playlist b", snapshotId = "same-b", tracks = SpotifyPlaylistTracksRef(total = 5)),
+                )
+            every { database.playlistsByCreateDateAsc() } returns
+                flowOf(listOf(copy("a", remoteSongCount = 2, songCount = 2), copy("b", remoteSongCount = 2, songCount = 2)))
+            every { snapshots.read("a") } returns SpotifyCopySnapshots.Snapshot(setOf("spotify:1", "spotify:2"), snapshotId = "old-a")
+            every { snapshots.read("b") } returns SpotifyCopySnapshots.Snapshot(setOf("spotify:1", "spotify:2"), snapshotId = "same-b")
+            coEvery { repository.playlistTracks("a") } returns listOf(spotifyTrack("1"), spotifyTrack("9"))
+            val plans = slot<List<SpotifyCopyPlan>>()
+            coEvery { writer.writeSpotifyCopies(capture(plans)) } returns SpotifyCopyWriteResult(0, 1, 1)
+
+            sync.sync()
+
+            assertEquals(listOf("a"), plans.captured.map { it.spotifyId })
+            coVerify(exactly = 0) { repository.playlistTracks("b") }
+            coVerify { snapshots.write("a", listOf("spotify:1", "spotify:9"), "new-a") }
         }
 
     @Test

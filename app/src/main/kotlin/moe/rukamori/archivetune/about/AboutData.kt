@@ -99,12 +99,6 @@ internal fun buildAboutUiModel(
                     labelResId = R.string.about_content_desc_github,
                     url = "https://github.com/Windowstechtips",
                 ),
-                AboutLinkUiModel(
-                    id = "discord",
-                    iconResId = R.drawable.alternate_email,
-                    labelResId = R.string.about_content_desc_discord,
-                    url = "https://discord.com/users/840839409640800258",
-                ),
             ),
         ),
         TeamMember(

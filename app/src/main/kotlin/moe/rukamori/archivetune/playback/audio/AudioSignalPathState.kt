@@ -53,7 +53,6 @@ data class AudioSignalPathState(
 
     enum class DspProcessor {
         CUSTOM_EQ,
-        STAGE,
         SPATIAL,
         REVERB,
         LOUDNESS,

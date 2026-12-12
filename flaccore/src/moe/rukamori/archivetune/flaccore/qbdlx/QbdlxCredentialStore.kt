@@ -59,7 +59,7 @@ class QbdlxCredentialStore(
     private val secretIndexKey = "qobuz_secret_index"
 
     internal suspend fun primarySecretCandidates(): List<String> =
-        config.qbdlxAppSecret().split(Regex("[,;\\s]+")).map { it.trim() }.filter { it.isNotEmpty() }
+        QobuzSecrets.parse(config.qbdlxAppSecret())
 
     // Relido a cada uso: o usuário pode trocar App ID/Secret nas configurações sem reiniciar o app.
     private suspend fun ensureConfigLoaded() {

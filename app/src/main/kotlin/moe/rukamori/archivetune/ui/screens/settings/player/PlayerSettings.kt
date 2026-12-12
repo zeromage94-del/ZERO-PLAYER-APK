@@ -29,6 +29,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -42,7 +43,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
 import moe.rukamori.archivetune.LocalPlayerAwareWindowInsets
+import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.R
+import moe.rukamori.archivetune.ui.navigation.SettingsRoutes
 import moe.rukamori.archivetune.constants.AudioNormalizationKey
 import moe.rukamori.archivetune.constants.AudioQuality
 import moe.rukamori.archivetune.constants.AudioQualityKey
@@ -177,7 +180,7 @@ fun PlayerSettings(navController: NavController) {
 
     val (_, onEnableLosslessChange) = rememberPreference(EnableLosslessKey, false)
     val (memoryCacheToggle, onMemoryCacheToggleChange) = rememberPreference(MemoryCacheToggleKey, false)
-    val (downloadLocationUri, onDownloadLocationUriChange) = rememberPreference(DownloadLocationUriKey, "")
+    val (downloadLocationUri, _) = rememberPreference(DownloadLocationUriKey, "")
 
     val flacFolderPath = remember(downloadLocationUri, context) {
         resolveFlacFolderPath(context, downloadLocationUri)
@@ -186,22 +189,17 @@ fun PlayerSettings(navController: NavController) {
     val (qobuzAppSecret, onQobuzAppSecretChange) = rememberPreference(QobuzAppSecretKey, "")
     val (qobuzUserAuthToken, onQobuzUserAuthTokenChange) = rememberPreference(QobuzUserAuthTokenKey, "")
 
-    val folderPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocumentTree(),
-        onResult = { uri ->
-            uri?.let {
-                onDownloadLocationUriChange(it.toString())
-                try {
-                    context.contentResolver.takePersistableUriPermission(
-                        it,
-                        Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                    )
-                } catch (e: SecurityException) {
-                    Toast.makeText(context, context.getString(R.string.folder_persist_failed), Toast.LENGTH_SHORT).show()
-                }
+    val folderPickerScope = rememberCoroutineScope()
+    // A pasta só é salva depois que o Android concede a permissão persistente e a escrita é confirmada.
+    val folderPickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        folderPickerScope.launch {
+            val ok = moe.rukamori.archivetune.download.FlacDownloader.safManager(context).persistTreeUri(uri)
+            if (!ok) {
+                Toast.makeText(context, context.getString(R.string.folder_persist_failed), Toast.LENGTH_SHORT).show()
             }
         }
-    )
+    }
 
     val onEqualizerClick = remember(context) {
         {
@@ -283,8 +281,8 @@ fun PlayerSettings(navController: NavController) {
             onQobuzAppSecretChange = onQobuzAppSecretChange,
             onQobuzUserAuthTokenChange = onQobuzUserAuthTokenChange,
             onEqualizerClick = onEqualizerClick,
-            onAudioQualitySourcesClick = { navController.navigate("settings/audio_lab/quality") },
-            onTransitionsClick = { navController.navigate("settings/audio_lab/transitions") },
+            onAudioQualitySourcesClick = { navController.navigate(SettingsRoutes.AUDIO_LAB_QUALITY) },
+            onTransitionsClick = { navController.navigate(SettingsRoutes.AUDIO_LAB_TRANSITIONS) },
         )
     }
 

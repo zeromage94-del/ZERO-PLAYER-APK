@@ -42,12 +42,36 @@ private val FLAC_SIGNATURE = byteArrayOf('f'.code.toByte(), 'L'.code.toByte(), '
 private val EBML_SIGNATURE = byteArrayOf(0x1A.toByte(), 0x45.toByte(), 0xDF.toByte(), 0xA3.toByte())
 private val FTYP_SIGNATURE = byteArrayOf('f'.code.toByte(), 't'.code.toByte(), 'y'.code.toByte(), 'p'.code.toByte())
 private val OGGS_SIGNATURE = byteArrayOf('O'.code.toByte(), 'g'.code.toByte(), 'g'.code.toByte(), 'S'.code.toByte())
+private val ID3_SIGNATURE = byteArrayOf('I'.code.toByte(), 'D'.code.toByte(), '3'.code.toByte())
+
+/**
+ * Fim da tag ID3v2 no início do arquivo (offset onde o "fLaC" deve estar), ou null se não houver tag.
+ * Tamanho em 4 bytes synchsafe (7 bits cada) + 10 de cabeçalho + 10 de rodapé se a flag 0x10 estiver ligada.
+ */
+internal fun id3v2TagEnd(header: ByteArray): Long? {
+    if (header.size < 10 || !header.sliceArray(0..2).contentEquals(ID3_SIGNATURE)) return null
+    var size = 0L
+    for (i in 6..9) {
+        val b = header[i].toInt() and 0xFF
+        if (b and 0x80 != 0) return null
+        size = (size shl 7) or b.toLong()
+    }
+    val footer = if (header[5].toInt() and 0x10 != 0) 10L else 0L
+    return 10L + size + footer
+}
 
 internal fun validateLegacyHeader(header: ByteArray, source: PlaybackSource): Boolean {
     if (header.size < 4) return false
     return when (source) {
         PlaybackSource.FLAC -> {
-            header.sliceArray(0..3).contentEquals(FLAC_SIGNATURE)
+            if (header.sliceArray(0..3).contentEquals(FLAC_SIGNATURE)) {
+                true
+            } else {
+                // FLAC com tag ID3 na frente (comum em arquivos retaggeados): fLaC vem após a tag.
+                val end = id3v2TagEnd(header)
+                end != null && end + 4 <= header.size &&
+                    header.sliceArray(end.toInt() until end.toInt() + 4).contentEquals(FLAC_SIGNATURE)
+            }
         }
         PlaybackSource.YT_MUSIC -> {
             if (header.sliceArray(0..3).contentEquals(EBML_SIGNATURE)) true
@@ -69,6 +93,21 @@ internal fun validateLegacyCacheKey(cache: Cache, legacyKey: String, source: Pla
         file.inputStream().use { it.read(header) }
     }.getOrDefault(-1)
     if (bytesRead < 4) return false
+
+    if (source == PlaybackSource.FLAC) {
+        val tagEnd = id3v2TagEnd(header.copyOf(bytesRead))
+        if (tagEnd != null) {
+            if (file.length() < tagEnd + 4) return false
+            val marker = ByteArray(4)
+            val read = runCatching {
+                java.io.RandomAccessFile(file, "r").use { raf ->
+                    raf.seek(tagEnd)
+                    raf.read(marker)
+                }
+            }.getOrDefault(-1)
+            return read == 4 && marker.contentEquals(FLAC_SIGNATURE)
+        }
+    }
 
     return validateLegacyHeader(header.copyOf(bytesRead), source)
 }

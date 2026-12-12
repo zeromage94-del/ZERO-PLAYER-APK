@@ -25,7 +25,6 @@ data class LabSound(
     val spatial: Boolean = false,
     val mono: Boolean = false,
     val eightD: Boolean = false,
-    val stage: Boolean = false,
     val speed: Float = 1f,
     val pitch: Float = 1f,
 ) {
@@ -37,7 +36,6 @@ data class LabSound(
             spatial = state.spatial.enabled,
             mono = state.spatial.mono,
             eightD = state.eightD.enabled,
-            stage = state.stage.enabled,
             speed = speed,
             pitch = pitch,
         )
@@ -46,7 +44,7 @@ data class LabSound(
 
 fun passBlockersOf(prefs: Preferences, lab: LabSound, playerVolume: Float): Set<PassBlocker> = buildSet {
     if (lab.eq) add(PassBlocker.EQUALIZER)
-    if (lab.reverb || lab.loudness || lab.spatial || lab.mono || lab.eightD || lab.stage) add(PassBlocker.AUDIO_FX)
+    if (lab.reverb || lab.loudness || lab.spatial || lab.mono || lab.eightD) add(PassBlocker.AUDIO_FX)
     if (playerVolume < 0.999f) add(PassBlocker.VOLUME)
     if (prefs[AudioNormalizationKey] ?: false) add(PassBlocker.NORMALIZATION)
     if (abs(lab.speed - 1f) > 0.001f || abs(lab.pitch - 1f) > 0.001f) add(PassBlocker.SPEED)
@@ -65,7 +63,6 @@ data class PassBlockersBefore(
     val spatial: Boolean,
     val mono: Boolean,
     val eightD: Boolean,
-    val stage: Boolean,
     val playerVolume: Float,
     val speed: Float = 1f,
     val pitch: Float = 1f,
@@ -83,7 +80,6 @@ data class PassBlockersBefore(
                 spatial = state.spatial.enabled,
                 mono = state.spatial.mono,
                 eightD = state.eightD.enabled,
-                stage = state.stage.enabled,
                 playerVolume = playerVolume,
                 speed = speed,
                 pitch = pitch,
@@ -107,7 +103,6 @@ fun AudioLabStore.restorePassBlockers(before: PassBlockersBefore) {
     updateLoudness { it.copy(enabled = before.loudness) }
     updateSpatial { it.copy(enabled = before.spatial, mono = before.mono) }
     updateEightD { it.copy(enabled = before.eightD) }
-    updateStage { it.copy(enabled = before.stage) }
 }
 
 fun MutablePreferences.clearPassBlockers() {
@@ -122,5 +117,4 @@ fun AudioLabStore.clearPassBlockers() {
     updateLoudness { it.copy(enabled = false) }
     updateSpatial { it.copy(enabled = false, mono = false) }
     updateEightD { it.copy(enabled = false) }
-    updateStage { it.copy(enabled = false) }
 }

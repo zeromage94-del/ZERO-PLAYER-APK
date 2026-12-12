@@ -11,12 +11,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.constants.FlacQuality
 import moe.rukamori.archivetune.constants.FlacStreamingQualityKey
 import moe.rukamori.archivetune.constants.PlaybackSource
-import moe.rukamori.archivetune.extensions.findNextMediaItemById
-import moe.rukamori.archivetune.extensions.metadata
 import moe.rukamori.archivetune.extensions.toEnum
 import moe.rukamori.archivetune.models.MediaMetadata
 import moe.rukamori.archivetune.playback.MusicService
@@ -38,17 +35,15 @@ internal fun MusicService.resolveFlacPlaybackDataSpec(
             var song = database.song(mediaId).firstOrNull()
             if (song == null) {
                 val metadata = (dataSpec.customData as? MediaMetadata)
-                    ?: withContext(Dispatchers.Main) {
-                        player.currentMediaItem?.takeIf { it.mediaId == mediaId }?.metadata
-                            ?: player.findNextMediaItemById(mediaId)?.metadata
-                    }
+                    ?: queueMetadataSnapshot[mediaId]
                 if (metadata != null) song = createTransientSongFromMedia(metadata)
             }
             val s = song ?: return@runBlocking null
             val artistStr = s.artists.mapNotNull { it.name.takeIf(String::isNotBlank) }.joinToString(", ")
             val albumStr = s.song.albumName.orEmpty()
-            val local = moe.rukamori.archivetune.download.FlacDownloader.findHealthyLocalAudio(
+            val local = LocalAudioIndex.find(
                 context = this@resolveFlacPlaybackDataSpec,
+                mediaId = mediaId,
                 title = s.song.title,
                 artist = artistStr,
                 album = albumStr,
@@ -95,10 +90,7 @@ internal fun MusicService.resolveFlacPlaybackDataSpec(
                     if (song == null) {
                         Timber.tag("FLAC_PLAYBACK").w("Song $mediaId not found in DB for FLAC resolving, attempting to create transient song")
                         val metadata = (dataSpec.customData as? MediaMetadata)
-                            ?: withContext(Dispatchers.Main) {
-                                player.currentMediaItem?.takeIf { it.mediaId == mediaId }?.metadata
-                                    ?: player.findNextMediaItemById(mediaId)?.metadata
-                            }
+                            ?: queueMetadataSnapshot[mediaId]
 
                         if (metadata != null) {
                             song = createTransientSongFromMedia(metadata)

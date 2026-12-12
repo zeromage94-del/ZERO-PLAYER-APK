@@ -1,6 +1,6 @@
 package moe.rukamori.archivetune.playback.resolvers
 
-import moe.rukamori.archivetune.innertube.PlaybackAuthState
+import moe.rukamori.archivetune.innertube.network.PlaybackAuthState
 import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException

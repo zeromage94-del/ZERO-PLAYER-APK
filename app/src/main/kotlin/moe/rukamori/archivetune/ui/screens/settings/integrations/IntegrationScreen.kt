@@ -36,6 +36,7 @@ import moe.rukamori.archivetune.ui.component.PreferenceEntry
 import moe.rukamori.archivetune.ui.component.PreferenceGroup
 import moe.rukamori.archivetune.ui.component.SwitchPreference
 import moe.rukamori.archivetune.ui.component.TextFieldDialog
+import moe.rukamori.archivetune.ui.navigation.SettingsRoutes
 import moe.rukamori.archivetune.ui.theme.ThemePreviews
 import moe.rukamori.archivetune.ui.theme.TestThemeWrapper
 import moe.rukamori.archivetune.ui.utils.backToMain
@@ -57,7 +58,7 @@ fun IntegrationScreen(navController: NavController) {
                     title = { Text("Integração de IA") },
                     description = "Tradução de letras e recursos de inteligência artificial.",
                     icon = { Icon(painterResource(R.drawable.token), null) },
-                    onClick = { navController.navigate("settings/ai") },
+                    onClick = { navController.navigate(SettingsRoutes.AI_INTEGRATION) },
                     showChevron = true,
                 )
             }
@@ -66,7 +67,7 @@ fun IntegrationScreen(navController: NavController) {
                     title = { Text("Central de serviços") },
                     description = "Gerenciar YouTube Music, Spotify e Qobuz.",
                     icon = { Icon(painterResource(R.drawable.music_note), null) },
-                    onClick = { navController.navigate("settings/service_hub") },
+                    onClick = { navController.navigate(SettingsRoutes.SERVICES) },
                     showChevron = true,
                 )
             }

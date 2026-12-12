@@ -38,7 +38,7 @@ enum class PlaylistDownloadFormat(val qobuzFormatId: Int?) {
     YOUTUBE(null),
 }
 
-enum class PlaylistDownloadPhase { IDENTIFYING, QUEUED, CANCELLED }
+enum class PlaylistDownloadPhase { IDENTIFYING, QUEUED, CANCELLED, FAILED }
 
 /** Metadados mínimos de uma faixa acompanhada pelo painel (cancelamento/nova tentativa individual). */
 data class TrackedDownloadMeta(
@@ -105,7 +105,6 @@ object PlaylistDownloadCoordinator {
     }
 
     /** false = já tem um pedido identificando esta playlist. */
-    @Synchronized
     fun start(
         context: Context,
         database: MusicDatabase,
@@ -113,6 +112,31 @@ object PlaylistDownloadCoordinator {
         tracks: List<SpotifyTrack>,
         alreadyDownloadedIds: Set<String>,
         format: PlaylistDownloadFormat,
+        pendingYoutubeIds: Set<String> = emptySet(),
+    ): Boolean =
+        startSeeds(
+            context = context,
+            database = database,
+            playlistId = playlistId,
+            seeds = tracks.map(DownloadTrackSeed::of),
+            alreadyDownloadedIds = alreadyDownloadedIds,
+            format = format,
+            pendingYoutubeIds = pendingYoutubeIds,
+        )
+
+    /**
+     * Mesmo fluxo para qualquer origem: playlist do Spotify, playlist do YouTube Music ou álbum.
+     * false = já tem um pedido identificando esta playlist.
+     */
+    @Synchronized
+    fun startSeeds(
+        context: Context,
+        database: MusicDatabase,
+        playlistId: String,
+        seeds: List<DownloadTrackSeed>,
+        alreadyDownloadedIds: Set<String>,
+        format: PlaylistDownloadFormat,
+        pendingYoutubeIds: Set<String> = emptySet(),
     ): Boolean {
         if (running[playlistId]?.isActive == true) return false
         val appContext = context.applicationContext
@@ -120,18 +144,19 @@ object PlaylistDownloadCoordinator {
             // Medição antes × depois no mesmo APK: o arquivo liga o modo antigo de busca.
             SpotifyPlaybackResolver.legacyBatchForBenchmark = File(appContext.filesDir, "bench_legacy_batch").exists()
         }
-        val total = tracks.distinctBy { it.id }.size
+        val total = seeds.distinctBy { it.key }.size
         _jobs.update { it + (playlistId to PlaylistDownloadJob(playlistId, format, total)) }
         persistAsync(appContext)
         running[playlistId] = scope.launch {
             val t0 = SystemClock.elapsedRealtime()
             try {
-                val result = SpotifyPlaylistDownload.start(
+                val result = SpotifyPlaylistDownload.startSeeds(
                     appContext,
                     database,
-                    tracks,
+                    seeds,
                     alreadyDownloadedIds = alreadyDownloadedIds,
                     format = format,
+                    pendingYoutubeIds = pendingYoutubeIds,
                 ) { event -> onEvent(playlistId, event) }
                 val now = SystemClock.elapsedRealtime()
                 _jobs.update { map ->
@@ -161,6 +186,14 @@ object PlaylistDownloadCoordinator {
                     map + (playlistId to job.copy(phase = PlaylistDownloadPhase.CANCELLED))
                 }
                 throw e
+            } catch (e: Exception) {
+                // Falha na identificação (rede, Spotify, banco): o job não pode ficar preso em IDENTIFYING.
+                Timber.tag("PlaylistDownload").e(e, "Playlist download failed while identifying tracks")
+                _jobs.update { map ->
+                    val job = map[playlistId] ?: return@update map
+                    map + (playlistId to job.copy(phase = PlaylistDownloadPhase.FAILED))
+                }
+                persistAsync(appContext)
             }
         }
         return true

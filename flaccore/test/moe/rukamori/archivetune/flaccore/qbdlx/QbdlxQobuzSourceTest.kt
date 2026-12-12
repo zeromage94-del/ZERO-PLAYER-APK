@@ -171,6 +171,32 @@ class QbdlxQobuzSourceTest {
     }
 
     @Test
+    fun `resolveForDownload passes every Qobuz call through the rate limiter`() = runTest {
+        enabledAndAcquired()
+        coEvery { rateLimiter.acquireWaiting(sid, any()) } returns true
+        coEvery { credentialStore.activeToken() } returns "tok1"
+        coEvery { apiClient.search(any(), "tok1") } returns listOf(candidate())
+        coEvery { apiClient.getFileUrl(42, 27, "tok1") } returns ok()
+
+        val r = source().resolveForDownload(query, 27)
+
+        assertNotNull(r)
+        // search + getFileUrl: duas chamadas, duas permissões do limiter (nunca bypass em lote).
+        coVerify(exactly = 2) { rateLimiter.acquireWaiting(sid, any()) }
+    }
+
+    @Test
+    fun `resolveForDownload denied by limiter never hits the Qobuz API`() = runTest {
+        enabledAndAcquired()
+        coEvery { rateLimiter.acquireWaiting(sid, any()) } returns false
+        coEvery { credentialStore.activeToken() } returns "tok1"
+
+        assertNull(source().resolveForDownload(query, 27))
+        coVerify(exactly = 0) { apiClient.search(any(), any()) }
+        coVerify(exactly = 0) { apiClient.getFileUrl(any(), any(), any()) }
+    }
+
+    @Test
     fun `disabled toggle blocks streaming gate`() = runTest {
         coEvery { config.qbdlxEnabled() } returns false
         coEvery { credentialStore.allDead() } returns false
@@ -188,7 +214,7 @@ class QbdlxQobuzSourceTest {
         val r = source().resolveImmediate(query)
 
         assertNull(r)
-        coVerify { rateLimiter.reportRateLimited(sid) }
+        coVerify { rateLimiter.reportRateLimited(sid, any()) }
         coVerify(exactly = 0) { rateLimiter.reportFailure(sid) }
     }
 

@@ -30,4 +30,14 @@ class SpotifyLinksTest {
         assertNull(SpotifyLinks.find("https://evil.example.com/playlist/37i9dQZF1DX0XUsuxWHRQd"))
         assertNull(SpotifyLinks.find("Pumped Up Kicks Foster The People"))
     }
+
+    @Test
+    fun trackLinksAreFoundOnlyByFindTrackId() {
+        assertEquals("4iV5W9uYEdYUVa79Axb7Rh", SpotifyLinks.findTrackId("https://open.spotify.com/track/4iV5W9uYEdYUVa79Axb7Rh?si=xyz"))
+        assertEquals("4iV5W9uYEdYUVa79Axb7Rh", SpotifyLinks.findTrackId("Escuta: https://open.spotify.com/intl-pt/track/4iV5W9uYEdYUVa79Axb7Rh."))
+        assertEquals("4iV5W9uYEdYUVa79Axb7Rh", SpotifyLinks.findTrackId("spotify:track:4iV5W9uYEdYUVa79Axb7Rh"))
+        assertNull(SpotifyLinks.findTrackId("https://open.spotify.com/playlist/37i9dQZF1DX0XUsuxWHRQd"))
+        assertNull(SpotifyLinks.findTrackId("https://evil.example.com/track/4iV5W9uYEdYUVa79Axb7Rh"))
+        assertNull(SpotifyLinks.findTrackId(null))
+    }
 }
