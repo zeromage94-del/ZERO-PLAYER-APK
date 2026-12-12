@@ -6,6 +6,7 @@
 
 package moe.rukamori.archivetune.download
 
+import androidx.media3.exoplayer.offline.Download
 import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.SystemClock
@@ -185,7 +186,7 @@ class DownloadStreamGuardTest {
 
     @Test
     fun pacerSpacesRequestsAndPausesTheWholeBatchOncePerBlock() {
-        val pacer = DownloadPacer(spacingMs = 100, backoffsMs = listOf(1_000, 2_000), blockedMs = 5_000)
+        val pacer = DownloadPacer(spacingsMs = listOf(100), backoffsMs = listOf(1_000, 2_000), blockedMs = 5_000)
         assertEquals(listOf(0L, 100L, 200L), List(3) { pacer.reserveSlot(0) })
 
         // Three downloads refused together are one block.
@@ -211,6 +212,45 @@ class DownloadStreamGuardTest {
         pacer.onSuccess(3_000)
         pacer.onThrottled(3_100)
         assertEquals(1_000L, pacer.pauseRemainingMs(3_100))
+    }
+
+    @Test
+    fun pacerStartsFastSlowsDownOnRejectionsAndRecoversStepByStep() {
+        val pacer = DownloadPacer(spacingsMs = listOf(200, 750, 1_500), backoffsMs = listOf(1_000))
+        var now = 0L
+
+        fun spacing(): Long {
+            now += 60_000
+            pacer.reserveSlot(now)
+            return pacer.reserveSlot(now)
+        }
+        assertEquals(200L, spacing())
+
+        // Parallel refusals of the same moment are one step; a 403 does not pause the batch.
+        repeat(3) { pacer.onRejected(now + it) }
+        assertEquals(0L, pacer.pauseRemainingMs(now))
+        assertEquals(750L, spacing())
+        pacer.onThrottled(now)
+        assertEquals(1_000L, pacer.pauseRemainingMs(now))
+        assertEquals(1_500L, spacing())
+        pacer.onRejected(now)
+        assertEquals(1_500L, spacing())
+
+        repeat(DownloadPacer.SUCCESSES_TO_SPEED_UP - 1) { pacer.onSuccess(now) }
+        assertEquals(1_500L, spacing())
+        pacer.onSuccess(now)
+        assertEquals(750L, spacing())
+        repeat(DownloadPacer.SUCCESSES_TO_SPEED_UP) { pacer.onSuccess(now) }
+        assertEquals(200L, spacing())
+    }
+
+    @Test
+    fun preloadTakesTheNextTracksOnlyWhileEverySlotIsBusy() {
+        val busy = List(4) { "d$it" to Download.STATE_DOWNLOADING }
+        val queue = List(5) { "q$it" to Download.STATE_QUEUED }
+        assertEquals(listOf("q0", "q1", "q2"), nextPreloadIds(busy + queue, parallelDownloads = 4, lookahead = 3))
+        assertEquals(listOf("q0"), nextPreloadIds(busy + queue.take(1), parallelDownloads = 4, lookahead = 3))
+        assertEquals(emptyList<String>(), nextPreloadIds(busy.drop(1) + queue, parallelDownloads = 4, lookahead = 3))
     }
 
     /** DownloadManager retries only IOException: these two used to fail the track at the first try. */

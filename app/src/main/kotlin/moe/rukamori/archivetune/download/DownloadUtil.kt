@@ -44,7 +44,6 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -133,8 +132,9 @@ class DownloadUtil
         private val downloadExecutor =
             Executors.newFixedThreadPool(DEFAULT_MAX_PARALLEL_DOWNLOADS, backgroundThreadFactory("youtube-download"))
         private val downloadPreloadLock = Any()
-        private var downloadPreloadTargetId: String? = null
-        private var downloadPreloadJob: Job? = null
+
+        /** Uma entrada por faixa adiantada, até ela sair da fila: quem já tentou não tenta de novo a cada mudança. */
+        private val downloadPreloads = HashMap<String, Job>()
 
         private val mediaOkHttpClient: OkHttpClient by lazy {
             OkHttpClient
@@ -266,6 +266,8 @@ class DownloadUtil
                 lastResolveFailures.remove(mediaId)
                 return dataSpec
             }
+            // A faixa começou com a resolução adiantada ainda em curso: espera por ela em vez de pedir de novo.
+            synchronized(downloadPreloadLock) { downloadPreloads[mediaId] }?.join()
             val lowDataModeActive = context.isLowDataModeActive()
             val requestedAudioQuality = resolveDownloadAudioQuality(lowDataModeActive)
             val streamCacheKey = buildSongUrlCacheKey(youtubeId, requestedAudioQuality)
@@ -324,7 +326,10 @@ class DownloadUtil
             httpStatusCode: Int,
         ) {
             songUrlCache.onRejected(SpotifyPlaceholders.streamIdFor(mediaId), url, httpStatusCode)
-            if (httpStatusCode == HTTP_TOO_MANY_REQUESTS) pacer.onThrottled(SystemClock.elapsedRealtime())
+            when (httpStatusCode) {
+                HTTP_TOO_MANY_REQUESTS -> pacer.onThrottled(SystemClock.elapsedRealtime())
+                HTTP_FORBIDDEN -> pacer.onRejected(SystemClock.elapsedRealtime())
+            }
         }
 
         /** Segura a thread do download durante a pausa do lote; cancelar o download interrompe a espera. */
@@ -651,51 +656,31 @@ class DownloadUtil
         }
 
         private fun updateNextDownloadPreload(downloadManager: DownloadManager) {
-            val currentDownloads = downloadManager.currentDownloads
-            val activeDownloadCount =
-                currentDownloads.count { download ->
-                    download.state == Download.STATE_DOWNLOADING ||
-                        download.state == Download.STATE_RESTARTING
-                }
-            val nextTargetId =
-                if (activeDownloadCount >= DEFAULT_MAX_PARALLEL_DOWNLOADS) {
-                    currentDownloads
-                        .firstOrNull { download -> download.state == Download.STATE_QUEUED }
-                        ?.request
-                        ?.id
-                } else {
-                    null
-                }
-            val jobs =
-                synchronized(downloadPreloadLock) {
-                    if (downloadPreloadTargetId == nextTargetId) return
-
-                    val previousJob = downloadPreloadJob
-                    val nextJob =
-                        nextTargetId?.let { mediaId ->
-                            downloadScope.launch(start = CoroutineStart.LAZY) {
-                                try {
-                                    preloadStreamUrl(mediaId)
-                                } catch (exception: CancellationException) {
-                                    throw exception
-                                } catch (_: Exception) {
-                                } finally {
-                                    val runningJob = currentCoroutineContext()[Job]
-                                    synchronized(downloadPreloadLock) {
-                                        if (downloadPreloadJob === runningJob) {
-                                            downloadPreloadJob = null
-                                        }
-                                    }
-                                }
+            val states = downloadManager.currentDownloads.map { it.request.id to it.state }
+            val targets = nextPreloadIds(states, DEFAULT_MAX_PARALLEL_DOWNLOADS, PRELOAD_LOOKAHEAD)
+            val waiting = states.mapTo(HashSet()) { it.first }
+            val started = ArrayList<Job>()
+            val abandoned = ArrayList<Job>()
+            synchronized(downloadPreloadLock) {
+                downloadPreloads.entries.removeAll { (id, job) -> (id !in waiting).also { gone -> if (gone) abandoned += job } }
+                for (id in targets) {
+                    if (id in downloadPreloads) continue
+                    val job =
+                        downloadScope.launch(start = CoroutineStart.LAZY) {
+                            try {
+                                preloadStreamUrl(id)
+                            } catch (exception: CancellationException) {
+                                throw exception
+                            } catch (_: Exception) {
+                                // O próprio download tenta de novo e mostra o erro.
                             }
                         }
-
-                    downloadPreloadTargetId = nextTargetId
-                    downloadPreloadJob = nextJob
-                    previousJob to nextJob
+                    downloadPreloads[id] = job
+                    started += job
                 }
-            jobs.first?.cancel()
-            jobs.second?.start()
+            }
+            abandoned.forEach { it.cancel() }
+            started.forEach { it.start() }
         }
 
         private fun postBatchSummaryNotification(summary: DownloadBatchSummary) {
@@ -812,7 +797,8 @@ class DownloadUtil
 
         companion object {
             private const val TAG = "DownloadUtil"
-            private const val DEFAULT_MAX_PARALLEL_DOWNLOADS = 3
+            private const val DEFAULT_MAX_PARALLEL_DOWNLOADS = 4
+            private const val PRELOAD_LOOKAHEAD = 3
             private const val PROGRESS_POLL_INTERVAL_MS = 1_000L
             private const val BATCH_SETTLE_MS = 4_000L
             // Higher retry count so a flaky connection on a large FLAC is retried

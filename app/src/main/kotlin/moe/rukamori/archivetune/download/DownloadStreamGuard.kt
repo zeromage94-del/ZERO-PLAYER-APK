@@ -12,6 +12,7 @@ import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.cache.Cache
 import androidx.media3.datasource.cache.ContentMetadata
 import androidx.media3.datasource.cache.ContentMetadataMutations
+import androidx.media3.exoplayer.offline.Download
 import moe.rukamori.archivetune.playback.engine.CACHED_ITAG_METADATA_KEY
 import moe.rukamori.archivetune.playback.engine.itagFromStreamUrl
 import moe.rukamori.archivetune.playback.engine.prepareCachedStreamFormat
@@ -24,17 +25,20 @@ import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
 private const val UNKNOWN_ITAG = -1L
+internal const val HTTP_FORBIDDEN = 403
 internal const val HTTP_TOO_MANY_REQUESTS = 429
 private val URL_CONTENT_LENGTH = Regex("[?&/]clen[=/](\\d+)")
 private val ANY_URL = Regex("https?://\\S+")
 
 /**
- * Ritmo do lote do YouTube. Espaça os pedidos de faixa e, quando o YouTube acusa robô ou excesso de pedidos,
- * para o lote inteiro por [backoffsMs], uma espera maior a cada reincidência. Se nem a última espera resolver,
- * as faixas falham na hora por [blockedMs], em vez de insistir e prolongar o bloqueio.
+ * Ritmo do lote do YouTube. Sem sinal de bloqueio os pedidos de faixa saem quase juntos (primeiro valor de
+ * [spacingsMs]); cada recusa passa para o intervalo seguinte e [SUCCESSES_TO_SPEED_UP] acertos seguidos voltam um.
+ * Quando o YouTube acusa robô ou excesso de pedidos, o lote inteiro também para por [backoffsMs], uma espera maior a
+ * cada reincidência. Se nem a última espera resolver, as faixas falham na hora por [blockedMs], em vez de insistir e
+ * prolongar o bloqueio.
  */
 internal class DownloadPacer(
-    private val spacingMs: Long = 750L,
+    private val spacingsMs: List<Long> = listOf(200L, 750L, 1_500L),
     private val backoffsMs: List<Long> = listOf(30_000L, 60_000L, 120_000L),
     private val blockedMs: Long = 180_000L,
 ) {
@@ -42,6 +46,9 @@ internal class DownloadPacer(
     private var pausedUntil = 0L
     private var blockedUntil = 0L
     private var level = 0
+    private var spacingLevel = 0
+    private var slowedAt: Long? = null
+    private var successes = 0
 
     @Synchronized
     fun pauseRemainingMs(nowMs: Long): Long = (pausedUntil - nowMs).coerceAtLeast(0L)
@@ -53,7 +60,7 @@ internal class DownloadPacer(
     @Synchronized
     fun reserveSlot(nowMs: Long): Long {
         val slot = maxOf(nowMs, nextSlotAt)
-        nextSlotAt = slot + spacingMs
+        nextSlotAt = slot + spacingsMs[spacingLevel]
         return slot - nowMs
     }
 
@@ -61,6 +68,7 @@ internal class DownloadPacer(
     @Synchronized
     fun onThrottled(nowMs: Long) {
         if (nowMs < pausedUntil || nowMs < blockedUntil) return
+        onRejected(nowMs)
         if (level >= backoffsMs.size) {
             blockedUntil = nowMs + blockedMs
         } else {
@@ -71,8 +79,40 @@ internal class DownloadPacer(
 
     @Synchronized
     fun onSuccess(nowMs: Long) {
-        if (nowMs >= pausedUntil) level = 0
+        if (nowMs < pausedUntil) return
+        level = 0
+        if (spacingLevel == 0 || ++successes < SUCCESSES_TO_SPEED_UP) return
+        successes = 0
+        spacingLevel--
     }
+
+    /** Uma recusa que não para o lote (HTTP 403): só espaça mais. As recusas do mesmo instante contam uma vez. */
+    @Synchronized
+    fun onRejected(nowMs: Long) {
+        successes = 0
+        if (slowedAt?.let { nowMs - it < SAME_REJECTION_MS } == true) return
+        slowedAt = nowMs
+        spacingLevel = (spacingLevel + 1).coerceAtMost(spacingsMs.lastIndex)
+    }
+
+    companion object {
+        const val SUCCESSES_TO_SPEED_UP = 5
+        const val SAME_REJECTION_MS = 2_000L
+    }
+}
+
+/**
+ * Faixas que vale resolver agora: as próximas [lookahead] da fila, só quando todas as vagas de download já estão
+ * ocupadas (senão elas mesmas começam a baixar).
+ */
+internal fun nextPreloadIds(
+    states: List<Pair<String, Int>>,
+    parallelDownloads: Int,
+    lookahead: Int,
+): List<String> {
+    val active = states.count { (_, state) -> state == Download.STATE_DOWNLOADING || state == Download.STATE_RESTARTING }
+    if (active < parallelDownloads) return emptyList()
+    return states.asSequence().filter { it.second == Download.STATE_QUEUED }.map { it.first }.take(lookahead).toList()
 }
 
 /** URLs já resolvidas para download. Uma URL recusada sai daqui e do cache do player antes da próxima tentativa. */

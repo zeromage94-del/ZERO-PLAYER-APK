@@ -66,6 +66,18 @@ object SpotifyPlaylistDownload {
     /** Preparação/identificação simultânea: limita rede, Room e SAF em playlists de centenas de faixas. */
     internal fun preparationParallelism(directQobuz: Boolean): Int = if (directQobuz) 8 else 4
 
+    private const val INSERT_BATCH_SIZE = 200
+
+    /** Faixas já identificadas que ainda vão para a fila, uma vez cada. */
+    internal fun resolvedToInsert(
+        seeds: List<DownloadTrackSeed>,
+        skippedIds: Set<String>,
+    ): List<MediaMetadata> =
+        seeds.filterIsInstance<DownloadTrackSeed.Resolved>()
+            .map { it.metadata }
+            .filter { it.id !in skippedIds }
+            .distinctBy { it.id }
+
     suspend fun start(
         context: Context,
         database: MusicDatabase,
@@ -136,6 +148,15 @@ object SpotifyPlaylistDownload {
             } else {
                 emptySet()
             }
+        // Playlists e álbuns do YouTube Music já vêm identificados: as músicas entram no banco em blocos, numa
+        // transação cada, em vez de uma transação por faixa.
+        val inserted = HashSet<String>()
+        if (!qobuz) {
+            resolvedToInsert(unique, pendingYoutubeIds + alreadyDownloadedIds).chunked(INSERT_BATCH_SIZE).forEach { batch ->
+                database.withTransaction { batch.forEach { insert(it) } }
+                batch.mapTo(inserted) { it.id }
+            }
+        }
         val permits = Semaphore(preparationParallelism(directQobuz))
         coroutineScope {
             unique.map { seed ->
@@ -155,6 +176,7 @@ object SpotifyPlaylistDownload {
                             pendingQobuz = pendingQobuz,
                             pendingYoutubeIds = pendingYoutubeIds,
                             alreadyDownloadedIds = alreadyDownloadedIds,
+                            insertedIds = inserted,
                         )
                         when (event) {
                             is PlaylistTrackEvent.NotFound -> notFound.incrementAndGet()
@@ -219,6 +241,7 @@ object SpotifyPlaylistDownload {
         pendingQobuz: Set<String>,
         pendingYoutubeIds: Set<String>,
         alreadyDownloadedIds: Set<String>,
+        insertedIds: Set<String>,
     ): PlaylistTrackEvent {
         if (metadata == null) return PlaylistTrackEvent.NotFound(seed.displayTitle())
         val artistStr = metadata.artists.mapNotNull { it.name.takeIf(String::isNotBlank) }.joinToString(", ")
@@ -272,7 +295,7 @@ object SpotifyPlaylistDownload {
             metadata.id in alreadyDownloadedIds ->
                 PlaylistTrackEvent.AlreadyDownloaded(metadata.id, metadata.title)
             else -> {
-                database.withTransaction { insert(metadata) }
+                if (metadata.id !in insertedIds) database.withTransaction { insert(metadata) }
                 val request = DownloadRequest
                     .Builder(metadata.id, metadata.id.toUri())
                     .setCustomCacheKey(metadata.id)
