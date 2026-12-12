@@ -7,21 +7,28 @@
 package moe.rukamori.archivetune.playback.resolvers
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.net.Uri
 import android.os.SystemClock
+import kotlinx.coroutines.CancellationException
 import moe.rukamori.archivetune.download.FlacDownloader
+import timber.log.Timber
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Indice em memoria do Local-First (mediaId -> arquivo FLAC/MP3 no aparelho).
+ * Indice do Local-First (mediaId -> arquivo FLAC/MP3 no aparelho).
  *
  * A varredura de pastas (MediaStore/SAF) e cara, entao:
  * - hit: reaproveitado enquanto o arquivo abrir (1 `openFileDescriptor`); se sumiu, sai do indice e re-varre;
  * - miss: lembrado por [MissTtlMs] para nao re-varrer a cada faixa sem arquivo local;
- * - [invalidate] e chamado quando um download FLAC/MP3 termina, para o arquivo novo ser achado na hora.
+ * - [invalidate] e chamado quando um download FLAC/MP3 termina, para o arquivo novo ser achado na hora;
+ * - [remember] grava em disco o arquivo de um download concluido. A pasta usa os nomes do Spotify e a linha
+ *   do banco pode ter os do YouTube: sem esse registro a busca por titulo/album nao acha o proprio download.
  */
 internal object LocalAudioIndex {
     private const val MissTtlMs = 10 * 60_000L
+    private const val PreferencesName = "local_audio_index"
+    private const val FieldSeparator = "|"
 
     private val hits = ConcurrentHashMap<String, FlacDownloader.LocalAudioMatch>()
     private val misses = ConcurrentHashMap<String, Long>()
@@ -33,12 +40,8 @@ internal object LocalAudioIndex {
         artist: String,
         album: String,
     ): FlacDownloader.LocalAudioMatch? {
-        hits[mediaId]?.let { hit ->
-            if (isReadable(context, hit.uri)) return hit
-            hits.remove(mediaId)
-        }
-        val missAt = misses[mediaId]
-        if (missAt != null && SystemClock.elapsedRealtime() - missAt < MissTtlMs) return null
+        known(context, mediaId)?.let { return it }
+        if (isRecentMiss(mediaId)) return null
 
         val found = FlacDownloader.findHealthyLocalAudio(context, title = title, artist = artist, album = album)
         if (found != null) {
@@ -50,9 +53,75 @@ internal object LocalAudioIndex {
         return found
     }
 
+    /** Arquivo ja conhecido desta faixa (memoria ou registro em disco), sem varrer pastas. */
+    fun known(
+        context: Context,
+        mediaId: String,
+    ): FlacDownloader.LocalAudioMatch? {
+        hits[mediaId]?.let { hit ->
+            if (isReadable(context, hit.uri)) return hit
+            hits.remove(mediaId)
+        }
+        if (isRecentMiss(mediaId)) return null
+        val stored = runCatching { decode(preferences(context).getString(mediaId, null)) }.getOrNull() ?: return null
+        if (!isReadable(context, stored.uri)) return null
+        hits[mediaId] = stored
+        return stored
+    }
+
+    /** Registra o arquivo de um download concluido, com os mesmos nomes usados para gravar a pasta. */
+    suspend fun remember(
+        context: Context,
+        mediaId: String,
+        title: String,
+        artist: String,
+        album: String,
+    ) {
+        try {
+            val found =
+                FlacDownloader.findHealthyLocalAudio(context, title = title, artist = artist, album = album) ?: return
+            hits[mediaId] = found
+            misses.remove(mediaId)
+            preferences(context).edit().putString(mediaId, encode(found)).apply()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // O arquivo já está salvo: sem o registro, a busca por título continua valendo.
+            Timber.tag("FLAC_PLAYBACK").w(e, "Could not register the local file of %s", mediaId)
+        }
+    }
+
+    /** O arquivo abriu mas nao tocou: usa streaming por [MissTtlMs] em vez de repetir o mesmo erro. */
+    fun reject(mediaId: String) {
+        if (hits.remove(mediaId) != null) misses[mediaId] = SystemClock.elapsedRealtime()
+    }
+
     fun invalidate() {
         misses.clear()
     }
+
+    internal fun encode(match: FlacDownloader.LocalAudioMatch): String =
+        listOf(match.codec, match.bitsPerSample ?: "", match.sampleRateHz ?: "", match.sizeBytes, match.uri)
+            .joinToString(FieldSeparator)
+
+    internal fun decode(value: String?): FlacDownloader.LocalAudioMatch? {
+        val fields = value?.split(FieldSeparator, limit = 5)?.takeIf { it.size == 5 } ?: return null
+        return FlacDownloader.LocalAudioMatch(
+            uri = Uri.parse(fields[4]),
+            codec = fields[0],
+            bitsPerSample = fields[1].toIntOrNull(),
+            sampleRateHz = fields[2].toIntOrNull(),
+            sizeBytes = fields[3].toLongOrNull() ?: return null,
+        )
+    }
+
+    private fun isRecentMiss(mediaId: String): Boolean {
+        val missAt = misses[mediaId] ?: return false
+        return SystemClock.elapsedRealtime() - missAt < MissTtlMs
+    }
+
+    private fun preferences(context: Context): SharedPreferences =
+        context.applicationContext.getSharedPreferences(PreferencesName, Context.MODE_PRIVATE)
 
     private fun isReadable(context: Context, uri: Uri): Boolean =
         runCatching {

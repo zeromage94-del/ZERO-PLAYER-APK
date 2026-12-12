@@ -39,6 +39,7 @@ import moe.rukamori.archivetune.db.entities.ArtistEntity
 import moe.rukamori.archivetune.db.entities.Song
 import moe.rukamori.archivetune.db.entities.SongEntity
 import moe.rukamori.archivetune.extensions.toEnum
+import moe.rukamori.archivetune.playback.resolvers.LocalAudioIndex
 import moe.rukamori.archivetune.spotify.AdaptiveLimiter
 import moe.rukamori.archivetune.utils.dataStore
 import moe.rukamori.archivetune.utils.getAsync
@@ -72,7 +73,7 @@ class FlacDownloadWorker(
             Result.failure(merged)
         } else {
             // Arquivo novo no aparelho: o Local-First precisa reprocurar faixas antes marcadas como ausentes.
-            if (result is Result.Success) moe.rukamori.archivetune.playback.resolvers.LocalAudioIndex.invalidate()
+            if (result is Result.Success) LocalAudioIndex.invalidate()
             result
         }
     }
@@ -170,6 +171,24 @@ class FlacDownloadWorker(
         ) : NetworkOutcome
     }
 
+    /** Marca a faixa e guarda qual arquivo é o dela, para o Local-First tocar mesmo com outros nomes no banco. */
+    private suspend fun registerDownloaded(
+        entryPoint: FlacDownloaderEntryPoint,
+        song: Song,
+        title: String,
+        artist: String,
+        album: String,
+    ) {
+        FlacDownloader.markDownloaded(entryPoint.database(), song.song)
+        LocalAudioIndex.remember(
+            context = context,
+            mediaId = song.song.id,
+            title = title,
+            artist = artist,
+            album = FlacDownloader.folderAlbumName(album, song.song.albumName),
+        )
+    }
+
     private suspend fun prepare(
         songId: String,
         title: String,
@@ -210,13 +229,13 @@ class FlacDownloadWorker(
             if (flac != null &&
                 LibraryCheck.existingIsAdequate(LibraryCheck.parseStreamInfo(flac.second), requestedBits, 44100)
             ) {
-                FlacDownloader.markDownloaded(entryPoint.database(), song.song)
+                registerDownloaded(entryPoint, song, title, artist, album)
                 return Preparation.Done(Result.success(workDataOf(FlacDownloader.OUT_BYTES to flac.first.length, FlacDownloader.OUT_EXT to "flac")))
             }
             // 1b) MP3 320 pedido e o MP3 já está na pasta (um FLAC íntegro já foi aceito acima).
             if (wantsMp3) {
                 DownloadStorage.findHealthyMp3(entries, title)?.let { mp3 ->
-                    FlacDownloader.markDownloaded(entryPoint.database(), song.song)
+                    registerDownloaded(entryPoint, song, title, artist, album)
                     return Preparation.Done(Result.success(workDataOf(FlacDownloader.OUT_BYTES to mp3.length, FlacDownloader.OUT_EXT to "mp3")))
                 }
             }
@@ -376,7 +395,7 @@ class FlacDownloadWorker(
                     ?.moveInto(tmp, baseName, ext, mime)
                     ?: target.write(baseName, ext, mime) { o -> writeFinal(tmp, o, container, tags, cover) }
 
-            FlacDownloader.markDownloaded(entryPoint.database(), song.song)
+            registerDownloaded(entryPoint, song, title, artist, album)
             val savedBytes = saved.bytes.takeIf { it > 0L } ?: tmp.takeIf { it.exists() }?.length() ?: 0L
             val elapsedMs = android.os.SystemClock.elapsedRealtime() - startedAtMs
             Timber.tag("DownloadBench").i(

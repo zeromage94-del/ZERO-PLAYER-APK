@@ -45,22 +45,32 @@ internal fun MusicService.createCacheDataSource(): CacheDataSource.Factory =
         .setFlags(FLAG_IGNORE_CACHE_ON_ERROR)
 
 internal fun MusicService.createDataSourceFactory(): DataSource.Factory {
+    val directFactory = createResolvedUpstreamDataSourceFactory()
     val cachedFactory =
-        ResolvingDataSource.Factory(createCacheDataSource()) { dataSpec ->
+        ResolvingDataSource.Factory(localFileAwareFactory(createCacheDataSource(), directFactory)) { dataSpec ->
             resolvePlaybackDataSpec(
                 dataSpec = dataSpec,
                 allowCacheShortCircuit = true,
             )
         }
-    val directFactory = createResolvedUpstreamDataSourceFactory()
 
-    return DataSource.Factory {
+    return localFileAwareFactory(cachedFactory, directFactory)
+}
+
+/**
+ * O resolver pode trocar o ID da faixa por um arquivo do aparelho (Local-First) mantendo a chave de cache.
+ * Esse arquivo não passa pelo cache: sob a mesma chave estão os bytes do YouTube, que tocariam no lugar dele.
+ */
+internal fun localFileAwareFactory(
+    cachedFactory: DataSource.Factory,
+    directFactory: DataSource.Factory,
+): DataSource.Factory =
+    DataSource.Factory {
         SchemeRoutingDataSource(
             cachedFactory = cachedFactory,
             directFactory = directFactory,
         )
     }
-}
 
 internal fun MusicService.createResolvedUpstreamDataSourceFactory(): DataSource.Factory {
     val youtubeMediaFactory =
@@ -112,6 +122,7 @@ internal fun MusicService.resolveMediaItemForCast(mediaItem: MediaItem): MediaIt
         resolvePlaybackDataSpec(
             dataSpec = dataSpec,
             allowCacheShortCircuit = false,
+            allowLocalFile = false, // O receptor do Cast não abre content:// nem file:// deste aparelho.
         )
     return if (resolvedDataSpec.uri == uri) {
         mediaItem

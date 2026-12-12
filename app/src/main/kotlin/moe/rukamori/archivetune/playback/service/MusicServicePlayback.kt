@@ -43,9 +43,11 @@ import moe.rukamori.archivetune.playback.resolvers.getOrResolveContentLength
 import moe.rukamori.archivetune.playback.resolvers.isKeyFullyCached
 import moe.rukamori.archivetune.playback.resolvers.persistPlaybackFormat
 import moe.rukamori.archivetune.playback.resolvers.probeDiskCacheShortCircuit
+import moe.rukamori.archivetune.playback.resolvers.rejectLocalFirstFile
 import moe.rukamori.archivetune.playback.resolvers.resolveArchiveTuneExtractorDataSpec
 import moe.rukamori.archivetune.playback.resolvers.resolveFlacPlaybackDataSpec
 import moe.rukamori.archivetune.playback.resolvers.resolveFromMemoryUrlPolicy
+import moe.rukamori.archivetune.playback.resolvers.resolveLocalFirstDataSpec
 import moe.rukamori.archivetune.playback.resolvers.resolveYtPlaybackResponse
 import moe.rukamori.archivetune.playback.resolvers.shouldBypassFlac
 import moe.rukamori.archivetune.spotify.SpotifyPlaceholders
@@ -61,9 +63,17 @@ import java.io.InterruptedIOException
 internal fun MusicService.resolvePlaybackDataSpec(
     dataSpec: DataSpec,
     allowCacheShortCircuit: Boolean,
+    allowLocalFile: Boolean = true,
 ): DataSpec {
     if (dataSpec.uri.shouldBypassYouTubeResolver()) return dataSpec
     val mediaId = extractMediaIdFromCacheKey(dataSpec.key ?: return dataSpec)
+    // Antes do par no YouTube e dos caches: o arquivo baixado toca sem rede e em qualquer fonte selecionada.
+    if (allowLocalFile) {
+        resolveLocalFirstDataSpec(dataSpec, mediaId)?.let { localDataSpec ->
+            setActualPlaybackSource(mediaId, PlaybackSource.FLAC)
+            return localDataSpec
+        }
+    }
     if (SpotifyPlaceholders.isPlaceholder(mediaId)) {
         val youtubeId =
             try {
@@ -92,6 +102,7 @@ internal fun MusicService.resolvePlaybackDataSpec(
         return resolvePlaybackDataSpec(
             dataSpec = dataSpec.buildUpon().setUri(youtubeId).setKey(youtubeId).build(),
             allowCacheShortCircuit = allowCacheShortCircuit,
+            allowLocalFile = allowLocalFile,
         )
     }
     val startTime = android.os.SystemClock.elapsedRealtime()
@@ -260,6 +271,7 @@ internal fun MusicService.createPlaybackRecoveryEngine(): PlaybackRecoveryEngine
                 val source = actualPlaybackSources.value[mediaId] ?: currentPlaybackSource
                 when (source) {
                     PlaybackSource.FLAC -> {
+                        rejectLocalFirstFile(mediaId)
                         invalidateLosslessUrlCache(mediaId)
                         val v2Key = flacStreamCacheKey(mediaId)
                         val legacyKey = flacCacheKey(mediaId)
