@@ -39,6 +39,7 @@ import moe.rukamori.archivetune.db.entities.ArtistEntity
 import moe.rukamori.archivetune.db.entities.Song
 import moe.rukamori.archivetune.db.entities.SongEntity
 import moe.rukamori.archivetune.extensions.toEnum
+import moe.rukamori.archivetune.playback.resolvers.LocalAudioIndex
 import moe.rukamori.archivetune.spotify.AdaptiveLimiter
 import moe.rukamori.archivetune.utils.dataStore
 import moe.rukamori.archivetune.utils.getAsync
@@ -72,7 +73,7 @@ class FlacDownloadWorker(
             Result.failure(merged)
         } else {
             // Arquivo novo no aparelho: o Local-First precisa reprocurar faixas antes marcadas como ausentes.
-            if (result is Result.Success) moe.rukamori.archivetune.playback.resolvers.LocalAudioIndex.invalidate()
+            if (result is Result.Success) LocalAudioIndex.invalidate()
             result
         }
     }
@@ -170,6 +171,24 @@ class FlacDownloadWorker(
         ) : NetworkOutcome
     }
 
+    /** Marca a faixa e guarda qual arquivo é o dela, para o Local-First tocar mesmo com outros nomes no banco. */
+    private suspend fun registerDownloaded(
+        entryPoint: FlacDownloaderEntryPoint,
+        song: Song,
+        title: String,
+        artist: String,
+        album: String,
+    ) {
+        FlacDownloader.markDownloaded(entryPoint.database(), song.song)
+        LocalAudioIndex.remember(
+            context = context,
+            mediaId = song.song.id,
+            title = title,
+            artist = artist,
+            album = FlacDownloader.folderAlbumName(album, song.song.albumName),
+        )
+    }
+
     private suspend fun prepare(
         songId: String,
         title: String,
@@ -196,7 +215,7 @@ class FlacDownloadWorker(
         val target = when (val t = DownloadStorage.writeTarget(context, saf, artist, folderAlbum)) {
             is DownloadStorage.Target.Ready -> t.folder
             is DownloadStorage.Target.Unavailable -> {
-                showDownloadError(title)
+                showDownloadError()
                 return Preparation.Done(failWithReason(FlacDownloader.FlacFailureReason.STORAGE_UNAVAILABLE, title, t.detail))
             }
         }
@@ -210,13 +229,13 @@ class FlacDownloadWorker(
             if (flac != null &&
                 LibraryCheck.existingIsAdequate(LibraryCheck.parseStreamInfo(flac.second), requestedBits, 44100)
             ) {
-                FlacDownloader.markDownloaded(entryPoint.database(), song.song)
+                registerDownloaded(entryPoint, song, title, artist, album)
                 return Preparation.Done(Result.success(workDataOf(FlacDownloader.OUT_BYTES to flac.first.length, FlacDownloader.OUT_EXT to "flac")))
             }
             // 1b) MP3 320 pedido e o MP3 já está na pasta (um FLAC íntegro já foi aceito acima).
             if (wantsMp3) {
                 DownloadStorage.findHealthyMp3(entries, title)?.let { mp3 ->
-                    FlacDownloader.markDownloaded(entryPoint.database(), song.song)
+                    registerDownloaded(entryPoint, song, title, artist, album)
                     return Preparation.Done(Result.success(workDataOf(FlacDownloader.OUT_BYTES to mp3.length, FlacDownloader.OUT_EXT to "mp3")))
                 }
             }
@@ -249,7 +268,7 @@ class FlacDownloadWorker(
             else resolver.resolveForDownload(song, prepared.quality)
         downloadLimiter.report(success = streamUrl != null)
         if (streamUrl == null) {
-            showDownloadError(title)
+            showDownloadError()
             return NetworkOutcome.Done(failWithReason(FlacDownloader.FlacFailureReason.SOURCE_UNAVAILABLE, title, "no stream url (not found, rate limited or token invalid)"))
         }
 
@@ -278,14 +297,14 @@ class FlacDownloadWorker(
                     NetworkOutcome.Done(
                         if (runAttemptCount < MAX_NETWORK_ATTEMPTS) Result.retry()
                         else {
-                            showDownloadError(title)
+                            showDownloadError()
                             failWithReason(FlacDownloader.FlacFailureReason.NETWORK_ERROR, title, "max retries reached")
                         },
                     )
                 }
                 DlResult.FAIL -> {
                     tmp.delete()
-                    showDownloadError(title)
+                    showDownloadError()
                     NetworkOutcome.Done(failWithReason(FlacDownloader.FlacFailureReason.NETWORK_ERROR, title, "http failure"))
                 }
             }
@@ -294,7 +313,7 @@ class FlacDownloadWorker(
             NetworkOutcome.Done(
                 if (runAttemptCount < MAX_NETWORK_ATTEMPTS) Result.retry()
                 else {
-                    showDownloadError(title)
+                    showDownloadError()
                     failWithReason(FlacDownloader.FlacFailureReason.TIMEOUT, title, e.message)
                 },
             )
@@ -303,7 +322,7 @@ class FlacDownloadWorker(
             NetworkOutcome.Done(
                 if (runAttemptCount < MAX_NETWORK_ATTEMPTS) Result.retry()
                 else {
-                    showDownloadError(title)
+                    showDownloadError()
                     failWithReason(FlacDownloader.FlacFailureReason.NETWORK_ERROR, title, e.message)
                 },
             )
@@ -312,7 +331,7 @@ class FlacDownloadWorker(
             throw e
         } catch (e: Exception) {
             tmp.delete()
-            showDownloadError(title)
+            showDownloadError()
             NetworkOutcome.Done(failWithReason(FlacDownloader.FlacFailureReason.UNKNOWN, title, e.javaClass.simpleName))
         }
     }
@@ -334,15 +353,15 @@ class FlacDownloadWorker(
             val header = readHeader { tmp.inputStream() }
             val container = FlacMetadataWriter.sniffContainer(header)
             if (container == "flac" && !LibraryCheck.isHealthy(tmp.length(), header)) {
-                showDownloadError(title)
+                showDownloadError()
                 return failWithReason(FlacDownloader.FlacFailureReason.CORRUPT_FILE, title, "flac header/size invalid")
             }
             if (container == "mp3" && tmp.length() < LibraryCheck.MIN_AUDIO_BYTES) {
-                showDownloadError(title)
+                showDownloadError()
                 return failWithReason(FlacDownloader.FlacFailureReason.CORRUPT_FILE, title, "mp3 truncated")
             }
             if (container == "desconhecido") {
-                showDownloadError(title)
+                showDownloadError()
                 return failWithReason(FlacDownloader.FlacFailureReason.INVALID_FORMAT, title, "non-audio container")
             }
             val ext = if (container == "flac") "flac" else container
@@ -376,7 +395,7 @@ class FlacDownloadWorker(
                     ?.moveInto(tmp, baseName, ext, mime)
                     ?: target.write(baseName, ext, mime) { o -> writeFinal(tmp, o, container, tags, cover) }
 
-            FlacDownloader.markDownloaded(entryPoint.database(), song.song)
+            registerDownloaded(entryPoint, song, title, artist, album)
             val savedBytes = saved.bytes.takeIf { it > 0L } ?: tmp.takeIf { it.exists() }?.length() ?: 0L
             val elapsedMs = android.os.SystemClock.elapsedRealtime() - startedAtMs
             Timber.tag("DownloadBench").i(
@@ -399,16 +418,16 @@ class FlacDownloadWorker(
             if (runAttemptCount < MAX_NETWORK_ATTEMPTS) {
                 Result.retry()
             } else {
-                showDownloadError(title)
+                showDownloadError()
                 failWithReason(FlacDownloader.FlacFailureReason.WRITE_ERROR, title, e.message ?: e.javaClass.simpleName)
             }
         } catch (e: CancellationException) {
             throw e // cancelado pelo usuário (botão Cancelar): não é erro
         } catch (e: SecurityException) {
-            showDownloadError(title)
+            showDownloadError()
             failWithReason(FlacDownloader.FlacFailureReason.STORAGE_UNAVAILABLE, title, e.message ?: "SecurityException")
         } catch (e: Exception) {
-            showDownloadError(title)
+            showDownloadError()
             failWithReason(FlacDownloader.FlacFailureReason.UNKNOWN, title, "${e.javaClass.simpleName}: ${e.message.orEmpty()}")
         } finally {
             tmp.delete()
@@ -758,19 +777,11 @@ class FlacDownloadWorker(
     }
 
     @SuppressLint("MissingPermission")
-    private suspend fun showDownloadError(title: String) {
+    internal suspend fun showDownloadError() {
         createNotificationChannel()
         val nm = NotificationManagerCompat.from(context)
         if (!nm.areNotificationsEnabled()) return
-        val notification =
-            NotificationCompat.Builder(context, "download")
-                .setContentTitle(context.getString(R.string.flac_download_failed))
-                .setContentText(title)
-                .setSmallIcon(R.drawable.error)
-                .setGroup(GROUP_FAILED)
-                .build()
-        nm.notify(title.hashCode(), notification)
-        // Resumo único do grupo, com "Tentar de novo" para todas as falhas de uma vez.
+        // Uma notificação só, atualizada a cada falha (antes era mais uma por faixa), com "Tentar de novo" para todas.
         val failed = countFailed() + 1 // este ainda não consta como FAILED
         val retryIntent =
             PendingIntent.getBroadcast(
@@ -784,8 +795,7 @@ class FlacDownloadWorker(
                 .setContentTitle(context.getString(R.string.flac_notif_failed_summary_title))
                 .setContentText(context.getString(R.string.flac_notif_failed_summary_text, failed))
                 .setSmallIcon(R.drawable.error)
-                .setGroup(GROUP_FAILED)
-                .setGroupSummary(true)
+                .setOnlyAlertOnce(true)
                 .setAutoCancel(true)
                 .addAction(R.drawable.download, context.getString(R.string.flac_notif_retry_failed), retryIntent)
                 .build()
@@ -798,7 +808,13 @@ class FlacDownloadWorker(
         total: Long = -1L,
         bytesPerSec: Long = 0L,
     ): ForegroundInfo {
-        val cancel = WorkManager.getInstance(context).createCancelPendingIntent(id)
+        val cancel =
+            PendingIntent.getBroadcast(
+                context,
+                0,
+                Intent(context, FlacCancelAllReceiver::class.java),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
         val builder = NotificationCompat.Builder(context, "download")
             .setContentTitle(context.getString(R.string.downloading))
             .setContentText(title)
@@ -838,7 +854,6 @@ class FlacDownloadWorker(
     private fun mb(bytes: Long): String = String.format(java.util.Locale.getDefault(), "%.1f MB", bytes / 1_048_576.0)
 
     companion object {
-        const val GROUP_FAILED = "zero_flac_failed"
         const val GROUP_ACTIVE = "zero_flac_active"
         const val FAILED_SUMMARY_ID = 0x5A_F1AC
         /** Notificação foreground única (agregada) de todos os downloads FLAC/MP3 em andamento. */

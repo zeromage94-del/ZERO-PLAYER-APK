@@ -7,6 +7,7 @@
 package moe.rukamori.archivetune.spotify.library
 
 import android.content.Context
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.edit
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -24,6 +25,7 @@ import moe.rukamori.archivetune.constants.SpotifyLibraryPlaylistsCacheKey
 import moe.rukamori.archivetune.constants.SpotifyLikedSongsCacheKey
 import moe.rukamori.archivetune.constants.SpotifySpDcKey
 import moe.rukamori.archivetune.constants.SpotifySpKeyKey
+import moe.rukamori.archivetune.constants.UseSpotifyHomeKey
 import moe.rukamori.archivetune.spotify.Spotify
 import moe.rukamori.archivetune.spotify.SpotifyAccountSession
 import moe.rukamori.archivetune.spotify.SpotifyAuth
@@ -33,6 +35,22 @@ import moe.rukamori.archivetune.utils.dataStore
 import moe.rukamori.archivetune.utils.reportException
 import javax.inject.Inject
 import javax.inject.Singleton
+
+/** Removes the Spotify session; without one the Spotify home has nothing to show, so it is turned off too. */
+internal fun MutablePreferences.clearSpotifySession() {
+    remove(SpotifySpDcKey)
+    remove(SpotifySpKeyKey)
+    remove(SpotifyAccessTokenKey)
+    remove(SpotifyAccessTokenExpiresAtKey)
+    remove(SpotifyAccountNameKey)
+    remove(SpotifyAccountAvatarUrlKey)
+    remove(SpotifyLibraryPlaylistsCacheKey)
+    remove(SpotifyLikedSongsCacheKey)
+    this[UseSpotifyHomeKey] = false
+}
+
+/** Spotify refused the session, as opposed to not being reachable. */
+internal fun Throwable.isSpotifySessionRejected(): Boolean = (this as? Spotify.SpotifyException)?.statusCode == 401
 
 @Singleton
 class SpotifySessionRepository
@@ -61,7 +79,7 @@ class SpotifySessionRepository
                 }
 
                 val spDc = prefs[SpotifySpDcKey].orEmpty()
-                if (spDc.isBlank()) return@withContext SpotifyAccountSession()
+                if (spDc.isBlank()) return@withContext SpotifyAccountSession(isExpired = true)
 
                 refreshAccessToken(spDc = spDc, spKey = prefs[SpotifySpKeyKey].orEmpty())
                     .fold(
@@ -76,7 +94,7 @@ class SpotifySessionRepository
                         onFailure = {
                             if (it is CancellationException) throw it
                             reportException(it)
-                            SpotifyAccountSession()
+                            SpotifyAccountSession(isExpired = it.isSpotifySessionRejected())
                         },
                     )
             }
@@ -109,19 +127,19 @@ class SpotifySessionRepository
         suspend fun logout() {
             withContext(Dispatchers.IO) {
                 profileCache.clearCache()
-                context.dataStore.edit { prefs ->
-                    prefs.remove(SpotifySpDcKey)
-                    prefs.remove(SpotifySpKeyKey)
-                    prefs.remove(SpotifyAccessTokenKey)
-                    prefs.remove(SpotifyAccessTokenExpiresAtKey)
-                    prefs.remove(SpotifyAccountNameKey)
-                    prefs.remove(SpotifyAccountAvatarUrlKey)
-                    prefs.remove(SpotifyLibraryPlaylistsCacheKey)
-                    prefs.remove(SpotifyLikedSongsCacheKey)
-                }
+                context.dataStore.edit { prefs -> prefs.clearSpotifySession() }
                 Spotify.accessToken = null
                 runCatching { clearWebAuthSession(context) }
                     .onFailure(::reportException)
+            }
+        }
+
+        /** The session is no longer accepted by Spotify: forgets it and goes back to the default home. */
+        suspend fun expireSession() {
+            withContext(Dispatchers.IO) {
+                profileCache.clearCache()
+                context.dataStore.edit { prefs -> prefs.clearSpotifySession() }
+                Spotify.accessToken = null
             }
         }
 
@@ -180,7 +198,7 @@ class SpotifySessionRepository
         internal suspend fun <T> spotifyCallWithTokenRetry(block: suspend () -> T): T =
             runCatching { block() }
                 .getOrElse { error ->
-                    if ((error as? Spotify.SpotifyException)?.statusCode != 401) throw error
+                    if (!error.isSpotifySessionRejected()) throw error
                     val prefs = context.dataStore.data.first()
                     val spDc = prefs[SpotifySpDcKey].orEmpty()
                     if (spDc.isBlank()) throw error

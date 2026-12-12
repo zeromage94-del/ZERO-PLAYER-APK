@@ -708,7 +708,6 @@
     <string name="widget_recommendations">Rekomendasi</string>
     <string name="widget_listening_time_empty">Belum ada waktu mendengarkan</string>
     <string name="download_flac">Unduh FLAC</string>
-    <string name="flac_download_failed">Gagal mengunduh FLAC</string>
     <string name="flac_download_saved">Disimpan: %1$s</string>
     <string name="flac_download_deleted">Dihapus: %1$s</string>
     <string name="add">Tambah</string>

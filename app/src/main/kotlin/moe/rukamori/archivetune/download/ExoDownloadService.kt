@@ -6,13 +6,15 @@
 
 package moe.rukamori.archivetune.playback
 
+import moe.rukamori.archivetune.download.DownloadCanceller
+import moe.rukamori.archivetune.download.DownloadNotificationController
 import moe.rukamori.archivetune.download.DownloadUtil
-import moe.rukamori.archivetune.download.UpdateThrottle
+import moe.rukamori.archivetune.download.cancelDownloadRestart
+import moe.rukamori.archivetune.download.unfinishedDownloadIds
 
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
-import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.drawable.Icon
@@ -26,7 +28,6 @@ import androidx.media3.common.util.NotificationUtil
 import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.DownloadManager
-import androidx.media3.exoplayer.offline.DownloadNotificationHelper
 import androidx.media3.exoplayer.offline.DownloadService
 import androidx.media3.exoplayer.scheduler.PlatformScheduler
 import androidx.media3.exoplayer.scheduler.Scheduler
@@ -45,40 +46,50 @@ class ExoDownloadService : DownloadService(FOREGROUND_NOTIFICATION_ID_NONE) {
     @Inject
     lateinit var downloadUtil: DownloadUtil
 
+    @Inject
+    lateinit var downloadCanceller: DownloadCanceller
+
     private val handler = Handler(Looper.getMainLooper())
-    private val throttle = UpdateThrottle(NOTIFICATION_INTERVAL_MS)
-    private val notificationRunnable = Runnable(::postNotification)
-    private var notificationDisplayed = false
-    private var notificationScheduled = false
-    private var periodicUpdates = false
+    private val notificationRunnable: Runnable = Runnable { onScheduledUpdate() }
+    private val notifications: DownloadNotificationController =
+        DownloadNotificationController(
+            view =
+                object : DownloadNotificationController.View {
+                    override fun show(
+                        downloads: List<Download>,
+                        alreadyShown: Boolean,
+                    ) = postNotification(downloads, alreadyShown)
+
+                    override fun remove() {
+                        stopForeground(STOP_FOREGROUND_REMOVE)
+                        getSystemService<NotificationManager>()?.cancel(NOTIFICATION_ID)
+                    }
+
+                    override fun scheduleUpdate(delayMs: Long) {
+                        handler.postDelayed(notificationRunnable, delayMs)
+                    }
+
+                    override fun cancelScheduledUpdate() = handler.removeCallbacks(notificationRunnable)
+                },
+            intervalMs = NOTIFICATION_INTERVAL_MS,
+        )
 
     private val downloadListener =
         object : DownloadManager.Listener {
-            override fun onInitialized(downloadManager: DownloadManager) = onDownloadsAvailable()
+            override fun onInitialized(downloadManager: DownloadManager) = updateNotification()
 
             override fun onDownloadChanged(
                 downloadManager: DownloadManager,
                 download: Download,
                 finalException: Exception?,
-            ) {
-                if (needsForeground(download)) {
-                    periodicUpdates = true
-                    requestNotificationUpdate()
-                } else if (notificationDisplayed) {
-                    requestNotificationUpdate()
-                }
-            }
+            ) = updateNotification()
 
             override fun onDownloadRemoved(
                 downloadManager: DownloadManager,
                 download: Download,
-            ) {
-                if (notificationDisplayed) requestNotificationUpdate()
-            }
+            ) = updateNotification()
 
-            override fun onIdle(downloadManager: DownloadManager) {
-                periodicUpdates = false
-            }
+            override fun onIdle(downloadManager: DownloadManager) = notifications.clear()
 
             override fun onWaitingForRequirementsChanged(
                 downloadManager: DownloadManager,
@@ -96,13 +107,13 @@ class ExoDownloadService : DownloadService(FOREGROUND_NOTIFICATION_ID_NONE) {
             NotificationUtil.IMPORTANCE_LOW,
         )
         downloadManager.addListener(downloadListener)
-        if (downloadManager.isInitialized) onDownloadsAvailable()
+        if (downloadManager.isInitialized) updateNotification()
         if (downloadManager.isWaitingForRequirements) updateRestartSchedule()
     }
 
     override fun onDestroy() {
         downloadManager.removeListener(downloadListener)
-        handler.removeCallbacks(notificationRunnable)
+        notifications.clear()
         super.onDestroy()
     }
 
@@ -112,46 +123,46 @@ class ExoDownloadService : DownloadService(FOREGROUND_NOTIFICATION_ID_NONE) {
         startId: Int,
     ): Int {
         if (intent?.action == REMOVE_ALL_PENDING_DOWNLOADS) {
-            downloadManager.currentDownloads.forEach { download ->
-                downloadManager.removeDownload(download.request.id)
-            }
+            unfinishedDownloadIds(downloadManager.currentDownloads, emptyList(), keepPaused = false)
+                .forEach(downloadManager::removeDownload)
+            notifications.clear()
+            downloadCanceller.onYouTubeCancelled()
         }
         // Started with startForegroundService(): Android requires startForeground() in a few seconds.
         val startedInForeground =
             intent?.action == ACTION_RESTART || intent?.getBooleanExtra(KEY_FOREGROUND, false) == true
-        if (startedInForeground && !notificationDisplayed) postNotification()
+        if (startedInForeground) {
+            notifications.onStartedInForeground(downloadManager.currentDownloads, SystemClock.elapsedRealtime())
+        }
         return super.onStartCommand(intent, flags, startId)
     }
 
-    private fun needsForeground(download: Download) =
-        download.state == Download.STATE_DOWNLOADING ||
-            download.state == Download.STATE_REMOVING ||
-            download.state == Download.STATE_RESTARTING
-
-    private fun onDownloadsAvailable() {
-        if (downloadManager.currentDownloads.any(::needsForeground)) {
-            periodicUpdates = true
-            requestNotificationUpdate()
-        }
+    /** The app was closed from the recent apps. */
+    override fun onTaskRemoved(rootIntent: Intent) {
+        super.onTaskRemoved(rootIntent)
+        downloadCanceller.onTaskRemoved()
     }
 
-    private fun requestNotificationUpdate() {
-        if (notificationScheduled) return
-        val delay = throttle.delayFrom(SystemClock.elapsedRealtime())
-        if (delay == 0L) postNotification() else scheduleNotification(delay)
-    }
+    private fun updateNotification(): Unit =
+        notifications.onDownloadsChanged(
+            downloadManager.currentDownloads,
+            downloadManager.isIdle,
+            SystemClock.elapsedRealtime(),
+        )
 
-    private fun scheduleNotification(delayMs: Long) {
-        notificationScheduled = true
-        handler.postDelayed(notificationRunnable, delayMs)
-    }
+    private fun onScheduledUpdate(): Unit =
+        notifications.onScheduledUpdate(
+            downloadManager.currentDownloads,
+            downloadManager.isIdle,
+            SystemClock.elapsedRealtime(),
+        )
 
-    private fun postNotification() {
-        handler.removeCallbacks(notificationRunnable)
-        notificationScheduled = false
-        val notification =
-            getForegroundNotification(downloadManager.currentDownloads, downloadManager.notMetRequirements)
-        if (notificationDisplayed) {
+    private fun postNotification(
+        downloads: List<Download>,
+        alreadyShown: Boolean,
+    ) {
+        val notification = getForegroundNotification(downloads.toMutableList(), downloadManager.notMetRequirements)
+        if (alreadyShown) {
             getSystemService<NotificationManager>()?.notify(NOTIFICATION_ID, notification)
         } else {
             Util.setForegroundServiceNotification(
@@ -161,10 +172,7 @@ class ExoDownloadService : DownloadService(FOREGROUND_NOTIFICATION_ID_NONE) {
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
                 "dataSync",
             )
-            notificationDisplayed = true
         }
-        throttle.onUpdated(SystemClock.elapsedRealtime())
-        if (periodicUpdates) scheduleNotification(NOTIFICATION_INTERVAL_MS)
     }
 
     /**
@@ -177,7 +185,7 @@ class ExoDownloadService : DownloadService(FOREGROUND_NOTIFICATION_ID_NONE) {
         if (downloadManager.isWaitingForRequirements) {
             scheduler.schedule(downloadManager.requirements, packageName, ACTION_RESTART)
         } else {
-            scheduler.cancel()
+            cancelDownloadRestart(this)
         }
     }
 
@@ -215,7 +223,7 @@ class ExoDownloadService : DownloadService(FOREGROUND_NOTIFICATION_ID_NONE) {
                 100 * activeDownloads.size,
                 totalPercentage,
                 !hasKnownProgress && activeDownloads.isNotEmpty(),
-            ).setOngoing(true)
+            ).setOngoing(activeDownloads.isNotEmpty())
             .setShowWhen(false)
             .addAction(
                 Notification.Action
@@ -230,32 +238,6 @@ class ExoDownloadService : DownloadService(FOREGROUND_NOTIFICATION_ID_NONE) {
                         ),
                     ).build(),
             ).build()
-    }
-
-    /**
-     * This helper will outlive the lifespan of a single instance of [ExoDownloadService]
-     */
-    class TerminalStateNotificationHelper(
-        private val context: Context,
-        private val notificationHelper: DownloadNotificationHelper,
-        private var nextNotificationId: Int,
-    ) : DownloadManager.Listener {
-        override fun onDownloadChanged(
-            downloadManager: DownloadManager,
-            download: Download,
-            finalException: Exception?,
-        ) {
-            if (download.state == Download.STATE_FAILED) {
-                val notification =
-                    notificationHelper.buildDownloadFailedNotification(
-                        context,
-                        R.drawable.error,
-                        null,
-                        Util.fromUtf8Bytes(download.request.data),
-                    )
-                NotificationUtil.setNotification(context, nextNotificationId++, notification)
-            }
-        }
     }
 
     companion object {

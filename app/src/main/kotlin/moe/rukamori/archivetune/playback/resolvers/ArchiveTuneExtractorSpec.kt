@@ -11,6 +11,9 @@ import moe.rukamori.archivetune.constants.PlaybackSource
 import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.moriextractor.ArchiveTuneExtractorException
 import moe.rukamori.archivetune.playback.MusicService
+import moe.rukamori.archivetune.playback.engine.itagFromStreamUrl
+import moe.rukamori.archivetune.playback.engine.prepareCachedStreamFormat
+import moe.rukamori.archivetune.playback.engine.ytStreamCacheKey
 import moe.rukamori.archivetune.utils.AuthScopedCacheValue
 
 internal const val ArchiveTuneExtractorCacheFingerprintPrefix = "archivetune_extractor:"
@@ -34,9 +37,7 @@ internal fun MusicService.resolveArchiveTuneExtractorDataSpec(
             )
         }?.let { cached ->
             scope.launch(Dispatchers.IO) { recoverSong(mediaId) }
-            val targetDataKey = resolveTargetDataKey(mediaId, PlaybackSource.YT_MUSIC)
-            val specWithKey = if (dataSpec.key != targetDataKey) dataSpec.buildUpon().setKey(targetDataKey).build() else dataSpec
-            return specWithKey.withUri(cached.url.toUri())
+            return buildExtractorDataSpec(dataSpec, mediaId, cached.url)
         }
 
     val streamUrl =
@@ -55,6 +56,18 @@ internal fun MusicService.resolveArchiveTuneExtractorDataSpec(
         )
     extractorPlaybackUrlCache[mediaId] = extractorCacheValue
     scope.launch(Dispatchers.IO) { recoverSong(mediaId) }
+    return buildExtractorDataSpec(dataSpec, mediaId, streamUrl)
+}
+
+/** O extrator escolhe o próprio formato: os bytes dele não podem continuar um parcial de outro cliente. */
+private fun MusicService.buildExtractorDataSpec(
+    dataSpec: DataSpec,
+    mediaId: String,
+    streamUrl: String,
+): DataSpec {
+    if (prepareCachedStreamFormat(playerCache, ytStreamCacheKey(mediaId), itagFromStreamUrl(streamUrl), null)) {
+        contentLengthCache.remove(ytStreamCacheKey(mediaId))
+    }
     val targetDataKey = resolveTargetDataKey(mediaId, PlaybackSource.YT_MUSIC)
     val specWithKey = if (dataSpec.key != targetDataKey) dataSpec.buildUpon().setKey(targetDataKey).build() else dataSpec
     return specWithKey.withUri(streamUrl.toUri())

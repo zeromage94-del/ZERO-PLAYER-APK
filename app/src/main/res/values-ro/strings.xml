@@ -189,7 +189,6 @@
     <string name="downloading">Se descarcă</string>
     <string name="remove_download">Elimină descărcarea</string>
     <string name="download_flac">Descarcă FLAC</string>
-    <string name="flac_download_failed">Descărcare FLAC eșuată</string>
     <string name="flac_download_saved">Salvat: %1$s</string>
     <string name="flac_download_deleted">Șters: %1$s</string>
     <string name="download_progress_percent">%1$d%%</string>

@@ -842,7 +842,6 @@
     <string name="cast_no_play_services_desc">Transmitir necessita do Google Play Services para encontrar e conectar dispositivos.</string>
     <string name="cast_no_network">Sem Wi-Fi ou conexão local</string>
     <string name="cast_no_network_desc">Conecte ao Wi-Fi para encontrar dispositivos para transmitir na sua rede local.</string>
-    <string name="flac_download_failed">Download FLAC falhou</string>
     <string name="flac_download_saved">Salvo: %1$s</string>
     <string name="flac_download_deleted">Deletado: %1$s</string>
     <string name="app_icon_description">Escolha o ícone do launcher</string>

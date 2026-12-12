@@ -3,12 +3,16 @@ package moe.rukamori.archivetune.downloads
 import android.content.Context
 import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.DownloadService
+import androidx.work.WorkManager
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.sample
 import moe.rukamori.archivetune.db.MusicDatabase
@@ -16,8 +20,12 @@ import moe.rukamori.archivetune.db.entities.Album
 import moe.rukamori.archivetune.db.entities.Playlist
 import moe.rukamori.archivetune.db.entities.PlaylistSongMap
 import moe.rukamori.archivetune.db.entities.Song
+import moe.rukamori.archivetune.download.DownloadCanceller
 import moe.rukamori.archivetune.download.DownloadFailureReason
 import moe.rukamori.archivetune.download.DownloadUtil
+import moe.rukamori.archivetune.download.FlacDownloader
+import moe.rukamori.archivetune.download.cancelQobuzDownloads
+import moe.rukamori.archivetune.download.unfinishedDownloadIds
 import moe.rukamori.archivetune.playback.ExoDownloadService
 import moe.rukamori.archivetune.spotify.SpotifyPlaceholders
 import javax.inject.Inject
@@ -42,6 +50,17 @@ interface DownloadRepository {
     fun retryFailed(songIds: Collection<String>)
 
     fun remove(songIds: Collection<String>)
+
+    /** Removes the ones that have not finished; downloaded songs are kept. */
+    fun cancel(songIds: Collection<String>)
+
+    /** Qobuz downloads waiting or running. */
+    fun observeQobuzQueue(): Flow<QobuzQueueUiModel>
+
+    suspend fun cancelQobuzQueue()
+
+    /** Cancels what has not finished in every source and removes the download notifications. */
+    suspend fun cancelAll()
 }
 
 @Singleton
@@ -51,6 +70,7 @@ class Media3DownloadRepository
         @ApplicationContext private val context: Context,
         private val database: MusicDatabase,
         private val downloadUtil: DownloadUtil,
+        private val downloadCanceller: DownloadCanceller,
     ) : DownloadRepository {
         @OptIn(FlowPreview::class)
         override fun observeDownloads(): Flow<DownloadRepositorySnapshot> =
@@ -144,6 +164,24 @@ class Media3DownloadRepository
                 )
             }
         }
+
+        override fun cancel(songIds: Collection<String>) {
+            val known = downloadUtil.downloads.value
+            remove(unfinishedDownloadIds(emptyList(), songIds.mapNotNull(known::get), keepPaused = false))
+        }
+
+        override fun observeQobuzQueue(): Flow<QobuzQueueUiModel> =
+            WorkManager
+                .getInstance(context)
+                .getWorkInfosByTagFlow(FlacDownloader.TAG)
+                .conflate()
+                .map(::qobuzQueueOf)
+                .distinctUntilChanged()
+                .flowOn(Dispatchers.IO)
+
+        override suspend fun cancelQobuzQueue() = cancelQobuzDownloads(context)
+
+        override suspend fun cancelAll() = downloadCanceller.cancelAll()
 
         private companion object {
             const val NO_STOP_REASON = 0

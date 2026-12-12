@@ -25,11 +25,17 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.R
+import moe.rukamori.archivetune.db.MusicDatabase
+import moe.rukamori.archivetune.download.QobuzDownloadedItem
 import moe.rukamori.archivetune.downloads.DownloadEntryUiModel
 import moe.rukamori.archivetune.downloads.DownloadLibraryUiModel
 import moe.rukamori.archivetune.downloads.DownloadMediaType
 import moe.rukamori.archivetune.downloads.DownloadSectionUiModel
 import moe.rukamori.archivetune.downloads.ManageDownloadsUseCase
+import moe.rukamori.archivetune.downloads.QobuzQueueUiModel
+import moe.rukamori.archivetune.models.MediaMetadata
+import moe.rukamori.archivetune.models.toMediaMetadata
+import timber.log.Timber
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 
@@ -41,6 +47,7 @@ class DownloadLibraryViewModel
         private val manageDownloads: ManageDownloadsUseCase,
         val exportManager: moe.rukamori.archivetune.download.DownloadExportManager,
         private val qobuzLibrary: moe.rukamori.archivetune.download.QobuzDownloadLibrary,
+        private val database: MusicDatabase,
     ) : ViewModel() {
         private val selectedTab =
             MutableStateFlow(
@@ -66,6 +73,13 @@ class DownloadLibraryViewModel
                 }
             }.catch { emit(emptyList()) }
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+        /** Downloads do Qobuz na fila ou baixando, para a aba "Em andamento". */
+        val qobuzQueue =
+            manageDownloads
+                .observeQobuzQueue()
+                .catch { emit(QobuzQueueUiModel.Empty) }
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QobuzQueueUiModel.Empty)
 
         val pendingQobuzRemoval = MutableStateFlow<List<moe.rukamori.archivetune.download.QobuzDownloadedItem>?>(null)
 
@@ -207,6 +221,46 @@ class DownloadLibraryViewModel
             eventChannel.trySend(event)
         }
 
+        /**
+         * Toca a faixa do Qobuz com a seção inteira como fila. Não depende de [screenState]: sem nenhum
+         * download do YouTube Music ele fica em [DownloadLibraryScreenState.Empty].
+         */
+        fun playQobuz(item: QobuzDownloadedItem) {
+            val listed = qobuzDownloads.value
+            val items = if (listed.any { it.songId == item.songId }) listed else listOf(item)
+            viewModelScope.launch(Dispatchers.IO) {
+                val songsById =
+                    try {
+                        items.map { it.songId }.chunked(SONG_QUERY_CHUNK)
+                            .flatMap { database.getSongsByIds(it) }
+                            .associateBy { it.song.id }
+                    } catch (cancel: kotlinx.coroutines.CancellationException) {
+                        throw cancel
+                    } catch (error: Exception) {
+                        Timber.w(error, "Could not load the downloaded songs; playing with the listed names")
+                        emptyMap()
+                    }
+                val queue = items.map { songsById[it.songId]?.toMediaMetadata() ?: it.toMediaMetadata() }
+                val startIndex = items.indexOfFirst { it.songId == item.songId }
+                eventChannel.send(
+                    DownloadLibraryEvent.PlaySong(
+                        metadata = queue[startIndex],
+                        queue = ImmutableList.copyOf(queue),
+                        startIndex = startIndex,
+                    ),
+                )
+            }
+        }
+
+        private fun QobuzDownloadedItem.toMediaMetadata(): MediaMetadata =
+            MediaMetadata(
+                id = songId,
+                title = title,
+                artists = listOfNotNull(artist.takeIf(String::isNotBlank)).map { MediaMetadata.Artist(id = null, name = it) },
+                duration = -1,
+                thumbnailUrl = thumbnailUrl,
+            )
+
         private fun createPlaySongEvent(entry: DownloadEntryUiModel): DownloadLibraryEvent.PlaySong? {
             val selectedMetadata = entry.playbackMetadata ?: return null
             val downloadedSongQueue =
@@ -245,10 +299,16 @@ class DownloadLibraryViewModel
         fun resume(entry: DownloadEntryUiModel) = runAction(entry.id) { manageDownloads.resume(entry.songIds) }
         fun retryFailed(entry: DownloadEntryUiModel) = runAction("retry:${entry.id}") { manageDownloads.retryFailed(entry.songIds) }
         fun retryFailed(songIds: Collection<String>) = runAction("retry:batch") { manageDownloads.retryFailed(songIds) }
+        /** X of an entry in progress: what is already downloaded stays. */
+        fun cancel(entry: DownloadEntryUiModel) = runAction(entry.id) { manageDownloads.cancel(entry.songIds) }
         fun remove(entry: DownloadEntryUiModel) = runAction(entry.id) { manageDownloads.remove(entry.songIds) }
         fun pause(section: DownloadSectionUiModel) = runAction("section:${section.mediaType}") { manageDownloads.pause(section.songIds) }
         fun resume(section: DownloadSectionUiModel) = runAction("section:${section.mediaType}") { manageDownloads.resume(section.songIds) }
         fun remove(section: DownloadSectionUiModel) = runAction("section:${section.mediaType}") { manageDownloads.remove(section.songIds) }
+
+        fun cancelQobuzQueue() = runAction("cancel:qobuz") { manageDownloads.cancelQobuzQueue() }
+
+        fun cancelAll() = runAction("cancel:all") { manageDownloads.cancelAll() }
 
         fun requestRemove(entry: DownloadEntryUiModel) {
             pendingRemoval.value = DownloadRemovalConfirmation.Entry(entry)
@@ -273,7 +333,7 @@ class DownloadLibraryViewModel
 
         private fun runAction(
             key: String,
-            action: () -> Unit,
+            action: suspend () -> Unit,
         ) {
             actionJobs.remove(key)?.cancel()
             val job =
@@ -293,5 +353,6 @@ class DownloadLibraryViewModel
 
         private companion object {
             const val PROGRESS_TAB_ARGUMENT = "progress"
+            const val SONG_QUERY_CHUNK = 500
         }
     }

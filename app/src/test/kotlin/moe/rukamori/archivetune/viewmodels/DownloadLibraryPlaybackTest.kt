@@ -1,0 +1,189 @@
+/*
+ * YumaPlayer (2026) | Modified work by MuwMix
+ * ArchiveTune (2026) | Original work by © Rukamori
+ * GPL-3.0 License | Contributors: see git history
+ */
+
+package moe.rukamori.archivetune.viewmodels
+
+import android.net.Uri
+import android.os.SystemClock
+import androidx.lifecycle.SavedStateHandle
+import androidx.media3.exoplayer.offline.Download
+import androidx.media3.exoplayer.offline.DownloadRequest
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.mockkStatic
+import io.mockk.unmockkAll
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
+import moe.rukamori.archivetune.db.MusicDatabase
+import moe.rukamori.archivetune.db.entities.ArtistEntity
+import moe.rukamori.archivetune.db.entities.Playlist
+import moe.rukamori.archivetune.db.entities.PlaylistEntity
+import moe.rukamori.archivetune.db.entities.PlaylistSongMap
+import moe.rukamori.archivetune.db.entities.Song
+import moe.rukamori.archivetune.db.entities.SongEntity
+import moe.rukamori.archivetune.download.QobuzDownloadLibrary
+import moe.rukamori.archivetune.download.QobuzDownloadedItem
+import moe.rukamori.archivetune.downloads.DownloadEntryUiModel
+import moe.rukamori.archivetune.downloads.DownloadMediaType
+import moe.rukamori.archivetune.downloads.DownloadRepository
+import moe.rukamori.archivetune.downloads.DownloadRepositorySnapshot
+import moe.rukamori.archivetune.downloads.ManageDownloadsUseCase
+import moe.rukamori.archivetune.downloads.QobuzQueueUiModel
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+/** Tapping a downloaded track on the Downloads screen must play it. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class DownloadLibraryPlaybackTest {
+    private val database = mockk<MusicDatabase>()
+    private val repository = mockk<DownloadRepository>(relaxed = true)
+    private val screen = CoroutineScope(Dispatchers.Unconfined + Job())
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(Dispatchers.Unconfined)
+        mockkStatic(SystemClock::class)
+        every { SystemClock.elapsedRealtime() } returns 1_000L
+        coEvery { database.getSongsByIds(any()) } returns emptyList()
+        youtube(songs = emptyList(), playlists = emptyList(), maps = emptyList())
+    }
+
+    @After
+    fun tearDown() {
+        screen.cancel()
+        Dispatchers.resetMain()
+        unmockkAll()
+    }
+
+    private fun youtube(songs: List<Song>, playlists: List<Playlist>, maps: List<PlaylistSongMap>) {
+        val downloads =
+            songs.associate { song ->
+                val request = DownloadRequest.Builder(song.song.id, mockk<Uri>(relaxed = true)).setData(song.song.title.toByteArray()).build()
+                song.song.id to Download(request, Download.STATE_COMPLETED, 0L, 1L, 1L, 0, Download.FAILURE_REASON_NONE)
+            }
+        every { repository.observeDownloads() } returns
+            flowOf(DownloadRepositorySnapshot(songs, emptyList(), playlists, maps, downloads))
+    }
+
+    private fun qobuz(id: String, title: String) =
+        QobuzDownloadedItem(id, title, "Artist", "Album", "https://img.example/$title.jpg", "FLAC 24-bit", 1_000L)
+
+    private fun song(id: String, title: String, artist: String = "Artist") =
+        Song(SongEntity(id = id, title = title, duration = 200), listOf(ArtistEntity(id = artist, name = artist)))
+
+    /** The ViewModel with its screen open, so the list of downloads is loaded as on the device. */
+    private suspend fun openScreen(vararg items: QobuzDownloadedItem): DownloadLibraryViewModel {
+        val library = mockk<QobuzDownloadLibrary> { every { observe() } returns flowOf(items.toList()) }
+        val viewModel =
+            DownloadLibraryViewModel(SavedStateHandle(), ManageDownloadsUseCase(repository), mockk(relaxed = true), library, database)
+        screen.launch { viewModel.screenState.collect {} }
+        screen.launch { viewModel.qobuzDownloads.collect {} }
+        withTimeout(5_000) {
+            viewModel.screenState.first { it !is DownloadLibraryScreenState.Loading }
+            viewModel.qobuzDownloads.first { it.size == items.size }
+        }
+        return viewModel
+    }
+
+    private suspend fun DownloadLibraryViewModel.nextPlay() =
+        withTimeout(5_000) { events.first() } as DownloadLibraryEvent.PlaySong
+
+    @Test
+    fun qobuzTrackPlaysWithTheWholeSectionAsQueueWhenThereIsNoYouTubeDownload() = runBlocking {
+        val items = arrayOf(qobuz("yt1", "First"), qobuz("spotify:abc", "Second"), qobuz("yt3", "Third"))
+        coEvery { database.getSongsByIds(any()) } returns listOf(song("spotify:abc", "Second", artist = "Full Artist"))
+        val viewModel = openScreen(*items)
+        assertTrue(viewModel.screenState.value is DownloadLibraryScreenState.Empty)
+
+        viewModel.playQobuz(items[1])
+        val event = viewModel.nextPlay()
+
+        assertEquals(1, event.startIndex)
+        // The spotify:<id> is kept: it is the key the player uses to find the local file.
+        assertEquals(listOf("yt1", "spotify:abc", "yt3"), event.queue.map { it.id })
+        assertEquals("spotify:abc", event.metadata.id)
+        assertEquals("Full Artist", event.metadata.artists.single().name)
+        assertEquals(200, event.metadata.duration)
+        // Not in the database any more: the names shown on the card are used.
+        assertEquals("First", event.queue[0].title)
+        assertEquals("Artist", event.queue[0].artists.single().name)
+    }
+
+    @Test
+    fun qobuzTrackStillPlaysWhenTheDatabaseFails() = runBlocking {
+        coEvery { database.getSongsByIds(any()) } throws IllegalStateException("closed")
+        val item = qobuz("spotify:abc", "Song")
+        val viewModel = openScreen(item)
+
+        viewModel.playQobuz(item)
+
+        assertEquals(listOf("spotify:abc"), viewModel.nextPlay().queue.map { it.id })
+    }
+
+    @Test
+    fun youTubeTrackPlaysFromTheSongListAndFromInsideAnExpandedPlaylist() = runBlocking {
+        val playlist = Playlist(PlaylistEntity(id = "LP1", name = "Mix"), songCount = 2, songThumbnails = emptyList())
+        youtube(
+            songs = listOf(song("a", "A"), song("b", "B")),
+            playlists = listOf(playlist),
+            maps = listOf(PlaylistSongMap(playlistId = "LP1", songId = "a"), PlaylistSongMap(playlistId = "LP1", songId = "b")),
+        )
+        val viewModel = openScreen()
+        val sections = (viewModel.screenState.value as DownloadLibraryScreenState.Success).library.downloadedSections
+        val loose = sections.single { it.mediaType == DownloadMediaType.SONG }.entries.first { it.songIds == listOf("b") }
+        val child = sections.single { it.mediaType == DownloadMediaType.PLAYLIST }.entries.single().children.first { it.songIds == listOf("a") }
+
+        for ((entry, id) in listOf(loose to "b", child to "a")) {
+            viewModel.open(entry)
+            val event = viewModel.nextPlay()
+            assertEquals(id, event.metadata.id)
+            assertEquals(id, event.queue[event.startIndex].id)
+            assertEquals(setOf("a", "b"), event.queue.map { it.id }.toSet())
+        }
+    }
+
+    @Test
+    fun cancelAllReachesEverySourceEvenWithoutYouTubeDownloads() = runBlocking {
+        val queue = QobuzQueueUiModel(count = 3, progress = 0.5f, speedBytesPerSecond = 10L)
+        every { repository.observeQobuzQueue() } returns flowOf(queue)
+        val viewModel = openScreen()
+        screen.launch { viewModel.qobuzQueue.collect {} }
+        withTimeout(5_000) { viewModel.qobuzQueue.first { it == queue } }
+
+        viewModel.cancelAll()
+
+        coVerify(timeout = 5_000, exactly = 1) { repository.cancelAll() }
+    }
+
+    @Test
+    fun cancellingACollectionInProgressIsNotARemovalOfTheWholeCollection() = runBlocking {
+        val viewModel = openScreen()
+        val entry = mockk<DownloadEntryUiModel> {
+            every { id } returns "playlist"
+            every { songIds } returns listOf("done", "queued")
+        }
+
+        viewModel.cancel(entry)
+
+        coVerify(timeout = 5_000, exactly = 1) { repository.cancel(listOf("done", "queued")) }
+        coVerify(exactly = 0) { repository.remove(any()) }
+    }
+}

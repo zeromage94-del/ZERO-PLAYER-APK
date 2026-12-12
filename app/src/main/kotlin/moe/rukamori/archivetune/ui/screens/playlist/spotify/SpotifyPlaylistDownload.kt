@@ -23,6 +23,7 @@ import moe.rukamori.archivetune.download.PlaylistDownloadFormat
 import moe.rukamori.archivetune.download.SafDirectoryManager
 import moe.rukamori.archivetune.models.MediaMetadata
 import moe.rukamori.archivetune.playback.ExoDownloadService
+import moe.rukamori.archivetune.playback.resolvers.LocalAudioIndex
 import moe.rukamori.archivetune.spotify.MatchPriority
 import moe.rukamori.archivetune.spotify.SpotifyPlaybackResolver
 import moe.rukamori.archivetune.spotify.mapping.SpotifyEntityMapper
@@ -247,6 +248,10 @@ object SpotifyPlaylistDownload {
                             update(existingSong.copy(dateDownload = LocalDateTime.now()))
                         }
                     }
+                }
+                // Downloads de versões anteriores ainda não têm o arquivo registrado para o Local-First.
+                if (LocalAudioIndex.known(appContext, metadata.id) == null) {
+                    LocalAudioIndex.remember(appContext, metadata.id, metadata.title, artistStr, albumStr)
                 }
                 PlaylistTrackEvent.AlreadyDownloaded(metadata.id, metadata.title)
             }

@@ -29,52 +29,6 @@ internal fun MusicService.resolveFlacPlaybackDataSpec(
     lowDataEnabled: Boolean,
     isMeteredConnection: Boolean,
 ): DataSpec? {
-    // Local-First: se o arquivo FLAC ou MP3 já existe íntegro no disco, toca direto (0 ms de rede, funciona offline).
-    val localDataSpec = runCatching {
-        runBlocking(Dispatchers.IO) {
-            var song = database.song(mediaId).firstOrNull()
-            if (song == null) {
-                val metadata = (dataSpec.customData as? MediaMetadata)
-                    ?: queueMetadataSnapshot[mediaId]
-                if (metadata != null) song = createTransientSongFromMedia(metadata)
-            }
-            val s = song ?: return@runBlocking null
-            val artistStr = s.artists.mapNotNull { it.name.takeIf(String::isNotBlank) }.joinToString(", ")
-            val albumStr = s.song.albumName.orEmpty()
-            val local = LocalAudioIndex.find(
-                context = this@resolveFlacPlaybackDataSpec,
-                mediaId = mediaId,
-                title = s.song.title,
-                artist = artistStr,
-                album = albumStr,
-            ) ?: return@runBlocking null
-            Timber.tag("FLAC_PLAYBACK").i(
-                "Local-First hit: '%s' -> %s (%s-bit/%s Hz)",
-                s.song.title, local.codec, local.bitsPerSample ?: "-", local.sampleRateHz ?: "-",
-            )
-            // Registra o formato real lido do arquivo local para o selo "FLAC Offline / MP3 320 Offline" no Tocando Agora.
-            val formatKey = formatIdForSource(mediaId, PlaybackSource.FLAC)
-            database.transaction {
-                upsert(
-                    moe.rukamori.archivetune.db.entities.FormatEntity(
-                        id = formatKey,
-                        itag = 0,
-                        mimeType = if (local.codec == "flac") "audio/flac" else "audio/mpeg",
-                        codecs = local.codec,
-                        bitrate = if (local.codec == "mp3") 320_000 else 0,
-                        sampleRate = local.sampleRateHz,
-                        contentLength = local.sizeBytes,
-                        loudnessDb = null,
-                        playbackUrl = "local_offline",
-                        bitsPerSample = local.bitsPerSample,
-                    ),
-                )
-            }
-            dataSpec.buildUpon().setUri(local.uri).build()
-        }
-    }.getOrNull()
-    if (localDataSpec != null) return localDataSpec
-
     val losslessResult = if (!shouldBypassFlac && currentSource == PlaybackSource.FLAC) {
         val isOffline = connectivityManager.activeNetwork == null
 

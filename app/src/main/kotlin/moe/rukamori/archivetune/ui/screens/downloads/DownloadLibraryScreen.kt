@@ -257,6 +257,7 @@ private fun DownloadPager(
     viewModel: DownloadLibraryViewModel,
 ) {
     val qobuzItems by viewModel.qobuzDownloads.collectAsStateWithLifecycle()
+    val qobuzQueue by viewModel.qobuzQueue.collectAsStateWithLifecycle()
     HorizontalPager(
         state = pagerState,
         modifier = Modifier.fillMaxSize(),
@@ -272,16 +273,19 @@ private fun DownloadPager(
             onOpenEntry = viewModel::open,
             onPauseEntry = viewModel::pause,
             onResumeEntry = viewModel::resume,
-            onRemoveEntry = viewModel::remove,
+            onCancelEntry = viewModel::cancel,
             onRequestRemoveEntry = viewModel::requestRemove,
             onPauseSection = viewModel::pause,
             onResumeSection = viewModel::resume,
-            onRemoveSection = viewModel::remove,
             onRequestRemoveSection = viewModel::requestRemove,
             onRetryFailedEntry = viewModel::retryFailed,
             onRetryAllFailed = viewModel::retryFailed,
             qobuzItems = qobuzItems,
+            onPlayQobuz = viewModel::playQobuz,
             onRemoveQobuz = viewModel::requestRemoveQobuz,
+            qobuzQueue = qobuzQueue,
+            onCancelQobuzQueue = viewModel::cancelQobuzQueue,
+            onCancelAll = viewModel::cancelAll,
         )
     }
 }

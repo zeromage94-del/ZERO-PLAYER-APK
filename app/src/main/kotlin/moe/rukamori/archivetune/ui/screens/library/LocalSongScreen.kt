@@ -49,6 +49,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.navigation.NavController
 import moe.rukamori.archivetune.LocalPlayerAwareWindowInsets
 import moe.rukamori.archivetune.ui.main.LocalPlayerConnection
@@ -77,6 +78,8 @@ import moe.rukamori.archivetune.ui.screens.library.local.LocalSongScanSheet
 import moe.rukamori.archivetune.ui.screens.library.local.LocalSongSortType
 import moe.rukamori.archivetune.ui.screens.library.local.toFolderEntry
 import moe.rukamori.archivetune.ui.settings.SettingsDimensions
+import moe.rukamori.archivetune.ui.utils.isPermissionPermanentlyDenied
+import moe.rukamori.archivetune.ui.utils.openAppDetailsSettings
 import moe.rukamori.archivetune.utils.rememberPreference
 import moe.rukamori.archivetune.localmedia.LocalSongsViewModel
 import java.text.Collator
@@ -148,12 +151,23 @@ fun LocalSongScreen(
         )
     }
 
+    // Denied after a request whose system dialog will no longer be shown.
+    var storagePermissionBlocked by remember { mutableStateOf(false) }
+
     val permissionLauncher =
         rememberLauncherForActivityResult(
             contract = ActivityResultContracts.RequestPermission(),
         ) { granted ->
             hasStoragePermission = granted
+            storagePermissionBlocked = !granted && context.isPermissionPermanentlyDenied(storagePermission)
         }
+
+    // Re-check when returning from Android's App info screen.
+    LifecycleResumeEffect(storagePermission) {
+        hasStoragePermission =
+            ContextCompat.checkSelfPermission(context, storagePermission) == PackageManager.PERMISSION_GRANTED
+        onPauseOrDispose { }
+    }
 
     val includedFolderPickerLauncher =
         rememberLauncherForActivityResult(
@@ -455,6 +469,8 @@ fun LocalSongScreen(
             onPrimaryAction = {
                 if (hasStoragePermission) {
                     viewModel.scanDevice(scanConfig)
+                } else if (storagePermissionBlocked) {
+                    context.openAppDetailsSettings()
                 } else {
                     permissionLauncher.launch(storagePermission)
                 }

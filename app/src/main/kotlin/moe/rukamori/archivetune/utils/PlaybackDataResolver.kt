@@ -61,7 +61,8 @@ object PlaybackDataResolver {
 
     suspend fun playerResponseForDownload(
         videoId: String, playlistId: String? = null, audioQuality: AudioQuality, connectivityManager: ConnectivityManager, networkMetered: Boolean? = null,
-    ): Result<PlaybackData> = PlaybackStreamFetcher.playerResponseForDownload(videoId, playlistId, audioQuality, connectivityManager, networkMetered)
+        pinnedFormat: PinnedStreamFormat? = null,
+    ): Result<PlaybackData> = PlaybackStreamFetcher.playerResponseForDownload(videoId, playlistId, audioQuality, connectivityManager, networkMetered, pinnedFormat)
 
     suspend fun playerResponseForMetadata(
         videoId: String, playlistId: String? = null, authState: PlaybackAuthState = YouTube.currentPlaybackAuthState(),

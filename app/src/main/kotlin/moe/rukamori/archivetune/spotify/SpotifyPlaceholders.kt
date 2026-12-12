@@ -77,6 +77,7 @@ object SpotifyPlaceholders {
 
     private val resolveScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val metadataById = ConcurrentHashMap<String, MediaMetadata>()
+    private val resolvedIds = ConcurrentHashMap<String, String>()
 
     private val inFlight =
         MatchPriority.entries.associateWith { ConcurrentHashMap<String, CompletableDeferred<MediaMetadata?>>() }
@@ -96,6 +97,15 @@ object SpotifyPlaceholders {
             if (isPlaceholder(metadata.id)) metadataById[metadata.id] = metadata
         }
     }
+
+    /** Nomes do Spotify desta faixa enquanto a fila ou a playlist estiver em memória. */
+    fun metadataFor(id: String): MediaMetadata? = metadataById[id]
+
+    /**
+     * ID usado nos caches e nas URLs de [mediaId]: o par do YouTube já encontrado para um `spotify:<id>`,
+     * ou o próprio ID. Não procura nada; serve para limpar o que de fato tocou.
+     */
+    fun streamIdFor(mediaId: String): String = resolvedIds[mediaId] ?: mediaId
 
     fun markUnmatched(id: String) {
         if (isPlaceholder(id) && isOnline()) unmatchedAt[id] = System.currentTimeMillis()
@@ -221,7 +231,7 @@ object SpotifyPlaceholders {
                 priority = priority,
                 throwOnSearchFailure = true,
             )?.takeUnless { isPlaceholder(it.id) } // Callers resolve the result again: a placeholder here would never end.
-        if (resolved == null) markUnmatched(placeholderId)
+        if (resolved == null) markUnmatched(placeholderId) else resolvedIds[placeholderId] = resolved.id
         return resolved?.copy(thumbnailUrl = source.thumbnailUrl ?: resolved.thumbnailUrl)
     }
 }

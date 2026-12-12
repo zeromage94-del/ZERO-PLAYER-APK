@@ -161,6 +161,17 @@ class MusicDatabase(
         raw("PRAGMA wal_checkpoint(FULL)".toSQLiteQuery())
     }
 
+    /** Runs [block] with no write in progress, so the database file and its `-wal` can be copied as one state. */
+    fun <R> withFilesUnchanged(block: () -> R): R {
+        val db = openHelper.writableDatabase
+        db.beginTransactionNonExclusive()
+        try {
+            return block()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     fun insert(
         mediaMetadata: MediaMetadata,
         block: (SongEntity) -> SongEntity = { it },
@@ -531,14 +542,18 @@ abstract class InternalDatabase : RoomDatabase() {
             val dbFile = context.getDatabasePath(DB_NAME)
             if (!dbFile.exists()) return
             runCatching {
-                val version =
-                    SQLiteDatabase.openDatabase(dbFile.path, null, SQLiteDatabase.OPEN_READONLY).use { it.version }
+                // Not OPEN_READONLY: closing the last connection of a WAL database takes a write lock, which the
+                // system refuses on a read-only descriptor ("POSIX Error : 9 SQLite Error : 3850" at every start).
+                val flags =
+                    SQLiteDatabase.OPEN_READWRITE or
+                        SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING or
+                        SQLiteDatabase.NO_LOCALIZED_COLLATORS
+                val version = SQLiteDatabase.openDatabase(dbFile.path, null, flags).use { it.version }
                 if (version <= 0 || version >= CURRENT_VERSION) return
                 listOf("", "-wal", "-shm").forEach { suffix ->
                     val source = java.io.File(dbFile.path + suffix)
-                    if (source.exists()) {
-                        source.copyTo(java.io.File(dbFile.path + suffix + UPGRADE_BACKUP_SUFFIX), overwrite = true)
-                    }
+                    val target = java.io.File(dbFile.path + suffix + UPGRADE_BACKUP_SUFFIX)
+                    if (source.exists()) source.copyTo(target, overwrite = true) else target.delete()
                 }
                 Log.i(TAG, "Backed up database v$version before upgrade to v$CURRENT_VERSION")
             }.onFailure { Log.w(TAG, "Database backup before upgrade failed", it) }

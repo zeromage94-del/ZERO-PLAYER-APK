@@ -24,6 +24,7 @@ import moe.rukamori.archivetune.onboarding.OnboardingViewModel
 import moe.rukamori.archivetune.download.DownloadUtil
 import moe.rukamori.archivetune.playback.PlayerConnection
 import moe.rukamori.archivetune.playback.host.PlayerConnectionHolder
+import moe.rukamori.archivetune.download.DownloadTaskRemovedService
 import moe.rukamori.archivetune.playback.service.MusicServiceBinding
 import moe.rukamori.archivetune.ui.PlayerViewModel
 import moe.rukamori.archivetune.ui.main.setupMainActivity
@@ -76,6 +77,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         musicServiceBinding.onStart()
+        DownloadTaskRemovedService.start(this)
     }
 
     override fun onStop() {

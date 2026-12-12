@@ -133,6 +133,14 @@ class ManageDownloadsUseCase
 
         fun remove(songIds: Collection<String>) = repository.remove(songIds)
 
+        fun cancel(songIds: Collection<String>) = repository.cancel(songIds)
+
+        fun observeQobuzQueue(): Flow<QobuzQueueUiModel> = repository.observeQobuzQueue()
+
+        suspend fun cancelQobuzQueue() = repository.cancelQobuzQueue()
+
+        suspend fun cancelAll() = repository.cancelAll()
+
         private fun mapSnapshot(snapshot: DownloadRepositorySnapshot): DownloadLibraryUiModel {
             val now = SystemClock.elapsedRealtime()
             val speeds = calculateSpeeds(snapshot.downloads, now)

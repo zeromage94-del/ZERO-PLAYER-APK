@@ -31,6 +31,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.util.Collections
 
 class SpotifyQueueLazyPagingTest {
 
@@ -151,7 +152,8 @@ class SpotifyQueueLazyPagingTest {
     fun tracksQueue_reusesPreloadedSelectedTrackAtStableIndex() = runTest {
         val source = (0 until 40).map(::track)
         val preload = metadata("preload-sp-20")
-        val requested = mutableListOf<String>()
+        // Tracks are resolved in parallel, so the list is written from several threads.
+        val requested = Collections.synchronizedList(mutableListOf<String>())
         val queue =
             TestTracksQueue(
                 initialTracks = source,

@@ -10,12 +10,14 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import moe.rukamori.archivetune.constants.SpotifySpDcKey
 import moe.rukamori.archivetune.constants.UseSpotifyHomeKey
+import moe.rukamori.archivetune.spotify.library.clearSpotifySession
 import moe.rukamori.archivetune.ui.screens.Screens
 import moe.rukamori.archivetune.ui.screens.account.AccountScreen
 import moe.rukamori.archivetune.ui.screens.browse.BrowseScreen
@@ -36,6 +38,8 @@ import moe.rukamori.archivetune.ui.screens.spotifyhome.SpotifyHomeScreen
 import moe.rukamori.archivetune.ui.screens.stats.StatsScreen
 import moe.rukamori.archivetune.ui.screens.recap.RecapRoute
 import moe.rukamori.archivetune.ui.state.UpdateState
+import moe.rukamori.archivetune.utils.PreferenceStore
+import moe.rukamori.archivetune.utils.dataStore
 import moe.rukamori.archivetune.utils.rememberPreference
 
 
@@ -52,7 +56,15 @@ fun NavGraphBuilder.navigationBuilder(
         val useSpotify by rememberPreference(UseSpotifyHomeKey, defaultValue = false)
         val spDc by rememberPreference(SpotifySpDcKey, defaultValue = "")
         if (useSpotify && spDc.isNotBlank()) {
-            SpotifyHomeScreen(navController, headerScrollConnection = homeScrollConnection)
+            val context = LocalContext.current
+            SpotifyHomeScreen(
+                navController,
+                headerScrollConnection = homeScrollConnection,
+                // Only offered when there is no valid Spotify session.
+                onSwitchToYoutube = {
+                    PreferenceStore.launchEdit(context.dataStore) { clearSpotifySession() }
+                },
+            )
         } else {
             HomeScreen(navController, headerScrollConnection = homeScrollConnection)
         }

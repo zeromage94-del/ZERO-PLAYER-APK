@@ -29,6 +29,7 @@ import moe.rukamori.archivetune.playback.crossfade.cancelCrossfade
 import moe.rukamori.archivetune.playback.crossfade.isTrackFullyCached
 import moe.rukamori.archivetune.playback.engine.LEGACY_FLAC_CACHE_KEY_PREFIX
 import moe.rukamori.archivetune.playback.engine.STREAM_V2_FLAC_PREFIX
+import moe.rukamori.archivetune.playback.engine.UnreadableDownloads
 import moe.rukamori.archivetune.playback.engine.extractMediaIdFromCacheKey
 import moe.rukamori.archivetune.playback.engine.flacCacheKey
 import moe.rukamori.archivetune.playback.engine.flacStreamCacheKey
@@ -43,9 +44,11 @@ import moe.rukamori.archivetune.playback.resolvers.getOrResolveContentLength
 import moe.rukamori.archivetune.playback.resolvers.isKeyFullyCached
 import moe.rukamori.archivetune.playback.resolvers.persistPlaybackFormat
 import moe.rukamori.archivetune.playback.resolvers.probeDiskCacheShortCircuit
+import moe.rukamori.archivetune.playback.resolvers.rejectLocalFirstFile
 import moe.rukamori.archivetune.playback.resolvers.resolveArchiveTuneExtractorDataSpec
 import moe.rukamori.archivetune.playback.resolvers.resolveFlacPlaybackDataSpec
 import moe.rukamori.archivetune.playback.resolvers.resolveFromMemoryUrlPolicy
+import moe.rukamori.archivetune.playback.resolvers.resolveLocalFirstDataSpec
 import moe.rukamori.archivetune.playback.resolvers.resolveYtPlaybackResponse
 import moe.rukamori.archivetune.playback.resolvers.shouldBypassFlac
 import moe.rukamori.archivetune.spotify.SpotifyPlaceholders
@@ -61,9 +64,17 @@ import java.io.InterruptedIOException
 internal fun MusicService.resolvePlaybackDataSpec(
     dataSpec: DataSpec,
     allowCacheShortCircuit: Boolean,
+    allowLocalFile: Boolean = true,
 ): DataSpec {
     if (dataSpec.uri.shouldBypassYouTubeResolver()) return dataSpec
     val mediaId = extractMediaIdFromCacheKey(dataSpec.key ?: return dataSpec)
+    // Antes do par no YouTube e dos caches: o arquivo baixado toca sem rede e em qualquer fonte selecionada.
+    if (allowLocalFile) {
+        resolveLocalFirstDataSpec(dataSpec, mediaId)?.let { localDataSpec ->
+            setActualPlaybackSource(mediaId, PlaybackSource.FLAC)
+            return localDataSpec
+        }
+    }
     if (SpotifyPlaceholders.isPlaceholder(mediaId)) {
         val youtubeId =
             try {
@@ -92,6 +103,7 @@ internal fun MusicService.resolvePlaybackDataSpec(
         return resolvePlaybackDataSpec(
             dataSpec = dataSpec.buildUpon().setUri(youtubeId).setKey(youtubeId).build(),
             allowCacheShortCircuit = allowCacheShortCircuit,
+            allowLocalFile = allowLocalFile,
         )
     }
     val startTime = android.os.SystemClock.elapsedRealtime()
@@ -260,6 +272,7 @@ internal fun MusicService.createPlaybackRecoveryEngine(): PlaybackRecoveryEngine
                 val source = actualPlaybackSources.value[mediaId] ?: currentPlaybackSource
                 when (source) {
                     PlaybackSource.FLAC -> {
+                        rejectLocalFirstFile(mediaId)
                         invalidateLosslessUrlCache(mediaId)
                         val v2Key = flacStreamCacheKey(mediaId)
                         val legacyKey = flacCacheKey(mediaId)
@@ -273,14 +286,23 @@ internal fun MusicService.createPlaybackRecoveryEngine(): PlaybackRecoveryEngine
                         removeExtractorPlaybackUrl(mediaId)
                         val v2Key = ytStreamCacheKey(mediaId)
                         runCatching { playerCache.removeResource(v2Key) }
+                        runCatching { playerCache.removeResource(mediaId) }
                         val hasKnownLength = runCatching {
                             downloadCache.getContentMetadata(v2Key).get(androidx.media3.datasource.cache.ContentMetadata.KEY_CONTENT_LENGTH, -1L) > 0L
                         }.getOrDefault(false)
                         if (hasKnownLength && !isKeyFullyCached(v2Key, mediaId)) {
                             runCatching { downloadCache.removeResource(v2Key) }
                         }
+                        // Tamanho do arquivo descartado: o próximo formato seria cortado por ele.
+                        contentLengthCache.remove(v2Key)
+                        contentLengthCache.remove(mediaId)
                     }
                 }
+            }
+            override fun handleCacheCorruptionRecovery(mediaId: String) {
+                handleStreamFailureRecovery(mediaId)
+                // O download permanente não é apagado aqui; com rede, a nova tentativa toca por streaming.
+                if (isNetworkConnected.value) UnreadableDownloads.add(mediaId)
             }
             override fun removeExtractorPlaybackUrl(mediaId: String) {
                 extractorPlaybackUrlCache.remove(mediaId)

@@ -162,6 +162,7 @@ internal class StreamPrefetcher(
             try {
                 android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
                 if (targetGeneration != prefetchTimelineGeneration.get() || !isActive) return@launch
+                var ytItag: Int? = null; var ytContentLength: Long? = null
                 var downloadUrl: String? = null; var targetCacheKey = streamCacheKey(mediaId, effectiveSource); var downloadClient = dataSourceFactories.mediaOkHttpClient
                 val requestHeaders = mutableMapOf<String, String>()
 
@@ -172,6 +173,7 @@ internal class StreamPrefetcher(
                     val cacheValue = AuthScopedCacheValue(streamUrl, System.currentTimeMillis() + EXTRACTOR_CACHE_TTL_MS, EXTRACTOR_CACHE_FINGERPRINT_PREFIX + authState.fingerprint)
                     cacheSpec.extractorPlaybackUrlCache[mediaId] = cacheValue
                     downloadUrl = streamUrl
+                    ytItag = itagFromStreamUrl(streamUrl)
                     targetCacheKey = ytStreamCacheKey(mediaId)
                     downloadClient = dataSourceFactories.extractorMediaOkHttpClient
                 } else {
@@ -235,6 +237,7 @@ internal class StreamPrefetcher(
                         } else null
                         if (cached != null && storedFormat != null && storedFormat.itag == cached.itag) {
                             downloadUrl = cached.url
+                            ytItag = cached.itag; ytContentLength = storedFormat.contentLength
                             targetCacheKey = ytStreamCacheKey(mediaId)
                         } else {
                             val res = delegate.context.retryWithoutPlaybackLoginContext {
@@ -262,6 +265,7 @@ internal class StreamPrefetcher(
                                     authFingerprint = res.authFingerprint,
                                 )
                                 downloadUrl = res.streamUrl
+                                ytItag = format.itag; ytContentLength = format.contentLength
                                 targetCacheKey = ytStreamCacheKey(mediaId)
                             }
                         }
@@ -277,6 +281,9 @@ internal class StreamPrefetcher(
                     if (delegate.isSourceFullyCached(mediaId, effectiveSource)) delegate.kickOffTrackAnalysis(mediaId, nextMediaItem)
                     return@launch
                 }
+
+                // Um parcial de outro itag sob a mesma chave viraria um arquivo com dois formatos misturados.
+                ytItag?.let { prepareCachedStreamFormat(cache, targetCacheKey, it, ytContentLength) }
 
                 val dataSpec = DataSpec.Builder().setUri(downloadUrl.toUri()).setKey(targetCacheKey).apply {
                     if (requestHeaders.isNotEmpty()) setHttpRequestHeaders(requestHeaders)

@@ -253,8 +253,16 @@
             android:exported="true"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
+        <service
+            android:name=".download.DownloadTaskRemovedService"
+            android:exported="false" />
+
         <receiver
             android:name=".download.FlacRetryReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".download.FlacCancelAllReceiver"
             android:exported="false" />
 
         <receiver

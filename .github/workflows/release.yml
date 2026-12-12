@@ -137,10 +137,6 @@ jobs:
       - name: Verify reproducible unsigned universal APK
         shell: bash
         env:
-          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
-          LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
-          TOGETHER_BEARER_TOKEN: ${{ secrets.TOGETHER_BEARER_TOKEN }}
-          CANVAS_BEARER_TOKEN: ${{ secrets.CANVAS_BEARER_TOKEN }}
           EXTRACTOR_BEARER: ${{ secrets.EXTRACTOR_BEARER }}
         run: |
           set -euo pipefail
@@ -379,10 +375,6 @@ jobs:
         env:
           PULL_REQUEST: 'false'
           GITHUB_EVENT_NAME: ${{ github.event_name }}
-          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
-          LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
-          TOGETHER_BEARER_TOKEN: ${{ secrets.TOGETHER_BEARER_TOKEN }}
-          CANVAS_BEARER_TOKEN: ${{ secrets.CANVAS_BEARER_TOKEN }}
           EXTRACTOR_BEARER: ${{ secrets.EXTRACTOR_BEARER }}
 
       - name: Resolve release output directory
@@ -604,7 +596,22 @@ jobs:
           - `app-gms-mobile-universal-release.apk`: funciona em qualquer celular (arquivo maior).
           - `app-foss-*`: variante sem serviços do Google (sem Chromecast).
 
-          **Novidades desta versão (2.0.4)**
+          **Novidades desta versão (2.0.5)**
+          - Tocar numa música do Qobuz na tela Downloads agora reproduz o arquivo baixado, com a seção inteira na fila.
+          - Músicas do Spotify já baixadas em FLAC ou MP3 tocam do arquivo, mesmo sem internet.
+          - Cancelar na notificação do Qobuz encerra a fila inteira, e não só a faixa atual. "Cancelar tudo", em Downloads, encerra YouTube Music, Qobuz e playlists de uma vez.
+          - A aba "Em andamento" mostra também a fila do Qobuz.
+          - Cancelar uma playlist ou álbum em andamento mantém as músicas que já foram baixadas.
+          - Menos notificações: as falhas do Qobuz aparecem num aviso só, e o aviso do YouTube Music some quando os downloads terminam.
+          - Fechar o app pela lista de apps recentes para os downloads. Os pausados e os que falharam continuam na lista.
+          - Downloads do YouTube Music: quando o YouTube recusa um pedido (erro 403), o app tenta de outra forma e faz pausas em vez de insistir.
+          - Corrigida uma falha que podia misturar dois formatos de áudio na mesma música guardada em cache.
+          - Sem login no Spotify, ou com a sessão vencida, o app volta para a tela inicial padrão. O botão para trocar para o YouTube Music agora funciona.
+          - Abrir o login do Spotify não desconecta mais a conta do YouTube Music.
+          - Backup, restauração e abertura do banco de dados mais seguros.
+          - A tela de músicas do aparelho percebe quando você libera a permissão de áudio nas configurações do Android.
+
+          **Da versão 2.0.4**
           - Corrigido: o app fechava ao tocar ou preparar certas músicas do Spotify, às vezes logo ao abrir. O erro existia desde a 1.4.5. Basta atualizar: o app remove sozinho os registros defeituosos.
 
           **Da versão 2.0.3**

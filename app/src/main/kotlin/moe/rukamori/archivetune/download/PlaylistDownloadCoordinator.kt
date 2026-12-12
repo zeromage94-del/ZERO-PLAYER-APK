@@ -13,7 +13,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import moe.rukamori.archivetune.BuildConfig
 import moe.rukamori.archivetune.db.MusicDatabase
 import moe.rukamori.archivetune.playback.ExoDownloadService
@@ -78,10 +80,13 @@ object PlaylistDownloadCoordinator {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val running = HashMap<String, Job>()
 
+    private const val STOP_TIMEOUT_MS = 2_000L
+
     private val _jobs = MutableStateFlow<Map<String, PlaylistDownloadJob>>(emptyMap())
     val jobs: StateFlow<Map<String, PlaylistDownloadJob>> = _jobs.asStateFlow()
 
     @Volatile private var loadedFromDisk = false
+    private var loadJob: Job? = null
 
     /** Restaura pedidos salvos em disco ao reabrir o app (para o painel continuar acompanhando o WorkManager). */
     fun ensureLoaded(context: Context) {
@@ -90,7 +95,7 @@ object PlaylistDownloadCoordinator {
             if (loadedFromDisk) return
             loadedFromDisk = true
             val appContext = context.applicationContext
-            scope.launch {
+            loadJob = scope.launch {
                 val restored = loadJobsFromDisk(appContext)
                 if (restored.isNotEmpty()) {
                     _jobs.update { current -> restored + current }
@@ -247,6 +252,55 @@ object PlaylistDownloadCoordinator {
                 }
             }
         }
+    }
+
+    /**
+     * Para a identificação de todas as playlists. Só volta depois que elas pararam: uma que ainda
+     * estivesse rodando poderia colocar mais músicas na fila logo depois de a fila ser cancelada.
+     */
+    suspend fun stopIdentifying(context: Context) {
+        ensureLoaded(context)
+        loadJob?.join()
+        val identifying =
+            synchronized(this) {
+                running.values.filter(Job::isActive).also { running.clear() }
+            }
+        if (identifying.isEmpty()) return
+        identifying.forEach(Job::cancel)
+        withTimeoutOrNull(STOP_TIMEOUT_MS) { identifying.joinAll() }
+        persistAsync(context.applicationContext)
+    }
+
+    /**
+     * A fila do Qobuz foi cancelada e o histórico do WorkManager vai ser limpo: as faixas de
+     * [finishedIds] passam a contar como já baixadas, senão o painel as mostraria de novo na fila.
+     */
+    fun onQobuzQueueCancelled(context: Context, finishedIds: Set<String>) =
+        updateJobs(context) { job ->
+            if (job.format == PlaylistDownloadFormat.YOUTUBE) return@updateJobs job
+            val (finished, pending) = job.trackedIds.partition { it in finishedIds }
+            job.copy(
+                alreadyDownloaded = job.alreadyDownloaded + finished.size,
+                trackedIds = pending,
+                trackedMeta = job.trackedMeta - finished.toSet(),
+                phase = if (pending.isEmpty()) job.phase else PlaylistDownloadPhase.CANCELLED,
+            )
+        }
+
+    /** As músicas de [cancelledIds] saíram da fila do YouTube Music. */
+    fun onYouTubeQueueCancelled(context: Context, cancelledIds: Set<String>) =
+        updateJobs(context) { job ->
+            if (job.format == PlaylistDownloadFormat.YOUTUBE && job.trackedIds.any { it in cancelledIds }) {
+                job.copy(phase = PlaylistDownloadPhase.CANCELLED)
+            } else {
+                job
+            }
+        }
+
+    private fun updateJobs(context: Context, transform: (PlaylistDownloadJob) -> PlaylistDownloadJob) {
+        val before = _jobs.value
+        _jobs.update { map -> map.mapValues { (_, job) -> transform(job) } }
+        if (_jobs.value != before) persistAsync(context.applicationContext)
     }
 
     /** Cancela uma única faixa pendente da playlist (não apaga se já concluiu). */

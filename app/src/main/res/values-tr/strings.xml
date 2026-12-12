@@ -565,7 +565,6 @@
     <string name="widget_no_genres">Henüz tür yok</string>
     <string name="widget_no_recommendations">Henüz öneri yok</string>
     <string name="download_flac">FLAC İndir</string>
-    <string name="flac_download_failed">FLAC indirmesi başarısız</string>
     <string name="flac_download_saved">Kaydedildi: %1$s</string>
     <string name="flac_download_deleted">Kaldırıldı: %1$s</string>
     <string name="download_progress_percent">%1$d%%</string>

@@ -166,6 +166,7 @@ object YTPlayerUtils {
         audioQuality: AudioQuality,
         connectivityManager: ConnectivityManager,
         networkMetered: Boolean? = null,
+        pinnedFormat: PinnedStreamFormat? = null,
     ): Result<PlaybackData> =
         PlaybackDataResolver.playerResponseForDownload(
             videoId = videoId,
@@ -173,6 +174,7 @@ object YTPlayerUtils {
             audioQuality = audioQuality,
             connectivityManager = connectivityManager,
             networkMetered = networkMetered,
+            pinnedFormat = pinnedFormat,
         )
 
     /**

@@ -1,0 +1,268 @@
+/*
+ * YumaPlayer (2026) | Modified work by MuwMix
+ * ArchiveTune (2026) | Original work by © Rukamori
+ * GPL-3.0 License | Contributors: see git history
+ */
+
+package moe.rukamori.archivetune.download
+
+import android.app.job.JobInfo
+import android.app.job.JobScheduler
+import android.content.ComponentName
+import android.content.Context
+import android.net.Uri
+import android.os.SystemClock
+import androidx.core.app.NotificationManagerCompat
+import androidx.media3.exoplayer.offline.Download
+import androidx.media3.exoplayer.offline.DownloadManager
+import androidx.media3.exoplayer.offline.DownloadRequest
+import androidx.work.Data
+import androidx.work.Operation
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import androidx.work.workDataOf
+import com.google.common.util.concurrent.Futures
+import io.mockk.coEvery
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.mockkObject
+import io.mockk.mockkStatic
+import io.mockk.unmockkAll
+import io.mockk.verify
+import io.mockk.verifyOrder
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
+import moe.rukamori.archivetune.downloads.qobuzQueueOf
+import moe.rukamori.archivetune.playback.ExoDownloadService
+import moe.rukamori.archivetune.ui.screens.playlist.spotify.PlaylistTrackEvent
+import moe.rukamori.archivetune.ui.screens.playlist.spotify.SpotifyPlaylistDownload
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+internal fun testDownload(
+    id: String,
+    state: Int,
+): Download {
+    val request = DownloadRequest.Builder(id, mockk<Uri>(relaxed = true)).build()
+    val failure = if (state == Download.STATE_FAILED) Download.FAILURE_REASON_UNKNOWN else Download.FAILURE_REASON_NONE
+    return Download(request, state, 0L, 1L, 1L, if (state == Download.STATE_STOPPED) 1 else 0, failure)
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class DownloadCancellerTest {
+    @get:Rule
+    val files = TemporaryFolder()
+
+    private val context = mockk<Context>(relaxed = true)
+    private val notifications = mockk<NotificationManagerCompat>(relaxed = true)
+    private val workManager = mockk<WorkManager>()
+    private val downloadManager = mockk<DownloadManager>(relaxed = true)
+    private val downloadUtil = mockk<DownloadUtil>(relaxed = true)
+    private val canceller = DownloadCanceller(context, downloadUtil)
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(Dispatchers.Unconfined)
+        mockkStatic(SystemClock::class, NotificationManagerCompat::class)
+        mockkObject(WorkManager.Companion, SpotifyPlaylistDownload)
+        every { SystemClock.elapsedRealtime() } returns 1_000L
+        every { NotificationManagerCompat.from(any()) } returns notifications
+        every { WorkManager.getInstance(any()) } returns workManager
+        every { context.applicationContext } returns context
+        every { context.filesDir } returns files.root
+        every { context.getSystemService(JobScheduler::class.java) } returns null
+        val done = mockk<Operation> { every { result } returns Futures.immediateFuture(Operation.SUCCESS) }
+        every { workManager.cancelAllWorkByTag(any()) } returns done
+        every { workManager.pruneWork() } returns done
+        qobuz()
+        youtube()
+    }
+
+    @After
+    fun tearDown() {
+        PlaylistDownloadCoordinator.jobs.value.keys.forEach { PlaylistDownloadCoordinator.dismiss(it) }
+        Dispatchers.resetMain()
+        unmockkAll()
+    }
+
+    private fun work(
+        id: String,
+        workState: WorkInfo.State,
+        workProgress: Data = Data.EMPTY,
+    ) = mockk<WorkInfo> {
+        every { tags } returns setOf(FlacDownloader.TAG, FlacDownloader.SONG_TAG_PREFIX + id)
+        every { state } returns workState
+        every { progress } returns workProgress
+    }
+
+    private fun qobuz(vararg infos: WorkInfo) {
+        every { workManager.getWorkInfosByTagFlow(FlacDownloader.TAG) } returns flowOf(infos.toList())
+    }
+
+    private fun youtube(vararg downloads: Download) {
+        every { downloadUtil.downloadManager } returns downloadManager
+        every { downloadManager.currentDownloads } returns
+            downloads.filter { it.state != Download.STATE_COMPLETED && it.state != Download.STATE_FAILED }
+        every { downloadUtil.downloads } returns MutableStateFlow(downloads.associateBy { it.request.id })
+    }
+
+    /** A "download playlist" request that has queued [queuedIds] and is still looking for the other tracks. */
+    private suspend fun identifyingPlaylist(
+        playlistId: String,
+        format: PlaylistDownloadFormat,
+        vararg queuedIds: String,
+    ) {
+        coEvery { SpotifyPlaylistDownload.startSeeds(any(), any(), any(), any(), any(), any(), any()) } coAnswers {
+            val onEvent = arg<(PlaylistTrackEvent) -> Unit>(6)
+            queuedIds.forEach { onEvent(PlaylistTrackEvent.Queued(it)) }
+            awaitCancellation()
+        }
+        PlaylistDownloadCoordinator.startSeeds(context, mockk(), playlistId, emptyList(), emptySet(), format)
+        withTimeout(5_000) {
+            PlaylistDownloadCoordinator.jobs.first { it[playlistId]?.trackedIds?.size == queuedIds.size }
+        }
+    }
+
+    private suspend fun awaitPhase(
+        playlistId: String,
+        phase: PlaylistDownloadPhase,
+    ) = withTimeout(5_000) {
+        PlaylistDownloadCoordinator.jobs.first { it[playlistId]?.phase == phase }.getValue(playlistId)
+    }
+
+    @Test
+    fun cancelAllStopsYouTubeQobuzAndPlaylistRequests() = runBlocking {
+        youtube(
+            testDownload("active", Download.STATE_DOWNLOADING),
+            testDownload("queued", Download.STATE_QUEUED),
+            testDownload("paused", Download.STATE_STOPPED),
+            testDownload("failed", Download.STATE_FAILED),
+            testDownload("done", Download.STATE_COMPLETED),
+        )
+        identifyingPlaylist("playlist", PlaylistDownloadFormat.FLAC, "spotify:1")
+
+        canceller.cancelAll()
+
+        // The one being transferred goes last, so that removing it does not start the next one.
+        verifyOrder {
+            downloadManager.removeDownload("queued")
+            downloadManager.removeDownload("active")
+        }
+        verify { downloadManager.removeDownload("paused") }
+        verify { downloadManager.removeDownload("failed") }
+        verify(exactly = 0) { downloadManager.removeDownload("done") }
+        verifyOrder {
+            workManager.cancelAllWorkByTag(FlacDownloader.TAG)
+            workManager.pruneWork()
+        }
+        awaitPhase("playlist", PlaylistDownloadPhase.CANCELLED)
+        verify { notifications.cancel(ExoDownloadService.NOTIFICATION_ID) }
+        verify { downloadUtil.discardBatchSummary() }
+        verify { notifications.cancel(FlacDownloadWorker.FLAC_DOWNLOAD_NOTIFICATION_ID) }
+        verify { notifications.cancel(FlacDownloadWorker.FAILED_SUMMARY_ID) }
+    }
+
+    /** "Cancel" on the Qobuz notification: the whole queue, and no YouTube Music download. */
+    @Test
+    fun qobuzCancelEndsTheWholeQueueAndKeepsWhatWasDownloaded() = runBlocking {
+        youtube(testDownload("active", Download.STATE_DOWNLOADING))
+        identifyingPlaylist("playlist", PlaylistDownloadFormat.FLAC, "finished", "waiting")
+        qobuz(work("finished", WorkInfo.State.SUCCEEDED), work("waiting", WorkInfo.State.CANCELLED))
+
+        cancelQobuzDownloads(context)
+
+        verify { workManager.cancelAllWorkByTag(FlacDownloader.TAG) }
+        verify { workManager.pruneWork() }
+        verify { notifications.cancel(FlacDownloadWorker.FLAC_DOWNLOAD_NOTIFICATION_ID) }
+        verify { notifications.cancel(FlacDownloadWorker.FAILED_SUMMARY_ID) }
+        verify(exactly = 0) { downloadManager.removeDownload(any()) }
+        val job = awaitPhase("playlist", PlaylistDownloadPhase.CANCELLED)
+        assertEquals(1, job.alreadyDownloaded)
+        assertEquals(listOf("waiting"), job.trackedIds)
+    }
+
+    @Test
+    fun closingTheAppStopsRunningDownloadsAndKeepsPausedAndFailedOnes() = runBlocking {
+        youtube(
+            testDownload("active", Download.STATE_DOWNLOADING),
+            testDownload("queued", Download.STATE_QUEUED),
+            testDownload("paused", Download.STATE_STOPPED),
+            testDownload("failed", Download.STATE_FAILED),
+        )
+        qobuz(work("a", WorkInfo.State.RUNNING), work("b", WorkInfo.State.ENQUEUED))
+
+        canceller.onTaskRemoved().join()
+
+        verify { downloadManager.removeDownload("active") }
+        verify { downloadManager.removeDownload("queued") }
+        verify(exactly = 0) { downloadManager.removeDownload("paused") }
+        verify(exactly = 0) { downloadManager.removeDownload("failed") }
+        verify { workManager.cancelAllWorkByTag(FlacDownloader.TAG) }
+        verify { notifications.cancel(ExoDownloadService.NOTIFICATION_ID) }
+    }
+
+    /** Without anything running, closing the app must not erase the failures waiting for "try again". */
+    @Test
+    fun closingTheAppWithNothingRunningKeepsTheQobuzHistory() = runBlocking {
+        qobuz(work("a", WorkInfo.State.FAILED), work("b", WorkInfo.State.SUCCEEDED))
+
+        canceller.onTaskRemoved().join()
+
+        verify(exactly = 0) { workManager.cancelAllWorkByTag(any()) }
+        verify(exactly = 0) { workManager.pruneWork() }
+        verify(exactly = 0) { notifications.cancel(FlacDownloadWorker.FAILED_SUMMARY_ID) }
+    }
+
+    @Test
+    fun restartJobIsCancelledOnlyWhenItIsNotAWorkManagerJob() {
+        val jobScheduler = mockk<JobScheduler>(relaxed = true)
+        every { context.getSystemService(JobScheduler::class.java) } returns jobScheduler
+
+        fun pendingJobOf(service: String) {
+            val component = mockk<ComponentName> { every { className } returns service }
+            val job = mockk<JobInfo>()
+            every { job.service } returns component
+            every { jobScheduler.getPendingJob(ExoDownloadService.JOB_ID) } returns job
+        }
+
+        pendingJobOf("androidx.work.impl.background.systemjob.SystemJobService")
+        cancelDownloadRestart(context)
+        verify(exactly = 0) { jobScheduler.cancel(any()) }
+
+        pendingJobOf("androidx.media3.exoplayer.scheduler.PlatformScheduler\$PlatformSchedulerService")
+        cancelDownloadRestart(context)
+        verify(exactly = 1) { jobScheduler.cancel(ExoDownloadService.JOB_ID) }
+    }
+
+    @Test
+    fun qobuzQueueCountsUnfinishedTracksAndSumsTheirProgress() {
+        val queue =
+            qobuzQueueOf(
+                listOf(
+                    work("a", WorkInfo.State.RUNNING, workDataOf("done" to 30L, "total" to 100L, "speed" to 5L)),
+                    work("b", WorkInfo.State.RUNNING, workDataOf("done" to 50L, "total" to 100L, "speed" to 7L)),
+                    work("c", WorkInfo.State.ENQUEUED),
+                    work("d", WorkInfo.State.SUCCEEDED),
+                    work("e", WorkInfo.State.FAILED),
+                ),
+            )
+
+        assertEquals(3, queue.count)
+        assertEquals(0.4f, queue.progress!!, 0.001f)
+        assertEquals(12L, queue.speedBytesPerSecond)
+        assertNull(qobuzQueueOf(listOf(work("c", WorkInfo.State.ENQUEUED))).progress)
+    }
+}
