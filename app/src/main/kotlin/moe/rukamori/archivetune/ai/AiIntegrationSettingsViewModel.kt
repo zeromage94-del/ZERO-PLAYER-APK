@@ -45,7 +45,7 @@ class AiIntegrationSettingsViewModel
     @Inject
     constructor(
         @ApplicationContext private val context: Context,
-        private val credentialStore: OpenAiCredentialStore,
+        private val credentialStore: OpenRouterCredentialStore,
     ) : ViewModel() {
         private val _actionState = MutableStateFlow(AiIntegrationActionState())
         val actionState: StateFlow<AiIntegrationActionState> = _actionState.asStateFlow()
@@ -139,16 +139,22 @@ class AiIntegrationSettingsViewModel
                         errorMessage = null,
                     )
                 try {
-                    AiTextService.test(context.readOpenAiConfig())
+                    AiTextService.test(context.readOpenRouterConfig())
                     context.dataStore.edit { prefs ->
                         prefs[AiApiValidationStatusKey] = AiApiValidationStatus.SUCCESS.name
                     }
                     _actionState.value = _actionState.value.copy(errorMessage = null)
                     _events.emit(context.getString(R.string.ai_api_connected))
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
-                    context.dataStore.edit { prefs ->
-                        prefs[AiApiValidationStatusKey] = AiApiValidationStatus.FAILED.name
-                    }
+                    val status =
+                        if ((e as? AiServiceException)?.isRateLimit == true) {
+                            AiApiValidationStatus.UNKNOWN
+                        } else {
+                            AiApiValidationStatus.FAILED
+                        }
+                    context.dataStore.edit { prefs -> prefs[AiApiValidationStatusKey] = status.name }
                     _actionState.value =
                         _actionState.value.copy(
                             errorMessage = e.shortMessage(context.getString(R.string.ai_api_test_failed)),

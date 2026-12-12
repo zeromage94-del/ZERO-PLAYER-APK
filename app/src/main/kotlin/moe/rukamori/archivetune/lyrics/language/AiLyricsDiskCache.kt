@@ -4,7 +4,7 @@ import java.io.File
 import java.security.MessageDigest
 
 /**
- * Cache local em disco para traduções de letras via IA (OpenAI).
+ * Cache local em disco para traduções de letras via IA (OpenRouter).
  * Evita chamadas repetidas à API e mantém traduções disponíveis offline.
  */
 internal class AiLyricsDiskCache(

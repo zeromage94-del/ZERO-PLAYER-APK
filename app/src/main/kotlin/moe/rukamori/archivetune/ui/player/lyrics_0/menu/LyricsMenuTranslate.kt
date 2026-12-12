@@ -43,7 +43,7 @@ import moe.rukamori.archivetune.ui.component.YumaDropdownMenu
 import moe.rukamori.archivetune.ui.component.YumaDropdownMenuItem
 import moe.rukamori.archivetune.constants.AiApiValidationStatus
 import moe.rukamori.archivetune.constants.AiApiValidationStatusKey
-import moe.rukamori.archivetune.constants.OpenAiApiKeyEncryptedKey
+import moe.rukamori.archivetune.constants.OpenRouterApiKeyEncryptedKey
 import moe.rukamori.archivetune.ui.player.player_0.buttons.PlayerAction
 import moe.rukamori.archivetune.ui.state.PlayerUiState
 import moe.rukamori.archivetune.ui.theme.LocalArchiveTuneFontFamily
@@ -60,11 +60,11 @@ internal fun LyricsMenuTranslate(
     val context = LocalContext.current
     val languages = remember(context) { moe.rukamori.archivetune.utils.TranslatorLanguages.load(context) }
 
-    val (encryptedAiApiKey) = rememberPreference(OpenAiApiKeyEncryptedKey, "")
+    val (encryptedAiApiKey) = rememberPreference(OpenRouterApiKeyEncryptedKey, "")
     val (aiValidationStatus) = rememberEnumPreference(AiApiValidationStatusKey, AiApiValidationStatus.UNKNOWN)
 
-    val isOpenAiConfigured = encryptedAiApiKey.isNotBlank()
-    val isAiTranslationEnabled = isOpenAiConfigured &&
+    val isOpenRouterConfigured = encryptedAiApiKey.isNotBlank()
+    val isAiTranslationEnabled = isOpenRouterConfigured &&
             aiValidationStatus != moe.rukamori.archivetune.constants.AiApiValidationStatus.FAILED
 
     var useAi by remember { mutableStateOf(isAiTranslationEnabled) }

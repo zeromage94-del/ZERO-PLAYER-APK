@@ -716,7 +716,7 @@
     <string name="backup_create_failed">Couldn\'t create backup</string>
     <string name="restore_success">Backup restored successfully</string>
     <string name="restore_failed">Failed to restore backup</string>
-    <string name="account_integrations_summary">OpenAI</string>
+    <string name="account_integrations_summary">OpenRouter (Free)</string>
     <string name="options">Options</string>
     <string name="preview">Preview</string>
     <string name="username">Username</string>
@@ -1633,10 +1633,12 @@
     <string name="login_success">Logged in successfully</string>
     <string name="ai_integration">AI Integration</string>
     <string name="ai_integration_desc">Configure AI translation and personalized user automates.</string>
-    <string name="ai_provider_settings">OpenAI</string>
-    <string name="ai_api_key">OpenAI API key</string>
+    <string name="ai_provider_settings">OpenRouter (Free)</string>
+    <string name="ai_api_key">OpenRouter API key</string>
     <string name="ai_remove_credential">Remove credential</string>
-    <string name="ai_api_key_missing">Required before AI features can run.</string>
+    <string name="ai_api_key_missing">Required before AI features can run. Create a free key at openrouter.ai/keys</string>
+    <string name="ai_api_key_help">Create a free key at openrouter.ai/keys. It starts with sk-or-v1-. Only free models are listed.</string>
+    <string name="ai_api_key_open_site">Open openrouter.ai/keys</string>
     <string name="ai_api_key_configured">Configured</string>
     <string name="ai_test_api">Test API</string>
     <string name="ai_api_testing">Testing connection…</string>
@@ -1644,9 +1646,9 @@
     <string name="ai_api_status_success">API ready</string>
     <string name="ai_api_status_failed">API failed. Test again after updating settings.</string>
     <string name="ai_model">Model</string>
-    <string name="ai_model_fetch_hint">Tap refresh to load available models</string>
+    <string name="ai_model_fetch_hint">Tap refresh to load the free models</string>
     <string name="ai_model_api_key_required">API key required to load models</string>
-    <string name="ai_model_not_selected">Not selected</string>
+    <string name="ai_model_not_selected">Automatic (openrouter/free)</string>
     <string name="ai_model_loading">Fetching available models…</string>
     <string name="ai_model_fetch_failed">Failed to fetch available models</string>
     <string name="ai_fetch_models">Fetch models</string>

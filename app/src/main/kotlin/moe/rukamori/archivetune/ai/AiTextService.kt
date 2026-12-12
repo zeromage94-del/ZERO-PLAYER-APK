@@ -8,6 +8,7 @@ package moe.rukamori.archivetune.ai
 
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
@@ -24,13 +25,27 @@ class AiServiceException(
     message: String,
     cause: Throwable? = null,
     val status: Int? = null,
-) : Exception(message, cause)
+) : Exception(message, cause) {
+    /** Limite temporário da cota grátis: a chave continua válida. */
+    val isRateLimit: Boolean
+        get() = status == 429
+}
 
-/** Cliente de IA exclusivo da OpenAI (Chat Completions). */
+/** Cliente de IA exclusivo do OpenRouter, restrito aos modelos gratuitos (Chat Completions). */
 object AiTextService {
-    private const val OpenAiEndpoint = "https://api.openai.com/v1/chat/completions"
-    private const val OpenAiModelsEndpoint = "https://api.openai.com/v1/models"
-    internal const val DefaultModel = "gpt-4o"
+    internal const val ChatEndpoint = "https://openrouter.ai/api/v1/chat/completions"
+    internal const val ModelsEndpoint = "https://openrouter.ai/api/v1/models"
+    private const val AppReferer = "https://github.com/zeromage94-del/ZERO-PLAYER-APK"
+    private const val AppTitle = "Zero Player"
+
+    /** Roteador gratuito do OpenRouter: escolhe um modelo grátis que esteja no ar. */
+    internal const val DefaultModel = "openrouter/free"
+
+    /** Status em que vale repetir o pedido no [DefaultModel]: modelo retirado do ar ou lotado. */
+    private val FallbackStatuses = setOf(404, 429)
+
+    internal const val RateLimitMessage =
+        "Limite de uso gratuito do OpenRouter atingido. Aguarde alguns minutos e tente de novo."
 
     private val client =
         HttpClient(OkHttp) {
@@ -46,15 +61,14 @@ object AiTextService {
 
     /** Chamada real à API: falha com [AiServiceException] se a chave/modelo não responderem. */
     suspend fun test(config: AiServiceConfig) {
-        val model = config.model.ifBlank { DefaultModel }
         val response =
             complete(
-                config = config.copy(model = model),
+                config = config,
                 systemPrompt = "You are a health check endpoint. Reply with OK only.",
                 userPrompt = "Reply exactly OK.",
                 temperature = 0.0,
-                // Modelos de raciocínio consomem tokens internos antes de responder.
-                maxTokens = if (isReasoningModel(model)) 2048 else 256,
+                // Muitos modelos grátis raciocinam antes de responder e gastam tokens com isso.
+                maxTokens = 2048,
             ).trim()
         val cleaned = response.trim().trimEnd('.', '!', ' ')
         if (!cleaned.equals("OK", ignoreCase = true) && !cleaned.uppercase().contains("OK")) {
@@ -105,39 +119,58 @@ object AiTextService {
         maxTokens: Int = 4096,
         jsonMode: Boolean = false,
     ): String {
-        if (!config.canCallApi) throw AiServiceException("OpenAI API key is not configured")
-        val model = config.model.ifBlank { DefaultModel }
-        val body =
-            buildChatCompletionBody(
-                model = model,
-                systemPrompt = systemPrompt,
-                userPrompt = userPrompt,
-                temperature = temperature,
-                maxTokens = maxTokens,
-                jsonMode = jsonMode,
-            )
-        return try {
-            postChatCompletion(config.apiKey, body)
-        } catch (e: AiServiceException) {
-            // Alguns modelos novos recusam "temperature": tenta uma vez sem o parâmetro.
-            if (body.has("temperature") && e.status == 400 && e.message.orEmpty().contains("temperature", ignoreCase = true)) {
-                body.remove("temperature")
+        if (!config.canCallApi) throw AiServiceException(MissingKeyMessage)
+        return withFreeFallback(config.model) { model ->
+            val body =
+                buildChatCompletionBody(
+                    model = model,
+                    systemPrompt = systemPrompt,
+                    userPrompt = userPrompt,
+                    temperature = temperature,
+                    maxTokens = maxTokens,
+                    jsonMode = jsonMode,
+                )
+            try {
                 postChatCompletion(config.apiKey, body)
-            } else {
-                throw e
+            } catch (e: AiServiceException) {
+                // Alguns provedores recusam um parâmetro opcional: tenta uma vez sem ele.
+                val rejected = OptionalParameters.filter { body.has(it) && e.message.orEmpty().contains(it, ignoreCase = true) }
+                if (e.status != 400 || rejected.isEmpty()) throw e
+                rejected.forEach(body::remove)
+                postChatCompletion(config.apiKey, body)
             }
         }
     }
 
+    /** Executa [block] com o modelo salvo e, se ele sumiu (404) ou lotou (429), com [DefaultModel]. */
+    internal suspend fun <T> withFreeFallback(
+        savedModel: String,
+        block: suspend (model: String) -> T,
+    ): T {
+        val model = effectiveModel(savedModel)
+        return try {
+            block(model)
+        } catch (e: AiServiceException) {
+            if (model == DefaultModel || e.status !in FallbackStatuses) throw e
+            block(DefaultModel)
+        }
+    }
+
+    /** IDs do OpenRouter têm sempre `autor/modelo`; qualquer outra coisa é resto de provedor antigo. */
+    internal fun effectiveModel(savedModel: String): String =
+        savedModel.trim().takeIf { isOpenRouterModelId(it) } ?: DefaultModel
+
+    internal fun isOpenRouterModelId(id: String): Boolean = id.indexOf('/') in 1 until id.length - 1
+
     suspend fun fetchModels(config: AiServiceConfig): List<AiModelOption> {
-        if (!config.canCallApi) throw AiServiceException("OpenAI API key is not configured")
+        if (!config.canCallApi) throw AiServiceException(MissingKeyMessage)
         val response =
-            client.get(OpenAiModelsEndpoint) {
-                header("Authorization", "Bearer ${config.apiKey.trim()}")
+            client.get(ModelsEndpoint) {
+                openRouterHeaders(config.apiKey)
             }
         val raw = response.bodyAsText()
         if (response.status.value !in 200..299) throw apiException(response.status.value, raw)
-        return parseChatModels(raw)
+        return parseFreeChatModels(raw)
     }
 
     private suspend fun postChatCompletion(
@@ -145,27 +178,34 @@ object AiTextService {
         body: JSONObject,
     ): String {
         val response =
-            client.post(OpenAiEndpoint) {
-                header("Authorization", "Bearer ${apiKey.trim()}")
+            client.post(ChatEndpoint) {
+                openRouterHeaders(apiKey)
                 contentType(ContentType.Application.Json)
                 setBody(body.toString())
             }
         val raw = response.bodyAsText()
         if (response.status.value !in 200..299) throw apiException(response.status.value, raw)
-        val content =
-            JSONObject(raw)
-                .optJSONArray("choices")
-                ?.optJSONObject(0)
-                ?.optJSONObject("message")
-                ?.optString("content")
-                ?.takeIf { it.isNotBlank() }
-        return content ?: throw AiServiceException("AI API returned an empty response")
+        return parseChatContent(raw)
     }
 
-    /** Modelos de raciocínio (o1/o3/o4/gpt-5*) não aceitam `temperature` nem `max_tokens`. */
-    internal fun isReasoningModel(model: String): Boolean {
-        val id = model.trim().lowercase(Locale.ROOT).substringAfterLast('/')
-        return ReasoningPrefixes.any { prefix -> id == prefix || id.startsWith("$prefix-") || id.startsWith("$prefix.") }
+    private fun HttpRequestBuilder.openRouterHeaders(apiKey: String) {
+        header("Authorization", "Bearer ${apiKey.trim()}")
+        header("HTTP-Referer", AppReferer)
+        header("X-Title", AppTitle)
+    }
+
+    /** O OpenRouter pode responder HTTP 200 com o erro do provedor dentro do corpo. */
+    internal fun parseChatContent(raw: String): String {
+        val json = JSONObject(raw)
+        val choice = json.optJSONArray("choices")?.optJSONObject(0)
+        val error = json.optJSONObject("error") ?: choice?.optJSONObject("error")
+        if (error != null) throw apiException(error.optInt("code", 502), raw, error.optString("message"))
+        val message = choice?.optJSONObject("message")
+        return message
+            ?.takeUnless { it.isNull("content") }
+            ?.optString("content")
+            ?.takeIf { it.isNotBlank() }
+            ?: throw AiServiceException("AI API returned an empty response")
     }
 
     internal fun buildChatCompletionBody(
@@ -184,31 +224,45 @@ object AiTextService {
             JSONObject()
                 .put("model", model)
                 .put("messages", messages)
-                .put("max_completion_tokens", maxTokens)
-        if (!isReasoningModel(model)) body.put("temperature", temperature)
+                .put("max_tokens", maxTokens)
+                .put("temperature", temperature)
         if (jsonMode) body.put("response_format", JSONObject().put("type", "json_object"))
         return body
     }
 
-    /** `/v1/models` devolve também áudio, imagem, embeddings etc.; só modelos de chat servem aqui. */
-    internal fun isChatModel(id: String): Boolean {
-        val normalized = id.trim().lowercase(Locale.ROOT)
-        if (normalized.isEmpty()) return false
-        if (NonChatMarkers.any { normalized.contains(it) }) return false
-        return normalized.startsWith("gpt-") ||
-            normalized.startsWith("chatgpt-") ||
-            normalized.startsWith("ft:gpt-") ||
-            isReasoningModel(normalized)
+    /** Só modelos de chat com custo zero, com o roteador [DefaultModel] sempre no topo. */
+    internal fun parseFreeChatModels(raw: String): List<AiModelOption> {
+        val data = JSONObject(raw).optJSONArray("data") ?: return listOf(DefaultModelOption)
+        val models =
+            buildList {
+                for (i in 0 until data.length()) {
+                    val model = data.optJSONObject(i) ?: continue
+                    val id = model.optString("id").trim()
+                    if (id == DefaultModel || !isOpenRouterModelId(id)) continue
+                    if (!isFreeModel(id, model.optJSONObject("pricing")) || !isChatModel(id, model)) continue
+                    add(AiModelOption(id = id, displayName = model.optString("name").ifBlank { id }))
+                }
+            }
+        return listOf(DefaultModelOption) + models.distinctBy { it.id }.sortedBy { it.displayName.lowercase(Locale.ROOT) }
     }
 
-    internal fun parseChatModels(raw: String): List<AiModelOption> {
-        val data = JSONObject(raw).optJSONArray("data") ?: return emptyList()
-        return buildList {
-            for (i in 0 until data.length()) {
-                val id = data.optJSONObject(i)?.optString("id")?.takeIf { it.isNotBlank() } ?: continue
-                if (isChatModel(id)) add(AiModelOption(id = id, displayName = id))
-            }
-        }.distinctBy { it.id }.sortedBy { it.id }
+    private fun isFreeModel(
+        id: String,
+        pricing: JSONObject?,
+    ): Boolean = id.endsWith(":free") || (pricing.isZero("prompt") && pricing.isZero("completion"))
+
+    private fun JSONObject?.isZero(field: String): Boolean =
+        this?.optString(field)?.trim()?.toBigDecimalOrNull()?.signum() == 0
+
+    /** O catálogo também traz imagem, áudio e embeddings, que não respondem em texto. */
+    private fun isChatModel(
+        id: String,
+        model: JSONObject,
+    ): Boolean {
+        val normalized = id.lowercase(Locale.ROOT)
+        if (NonChatMarkers.any { normalized.contains(it) }) return false
+        val outputs = model.optJSONObject("architecture")?.optJSONArray("output_modalities") ?: return true
+        return outputs.length() == 1 && outputs.optString(0) == "text"
     }
 
     /** Lê `{"lines":[{"id","text"}]}` (ou array solto) e devolve só IDs esperados com texto não vazio. */
@@ -246,31 +300,24 @@ object AiTextService {
         return result
     }
 
-    private val ReasoningPrefixes = listOf("o1", "o3", "o4", "gpt-5")
+    private const val MissingKeyMessage = "Chave da API OpenRouter não configurada"
+
+    private val DefaultModelOption = AiModelOption(id = DefaultModel, displayName = "Automático (grátis)")
+
+    private val OptionalParameters = listOf("response_format", "temperature")
 
     private val NonChatMarkers =
-        listOf(
-            "whisper",
-            "tts",
-            "dall-e",
-            "embedding",
-            "moderation",
-            "babbage",
-            "davinci",
-            "sora",
-            "realtime",
-            "audio",
-            "transcribe",
-            "image",
-            "instruct",
-        )
+        listOf("whisper", "tts", "dall-e", "embed", "moderation", "rerank", "audio", "transcribe", "image", "guard")
 
     private fun apiException(
         status: Int,
         raw: String,
+        detail: String? = null,
     ): AiServiceException {
+        if (status == 429) return AiServiceException(RateLimitMessage, status = status)
         val message =
-            runCatching { JSONObject(raw).readErrorMessage() }.getOrNull()
+            detail?.takeIf { it.isNotBlank() }
+                ?: runCatching { JSONObject(raw).readErrorMessage() }.getOrNull()
                 ?: raw.take(240).ifBlank { "HTTP $status" }
         return AiServiceException("AI API failed ($status): $message", status = status)
     }

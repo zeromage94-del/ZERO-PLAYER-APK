@@ -40,7 +40,7 @@ import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.app.init.SplashGate
 import moe.rukamori.archivetune.constants.AiApiValidationStatus
 import moe.rukamori.archivetune.constants.AiApiValidationStatusKey
-import moe.rukamori.archivetune.constants.OpenAiApiKeyEncryptedKey
+import moe.rukamori.archivetune.constants.OpenRouterApiKeyEncryptedKey
 import moe.rukamori.archivetune.constants.AlbumFilter
 import moe.rukamori.archivetune.constants.AlbumFilterKey
 import moe.rukamori.archivetune.constants.AlbumSortDescendingKey
@@ -517,7 +517,7 @@ class LibraryMixViewModel
         private val isTopMixAiAvailable =
             context.dataStore.data
                 .map { prefs ->
-                    prefs[OpenAiApiKeyEncryptedKey].orEmpty().isNotBlank() &&
+                    prefs[OpenRouterApiKeyEncryptedKey].orEmpty().isNotBlank() &&
                         prefs[AiApiValidationStatusKey].toEnum(AiApiValidationStatus.UNKNOWN) != AiApiValidationStatus.FAILED
                 }.distinctUntilChanged()
                 .stateIn(viewModelScope, SharingStarted.Lazily, false)

@@ -9,14 +9,17 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import androidx.datastore.preferences.core.MutablePreferences
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import moe.rukamori.archivetune.constants.AiApiValidationStatusKey
 import moe.rukamori.archivetune.constants.AiSelectedModelKey
-import moe.rukamori.archivetune.constants.OpenAiApiKeyEncryptedKey
+import moe.rukamori.archivetune.constants.OpenRouterApiKeyEncryptedKey
 import moe.rukamori.archivetune.utils.dataStore
 import timber.log.Timber
 import java.security.KeyStore
@@ -71,7 +74,11 @@ class KeystoreSecretCipher(
     }
 
     companion object {
-        const val KeyAlias = "zero_openai_key"
+        fun deleteKey(alias: String) {
+            KeyStore.getInstance(AndroidKeyStore).apply { load(null) }.deleteEntry(alias)
+        }
+
+        const val KeyAlias = "zero_openrouter_key"
         private const val AndroidKeyStore = "AndroidKeyStore"
         private const val Transformation = "AES/GCM/NoPadding"
         private const val IvSize = 12
@@ -80,11 +87,12 @@ class KeystoreSecretCipher(
 }
 
 /**
- * Guarda a chave da API OpenAI cifrada (Keystore AES-GCM) no DataStore.
- * Migra a chave legada em texto plano (`ai_api_key`) e apaga as chaves de provedores antigos.
+ * Guarda a chave da API OpenRouter cifrada (Keystore AES-GCM) no DataStore.
+ * Apaga as credenciais de provedores antigos; só uma chave `sk-or-*` legada é reaproveitada, para que
+ * uma chave de outro serviço nunca seja enviada ao OpenRouter.
  */
 @Singleton
-class OpenAiCredentialStore
+class OpenRouterCredentialStore
     @Inject
     constructor(
         @ApplicationContext private val context: Context,
@@ -93,13 +101,13 @@ class OpenAiCredentialStore
 
         suspend fun apiKey(): String? {
             migrateLegacy()
-            val blob = context.dataStore.data.first()[OpenAiApiKeyEncryptedKey]
+            val blob = context.dataStore.data.first()[OpenRouterApiKeyEncryptedKey]
             if (blob.isNullOrBlank()) return null
             return runCatching {
                 String(cipher.decrypt(Base64.decode(blob, Base64.NO_WRAP)), Charsets.UTF_8)
             }.onFailure {
                 // Chave do Keystore perdida (ex.: backup restaurado em outro aparelho): descarta o blob.
-                Timber.w("OpenAI credential could not be decrypted; clearing it")
+                Timber.w("OpenRouter credential could not be decrypted; clearing it")
                 clear()
             }.getOrNull()?.takeIf { it.isNotBlank() }
         }
@@ -111,11 +119,11 @@ class OpenAiCredentialStore
                 return
             }
             val blob = Base64.encodeToString(cipher.encrypt(trimmed.toByteArray(Charsets.UTF_8)), Base64.NO_WRAP)
-            context.dataStore.edit { prefs -> prefs[OpenAiApiKeyEncryptedKey] = blob }
+            context.dataStore.edit { prefs -> prefs[OpenRouterApiKeyEncryptedKey] = blob }
         }
 
         suspend fun clear() {
-            context.dataStore.edit { prefs -> prefs.remove(OpenAiApiKeyEncryptedKey) }
+            context.dataStore.edit { prefs -> prefs.remove(OpenRouterApiKeyEncryptedKey) }
         }
 
         suspend fun migrateLegacy() {
@@ -123,39 +131,25 @@ class OpenAiCredentialStore
             migrationLock.withLock {
                 if (migrated) return
                 val prefs = context.dataStore.data.first()
-                val legacyKey = prefs[LegacyApiKeyKey]?.trim().orEmpty()
-                val legacyProvider = prefs[LegacyProviderKey]
-                val hasLegacyData =
-                    prefs.contains(LegacyApiKeyKey) ||
-                        prefs.contains(LegacyProviderKey) ||
-                        prefs.contains(LegacyCustomEndpointKey) ||
-                        prefs.contains(LegacyCustomModelKey)
-                if (hasLegacyData) {
-                    val wasOpenAi =
-                        legacyProvider == LegacyOpenAiProvider ||
-                            (legacyProvider == null && legacyKey.startsWith("sk-"))
-                    if (wasOpenAi && legacyKey.isNotEmpty() && prefs[OpenAiApiKeyEncryptedKey].isNullOrBlank()) {
-                        runCatching { save(legacyKey) }
-                            .onFailure { Timber.w("Legacy OpenAI key migration failed") }
+                if (LegacyAiCredentials.isPresentIn(prefs)) {
+                    val legacyCipher = KeystoreSecretCipher(LegacyKeyAlias)
+                    val reusable =
+                        LegacyAiCredentials.reusableKey(prefs) { blob ->
+                            String(legacyCipher.decrypt(Base64.decode(blob, Base64.NO_WRAP)), Charsets.UTF_8)
+                        }
+                    if (reusable != null && prefs[OpenRouterApiKeyEncryptedKey].isNullOrBlank()) {
+                        runCatching { save(reusable) }
+                            .onFailure { Timber.w("Legacy AI key migration failed") }
                     }
-                    context.dataStore.edit { edit ->
-                        edit.remove(LegacyApiKeyKey)
-                        edit.remove(LegacyProviderKey)
-                        edit.remove(LegacyCustomEndpointKey)
-                        edit.remove(LegacyCustomModelKey)
-                        if (!wasOpenAi) edit.remove(AiSelectedModelKey)
-                    }
+                    context.dataStore.edit(LegacyAiCredentials::purge)
                 }
+                runCatching { KeystoreSecretCipher.deleteKey(LegacyKeyAlias) }
                 migrated = true
             }
         }
 
         private companion object {
-            val LegacyApiKeyKey = stringPreferencesKey("ai_api_key")
-            val LegacyProviderKey = stringPreferencesKey("ai_provider")
-            val LegacyCustomEndpointKey = stringPreferencesKey("ai_custom_endpoint")
-            val LegacyCustomModelKey = stringPreferencesKey("ai_custom_model")
-            const val LegacyOpenAiProvider = "CHATGPT"
+            const val LegacyKeyAlias = "zero_openai_key"
 
             val migrationLock = Mutex()
 
@@ -164,9 +158,45 @@ class OpenAiCredentialStore
         }
     }
 
-/** Lê a configuração OpenAI atual (chave decifrada + modelo selecionado). */
-suspend fun Context.readOpenAiConfig(): AiServiceConfig {
-    val store = OpenAiCredentialStore(applicationContext)
+/** Regras de limpeza das preferências de IA gravadas por versões com outros provedores. */
+internal object LegacyAiCredentials {
+    val EncryptedOpenAiKey = stringPreferencesKey("openai_api_key_enc")
+    val PlainApiKey = stringPreferencesKey("ai_api_key")
+    private const val OpenRouterKeyPrefix = "sk-or-"
+    private val legacyKeys =
+        listOf(
+            EncryptedOpenAiKey,
+            PlainApiKey,
+            stringPreferencesKey("ai_provider"),
+            stringPreferencesKey("ai_custom_endpoint"),
+            stringPreferencesKey("ai_custom_model"),
+        )
+
+    fun isPresentIn(prefs: Preferences): Boolean = legacyKeys.any { it in prefs }
+
+    /** Chave legada que já era do OpenRouter, ou null. */
+    fun reusableKey(
+        prefs: Preferences,
+        decrypt: (String) -> String,
+    ): String? =
+        sequenceOf(
+            prefs[PlainApiKey],
+            prefs[EncryptedOpenAiKey]?.takeIf { it.isNotBlank() }?.let { runCatching { decrypt(it) }.getOrNull() },
+        ).mapNotNull { it?.trim() }
+            .firstOrNull { it.startsWith(OpenRouterKeyPrefix) }
+
+    fun purge(prefs: MutablePreferences) {
+        legacyKeys.forEach { prefs.remove(it) }
+        // O status dizia respeito à chave antiga.
+        prefs.remove(AiApiValidationStatusKey)
+        val model = prefs[AiSelectedModelKey]
+        if (model != null && !AiTextService.isOpenRouterModelId(model)) prefs.remove(AiSelectedModelKey)
+    }
+}
+
+/** Lê a configuração OpenRouter atual (chave decifrada + modelo selecionado). */
+suspend fun Context.readOpenRouterConfig(): AiServiceConfig {
+    val store = OpenRouterCredentialStore(applicationContext)
     return AiServiceConfig(
         apiKey = store.apiKey().orEmpty(),
         model = dataStore.data.first()[AiSelectedModelKey].orEmpty(),

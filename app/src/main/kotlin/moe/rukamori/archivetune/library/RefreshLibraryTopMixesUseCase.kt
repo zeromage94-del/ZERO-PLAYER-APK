@@ -17,7 +17,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import moe.rukamori.archivetune.ai.AiServiceConfig
 import moe.rukamori.archivetune.ai.AiTextService
-import moe.rukamori.archivetune.ai.readOpenAiConfig
+import moe.rukamori.archivetune.ai.readOpenRouterConfig
 import moe.rukamori.archivetune.constants.AiApiValidationStatus
 import moe.rukamori.archivetune.constants.AiApiValidationStatusKey
 import moe.rukamori.archivetune.db.entities.Song
@@ -110,7 +110,7 @@ class RefreshLibraryTopMixesUseCase
             return RefreshLibraryTopMixesResult.Success
         }
 
-        private suspend fun readAiConfig(): AiServiceConfig = context.readOpenAiConfig()
+        private suspend fun readAiConfig(): AiServiceConfig = context.readOpenRouterConfig()
 
         private suspend fun isAiValidationFailed(): Boolean =
             context.dataStore.data

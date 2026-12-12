@@ -1,5 +1,6 @@
 package moe.rukamori.archivetune.ui
 
+import moe.rukamori.archivetune.ai.AiServiceException
 import androidx.compose.runtime.Immutable
 import androidx.media3.common.C
 import androidx.media3.common.Player
@@ -299,7 +300,8 @@ class LyricsDelegate(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    lyricsTranslationUseCase.onAiTranslationFailed()
+                    // Cota grátis esgotada é passageira: não marca a chave como inválida.
+                    if ((e as? AiServiceException)?.isRateLimit != true) lyricsTranslationUseCase.onAiTranslationFailed()
                     withContext(Dispatchers.Main) {
                         updateUiState { it.copy(isAiTranslating = false, aiTranslationError = e.localizedMessage ?: e.toString()) }
                     }

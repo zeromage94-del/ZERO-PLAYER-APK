@@ -133,8 +133,8 @@ val LocalSongsExcludedFoldersKey = stringSetPreferencesKey("local_songs_excluded
 val LocalSongsSortTypeKey = stringPreferencesKey("local_songs_sort_type")
 val LocalSongsSortDescendingKey = booleanPreferencesKey("local_songs_sort_descending")
 
-/** Chave da API OpenAI cifrada (Keystore AES-GCM, Base64 de IV+ciphertext). */
-val OpenAiApiKeyEncryptedKey = stringPreferencesKey("openai_api_key_enc")
+/** Chave da API OpenRouter cifrada (Keystore AES-GCM, Base64 de IV+ciphertext). */
+val OpenRouterApiKeyEncryptedKey = stringPreferencesKey("openrouter_api_key_enc")
 val AiApiValidationStatusKey = stringPreferencesKey("ai_api_validation_status")
 val AiSelectedModelKey = stringPreferencesKey("ai_selected_model")
 

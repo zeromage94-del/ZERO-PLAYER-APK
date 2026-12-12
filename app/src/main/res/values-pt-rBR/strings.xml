@@ -592,7 +592,7 @@
     <string name="backup_create_failed">Não foi possível criar o backup</string>
     <string name="restore_success">Backup restaurado com sucesso</string>
     <string name="restore_failed">Falha ao restaurar backup</string>
-    <string name="account_integrations_summary">OpenAI</string>
+    <string name="account_integrations_summary">OpenRouter (Grátis)</string>
     <string name="options">Opções</string>
     <string name="preview">Pré-visualização</string>
     <string name="username">Nome de usuário</string>
@@ -1331,10 +1331,12 @@
     <string name="login_success">Login realizado com sucesso</string>
     <string name="ai_integration">Integração de IA</string>
     <string name="ai_integration_desc">Configurar tradução por IA e automações personalizadas do usuário.</string>
-    <string name="ai_provider_settings">OpenAI</string>
-    <string name="ai_api_key">Chave da API OpenAI</string>
+    <string name="ai_provider_settings">OpenRouter (Grátis)</string>
+    <string name="ai_api_key">Chave da API OpenRouter</string>
     <string name="ai_remove_credential">Remover credencial</string>
-    <string name="ai_api_key_missing">Necessário antes de usar recursos de IA.</string>
+    <string name="ai_api_key_missing">Necessária para usar a IA. Crie uma chave grátis em openrouter.ai/keys</string>
+    <string name="ai_api_key_help">Crie uma chave grátis em openrouter.ai/keys. Ela começa com sk-or-v1-. Só modelos gratuitos aparecem na lista.</string>
+    <string name="ai_api_key_open_site">Abrir openrouter.ai/keys</string>
     <string name="ai_api_key_configured">Configurado</string>
     <string name="ai_test_api">Testar API</string>
     <string name="ai_api_testing">Testando conexão…</string>
@@ -1342,9 +1344,9 @@
     <string name="ai_api_status_success">API pronta</string>
     <string name="ai_api_status_failed">Falha na API. Teste novamente após atualizar as configurações.</string>
     <string name="ai_model">Modelo</string>
-    <string name="ai_model_fetch_hint">Toque em atualizar para carregar os modelos disponíveis</string>
+    <string name="ai_model_fetch_hint">Toque em atualizar para carregar os modelos gratuitos</string>
     <string name="ai_model_api_key_required">Chave da API necessária para carregar modelos</string>
-    <string name="ai_model_not_selected">Não selecionado</string>
+    <string name="ai_model_not_selected">Automático (openrouter/free)</string>
     <string name="ai_model_loading">Buscando modelos disponíveis…</string>
     <string name="ai_model_fetch_failed">Falha ao buscar modelos disponíveis</string>
     <string name="ai_fetch_models">Buscar modelos</string>

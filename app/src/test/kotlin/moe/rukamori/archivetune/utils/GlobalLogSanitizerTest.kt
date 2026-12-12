@@ -35,6 +35,16 @@ class GlobalLogSanitizerTest {
     }
 
     @Test
+    fun redactsOpenRouterAndGoogleKeysInUrls() {
+        val raw = "POST https://x.test/v1/get_transcript?key=AIzaFAKEfake_123-456&prettyPrint=false with sk-or-v1-0123abcdef and bare AIzaOTHERkey0987"
+        val sanitized = LogSanitizer.sanitize(raw)
+        assertFalse(sanitized.contains("AIza"))
+        assertFalse(sanitized.contains("sk-or-v1-0123"))
+        assertTrue(sanitized.contains("get_transcript?key=[REDACTED]&prettyPrint=false"))
+        assertEquals("Key [REDACTED]", LogSanitizer.sanitize("Key sk-or-v1-ab"))
+    }
+
+    @Test
     fun truncatesOversizedMessagesAndCapsRetention() {
         val huge = "A".repeat(6000)
         val sanitized = LogSanitizer.sanitize(huge, maxLength = 4000)

@@ -60,7 +60,7 @@ class App :
     SingletonImageLoader.Factory {
     @Inject internal lateinit var syncUtils: dagger.Lazy<SyncUtils>
     @Inject lateinit var deviceGraphicsClassifier: DeviceGraphicsClassifier
-    @Inject internal lateinit var openAiCredentialStore: dagger.Lazy<moe.rukamori.archivetune.ai.OpenAiCredentialStore>
+    @Inject internal lateinit var openRouterCredentialStore: dagger.Lazy<moe.rukamori.archivetune.ai.OpenRouterCredentialStore>
 
     private val workManagerExecutor by lazy {
         val threadIndex = AtomicInteger(1)
@@ -148,10 +148,10 @@ class App :
             }
         initializeCriticalSync()
         initializeDeferredAsync()
-        // Cifra a chave OpenAI legada (texto plano) e apaga chaves de provedores de IA removidos.
+        // Apaga credenciais de provedores de IA removidos; só uma chave sk-or-* é reaproveitada.
         applicationScope.launch(Dispatchers.IO) {
-            runCatching { openAiCredentialStore.get().migrateLegacy() }
-                .onFailure { Timber.w(it, "OpenAI credential migration failed") }
+            runCatching { openRouterCredentialStore.get().migrateLegacy() }
+                .onFailure { Timber.w(it, "OpenRouter credential migration failed") }
         }
     }
 

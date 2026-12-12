@@ -12,7 +12,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.ai.AiLyricsTranslator
-import moe.rukamori.archivetune.ai.readOpenAiConfig
+import moe.rukamori.archivetune.ai.readOpenRouterConfig
 import moe.rukamori.archivetune.constants.AiApiValidationStatus
 import moe.rukamori.archivetune.constants.AiApiValidationStatusKey
 import moe.rukamori.archivetune.utils.dataStore
@@ -36,7 +36,7 @@ class LyricsTranslationUseCaseImpl @Inject constructor(
         aiDiskCache.get(lyrics, resolvedTarget)?.let { cached ->
             return@withContext cached
         }
-        val config = context.readOpenAiConfig()
+        val config = context.readOpenRouterConfig()
         val translatedLyrics = AiLyricsTranslator().translate(
             config = config,
             lyrics = lyrics,

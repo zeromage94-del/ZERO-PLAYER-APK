@@ -74,6 +74,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -94,7 +95,7 @@ import moe.rukamori.archivetune.ai.AiModelOption
 import moe.rukamori.archivetune.constants.AiApiValidationStatus
 import moe.rukamori.archivetune.constants.AiApiValidationStatusKey
 import moe.rukamori.archivetune.constants.AiSelectedModelKey
-import moe.rukamori.archivetune.constants.OpenAiApiKeyEncryptedKey
+import moe.rukamori.archivetune.constants.OpenRouterApiKeyEncryptedKey
 import moe.rukamori.archivetune.ui.component.DefaultDialog
 import moe.rukamori.archivetune.ui.component.IconButton
 import moe.rukamori.archivetune.ui.component.PreferenceEntry
@@ -104,6 +105,8 @@ import moe.rukamori.archivetune.utils.rememberEnumPreference
 import moe.rukamori.archivetune.utils.rememberPreference
 import moe.rukamori.archivetune.ai.AiIntegrationSettingsViewModel
 import moe.rukamori.archivetune.ui.settings.SettingsDimensions
+
+private const val OpenRouterKeysUrl = "https://openrouter.ai/keys"
 
 private enum class TestApiVisualState { Idle, Testing, Success, Failed }
 
@@ -116,7 +119,7 @@ fun AiIntegrationSettings(
     val actionState by viewModel.actionState.collectAsStateWithLifecycle()
     val availableModels by viewModel.availableModels.collectAsStateWithLifecycle()
     // Só a presença do blob cifrado é lida na UI; a chave em claro nunca sai do ViewModel.
-    val (encryptedApiKey) = rememberPreference(OpenAiApiKeyEncryptedKey, "")
+    val (encryptedApiKey) = rememberPreference(OpenRouterApiKeyEncryptedKey, "")
     val hasApiKey = encryptedApiKey.isNotBlank()
     val (validationStatus, setValidationStatus) =
         rememberEnumPreference(AiApiValidationStatusKey, AiApiValidationStatus.UNKNOWN)
@@ -302,7 +305,15 @@ private fun ApiKeyDialog(
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             label = { Text(stringResource(R.string.ai_api_key)) },
+            supportingText = { Text(stringResource(R.string.ai_api_key_help)) },
         )
+        val uriHandler = LocalUriHandler.current
+        TextButton(
+            onClick = { runCatching { uriHandler.openUri(OpenRouterKeysUrl) } },
+            shapes = ButtonDefaults.shapes(),
+        ) {
+            Text(stringResource(R.string.ai_api_key_open_site))
+        }
     }
 }
 

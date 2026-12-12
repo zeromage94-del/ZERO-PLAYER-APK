@@ -36,7 +36,11 @@ object LogSanitizer {
         Regex("""(?i)(x-user-auth-token\s*[:=]\s*)[^\s,;'"}\]]+""") to "$1$REDACTED",
         Regex("""(?i)(Cookie\s*[:=]\s*)[^\r\n]+""") to "$1$REDACTED",
         Regex("""(?i)(Set-Cookie\s*[:=]\s*)[^\r\n]+""") to "$1$REDACTED",
-        // Spotify sp_dc cookie & OpenAI-style API keys (sk-..., sk-proj-...)
+        // OpenRouter keys (sk-or-v1-...) at any length, and Google API keys in URLs or alone
+        Regex("""\bsk-or-v1-[A-Za-z0-9_-]+""") to REDACTED,
+        Regex("""(?i)([?&]key=)[^&\s"'<>)\]}]+""") to "$1$REDACTED",
+        Regex("""\bAIza[A-Za-z0-9_-]{10,}""") to REDACTED,
+        // Spotify sp_dc cookie & other sk-... API keys
         Regex("""(?i)\b(sp_dc\s*[:=]\s*)[^\s;,'"&}\]]+""") to "$1$REDACTED",
         Regex("""\bsk-[A-Za-z0-9_-]{16,}\b""") to REDACTED,
         Regex("""\bgh[pousr]_[A-Za-z0-9]{16,}\b""") to REDACTED,
