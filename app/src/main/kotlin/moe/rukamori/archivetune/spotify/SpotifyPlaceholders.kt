@@ -220,7 +220,7 @@ object SpotifyPlaceholders {
                 database = database,
                 priority = priority,
                 throwOnSearchFailure = true,
-            )
+            )?.takeUnless { isPlaceholder(it.id) } // Callers resolve the result again: a placeholder here would never end.
         if (resolved == null) markUnmatched(placeholderId)
         return resolved?.copy(thumbnailUrl = source.thumbnailUrl ?: resolved.thumbnailUrl)
     }

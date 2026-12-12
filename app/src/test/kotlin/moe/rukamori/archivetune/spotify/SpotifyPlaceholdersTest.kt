@@ -73,6 +73,17 @@ class SpotifyPlaceholdersTest {
             coVerify(exactly = 1) { SpotifyPlaybackResolver.resolveToMetadata(any(), any(), any(), any()) }
         }
 
+    /** Playback resolves the returned id again, so a placeholder result recursed until StackOverflowError. */
+    @Test
+    fun matchPointingBackToAPlaceholderIsTreatedAsUnmatched() {
+        val track = placeholder("selfmatch")
+        SpotifyPlaceholders.register(listOf(track))
+        coEvery { SpotifyPlaybackResolver.resolveToMetadata(any(), any(), any(), any()) } returns matched(track.id)
+
+        assertNull(SpotifyPlaceholders.resolveBlocking(track.id, database, force = true))
+        assertTrue(SpotifyPlaceholders.isKnownUnmatched(track.id))
+    }
+
     @Test
     fun nothingIsRememberedAsUnmatchedWhileOffline() =
         runBlocking {
