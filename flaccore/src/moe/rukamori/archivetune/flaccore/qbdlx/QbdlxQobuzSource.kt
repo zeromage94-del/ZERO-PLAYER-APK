@@ -6,6 +6,7 @@ import moe.rukamori.archivetune.flaccore.FlacLogger
 import moe.rukamori.archivetune.flaccore.model.TrackQuery
 import moe.rukamori.archivetune.flaccore.qobuz.QobuzCandidateMatcher
 import moe.rukamori.archivetune.flaccore.ratelimit.AggregatorRateLimiter
+import moe.rukamori.archivetune.flaccore.streaming.FlacTrackInfo
 
 data class QbdlxResolvedStream(
     val url: String,
@@ -15,6 +16,7 @@ data class QbdlxResolvedStream(
     val confidence: Float,
     val coverArtUrl: String?,
     val sourceTrackId: String,
+    val trackInfo: FlacTrackInfo? = null,
 )
 
 /**
@@ -254,6 +256,15 @@ class QbdlxQobuzSource(
             confidence = conf,
             coverArtUrl = art,
             sourceTrackId = track.id.toString(),
+            trackInfo =
+                FlacTrackInfo(
+                    album = track.album?.title,
+                    trackNumber = track.trackNumber,
+                    discNumber = track.mediaNumber,
+                    releaseDate = track.album?.releaseDate,
+                    genre = track.album?.genre?.name,
+                    isrc = track.isrc,
+                ),
         )
     }
 

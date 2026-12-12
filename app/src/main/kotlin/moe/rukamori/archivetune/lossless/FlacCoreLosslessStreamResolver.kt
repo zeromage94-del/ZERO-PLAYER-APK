@@ -45,7 +45,8 @@ class FlacCoreLosslessStreamResolver @Inject constructor(
             sampleRateHz = flacUrl.sampleRateHz,
             bitrateKbps = flacUrl.bitrateKbps,
             coverArtUrl = flacUrl.coverArtUrl,
-            origin = flacUrl.origin
+            origin = flacUrl.origin,
+            trackInfo = flacUrl.trackInfo,
         )
     }
 }

@@ -39,6 +39,7 @@ import moe.rukamori.archivetune.db.entities.ArtistEntity
 import moe.rukamori.archivetune.db.entities.Song
 import moe.rukamori.archivetune.db.entities.SongEntity
 import moe.rukamori.archivetune.extensions.toEnum
+import moe.rukamori.archivetune.flaccore.streaming.FlacTrackInfo
 import moe.rukamori.archivetune.playback.resolvers.LocalAudioIndex
 import moe.rukamori.archivetune.spotify.AdaptiveLimiter
 import moe.rukamori.archivetune.utils.dataStore
@@ -174,6 +175,7 @@ class FlacDownloadWorker(
             val tmp: File,
             val target: AlbumFolder,
             val coverArtUrl: String?,
+            val trackInfo: FlacTrackInfo?,
             val entryPoint: FlacDownloaderEntryPoint,
         ) : NetworkOutcome
     }
@@ -297,6 +299,7 @@ class FlacDownloadWorker(
                     tmp = tmp,
                     target = prepared.target,
                     coverArtUrl = streamUrl.coverArtUrl ?: song.song.thumbnailUrl,
+                    trackInfo = streamUrl.trackInfo,
                     entryPoint = entryPoint,
                 )
                 DlResult.RETRY -> {
@@ -378,7 +381,8 @@ class FlacDownloadWorker(
                 "ogg" -> "audio/ogg"
                 else -> "audio/mpeg"
             }
-            val cover = if (container == "flac") fetchCover(ready.coverArtUrl) else null
+            val taggable = container == "flac" || container == "mp3"
+            val cover = if (taggable) fetchCover(ready.coverArtUrl) else null
             val artists = song.artists.map { it.name }.filter { it.isNotBlank() }.ifEmpty { listOf(artist) }
             val tags = FlacMetadataWriter.Tags(
                 title = song.song.title.ifBlank { title },
@@ -389,7 +393,7 @@ class FlacDownloadWorker(
                 albumArtist = artist.takeIf { it.isNotBlank() } ?: artists.firstOrNull(),
                 trackNumber = inputData.getInt(FlacDownloader.KEY_TRACK_NUMBER, 0).takeIf { it > 0 }?.toString(),
                 discNumber = inputData.getInt(FlacDownloader.KEY_DISC_NUMBER, 0).takeIf { it > 0 }?.toString(),
-            )
+            ).completedWith(ready.trackInfo)
 
             // Só substitui um arquivo existente (quebrado ou de qualidade menor) depois que o novo está pronto.
             val existing = target.entries()
@@ -398,7 +402,7 @@ class FlacDownloadWorker(
                 ?.let { target.delete(it) }
             val saved =
                 (target as? AlbumFolder.FileFolder)
-                    ?.takeIf { container != "flac" }
+                    ?.takeIf { !taggable }
                     ?.moveInto(tmp, baseName, ext, mime)
                     ?: DownloadStorage.writeWithFallback(
                         context = context,
@@ -727,7 +731,7 @@ class FlacDownloadWorker(
         delay(base + (0..250).random())
     }
 
-    /** FLAC nativo: grava tags e capa sem mexer no áudio. Outros contêineres: copia como estão. */
+    /** FLAC e MP3: grava tags e capa sem mexer no áudio. Outros contêineres: copia como estão. */
     private fun writeFinal(
         tmp: File,
         out: OutputStream,
@@ -736,10 +740,10 @@ class FlacDownloadWorker(
         cover: ByteArray?,
     ) {
         tmp.inputStream().buffered().use { input ->
-            if (container == "flac") {
-                FlacMetadataWriter.rewrite(input, out, tags, cover)
-            } else {
-                input.copyTo(out)
+            when (container) {
+                "flac" -> FlacMetadataWriter.rewrite(input, out, tags, cover)
+                "mp3" -> Mp3TagWriter.write(input, out, tags, cover)
+                else -> input.copyTo(out)
             }
         }
     }

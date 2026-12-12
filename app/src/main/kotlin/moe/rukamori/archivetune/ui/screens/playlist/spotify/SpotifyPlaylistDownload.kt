@@ -260,7 +260,11 @@ object SpotifyPlaylistDownload {
         if (metadata == null) return PlaylistTrackEvent.NotFound(seed.displayTitle())
         val artistStr = metadata.artists.mapNotNull { it.name.takeIf(String::isNotBlank) }.joinToString(", ")
         val albumStr = metadata.album?.title.orEmpty()
-        val trackNumber = (seed as? DownloadTrackSeed.Resolved)?.trackNumber
+        val trackNumber =
+            when (seed) {
+                is DownloadTrackSeed.Resolved -> seed.trackNumber
+                is DownloadTrackSeed.Spotify -> seed.track.trackNumber
+            }
         return when {
             // Duas faixas que apontam para a mesma música: baixa uma vez.
             !queuedIds.add(metadata.id) ->

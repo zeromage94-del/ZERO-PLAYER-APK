@@ -45,6 +45,7 @@ class QbdlxStreamResolver(
             bitrateKbps = null,
             coverArtUrl = result.coverArtUrl?.takeIf { it.isNotBlank() },
             origin = ORIGIN,
+            trackInfo = result.trackInfo,
         )
     }
 

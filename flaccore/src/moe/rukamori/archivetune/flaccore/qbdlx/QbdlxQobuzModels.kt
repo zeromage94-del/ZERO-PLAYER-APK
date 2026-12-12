@@ -28,10 +28,19 @@ data class QbdlxTrack(
     @SerialName("maximum_bit_depth") val maximumBitDepth: Int = 0,
     @SerialName("maximum_sampling_rate") val maximumSamplingRate: Float = 0f,  // kHz
     val album: QbdlxAlbum? = null,
+    @SerialName("track_number") val trackNumber: Int? = null,
+    @SerialName("media_number") val mediaNumber: Int? = null,
 )
 
 @Serializable data class QbdlxPerformer(val name: String = "")
-@Serializable data class QbdlxAlbum(val image: QbdlxImage? = null)
+@Serializable
+data class QbdlxAlbum(
+    val image: QbdlxImage? = null,
+    val title: String? = null,
+    @SerialName("release_date_original") val releaseDate: String? = null,
+    val genre: QbdlxGenre? = null,
+)
+@Serializable data class QbdlxGenre(val name: String? = null)
 @Serializable data class QbdlxImage(val large: String? = null, val small: String? = null, val thumbnail: String? = null)
 
 // ── track/getFileUrl ───────────────────────────────────────────────────

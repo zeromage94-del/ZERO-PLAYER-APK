@@ -2,6 +2,7 @@ package moe.rukamori.archivetune.playback.resolvers
 
 import moe.rukamori.archivetune.constants.FlacQuality
 import moe.rukamori.archivetune.db.entities.Song
+import moe.rukamori.archivetune.flaccore.streaming.FlacTrackInfo
 
 data class StreamUrl(
     val url: String,
@@ -11,7 +12,8 @@ data class StreamUrl(
     val sampleRateHz: Int? = null,
     val bitrateKbps: Int? = null,
     val coverArtUrl: String? = null,
-    val origin: String
+    val origin: String,
+    val trackInfo: FlacTrackInfo? = null,
 )
 
 interface LosslessStreamResolver {

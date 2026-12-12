@@ -4,6 +4,7 @@ import java.io.ByteArrayOutputStream
 import java.io.EOFException
 import java.io.InputStream
 import java.io.OutputStream
+import moe.rukamori.archivetune.flaccore.streaming.FlacTrackInfo
 
 /**
  * Grava metadados em FLAC nativo sem tocar no áudio (Kotlin puro, sem dependências Android).
@@ -55,6 +56,24 @@ object FlacMetadataWriter {
             add("ISRC", isrc?.uppercase()?.filter { it.isLetterOrDigit() }?.takeIf { ISRC_RE.matches(it) })
             add("COMMENT", comment)
             return out
+        }
+
+        /**
+         * Preenche o que falta com o catálogo da fonte. Número da faixa, do disco e data dependem do
+         * álbum: só valem quando a fonte escolheu a faixa do mesmo álbum (não de uma coletânea).
+         */
+        fun completedWith(info: FlacTrackInfo?): Tags {
+            if (info == null) return this
+            val sameAlbum =
+                album.isNullOrBlank() || info.album?.let { LibraryCheck.normalizedKey(it) == LibraryCheck.normalizedKey(album) } == true
+            return copy(
+                album = album?.takeIf(String::isNotBlank) ?: info.album,
+                trackNumber = trackNumber ?: info.trackNumber?.takeIf { sameAlbum }?.toString(),
+                discNumber = discNumber ?: info.discNumber?.takeIf { sameAlbum }?.toString(),
+                date = date ?: info.releaseDate?.takeIf { sameAlbum },
+                genre = genre ?: info.genre,
+                isrc = isrc ?: info.isrc,
+            )
         }
     }
 
