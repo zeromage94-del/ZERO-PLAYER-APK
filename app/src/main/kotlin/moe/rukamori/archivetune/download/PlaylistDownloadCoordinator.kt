@@ -81,6 +81,7 @@ object PlaylistDownloadCoordinator {
     private val running = HashMap<String, Job>()
 
     private const val STOP_TIMEOUT_MS = 2_000L
+    private const val PERSIST_INTERVAL_MS = 1_000L
 
     private val _jobs = MutableStateFlow<Map<String, PlaylistDownloadJob>>(emptyMap())
     val jobs: StateFlow<Map<String, PlaylistDownloadJob>> = _jobs.asStateFlow()
@@ -104,10 +105,9 @@ object PlaylistDownloadCoordinator {
         }
     }
 
-    private fun persistAsync(appContext: Context) {
-        val snapshot = _jobs.value
-        scope.launch { saveJobsToDisk(appContext, snapshot) }
-    }
+    private val saver = CoalescedSaver<Context>(scope, PERSIST_INTERVAL_MS) { saveJobsToDisk(it, _jobs.value) }
+
+    private fun persistAsync(appContext: Context) = saver.request(appContext)
 
     /** false = já tem um pedido identificando esta playlist. */
     fun start(

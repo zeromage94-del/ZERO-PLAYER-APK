@@ -20,6 +20,12 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import moe.rukamori.archivetune.ui.main.LocalDownloadUtil
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -125,7 +131,7 @@ internal fun LazyListScope.autoPlaylistTrackRows(
             isPlaying = isPlaying,
             isSelected = songWrapper.isSelected && selection,
             downloadState = download?.state,
-            downloadProgress = download?.percentDownloaded ?: -1f,
+            downloadProgress = rememberRowProgress(songWrapper.item.id, download),
             onToggleLike = onToggleLike?.let { toggle -> { toggle(songWrapper.item) } },
             onMenuClick = {
                 menuState.show {
@@ -209,6 +215,20 @@ internal fun LazyListScope.songListSection(
             onToggleLike = onToggleLike,
         )
     }
+}
+
+/** Percentual da linha: só a linha que está baixando recompõe quando ele anda. */
+@Composable
+private fun rememberRowProgress(
+    songId: String,
+    download: Download?,
+): Float {
+    if (download?.state != Download.STATE_DOWNLOADING) return download?.percentDownloaded ?: -1f
+    val downloadUtil = LocalDownloadUtil.current
+    val progress by remember(downloadUtil, songId) {
+        downloadUtil.downloadProgress.map { it[songId] ?: -1f }.distinctUntilChanged()
+    }.collectAsState(initial = download.percentDownloaded)
+    return progress
 }
 
 @Composable

@@ -18,7 +18,7 @@ import androidx.media3.exoplayer.offline.Download
 import moe.rukamori.archivetune.innertube.models.SongItem
 import moe.rukamori.archivetune.download.DownloadUtil
 import moe.rukamori.archivetune.ui.utils.HeaderDownloadState
-import moe.rukamori.archivetune.ui.utils.headerDownloadState
+import moe.rukamori.archivetune.ui.utils.observeHeaderDownload
 
 @Stable
 class OnlinePlaylistDownloadUiState(
@@ -63,9 +63,9 @@ fun OnlinePlaylistDownloadSyncEffect(
             onDownloadStateChange(HeaderDownloadState.None)
             return@LaunchedEffect
         }
-        downloadUtil.downloads.collect { currentDownloads ->
+        downloadUtil.observeHeaderDownload(songIds).collect { (currentDownloads, headerState) ->
             onDownloadsChange(currentDownloads)
-            onDownloadStateChange(headerDownloadState(songIds, currentDownloads))
+            onDownloadStateChange(headerState)
         }
     }
 }

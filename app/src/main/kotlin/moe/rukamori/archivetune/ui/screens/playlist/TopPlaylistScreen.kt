@@ -130,7 +130,7 @@ import moe.rukamori.archivetune.ui.utils.HeaderDownloadState
 import moe.rukamori.archivetune.ui.utils.ItemWrapper
 import moe.rukamori.archivetune.ui.utils.activeDownloadIds
 import moe.rukamori.archivetune.ui.utils.backToMain
-import moe.rukamori.archivetune.ui.utils.headerDownloadState
+import moe.rukamori.archivetune.ui.utils.observeHeaderDownload
 import moe.rukamori.archivetune.ui.utils.sendAddMissingDownloads
 import moe.rukamori.archivetune.ui.utils.sendRemoveDownloads
 import moe.rukamori.archivetune.utils.makeTimeString
@@ -208,9 +208,9 @@ fun TopPlaylistScreen(
             downloadState = HeaderDownloadState.None
             return@LaunchedEffect
         }
-        downloadUtil.downloads.collect { currentDownloads ->
+        downloadUtil.observeHeaderDownload(songIds).collect { (currentDownloads, headerState) ->
             downloads = currentDownloads
-            downloadState = headerDownloadState(songIds, currentDownloads)
+            downloadState = headerState
         }
     }
 

@@ -52,7 +52,7 @@ fun PlaylistDownloadPanelHost(
         combine(
             PlaylistDownloadCoordinator.jobs.map { it[playlistId] }.distinctUntilChanged(),
             workFlow,
-            downloadUtil.downloads,
+            downloadUtil.downloadsWithProgress,
         ) { job, qobuzWorkInfos, youtubeDownloads ->
             if (job == null) return@combine null
             val trackStates: Map<String, TrackDownloadSnapshot> =

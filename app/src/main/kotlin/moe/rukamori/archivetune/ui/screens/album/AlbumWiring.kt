@@ -25,7 +25,7 @@ import moe.rukamori.archivetune.innertube.models.AlbumItem
 import moe.rukamori.archivetune.download.DownloadUtil
 import moe.rukamori.archivetune.ui.utils.HeaderDownloadState
 import moe.rukamori.archivetune.ui.utils.ItemWrapper
-import moe.rukamori.archivetune.ui.utils.headerDownloadState
+import moe.rukamori.archivetune.ui.utils.observeHeaderDownload
 import moe.rukamori.archivetune.ui.screens.album.AlbumUiState
 
 @Immutable
@@ -143,9 +143,9 @@ fun AlbumDownloadSyncEffect(
             onDownloadStateChange(HeaderDownloadState.None)
             return@LaunchedEffect
         }
-        downloadUtil.downloads.collect { currentDownloads ->
+        downloadUtil.observeHeaderDownload(songIds).collect { (currentDownloads, headerState) ->
             onDownloadsChange(currentDownloads)
-            onDownloadStateChange(headerDownloadState(songIds, currentDownloads))
+            onDownloadStateChange(headerState)
         }
     }
 }

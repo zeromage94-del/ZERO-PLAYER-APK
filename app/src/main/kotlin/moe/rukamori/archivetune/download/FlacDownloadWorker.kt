@@ -97,7 +97,7 @@ class FlacDownloadWorker(
         )
     }
 
-    private suspend fun doDownload(): Result = withContext(Dispatchers.IO) {
+    private suspend fun doDownload(): Result = withContext(FlacDownloadDispatcher) {
         val songId = inputData.getString("songId") ?: return@withContext failWithReason(FlacDownloader.FlacFailureReason.MISSING_INPUT)
         val title = inputData.getString("title") ?: return@withContext failWithReason(FlacDownloader.FlacFailureReason.MISSING_INPUT)
         val artist = inputData.getString("artist") ?: return@withContext failWithReason(FlacDownloader.FlacFailureReason.MISSING_INPUT)
@@ -537,7 +537,7 @@ class FlacDownloadWorker(
                     val rangeStart = idx * chunkSize
                     if (rangeStart >= totalBytes) return@mapNotNull null
                     val rangeEnd = minOf(totalBytes - 1, rangeStart + chunkSize - 1)
-                    async(Dispatchers.IO) {
+                    async(FlacDownloadDispatcher) {
                         var segAttempt = 0
                         var segWritten = 0L
                         val segmentTotal = (rangeEnd - rangeStart + 1)

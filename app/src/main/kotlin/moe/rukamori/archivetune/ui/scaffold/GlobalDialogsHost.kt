@@ -115,6 +115,7 @@ fun BoxScope.GlobalDialogsHost(
     val playerConnection = LocalPlayerConnection.current
     val downloadUtil = LocalDownloadUtil.current
     val downloads by downloadUtil.downloads.collectAsStateWithLifecycle()
+    val downloadProgress by downloadUtil.downloadProgress.collectAsStateWithLifecycle()
     val batchSummary by downloadUtil.batchSummary.collectAsStateWithLifecycle()
     var batchTrackedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var activeSessionDismissed by remember { mutableStateOf(false) }
@@ -140,7 +141,7 @@ fun BoxScope.GlobalDialogsHost(
     }
 
     val downloadPopupState =
-        remember(downloads, activeDownloadIds, batchTrackedIds, activeSessionDismissed, batchSummary) {
+        remember(downloads, downloadProgress, activeDownloadIds, batchTrackedIds, activeSessionDismissed, batchSummary) {
             when {
                 !activeSessionDismissed &&
                     (activeDownloadIds.isNotEmpty() || (batchTrackedIds.isNotEmpty() && batchSummary == null)) -> {
@@ -163,7 +164,7 @@ fun BoxScope.GlobalDialogsHost(
                             Download.STATE_RESTARTING,
                             -> {
                                 val itemProgress =
-                                    download.percentDownloaded
+                                    (downloadProgress[id] ?: download.percentDownloaded)
                                         .takeIf { it >= 0f }
                                         ?.div(100f)
                                         ?: 0f

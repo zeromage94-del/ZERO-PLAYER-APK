@@ -51,6 +51,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -128,7 +130,8 @@ class DownloadUtil
         private val downloadScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         private val songUrlCache = DownloadStreamUrls()
         private val pacer = DownloadPacer()
-        private val downloadExecutor = Executors.newFixedThreadPool(DEFAULT_MAX_PARALLEL_DOWNLOADS)
+        private val downloadExecutor =
+            Executors.newFixedThreadPool(DEFAULT_MAX_PARALLEL_DOWNLOADS, backgroundThreadFactory("youtube-download"))
         private val downloadPreloadLock = Any()
         private var downloadPreloadTargetId: String? = null
         private var downloadPreloadJob: Job? = null
@@ -177,7 +180,10 @@ class DownloadUtil
                 }.build()
         }
 
-        val downloads = MutableStateFlow<Map<String, Download>>(emptyMap())
+        private val _downloads = MutableStateFlow<Map<String, Download>>(emptyMap())
+
+        /** Só muda quando um download muda de estado; o percentual sai em [downloadProgress]. */
+        val downloads: StateFlow<Map<String, Download>> = _downloads.asStateFlow()
         val completedDownloadIds = MutableStateFlow<Set<String>>(emptySet())
         private val _failureReasons = MutableStateFlow<Map<String, DownloadFailureReason>>(emptyMap())
         val failureReasons: StateFlow<Map<String, DownloadFailureReason>> = _failureReasons.asStateFlow()
@@ -189,33 +195,34 @@ class DownloadUtil
         private val batchFailedIds = mutableSetOf<String>()
         private val batchMatchFailedIds = mutableSetOf<String>()
 
-        // O DownloadManager só avisa mudanças de estado; o percentual durante o download é lido aqui.
-        private var progressPollJob: Job? = null
+        // O DownloadManager só avisa mudanças de estado. Estes são os Download vivos (o Media3 atualiza os bytes
+        // deles durante o download): dá para ler o progresso daqui sem passar pela main thread.
+        private val runningDownloads = MutableStateFlow<Map<String, Download>>(emptyMap())
+        private val runningSnapshots = MutableStateFlow<Map<String, Download>>(emptyMap())
+        private val _downloadProgress = MutableStateFlow<Map<String, Float>>(emptyMap())
+
+        /** Percentual (0 a 100) das músicas baixando agora. Só para telas que mostram progresso. */
+        val downloadProgress: StateFlow<Map<String, Float>> = _downloadProgress.asStateFlow()
+
+        /** [downloads] com os bytes e o percentual atuais. Só para telas que mostram progresso. */
+        val downloadsWithProgress: Flow<Map<String, Download>> =
+            combine(downloads, runningSnapshots, ::withLiveProgress).distinctUntilChanged()
 
         // Playlists entram na fila uma faixa por vez: a fila fica vazia por instantes entre elas.
         // O resumo do lote só fecha depois que a fila fica parada de verdade.
         private var batchSummaryJob: Job? = null
 
-        private fun ensureProgressPolling() {
-            if (progressPollJob?.isActive == true) return
-            progressPollJob =
-                downloadScope.launch(Dispatchers.Main) {
-                    while (true) {
-                        val current = downloadManager.currentDownloads
-                        val running = current.filter { it.state == Download.STATE_DOWNLOADING }
-                        if (running.isEmpty() && current.none { it.state == Download.STATE_QUEUED || it.state == Download.STATE_RESTARTING }) {
-                            break
-                        }
-                        if (running.isNotEmpty()) {
-                            downloads.update { map ->
-                                map.toMutableMap().apply {
-                                    running.forEach { put(it.request.id, it.toProgressSnapshot()) }
-                                }
-                            }
-                        }
-                        delay(PROGRESS_POLL_INTERVAL_MS)
-                    }
+        private suspend fun pollProgress(running: Map<String, Download>) {
+            while (true) {
+                val current = running.mapValues { it.value.toProgressSnapshot() }
+                if (isVisibleProgress(runningSnapshots.value, current)) {
+                    runningSnapshots.value = current
+                    _downloadProgress.value =
+                        current.mapValues { it.value.percentDownloaded }.filterValues { it >= 0f }
                 }
+                if (running.isEmpty()) return
+                delay(PROGRESS_POLL_INTERVAL_MS)
+            }
         }
 
         /** O lote foi cancelado: o resumo dele não aparece mais, nem depois que a fila parar. */
@@ -409,17 +416,15 @@ class DownloadUtil
                         ) {
                             val downloadId = download.request.id
                             val snapshot = download.toProgressSnapshot()
-                            downloads.update { map ->
-                                map.toMutableMap().apply {
-                                    set(downloadId, snapshot)
-                                }
+                            _downloads.update { map -> map + (downloadId to snapshot) }
+                            runningDownloads.update { map ->
+                                if (download.state == Download.STATE_DOWNLOADING) map + (downloadId to download) else map - downloadId
                             }
                             if (download.state == Download.STATE_QUEUED ||
                                 download.state == Download.STATE_DOWNLOADING ||
                                 download.state == Download.STATE_RESTARTING
                             ) {
                                 batchSummaryJob?.cancel()
-                                ensureProgressPolling()
                             }
                             if (download.state == Download.STATE_COMPLETED) {
                                 completedDownloadIds.update { it + downloadId }
@@ -501,7 +506,8 @@ class DownloadUtil
                             download: Download,
                         ) {
                             val downloadId = download.request.id
-                            downloads.update { map -> map - downloadId }
+                            _downloads.update { map -> map - downloadId }
+                            runningDownloads.update { map -> map - downloadId }
                             completedDownloadIds.update { it - downloadId }
                             UnreadableDownloads.remove(downloadId)
                             clearFailureReason(downloadId)
@@ -523,10 +529,12 @@ class DownloadUtil
                         completed.add(download.request.id)
                     }
                 }
-                downloads.value = result
+                _downloads.value = result
                 completedDownloadIds.value = completed
                 updateNextDownloadPreload(downloadManager)
             }
+            // Cada download que começa ou termina reinicia a leitura; sem nenhum baixando, ela para.
+            downloadScope.launch(Dispatchers.Default) { runningDownloads.collectLatest(::pollProgress) }
             downloadScope.launch {
                 var previousFingerprint: String? = null
                 YouTube.authStateFlow
@@ -541,7 +549,7 @@ class DownloadUtil
             }
         }
 
-        fun getDownload(songId: String): Flow<Download?> = downloads.map { it[songId] }
+        fun getDownload(songId: String): Flow<Download?> = downloads.map { it[songId] }.distinctUntilChanged()
 
         private fun Download.toProgressSnapshot(): Download {
             val progressSnapshot =
@@ -805,7 +813,7 @@ class DownloadUtil
         companion object {
             private const val TAG = "DownloadUtil"
             private const val DEFAULT_MAX_PARALLEL_DOWNLOADS = 3
-            private const val PROGRESS_POLL_INTERVAL_MS = 500L
+            private const val PROGRESS_POLL_INTERVAL_MS = 1_000L
             private const val BATCH_SETTLE_MS = 4_000L
             // Higher retry count so a flaky connection on a large FLAC is retried
             // several times before the download is marked failed.

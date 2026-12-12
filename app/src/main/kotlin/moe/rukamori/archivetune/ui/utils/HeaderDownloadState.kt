@@ -16,7 +16,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
+import moe.rukamori.archivetune.download.DownloadUtil
 import moe.rukamori.archivetune.playback.ExoDownloadService
 import moe.rukamori.archivetune.spotify.SpotifyPlaceholders
 
@@ -38,9 +43,19 @@ data class HeaderDownloadItem(
     val title: String,
 )
 
+/**
+ * Downloads e estado do cabeçalho de uma lista, calculados fora da main thread. O mapa é o mesmo enquanto nenhum
+ * download muda de estado: um avanço de percentual só redesenha o cabeçalho.
+ */
+fun DownloadUtil.observeHeaderDownload(songIds: List<String>): Flow<Pair<Map<String, Download>, HeaderDownloadState>> =
+    combine(downloads, downloadProgress) { states, progress -> states to headerDownloadState(songIds, states, progress) }
+        .distinctUntilChanged()
+        .flowOn(Dispatchers.Default)
+
 fun headerDownloadState(
     songIds: List<String>,
     downloads: Map<String, Download>,
+    progressPercent: Map<String, Float> = emptyMap(),
 ): HeaderDownloadState {
     if (songIds.isEmpty()) return HeaderDownloadState.None
 
@@ -64,7 +79,7 @@ fun headerDownloadState(
             Download.STATE_RESTARTING,
             -> {
                 val progress =
-                    download.percentDownloaded
+                    (progressPercent[songId] ?: download.percentDownloaded)
                         .takeIf { it >= 0f }
                         ?.div(100f)
                         ?: 0f

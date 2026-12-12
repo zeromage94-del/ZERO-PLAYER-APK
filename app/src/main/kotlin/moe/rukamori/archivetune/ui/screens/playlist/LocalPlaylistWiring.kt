@@ -91,7 +91,7 @@ import moe.rukamori.archivetune.ui.utils.HeaderDownloadItem
 import moe.rukamori.archivetune.ui.utils.HeaderDownloadState
 import moe.rukamori.archivetune.ui.utils.activeDownloadIds
 import moe.rukamori.archivetune.ui.utils.backToMain
-import moe.rukamori.archivetune.ui.utils.headerDownloadState
+import moe.rukamori.archivetune.ui.utils.observeHeaderDownload
 import moe.rukamori.archivetune.ui.utils.sendAddMissingDownloads
 import moe.rukamori.archivetune.ui.utils.sendRemoveDownloads
 import moe.rukamori.archivetune.utils.LikeSourceResolver
@@ -868,9 +868,9 @@ fun LocalPlaylistDownloadSyncEffect(
             onDownloadStateChange(HeaderDownloadState.None)
             return@LaunchedEffect
         }
-        downloadUtil.downloads.collect { currentDownloads ->
+        downloadUtil.observeHeaderDownload(songIds).collect { (currentDownloads, headerState) ->
             onDownloadsChange(currentDownloads)
-            onDownloadStateChange(headerDownloadState(songIds, currentDownloads))
+            onDownloadStateChange(headerState)
         }
     }
 }

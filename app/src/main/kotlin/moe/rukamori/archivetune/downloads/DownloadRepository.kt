@@ -89,7 +89,7 @@ class Media3DownloadRepository
                 )
             }.combine(
                 combine(
-                    downloadUtil.downloads.sample(350L),
+                    downloadUtil.downloadsWithProgress.sample(350L),
                     downloadUtil.failureReasons,
                 ) { downloads, failureReasons -> downloads to failureReasons },
             ) { snapshot, (downloads, failureReasons) ->

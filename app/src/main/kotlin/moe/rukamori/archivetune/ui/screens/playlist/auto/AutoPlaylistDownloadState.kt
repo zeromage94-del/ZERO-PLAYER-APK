@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.media3.exoplayer.offline.Download
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.withContext
@@ -72,11 +73,11 @@ fun AutoPlaylistDownloadSyncEffect(
             return@LaunchedEffect
         }
         withContext(Dispatchers.Default) {
-            downloadUtil.downloads
+            combine(downloadUtil.downloads, downloadUtil.downloadProgress, ::Pair)
                 .sample(350L)
                 .distinctUntilChanged()
-                .collect { currentDownloads ->
-                    val calculatedHeaderState = headerDownloadState(songIds, currentDownloads)
+                .collect { (currentDownloads, currentProgress) ->
+                    val calculatedHeaderState = headerDownloadState(songIds, currentDownloads, currentProgress)
                     val activeDownloads =
                         currentDownloads.values.filter {
                             it.state == Download.STATE_DOWNLOADING ||
@@ -92,7 +93,7 @@ fun AutoPlaylistDownloadSyncEffect(
                             var hasRunning = false
                             var hasPaused = false
                             activeDownloads.forEach { download ->
-                                val progress = download.percentDownloaded.takeIf { it >= 0f }?.div(100f) ?: 0f
+                                val progress = (currentProgress[download.request.id] ?: download.percentDownloaded).takeIf { it >= 0f }?.div(100f) ?: 0f
                                 progressTotal += progress.coerceIn(0f, 1f)
                                 if (download.state == Download.STATE_STOPPED) {
                                     hasPaused = hasPaused || download.stopReason == 1
