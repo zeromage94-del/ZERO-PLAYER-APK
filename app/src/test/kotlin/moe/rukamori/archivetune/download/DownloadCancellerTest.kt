@@ -6,6 +6,9 @@
 
 package moe.rukamori.archivetune.download
 
+import androidx.media3.exoplayer.offline.DownloadService
+import io.mockk.Runs
+import io.mockk.just
 import moe.rukamori.archivetune.downloads.currentDownloadBatch
 import android.app.job.JobInfo
 import android.app.job.JobScheduler
@@ -280,12 +283,16 @@ class DownloadCancellerTest {
     /** "Cancel" on the notice at the top of the app: the playlist must not stay "in the queue". */
     @Test
     fun cancellingTheActiveDownloadsCancelsTheirPlaylistRequest() = runBlocking {
+        mockkStatic(DownloadService::class)
+        every { DownloadService.sendRemoveDownload(any(), any(), any(), any()) } just Runs
         identifyingPlaylist("mine", PlaylistDownloadFormat.YOUTUBE, "a", "b")
         identifyingPlaylist("other", PlaylistDownloadFormat.YOUTUBE, "c")
 
         PlaylistDownloadCoordinator.cancelYouTubeRequests(context, setOf("b"), completedYoutubeIds = setOf("a"))
 
         awaitPhase("mine", PlaylistDownloadPhase.CANCELLED)
+        verify(timeout = 5_000) { DownloadService.sendRemoveDownload(any(), any(), "b", false) }
+        verify(exactly = 0) { DownloadService.sendRemoveDownload(any(), any(), "a", any()) }
         assertEquals(PlaylistDownloadPhase.IDENTIFYING, PlaylistDownloadCoordinator.jobs.value.getValue("other").phase)
     }
 
