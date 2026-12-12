@@ -604,7 +604,13 @@ jobs:
           - `app-gms-mobile-universal-release.apk`: funciona em qualquer celular (arquivo maior).
           - `app-foss-*`: variante sem serviços do Google (sem Chromecast).
 
-          **Novidades desta versão (2.0.2)**
+          **Novidades desta versão (2.0.3)**
+          - A fila de reprodução é mantida ao atualizar da 2.0.0 ou de uma versão anterior. Quem já passou pela 2.0.1 ou 2.0.2 não recupera a fila antiga.
+          - Downloads de playlists grandes atualizam a notificação no máximo uma vez por segundo, e o Android não descarta mais atualizações.
+          - Atualização do banco de dados corrigida: a biblioteca migra direto, sem precisar do reparo automático.
+          - APKs app-foss-*: quem usa a 2.0.1 ou a 2.0.0 precisa fazer backup, desinstalar e instalar esta versão, porque a assinatura mudou na 2.0.2. Desinstalar apaga os dados do app.
+
+          **Da versão 2.0.2**
           - Corrigida a assinatura dos APKs app-foss-*: agora usam a chave oficial do projeto, igual aos app-gms-*. Na 2.0.1 e na 2.0.0, o app-foss-mobile-universal-release.apk não instalava.
           - Se você usa o app-foss-mobile-arm64-release.apk de uma versão anterior, desinstale-o antes de instalar esta: a assinatura mudou. Desinstalar apaga os dados do app; faça um backup antes. Quem usa app-gms-* atualiza normalmente.
 

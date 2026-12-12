@@ -618,6 +618,7 @@ private class DatabaseCallback : RoomDatabase.Callback() {
         }
     }
 
+    /** Not part of the Room schema: the migration that reaches CURRENT_VERSION has to drop this index first. */
     private fun ensurePlaylistBrowseIdIndex(db: SupportSQLiteDatabase) {
         try {
             db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_playlist_browseId ON playlist (browseId) WHERE browseId IS NOT NULL")
@@ -1335,6 +1336,9 @@ private val SONG_FTS_TRIGGERS =
 private val MIGRATION_41_42 =
     object : Migration(41, 42) {
         override fun migrate(db: SupportSQLiteDatabase) {
+            // Created by DatabaseCallback.onOpen, not by the Room schema: left in place it fails
+            // Room's validation of `playlist`. onOpen creates it again after the upgrade.
+            db.execSQL("DROP INDEX IF EXISTS `index_playlist_browseId`")
             SONG_FTS_TRIGGERS.forEach { db.execSQL("DROP TRIGGER IF EXISTS `$it`") }
             db.execSQL("DROP TABLE IF EXISTS `song_fts`")
             db.execSQL(

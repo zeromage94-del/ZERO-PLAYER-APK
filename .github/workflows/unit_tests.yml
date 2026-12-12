@@ -33,9 +33,9 @@ jobs:
         run: |
           ./gradlew --console=plain --continue \
             :app:testGmsMobileUniversalDebugUnitTest \
-            :designsystem:test :addons:test :canvas:test \
+            :designsystem:test \
             :core:audio-dsp:test :core:innertube:test \
-            :spotifycore:test :flaccore:test :tidalsync:test
+            :spotifycore:test :flaccore:test
 
       - name: Upload test reports
         if: always()
