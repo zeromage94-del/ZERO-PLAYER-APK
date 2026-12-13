@@ -2,12 +2,6 @@
 
 package moe.rukamori.archivetune.ui.screens.recap
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -53,10 +47,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import kotlin.math.hypot
-import moe.rukamori.archivetune.LocalAnimationsDisabled
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.ui.theme.yumaClickable
-import moe.rukamori.archivetune.ui.utils.LocalAppContentObscured
+
+/** Parado: o lado mais claro da borda fica no canto de cima, perto da foto. */
+private const val BorderAngleDegrees = 200f
 
 @Composable
 internal fun RecapHomeEntryCard(
@@ -69,23 +64,6 @@ internal fun RecapHomeEntryCard(
     var cardBounds by remember { mutableStateOf(Rect.Zero) }
     var avatarBounds by remember { mutableStateOf(Rect.Zero) }
     val shape = RoundedCornerShape(20.dp)
-    val animationsDisabled = LocalAnimationsDisabled.current
-    val isAppObscured by LocalAppContentObscured.current
-    val animateBorder = !animationsDisabled && !isAppObscured
-    val animatedAngleState = if (animateBorder) {
-        val infiniteTransition = rememberInfiniteTransition(label = "recapEntryBorder")
-        infiniteTransition.animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 4500, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart,
-            ),
-            label = "recapEntryBorderAngle",
-        )
-    } else {
-        null
-    }
     val primaryColor = MaterialTheme.colorScheme.primary
     val tertiaryColor = MaterialTheme.colorScheme.tertiary
     val outlineColor = MaterialTheme.colorScheme.outlineVariant
@@ -150,9 +128,8 @@ internal fun RecapHomeEntryCard(
                     val radius = hypot(size.width, size.height) / 2f
                     onDrawWithContent {
                         drawContent()
-                        val angle = animatedAngleState?.value ?: 0f
                         clipPath(borderPath) {
-                            rotate(degrees = angle, pivot = centerOffset) {
+                            rotate(degrees = BorderAngleDegrees, pivot = centerOffset) {
                                 drawCircle(
                                     brush = sweepBrush,
                                     radius = radius,
