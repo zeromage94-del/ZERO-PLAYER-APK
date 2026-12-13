@@ -115,6 +115,9 @@ fun BackupAndRestore(
     var showLanSyncDialog by rememberSaveable { mutableStateOf(false) }
     var lanSyncUrl by rememberSaveable { mutableStateOf("") }
     var lanSyncBusy by remember { mutableStateOf(false) }
+    // Dentro da janela: um aviso na tela ficaria escondido atrás dela.
+    var lanSyncMessage by remember { mutableStateOf<String?>(null) }
+    var integrityCheckRunning by remember { mutableStateOf(false) }
     var integrityReport by remember { mutableStateOf<LocalIntegrityReport?>(null) }
     var pendingBackupCategories by remember { mutableStateOf(BackupCategory.entries.toSet()) }
     var pendingRestoreCategories by remember { mutableStateOf(BackupCategory.entries.toSet()) }
@@ -242,18 +245,30 @@ fun BackupAndRestore(
                         title = { Text(stringResource(R.string.lan_sync_title)) },
                         description = stringResource(R.string.lan_sync_subtitle),
                         icon = { Icon(painterResource(R.drawable.sync), null) },
-                        onClick = { showLanSyncDialog = true },
+                        onClick = {
+                            lanSyncMessage = null
+                            showLanSyncDialog = true
+                        },
                     )
                 }
 
                 item {
                     PreferenceEntry(
                         title = { Text(stringResource(R.string.integrity_check_title)) },
-                        description = stringResource(R.string.integrity_check_subtitle),
+                        description =
+                            stringResource(
+                                if (integrityCheckRunning) R.string.integrity_check_running else R.string.integrity_check_subtitle,
+                            ),
+                        isEnabled = !integrityCheckRunning,
                         icon = { Icon(painterResource(R.drawable.storage), null) },
                         onClick = {
+                            integrityCheckRunning = true
                             coroutineScope.launch {
-                                integrityReport = viewModel.inspectLocalDownloadsIntegrity(context)
+                                try {
+                                    integrityReport = viewModel.inspectLocalDownloadsIntegrity(context)
+                                } finally {
+                                    integrityCheckRunning = false
+                                }
                             }
                         },
                     )
@@ -270,6 +285,7 @@ fun BackupAndRestore(
                     enabled = !lanSyncBusy && lanSyncUrl.isNotBlank(),
                     onClick = {
                         lanSyncBusy = true
+                        lanSyncMessage = null
                         coroutineScope.launch {
                             val res = viewModel.pullLanSyncFromPc(lanSyncUrl)
                             lanSyncBusy = false
@@ -284,9 +300,7 @@ fun BackupAndRestore(
                                     context.getString(R.string.lan_sync_pull_success, bundle.favorites.size, bundle.playlists.size),
                                 )
                             }.onFailure { err ->
-                                snackbarHostState.showSnackbar(
-                                    context.getString(R.string.lan_sync_error, err.message ?: "erro"),
-                                )
+                                lanSyncMessage = context.getString(R.string.lan_sync_error, err.message ?: "erro")
                             }
                         }
                     },
@@ -298,6 +312,7 @@ fun BackupAndRestore(
                     enabled = !lanSyncBusy && lanSyncUrl.isNotBlank(),
                     onClick = {
                         lanSyncBusy = true
+                        lanSyncMessage = null
                         coroutineScope.launch {
                             val res = viewModel.pushLanSyncToPc(lanSyncUrl)
                             lanSyncBusy = false
@@ -307,9 +322,7 @@ fun BackupAndRestore(
                                     context.getString(R.string.lan_sync_push_success, favCount, plCount),
                                 )
                             }.onFailure { err ->
-                                snackbarHostState.showSnackbar(
-                                    context.getString(R.string.lan_sync_error, err.message ?: "erro"),
-                                )
+                                lanSyncMessage = context.getString(R.string.lan_sync_error, err.message ?: "erro")
                             }
                         }
                     },
@@ -337,18 +350,15 @@ fun BackupAndRestore(
                     enabled = !lanSyncBusy,
                     onClick = {
                         lanSyncBusy = true
+                        lanSyncMessage = null
                         coroutineScope.launch {
                             val discovered = viewModel.discoverLanSyncPc()
                             lanSyncBusy = false
                             discovered.onSuccess { peer ->
                                 lanSyncUrl = peer.url
-                                snackbarHostState.showSnackbar(
-                                    context.getString(R.string.lan_sync_detected_pc, peer.deviceName),
-                                )
-                            }.onFailure { err ->
-                                snackbarHostState.showSnackbar(
-                                    context.getString(R.string.lan_sync_error, err.message ?: "PC não encontrado"),
-                                )
+                                lanSyncMessage = context.getString(R.string.lan_sync_detected_pc, peer.deviceName)
+                            }.onFailure {
+                                lanSyncMessage = context.getString(R.string.lan_sync_not_found)
                             }
                         }
                     },
@@ -356,9 +366,10 @@ fun BackupAndRestore(
                 ) {
                     Text(stringResource(R.string.lan_sync_detect_button))
                 }
-                if (lanSyncBusy) {
+                val lanSyncStatus = if (lanSyncBusy) stringResource(R.string.lan_sync_connecting) else lanSyncMessage
+                if (lanSyncStatus != null) {
                     Text(
-                        text = stringResource(R.string.lan_sync_connecting),
+                        text = lanSyncStatus,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary,
                     )

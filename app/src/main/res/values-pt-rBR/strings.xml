@@ -1312,7 +1312,7 @@
     <string name="backup_category_settings">Configurações do app</string>
     <string name="backup_category_settings_desc">Aparência, reprodução e preferências</string>
     <string name="backup_category_account">Detalhes da conta</string>
-    <string name="backup_category_account_desc">Credenciais do YouTube, Spotify e proxy</string>
+    <string name="backup_category_account_desc">Credenciais do YouTube, Spotify, Qobuz, IA e proxy</string>
     <string name="internal_service">Serviço interno</string>
     <string name="external_service">Serviço externo</string>
     <string name="restore_invalid_file">O arquivo selecionado não é um arquivo de backup válido.</string>
@@ -2218,6 +2218,9 @@
     <string name="lan_sync_error">Falha na sincronização Wi-Fi: %1$s</string>
     <string name="lan_sync_detect_button">Detectar PC na rede Wi-Fi</string>
     <string name="lan_sync_detected_pc">%1$s encontrado na rede local</string>
+    <string name="lan_sync_not_found">Nenhum PC encontrado. Abra o Zero Music PC na mesma rede Wi-Fi</string>
+    <string name="integrity_check_running">Verificando seus arquivos…</string>
+    <string name="import_no_songs_found">Nenhuma música encontrada neste arquivo</string>
     <string name="integrity_check_title">Verificar integridade dos downloads</string>
     <string name="integrity_check_subtitle">Detecta arquivos de 0 bytes, cabeçalhos corrompidos e .part órfãos</string>
     <string name="integrity_check_summary">Verificados %1$d arquivo(s) de áudio:\n• Vazios (0 bytes): %2$d\n• Cabeçalhos corrompidos: %3$d\n• Arquivos .part órfãos: %4$d</string>

@@ -30,8 +30,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import moe.rukamori.archivetune.MainActivity
 import moe.rukamori.archivetune.R
+import moe.rukamori.archivetune.constants.OpenRouterApiKeyEncryptedKey
+import moe.rukamori.archivetune.constants.QobuzAppIdKey
+import moe.rukamori.archivetune.constants.QobuzAppSecretKey
+import moe.rukamori.archivetune.constants.QobuzUserAuthTokenKey
+import moe.rukamori.archivetune.constants.SavedAccountsKey
 import moe.rukamori.archivetune.db.InternalDatabase
 import moe.rukamori.archivetune.db.MusicDatabase
 import moe.rukamori.archivetune.db.entities.ArtistEntity
@@ -62,7 +66,6 @@ import java.io.StringReader
 import java.util.zip.ZipEntry
 import javax.inject.Inject
 import kotlin.math.roundToInt
-import kotlin.system.exitProcess
 
 data class BackupRestoreProgressUi(
     val title: String,
@@ -464,8 +467,7 @@ class BackupRestoreViewModel
                     }
 
                     _backupRestoreProgress.value = null
-                    context.startActivity(Intent(context, MainActivity::class.java))
-                    exitProcess(0)
+                    context.restartApp()
                 } catch (e: Exception) {
                     reportException(e)
                     withContext(Dispatchers.Main) {
@@ -707,7 +709,7 @@ class BackupRestoreViewModel
                 Toast
                     .makeText(
                         context,
-                        "No songs found. Invalid file, or perhaps no song matches were found.",
+                        context.getString(R.string.import_no_songs_found),
                         Toast.LENGTH_SHORT,
                     ).show()
             }
@@ -762,7 +764,7 @@ class BackupRestoreViewModel
                 Toast
                     .makeText(
                         context,
-                        "No songs found. Invalid file, or perhaps no song matches were found.",
+                        context.getString(R.string.import_no_songs_found),
                         Toast.LENGTH_SHORT,
                     ).show()
             }
@@ -961,6 +963,12 @@ class BackupRestoreViewModel
                     "spotify_access_token_expires_at",
                     "spotify_account_name",
                     "spotify_account_avatar_url",
+                    // Guarda o cookie de cada conta salva do YouTube.
+                    SavedAccountsKey.name,
+                    QobuzAppIdKey.name,
+                    QobuzAppSecretKey.name,
+                    QobuzUserAuthTokenKey.name,
+                    OpenRouterApiKeyEncryptedKey.name,
                 )
         }
     }

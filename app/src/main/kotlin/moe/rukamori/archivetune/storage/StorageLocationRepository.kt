@@ -646,7 +646,7 @@ private fun Context.defaultCacheDirectory(kind: StorageFolderKind): File =
 
 private fun Context.defaultStorageRootDirectory(): File = filesDir
 
-private fun Context.restartApp() {
+internal fun Context.restartApp() {
     packageManager.getLaunchIntentForPackage(packageName)?.let { launchIntent ->
         launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         startActivity(launchIntent)

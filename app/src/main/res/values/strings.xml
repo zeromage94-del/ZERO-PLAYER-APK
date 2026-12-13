@@ -1613,7 +1613,7 @@
     <string name="backup_category_settings">App Settings</string>
     <string name="backup_category_settings_desc">Appearance, playback &amp; preferences</string>
     <string name="backup_category_account">Account Details</string>
-    <string name="backup_category_account_desc">YouTube, Spotify &amp; proxy credentials</string>
+    <string name="backup_category_account_desc">YouTube, Spotify, Qobuz, AI &amp; proxy credentials</string>
     <string name="internal_service">Internal Service</string>
     <string name="external_service">External Service</string>
     <string name="restore_invalid_file">The selected file is not a valid backup archive.</string>
@@ -2222,6 +2222,9 @@
     <string name="lan_sync_error">Wi-Fi sync failed: %1$s</string>
     <string name="lan_sync_detect_button">Auto-detect PC on Wi-Fi</string>
     <string name="lan_sync_detected_pc">Found %1$s on local network</string>
+    <string name="lan_sync_not_found">No PC found. Open Zero Music PC on the same Wi-Fi network</string>
+    <string name="integrity_check_running">Checking your files…</string>
+    <string name="import_no_songs_found">No songs found in this file</string>
     <string name="integrity_check_title">Check local downloads integrity</string>
     <string name="integrity_check_subtitle">Detect 0-byte files, corrupt headers and orphan .part files</string>
     <string name="integrity_check_summary">Scanned %1$d audio file(s):\n• Empty (0 bytes): %2$d\n• Corrupt headers: %3$d\n• Orphan .part files: %4$d</string>
