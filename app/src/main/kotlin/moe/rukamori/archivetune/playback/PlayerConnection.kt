@@ -157,6 +157,9 @@ class PlayerConnection(
 
     val audioFormat = MutableStateFlow<String?>(null)
 
+    /** Changes when the position jumps: another track, or a seek from a headset or the notification. */
+    val positionJumps = MutableStateFlow(0)
+
     val error = MutableStateFlow<PlaybackException?>(null)
     val waitingForNetworkConnection = service.waitingForNetworkConnection
     val queueRestoreCompleted = service.queueRestoreCompleted
@@ -323,6 +326,14 @@ class PlayerConnection(
         currentMediaItemIndex.value = player.currentMediaItemIndex
         currentWindowIndex.value = player.getCurrentQueueIndex()
         updateCanSkipPreviousAndNext()
+    }
+
+    override fun onPositionDiscontinuity(
+        oldPosition: Player.PositionInfo,
+        newPosition: Player.PositionInfo,
+        reason: Int,
+    ) {
+        positionJumps.value++
     }
 
     override fun onTimelineChanged(

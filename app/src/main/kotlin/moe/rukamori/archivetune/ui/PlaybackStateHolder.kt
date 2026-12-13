@@ -29,6 +29,7 @@ class PlaybackStateHolder(
     private val updateUiState: ((PlayerUiState) -> PlayerUiState) -> Unit,
     private val onResetLyrics: () -> Unit,
     private val onManageTicker: (Boolean) -> Unit,
+    private val onPositionJump: () -> Unit,
 ) {
     private val sleepTimer get() = playerConnectionProvider()?.service?.sleepTimer
 
@@ -198,6 +199,13 @@ class PlaybackStateHolder(
                     updateUiState { it.copy(isPlaying = playing) }
                     onManageTicker(playing)
                 }
+        }
+
+        coroutineScope.launch {
+            connectionFlow
+                .filterNotNull()
+                .flatMapLatest { it.positionJumps }
+                .collect { onPositionJump() }
         }
 
         coroutineScope.launch {

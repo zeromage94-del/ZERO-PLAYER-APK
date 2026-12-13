@@ -194,6 +194,7 @@ class PlayerViewModel @Inject constructor(
         updateUiState = { transform -> _uiState.update(transform) },
         onResetLyrics = { lyricsDelegate.resetLyrics() },
         onManageTicker = { playing -> manageTicker(playing) },
+        onPositionJump = { progressTicker.syncPosition() },
     )
 
     private val _event = Channel<PlayerEvent>(Channel.BUFFERED)

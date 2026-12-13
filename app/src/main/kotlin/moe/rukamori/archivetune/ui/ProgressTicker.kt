@@ -25,20 +25,25 @@ class ProgressTicker(
         if (isPlaying) {
             tickerJob = coroutineScope.launch {
                 while (isActive) {
-                    val player = audioPlayerProvider()
-                    if (player != null && !isUserSeeking) {
-                        val position = player.currentPosition
-                        updatePlaybackProgress(position)
-                        val duration = player.duration
-                        val validDuration = if (duration > 0L && duration != C.TIME_UNSET) duration else null
-                        if (validDuration != null) {
-                            updateDuration(validDuration)
-                        }
-                        onLyricsProgressUpdate(position)
-                    }
+                    syncPosition()
                     delay(250)
                 }
             }
+        }
+    }
+
+    /** Reads the player once. Paused, nothing else tells the screen that the position jumped. */
+    fun syncPosition() {
+        val player = audioPlayerProvider()
+        if (player != null && !isUserSeeking) {
+            val position = player.currentPosition
+            updatePlaybackProgress(position)
+            val duration = player.duration
+            val validDuration = if (duration > 0L && duration != C.TIME_UNSET) duration else null
+            if (validDuration != null) {
+                updateDuration(validDuration)
+            }
+            onLyricsProgressUpdate(position)
         }
     }
 
