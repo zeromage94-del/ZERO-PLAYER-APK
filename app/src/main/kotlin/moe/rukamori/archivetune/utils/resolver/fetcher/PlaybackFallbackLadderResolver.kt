@@ -242,6 +242,7 @@ internal object PlaybackFallbackLadderResolver {
                 }
 
             if (streamPlayerResponse == null) {
+                Timber.tag(TAG).w("No player response for %s from %s", videoId, PlaybackClientSelector.describeClient(client))
                 if (moe.rukamori.archivetune.BuildConfig.DEBUG) {
                     moe.rukamori.archivetune.playback.PlaybackTiming.log(
                         "STREAM_CLIENT_FAILED",

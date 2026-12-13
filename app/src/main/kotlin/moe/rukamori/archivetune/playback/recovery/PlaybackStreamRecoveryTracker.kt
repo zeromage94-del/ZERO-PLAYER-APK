@@ -8,6 +8,8 @@ package moe.rukamori.archivetune.playback.recovery
 
 internal class PlaybackStreamRecoveryTracker {
     private var attemptedMediaId: String? = null
+    private var refusedStreamMediaId: String? = null
+    private var refusedStreamRetries = 0
 
     fun registerRetryAttempt(mediaId: String): Boolean {
         if (attemptedMediaId == mediaId) return false
@@ -15,9 +17,23 @@ internal class PlaybackStreamRecoveryTracker {
         return true
     }
 
+    /** Each refused stream rules out one more client, so another attempt asks a different one. */
+    fun registerRefusedStreamRetry(mediaId: String): Boolean {
+        if (refusedStreamMediaId != mediaId) {
+            refusedStreamMediaId = mediaId
+            refusedStreamRetries = 0
+        }
+        if (refusedStreamRetries >= MAX_REFUSED_STREAM_RETRIES) return false
+        refusedStreamRetries++
+        return true
+    }
+
     fun onPlaybackRecovered(mediaId: String?) {
         if (mediaId != null && attemptedMediaId == mediaId) {
             attemptedMediaId = null
+        }
+        if (mediaId != null && refusedStreamMediaId == mediaId) {
+            refusedStreamMediaId = null
         }
     }
 
@@ -25,5 +41,12 @@ internal class PlaybackStreamRecoveryTracker {
         if (attemptedMediaId != currentMediaId) {
             attemptedMediaId = null
         }
+        if (refusedStreamMediaId != currentMediaId) {
+            refusedStreamMediaId = null
+        }
+    }
+
+    private companion object {
+        const val MAX_REFUSED_STREAM_RETRIES = 3
     }
 }

@@ -1,0 +1,103 @@
+/*
+ * YumaPlayer (2026) | Modified work by MuwMix
+ * ArchiveTune (2026) | Original work by © Rukamori
+ * GPL-3.0 License | Contributors: see git history
+ */
+
+package moe.rukamori.archivetune.innertube.live
+
+import kotlinx.coroutines.runBlocking
+import moe.rukamori.archivetune.innertube.YouTube
+import moe.rukamori.archivetune.innertube.models.SongItem
+import moe.rukamori.archivetune.innertube.models.YouTubeClient
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Test
+
+/** Searches and plays real songs on YouTube. Runs only with ZP_SERVICE_CHECK=true. */
+class YouTubeServiceCheck {
+    @Before
+    fun onlyWhenAsked() = assumeTrue(System.getenv("ZP_SERVICE_CHECK") == "true")
+
+    @Test
+    fun songsAreFoundAndTheirAudioDownloads() {
+        val problems = SONGS.mapNotNull { song -> problemWith(song)?.let { "$song: $it" } }
+        println("YouTube check: ${SONGS.size - problems.size} of ${SONGS.size} songs OK")
+        problems.forEach(::println)
+
+        // GitHub's addresses are often asked to sign in. That says nothing about the app.
+        val blocked = problems.count { BLOCKED in it }
+        assumeTrue("YouTube asked this machine to sign in, so nothing was checked", blocked < SONGS.size)
+        assertTrue(problems.joinToString("\n"), problems.size - blocked <= ALLOWED_FAILURES)
+    }
+
+    private fun problemWith(song: String): String? =
+        runBlocking {
+            if (YouTube.visitorData == null) YouTube.visitorData = YouTube.visitorData().getOrNull()
+            val started = System.nanoTime()
+            val found =
+                YouTube
+                    .search(query = song, filter = YouTube.SearchFilter.FILTER_SONG, useAccountContext = false)
+                    .getOrElse { return@runBlocking "search failed: ${describe(it)}" }
+                    .items
+                    .filterIsInstance<SongItem>()
+                    .firstOrNull() ?: return@runBlocking "search found no song"
+            val searched = System.nanoTime()
+            val player =
+                YouTube
+                    .player(videoId = found.id, client = YouTubeClient.VISIONOS)
+                    .getOrElse { return@runBlocking "player failed: ${describe(it)}" }
+            val status = player.playabilityStatus
+            if (status.status != "OK") {
+                val blocked = status.status == "LOGIN_REQUIRED"
+                return@runBlocking "${if (blocked) BLOCKED else "player said"} ${status.status}: ${status.reason}"
+            }
+            val url =
+                player.streamingData
+                    ?.adaptiveFormats
+                    ?.filter { it.isAudio }
+                    ?.maxByOrNull { it.bitrate }
+                    ?.url ?: return@runBlocking "no audio URL in the answer"
+            val resolved = System.nanoTime()
+            val request =
+                Request
+                    .Builder()
+                    .url(url)
+                    .header("User-Agent", YouTubeClient.VISIONOS.userAgent)
+                    .header("Range", "bytes=0-65535")
+                    .build()
+            http.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@runBlocking "audio answered HTTP ${response.code}"
+                if (response.body.bytes().isEmpty()) return@runBlocking "audio came empty"
+            }
+            println(
+                "$song: search ${ms(started, searched)} ms, player ${ms(searched, resolved)} ms, " +
+                    "audio ${ms(resolved, System.nanoTime())} ms",
+            )
+            null
+        }
+
+    private fun ms(
+        from: Long,
+        to: Long,
+    ) = (to - from) / 1_000_000
+
+    private fun describe(error: Throwable) = "${error.javaClass.simpleName} ${error.message.orEmpty().take(300)}"
+
+    private companion object {
+        const val BLOCKED = "sign-in wanted:"
+        const val ALLOWED_FAILURES = 1
+        val http = OkHttpClient()
+        val SONGS =
+            listOf(
+                "The Killers Mr. Brightside",
+                "Queen Bohemian Rhapsody",
+                "Michael Jackson Billie Jean",
+                "Legião Urbana Tempo Perdido",
+                "Duran Duran Ordinary World",
+            )
+    }
+}

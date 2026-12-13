@@ -112,7 +112,7 @@ class MainIntentRouter(
         activity.lifecycleScope.launch {
             repeat(200) {
                 if (runCatching { navController.graph }.isSuccess) {
-                    navController.navigate(route) { launchSingleTop = true }
+                    navController.openRoute(route)
                     return@launch
                 }
                 delay(50)

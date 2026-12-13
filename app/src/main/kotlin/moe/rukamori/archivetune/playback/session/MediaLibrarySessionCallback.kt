@@ -8,6 +8,7 @@ package moe.rukamori.archivetune.playback.session
 
 import android.content.Context
 import android.os.Bundle
+import android.os.Handler
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.session.LibraryResult
@@ -87,6 +88,18 @@ class MediaLibrarySessionCallback
                     .build(),
                 connectionResult.availablePlayerCommands,
             )
+        }
+
+        override fun onPlayerCommandRequest(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            playerCommand: Int,
+        ): Int {
+            val player = session.player
+            ErrorSkipRecovery.onCommand(player, playerCommand) { resume ->
+                Handler(player.applicationLooper).post(resume)
+            }
+            return super.onPlayerCommandRequest(session, controller, playerCommand)
         }
 
         override fun onCustomCommand(

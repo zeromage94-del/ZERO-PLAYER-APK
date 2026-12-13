@@ -130,6 +130,11 @@ object LibraryCheck {
     fun existingIsAdequate(existing: FlacInfo?, requestedBits: Int, requestedRate: Int): Boolean =
         existing != null && existing.bitsPerSample >= requestedBits && existing.sampleRate >= requestedRate
 
+    /** O que a fonte oferece não passa do que o arquivo já tem? Qualidade desconhecida: baixa. */
+    fun sourceIsNoBetter(existing: FlacInfo, sourceBits: Int?, sourceRate: Int?): Boolean =
+        sourceBits != null && sourceRate != null && sourceBits > 0 && sourceRate > 0 &&
+            existingIsAdequate(existing, sourceBits, sourceRate)
+
     data class Spectral(val cutoffKhz: Double, val ratioDb: Double, val verdict: String) {
         /** Corte abaixo de ~17 kHz num FLAC: provavelmente veio de MP3/AAC convertido. */
         val suspicious: Boolean get() = cutoffKhz < 17.0

@@ -16,7 +16,9 @@ import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.spotify.SpotifyPlaceholders
+import moe.rukamori.archivetune.utils.PlaybackErrorMapper
 import moe.rukamori.archivetune.utils.StreamClientUtils
+import moe.rukamori.archivetune.utils.StreamUrlCache
 import moe.rukamori.archivetune.utils.YTPlayerUtils
 import moe.rukamori.archivetune.utils.isLocalMediaId
 import moe.rukamori.archivetune.utils.reportException
@@ -200,6 +202,12 @@ class StreamErrorRouter(
             }
         }
 
+        Timber.tag(TAG).w(
+            "Gave up on %s: %s, %s",
+            currentMediaId,
+            error.errorCodeName,
+            PlaybackErrorMapper.describeFailure(error),
+        )
         return if (playerActions.shouldAutoSkipOnError()) {
             skipOnError()
             RecoveryDecision.SkipNext
@@ -266,20 +274,31 @@ class StreamErrorRouter(
         cacheOps.invalidateLosslessUrlCache(streamMediaId)
         cacheOps.removeExtractorPlaybackUrl(streamMediaId)
         YTPlayerUtils.invalidateCachedStreamUrls(streamMediaId)
+        val ruledOutClient =
+            !failedExpiredUrl &&
+                cachedExtractorFailedUrl == null &&
+                StreamUrlCache.isRefusal(responseException.responseCode) &&
+                failedUrl.contains("googlevideo.com/")
         if (!failedExpiredUrl && cachedExtractorFailedUrl == null && requestProfile.clientKey.isNotEmpty()) {
             YTPlayerUtils.markStreamClientFailed(streamMediaId, requestProfile.clientKey, responseException.responseCode)
         }
 
-        if (!playerActions.registerRetryAttempt(mediaId)) {
-            return false
-        }
-
-        Timber.tag(TAG).i(
-            "Retrying playback for %s after stream HTTP %d from %s failed",
+        val canRetry =
+            if (ruledOutClient) {
+                playerActions.registerRefusedStreamRetry(mediaId)
+            } else {
+                playerActions.registerRetryAttempt(mediaId)
+            }
+        Timber.tag(TAG).w(
+            "Audio of %s answered HTTP %d to client %s (expired URL: %b); %s",
             mediaId,
             responseException.responseCode,
             requestProfile.variantLabel,
+            failedExpiredUrl,
+            if (canRetry) "trying again" else "no more attempts",
         )
+        if (!canRetry) return false
+
         playerActions.prepare()
         return true
     }

@@ -170,6 +170,7 @@ internal object VisionOsFastPathResolver {
             Timber.tag(TAG).w(e, "VISIONOS fast path encountered unexpected error for %s", videoId)
             fallbackReason = "exception_${e.javaClass.simpleName}"
         }
+        Timber.tag(TAG).w("VISIONOS could not play %s (%s); trying the other clients", videoId, fallbackReason)
 
         moe.rukamori.archivetune.playback.PlaybackTiming.log(
             "FAST_PATH_FALLBACK",

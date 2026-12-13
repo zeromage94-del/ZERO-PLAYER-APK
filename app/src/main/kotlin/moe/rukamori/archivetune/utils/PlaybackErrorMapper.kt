@@ -9,6 +9,7 @@ package moe.rukamori.archivetune.utils
 import androidx.media3.common.PlaybackException
 import io.ktor.client.plugins.ClientRequestException
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CancellationException
 import moe.rukamori.archivetune.innertube.network.PlaybackAuthState
 import moe.rukamori.archivetune.innertube.models.response.PlayerResponse
 import timber.log.Timber
@@ -179,10 +180,25 @@ object PlaybackErrorMapper {
         val failure = result.exceptionOrNull()
         if (failure != null) {
             throwInvalidPlaybackLoginContextIfNeeded(videoId, authState, failure)
+            if (failure !is CancellationException) {
+                Timber.tag(logTag).w("YouTube refused the player request for %s: %s", videoId, describeFailure(failure))
+            }
             return null
         }
         return result.getOrNull()
     }
+
+    /** Short reason for the log: the deepest cause on one line, without URLs (they carry session data). */
+    fun describeFailure(failure: Throwable): String {
+        val cause = generateSequence(failure) { it.cause }.take(MAX_CAUSE_DEPTH).last()
+        val message = cause.message.orEmpty().replace(URL, "<url>").replace(BLANKS, " ").trim()
+        return "${cause.javaClass.simpleName}: ${message.take(MAX_REASON_LENGTH)}"
+    }
+
+    private val URL = Regex("""https?://[^\s"')]+""")
+    private val BLANKS = Regex("""\s+""")
+    private const val MAX_CAUSE_DEPTH = 10
+    private const val MAX_REASON_LENGTH = 300
 }
 
 internal fun Throwable.isJavaScriptPlayerExtractorFailure(): Boolean =

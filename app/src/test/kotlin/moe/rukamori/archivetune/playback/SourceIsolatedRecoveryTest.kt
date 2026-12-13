@@ -208,6 +208,44 @@ class SourceIsolatedRecoveryTest {
     }
 
     @Test
+    fun aRefusedYouTubeStreamUsesItsOwnRetryLimit() {
+        val playerActions =
+            mockk<PlaybackRecoveryEngine.PlayerActions>(relaxed = true) {
+                every { registerRetryAttempt(any()) } returns false
+                every { registerRefusedStreamRetry(any()) } returnsMany listOf(true, true, true, false)
+            }
+        val cacheOps =
+            mockk<PlaybackRecoveryEngine.CacheOps>(relaxed = true) {
+                every { getCachedFailedPlaybackUrl(any(), any()) } returns null
+                every { getCachedExtractorFailedPlaybackUrl(any(), any()) } returns null
+            }
+        val router =
+            StreamErrorRouter(
+                scope = CoroutineScope(Dispatchers.Unconfined),
+                playerActions = playerActions,
+                cacheOps = cacheOps,
+                networkState = mockk(relaxed = true),
+                loginPrompt = mockk(relaxed = true),
+                networkStallReviver = mockk(relaxed = true),
+            )
+        val url = "https://rr1.googlevideo.com/videoplayback?c=WEB_CREATOR&expire=9999999999"
+        val refused =
+            HttpDataSource.InvalidResponseCodeException(
+                403,
+                "Forbidden",
+                null,
+                emptyMap(),
+                DataSpec.Builder().setUri(Uri.parse(url)).build(),
+                byteArrayOf(),
+            )
+
+        val retries = List(4) { router.retryPlaybackAfterStreamFailure(mediaId, false, refused) }
+
+        assertEquals(listOf(true, true, true, false), retries)
+        verify(exactly = 3) { playerActions.prepare() }
+    }
+
+    @Test
     fun testActualPlaybackSourcesAtomicUpdateProtectsCurrentlyPlayingTrack() {
         val sourcesFlow = MutableStateFlow<Map<String, PlaybackSource>>(emptyMap())
         val currentPlayingId = "trackCurrent"

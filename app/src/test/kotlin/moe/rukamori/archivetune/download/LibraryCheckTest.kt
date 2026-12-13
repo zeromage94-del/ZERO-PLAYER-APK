@@ -93,6 +93,16 @@ class LibraryCheckTest {
         assertFalse(LibraryCheck.existingIsAdequate(null, 16, 44100))
     }
 
+    @Test
+    fun `faixa que so existe em 16 bits nao e baixada de novo`() {
+        val cd = LibraryCheck.FlacInfo(44100, 16, 2, 1)
+        assertTrue(LibraryCheck.sourceIsNoBetter(cd, 16, 44100))
+        assertFalse(LibraryCheck.sourceIsNoBetter(cd, 24, 44100))
+        assertFalse(LibraryCheck.sourceIsNoBetter(cd, 24, 96000))
+        assertFalse(LibraryCheck.sourceIsNoBetter(cd, null, 44100))
+        assertFalse(LibraryCheck.sourceIsNoBetter(cd, 16, 0))
+    }
+
     private fun tones(topHz: Int, sr: Int = 44100): FloatArray {
         val rnd = java.util.Random(1)
         val freqs = (100 until topHz step 50).map { it.toDouble() to rnd.nextDouble() * 6.28 }
