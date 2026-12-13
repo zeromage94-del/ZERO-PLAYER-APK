@@ -26,6 +26,7 @@ import moe.rukamori.archivetune.ui.component.COLLAPSED_ANCHOR
 import moe.rukamori.archivetune.ui.component.DISMISSED_ANCHOR
 import moe.rukamori.archivetune.ui.component.EXPANDED_ANCHOR
 import moe.rukamori.archivetune.ui.navigation.awaitRestorablePlayback
+import moe.rukamori.archivetune.ui.navigation.openRoute
 import moe.rukamori.archivetune.ui.state.PlayerEvent
 import moe.rukamori.archivetune.utils.rememberPreference
 
@@ -50,9 +51,7 @@ internal fun PlayerOverlayEffects(
                     context.startActivity(Intent.createChooser(intent, null))
                 }
                 is PlayerEvent.Navigate -> {
-                    navController.navigate(event.route) {
-                        launchSingleTop = true
-                    }
+                    navController.openRoute(event.route)
                 }
                 is PlayerEvent.ShowToast -> {
                     Toast.makeText(context, event.messageRes, Toast.LENGTH_SHORT).show()
