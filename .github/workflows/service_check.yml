@@ -26,10 +26,9 @@ jobs:
           java-version: 21
           distribution: "temurin"
 
+      # Keeps the libraries between runs: Maven Central sometimes answers 429 to GitHub.
       - name: Set Up Gradle
         uses: gradle/actions/setup-gradle@v6
-        with:
-          cache-read-only: true
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
