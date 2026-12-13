@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.constants.AppFontPreference
@@ -18,6 +19,7 @@ import moe.rukamori.archivetune.constants.LyricsRomanizeHindiKey
 import moe.rukamori.archivetune.constants.LyricsRomanizeJapaneseKey
 import moe.rukamori.archivetune.constants.LyricsRomanizeKoreanKey
 import moe.rukamori.archivetune.constants.LyricsRomanizeOtherLanguagesKey
+import moe.rukamori.archivetune.constants.PauseSearchHistoryKey
 import moe.rukamori.archivetune.lyrics.language.LyricsRomanizationPreferences
 import moe.rukamori.archivetune.utils.dataStore
 import javax.inject.Inject
@@ -112,8 +114,8 @@ class SettingsRepositoryImpl @Inject constructor(
         sharedPrefs.edit().putBoolean("is_first_launch", isFirst).apply()
     }
 
-    override fun isSearchHistoryPaused(): Boolean =
-        prefs.getBoolean("pause_search_history", false)
+    override suspend fun isSearchHistoryPaused(): Boolean =
+        context.dataStore.data.first()[PauseSearchHistoryKey] ?: false
 
     override fun isImmersiveEnabled(): Boolean =
         prefs.getBoolean("immersive_enabled", false)
