@@ -51,6 +51,7 @@ object FlacDownloader {
     const val OUT_FINISHED_AT = "finishedAt"
     const val OUT_FAILURE_REASON = "failureReason"
     const val OUT_FAILURE_DETAIL = "failureDetail"
+    const val OUT_HTTP_CODE = "httpCode"
 
     /** Faixa/disco no álbum (opcionais): viram TRACKNUMBER/DISCNUMBER no FLAC. */
     const val KEY_TRACK_NUMBER = "trackNumber"

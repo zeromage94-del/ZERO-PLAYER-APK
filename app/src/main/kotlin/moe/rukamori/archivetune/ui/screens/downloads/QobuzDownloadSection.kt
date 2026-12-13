@@ -1,5 +1,7 @@
 package moe.rukamori.archivetune.ui.screens.downloads
 
+import moe.rukamori.archivetune.download.FlacDownloader.FlacFailureReason
+import moe.rukamori.archivetune.downloads.QobuzFailedItem
 import moe.rukamori.archivetune.ui.theme.yumaSegmentPosition
 import moe.rukamori.archivetune.ui.theme.yumaGlassCard
 import moe.rukamori.archivetune.ui.theme.YumaSegmentPosition
@@ -57,6 +59,7 @@ import moe.rukamori.archivetune.ui.utils.formatFileSize
 private const val CONTENT_TYPE_QOBUZ_HEADER = "qobuz_header"
 private const val CONTENT_TYPE_QOBUZ_ENTRY = "qobuz_entry"
 private const val CONTENT_TYPE_QOBUZ_QUEUE = "qobuz_queue"
+private const val CONTENT_TYPE_QOBUZ_FAILED = "qobuz_failed"
 private val DownloadCoverSize = 56.dp
 
 /** Seção "FLAC/MP3 (Qobuz)" da aba Baixados: arquivos reais, com selo de qualidade e remoção. */
@@ -256,6 +259,71 @@ internal fun LazyListScope.qobuzQueueItem(
     }
     item(key = "qobuz_queue_gap") { Spacer(Modifier.height(6.dp)) }
 }
+
+/** Faixas do Qobuz que falharam, cada uma com o motivo. O botão de tentar de novo fica no cartão do topo. */
+internal fun LazyListScope.qobuzFailedItems(items: List<QobuzFailedItem>) {
+    if (items.isEmpty()) return
+    itemsIndexed(
+        items = items,
+        key = { _, item -> "qobuz_failed:${item.songId}" },
+        contentType = { _, _ -> CONTENT_TYPE_QOBUZ_FAILED },
+    ) { index, item ->
+        Surface(
+            shape = segmentedSettingsItemShape(index, items.size),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp).animateItem(),
+        ) {
+            Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                Text(
+                    text = item.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (item.artist.isNotBlank()) {
+                    Text(
+                        text = item.artist,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Text(
+                    text = item.reasonText(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+    item(key = "qobuz_failed_gap") { Spacer(Modifier.height(6.dp)) }
+}
+
+@Composable
+private fun QobuzFailedItem.reasonText(): String =
+    when {
+        httpCode == 429 -> stringResource(R.string.qobuz_failed_rate_limited)
+        httpCode != null && reason == FlacFailureReason.NETWORK_ERROR -> stringResource(R.string.qobuz_failed_http, httpCode)
+        else ->
+            stringResource(
+                when (reason) {
+                    FlacFailureReason.MISSING_INPUT -> R.string.qobuz_failed_missing_input
+                    FlacFailureReason.STORAGE_UNAVAILABLE -> R.string.qobuz_failed_storage
+                    FlacFailureReason.SOURCE_UNAVAILABLE -> R.string.qobuz_failed_source
+                    FlacFailureReason.NETWORK_ERROR -> R.string.qobuz_failed_network
+                    FlacFailureReason.TIMEOUT -> R.string.qobuz_failed_timeout
+                    FlacFailureReason.INVALID_FORMAT -> R.string.qobuz_failed_invalid_format
+                    FlacFailureReason.CORRUPT_FILE -> R.string.qobuz_failed_corrupt_file
+                    FlacFailureReason.WRITE_ERROR -> R.string.qobuz_failed_write
+                    FlacFailureReason.UNKNOWN -> R.string.qobuz_failed_unknown
+                    null -> R.string.download_failed_state
+                },
+            )
+    }
 
 /** Selo de codec/qualidade: FLAC 24-bit, FLAC 16-bit, MP3 320, YT, YT OPUS ou YT AAC. */
 @Composable

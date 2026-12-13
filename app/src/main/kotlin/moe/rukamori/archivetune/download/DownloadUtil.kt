@@ -20,6 +20,7 @@ import androidx.compose.runtime.Immutable
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import androidx.core.content.getSystemService
 import androidx.core.net.toUri
 import androidx.media3.database.DatabaseProvider
@@ -98,6 +99,11 @@ import javax.inject.Singleton
 enum class DownloadFailureReason {
     MATCH_FAILED,
     TIMED_OUT,
+    LOGIN_REQUIRED,
+    ACCESS_DENIED,
+    RATE_LIMITED,
+    NO_CONNECTION,
+    STORAGE_UNAVAILABLE,
     STREAM_FAILED,
 }
 
@@ -187,6 +193,9 @@ class DownloadUtil
         val completedDownloadIds = MutableStateFlow<Set<String>>(emptySet())
         private val _failureReasons = MutableStateFlow<Map<String, DownloadFailureReason>>(emptyMap())
         val failureReasons: StateFlow<Map<String, DownloadFailureReason>> = _failureReasons.asStateFlow()
+
+        /** O índice do Media3 guarda que falhou, mas não o porquê: sem isto o motivo sumia ao reabrir o app. */
+        private val failureReasonPrefs by lazy { context.getSharedPreferences("download_failure_reasons", Context.MODE_PRIVATE) }
         private val lastResolveFailures = ConcurrentHashMap<String, DownloadFailureReason>()
         private val _batchSummary = MutableStateFlow<DownloadBatchSummary?>(null)
         val batchSummary: StateFlow<DownloadBatchSummary?> = _batchSummary.asStateFlow()
@@ -455,6 +464,7 @@ class DownloadUtil
                                 invalidateCachedStreamUrls(SpotifyPlaceholders.streamIdFor(downloadId))
                                 completedDownloadIds.update { it - downloadId }
                                 _failureReasons.update { it + (downloadId to reason) }
+                                failureReasonPrefs.edit { putString(downloadId, reason.name) }
                                 synchronized(batchLock) {
                                     batchCompletedIds.remove(downloadId)
                                     batchFailedIds.add(downloadId)
@@ -534,6 +544,7 @@ class DownloadUtil
                         completed.add(download.request.id)
                     }
                 }
+                _failureReasons.update { savedFailureReasons(failureReasonPrefs.all) + it }
                 _downloads.value = result
                 completedDownloadIds.value = completed
                 updateNextDownloadPreload(downloadManager)
@@ -769,31 +780,19 @@ class DownloadUtil
             _failureReasons.update { map ->
                 if (mediaId in map) map - mediaId else map
             }
+            if (failureReasonPrefs.contains(mediaId)) failureReasonPrefs.edit { remove(mediaId) }
         }
 
         private fun classifyDownloadFailure(
             finalException: Throwable?,
             mediaId: String,
         ): DownloadFailureReason {
-            val fromException = finalException?.let(::classifyExceptionOrNull)
+            val fromException = finalException?.let(::downloadFailureReasonOf)
             return fromException ?: lastResolveFailures[mediaId] ?: DownloadFailureReason.STREAM_FAILED
         }
 
         private fun classifyException(throwable: Throwable): DownloadFailureReason =
-            classifyExceptionOrNull(throwable) ?: DownloadFailureReason.STREAM_FAILED
-
-        private fun classifyExceptionOrNull(throwable: Throwable): DownloadFailureReason? {
-            for (cause in generateSequence(throwable) { it.cause }) {
-                val message = cause.message.orEmpty()
-                if (cause is TimeoutException || message.contains("Timed out resolving download stream")) {
-                    return DownloadFailureReason.TIMED_OUT
-                }
-                if (message.contains("Unable to match Spotify track")) {
-                    return DownloadFailureReason.MATCH_FAILED
-                }
-            }
-            return null
-        }
+            downloadFailureReasonOf(throwable) ?: DownloadFailureReason.STREAM_FAILED
 
         companion object {
             private const val TAG = "DownloadUtil"

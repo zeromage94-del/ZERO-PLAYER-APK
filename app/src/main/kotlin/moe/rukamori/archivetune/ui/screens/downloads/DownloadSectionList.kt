@@ -208,6 +208,7 @@ internal fun DownloadSections(
             }
 
             qobuzQueueItem(queue = qobuzQueue, onCancel = onCancelQobuzQueue)
+            qobuzFailedItems(qobuzQueue.failedItems)
 
             itemsIndexed(
                 items = activeEntries,

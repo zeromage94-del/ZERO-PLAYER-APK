@@ -101,6 +101,7 @@ class FlacDownloadWorker(
             workDataOf(
                 FlacDownloader.OUT_FAILURE_REASON to reason.name,
                 FlacDownloader.OUT_FAILURE_DETAIL to detail.orEmpty().take(300),
+                FlacDownloader.OUT_HTTP_CODE to lastHttpError,
             ),
         )
     }
@@ -462,6 +463,9 @@ class FlacDownloadWorker(
 
     private enum class DlResult { OK, RETRY, FAIL }
 
+    /** Último código de erro HTTP do servidor do Qobuz nesta tentativa; 0 = nenhum. */
+    private var lastHttpError: Int = 0
+
     private var currentTitle: String = ""
     private var queuedOthers: Int = 0
 
@@ -671,6 +675,7 @@ class FlacDownloadWorker(
                     .build()
                 httpClient.newCall(request).execute().use { response ->
                     val code = response.code
+                    lastHttpError = if (response.isSuccessful) 0 else code
                     if (code in RETRYABLE_STATUS) {
                         downloadLimiter.report(success = false)
                         if (++attempt > MAX_INTERNAL_RETRIES) return DlResult.RETRY
@@ -713,6 +718,7 @@ class FlacDownloadWorker(
                 }
             } catch (e: IOException) {
                 // Mantém o .part para retomar por Range na próxima volta.
+                lastHttpError = 0
                 if (++attempt > MAX_INTERNAL_RETRIES) return DlResult.RETRY
                 backoff(attempt)
             }

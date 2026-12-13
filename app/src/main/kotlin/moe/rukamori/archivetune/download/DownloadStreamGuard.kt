@@ -13,6 +13,11 @@ import androidx.media3.datasource.cache.Cache
 import androidx.media3.datasource.cache.ContentMetadata
 import androidx.media3.datasource.cache.ContentMetadataMutations
 import androidx.media3.exoplayer.offline.Download
+import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import java.util.concurrent.TimeoutException
 import moe.rukamori.archivetune.playback.engine.CACHED_ITAG_METADATA_KEY
 import moe.rukamori.archivetune.playback.engine.itagFromStreamUrl
 import moe.rukamori.archivetune.playback.engine.prepareCachedStreamFormat
@@ -228,6 +233,33 @@ internal fun asDownloadException(cause: Throwable): Exception =
         -> cause as Exception
         is IOException -> cause
         else -> IOException(cause.message ?: cause.javaClass.simpleName, cause)
+    }
+
+/** Motivo de uma falha do YouTube Music, procurado em toda a cadeia de causas; null se nada o diz. */
+internal fun downloadFailureReasonOf(error: Throwable): DownloadFailureReason? {
+    if (isThrottled(error)) return DownloadFailureReason.RATE_LIMITED
+    return generateSequence(error) { it.cause }.take(10).firstNotNullOfOrNull { cause ->
+        val message = cause.message.orEmpty()
+        when {
+            message.contains("Unable to match Spotify track") -> DownloadFailureReason.MATCH_FAILED
+            cause is YTPlayerUtils.LoginRequiredForPlaybackException ||
+                cause is YTPlayerUtils.InvalidPlaybackLoginContextException -> DownloadFailureReason.LOGIN_REQUIRED
+            cause is HttpDataSource.InvalidResponseCodeException && cause.responseCode == HTTP_FORBIDDEN ->
+                DownloadFailureReason.ACCESS_DENIED
+            cause is TimeoutException || cause is SocketTimeoutException ||
+                message.contains("Timed out resolving download stream") -> DownloadFailureReason.TIMED_OUT
+            cause is UnknownHostException || cause is ConnectException || cause is NoRouteToHostException ->
+                DownloadFailureReason.NO_CONNECTION
+            cause is Cache.CacheException || message.contains("ENOSPC") -> DownloadFailureReason.STORAGE_UNAVAILABLE
+            else -> null
+        }
+    }
+}
+
+/** Motivos gravados em disco; um nome que esta versão não conhece fica de fora. */
+internal fun savedFailureReasons(saved: Map<String, *>): Map<String, DownloadFailureReason> =
+    buildMap {
+        saved.forEach { (id, name) -> DownloadFailureReason.entries.firstOrNull { it.name == name }?.let { put(id, it) } }
     }
 
 internal fun isThrottled(cause: Throwable): Boolean =

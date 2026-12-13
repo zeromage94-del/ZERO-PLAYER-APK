@@ -169,7 +169,7 @@ internal fun DownloadEntry(
                             text = stringResource(entry.failureReason.labelRes()),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.error,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
@@ -281,5 +281,11 @@ internal fun DownloadFailureReason?.labelRes(): Int =
     when (this) {
         DownloadFailureReason.MATCH_FAILED -> R.string.download_failed_match
         DownloadFailureReason.TIMED_OUT -> R.string.download_failed_timeout
-        DownloadFailureReason.STREAM_FAILED, null -> R.string.download_failed_state
+        DownloadFailureReason.LOGIN_REQUIRED -> R.string.download_failed_login
+        DownloadFailureReason.ACCESS_DENIED -> R.string.download_failed_access_denied
+        DownloadFailureReason.RATE_LIMITED -> R.string.download_failed_rate_limited
+        DownloadFailureReason.NO_CONNECTION -> R.string.download_failed_no_connection
+        DownloadFailureReason.STORAGE_UNAVAILABLE -> R.string.download_failed_storage
+        DownloadFailureReason.STREAM_FAILED -> R.string.download_failed_stream
+        null -> R.string.download_failed_state
     }

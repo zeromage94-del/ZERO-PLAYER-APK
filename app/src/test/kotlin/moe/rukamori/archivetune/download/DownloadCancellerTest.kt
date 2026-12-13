@@ -280,6 +280,40 @@ class DownloadCancellerTest {
         assertNull(qobuzQueueOf(listOf(work("c", WorkInfo.State.ENQUEUED))).progress)
     }
 
+    @Test
+    fun failedQobuzTracksKeepTheirReason() {
+        fun failure(id: String, finishedAt: Long, reason: String, httpCode: Int) =
+            work(
+                id,
+                WorkInfo.State.FAILED,
+                output =
+                    workDataOf(
+                        "songId" to id,
+                        "title" to "Title $id",
+                        "artist" to "Artist",
+                        FlacDownloader.OUT_FINISHED_AT to finishedAt,
+                        FlacDownloader.OUT_FAILURE_REASON to reason,
+                        FlacDownloader.OUT_HTTP_CODE to httpCode,
+                    ),
+            )
+        val failed =
+            qobuzQueueOf(
+                listOf(
+                    failure("a", 100L, "STORAGE_UNAVAILABLE", 0),
+                    failure("b", 200L, "NETWORK_ERROR", 403),
+                    failure("c", 50L, "FROM_ANOTHER_VERSION", 0),
+                    work("d", WorkInfo.State.RUNNING),
+                ),
+            ).failedItems
+
+        assertEquals(listOf("b", "a", "c"), failed.map { it.songId })
+        assertEquals(FlacDownloader.FlacFailureReason.NETWORK_ERROR, failed[0].reason)
+        assertEquals(403, failed[0].httpCode)
+        assertEquals(FlacDownloader.FlacFailureReason.STORAGE_UNAVAILABLE, failed[1].reason)
+        assertNull(failed[1].httpCode)
+        assertNull(failed[2].reason)
+    }
+
     /** "Cancel" on the notice at the top of the app: the playlist must not stay "in the queue". */
     @Test
     fun cancellingTheActiveDownloadsCancelsTheirPlaylistRequest() = runBlocking {

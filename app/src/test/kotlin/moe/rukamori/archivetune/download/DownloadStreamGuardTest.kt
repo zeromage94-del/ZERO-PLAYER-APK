@@ -26,6 +26,8 @@ import io.mockk.mockkObject
 import io.mockk.mockkStatic
 import io.mockk.unmockkAll
 import io.mockk.verify
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import kotlinx.coroutines.runBlocking
 import moe.rukamori.archivetune.constants.AudioQuality
 import moe.rukamori.archivetune.constants.PlayerStreamClient
@@ -311,6 +313,33 @@ class DownloadStreamGuardTest {
         val same = cache(bytes = true, itag = 251)
         prepareDownloadFormat(same, player, id, iosUrl)
         verify(exactly = 0) { same.removeResource(any()) }
+    }
+
+    @Test
+    fun everyKnownFailureHasItsOwnReason() {
+        fun reasonOf(cause: Throwable) = downloadFailureReasonOf(IOException("Source error", cause))
+
+        assertEquals(DownloadFailureReason.ACCESS_DENIED, reasonOf(rejected(403)))
+        assertEquals(DownloadFailureReason.RATE_LIMITED, reasonOf(rejected(429)))
+        assertEquals(DownloadFailureReason.TIMED_OUT, reasonOf(SocketTimeoutException("timeout")))
+        assertEquals(DownloadFailureReason.NO_CONNECTION, reasonOf(UnknownHostException("host")))
+        assertEquals(DownloadFailureReason.STORAGE_UNAVAILABLE, reasonOf(Cache.CacheException("no space")))
+        assertEquals(
+            DownloadFailureReason.STORAGE_UNAVAILABLE,
+            reasonOf(IOException("write failed: ENOSPC (No space left on device)")),
+        )
+        assertEquals(
+            DownloadFailureReason.MATCH_FAILED,
+            reasonOf(IllegalStateException("Unable to match Spotify track")),
+        )
+        assertNull(reasonOf(rejected(500)))
+    }
+
+    @Test
+    fun savedReasonsComeBackAndUnknownOnesAreIgnored() {
+        val saved = mapOf("a" to "RATE_LIMITED", "b" to "FROM_ANOTHER_VERSION", "c" to null)
+
+        assertEquals(mapOf("a" to DownloadFailureReason.RATE_LIMITED), savedFailureReasons(saved))
     }
 
     @Test

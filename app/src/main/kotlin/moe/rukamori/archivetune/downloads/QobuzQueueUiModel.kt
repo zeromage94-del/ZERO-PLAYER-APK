@@ -10,6 +10,18 @@ import moe.rukamori.archivetune.download.FlacDownloader
 import androidx.compose.runtime.Immutable
 import androidx.work.WorkInfo
 
+/** Faixa do Qobuz que falhou, com o motivo guardado pelo worker. */
+@Immutable
+data class QobuzFailedItem(
+    val songId: String,
+    val title: String,
+    val artist: String,
+    /** null = falha gravada por uma versão que não guardava o motivo. */
+    val reason: FlacDownloader.FlacFailureReason?,
+    /** Código de erro HTTP devolvido pelo servidor, quando houve. */
+    val httpCode: Int?,
+)
+
 @Immutable
 data class QobuzQueueUiModel(
     /** Tracks waiting or downloading. */
@@ -19,6 +31,7 @@ data class QobuzQueueUiModel(
     val speedBytesPerSecond: Long,
     /** Tracks that failed and can be tried again. */
     val failedCount: Int = 0,
+    val failedItems: List<QobuzFailedItem> = emptyList(),
     val batchItems: List<DownloadBatchItem> = emptyList(),
 ) {
     companion object {
@@ -44,9 +57,28 @@ internal fun qobuzQueueOf(infos: List<WorkInfo>): QobuzQueueUiModel {
             },
         speedBytesPerSecond = transfers.sumOf { it.getLong("speed", 0L) },
         failedCount = infos.count { it.state == WorkInfo.State.FAILED },
+        failedItems = failedItemsOf(infos),
         batchItems = infos.mapNotNull { it.toBatchItem() },
     )
 }
+
+/** A falha mais recente primeiro. */
+private fun failedItemsOf(infos: List<WorkInfo>): List<QobuzFailedItem> =
+    infos
+        .filter { it.state == WorkInfo.State.FAILED }
+        .sortedByDescending { it.outputData.getLong(FlacDownloader.OUT_FINISHED_AT, 0L) }
+        .mapNotNull { info ->
+            val out = info.outputData
+            QobuzFailedItem(
+                songId = out.getString("songId") ?: return@mapNotNull null,
+                title = out.getString("title") ?: return@mapNotNull null,
+                artist = out.getString("artist").orEmpty(),
+                reason =
+                    FlacDownloader.FlacFailureReason.entries
+                        .firstOrNull { it.name == out.getString(FlacDownloader.OUT_FAILURE_REASON) },
+                httpCode = out.getInt(FlacDownloader.OUT_HTTP_CODE, 0).takeIf { it > 0 },
+            )
+        }.distinctBy { it.songId }
 
 /** Null when cancelled, and for the ones queued by a version that did not write down the time. */
 private fun WorkInfo.toBatchItem(): DownloadBatchItem? {
