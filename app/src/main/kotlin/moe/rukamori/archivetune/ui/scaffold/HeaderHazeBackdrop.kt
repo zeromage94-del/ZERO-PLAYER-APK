@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.ui.draw.drawWithCache
 import moe.rukamori.archivetune.ui.theme.YdsInsets
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -19,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -37,6 +39,9 @@ import moe.rukamori.archivetune.constants.PureBlackKey
 import moe.rukamori.archivetune.ui.settings.SettingsDimensions
 import moe.rukamori.archivetune.utils.rememberPreference
 
+/** Deixa o contraste de um ícone branco sobre capa branca (ou preto sobre preta) acima de 4,5:1. */
+private const val StatusBarScrimAlpha = 0.62f
+
 @Composable
 fun HeaderHazeBackdrop(
     progress: () -> Float,
@@ -48,6 +53,7 @@ fun HeaderHazeBackdrop(
     height: Dp? = null,
     alwaysShowFallback: Boolean = false,
     surfaceColor: Color = MaterialTheme.colorScheme.surface,
+    statusBarScrim: Boolean = hasCollapsibleHeader,
 ) {
     val (disableBlur) = rememberPreference(DisableBlurKey, false)
     val (blurNavBar) = rememberPreference(BlurNavBarKey, true)
@@ -99,6 +105,25 @@ fun HeaderHazeBackdrop(
         modifier = modifier
             .fillMaxWidth()
             .height(effectiveHeight)
+            .then(
+                if (statusBarScrim) {
+                    // A capa vai até o topo da tela: sem isto, relógio e ícones somem numa capa da mesma cor.
+                    // Preto ou branco, e não a cor da tela: num álbum ela vem da capa e pode ser um cinza médio.
+                    val scrimColor = if (effectiveSurfaceColor.luminance() > 0.5f) Color.White else Color.Black
+                    Modifier.drawWithCache {
+                        val statusBarEnd = (statusBarTop.toPx() / size.height).coerceIn(0f, 0.9f)
+                        val scrim =
+                            Brush.verticalGradient(
+                                0f to scrimColor.copy(alpha = StatusBarScrimAlpha),
+                                statusBarEnd to scrimColor.copy(alpha = StatusBarScrimAlpha * 0.85f),
+                                1f to scrimColor.copy(alpha = 0f),
+                            )
+                        onDrawBehind { drawRect(scrim) }
+                    }
+                } else {
+                    Modifier
+                },
+            )
             .then(
                 if (isBlurActive && hazeStyle != null) {
                     Modifier

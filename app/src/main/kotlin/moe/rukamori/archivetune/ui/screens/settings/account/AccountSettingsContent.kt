@@ -157,6 +157,7 @@ internal fun AccountSettingsContent(
                     hasCollapsibleHeader = true,
                     hazeState = hazeState,
                     alwaysShowFallback = true,
+                    statusBarScrim = false,
                     modifier = Modifier.align(Alignment.TopCenter),
                 )
 
