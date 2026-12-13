@@ -72,7 +72,7 @@ class OpenRouterPayloadTest {
     @Test
     fun missingOrCrowdedModelRetriesOnFreeRouter() =
         runTest {
-            for (status in listOf(404, 429)) {
+            for (status in listOf(404, 408, 429)) {
                 val tried = mutableListOf<String>()
                 val result =
                     AiTextService.withFreeFallback("a/alpha") { model ->
@@ -103,6 +103,20 @@ class OpenRouterPayloadTest {
             }
             assertEquals(1, attempts("a/alpha", 401))
             assertEquals(1, attempts("openrouter/free", 429))
+            assertEquals(2, attempts("openrouter/free", 408))
+        }
+
+    @Test
+    fun aModelThatNeverAnswersEndsWithAClearMessage() =
+        runTest {
+            val error =
+                runCatching {
+                    AiTextService.withinAttemptTime { kotlinx.coroutines.awaitCancellation() }
+                }.exceptionOrNull() as AiServiceException
+            assertEquals(408, error.status)
+            assertEquals(AiTextService.TimeoutMessage, error.message)
+            assertEquals(true, error.isTransient)
+            assertEquals(false, error.isKeyRejected)
         }
 
     @Test

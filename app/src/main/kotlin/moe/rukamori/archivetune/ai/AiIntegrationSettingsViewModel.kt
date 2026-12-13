@@ -149,7 +149,7 @@ class AiIntegrationSettingsViewModel
                     throw e
                 } catch (e: Exception) {
                     val status =
-                        if ((e as? AiServiceException)?.isRateLimit == true) {
+                        if ((e as? AiServiceException)?.isTransient == true) {
                             AiApiValidationStatus.UNKNOWN
                         } else {
                             AiApiValidationStatus.FAILED

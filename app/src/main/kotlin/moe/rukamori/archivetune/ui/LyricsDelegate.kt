@@ -300,8 +300,8 @@ class LyricsDelegate(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    // Cota grátis esgotada é passageira: não marca a chave como inválida.
-                    if ((e as? AiServiceException)?.isRateLimit != true) lyricsTranslationUseCase.onAiTranslationFailed()
+                    // Cota, demora e falta de rede passam: só marca a chave se o OpenRouter a recusou.
+                    if ((e as? AiServiceException)?.isKeyRejected == true) lyricsTranslationUseCase.onAiTranslationFailed()
                     withContext(Dispatchers.Main) {
                         updateUiState { it.copy(isAiTranslating = false, aiTranslationError = e.localizedMessage ?: e.toString()) }
                     }

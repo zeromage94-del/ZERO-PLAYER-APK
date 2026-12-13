@@ -16,8 +16,10 @@ import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
+import java.net.SocketTimeoutException
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
@@ -29,6 +31,14 @@ class AiServiceException(
     /** Limite temporário da cota grátis: a chave continua válida. */
     val isRateLimit: Boolean
         get() = status == 429
+
+    /** Cota ou demora: passa sozinho, a chave continua válida. */
+    val isTransient: Boolean
+        get() = isRateLimit || status == 408
+
+    /** O OpenRouter recusou a própria chave. */
+    val isKeyRejected: Boolean
+        get() = status == 401 || status == 403
 }
 
 /** Cliente de IA exclusivo do OpenRouter, restrito aos modelos gratuitos (Chat Completions). */
@@ -41,8 +51,16 @@ object AiTextService {
     /** Roteador gratuito do OpenRouter: escolhe um modelo grátis que esteja no ar. */
     internal const val DefaultModel = "openrouter/free"
 
-    /** Status em que vale repetir o pedido no [DefaultModel]: modelo retirado do ar ou lotado. */
-    private val FallbackStatuses = setOf(404, 429)
+    /** Status em que vale repetir o pedido no [DefaultModel]: modelo retirado do ar, lento ou lotado. */
+    private val FallbackStatuses = setOf(404, 408, 429)
+
+    /**
+     * Tempo total de uma tentativa. O readTimeout não basta: enquanto o modelo pensa, o OpenRouter
+     * manda sinais de vida que o reiniciam, e a espera não acabava nunca.
+     */
+    private const val AttemptTimeoutMs = 60_000L
+
+    internal const val TimeoutMessage = "A IA gratuita demorou demais para responder. Tente de novo em instantes."
 
     internal const val RateLimitMessage =
         "Limite de uso gratuito do OpenRouter atingido. Aguarde alguns minutos e tente de novo."
@@ -142,7 +160,11 @@ object AiTextService {
         }
     }
 
-    /** Executa [block] com o modelo salvo e, se ele sumiu (404) ou lotou (429), com [DefaultModel]. */
+    /**
+     * Executa [block] com o modelo salvo e, se ele sumiu (404), demorou (408) ou lotou (429), com
+     * [DefaultModel]. O próprio [DefaultModel] ganha uma segunda chance quando demora: ele sorteia
+     * outro modelo a cada pedido.
+     */
     internal suspend fun <T> withFreeFallback(
         savedModel: String,
         block: suspend (model: String) -> T,
@@ -151,7 +173,7 @@ object AiTextService {
         return try {
             block(model)
         } catch (e: AiServiceException) {
-            if (model == DefaultModel || e.status !in FallbackStatuses) throw e
+            if (e.status !in FallbackStatuses || (model == DefaultModel && e.status != 408)) throw e
             block(DefaultModel)
         }
     }
@@ -174,6 +196,18 @@ object AiTextService {
     }
 
     private suspend fun postChatCompletion(
+        apiKey: String,
+        body: JSONObject,
+    ): String = withinAttemptTime { requestChatCompletion(apiKey, body) }
+
+    internal suspend fun withinAttemptTime(request: suspend () -> String): String =
+        try {
+            withTimeoutOrNull(AttemptTimeoutMs) { request() }
+        } catch (e: SocketTimeoutException) {
+            null
+        } ?: throw AiServiceException(TimeoutMessage, status = 408)
+
+    private suspend fun requestChatCompletion(
         apiKey: String,
         body: JSONObject,
     ): String {
@@ -226,6 +260,8 @@ object AiTextService {
                 .put("messages", messages)
                 .put("max_tokens", maxTokens)
                 .put("temperature", temperature)
+                // Traduzir não exige raciocínio longo, que é o que mais atrasa os modelos grátis.
+                .put("reasoning", JSONObject().put("effort", "low"))
         if (jsonMode) body.put("response_format", JSONObject().put("type", "json_object"))
         return body
     }
@@ -304,7 +340,7 @@ object AiTextService {
 
     private val DefaultModelOption = AiModelOption(id = DefaultModel, displayName = "Automático (grátis)")
 
-    private val OptionalParameters = listOf("response_format", "temperature")
+    private val OptionalParameters = listOf("response_format", "temperature", "reasoning")
 
     private val NonChatMarkers =
         listOf("whisper", "tts", "dall-e", "embed", "moderation", "rerank", "audio", "transcribe", "image", "guard")
