@@ -79,7 +79,21 @@ internal class SheetMotionController(
         }
     }
 
+    /**
+     * Follows a new [collapsedY], for example when the navigation bar leaves. A movement in progress goes on to the
+     * new place: taking the mutex here would stop it halfway and leave the player half closed.
+     */
     suspend fun syncToExpansion(collapsedY: Float) {
+        if (expansionFraction.isRunning) {
+            if (expansionFraction.targetValue == 0f) {
+                translationY.animateTo(
+                    targetValue = collapsedY,
+                    initialVelocity = translationY.velocity,
+                    animationSpec = defaultAnimationSpec.endingWithin(HALF_PIXEL)
+                )
+            }
+            return
+        }
         val adjustedY = collapsedY + (expandedY - collapsedY) * expansionFraction.value
         if (translationY.value == adjustedY && !translationY.isRunning) return
         mutex.mutate {

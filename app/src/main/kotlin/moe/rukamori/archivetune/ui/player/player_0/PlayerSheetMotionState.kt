@@ -358,12 +358,11 @@ internal fun rememberPlayerSheetMotionScope(
         if (currentSheetState == PlayerSheetState.COLLAPSED) {
             if (translationY.value >= screenHeightPx - 1f && collapsedY < screenHeightPx) {
                 translationY.animateTo(collapsedY, SheetMotionSpecs.sheet())
-            } else {
-                motionController.syncToExpansion(collapsedY)
+                return@LaunchedEffect
             }
-        } else {
-            motionController.syncToExpansion(collapsedY)
         }
+        // Outside this effect: the next change of place must take over the movement with its speed, not cancel it.
+        scope.launch { motionController.syncToExpansion(collapsedY) }
     }
 
     LaunchedEffect(state.isSheetCollapseRequested) {

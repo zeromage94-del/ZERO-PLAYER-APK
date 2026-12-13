@@ -8,7 +8,9 @@ import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.MutatorMutex
 import androidx.compose.runtime.BroadcastFrameClock
+import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -89,5 +91,49 @@ class SheetMotionTest {
 
             for ((y, f) in frames) assertEquals(1f - y / COLLAPSED_Y, f, 0.002f)
             assertEquals(COLLAPSED_Y to 0f, frames.last())
+        }
+
+    @Test
+    fun aNewPlaceInTheMiddleOfTheWayDownDoesNotStopThePlayer() =
+        runTest {
+            val translationY = Animatable(0f)
+            val fraction = Animatable(1f)
+            val controller = SheetMotionController(translationY, fraction, MutatorMutex(), SheetMotionSpecs.sheet())
+            var reachedTheEnd = false
+
+            frames(translationY, fraction) {
+                coroutineScope {
+                    launch {
+                        controller.animateTo(targetExpanded = false, canExpand = true, collapsedY = COLLAPSED_Y)
+                        reachedTheEnd = true
+                    }
+                    // The bar leaves over several frames, each with its own place.
+                    for (step in 1..4) {
+                        withFrameNanos { }
+                        launch { controller.syncToExpansion(COLLAPSED_Y + step * 50f) }
+                    }
+                }
+            }
+
+            assertTrue(reachedTheEnd)
+            assertEquals(COLLAPSED_Y + 200f to 0f, translationY.value to fraction.value)
+        }
+
+    @Test
+    fun aNewPlaceDoesNotStopThePlayerOnTheWayUp() =
+        runTest {
+            val translationY = Animatable(COLLAPSED_Y)
+            val fraction = Animatable(0f)
+            val controller = SheetMotionController(translationY, fraction, MutatorMutex(), SheetMotionSpecs.sheet())
+
+            frames(translationY, fraction) {
+                coroutineScope {
+                    launch { controller.animateTo(targetExpanded = true, canExpand = true, collapsedY = COLLAPSED_Y) }
+                    repeat(3) { withFrameNanos { } }
+                    controller.syncToExpansion(COLLAPSED_Y + 200f)
+                }
+            }
+
+            assertEquals(0f to 1f, translationY.value to fraction.value)
         }
 }
