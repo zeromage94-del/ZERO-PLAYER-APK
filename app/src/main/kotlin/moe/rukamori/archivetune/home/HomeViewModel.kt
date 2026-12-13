@@ -50,8 +50,10 @@ import moe.rukamori.archivetune.home.recommendations.HomeSimilarRecommendationsU
 import moe.rukamori.archivetune.home.state.AccountChannelUiModel
 import moe.rukamori.archivetune.home.state.AccountChannelsState
 import moe.rukamori.archivetune.home.state.HomeStateComposer
+import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.innertube.models.YTItem
 import moe.rukamori.archivetune.innertube.pages.HomePage
+import moe.rukamori.archivetune.innertube.utils.youtubeLoginCookieValue
 import moe.rukamori.archivetune.models.SimilarRecommendation
 import moe.rukamori.archivetune.utils.SavedAccount
 import moe.rukamori.archivetune.utils.SyncUtils
@@ -120,6 +122,10 @@ constructor(
     private val readyAccountGeneration = AtomicLong(0L)
     @Volatile
     private var reloadRequested = false
+
+    /** YouTube login the current feed was requested with; null when it was requested signed out. */
+    @Volatile
+    private var feedLogin: String? = null
     private var cacheHydrationJob: Job? = null
 
     private val quickPicks = quickPicksManager.observe(viewModelScope)
@@ -244,6 +250,7 @@ constructor(
                     ) {
                         return@executeLoad
                     }
+                    feedLogin = youtubeLoginCookieValue(YouTube.cookie)
                     feedCoordinator.loadHome()
                 }
 
@@ -428,7 +435,15 @@ constructor(
             syncUtils.cleanupDuplicatePlaylists()
         }
 
-        accountCoordinator.observeCookies(viewModelScope)
+        accountCoordinator.observeCookies(
+            scope = viewModelScope,
+            onAuthSuccess = {
+                // Signing in while the app is open: the feed on screen is still the signed-out one.
+                if (youtubeLoginCookieValue(YouTube.cookie) != feedLogin) {
+                    viewModelScope.launch(Dispatchers.IO) { load() }
+                }
+            },
+        )
         accountCoordinator.observeAccentColor(viewModelScope)
     }
 }
