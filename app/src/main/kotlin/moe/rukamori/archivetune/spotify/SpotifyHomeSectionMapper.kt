@@ -44,7 +44,8 @@ internal fun convertHomeSection(feedSection: SpotifyHomeFeedSection): SpotifyHom
                             description = it.description,
                             images = it.images.ifEmpty { listOfNotNull(it.imageUrl?.let { url -> SpotifyImage(url, null, null) }) },
                             owner = it.ownerName?.let { owner -> SpotifyPlaylistOwner(id = "", displayName = owner) },
-                            tracks = SpotifyPlaylistTracksRef(total = it.totalCount),
+                            // The home feed sends no count for some mixes, which reads as 0.
+                            tracks = SpotifyPlaylistTracksRef(total = it.totalCount.takeIf { count -> count > 0 }),
                             uri = it.uri,
                         )
                     },
