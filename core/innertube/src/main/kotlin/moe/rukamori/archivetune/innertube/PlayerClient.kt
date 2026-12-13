@@ -21,12 +21,15 @@ import moe.rukamori.archivetune.innertube.pages.RelatedPage
 import moe.rukamori.archivetune.innertube.playback.PlayerMetadataOps
 import moe.rukamori.archivetune.innertube.playback.PlayerTrackingOps
 import moe.rukamori.archivetune.innertube.playback.PlayerWatchNextOps
+import moe.rukamori.archivetune.innertube.playback.RefusedVisitorRetry
 import moe.rukamori.archivetune.innertube.playback.YouTubePlayerFacade
 
 object PlayerClient : YouTubePlayerFacade {
     const val MAX_GET_QUEUE_SIZE = PlayerWatchNextOps.MAX_GET_QUEUE_SIZE
 
     private inline val innerTube: InnerTube get() = YouTube.innerTube
+
+    private val refusedVisitorRetry = RefusedVisitorRetry { visitorData().getOrNull() }
 
     internal fun currentPlaybackAuthState(): PlaybackAuthState = YouTube.currentPlaybackAuthState()
 
@@ -64,16 +67,19 @@ object PlayerClient : YouTubePlayerFacade {
         authState: PlaybackAuthState,
     ): Result<PlayerResponse> = runCatching {
         val resolvedPoToken = resolvePlayerPoToken(client, poToken, authState)
-        innerTube
-            .player(
-                client = client,
-                videoId = videoId,
-                playlistId = playlistId,
-                signatureTimestamp = signatureTimestamp,
-                poToken = resolvedPoToken,
-                setLogin = setLogin,
-                authState = authState,
-            ).body<PlayerResponse>()
+        val request: suspend (PlaybackAuthState) -> PlayerResponse = { requestAuthState ->
+            innerTube
+                .player(
+                    client = client,
+                    videoId = videoId,
+                    playlistId = playlistId,
+                    signatureTimestamp = signatureTimestamp,
+                    poToken = resolvedPoToken,
+                    setLogin = setLogin,
+                    authState = requestAuthState,
+                ).body<PlayerResponse>()
+        }
+        if (client == YouTubeClient.VISIONOS) refusedVisitorRetry.run(authState, request) else request(authState)
     }
 
     fun newCpn(): String = PlayerTrackingOps.newCpn()
