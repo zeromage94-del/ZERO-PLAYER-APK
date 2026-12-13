@@ -172,7 +172,7 @@ internal object VisionOsFastPathResolver {
         }
 
         moe.rukamori.archivetune.playback.PlaybackTiming.log(
-            "FAST_PATH_FALLBACK",
+            "FAST_PATH_FALLBACK".also { android.util.Log.w("ZPNET", "VISION fallback $videoId $fallbackReason") },
             attemptId = fetchAttemptId,
             mediaId = videoId,
             startNanos = fastPathStartNanos,
