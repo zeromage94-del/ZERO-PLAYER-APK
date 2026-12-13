@@ -226,6 +226,31 @@ class LocalFirstPlaybackTest {
         assertEquals(24, LocalAudioIndex.decode(stored[youtubeId])?.bitsPerSample)
     }
 
+    /** The register points at the 16-bit file of the first download; a 24-bit one came later. */
+    @Test
+    fun betterCopyInTheSameFolderReplacesTheRegisteredOne() {
+        offline()
+        val id = "ytTwoCopies"
+        val betterUri = "content://media/external_primary/audio/media/43"
+        stored[id] = "flac|16|44100|20553361|$localUri"
+        every { FlacDownloader.betterCopyBeside(any(), match { it.uri.toString() == localUri }) } returns
+            FlacDownloader.LocalAudioMatch(uri(betterUri), "flac", 24, 96_000, 63_351_688L)
+
+        assertEquals(betterUri, resolve(id).uri.toString())
+        assertEquals(betterUri, LocalAudioIndex.decode(stored[id])?.uri.toString())
+        assertEquals(24, savedFormats.single { it.id == "${id}_FLAC" }.bitsPerSample)
+    }
+
+    @Test
+    fun registeredFilePlaysWhenTheFolderCannotBeRead() {
+        offline()
+        val id = "ytFolderUnreadable"
+        stored[id] = "flac|16|44100|20553361|$localUri"
+        every { FlacDownloader.betterCopyBeside(any(), any()) } throws SecurityException("no access")
+
+        assertEquals(localUri, resolve(id).uri.toString())
+    }
+
     @Test
     fun rejectedLocalFileIsNotOfferedAgainRightAway() {
         offline()

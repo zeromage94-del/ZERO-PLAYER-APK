@@ -70,8 +70,13 @@ internal object LocalAudioIndex {
         if (isRecentMiss(mediaId)) return null
         val stored = runCatching { decode(preferences(context).getString(mediaId, null)) }.getOrNull() ?: return null
         if (!isReadable(context, stored.uri)) return null
-        hits[mediaId] = stored
-        return stored
+        // O registro pode ser de antes de uma copia melhor chegar na pasta. So aqui (1x por abertura do app).
+        val better =
+            runCatching { FlacDownloader.betterCopyBeside(context, stored) }
+                .onFailure { Timber.tag("FLAC_PLAYBACK").w(it, "Could not look for a better copy of %s", mediaId) }
+                .getOrNull()
+        if (better != null) preferences(context).edit().putString(mediaId, encode(better)).apply()
+        return (better ?: stored).also { hits[mediaId] = it }
     }
 
     /** Registra o arquivo de um download concluido, com os mesmos nomes usados para gravar a pasta. */

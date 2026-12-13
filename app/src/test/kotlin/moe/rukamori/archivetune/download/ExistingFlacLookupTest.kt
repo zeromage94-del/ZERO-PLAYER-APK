@@ -13,6 +13,7 @@ import android.net.Uri
 import android.provider.MediaStore
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkObject
 import io.mockk.mockkStatic
 import io.mockk.unmockkAll
 import org.junit.After
@@ -50,6 +51,35 @@ class ExistingFlacLookupTest {
 
         assertEquals("This Charming Man - 2011 Remaster (1).flac", entry.name)
         assertEquals(24, LibraryCheck.parseStreamInfo(header)?.bitsPerSample)
+    }
+
+    private fun beside(
+        current: FlacDownloader.LocalAudioMatch,
+        vararg entries: AudioEntry,
+    ): FlacDownloader.LocalAudioMatch? {
+        mockkObject(DownloadStorage)
+        every { DownloadStorage.folderOf(any(), any()) } returns (entries.first().name to entries.toList())
+        return FlacDownloader.betterCopyBeside(mockk(), current)
+    }
+
+    @Test
+    fun `the better copy beside the registered file is used`() {
+        val cd = flac("This Charming Man - 2011 Remaster.flac", bits = 16, rate = 44_100)
+        val hiRes = flac("This Charming Man - 2011 Remaster (1).flac", bits = 24, rate = 96_000)
+        val live = flac("This Charming Man (Live).flac", bits = 24, rate = 192_000)
+        val current = FlacDownloader.LocalAudioMatch(cd.uri, "flac", 16, 44_100, cd.length)
+
+        assertEquals(hiRes.uri, beside(current, cd, live, hiRes)?.uri)
+    }
+
+    @Test
+    fun `an equal or worse copy does not replace the registered file`() {
+        val hiRes = flac("Reunion (1).flac", bits = 24, rate = 96_000)
+        val same = flac("Reunion (2).flac", bits = 24, rate = 96_000)
+        val cd = flac("Reunion.flac", bits = 16, rate = 44_100)
+        val current = FlacDownloader.LocalAudioMatch(hiRes.uri, "flac", 24, 96_000, hiRes.length)
+
+        assertNull(beside(current, hiRes, same, cd))
     }
 
     @Test

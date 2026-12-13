@@ -402,6 +402,22 @@ object DownloadStorage {
                 ),
             )
 
+    /** Nome do arquivo [uri] e todos os arquivos da pasta dele, ou null (pasta SAF, ou arquivo que sumiu). */
+    fun folderOf(context: Context, uri: Uri): Pair<String, List<AudioEntry>>? {
+        if (uri.scheme == "file") {
+            val file = File(uri.path ?: return null)
+            return file.name to AlbumFolder.FileFolder(context, file.parentFile ?: return null, writable = false).entries()
+        }
+        if (uri.authority != MediaStore.AUTHORITY || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+        val projection = arrayOf(MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.RELATIVE_PATH)
+        val (name, path) =
+            context.contentResolver.query(uri, projection, null, null, null)?.use { c ->
+                if (c.moveToFirst()) c.getString(0) to c.getString(1) else null
+            } ?: return null
+        if (name == null || path == null) return null
+        return name to AlbumFolder.MediaStoreFolder(context, path, writable = false).entries()
+    }
+
     /** MP3 completo da faixa pedida, ou null. */
     fun findHealthyMp3(entries: List<AudioEntry>, title: String): AudioEntry? =
         entries.firstOrNull { LibraryCheck.isMp3Of(title, it.name) && it.length >= LibraryCheck.MIN_AUDIO_BYTES }
