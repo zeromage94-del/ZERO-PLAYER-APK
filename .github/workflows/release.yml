@@ -596,7 +596,18 @@ jobs:
           - `app-gms-mobile-universal-release.apk`: funciona em qualquer celular (arquivo maior).
           - `app-foss-*`: variante sem serviços do Google (sem Chromecast).
 
-          **Novidades desta versão (2.0.6)**
+          **Novidades desta versão (2.0.7)**
+          - Segurança: o backup feito com "Detalhes da conta" desligado ainda levava o token e o segredo do Qobuz, a chave do OpenRouter (cifrada) e as contas salvas do YouTube. Agora não leva mais. Não compartilhe arquivos de backup criados em versões anteriores.
+          - Restaurar um backup reabre o app sozinho, em vez de só fechar.
+          - Cada download que falha mostra o motivo. Falhas antigas, sem motivo guardado, avisam para tentar de novo.
+          - Tema claro: mini player, topo do Início e fila ficam legíveis sobre capas claras. A hora e os ícones do Android também.
+          - O player fecha por completo ao abrir um álbum ou artista, e os títulos longos só rolam com a música tocando.
+          - Um widget recém-adicionado mostra a música atual, e os widgets estreitos não cortam mais o título.
+          - Corrigido: "Pausar histórico de pesquisa" não pausava.
+          - Corrigido: no canal Canary, o botão "Baixar APK" dava erro. O aviso de permissão para instalar atualizações agora está em português.
+          - A sincronização por Wi-Fi mostra o erro na própria janela, e a verificação de integridade avisa que está em andamento.
+
+          **Da versão 2.0.6**
           - Música já baixada é reconhecida em playlists de outras pessoas, no Spotify e na busca. Ao tocar nela, o app usa o arquivo do aparelho em vez de baixar de novo pela internet.
           - FLAC e MP3 320 saem com etiquetas completas: capa, álbum, número da faixa, data, gênero e ISRC. Arquivos baixados antes só ganham as etiquetas se forem baixados de novo.
           - Corrigido: partes diferentes de uma música, como "(Pts. I-V)" e "(Pts. VI-IX)", eram tratadas como a mesma. Uma não baixava, e em FLAC uma podia apagar a outra.
