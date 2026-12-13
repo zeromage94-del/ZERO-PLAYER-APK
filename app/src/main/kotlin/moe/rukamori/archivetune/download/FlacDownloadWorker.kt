@@ -162,8 +162,12 @@ class FlacDownloadWorker(
             val target: AlbumFolder,
             val quality: FlacQuality,
             val entryPoint: FlacDownloaderEntryPoint,
+            val lowerQuality: ExistingFlac?,
         ) : Preparation
     }
+
+    /** FLAC íntegro já no aparelho, com menos qualidade do que a pedida nas configurações. */
+    private data class ExistingFlac(val bytes: Long, val info: LibraryCheck.FlacInfo)
 
     private sealed interface NetworkOutcome {
         data class Done(val result: Result) : NetworkOutcome
@@ -234,14 +238,18 @@ class FlacDownloadWorker(
         // 1) Já existe a mesma faixa (mesmo com outro nome/acento/feat.), íntegra e com qualidade suficiente?
         // Procura no destino e na pasta legada (Music/YumaPlayer) sem criar nada.
         val folders = (listOf(target) + DownloadStorage.readFolders(context, saf, artist, folderAlbum)).distinctBy { it.key() }
+        var lowerQuality: ExistingFlac? = null
         for (folder in folders) {
             val entries = folder.entries()
             val flac = DownloadStorage.findHealthyFlac(entries, title)
-            if (flac != null &&
-                LibraryCheck.existingIsAdequate(LibraryCheck.parseStreamInfo(flac.second), requestedBits, 44100)
-            ) {
-                registerDownloaded(entryPoint, song, title, artist, album)
-                return Preparation.Done(Result.success(workDataOf(FlacDownloader.OUT_BYTES to flac.first.length, FlacDownloader.OUT_EXT to "flac")))
+            if (flac != null) {
+                val info = LibraryCheck.parseStreamInfo(flac.second)
+                if (LibraryCheck.existingIsAdequate(info, requestedBits, 44100)) {
+                    registerDownloaded(entryPoint, song, title, artist, album)
+                    return Preparation.Done(Result.success(workDataOf(FlacDownloader.OUT_BYTES to flac.first.length, FlacDownloader.OUT_EXT to "flac")))
+                }
+                // Abaixo do pedido, mas pode ser o melhor que a fonte tem: decide depois de consultá-la.
+                if (lowerQuality == null && info != null) lowerQuality = ExistingFlac(flac.first.length, info)
             }
             // 1b) MP3 320 pedido e o MP3 já está na pasta (um FLAC íntegro já foi aceito acima).
             if (wantsMp3) {
@@ -251,7 +259,7 @@ class FlacDownloadWorker(
                 }
             }
         }
-        return Preparation.Ready(song, target, quality, entryPoint)
+        return Preparation.Ready(song, target, quality, entryPoint, lowerQuality)
     }
 
     private fun AlbumFolder.key(): String = when (this) {
@@ -281,6 +289,17 @@ class FlacDownloadWorker(
         if (streamUrl == null) {
             showDownloadError()
             return NetworkOutcome.Done(failWithReason(FlacDownloader.FlacFailureReason.SOURCE_UNAVAILABLE, title, "no stream url (not found, rate limited or token invalid)"))
+        }
+
+        // A fonte não tem nada melhor do que o arquivo que já está aqui (ex.: 24-bit pedido, faixa só em 16-bit).
+        val existing = prepared.lowerQuality
+        if (!wantsMp3 && existing != null &&
+            LibraryCheck.sourceIsNoBetter(existing.info, streamUrl.bitsPerSample, streamUrl.sampleRateHz)
+        ) {
+            registerDownloaded(entryPoint, song, title, artist, album)
+            return NetworkOutcome.Done(
+                Result.success(workDataOf(FlacDownloader.OUT_BYTES to existing.bytes, FlacDownloader.OUT_EXT to "flac")),
+            )
         }
 
         // 3) Arquivo temporário: na própria pasta quando é arquivo comum (renameTo atômico sem cópia
