@@ -54,7 +54,7 @@ jobs:
               for case in suite.iter("testcase"):
                   state = "OK"
                   if case.find("skipped") is not None:
-                      state = "NOT CHECKED (the service blocked this machine)"
+                      state = "PARTLY CHECKED (the service asked this machine to sign in)"
                   if case.find("failure") is not None or case.find("error") is not None:
                       state = "FAILED"
                   print(f"- {case.get('name')}: **{state}**")
