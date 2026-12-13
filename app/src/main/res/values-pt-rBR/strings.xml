@@ -900,7 +900,7 @@
     <string name="system_equalizer_not_found">Sistema de equalização não encontrado nesse dispositivo</string>
     <string name="ai_content_filter">Filtro de conteúdo de IA</string>
     <string name="ai_content_filter_hide">Esconder conteúdo gerado por IA</string>
-    <string name="ai_content_filter_hide_summary">Filtras músicas, vídeos, álbuns, artistas e playlists de canais de IA de alta confiança da Página principal e pesquisa</string>
+    <string name="ai_content_filter_hide_summary">Filtra músicas, vídeos, álbuns, artistas e playlists de canais de IA de alta confiança da Página principal e pesquisa</string>
     <string name="ai_content_filter_moderate">Incluir canais com confiança moderada</string>
     <string name="ai_content_filter_moderate_summary">Também esconder canais que provavelmente usam conteúdo gerado por IA</string>
     <string name="ai_content_filter_update">Atualizar lista de canais</string>
@@ -1108,7 +1108,7 @@
     <string name="force_sync_on_switch_account">Forçar sincronização ao trocar de conta</string>
     <string name="force_sync_on_switch_account_desc">Sincronizar novamente playlists, músicas curtidas, artistas e álbuns da conta selecionada após a troca</string>
     <string name="more_content">Mais conteúdo</string>
-    <string name="general">geral</string>
+    <string name="general">Geral</string>
     <string name="proxy">proxy</string>
     <string name="default_lib_chips">Alterar chip padrão da biblioteca</string>
     <string name="set_quick_picks">Definir escolhas rápidas</string>

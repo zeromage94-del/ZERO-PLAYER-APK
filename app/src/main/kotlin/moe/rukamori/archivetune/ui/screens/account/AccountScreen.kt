@@ -134,7 +134,7 @@ fun AccountScreen(
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     EmptyPlaceholder(
                         icon = R.drawable.account,
-                        text = stringResource(R.string.no_title),
+                        text = stringResource(if (profile.name.isBlank()) R.string.not_logged_in else R.string.no_results_found),
                     )
                 }
             }

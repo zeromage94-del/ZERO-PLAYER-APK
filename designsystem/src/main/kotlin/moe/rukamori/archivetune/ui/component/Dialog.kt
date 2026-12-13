@@ -222,7 +222,7 @@ fun ActionPromptDialog(
                             Text(
                                 text = title,
                                 overflow = TextOverflow.Ellipsis,
-                                maxLines = 1,
+                                maxLines = 2,
                                 style = MaterialTheme.typography.headlineSmall,
                             )
                             Spacer(Modifier.height(16.dp))
