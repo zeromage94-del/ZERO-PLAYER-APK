@@ -16,6 +16,7 @@ import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.spotify.SpotifyPlaceholders
+import moe.rukamori.archivetune.utils.PlaybackErrorMapper
 import moe.rukamori.archivetune.utils.StreamClientUtils
 import moe.rukamori.archivetune.utils.StreamUrlCache
 import moe.rukamori.archivetune.utils.YTPlayerUtils
@@ -201,6 +202,12 @@ class StreamErrorRouter(
             }
         }
 
+        Timber.tag(TAG).w(
+            "Gave up on %s: %s, %s",
+            currentMediaId,
+            error.errorCodeName,
+            PlaybackErrorMapper.describeFailure(error),
+        )
         return if (playerActions.shouldAutoSkipOnError()) {
             skipOnError()
             RecoveryDecision.SkipNext
@@ -282,14 +289,16 @@ class StreamErrorRouter(
             } else {
                 playerActions.registerRetryAttempt(mediaId)
             }
-        if (!canRetry) return false
-
-        Timber.tag(TAG).i(
-            "Retrying playback for %s after stream HTTP %d from %s failed",
+        Timber.tag(TAG).w(
+            "Audio of %s answered HTTP %d to client %s (expired URL: %b); %s",
             mediaId,
             responseException.responseCode,
             requestProfile.variantLabel,
+            failedExpiredUrl,
+            if (canRetry) "trying again" else "no more attempts",
         )
+        if (!canRetry) return false
+
         playerActions.prepare()
         return true
     }

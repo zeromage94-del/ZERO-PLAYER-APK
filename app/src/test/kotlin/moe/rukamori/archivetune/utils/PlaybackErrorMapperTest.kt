@@ -150,4 +150,19 @@ class PlaybackErrorMapperTest {
         cause: Throwable?,
         errorCode: Int,
     ) : PlaybackException(message, cause, errorCode, io.mockk.mockk(relaxed = true), 0L)
+
+    @Test
+    fun `log reason keeps the server answer and drops the URL`() {
+        val server =
+            IllegalStateException(
+                "POST https://music.youtube.com/youtubei/v1/player?key=abc&visitor=xyz invalid: 400 Bad Request.\n" +
+                    "  \"status\": \"FAILED_PRECONDITION\"",
+            )
+        val reason = PlaybackErrorMapper.describeFailure(RuntimeException("source error", server))
+
+        assertEquals(
+            "IllegalStateException: POST <url> invalid: 400 Bad Request. \"status\": \"FAILED_PRECONDITION\"",
+            reason,
+        )
+    }
 }
