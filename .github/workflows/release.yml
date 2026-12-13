@@ -596,7 +596,15 @@ jobs:
           - `app-gms-mobile-universal-release.apk`: funciona em qualquer celular (arquivo maior).
           - `app-foss-*`: variante sem serviços do Google (sem Chromecast).
 
-          **Novidades desta versão (2.0.7)**
+          **Novidades desta versão (2.0.8)**
+          - Corrigido: músicas que não tocavam e mostravam "Nenhum stream disponível" (HTTP 403). O YouTube recusava o identificador de visitante usado pelo app; agora o app troca por outro sozinho.
+          - Corrigido: o Início do Spotify e as playlists demoravam perto de um minuto para abrir quando o Spotify recusava uma consulta.
+          - Corrigido: links e playlists do Spotify tocavam karaokê ou cover no lugar da gravação original, ou não achavam a música. Versões "Remaster" também são encontradas. Pares errados já guardados são refeitos quando a música tocar de novo.
+          - Playlists e curtidas guardadas no aparelho não são mais apagadas quando a sincronização não consegue ler o Spotify.
+          - O Início é carregado de novo depois de entrar na conta do YouTube.
+          - Limite conhecido: a lista de faixas tocadas recentemente no Spotify pode não aparecer, porque o Spotify recusa essa consulta.
+
+          **Da versão 2.0.7**
           - Segurança: o backup feito com "Detalhes da conta" desligado ainda levava o token e o segredo do Qobuz, a chave do OpenRouter (cifrada) e as contas salvas do YouTube. Agora não leva mais. Não compartilhe arquivos de backup criados em versões anteriores.
           - Restaurar um backup reabre o app sozinho, em vez de só fechar.
           - Cada download que falha mostra o motivo. Falhas antigas, sem motivo guardado, avisam para tentar de novo.
