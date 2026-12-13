@@ -596,7 +596,11 @@ jobs:
           - `app-gms-mobile-universal-release.apk`: funciona em qualquer celular (arquivo maior).
           - `app-foss-*`: variante sem serviços do Google (sem Chromecast).
 
-          **Novidades desta versão (2.0.9)**
+          **Novidades desta versão (2.0.10)**
+          - Corrigido: uma música já baixada era baixada de novo quando o nome do álbum vinha com outras maiúsculas ("Hurry up" e "Hurry Up").
+          - Corrigido: com duas cópias da música na pasta, o app olhava só a primeira e podia baixar de novo em Hi-Res a que já existia. As cópias já criadas não são apagadas.
+
+          **Da versão 2.0.9**
           - Corrigido: o app fechava sozinho ao abrir o link de uma playlist com outra playlist na tela.
           - Corrigido: com a qualidade Hi-Res escolhida, músicas que só existem em 16 bits eram baixadas de novo a cada download da playlist. Depois de reinstalar o app, isso deixava cópias com "(1)" no nome. As cópias já criadas não são apagadas.
           - Quando o YouTube recusa o áudio (HTTP 403), o app tenta por outros caminhos antes de desistir.
