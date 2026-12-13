@@ -74,10 +74,11 @@ object LibraryCheck {
 
     /** Procura entre os nomes de arquivo já existentes um que seja a mesma faixa. */
     fun findExisting(title: String, fileNames: Collection<String>): String? =
-        fileNames.firstOrNull { name ->
-            val stem = name.substringBeforeLast('.')
-            name.endsWith(".flac", ignoreCase = true) && sameTrack(title, stem)
-        }
+        fileNames.firstOrNull { name -> isFlacOf(title, name) }
+
+    /** [fileName] é o FLAC desta faixa (mesmo título e mesma versão)? */
+    fun isFlacOf(title: String, fileName: String): Boolean =
+        fileName.endsWith(".flac", ignoreCase = true) && sameTrack(title, fileName.substringBeforeLast('.'))
 
     enum class Problem { OK, EMPTY, TOO_SMALL, NOT_FLAC, BAD_STREAMINFO }
 
