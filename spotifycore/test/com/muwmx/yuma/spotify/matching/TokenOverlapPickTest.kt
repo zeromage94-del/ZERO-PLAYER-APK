@@ -169,4 +169,58 @@ class TokenOverlapPickTest {
             )
         assertNull(fallback?.accepted)
     }
+
+    private fun pick(
+        track: TrackQuery,
+        vararg candidates: Candidate,
+    ): Candidate? =
+        scorer
+            .pickGeneric(track, candidates.toList(), { it.title }, { it.artists }, { it.durationMs })
+            .accepted
+            ?: scorer
+                .pickByTokenOverlap(track, candidates.toList(), { it.title }, { it.artists }, { it.durationMs })
+                ?.accepted
+
+    @Test
+    fun `a remaster matches the same song by the same artist and length`() {
+        val track = TrackQuery(artist = "Eagles", title = "Hotel California - 2013 Remaster", durationMs = 391_376)
+        val official = Candidate("Hotel California", listOf("Eagles"), 392_000)
+
+        assertEquals(official, pick(track, official))
+        assertNull(pick(track, Candidate("Hotel California (Live)", listOf("Eagles"), 392_000)))
+        assertNull(pick(track, Candidate("Hotel California", listOf("Feira Gastronomica"), 392_000)))
+        assertEquals(
+            true,
+            scorer.isPlausibleMatch("Hotel California - 2013 Remaster", listOf("Eagles"), 391, "Hotel California", listOf("Eagles"), 392),
+        )
+    }
+
+    @Test
+    fun `imitations that name the artist in the title are rejected`() {
+        fun rejected(
+            artist: String,
+            title: String,
+            seconds: Long,
+            fake: Candidate,
+        ) {
+            assertNull(pick(TrackQuery(artist = artist, title = title, durationMs = seconds * 1000), fake))
+            assertEquals(
+                false,
+                scorer.isPlausibleMatch(title, listOf(artist), seconds, fake.title, fake.artists, fake.durationMs / 1000),
+            )
+        }
+
+        rejected(
+            "The Killers", "Mr. Brightside", 222,
+            Candidate("Mr. Brightside (Made Popular By The Killers) [Vocal Version]", listOf("Party Tyme Karaoke"), 223_000),
+        )
+        rejected(
+            "Muse", "Time is Running Out", 237,
+            Candidate("Time is Running Out (As Made Famous By Muse)", listOf("The Karaoke Crew"), 237_000),
+        )
+        rejected(
+            "The Weeknd", "Blinding Lights", 200,
+            Candidate("The Weeknd Blinding Lights (Lullaby)", listOf("Lullaby Songs for Babies"), 200_000),
+        )
+    }
 }

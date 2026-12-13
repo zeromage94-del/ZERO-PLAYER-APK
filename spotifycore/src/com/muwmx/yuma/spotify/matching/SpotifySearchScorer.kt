@@ -99,7 +99,7 @@ class SpotifySearchScorer(private val matcher: TrackMatcher) {
         for (candidate in candidates) {
             val candidateTitle = titleOf(candidate)
             if (!wantsVersion && VERSION_UPLOAD_WORDS.containsMatchIn(candidateTitle)) continue
-            if (versionConflict(track.title, candidateTitle)) continue
+            if (versionConflict(track.title, candidateTitle, isSameRelease(track, artistsOf(candidate), durationMsOf(candidate)))) continue
             if (!hasArtistEvidence(trackArtists, candidateTitle, artistsOf(candidate))) continue
 
             val candidateArtists = artistsOf(candidate).joinToString(" ")
@@ -184,7 +184,14 @@ class SpotifySearchScorer(private val matcher: TrackMatcher) {
         if (trackExplicit && candidateExplicit == false) return false
         val artistKnown = candidateArtists.any { it.isNotBlank() }
         if (artistKnown && !hasArtistEvidence(trackArtists, candidateTitle, candidateArtists)) return false
-        if (versionConflict(trackTitle, candidateTitle)) return false
+        val candidate = candidateArtists.filter { it.isNotBlank() }
+        val sameRelease =
+            isSameRelease(
+                TrackQuery(artist = trackArtists.joinToString(", "), title = trackTitle, durationMs = trackDurationSec?.times(1000)),
+                candidate,
+                (candidateDurationSec ?: 0L) * 1000,
+            )
+        if (versionConflict(trackTitle, candidateTitle, sameRelease)) return false
         if (!VERSION_UPLOAD_WORDS.containsMatchIn(trackTitle) && VERSION_UPLOAD_WORDS.containsMatchIn(candidateTitle)) return false
         val sameLength =
             trackDurationSec != null &&
@@ -237,7 +244,7 @@ class SpotifySearchScorer(private val matcher: TrackMatcher) {
         if (titleSim < TITLE_SIM_THRESHOLD) return false
 
         if (!artistOkGeneric(track.artist, candArtists, candTitle, titleSim, durDelta)) return false
-        if (versionConflict(track.title, candTitle)) return false
+        if (versionConflict(track.title, candTitle, isSameRelease(track, candArtists, candDurationMs))) return false
         return true
     }
 
@@ -337,11 +344,31 @@ class SpotifySearchScorer(private val matcher: TrackMatcher) {
         return matcher.canonicalArtist(withoutSuffix)
     }
 
-    private fun versionConflict(trackTitle: String, candName: String): Boolean {
+    /**
+     * Spotify names the remaster in the title ("Hotel California - 2013 Remaster") and YouTube
+     * Music usually does not. By the same artist and with the same length it is the same recording.
+     */
+    private fun isSameRelease(
+        track: TrackQuery,
+        candidateArtists: List<String>,
+        candidateDurationMs: Long,
+    ): Boolean {
+        val trackDurationMs = track.durationMs ?: 0L
+        return trackDurationMs > 0 &&
+            candidateDurationMs > 0 &&
+            abs(trackDurationMs - candidateDurationMs) / 1000 <= DUR_TOLERANCE_SEC &&
+            isCreditedTo(track.artist, candidateArtists)
+    }
+
+    private fun versionConflict(
+        trackTitle: String,
+        candName: String,
+        sameRelease: Boolean,
+    ): Boolean {
         val a = normalizeVariantText(trackTitle)
         val b = normalizeVariantText(candName)
         return VERSION_TOKENS.any { token ->
-            containsWord(a, token) != containsWord(b, token)
+            !(sameRelease && token in REMASTER_TOKENS) && containsWord(a, token) != containsWord(b, token)
         } || KARAOKE_MARKERS.containsMatchIn(a) != KARAOKE_MARKERS.containsMatchIn(b)
     }
 
@@ -399,9 +426,11 @@ class SpotifySearchScorer(private val matcher: TrackMatcher) {
 
         val KARAOKE_MARKERS =
             Regex(
-                """no guide melody|guide melody|off[ -]?vocal|backing track|originally performed|in the style of|カラオケ|オフボーカル|オフ・ボーカル|インスト|原曲歌手|ガイドメロディ""",
+                """no guide melody|guide melody|off[ -]?vocal|backing track|originally (performed )?by|originally performed|made (popular|famous) by|\(famous by|in the style of|カラオケ|オフボーカル|オフ・ボーカル|インスト|原曲歌手|ガイドメロディ""",
                 RegexOption.IGNORE_CASE,
             )
+
+        val REMASTER_TOKENS = setOf("remaster", "remastered")
 
         val VERSION_TOKENS = listOf(
             "live", "concert", "unplugged", "session", "acoustic", "instrumental",
@@ -410,7 +439,7 @@ class SpotifySearchScorer(private val matcher: TrackMatcher) {
             "nightcore", "cover", "remix", "rework", "edit", "radio edit",
             "extended", "demo", "mono", "re-recorded", "rerecorded",
             "taylor's version", "commentary", "mtv",
-            "piano", "lofi", "lo-fi", "tribute", "orchestral", "violin", "tutorial",
+            "piano", "lullaby", "lofi", "lo-fi", "tribute", "orchestral", "violin", "tutorial",
             "clean", "clean version", "edited",
         )
     }
