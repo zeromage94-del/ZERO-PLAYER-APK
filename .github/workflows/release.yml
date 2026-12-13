@@ -596,7 +596,24 @@ jobs:
           - `app-gms-mobile-universal-release.apk`: funciona em qualquer celular (arquivo maior).
           - `app-foss-*`: variante sem serviços do Google (sem Chromecast).
 
-          **Novidades desta versão (2.0.5)**
+          **Novidades desta versão (2.0.6)**
+          - Música já baixada é reconhecida em playlists de outras pessoas, no Spotify e na busca. Ao tocar nela, o app usa o arquivo do aparelho em vez de baixar de novo pela internet.
+          - FLAC e MP3 320 saem com etiquetas completas: capa, álbum, número da faixa, data, gênero e ISRC. Arquivos baixados antes só ganham as etiquetas se forem baixados de novo.
+          - Corrigido: partes diferentes de uma música, como "(Pts. I-V)" e "(Pts. VI-IX)", eram tratadas como a mesma. Uma não baixava, e em FLAC uma podia apagar a outra.
+          - Se você trocar de FLAC para MP3 320, ou o contrário, no meio de uma playlist, vale a última escolha.
+          - Tela Downloads refeita: filtro por FLAC, MP3 e YouTube, tocar tudo, espaço ocupado, velocidade e botão para tentar de novo o que falhou.
+          - Se a pasta escolhida perder a permissão, o download vai para Music/ZeroPlayer em vez de falhar.
+          - Playlists longas do YouTube Music baixam mais rápido, e as telas travam menos durante os downloads.
+          - Player mais fluido ao abrir, fechar e arrastar.
+          - A IA agora usa só os modelos gratuitos do OpenRouter, no lugar da OpenAI. É preciso cadastrar a sua própria chave do OpenRouter nas configurações. A chave antiga da OpenAI é apagada.
+          - A tradução de letras por IA não fica mais girando sem fim: cada tentativa tem limite de tempo e o app avisa quando a IA não responde.
+          - Widgets redesenhados, que só atualizam quando algo muda e gastam menos bateria.
+          - A troca para o fone Bluetooth não reinicia mais o áudio à toa.
+          - Corrigido: com a música pausada, trocar de faixa pelo fone ou pela notificação mantinha na tela o tempo da música anterior.
+          - Corrigido: a barra de navegação sumia no Início depois de rolar as Configurações.
+          - Letras: menos pedidos com erro e menos espera quando um serviço não responde.
+
+          **Da versão 2.0.5**
           - Tocar numa música do Qobuz na tela Downloads agora reproduz o arquivo baixado, com a seção inteira na fila.
           - Músicas do Spotify já baixadas em FLAC ou MP3 tocam do arquivo, mesmo sem internet.
           - Cancelar na notificação do Qobuz encerra a fila inteira, e não só a faixa atual. "Cancelar tudo", em Downloads, encerra YouTube Music, Qobuz e playlists de uma vez.
