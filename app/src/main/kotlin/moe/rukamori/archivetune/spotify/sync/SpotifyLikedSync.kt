@@ -51,14 +51,19 @@ class SpotifyLikedSync
                 var offset = 0
                 val limit = 50
                 val maxPages = 60
+                // Only a list read to the end can tell which local likes are no longer on Spotify.
+                var listComplete = false
 
                 for (page in 0 until maxPages) {
                     if (!state.isSyncStillEnabled(gen)) break
                     val result = Spotify.likedSongs(limit = limit, offset = offset).getOrNull()
-                    if (result == null || result.items.isEmpty()) break
+                    if (result == null) break
                     tracks.addAll(result.items.mapNotNull { it.track })
                     offset += result.items.size
-                    if (offset >= result.total || result.items.size < limit) break
+                    if (result.items.isEmpty() || offset >= result.total || result.items.size < limit) {
+                        listComplete = true
+                        break
+                    }
                 }
 
                 val resolveSemaphore = Semaphore(4)
@@ -98,7 +103,7 @@ class SpotifyLikedSync
                 val resolvedSpotifyIds = resolvedTracks.map { it.track.id }.toSet()
 
                 val staleLikedSongs =
-                    if (authoritative) {
+                    if (authoritative && listComplete) {
                         val unlikeCandidateIds = localLikedSongs.map { it.id }.filter { it !in resolvedYoutubeIds }
                         val matchEntities = state.database.getSpotifyMatchesByYouTubeIds(unlikeCandidateIds)
                         val matchByYtId = matchEntities.associateBy { it.youtubeId }

@@ -67,7 +67,7 @@ class SpotifyPlaylistsRepository
                     throw error
                 } catch (error: Throwable) {
                     reportException(error)
-                    _errorMessage.value = error.message
+                    _errorMessage.value = error.message ?: error.toString()
                     _playlists.value
                 } finally {
                     _isRefreshing.value = false
