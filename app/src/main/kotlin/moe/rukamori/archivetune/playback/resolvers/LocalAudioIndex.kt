@@ -133,6 +133,21 @@ internal object LocalAudioIndex {
         rejected[mediaId] = now
     }
 
+    /** As copias em [kept] (URI antigo -> arquivo que fica) vao ser apagadas: as musicas passam para o que fica. */
+    fun redirect(
+        context: Context,
+        kept: Map<String, FlacDownloader.LocalAudioMatch>,
+    ) {
+        val preferences = preferences(context)
+        val editor = preferences.edit()
+        for ((mediaId, value) in preferences.all) {
+            val uri = decode(value as? String)?.uri?.toString() ?: continue
+            kept[uri]?.let { editor.putString(mediaId, encode(it)) }
+        }
+        editor.apply()
+        hits.entries.forEach { entry -> kept[entry.value.uri.toString()]?.let { hits[entry.key] = it } }
+    }
+
     fun invalidate() {
         misses.clear()
     }

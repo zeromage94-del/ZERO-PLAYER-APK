@@ -81,6 +81,7 @@ class LocalFirstPlaybackTest {
         val preferences = mockk<SharedPreferences>(relaxed = true)
         every { preferences.edit() } returns editor
         every { preferences.getString(any(), any()) } answers { stored[firstArg()] }
+        every { preferences.all } answers { stored.toMap() }
         every { service.applicationContext } returns
             mockk<Context>(relaxed = true) { every { getSharedPreferences(any(), any()) } returns preferences }
         every { service.contentResolver } returns
@@ -249,6 +250,19 @@ class LocalFirstPlaybackTest {
         every { FlacDownloader.betterCopyBeside(any(), any()) } throws SecurityException("no access")
 
         assertEquals(localUri, resolve(id).uri.toString())
+    }
+
+    @Test
+    fun songsOfADeletedCopyMoveToTheOneThatStays() {
+        offline()
+        val keptUri = "content://media/external_primary/audio/media/43"
+        stored["ytCopyDeleted"] = "flac|16|44100|20553361|$localUri"
+        stored["ytOtherSong"] = "flac|16|44100|10000000|content://media/external_primary/audio/media/7"
+
+        LocalAudioIndex.redirect(service, mapOf(localUri to FlacDownloader.LocalAudioMatch(uri(keptUri), "flac", 24, 96_000, 63_351_688L)))
+
+        assertEquals(keptUri, resolve("ytCopyDeleted").uri.toString())
+        assertEquals("content://media/external_primary/audio/media/7", resolve("ytOtherSong").uri.toString())
     }
 
     @Test

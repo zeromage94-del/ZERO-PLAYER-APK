@@ -2290,4 +2290,20 @@
     <string name="downloads_batch_progress">%1$d of %2$d done</string>
     <string name="downloads_qobuz_title">FLAC/MP3 (Qobuz)</string>
     <string name="downloads_qobuz_remove_all">Remove all Qobuz downloads</string>
+    <string name="cleanup_title">Clean up downloads</string>
+    <string name="cleanup_working">Working…</string>
+    <string name="cleanup_copies">Delete inferior duplicates</string>
+    <string name="cleanup_copies_desc">When a song has more than one copy in the same album, keeps the best one and deletes the others. You see the list first.</string>
+    <string name="cleanup_copies_none">No duplicates found</string>
+    <string name="cleanup_copies_confirm">Delete %1$d file(s) (%2$s)? This cannot be undone.</string>
+    <string name="cleanup_keep">Keep: %1$s</string>
+    <string name="cleanup_delete">Delete: %1$s</string>
+    <string name="cleanup_more">…and %1$d more songs</string>
+    <string name="cleanup_all">Delete all downloaded songs</string>
+    <string name="cleanup_all_desc">Deletes every FLAC and MP3 in Music/ZeroPlayer and Music/YumaPlayer. Playlists and YouTube Music downloads stay.</string>
+    <string name="cleanup_all_none">No downloaded FLAC or MP3 files</string>
+    <string name="cleanup_all_confirm">Delete all %1$d files (%2$s) from this device? This cannot be undone. Your playlists stay, but the songs must be downloaded again.</string>
+    <string name="cleanup_done">%1$d file(s) deleted (%2$s).</string>
+    <string name="cleanup_left">%1$d file(s) were not deleted.</string>
+    <string name="cleanup_failed">Could not clean up the downloads</string>
 </resources>
