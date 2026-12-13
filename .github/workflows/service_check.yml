@@ -1,0 +1,65 @@
+name: Daily Service Check
+
+# Searches and plays real songs on YouTube and checks that the Spotify web player still has the
+# queries the app uses. When it fails, GitHub e-mails the owner of the schedule.
+on:
+  schedule:
+    - cron: "17 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          java-version: 21
+          distribution: "temurin"
+
+      - name: Set Up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: true
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Ask YouTube and Spotify
+        env:
+          ZP_SERVICE_CHECK: "true"
+        run: |
+          ./gradlew --console=plain --continue \
+            :core:innertube:test --tests "*YouTubeServiceCheck" --rerun \
+            :spotifycore:test --tests "*SpotifyServiceCheck" --rerun
+
+      - name: Write the summary
+        if: always()
+        run: |
+          python3 - >> "$GITHUB_STEP_SUMMARY" <<'PY'
+          import glob
+          import xml.etree.ElementTree as ET
+
+          for path in glob.glob("**/build/test-results/test/*ServiceCheck.xml", recursive=True):
+              suite = ET.parse(path).getroot()
+              print("###", suite.get("name").rsplit(".", 1)[-1])
+              for case in suite.iter("testcase"):
+                  state = "OK"
+                  if case.find("skipped") is not None:
+                      state = "NOT CHECKED (the service blocked this machine)"
+                  if case.find("failure") is not None or case.find("error") is not None:
+                      state = "FAILED"
+                  print(f"- {case.get('name')}: **{state}**")
+              print("```")
+              print((suite.findtext("system-out") or "").strip())
+              print("```")
+          PY
