@@ -107,6 +107,7 @@ internal fun LyricsQueueSection(
     queueLyricsPreloadCount: Int,
     onQueueLyricsPreloadCountChange: (Int) -> Unit,
 ) {
+    val disabledLabel = stringResource(R.string.disabled)
     PreferenceGroup(title = stringResource(R.string.queue)) {
         item {
             SwitchPreference(
@@ -125,7 +126,7 @@ internal fun LyricsQueueSection(
                 onValueChange = onQueueLyricsPreloadCountChange,
                 minValue = 0,
                 maxValue = 10,
-                valueText = { if (it == 0) "Off" else it.toString() },
+                valueText = { if (it == 0) disabledLabel else it.toString() },
             )
         }
     }

@@ -27,6 +27,11 @@ class BarScrollVisibilityState(
 
     private var accumulatedDownwardScroll = 0f
 
+    fun show() {
+        accumulatedDownwardScroll = 0f
+        scrollVisibilityFactor = 1f
+    }
+
     val nestedScrollConnection = object : NestedScrollConnection {
         override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
             val delta = available.y
