@@ -7,6 +7,7 @@
 package moe.rukamori.archivetune.innertube
 
 import io.ktor.client.call.body
+import io.ktor.client.statement.bodyAsText
 import moe.rukamori.archivetune.innertube.models.MusicShelfRenderer
 import moe.rukamori.archivetune.innertube.models.SearchSuggestions
 import moe.rukamori.archivetune.innertube.models.YTItem
@@ -134,7 +135,16 @@ object SearchClient : YouTubeSearchFacade {
                         params = filter?.value,
                         useAccountContext = useAccountContext,
                         localeOverride = localeOverride,
-                    ).body<SearchResponse>()
+                    ).let { http ->
+                        val text = http.bodyAsText()
+                        fun log(line: String) = line.chunked(3500).forEach { println("ZPRAW " + it) }
+                        log("q='$query' account=$useAccountContext len=${text.length} card=${text.split("\"musicCardShelfRenderer\"").size - 1} shelf=${text.split("\"musicShelfRenderer\"").size - 1} rows=${text.split("\"musicResponsiveListItemRenderer\"").size - 1}")
+                        val at = text.indexOf("\"musicCardShelfRenderer\"")
+                        if (at >= 0) log("CARD " + text.substring(at, minOf(text.length, at + 9000)).replace(Regex("\\s+"), " "))
+                        val row = text.indexOf("\"musicResponsiveListItemRenderer\"")
+                        if (row >= 0) log("ROW1 " + text.substring(row, minOf(text.length, row + 5000)).replace(Regex("\\s+"), " "))
+                        http.body<SearchResponse>()
+                    }
             val contents =
                 response.contents
                     ?.tabbedSearchResultsRenderer

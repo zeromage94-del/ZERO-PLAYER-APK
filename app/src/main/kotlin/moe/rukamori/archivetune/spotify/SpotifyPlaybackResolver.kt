@@ -219,6 +219,7 @@ object SpotifyPlaybackResolver {
                         "Ignoring stored match '${track.name}' -> '${dbSong?.song?.title ?: match?.title}': does not look like the same song",
                     )
                 }
+                android.util.Log.w("ZPDIAG", "stored '${track.name}' -> ${match?.youtubeId} '${dbSong?.song?.title}' manual=${match?.isManualOverride} implausible=$implausible")
                 if (match != null && !implausible) {
                     val metadata =
                         if (dbSong != null) {
@@ -364,7 +365,19 @@ object SpotifyPlaybackResolver {
                         failedSearches.incrementAndGet()
                     }
                 }
-                return decide(results.getOrNull().orEmpty().filterIsInstance<SongItem>().distinctBy { it.id })
+                val found = results.getOrNull().orEmpty().filterIsInstance<SongItem>().distinctBy { it.id }
+                val decision = decide(found)
+                android.util.Log.w(
+                    "ZPDIAG",
+                    "q='$searchText' mode=$mode track='${track.name}' by=${track.artists.map { it.name }} ms=${track.durationMs} ex=${track.explicit} " +
+                        "raw=${results.getOrNull()?.size} err=${results.exceptionOrNull()} pick='${decision?.accepted?.title}' reason=${decision?.reason}",
+                )
+                val anon = executeSearch(searchText, mode, useAccountContext = false).getOrNull().orEmpty().filterIsInstance<SongItem>().distinctBy { it.id }
+                android.util.Log.w("ZPDIAG", "  ANON raw=${anon.size} pick='${decide(anon)?.accepted?.let { "${it.title} ${it.artists.map { a -> a.name }}" }}' first='${anon.firstOrNull()?.title}'")
+                found.take(8).forEach {
+                    android.util.Log.w("ZPDIAG", "  ${it.id} '${it.title}' ${it.artists.map { a -> a.name }} ${it.duration}s ex=${it.explicit}")
+                }
+                return decision
             }
 
             suspend fun searchOneByOne() =
