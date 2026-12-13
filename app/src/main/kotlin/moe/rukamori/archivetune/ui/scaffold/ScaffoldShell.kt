@@ -16,6 +16,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -28,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import com.valentinilk.shimmer.LocalShimmerTheme
 import dagger.hilt.android.EntryPointAccessors
+import kotlinx.coroutines.flow.MutableStateFlow
 import moe.rukamori.archivetune.LocalAnimationsDisabled
 import moe.rukamori.archivetune.LocalBlurDisabled
 import moe.rukamori.archivetune.LocalMarqueeEnabled
@@ -129,12 +131,17 @@ fun ScaffoldShell(
                     .tracks
             }.collectAsState()
 
+        // Texto correndo redesenha a tela inteira sem parar: só vale a bateria enquanto a música toca.
+        val isMusicPlaying by remember(playerConnection) { playerConnection?.isPlaying ?: MutableStateFlow(false) }
+            .collectAsState()
+        val isMarqueeRunning = marqueeEnabled && isMusicPlaying
+
         CompositionLocalProvider(
             LocalYumaHaptics provides appState.yumaHaptics,
             LocalHapticFeedback provides appState.customHaptic,
             LocalAnimationsDisabled provides disableAnimations,
             LocalBlurDisabled provides (scaffoldHazeState.effectiveHazeState == null),
-            LocalMarqueeEnabled provides marqueeEnabled,
+            LocalMarqueeEnabled provides isMarqueeRunning,
             LocalHomeBackgroundStyle provides HomeBackgroundSettings(homeBackgroundStyle, homeBackgroundParallaxEnabled, homeBackgroundParallaxStrength, homeBackgroundBrightness),
             LocalDatabase provides database,
             LocalContentColor provides if (pureBlack) Color.White else contentColorFor(MaterialTheme.colorScheme.surface),
@@ -193,7 +200,11 @@ fun ScaffoldShell(
                             splashDone = splashDone,
                             disableAnimations = disableAnimations,
                         ) {
-                            CompositionLocalProvider(LocalScaffoldHazeState provides scaffoldHazeState.effectiveHazeState) {
+                            CompositionLocalProvider(
+                                LocalScaffoldHazeState provides scaffoldHazeState.effectiveHazeState,
+                                // Com o player aberto por cima, a tela de trás não aparece.
+                                LocalMarqueeEnabled provides (isMarqueeRunning && !appState.playerBottomSheetState.isExpanded),
+                            ) {
                                 ScaffoldBody(
                                     navController = navController,
                                     appState = appState,
