@@ -117,17 +117,13 @@ class PlayerEngineHolder {
                 if (!isYouTubeMediaHost) return@addInterceptor chain.proceed(request)
 
                 val requestProfile = StreamClientUtils.resolveRequestProfile(request.url)
-                val zpStart = android.os.SystemClock.elapsedRealtime()
-                val zpResponse = chain.proceed(
+                chain.proceed(
                     StreamClientUtils
                         .applyRequestProfile(
                             request.newBuilder(),
                             requestProfile,
                         ).build(),
                 )
-                val zu = request.url
-                android.util.Log.w("ZPNET", "HTTP ${zpResponse.code} url#${zu.toString().hashCode()} c=${zu.queryParameter("c")} cver=${zu.queryParameter("cver")} itag=${zu.queryParameter("itag")} clen=${zu.queryParameter("clen")} range=${request.header("Range")} expIn=${(zu.queryParameter("expire")?.toLongOrNull() ?: 0L) - System.currentTimeMillis() / 1000} pot=${zu.queryParameter("pot") != null} n=${zu.queryParameter("n")?.length} gir=${zu.queryParameter("gir")} ${android.os.SystemClock.elapsedRealtime() - zpStart}ms")
-                zpResponse
             }.build()
     }
 

@@ -59,16 +59,7 @@ internal object VisionOsFastPathResolver {
                         signatureTimestamp = signatureTimestamp,
                         setLogin = canUseLoggedInPlayback,
                         authState = authState,
-                    ).also { r ->
-                        r.exceptionOrNull()?.let { e ->
-                            android.util.Log.w("ZPNET", "VISION ERR $videoId ${e.javaClass.name}: ${e.message?.replace(Regex("https?://\\S+"), "URL")?.take(400)}")
-                            val fresh = YouTube.visitorData().getOrNull()
-                            for ((name, st) in listOf("same" to authState, "fresh" to authState.copy(visitorData = fresh), "none" to authState.copy(visitorData = null))) {
-                                val x = YouTube.player(videoId = videoId, playlistId = null, client = VISIONOS, signatureTimestamp = null, setLogin = false, authState = st)
-                                android.util.Log.w("ZPNET", "VISION EXP $videoId $name hasFresh=${fresh != null} ok=${x.isSuccess} st=${x.getOrNull()?.playabilityStatus?.status} ${x.getOrNull()?.playabilityStatus?.reason} url=${x.getOrNull()?.streamingData?.adaptiveFormats?.any { it.url != null }} err=${x.exceptionOrNull()?.message?.replace(Regex("https?://\\S+"), "URL")?.take(160)}")
-                            }
-                        }
-                    }.getPlaybackPlayerResponseOrNull(videoId, authState)
+                    ).getPlaybackPlayerResponseOrNull(videoId, authState)
 
             if (response == null) {
                 fallbackReason = "null_response"
@@ -181,7 +172,7 @@ internal object VisionOsFastPathResolver {
         }
 
         moe.rukamori.archivetune.playback.PlaybackTiming.log(
-            "FAST_PATH_FALLBACK".also { android.util.Log.w("ZPNET", "VISION fallback $videoId $fallbackReason") },
+            "FAST_PATH_FALLBACK",
             attemptId = fetchAttemptId,
             mediaId = videoId,
             startNanos = fastPathStartNanos,

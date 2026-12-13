@@ -105,7 +105,6 @@ internal object PlaybackFallbackLadderResolver {
             }
         }
 
-        android.util.Log.w("ZPNET", "LADDER $videoId visionBlocked=$visionOsBlocked allow=$allowVisionOs login=$canUseLoggedInPlayback")
         val signatureTimestamp = PlaybackStreamUrlDecipher.getSignatureTimestampOrNull(videoId)
         Timber.tag(TAG).v("Signature timestamp: $signatureTimestamp")
 
@@ -242,7 +241,6 @@ internal object PlaybackFallbackLadderResolver {
                         ).getPlaybackPlayerResponseOrNull(videoId, authState)
                 }
 
-            android.util.Log.w("ZPNET", "TRY $videoId ${PlaybackClientSelector.describeClient(client)} -> ${streamPlayerResponse?.playabilityStatus?.status} ${streamPlayerResponse?.playabilityStatus?.reason}")
             if (streamPlayerResponse == null) {
                 if (moe.rukamori.archivetune.BuildConfig.DEBUG) {
                     moe.rukamori.archivetune.playback.PlaybackTiming.log(
@@ -396,7 +394,6 @@ internal object PlaybackFallbackLadderResolver {
                     tryIndex = index + 1,
                 )
 
-            android.util.Log.w("ZPNET", "CAND $videoId ${PlaybackClientSelector.describeClient(client)} itag=${candidate?.format?.itag}")
             if (candidate != null) {
                 resolvedCandidate = candidate
                 streamClientUsed = client

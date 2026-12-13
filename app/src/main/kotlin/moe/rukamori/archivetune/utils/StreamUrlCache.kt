@@ -119,7 +119,6 @@ object StreamUrlCache {
             return null
         }
         val fpMatch = entry.authFingerprint == authFingerprint
-        android.util.Log.w("ZPNET", "GET $mediaId url#${entry.url.hashCode()} fpMatch=$fpMatch")
         val timeOk = entry.expiresAtMs > nowMs + minimumRemainingMs
         Timber.tag("StreamUrlCache").d("GET_VALID [$mediaId] -> entryExists=true, fpMatch=$fpMatch (entry='${entry.authFingerprint}', query='$authFingerprint'), timeOk=$timeOk (exp=${entry.expiresAtMs}, need>${nowMs + minimumRemainingMs})")
         return entry.takeIf { fpMatch && timeOk }
@@ -146,7 +145,7 @@ object StreamUrlCache {
             } else {
                 cappedExpiryMs
             }
-            android.util.Log.w("ZPNET", "PUT $mediaId itag=$itag url#${url.hashCode()} fp#${authFingerprint.hashCode()}")
+            Timber.tag("StreamUrlCache").d("PUT [$mediaId]: itag=$itag, fp='$authFingerprint', exp=$safeExpiresAtMs")
             CachedStreamUrl(
                 url = url,
                 itag = itag,
@@ -191,7 +190,6 @@ object StreamUrlCache {
         if (httpStatusCode !in setOf(403, 404, 410, 416)) return
         val normalizedClientKey = normalizeStreamClientKey(clientKey)
         if (normalizedClientKey.isEmpty()) return
-        android.util.Log.w("ZPNET", "CLIENTFAIL $videoId $normalizedClientKey $httpStatusCode")
         failedStreamClientsUntil[buildFailedClientKey(videoId, normalizedClientKey, authFingerprint)] =
             System.currentTimeMillis() + FAILED_CLIENT_BACKOFF_MS
     }
