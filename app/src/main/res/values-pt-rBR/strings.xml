@@ -2286,4 +2286,20 @@
     <string name="downloads_batch_progress">%1$d de %2$d concluídas</string>
     <string name="downloads_qobuz_title">FLAC/MP3 (Qobuz)</string>
     <string name="downloads_qobuz_remove_all">Remover todos os downloads do Qobuz</string>
+    <string name="cleanup_title">Limpar downloads</string>
+    <string name="cleanup_working">Trabalhando…</string>
+    <string name="cleanup_copies">Excluir duplicatas inferiores</string>
+    <string name="cleanup_copies_desc">Quando uma música tem mais de uma cópia no mesmo álbum, mantém a melhor e apaga as outras. Você vê a lista antes.</string>
+    <string name="cleanup_copies_none">Nenhuma duplicata encontrada</string>
+    <string name="cleanup_copies_confirm">Apagar %1$d arquivo(s) (%2$s)? Não dá para desfazer.</string>
+    <string name="cleanup_keep">Manter: %1$s</string>
+    <string name="cleanup_delete">Apagar: %1$s</string>
+    <string name="cleanup_more">…e mais %1$d músicas</string>
+    <string name="cleanup_all">Apagar todas as músicas baixadas</string>
+    <string name="cleanup_all_desc">Apaga todos os FLAC e MP3 de Music/ZeroPlayer e Music/YumaPlayer. As playlists e os downloads do YouTube Music ficam.</string>
+    <string name="cleanup_all_none">Nenhum FLAC ou MP3 baixado</string>
+    <string name="cleanup_all_confirm">Apagar todos os %1$d arquivos (%2$s) deste aparelho? Não dá para desfazer. Suas playlists ficam, mas as músicas terão de ser baixadas de novo.</string>
+    <string name="cleanup_done">%1$d arquivo(s) apagado(s) (%2$s).</string>
+    <string name="cleanup_left">%1$d arquivo(s) não foram apagados.</string>
+    <string name="cleanup_failed">Não foi possível limpar os downloads</string>
 </resources>

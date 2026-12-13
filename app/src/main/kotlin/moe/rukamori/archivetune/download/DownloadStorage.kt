@@ -89,20 +89,25 @@ sealed class AlbumFolder {
                 MediaStore.MediaColumns._ID,
                 MediaStore.MediaColumns.DISPLAY_NAME,
                 MediaStore.MediaColumns.SIZE,
+                MediaStore.MediaColumns.RELATIVE_PATH,
             )
             val out = ArrayList<AudioEntry>()
             runCatching {
                 context.contentResolver.query(
                     collection,
                     projection,
-                    "${MediaStore.MediaColumns.RELATIVE_PATH} = ?",
+                    // LIKE, e não "=": o armazenamento não diferencia maiúsculas ("Hurry up" e "Hurry Up"
+                    // são a mesma pasta). Um "_" do nome casa com qualquer letra, por isso a conferência abaixo.
+                    "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?",
                     arrayOf(relativePath),
                     null,
                 )?.use { c ->
                     val idCol = c.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
                     val nameCol = c.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
                     val sizeCol = c.getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE)
+                    val pathCol = c.getColumnIndexOrThrow(MediaStore.MediaColumns.RELATIVE_PATH)
                     while (c.moveToNext()) {
+                        if (!c.getString(pathCol).equals(relativePath, ignoreCase = true)) continue
                         val name = c.getString(nameCol) ?: continue
                         val uri = ContentUris.withAppendedId(collection, c.getLong(idCol))
                         out += AudioEntry(name, c.getLong(sizeCol), uri) { context.contentResolver.openInputStream(uri) }
@@ -384,12 +389,33 @@ object DownloadStorage {
             ByteArray(0)
         }
 
-    /** FLAC íntegro com a faixa pedida (mesmo com outro nome/acento/feat.), ou null. */
-    fun findHealthyFlac(entries: List<AudioEntry>, title: String): Pair<AudioEntry, ByteArray>? {
-        val name = LibraryCheck.findExisting(title, entries.map { it.name }) ?: return null
-        val entry = entries.firstOrNull { it.name == name } ?: return null
-        val header = readHeader(entry)
-        return if (LibraryCheck.isHealthy(entry.length, header)) entry to header else null
+    /** O melhor FLAC íntegro com a faixa pedida (mesmo com outro nome/acento/feat.), ou null. */
+    fun findHealthyFlac(entries: List<AudioEntry>, title: String): Pair<AudioEntry, ByteArray>? =
+        entries
+            .filter { LibraryCheck.isFlacOf(title, it.name) }
+            .map { it to readHeader(it) }
+            .filter { (entry, header) -> LibraryCheck.isHealthy(entry.length, header) }
+            .maxWithOrNull(
+                compareBy(
+                    { (_, header) -> LibraryCheck.parseStreamInfo(header)?.bitsPerSample ?: 0 },
+                    { (_, header) -> LibraryCheck.parseStreamInfo(header)?.sampleRate ?: 0 },
+                ),
+            )
+
+    /** Nome do arquivo [uri] e todos os arquivos da pasta dele, ou null (pasta SAF, ou arquivo que sumiu). */
+    fun folderOf(context: Context, uri: Uri): Pair<String, List<AudioEntry>>? {
+        if (uri.scheme == "file") {
+            val file = File(uri.path ?: return null)
+            return file.name to AlbumFolder.FileFolder(context, file.parentFile ?: return null, writable = false).entries()
+        }
+        if (uri.authority != MediaStore.AUTHORITY || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+        val projection = arrayOf(MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.RELATIVE_PATH)
+        val (name, path) =
+            context.contentResolver.query(uri, projection, null, null, null)?.use { c ->
+                if (c.moveToFirst()) c.getString(0) to c.getString(1) else null
+            } ?: return null
+        if (name == null || path == null) return null
+        return name to AlbumFolder.MediaStoreFolder(context, path, writable = false).entries()
     }
 
     /** MP3 completo da faixa pedida, ou null. */

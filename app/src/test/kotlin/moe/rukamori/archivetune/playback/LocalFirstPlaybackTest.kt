@@ -81,6 +81,7 @@ class LocalFirstPlaybackTest {
         val preferences = mockk<SharedPreferences>(relaxed = true)
         every { preferences.edit() } returns editor
         every { preferences.getString(any(), any()) } answers { stored[firstArg()] }
+        every { preferences.all } answers { stored.toMap() }
         every { service.applicationContext } returns
             mockk<Context>(relaxed = true) { every { getSharedPreferences(any(), any()) } returns preferences }
         every { service.contentResolver } returns
@@ -224,6 +225,44 @@ class LocalFirstPlaybackTest {
         assertEquals(localUri, resolve(youtubeId).uri.toString())
         assertEquals(localUri, LocalAudioIndex.decode(stored[youtubeId])?.uri.toString())
         assertEquals(24, LocalAudioIndex.decode(stored[youtubeId])?.bitsPerSample)
+    }
+
+    /** The register points at the 16-bit file of the first download; a 24-bit one came later. */
+    @Test
+    fun betterCopyInTheSameFolderReplacesTheRegisteredOne() {
+        offline()
+        val id = "ytTwoCopies"
+        val betterUri = "content://media/external_primary/audio/media/43"
+        stored[id] = "flac|16|44100|20553361|$localUri"
+        every { FlacDownloader.betterCopyBeside(any(), match { it.uri.toString() == localUri }) } returns
+            FlacDownloader.LocalAudioMatch(uri(betterUri), "flac", 24, 96_000, 63_351_688L)
+
+        assertEquals(betterUri, resolve(id).uri.toString())
+        assertEquals(betterUri, LocalAudioIndex.decode(stored[id])?.uri.toString())
+        assertEquals(24, savedFormats.single { it.id == "${id}_FLAC" }.bitsPerSample)
+    }
+
+    @Test
+    fun registeredFilePlaysWhenTheFolderCannotBeRead() {
+        offline()
+        val id = "ytFolderUnreadable"
+        stored[id] = "flac|16|44100|20553361|$localUri"
+        every { FlacDownloader.betterCopyBeside(any(), any()) } throws SecurityException("no access")
+
+        assertEquals(localUri, resolve(id).uri.toString())
+    }
+
+    @Test
+    fun songsOfADeletedCopyMoveToTheOneThatStays() {
+        offline()
+        val keptUri = "content://media/external_primary/audio/media/43"
+        stored["ytCopyDeleted"] = "flac|16|44100|20553361|$localUri"
+        stored["ytOtherSong"] = "flac|16|44100|10000000|content://media/external_primary/audio/media/7"
+
+        LocalAudioIndex.redirect(service, mapOf(localUri to FlacDownloader.LocalAudioMatch(uri(keptUri), "flac", 24, 96_000, 63_351_688L)))
+
+        assertEquals(keptUri, resolve("ytCopyDeleted").uri.toString())
+        assertEquals("content://media/external_primary/audio/media/7", resolve("ytOtherSong").uri.toString())
     }
 
     @Test

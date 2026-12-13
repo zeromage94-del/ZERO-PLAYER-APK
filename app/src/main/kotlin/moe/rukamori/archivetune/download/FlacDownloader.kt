@@ -230,20 +230,36 @@ object FlacDownloader {
         album: String,
     ): LocalAudioMatch? {
         val appContext = context.applicationContext
-        val folders = DownloadStorage.readFolders(appContext, safManager(appContext), artist, folderAlbumName(album, null))
-        for (folder in folders) {
-            val entries = folder.entries()
-            DownloadStorage.findHealthyFlac(entries, title)?.let { (entry, header) ->
-                val info = LibraryCheck.parseStreamInfo(header)
-                if (info != null) {
-                    return LocalAudioMatch(entry.uri, "flac", info.bitsPerSample, info.sampleRate, entry.length)
-                }
-            }
-            DownloadStorage.findHealthyMp3(entries, title)?.let { mp3 ->
-                return LocalAudioMatch(mp3.uri, "mp3", null, 44100, mp3.length)
+        return DownloadStorage
+            .readFolders(appContext, safManager(appContext), artist, folderAlbumName(album, null))
+            .mapNotNull { bestMatch(it.entries(), title) }
+            .maxWithOrNull(AudioQuality)
+    }
+
+    /** Cópia melhor que [current] da mesma faixa, na mesma pasta (ex.: 24 bits ao lado da de 16), ou null. */
+    fun betterCopyBeside(
+        context: Context,
+        current: LocalAudioMatch,
+    ): LocalAudioMatch? {
+        val (name, entries) = DownloadStorage.folderOf(context, current.uri) ?: return null
+        return bestMatch(entries, name.substringBeforeLast('.'))?.takeIf { AudioQuality.compare(it, current) > 0 }
+    }
+
+    /** FLAC antes de MP3; depois mais bits; depois maior taxa de amostragem. */
+    private val AudioQuality =
+        compareBy<LocalAudioMatch>({ it.codec == "flac" }, { it.bitsPerSample ?: 0 }, { it.sampleRateHz ?: 0 })
+
+    private fun bestMatch(
+        entries: List<AudioEntry>,
+        title: String,
+    ): LocalAudioMatch? {
+        DownloadStorage.findHealthyFlac(entries, title)?.let { (entry, header) ->
+            val info = LibraryCheck.parseStreamInfo(header)
+            if (info != null) {
+                return LocalAudioMatch(entry.uri, "flac", info.bitsPerSample, info.sampleRate, entry.length)
             }
         }
-        return null
+        return DownloadStorage.findHealthyMp3(entries, title)?.let { LocalAudioMatch(it.uri, "mp3", null, 44100, it.length) }
     }
 
     fun deleteFlac(

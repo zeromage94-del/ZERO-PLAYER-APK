@@ -70,8 +70,13 @@ internal object LocalAudioIndex {
         if (isRecentMiss(mediaId)) return null
         val stored = runCatching { decode(preferences(context).getString(mediaId, null)) }.getOrNull() ?: return null
         if (!isReadable(context, stored.uri)) return null
-        hits[mediaId] = stored
-        return stored
+        // O registro pode ser de antes de uma copia melhor chegar na pasta. So aqui (1x por abertura do app).
+        val better =
+            runCatching { FlacDownloader.betterCopyBeside(context, stored) }
+                .onFailure { Timber.tag("FLAC_PLAYBACK").w(it, "Could not look for a better copy of %s", mediaId) }
+                .getOrNull()
+        if (better != null) preferences(context).edit().putString(mediaId, encode(better)).apply()
+        return (better ?: stored).also { hits[mediaId] = it }
     }
 
     /** Registra o arquivo de um download concluido, com os mesmos nomes usados para gravar a pasta. */
@@ -126,6 +131,21 @@ internal object LocalAudioIndex {
         val now = SystemClock.elapsedRealtime()
         misses[mediaId] = now
         rejected[mediaId] = now
+    }
+
+    /** As copias em [kept] (URI antigo -> arquivo que fica) vao ser apagadas: as musicas passam para o que fica. */
+    fun redirect(
+        context: Context,
+        kept: Map<String, FlacDownloader.LocalAudioMatch>,
+    ) {
+        val preferences = preferences(context)
+        val editor = preferences.edit()
+        for ((mediaId, value) in preferences.all) {
+            val uri = decode(value as? String)?.uri?.toString() ?: continue
+            kept[uri]?.let { editor.putString(mediaId, encode(it)) }
+        }
+        editor.apply()
+        hits.entries.forEach { entry -> kept[entry.value.uri.toString()]?.let { hits[entry.key] = it } }
     }
 
     fun invalidate() {
