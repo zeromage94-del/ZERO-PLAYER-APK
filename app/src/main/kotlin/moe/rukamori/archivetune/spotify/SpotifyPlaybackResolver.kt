@@ -40,6 +40,10 @@ object SpotifyPlaybackResolver {
     private const val CACHE_MAX_SIZE = 512
 
     private const val EXPLICIT_PREFERENCE_SINCE_MS = 1_793_232_000_000L
+
+    // Until this date (2026-12-20) matches were searched with the account, and YouTube can leave the
+    // original out of those results: what was stored may be a cover or karaoke.
+    private const val ACCOUNT_SEARCH_UNTIL_MS = 1_797_724_800_000L
     private const val SONG_LOOKUP_CHUNK = 500
     private const val YIELD_MS = 100L
     private const val BACKGROUND_YIELD_MS = 250L
@@ -118,7 +122,7 @@ object SpotifyPlaybackResolver {
                         Timber.tag("SpotifyMatching").w("Ignoring stored match '%s' -> '%s'", source.title, song?.song?.title ?: match.title)
                         return@forEach
                     }
-                    if (needsExplicitRecheck(match, source.explicit)) return@forEach
+                    if (needsRecheck(match, source.artists.map { it.name }, source.explicit, song)) return@forEach
                     val matched = song?.toMediaMetadata()
                     val resolvedArtists =
                         matched?.artists?.takeIf { it.any { a -> SpotifyPageTargets.isYouTubeArtistId(a.id) } }
@@ -143,10 +147,17 @@ object SpotifyPlaybackResolver {
             }
         }
 
-    private fun needsExplicitRecheck(
+    private fun needsRecheck(
         match: SpotifyMatchEntity,
+        artists: List<String>,
         explicit: Boolean,
-    ): Boolean = explicit && !match.isManualOverride && match.cachedAt < EXPLICIT_PREFERENCE_SINCE_MS
+        song: Song?,
+    ): Boolean {
+        if (match.isManualOverride) return false
+        if (explicit && match.cachedAt < EXPLICIT_PREFERENCE_SINCE_MS) return true
+        val credited = song != null && scorer.isCreditedTo(artists.joinToString(", "), song.artists.map { it.name })
+        return match.cachedAt < ACCOUNT_SEARCH_UNTIL_MS && !credited
+    }
 
     private fun isStoredMatchPlausible(
         title: String,
@@ -253,8 +264,8 @@ object SpotifyPlaybackResolver {
                             )
                         }
 
-                    if (needsExplicitRecheck(match, track.explicit)) {
-                        Timber.tag("SpotifyMatching").d("RECHECK '${track.name}': stored before explicit releases were preferred")
+                    if (needsRecheck(match, track.artists.map { it.name }, track.explicit, dbSong)) {
+                        Timber.tag("SpotifyMatching").d("RECHECK '${track.name}': stored by an older search")
                         storedFallback = metadata
                         storedMatch = match
                     } else {
@@ -307,28 +318,26 @@ object SpotifyPlaybackResolver {
             val failedSearches = AtomicInteger()
             val lastFailure = AtomicReference<Throwable?>()
 
-            fun decide(candidates: List<SongItem>): SpotifySearchScorer.CandidateDecision<SongItem>? {
-                if (candidates.isEmpty()) return null
-                val strict =
-                    scorer.pickGeneric(
+            fun pickExact(candidates: List<SongItem>): SpotifySearchScorer.CandidateDecision<SongItem>? =
+                scorer
+                    .pickGeneric(
                         track = trackQuery,
                         candidates = candidates.filter { (it.duration ?: 0) > 0 },
                         titleOf = { it.title },
                         artistsOf = { it.artists.map { a -> a.name } },
                         durationMsOf = { (it.duration ?: 0) * 1000L },
                         explicitOf = { it.explicit },
-                    )
-                if (strict.accepted != null) return strict
+                    ).takeIf { it.accepted != null }
 
-                return scorer.pickByTokenOverlap(
+            fun pickClosest(candidates: List<SongItem>): SpotifySearchScorer.CandidateDecision<SongItem>? =
+                scorer.pickByTokenOverlap(
                     track = trackQuery,
                     candidates = candidates,
                     explicitOf = { it.explicit },
                     titleOf = { it.title },
                     artistsOf = { it.artists.map { a -> a.name } },
                     durationMsOf = { (it.duration ?: 0) * 1000L },
-                ) ?: strict
-            }
+                )
 
             suspend fun executeSearch(
                 searchText: String,
@@ -353,18 +362,27 @@ object SpotifyPlaybackResolver {
                 searchText: String,
                 mode: SearchMode,
             ): SpotifySearchScorer.CandidateDecision<SongItem>? {
-                var results = executeSearch(searchText, mode, useAccountContext = true)
-                if (results.isFailure) {
-                    val fallbackResults = executeSearch(searchText, mode, useAccountContext = false)
-                    if (fallbackResults.isSuccess) {
-                        results = fallbackResults
-                    } else {
-                        val error = fallbackResults.exceptionOrNull() ?: results.exceptionOrNull()
-                        lastFailure.set(error)
-                        failedSearches.incrementAndGet()
+                // Signed in, YouTube can leave the original out of the results and only list covers and
+                // karaoke. The account is asked only when the plain search has no exact match.
+                var fallback: SpotifySearchScorer.CandidateDecision<SongItem>? = null
+                var lastError: Throwable? = null
+                var answered = false
+                for (useAccountContext in listOf(false, true)) {
+                    val results = executeSearch(searchText, mode, useAccountContext)
+                    results.exceptionOrNull()?.let {
+                        lastError = it
+                        continue
                     }
+                    answered = true
+                    val candidates = results.getOrNull().orEmpty().filterIsInstance<SongItem>().distinctBy { it.id }
+                    pickExact(candidates)?.let { return it }
+                    if (fallback == null) fallback = pickClosest(candidates)
                 }
-                return decide(results.getOrNull().orEmpty().filterIsInstance<SongItem>().distinctBy { it.id })
+                if (!answered) {
+                    lastFailure.set(lastError)
+                    failedSearches.incrementAndGet()
+                }
+                return fallback
             }
 
             suspend fun searchOneByOne() =
@@ -428,7 +446,9 @@ object SpotifyPlaybackResolver {
             val (best, score) =
                 decision?.accepted?.let { it to decision.score } ?: run {
                     storedFallback?.let { fallback ->
-                        storedMatch?.let { db?.insert(it.copy(cachedAt = System.currentTimeMillis())) }
+                        if (failedSearches.get() == 0) {
+                            storedMatch?.let { db?.insert(it.copy(cachedAt = System.currentTimeMillis())) }
+                        }
                         mutex.withLock {
                             cache[track.id] = fallback
                             if (rawSpotifyId.isNotBlank()) cache[rawSpotifyId] = fallback

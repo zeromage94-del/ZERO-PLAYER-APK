@@ -41,6 +41,7 @@ class SpotifySearchScorer(private val matcher: TrackMatcher) {
         }
         val best = passers.minWithOrNull(
             compareBy<T> { !isCreditedTo(track.artist, artistsOf(it)) }
+                .thenBy { !isExactlyCreditedTo(track.artist, artistsOf(it)) }
                 .thenBy { !explicitOf(it) }
                 .thenBy { abs(track.durationMs!! - durationMsOf(it)) / 1000 }
                 .thenByDescending { effectiveTitleSim(track.title, titleOf(it)) },
@@ -161,7 +162,16 @@ class SpotifySearchScorer(private val matcher: TrackMatcher) {
         }
     }
 
-    private fun isCreditedTo(
+    /** "Creedence Clearwater Revived" is close enough to be credited, so the real name goes first. */
+    private fun isExactlyCreditedTo(
+        trackArtist: String,
+        candidateArtists: List<String>,
+    ): Boolean {
+        val wanted = ArtistMatching.artistParts(trackArtist)
+        return candidateArtists.any { compact(cleanArtist(it)) in wanted }
+    }
+
+    fun isCreditedTo(
         trackArtist: String,
         candidateArtists: List<String>,
     ): Boolean {

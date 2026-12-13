@@ -223,4 +223,13 @@ class TokenOverlapPickTest {
             Candidate("The Weeknd Blinding Lights (Lullaby)", listOf("Lullaby Songs for Babies"), 200_000),
         )
     }
+
+    @Test
+    fun `the real artist wins over a lookalike name`() {
+        val track = TrackQuery(artist = "Creedence Clearwater Revival", title = "Have You Ever Seen The Rain", durationMs = 160_000)
+        val lookalike = Candidate("Have You Ever Seen the Rain", listOf("Creedence Clearwater Revived"), 160_000)
+        val original = Candidate("Have You Ever Seen The Rain", listOf("Creedence Clearwater Revival"), 161_000)
+
+        assertEquals(original, pick(track, lookalike, original))
+    }
 }
