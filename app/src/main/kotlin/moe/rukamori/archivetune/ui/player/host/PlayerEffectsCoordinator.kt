@@ -28,6 +28,7 @@ internal fun PlayerEffectsCoordinator(
     window: Window? = null,
     systemBarController: SystemBarController? = null,
     useDarkTheme: Boolean = false,
+    isHeaderOverArtwork: Boolean = false,
     isYearInMusic: Boolean = false,
 ) {
     val context = LocalContext.current
@@ -61,6 +62,7 @@ internal fun PlayerEffectsCoordinator(
         targetWindow = targetWindow,
         systemBarController = systemBarController,
         useDarkTheme = useDarkTheme,
+        isHeaderOverArtwork = isHeaderOverArtwork,
         sheetState = sheetState,
         isYearInMusic = isYearInMusic,
         isPlayerOpen = isPlayerOpen,

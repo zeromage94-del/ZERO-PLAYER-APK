@@ -67,6 +67,7 @@ fun PlayerOverlayHost(
         useRail = useRail,
     ),
     useDarkTheme: Boolean = isSystemInDarkTheme(),
+    isHeaderOverArtwork: Boolean = false,
     shouldShowHomeShuffleButton: Boolean = false,
     navigationItems: List<Screens> = Screens.MainScreens,
     navBackStackEntry: NavBackStackEntry? = null,
@@ -112,6 +113,7 @@ fun PlayerOverlayHost(
         window = window,
         systemBarController = systemBarController,
         useDarkTheme = useDarkTheme,
+        isHeaderOverArtwork = isHeaderOverArtwork,
         isYearInMusic = isYearInMusic,
     )
 

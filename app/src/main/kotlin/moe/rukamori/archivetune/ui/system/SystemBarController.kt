@@ -17,8 +17,8 @@ class SystemBarController(
     var immersiveStatusBarsHidden: Boolean = false
         private set
 
-    fun setSystemBarAppearance(isDark: Boolean) {
-        setSystemBarAppearance(activity.window, isDark)
+    fun setSystemBarAppearance(isDark: Boolean, isNavigationBarDark: Boolean = isDark) {
+        setSystemBarAppearance(activity.window, isDark, isNavigationBarDark)
     }
 
     fun setStatusBarsHidden(hidden: Boolean) {
@@ -28,10 +28,10 @@ class SystemBarController(
 }
 
 @SuppressLint("ObsoleteSdkInt")
-fun setSystemBarAppearance(window: Window, isDark: Boolean) {
+fun setSystemBarAppearance(window: Window, isDark: Boolean, isNavigationBarDark: Boolean = isDark) {
     WindowCompat.getInsetsController(window, window.decorView.rootView).apply {
         isAppearanceLightStatusBars = !isDark
-        isAppearanceLightNavigationBars = !isDark
+        isAppearanceLightNavigationBars = !isNavigationBarDark
     }
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
         window.statusBarColor =
@@ -39,7 +39,7 @@ fun setSystemBarAppearance(window: Window, isDark: Boolean) {
     }
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
         window.navigationBarColor =
-            (if (isDark) Color.Transparent else Color.Black.copy(alpha = 0.2f)).toArgb()
+            (if (isNavigationBarDark) Color.Transparent else Color.Black.copy(alpha = 0.2f)).toArgb()
     }
 }
 

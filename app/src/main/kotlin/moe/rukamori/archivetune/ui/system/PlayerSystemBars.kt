@@ -17,19 +17,21 @@ internal fun PlayerSystemBars(
     sheetState: BottomSheetState,
     isYearInMusic: Boolean,
     isPlayerOpen: Boolean,
+    isHeaderOverArtwork: Boolean = false,
 ) {
     val playerDesignStyle by rememberEnumPreference(
         key = PlayerDesignStyleKey,
         defaultValue = PlayerDesignStyle.V4,
     )
 
-    LaunchedEffect(useDarkTheme, isPlayerOpen) {
-        // The open player is dark in the light theme too.
-        val isDarkStatusBar = isPlayerOpen || useDarkTheme
+    LaunchedEffect(useDarkTheme, isPlayerOpen, isHeaderOverArtwork) {
+        // The open player is dark in the light theme too, and so is the top of the Home artwork.
+        val isDarkNavigationBar = isPlayerOpen || useDarkTheme
+        val isDarkStatusBar = isDarkNavigationBar || isHeaderOverArtwork
         if (systemBarController != null) {
-            systemBarController.setSystemBarAppearance(isDarkStatusBar)
+            systemBarController.setSystemBarAppearance(isDarkStatusBar, isDarkNavigationBar)
         } else if (targetWindow != null) {
-            setSystemBarAppearance(targetWindow, isDarkStatusBar)
+            setSystemBarAppearance(targetWindow, isDarkStatusBar, isDarkNavigationBar)
         }
     }
 

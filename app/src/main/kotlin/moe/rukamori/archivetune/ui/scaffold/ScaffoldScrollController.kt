@@ -23,6 +23,9 @@ import moe.rukamori.archivetune.ui.screens.search.OnlineSearchResultRoutePrefix
 import moe.rukamori.archivetune.ui.utils.appBarScrollBehavior
 import moe.rukamori.archivetune.ui.utils.resetHeightOffset
 
+/** A partir daqui a foto do destaque já se mistura com a cor da tela. */
+private const val ArtworkFadedProgress = 0.6f
+
 @Stable
 internal interface HeaderScrollConnection : NestedScrollConnection {
     var hasCollapsibleHeader: Boolean
@@ -99,6 +102,13 @@ class ScaffoldScrollController(
             Screens.Home.route -> homeScrollBehavior
             Screens.Search.route -> searchScrollBehavior
             else -> topAppBarScrollBehavior
+        }
+
+    /** O destaque do Início vai até o topo da tela e é escuro ali, também no tema claro. */
+    val isHomeHeaderOverArtwork: Boolean
+        get() {
+            val connection = homeScrollBehavior.nestedScrollConnection as? HeaderScrollConnection ?: return false
+            return connection.hasCollapsibleHeader && connection.scrollProgress() < ArtworkFadedProgress
         }
 
     suspend fun resetHomeOffset() {

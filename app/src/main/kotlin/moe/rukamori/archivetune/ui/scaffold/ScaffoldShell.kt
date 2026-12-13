@@ -59,6 +59,7 @@ import moe.rukamori.archivetune.ui.main.LocalDownloadedTracks
 import moe.rukamori.archivetune.ui.main.LocalPlayerConnection
 import moe.rukamori.archivetune.ui.main.LocalSyncUtils
 import moe.rukamori.archivetune.ui.player.host.PlayerOverlayHost
+import moe.rukamori.archivetune.ui.screens.Screens
 import moe.rukamori.archivetune.ui.settings.SettingsDimensions
 import moe.rukamori.archivetune.ui.system.SystemBarController
 import moe.rukamori.archivetune.ui.system.rememberBarScrollVisibility
@@ -121,6 +122,14 @@ fun ScaffoldShell(
 
         val isAppContentObscuredState = remember(playerExpansionFraction) {
             derivedStateOf { playerExpansionFraction() > 0.001f }
+        }
+
+        val isHeaderOverArtwork by remember(appState.scrollController, appState.currentRoute, appState.shouldShowTopBar) {
+            derivedStateOf {
+                appState.shouldShowTopBar &&
+                    appState.currentRoute == Screens.Home.route &&
+                    appState.scrollController.isHomeHeaderOverArtwork
+            }
         }
 
         val scaffoldHazeState = rememberScaffoldHazeState(blurNavBar = appState.blurNavBar)
@@ -235,6 +244,7 @@ fun ScaffoldShell(
                             systemBarController = systemBarController,
                             window = activity.window,
                             useDarkTheme = useDarkTheme,
+                            isHeaderOverArtwork = isHeaderOverArtwork && splashDone,
                             shouldShowHomeShuffleButton = appState.shouldShowHomeShuffleButton,
                             navigationItems = appState.navigationItems,
                             navBackStackEntry = appState.navBackStackEntry,

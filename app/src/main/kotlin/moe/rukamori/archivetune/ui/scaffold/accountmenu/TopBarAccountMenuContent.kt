@@ -46,12 +46,10 @@ internal fun TopBarAccountMenuContent(
     accountName: String,
     onNavigateProfile: () -> Unit,
     onNavigateHistory: () -> Unit,
-    onNavigateNews: () -> Unit,
     onNavigateNewRelease: () -> Unit,
     onNavigateSettings: () -> Unit,
     modifier: Modifier = Modifier,
     accentColor: Color? = null,
-    hasUnreadNews: Boolean = false,
     hasUpdate: Boolean = false,
 ) {
     val gradientStart = accentColor?.copy(alpha = 0.35f)

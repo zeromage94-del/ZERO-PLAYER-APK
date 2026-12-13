@@ -7,11 +7,13 @@ package moe.rukamori.archivetune.ui.scaffold
 
 import android.os.Build
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,6 +31,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -47,8 +51,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import dev.chrisbanes.haze.HazeState
@@ -61,8 +63,8 @@ import moe.rukamori.archivetune.constants.DisableBlurKey
 import moe.rukamori.archivetune.ui.screens.Screens
 import moe.rukamori.archivetune.ui.settings.SettingsDimensions
 import moe.rukamori.archivetune.ui.state.UpdateState
+import moe.rukamori.archivetune.ui.theme.YdsInsets
 import moe.rukamori.archivetune.utils.rememberPreference
-import moe.rukamori.archivetune.ui.screens.news.NewsViewModel
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -86,8 +88,6 @@ fun ScaffoldTopAppBar(
 ) {
     if (!visible) return
 
-    val newsViewModel: NewsViewModel = hiltViewModel()
-    val hasUnreadNews by newsViewModel.hasUnreadNews.collectAsStateWithLifecycle()
     val isLibraryRoute = navBackStackEntry?.destination?.route == Screens.Library.route
     val currentRoute = navBackStackEntry?.destination?.route
     val isHomeRoute = currentRoute == Screens.Home.route
@@ -118,6 +118,14 @@ fun ScaffoldTopAppBar(
             }
         }
     }
+
+    val isOverArtwork by remember(scrollController, isHomeRoute) {
+        derivedStateOf { isHomeRoute && scrollController.isHomeHeaderOverArtwork }
+    }
+    val titleColor by animateColorAsState(
+        targetValue = if (isOverArtwork) Color.White else MaterialTheme.colorScheme.onSurface,
+        label = "HomeTitleColor",
+    )
 
     Box(
         modifier = modifier
@@ -154,6 +162,31 @@ fun ScaffoldTopAppBar(
             )
         }
 
+        if (isHomeRoute) {
+            val homeConnection = currentScrollBehavior.nestedScrollConnection as? HeaderScrollConnection
+            val statusBarHeight = with(LocalDensity.current) { YdsInsets.stableSystemBars.getTop(this).toDp() }
+            val scrimColor by animateColorAsState(
+                targetValue = if (isOverArtwork || surfaceColor.luminance() <= 0.5f) Color.Black else Color.White,
+                label = "HomeStatusBarScrim",
+            )
+            // A sombra da própria foto sobe com a rolagem; esta fica presa no topo até o fundo do cabeçalho entrar.
+            Spacer(
+                modifier = Modifier
+                    .offset { IntOffset(0, -currentScrollBehavior.state.heightOffset.roundToInt()) }
+                    .fillMaxWidth()
+                    .height(statusBarHeight + AppBarHeight + SettingsDimensions.HeaderFadeFeather)
+                    .graphicsLayer {
+                        val progress = homeConnection?.scrollProgress?.invoke() ?: 0f
+                        alpha = if (homeConnection?.hasCollapsibleHeader == true) {
+                            smoothstep(0f, 0.2f, progress) * (1f - smoothstep(0.7f, 0.95f, progress))
+                        } else {
+                            0f
+                        }
+                    }
+                    .statusBarScrim(scrimColor, statusBarHeight),
+            )
+        }
+
         TopAppBar(
             windowInsets = WindowInsets.safeDrawing.only(
                 (if (useRail) WindowInsetsSides.Right else WindowInsetsSides.Horizontal) + WindowInsetsSides.Top,
@@ -166,6 +199,7 @@ fun ScaffoldTopAppBar(
                     Icon(
                         painter = painterResource(R.drawable.about_appbar),
                         contentDescription = null,
+                        tint = titleColor,
                         modifier = Modifier
                             .size(35.dp)
                             .padding(end = 6.dp),
@@ -210,11 +244,9 @@ fun ScaffoldTopAppBar(
                     avatarUrl = avatarUrl,
                     accountName = accountName,
                     accentColor = accentColor,
-                    hasUnreadNews = hasUnreadNews,
                     hasUpdate = hasUpdate,
                     onNavigateProfile = { navController.navigate("account") },
                     onNavigateHistory = { navController.navigate("history") },
-                    onNavigateNews = { navController.navigate("news") },
                     onNavigateNewRelease = { navController.navigate("new_release") },
                     onNavigateSettings = { navController.navigate(SettingsRoutes.ROOT) },
                     hazeState = hazeState,
@@ -227,7 +259,7 @@ fun ScaffoldTopAppBar(
             colors = TopAppBarDefaults.topAppBarColors(
                 containerColor = if (shouldUseFloatingTopBar) Color.Transparent else if (pureBlack) Color.Black else surfaceColor,
                 scrolledContainerColor = if (shouldUseFloatingTopBar) Color.Transparent else if (pureBlack) Color.Black else surfaceColor,
-                titleContentColor = MaterialTheme.colorScheme.onSurface,
+                titleContentColor = titleColor,
                 actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 navigationIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             ),
