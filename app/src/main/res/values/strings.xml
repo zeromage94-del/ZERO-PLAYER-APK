@@ -2073,6 +2073,7 @@
     <string name="download_failed_rate_limited">YouTube is limiting requests (error 429 or bot check). Try again later</string>
     <string name="download_failed_no_connection">No internet connection</string>
     <string name="download_failed_storage">No space or no access to the storage</string>
+    <string name="download_failed_reason_not_saved">Failed, reason not saved. Try again to see it</string>
     <string name="download_failed_stream">Error while receiving the audio</string>
     <string name="qobuz_failed_missing_input">Incomplete song data</string>
     <string name="qobuz_failed_storage">Destination folder unavailable or without permission</string>

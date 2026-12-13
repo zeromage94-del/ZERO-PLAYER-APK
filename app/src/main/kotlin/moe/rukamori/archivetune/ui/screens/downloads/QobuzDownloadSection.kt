@@ -320,7 +320,7 @@ private fun QobuzFailedItem.reasonText(): String =
                     FlacFailureReason.CORRUPT_FILE -> R.string.qobuz_failed_corrupt_file
                     FlacFailureReason.WRITE_ERROR -> R.string.qobuz_failed_write
                     FlacFailureReason.UNKNOWN -> R.string.qobuz_failed_unknown
-                    null -> R.string.download_failed_state
+                    null -> R.string.download_failed_reason_not_saved
                 },
             )
     }

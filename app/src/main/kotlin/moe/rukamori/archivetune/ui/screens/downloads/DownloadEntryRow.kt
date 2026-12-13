@@ -287,5 +287,6 @@ internal fun DownloadFailureReason?.labelRes(): Int =
         DownloadFailureReason.NO_CONNECTION -> R.string.download_failed_no_connection
         DownloadFailureReason.STORAGE_UNAVAILABLE -> R.string.download_failed_storage
         DownloadFailureReason.STREAM_FAILED -> R.string.download_failed_stream
-        null -> R.string.download_failed_state
+        // Falhas gravadas antes de o app guardar o motivo.
+        null -> R.string.download_failed_reason_not_saved
     }

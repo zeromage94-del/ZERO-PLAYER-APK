@@ -2104,6 +2104,7 @@
     <string name="download_failed_rate_limited">O YouTube está limitando os pedidos (erro 429 ou bloqueio de robô). Tente mais tarde</string>
     <string name="download_failed_no_connection">Sem conexão com a internet</string>
     <string name="download_failed_storage">Sem espaço ou sem acesso ao armazenamento</string>
+    <string name="download_failed_reason_not_saved">Falhou, motivo não guardado. Tente de novo para ver</string>
     <string name="download_failed_stream">Erro ao receber o áudio</string>
     <string name="qobuz_failed_missing_input">Dados da faixa incompletos</string>
     <string name="qobuz_failed_storage">Pasta de destino indisponível ou sem permissão</string>
