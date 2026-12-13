@@ -10,6 +10,7 @@ import kotlinx.coroutines.runBlocking
 import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.innertube.models.SongItem
 import moe.rukamori.archivetune.innertube.models.YouTubeClient
+import moe.rukamori.archivetune.innertube.models.YouTubeLocale
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.junit.Assert.assertTrue
@@ -24,6 +25,8 @@ class YouTubeServiceCheck {
 
     @Test
     fun songsAreFoundAndTheirAudioDownloads() {
+        // The app always sends a country; a machine without one gets HTTP 400 from the search.
+        YouTube.locale = YouTubeLocale(gl = "BR", hl = "pt-BR")
         val problems = SONGS.mapNotNull { song -> problemWith(song)?.let { "$song: $it" } }
         println("YouTube check: ${SONGS.size - problems.size} of ${SONGS.size} songs OK")
         problems.forEach(::println)
