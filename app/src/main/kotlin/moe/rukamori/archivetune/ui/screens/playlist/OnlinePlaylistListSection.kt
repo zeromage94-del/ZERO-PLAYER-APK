@@ -73,14 +73,15 @@ fun filterPlaylistSongs(
     songs: List<SongItem>,
     query: String,
 ): List<Pair<Int, SongItem>> {
-    if (query.isEmpty()) {
+    val searchQuery = query.trim()
+    if (searchQuery.isEmpty()) {
         return songs.mapIndexed { index, song -> index to song }
     }
     return songs
         .mapIndexed { index, song -> index to song }
         .filter { (_, song) ->
-            song.title.contains(query, ignoreCase = true) ||
-                song.artists.fastAny { it.name.contains(query, ignoreCase = true) }
+            song.title.contains(searchQuery, ignoreCase = true) ||
+                song.artists.fastAny { it.name.contains(searchQuery, ignoreCase = true) }
         }
 }
 

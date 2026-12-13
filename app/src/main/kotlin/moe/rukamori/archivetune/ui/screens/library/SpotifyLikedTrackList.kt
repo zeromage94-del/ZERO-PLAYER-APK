@@ -90,7 +90,7 @@ fun LazyListScope.spotifyLikedTrackList(
                         if (isQueryBlank) {
                             R.string.spotify_no_tracks
                         } else {
-                            R.string.ai_model_no_results
+                            R.string.no_results_found
                         },
                     ),
                 modifier = Modifier.padding(horizontal = SettingsDimensions.ScreenHorizontalPadding, vertical = 24.dp),
