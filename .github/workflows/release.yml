@@ -596,7 +596,16 @@ jobs:
           - `app-gms-mobile-universal-release.apk`: funciona em qualquer celular (arquivo maior).
           - `app-foss-*`: variante sem serviços do Google (sem Chromecast).
 
-          **Novidades desta versão (2.0.8)**
+          **Novidades desta versão (2.0.9)**
+          - Corrigido: o app fechava sozinho ao abrir o link de uma playlist com outra playlist na tela.
+          - Corrigido: com a qualidade Hi-Res escolhida, músicas que só existem em 16 bits eram baixadas de novo a cada download da playlist. Depois de reinstalar o app, isso deixava cópias com "(1)" no nome. As cópias já criadas não são apagadas.
+          - Quando o YouTube recusa o áudio (HTTP 403), o app tenta por outros caminhos antes de desistir.
+          - Pular de música pelo fone ou pela notificação depois de um erro volta a tocar.
+          - A busca dentro das playlists não falha mais quando sobra um espaço no fim do texto.
+          - A tela de álbum do Spotify mostra a data no formato normal, e o Início não mostra mais "0 músicas".
+          - O log do app guarda o motivo quando uma música não toca.
+
+          **Da versão 2.0.8**
           - Corrigido: músicas que não tocavam e mostravam "Nenhum stream disponível" (HTTP 403). O YouTube recusava o identificador de visitante usado pelo app; agora o app troca por outro sozinho.
           - Corrigido: o Início do Spotify e as playlists demoravam perto de um minuto para abrir quando o Spotify recusava uma consulta.
           - Corrigido: links e playlists do Spotify tocavam karaokê ou cover no lugar da gravação original, ou não achavam a música. Versões "Remaster" também são encontradas. Pares errados já guardados são refeitos quando a música tocar de novo.
