@@ -1,5 +1,7 @@
 package moe.rukamori.archivetune.flaccore.model
 
+import moe.rukamori.archivetune.flaccore.match.TitleParts
+
 /*
  * Ported from Stash (GPL-3.0)
  * Original source: com.stash.data.download.lossless.LosslessSource.kt
@@ -47,6 +49,11 @@ data class TrackQuery(
         val queryArtist = primary.ifEmpty { artist.trim() }
         if (cleanTitle.isNotEmpty() && !cleanTitle.equals(title.trim(), ignoreCase = true)) {
             add("$queryArtist $cleanTitle".trim())
+        }
+        // O catálogo escreve "Pts. 1-5" onde o YouTube escreve "(Pts. I-V)" e não acha um pelo outro.
+        if (TitleParts.of(title).isNotEmpty()) {
+            add("$queryArtist ${TitleParts.withArabicNumbers(title)}".trim())
+            TitleParts.withoutBrackets(title).takeIf { it.isNotEmpty() }?.let { add("$queryArtist $it".trim()) }
         }
     }.distinct()
 

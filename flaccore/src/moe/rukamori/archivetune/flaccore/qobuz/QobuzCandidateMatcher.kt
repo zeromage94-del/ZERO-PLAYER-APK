@@ -1,5 +1,6 @@
 package moe.rukamori.archivetune.flaccore.qobuz
 
+import moe.rukamori.archivetune.flaccore.match.TitleParts
 import moe.rukamori.archivetune.flaccore.model.TrackQuery
 import java.text.Normalizer
 import kotlin.math.abs
@@ -59,6 +60,11 @@ object QobuzCandidateMatcher {
         if (versionMarkers(query.title) != versionMarkers("$candTitle ${candVersion.orEmpty()}")) {
             return 0f
         }
+
+        // "(Pts. I-V)" e "(Pts. VI-IX)" só diferem no que o normalize() apaga.
+        val queryParts = TitleParts.of(query.title)
+        val candParts = TitleParts.of("$candTitle ${candVersion.orEmpty()}")
+        if (queryParts.isNotEmpty() && candParts.isNotEmpty() && queryParts != candParts) return 0f
 
         val titleSim = jaccard(normalize(query.title), normalize(candTitle))
         // Spotify often expands artist names with collaborators/eras

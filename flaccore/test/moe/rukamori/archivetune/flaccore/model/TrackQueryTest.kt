@@ -58,6 +58,18 @@ class TrackQueryTest {
     }
 
     @Test
+    fun `roman part numbers are also searched as plain numbers`() {
+        assertEquals(
+            listOf(
+                "Pink Floyd Shine On You Crazy Diamond (Pts. I-V)",
+                "Pink Floyd Shine On You Crazy Diamond (Pts. 1-5)",
+                "Pink Floyd Shine On You Crazy Diamond",
+            ),
+            TrackQuery(artist = "Pink Floyd", title = "Shine On You Crazy Diamond (Pts. I-V)").searchTerms(),
+        )
+    }
+
+    @Test
     fun `benign edition and soundtrack suffixes append cleaned fallback term`() {
         val remaster = TrackQuery(artist = "Slipknot", title = "Psychosocial - 2012 Remaster")
         assertEquals(

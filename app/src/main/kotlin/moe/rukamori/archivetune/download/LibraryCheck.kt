@@ -1,5 +1,6 @@
 package moe.rukamori.archivetune.download
 
+import moe.rukamori.archivetune.flaccore.match.TitleParts
 import java.text.Normalizer
 
 /**
@@ -28,6 +29,12 @@ object LibraryCheck {
         "session" to Regex("""\bsession\b|\bbbc\b""", RegexOption.IGNORE_CASE),
     )
 
+    /** Entre parênteses, só isto é enfeite; o resto ("Reprise", "Interlúdio") é outra faixa do álbum. */
+    private val DECORATION = Regex(
+        """\b(official|oficial|video|clipe?|audio|lyrics?|letra|visuali[sz]er|hd|hq|4k|version|versao|edit|from|with|prod|""" +
+            """original|single|album|bonus|mono|stereo|soundtrack|trilha)\b|^\d{1,4}$""",
+    )
+
     private fun fold(s: String): String =
         MARKS.replace(Normalizer.normalize(s, Normalizer.Form.NFD), "").lowercase()
 
@@ -43,8 +50,20 @@ object LibraryCheck {
     fun versionTags(title: String): Set<String> =
         VERSION_TAGS.filterValues { it.containsMatchIn(title) }.keys
 
+    /** O que está entre parênteses e separa duas faixas de mesmo nome: a parte, "Reprise", "Interlúdio"... */
+    private fun detailKeys(title: String): Set<String> {
+        val parts = TitleParts.of(title)
+        val details =
+            BRACKETS.findAll(FEAT.replace(title, "")).map { it.value }
+                .filter { versionTags(it).isEmpty() && TitleParts.of(it).isEmpty() }
+                .map(::wordsKey)
+                .filterTo(mutableSetOf()) { it.isNotEmpty() && !DECORATION.containsMatchIn(it) }
+        return if (parts.isEmpty()) details else details + "parts ${parts.joinToString("-")}"
+    }
+
     fun sameTrack(a: String, b: String): Boolean =
-        normalizedKey(a).isNotEmpty() && normalizedKey(a) == normalizedKey(b) && versionTags(a) == versionTags(b)
+        normalizedKey(a).isNotEmpty() && normalizedKey(a) == normalizedKey(b) &&
+            versionTags(a) == versionTags(b) && detailKeys(a) == detailKeys(b)
 
     /** Abaixo disso um "MP3" é cabeçalho ou prévia, não a faixa. */
     const val MIN_AUDIO_BYTES = 200_000L
@@ -100,7 +119,8 @@ object LibraryCheck {
         paths.groupBy { p ->
             val stem = p.substringAfterLast('/').substringBeforeLast('.')
             val dir = p.substringBeforeLast('/', "")
-            dir.lowercase() + "|" + normalizedKey(stem) + "|" + versionTags(stem).sorted().joinToString(",")
+            dir.lowercase() + "|" + normalizedKey(stem) + "|" + versionTags(stem).sorted().joinToString(",") +
+                "|" + detailKeys(stem).sorted().joinToString(",")
         }.values.filter { it.size > 1 }
 
     /**

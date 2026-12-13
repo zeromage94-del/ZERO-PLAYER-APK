@@ -12,6 +12,20 @@ import org.junit.Test
 
 class QobuzCandidateMatcherTest {
 
+    @Test fun `part numbers are compared even between parentheses`() {
+        fun score(title: String, seconds: Int) =
+            QobuzCandidateMatcher.confidence(
+                query = TrackQuery(artist = "Pink Floyd", title = "Shine On You Crazy Diamond (Pts. I-V)", durationMs = 812_000),
+                candTitle = title,
+                candArtist = "Pink Floyd",
+                candIsrc = null,
+                candDurationSec = seconds,
+                candStreamable = true,
+            )
+        assertEquals(1f, score("Shine On You Crazy Diamond (Pts. 1-5)", 812), 0.0001f)
+        assertEquals(0f, score("Shine On You Crazy Diamond (Pts. 6-9)", 743), 0.0001f)
+    }
+
     @Test fun `ISRC match short-circuits to 0_95`() {
         val score = QobuzCandidateMatcher.confidence(
             query = TrackQuery(

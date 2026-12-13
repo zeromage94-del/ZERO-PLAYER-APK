@@ -39,6 +39,18 @@ class LibraryCheckTest {
     }
 
     @Test
+    fun `partes e reprises sao faixas diferentes`() {
+        val files = listOf("Shine On You Crazy Diamond (Pts. VI-IX).flac", "Sgt. Pepper's (Reprise).flac")
+        assertNull(LibraryCheck.findExisting("Shine On You Crazy Diamond (Pts. I-V)", files))
+        assertNull(LibraryCheck.findExisting("Sgt. Pepper's", files))
+        assertFalse(LibraryCheck.sameTrack("Another Brick in the Wall (Part 1)", "Another Brick in the Wall (Part 2)"))
+        assertTrue(LibraryCheck.sameTrack("Shine On You Crazy Diamond (Parts 1-5)", "Shine On You Crazy Diamond (Pts. I-V)"))
+        assertTrue(LibraryCheck.sameTrack("Song (Official Video)", "Song"))
+        assertTrue(LibraryCheck.sameTrack("Song (part. Fulano)", "Song (1)"))
+        assertEquals(0, LibraryCheck.duplicateGroups(listOf("a/Song (Pt. 1).flac", "a/Song (Pt. 2).flac")).size)
+    }
+
+    @Test
     fun `encontra arquivo existente equivalente`() {
         val files = listOf("capa.jpg", "Coracao.flac", "Outra.flac")
         assertEquals("Coracao.flac", LibraryCheck.findExisting("Coração", files))
