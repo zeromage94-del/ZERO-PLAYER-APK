@@ -8,14 +8,15 @@ package moe.rukamori.archivetune.spotify.net
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import moe.rukamori.archivetune.spotify.Spotify
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.random.Random
 
 /**
- * Limitador compartilhado das chamadas ao Spotify:
- * - um 429 em qualquer chamada abre um cooldown global (todas esperam o `Retry-After`);
+ * Limitador compartilhado das chamadas a uma API do Spotify:
+ * - um 429 abre um cooldown para todas as chamadas da mesma API (elas esperam o `Retry-After`);
  * - no máximo [maxConcurrent] requisições simultâneas;
  * - sem `Retry-After`, backoff exponencial com jitter limitado.
  */
@@ -30,20 +31,29 @@ class SpotifyRateLimiter(
 
     fun cooldownRemainingMs(): Long = (cooldownUntilMs.get() - clock()).coerceAtLeast(0L)
 
-    /** Suspende enquanto houver cooldown global ativo. */
-    suspend fun awaitCooldown() {
+    /**
+     * Suspende enquanto houver cooldown ativo. Se faltar mais que [maxWaitMs], não espera: falha com
+     * 429 na hora, para que uma chamada opcional não segure quem depende dela.
+     */
+    suspend fun awaitCooldown(maxWaitMs: Long = Long.MAX_VALUE) {
         while (true) {
             val remaining = cooldownRemainingMs()
             if (remaining <= 0L) return
+            if (remaining > maxWaitMs) {
+                throw Spotify.SpotifyException(429, "Rate limited", retryAfterSec = (remaining + 999) / 1000)
+            }
             sleeper(remaining)
         }
     }
 
-    /** Executa [block] respeitando o cooldown global e o limite de concorrência. */
-    suspend fun <T> withPermit(block: suspend () -> T): T {
-        awaitCooldown()
+    /** Executa [block] respeitando o cooldown (ver [awaitCooldown]) e o limite de concorrência. */
+    suspend fun <T> withPermit(
+        maxCooldownWaitMs: Long = Long.MAX_VALUE,
+        block: suspend () -> T,
+    ): T {
+        awaitCooldown(maxCooldownWaitMs)
         return permits.withPermit {
-            awaitCooldown()
+            awaitCooldown(maxCooldownWaitMs)
             block()
         }
     }
@@ -71,8 +81,14 @@ class SpotifyRateLimiter(
         private const val MAX_BACKOFF_MS = 16_000L
         private const val MAX_JITTER_MS = 500L
 
-        /** Instância global usada por todo o cliente Spotify do app. */
-        val Global = SpotifyRateLimiter()
+        /** GraphQL do player web (`api-partner.spotify.com`): tela inicial, playlists, curtidas e busca. */
+        val Gql = SpotifyRateLimiter()
+
+        /**
+         * Web API (`api.spotify.com`). O Spotify responde 429 com frequência aos tokens do player web aqui;
+         * por isso o cooldown dela é separado e não para o [Gql].
+         */
+        val WebApi = SpotifyRateLimiter()
 
         /** `Retry-After` em segundos ou HTTP-date → ms (0..60 s). Null se ausente ou inválido. */
         fun parseRetryAfterMs(

@@ -156,6 +156,9 @@ object Spotify {
     suspend fun tracksByIds(trackIds: List<String>): Result<List<SpotifyTrack>> =
         moe.rukamori.archivetune.spotify.api.SpotifyTrackIsrcApi.tracks(trackIds)
 
+    /** Uma faixa por id, sem passar pela Web API. */
+    suspend fun track(trackId: String): Result<SpotifyTrack> = SpotifyLibraryApi.track(trackId)
+
     // ── Top Tracks & Recently Played ───────────────────────────────────
 
     suspend fun recentlyPlayed(limit: Int = 20): Result<SpotifyRecentlyPlayed> = SpotifyLibraryApi.recentlyPlayed(limit)

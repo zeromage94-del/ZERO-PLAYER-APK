@@ -7,6 +7,7 @@
 package moe.rukamori.archivetune.spotify.api
 
 import io.ktor.client.request.parameter
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
@@ -213,11 +214,7 @@ object SpotifyLibraryQueryApi {
         offset: Int = 0,
     ): Result<SpotifyPaging<SpotifyTrack>> =
         runCatching {
-            SpotifyGraphqlClient.authenticatedGet("me/top/tracks", failFastOn429 = true) {
-                parameter("time_range", timeRange)
-                parameter("limit", limit)
-                parameter("offset", offset)
-            }
+            parseTopTracks(topContent(timeRange, limit, offset, artists = false), limit, offset)
         }
 
     suspend fun topArtists(
@@ -226,10 +223,100 @@ object SpotifyLibraryQueryApi {
         offset: Int = 0,
     ): Result<SpotifyPaging<SpotifyArtist>> =
         runCatching {
-            SpotifyGraphqlClient.authenticatedGet("me/top/artists", failFastOn429 = true) {
-                parameter("time_range", timeRange)
-                parameter("limit", limit)
-                parameter("offset", offset)
-            }
+            parseTopArtists(topContent(timeRange, limit, offset, artists = true), limit, offset)
         }
+
+    /** Faixas ou artistas mais ouvidos pela mesma consulta do player web; a Web API recusa o token dele com 429. */
+    private suspend fun topContent(
+        timeRange: String,
+        limit: Int,
+        offset: Int,
+        artists: Boolean,
+    ): JsonObject {
+        val input =
+            buildJsonObject {
+                put("offset", offset)
+                put("limit", limit)
+                put("sortBy", "AFFINITY")
+                put(
+                    "timeRange",
+                    when (timeRange) {
+                        "short_term" -> "SHORT_TERM"
+                        "long_term" -> "LONG_TERM"
+                        else -> "MID_TERM"
+                    },
+                )
+            }
+        return SpotifyGraphqlClient.graphqlPost(
+            operationName = "userTopContent",
+            variables =
+                buildJsonObject {
+                    put("includeTopArtists", artists)
+                    put("topArtistsInput", input)
+                    put("includeTopTracks", !artists)
+                    put("topTracksInput", input)
+                },
+        )
+    }
+
+    internal fun parseTopTracks(
+        response: JsonObject,
+        limit: Int,
+        offset: Int,
+    ): SpotifyPaging<SpotifyTrack> {
+        val page = topContentPage(response, "topTracks")
+        val tracks =
+            page.arr("items")?.mapNotNull { elem ->
+                val data = elem.jsonObject.obj("data")?.takeIf { it.str("__typename") == "Track" } ?: return@mapNotNull null
+                SpotifyParsers.parseGqlTrack(data).takeIf { it.id.isNotBlank() && it.name.isNotBlank() }
+            } ?: emptyList()
+        return SpotifyPaging(items = tracks, total = page.int("totalCount") ?: tracks.size, limit = limit, offset = offset)
+    }
+
+    internal fun parseTopArtists(
+        response: JsonObject,
+        limit: Int,
+        offset: Int,
+    ): SpotifyPaging<SpotifyArtist> {
+        val page = topContentPage(response, "topArtists")
+        val artists =
+            page.arr("items")?.mapNotNull { elem ->
+                val data = elem.jsonObject.obj("data")?.takeIf { it.str("__typename") == "Artist" } ?: return@mapNotNull null
+                SpotifyParsers.parseGqlSearchArtist(data).takeIf { it.id.isNotBlank() && it.name.isNotBlank() }
+            } ?: emptyList()
+        return SpotifyPaging(items = artists, total = page.int("totalCount") ?: artists.size, limit = limit, offset = offset)
+    }
+
+    private fun topContentPage(
+        response: JsonObject,
+        key: String,
+    ): JsonObject =
+        response.obj("data")?.obj("me")?.obj("profile")?.obj(key)
+            ?: throw SpotifyException(500, "Invalid userTopContent response")
+
+    suspend fun track(trackId: String): Result<SpotifyTrack> =
+        runCatching {
+            parseTrackUnion(
+                SpotifyGraphqlClient.graphqlPost(
+                    operationName = "getTrack",
+                    variables = buildJsonObject { put("uri", "spotify:track:$trackId") },
+                ),
+            )
+        }
+
+    internal fun parseTrackUnion(response: JsonObject): SpotifyTrack {
+        val data =
+            response.obj("data")?.obj("trackUnion")?.takeIf { it.str("__typename") == "Track" }
+                ?: throw SpotifyException(404, "Spotify track not found")
+        // Aqui os artistas vêm em duas listas; o parser comum espera uma só.
+        val artists =
+            buildJsonObject {
+                putJsonArray("items") {
+                    listOf("firstArtist", "otherArtists").forEach { key ->
+                        data.obj(key)?.arr("items")?.forEach { add(it) }
+                    }
+                }
+            }
+        return SpotifyParsers.parseGqlTrack(JsonObject(data + ("artists" to artists)))
+    }
 }

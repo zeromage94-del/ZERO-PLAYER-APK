@@ -31,6 +31,7 @@ object SpotifyLibraryApi {
     suspend fun removeFromLibrary(uris: List<String>): Result<Unit> = SpotifyLibraryQueryApi.removeFromLibrary(uris)
     suspend fun recentlyPlayed(limit: Int = 20): Result<SpotifyRecentlyPlayed> =
         SpotifyLibraryQueryApi.recentlyPlayed(limit)
+    suspend fun track(trackId: String): Result<SpotifyTrack> = SpotifyLibraryQueryApi.track(trackId)
     suspend fun topTracks(timeRange: String = "medium_term", limit: Int = 50, offset: Int = 0): Result<SpotifyPaging<SpotifyTrack>> =
         SpotifyLibraryQueryApi.topTracks(timeRange, limit, offset)
     suspend fun topArtists(timeRange: String = "medium_term", limit: Int = 50, offset: Int = 0): Result<SpotifyPaging<SpotifyArtist>> =

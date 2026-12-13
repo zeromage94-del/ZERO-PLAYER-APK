@@ -4,6 +4,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
+import moe.rukamori.archivetune.spotify.Spotify
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -88,6 +89,31 @@ class SpotifyRateLimiterTest {
             assertEquals(2_000L, slept.sum())
             assertEquals(0L, limiter.cooldownRemainingMs())
         }
+
+    @Test
+    fun optionalCallFailsAtOnceInsteadOfWaitingTheCooldown() =
+        runBlocking {
+            val slept = mutableListOf<Long>()
+            val limiter = SpotifyRateLimiter(clock = { now }, sleeper = { slept += it })
+            limiter.register429("48", attempt = 0)
+
+            var called = false
+            val error = runCatching { limiter.withPermit(maxCooldownWaitMs = 0L) { called = true } }.exceptionOrNull()
+
+            assertEquals(429, (error as Spotify.SpotifyException).statusCode)
+            assertEquals(48L, error.retryAfterSec)
+            assertEquals(false, called)
+            assertTrue(slept.isEmpty())
+        }
+
+    /** api.spotify.com answers 429 to the web player's token; home and playlists use another API and can't stop with it. */
+    @Test
+    fun webApiCooldownDoesNotHoldTheGraphqlCalls() {
+        SpotifyRateLimiter.WebApi.register429("1", attempt = 0)
+
+        assertTrue(SpotifyRateLimiter.WebApi.cooldownRemainingMs() > 0L)
+        assertEquals(0L, SpotifyRateLimiter.Gql.cooldownRemainingMs())
+    }
 
     @Test
     fun concurrencyIsLimited() =

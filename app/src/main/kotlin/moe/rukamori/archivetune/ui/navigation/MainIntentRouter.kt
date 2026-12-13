@@ -124,7 +124,7 @@ class MainIntentRouter(
         startMusicServiceSafely()
         activity.lifecycleScope.launch {
             val track = withContext(Dispatchers.IO) {
-                Spotify.tracksByIds(listOf(trackId)).getOrNull()?.firstOrNull()
+                Spotify.track(trackId).getOrNull()
             }
             if (track == null) {
                 Timber.w("Spotify track link: track %s not found", trackId)
