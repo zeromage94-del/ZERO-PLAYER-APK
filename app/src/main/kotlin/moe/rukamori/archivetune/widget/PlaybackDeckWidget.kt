@@ -80,13 +80,13 @@ private fun PlaybackDeckContent(context: Context) {
                     .clickable(openArchiveTuneAction(context)),
         ) {
             when {
-                size.width < 260.dp || size.height < 150.dp ->
+                size.width < 170.dp || size.height < 150.dp ->
                     PlaybackDeckCompact(state = state, palette = palette, context = context)
 
                 !state.isAvailable -> WidgetEmptyState(palette = palette, context = context, stacked = true)
 
-                // Not tall enough for the large cover above the controls.
-                size.height < 244.dp ->
+                // Not large enough for the large cover above the controls.
+                size.width < 260.dp || size.height < 244.dp ->
                     WidgetPlayerPanel(state = state, palette = palette, context = context, innerHeight = size.height - 28.dp)
 
                 else -> PlaybackDeckPanel(state = state, palette = palette, context = context)

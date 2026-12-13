@@ -69,7 +69,7 @@ private fun PlaybackCommandContent(context: Context) {
     ) {
         val palette = rememberWidgetPalette(state.dominantColor)
         val size = LocalSize.current
-        val compact = size.width < 240.dp || size.height < 164.dp
+        val compact = size.width < 170.dp || size.height < 164.dp
 
         Box(
             modifier =
