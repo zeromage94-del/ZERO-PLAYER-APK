@@ -56,6 +56,7 @@ fun MiniPlayerButtons(
     onAction: (PlayerAction) -> Unit,
     modifier: Modifier = Modifier,
     isLarge: Boolean = false,
+    contentColor: Color = Color.White,
 ) {
     val sideBoxSize   : Dp = if (isLarge) SideBoxLarge   else SideBoxNormal
     val sideIconSize  : Dp = if (isLarge) SideIconLarge  else SideIconNormal
@@ -73,8 +74,8 @@ fun MiniPlayerButtons(
         Box(
             modifier = Modifier
                 .size(sideBoxSize)
-                .background(Color.White.copy(alpha = SideBgAlpha), CircleShape)
-                .border(1.dp, Color.White.copy(alpha = SideBorderAlpha), CircleShape)
+                .background(contentColor.copy(alpha = SideBgAlpha), CircleShape)
+                .border(1.dp, contentColor.copy(alpha = SideBorderAlpha), CircleShape)
                 .clip(CircleShape)
                 .bounceClick(pressedScale = PressedScale) {
                     onAction(PlayerAction.Previous())
@@ -85,7 +86,7 @@ fun MiniPlayerButtons(
                 painter = rememberVectorPainter(Icons.Rounded.SkipPrevious),
                 contentDescription = stringResource(R.string.prev),
                 modifier = Modifier.size(sideIconSize),
-                colorFilter = ColorFilter.tint(Color.White),
+                colorFilter = ColorFilter.tint(contentColor),
             )
         }
 
@@ -93,8 +94,8 @@ fun MiniPlayerButtons(
         Box(
             modifier = Modifier
                 .size(centerBoxSize)
-                .background(Color.White.copy(alpha = CenterBgAlpha), CircleShape)
-                .border(1.dp, Color.White.copy(alpha = CenterBorderAlpha), CircleShape)
+                .background(contentColor.copy(alpha = CenterBgAlpha), CircleShape)
+                .border(1.dp, contentColor.copy(alpha = CenterBorderAlpha), CircleShape)
                 .clip(CircleShape)
                 .bounceClick(pressedScale = PressedScale) {
                     onAction(PlayerAction.PlayPause)
@@ -103,7 +104,7 @@ fun MiniPlayerButtons(
         ) {
             PlayPauseMorphIcon(
                 isPlaying = state.isPlaying,
-                color = Color.White,
+                color = contentColor,
                 contentDescription = stringResource(R.string.play_pause),
                 modifier = Modifier
                     .size(centerIconSize)
@@ -115,8 +116,8 @@ fun MiniPlayerButtons(
         Box(
             modifier = Modifier
                 .size(sideBoxSize)
-                .background(Color.White.copy(alpha = SideBgAlpha), CircleShape)
-                .border(1.dp, Color.White.copy(alpha = SideBorderAlpha), CircleShape)
+                .background(contentColor.copy(alpha = SideBgAlpha), CircleShape)
+                .border(1.dp, contentColor.copy(alpha = SideBorderAlpha), CircleShape)
                 .clip(CircleShape)
                 .bounceClick(pressedScale = PressedScale) {
                     onAction(PlayerAction.Next)
@@ -127,7 +128,7 @@ fun MiniPlayerButtons(
                 painter = rememberVectorPainter(Icons.Rounded.SkipNext),
                 contentDescription = stringResource(R.string.next),
                 modifier = Modifier.size(sideIconSize),
-                colorFilter = ColorFilter.tint(Color.White),
+                colorFilter = ColorFilter.tint(contentColor),
             )
         }
     }

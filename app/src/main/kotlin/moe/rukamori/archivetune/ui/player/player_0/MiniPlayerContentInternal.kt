@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.luminance
 import kotlinx.coroutines.flow.StateFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,8 +62,10 @@ internal fun MiniPlayerContentInternal(
     onAction: (PlayerAction) -> Unit,
     modifier: Modifier = Modifier,
     onMediaAreaClick: () -> Unit,
-    isVisible: Boolean = true
+    isVisible: Boolean = true,
+    contentColor: Color = Color.White,
 ) {
+    val textShadow = if (contentColor.luminance() > 0.5f) SoftTextShadow else null
     val context = LocalContext.current
     val haptics = rememberYumaHaptics()
     var progressMs by remember { mutableLongStateOf(playbackProgress.value) }
@@ -163,10 +166,10 @@ internal fun MiniPlayerContentInternal(
             MarqueeText(
                 text = state.title,
                 style = TextStyle(
-                    color = Color.White,
+                    color = contentColor,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
-                    shadow = SoftTextShadow
+                    shadow = textShadow
                 ),
                 maxLines = 1,
                 isVisible = isVisible
@@ -175,9 +178,9 @@ internal fun MiniPlayerContentInternal(
             MarqueeText(
                 text = state.artist,
                 style = TextStyle(
-                    color = Color(0xE6FFFFFF),
+                    color = contentColor.copy(alpha = contentColor.alpha * 0.9f),
                     fontSize = 12.sp,
-                    shadow = SoftTextShadow
+                    shadow = textShadow
                 ),
                 maxLines = 1,
                 isVisible = isVisible
@@ -186,7 +189,8 @@ internal fun MiniPlayerContentInternal(
 
         MiniPlayerButtons(
             state = state,
-            onAction = onAction
+            onAction = onAction,
+            contentColor = contentColor,
         )
     }
 }

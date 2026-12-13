@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -83,6 +84,31 @@ internal fun rememberBackgroundGradient(gradientColor: Int): Brush {
         )
     }
 }
+
+/** Cor de texto e botões do mini player que contrasta com o fundo desenhado por [playerSheetBackdrop]. */
+@Composable
+internal fun rememberMiniPlayerContentColor(
+    hazeState: HazeState?,
+    pureBlack: Boolean,
+    gradientColor: Int,
+): Color {
+    val (blurNavBar) = rememberPreference(BlurNavBarKey, defaultValue = true)
+    val (disableBlur) = rememberPreference(DisableBlurKey, defaultValue = false)
+    val container = MaterialTheme.colorScheme.surfaceContainer
+    val background =
+        when {
+            pureBlack -> Color.Black
+            (hazeState != null && blurNavBar && !disableBlur) || gradientColor == 0 -> container
+            else -> Color(gradientColor)
+        }
+    return miniPlayerContentColor(background)
+}
+
+internal fun miniPlayerContentColor(background: Color): Color =
+    if (background.luminance() > MiniPlayerLightBackground) Color.Black.copy(alpha = 0.87f) else Color.White
+
+// Acima disto o preto contrasta mais que o branco.
+private const val MiniPlayerLightBackground = 0.18f
 
 @OptIn(ExperimentalHazeApi::class)
 internal fun Modifier.playerSheetBackdrop(

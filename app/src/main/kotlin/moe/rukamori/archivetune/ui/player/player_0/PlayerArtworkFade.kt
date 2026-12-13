@@ -20,6 +20,9 @@ internal object PlayerArtworkFadeDefaults {
     const val BottomFadeStart = 0.72f
     const val TopFadeIntensity = 0.75f
     const val BottomFadeIntensity = 1.0f
+    const val TopScrimEnd = 0.36f
+    const val BottomScrimStart = 0.58f
+    const val ScrimAlpha = 0.62f
 }
 
 internal fun Modifier.playerArtworkFade(
@@ -52,10 +55,29 @@ internal fun Modifier.playerArtworkFade(
             endY = size.height,
         )
 
+        // Na fila, os textos brancos ficam sobre a capa, que pode ser branca.
+        val scrimColor = Color.Black.copy(alpha = PlayerArtworkFadeDefaults.ScrimAlpha * progress)
+        val scrim = Brush.verticalGradient(
+            colorStops = arrayOf(
+                0f to scrimColor,
+                PlayerArtworkFadeDefaults.TopFadeEnd to scrimColor,
+                PlayerArtworkFadeDefaults.TopScrimEnd to Color.Transparent,
+                PlayerArtworkFadeDefaults.BottomScrimStart to Color.Transparent,
+                PlayerArtworkFadeDefaults.BottomFadeStart to scrimColor,
+                1f to scrimColor,
+            ),
+            startY = 0f,
+            endY = size.height,
+        )
+
         onDrawWithContent {
             drawContent()
 
             if (progress > 0f) {
+                drawRect(
+                    brush = scrim,
+                    blendMode = BlendMode.SrcAtop,
+                )
                 drawRect(
                     brush = mask,
                     blendMode = BlendMode.DstIn,

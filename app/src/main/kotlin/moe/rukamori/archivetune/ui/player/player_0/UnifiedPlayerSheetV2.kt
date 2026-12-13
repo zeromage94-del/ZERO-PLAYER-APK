@@ -149,6 +149,11 @@ fun UnifiedPlayerSheetV2(
             pureBlack = pureBlack,
             blurRadius = blurRadius
         )
+        val miniContentColor = rememberMiniPlayerContentColor(
+            hazeState = hazeState,
+            pureBlack = pureBlack,
+            gradientColor = state.gradientColor,
+        )
         val containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer
 
         val backgroundGradient = rememberBackgroundGradient(state.gradientColor)
@@ -211,6 +216,7 @@ fun UnifiedPlayerSheetV2(
                                 updateState = updateState,
                                 likeBurst = likeBurstState,
                                 miniHorizontalInset = collapsedHorizontalInset,
+                                miniContentColor = miniContentColor,
                                 expansionFractionProvider = { motionScope.expansionFraction.value },
                                 lyricsFractionProvider = motionScope.lyricsFractionProvider,
                                 queueFractionProvider = motionScope.queueFractionProvider,
