@@ -59,6 +59,7 @@ import moe.rukamori.archivetune.ui.main.LocalDownloadedTracks
 import moe.rukamori.archivetune.ui.main.LocalPlayerConnection
 import moe.rukamori.archivetune.ui.main.LocalSyncUtils
 import moe.rukamori.archivetune.ui.player.host.PlayerOverlayHost
+import moe.rukamori.archivetune.ui.settings.SettingsDimensions
 import moe.rukamori.archivetune.ui.system.SystemBarController
 import moe.rukamori.archivetune.ui.system.rememberBarScrollVisibility
 import moe.rukamori.archivetune.ui.utils.LocalAppContentObscured
@@ -135,6 +136,9 @@ fun ScaffoldShell(
         val isMusicPlaying by remember(playerConnection) { playerConnection?.isPlaying ?: MutableStateFlow(false) }
             .collectAsState()
         val isMarqueeRunning = marqueeEnabled && isMusicPlaying
+        val isCoveredByPlayer by remember(playerExpansionFraction) {
+            derivedStateOf { playerExpansionFraction() >= SettingsDimensions.FullyExpandedThreshold }
+        }
 
         CompositionLocalProvider(
             LocalYumaHaptics provides appState.yumaHaptics,
@@ -203,7 +207,7 @@ fun ScaffoldShell(
                             CompositionLocalProvider(
                                 LocalScaffoldHazeState provides scaffoldHazeState.effectiveHazeState,
                                 // Com o player aberto por cima, a tela de trás não aparece.
-                                LocalMarqueeEnabled provides (isMarqueeRunning && !appState.playerBottomSheetState.isExpanded),
+                                LocalMarqueeEnabled provides (isMarqueeRunning && !isCoveredByPlayer),
                             ) {
                                 ScaffoldBody(
                                     navController = navController,
