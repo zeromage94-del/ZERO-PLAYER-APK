@@ -47,6 +47,10 @@ import moe.rukamori.archivetune.ui.theme.LocalYumaColors
 import moe.rukamori.archivetune.ui.theme.yumaClickable
 import moe.rukamori.archivetune.ui.theme.yumaGlassCard
 import moe.rukamori.archivetune.ui.utils.resize
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
 
 @Composable
 internal fun SpotifyAlbumHeader(
@@ -103,7 +107,7 @@ internal fun SpotifyAlbumHeader(
             val total = if (album.totalTracks > 0) album.totalTracks else tracksCount
             MetadataChip(icon = R.drawable.music_note, text = pluralStringResource(R.plurals.n_song, total, total))
             album.releaseDate?.takeIf(String::isNotBlank)?.let { date ->
-                MetadataChip(icon = R.drawable.calendar_today, text = date)
+                MetadataChip(icon = R.drawable.calendar_today, text = albumDateLabel(date))
             }
         }
 
@@ -188,3 +192,14 @@ internal fun SpotifyAlbumHeader(
         }
     }
 }
+
+/** `2001-07-30T00:00:00Z` as the reader writes dates; anything else (just the year) stays as it came. */
+internal fun albumDateLabel(
+    releaseDate: String,
+    locale: Locale = Locale.getDefault(),
+): String =
+    runCatching {
+        LocalDate
+            .parse(releaseDate.take(10))
+            .format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))
+    }.getOrDefault(releaseDate)

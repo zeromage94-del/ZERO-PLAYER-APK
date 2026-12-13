@@ -252,13 +252,14 @@ fun TopPlaylistScreen(
 
     val filteredSongs =
         remember(wrappedSongs, query) {
-            if (query.text.isEmpty()) {
+            val searchQuery = query.text.trim()
+            if (searchQuery.isEmpty()) {
                 wrappedSongs
             } else {
                 wrappedSongs.filter { wrapper ->
                     val song = wrapper.item
-                    song.song.title.contains(query.text, true) ||
-                        song.artists.any { it.name.contains(query.text, true) }
+                    song.song.title.contains(searchQuery, true) ||
+                        song.artists.any { it.name.contains(searchQuery, true) }
                 }
             }
         }

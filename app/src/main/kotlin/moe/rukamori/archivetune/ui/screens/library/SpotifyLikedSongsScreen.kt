@@ -130,13 +130,14 @@ fun SpotifyLikedSongsScreen(
 
     val filteredTracks =
         remember(tracks, query.text) {
-            if (query.text.isBlank()) {
+            val searchQuery = query.text.trim()
+            if (searchQuery.isEmpty()) {
                 tracks
             } else {
                 tracks.filter { track ->
-                    track.name.contains(query.text, ignoreCase = true) ||
-                        track.artists.any { artist -> artist.name.contains(query.text, ignoreCase = true) } ||
-                        track.album?.name?.contains(query.text, ignoreCase = true) == true
+                    track.name.contains(searchQuery, ignoreCase = true) ||
+                        track.artists.any { artist -> artist.name.contains(searchQuery, ignoreCase = true) } ||
+                        track.album?.name?.contains(searchQuery, ignoreCase = true) == true
                 }
             }
         }

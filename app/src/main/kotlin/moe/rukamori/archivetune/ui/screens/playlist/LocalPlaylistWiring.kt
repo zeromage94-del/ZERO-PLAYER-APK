@@ -147,12 +147,13 @@ fun rememberLocalPlaylistSearchState(songs: List<PlaylistSong>): LocalPlaylistSe
     val query = queryState.value
     val filteredSongs =
         remember(songs, query) {
-            if (query.text.isEmpty()) {
+            val searchQuery = query.text.trim()
+            if (searchQuery.isEmpty()) {
                 songs
             } else {
                 songs.filter { song ->
-                    song.song.song.title.contains(query.text, ignoreCase = true) ||
-                        song.song.artists.fastAny { it.name.contains(query.text, ignoreCase = true) }
+                    song.song.song.title.contains(searchQuery, ignoreCase = true) ||
+                        song.song.artists.fastAny { it.name.contains(searchQuery, ignoreCase = true) }
                 }
             }
         }
