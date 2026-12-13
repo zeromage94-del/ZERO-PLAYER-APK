@@ -33,7 +33,7 @@ class YouTubeServiceCheck {
 
         // GitHub's addresses are often asked to sign in. That says nothing about the app.
         val blocked = problems.count { BLOCKED in it }
-        assumeTrue("YouTube asked this machine to sign in, so nothing was checked", blocked < SONGS.size)
+        assumeTrue("YouTube asked this machine to sign in, so only the search was checked", blocked < SONGS.size)
         assertTrue(problems.joinToString("\n"), problems.size - blocked <= ALLOWED_FAILURES)
     }
 
@@ -55,7 +55,7 @@ class YouTubeServiceCheck {
                     .getOrElse { return@runBlocking "player failed: ${describe(it)}" }
             val status = player.playabilityStatus
             if (status.status != "OK") {
-                val blocked = status.status == "LOGIN_REQUIRED"
+                val blocked = status.status == "LOGIN_REQUIRED" || NOT_A_BOT.containsMatchIn(status.reason.orEmpty())
                 return@runBlocking "${if (blocked) BLOCKED else "player said"} ${status.status}: ${status.reason}"
             }
             val url =
@@ -91,7 +91,8 @@ class YouTubeServiceCheck {
     private fun describe(error: Throwable) = "${error.javaClass.simpleName} ${error.message.orEmpty().take(300)}"
 
     private companion object {
-        const val BLOCKED = "sign-in wanted:"
+        const val BLOCKED = "search OK, sign-in wanted to play:"
+        val NOT_A_BOT = Regex("""\bbot\b""", RegexOption.IGNORE_CASE)
         const val ALLOWED_FAILURES = 1
         val http = OkHttpClient()
         val SONGS =
