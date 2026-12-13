@@ -181,17 +181,21 @@ object StreamUrlCache {
         return expiresAtMs <= nowMs + STREAM_URL_EXPIRY_SAFETY_MS
     }
 
+    fun isRefusal(httpStatusCode: Int?): Boolean = httpStatusCode in setOf(403, 404, 410, 416)
+
     fun markStreamClientFailed(
         videoId: String,
         clientKey: String?,
         httpStatusCode: Int?,
         authFingerprint: String = YouTube.currentPlaybackAuthState().fingerprint,
     ) {
-        if (httpStatusCode !in setOf(403, 404, 410, 416)) return
+        if (!isRefusal(httpStatusCode)) return
         val normalizedClientKey = normalizeStreamClientKey(clientKey)
         if (normalizedClientKey.isEmpty()) return
         failedStreamClientsUntil[buildFailedClientKey(videoId, normalizedClientKey, authFingerprint)] =
             System.currentTimeMillis() + FAILED_CLIENT_BACKOFF_MS
+        // It only got a URL; the audio was refused, so other songs shouldn't try it first.
+        if (normalizeStreamClientKey(lastSuccessfulClientKey) == normalizedClientKey) lastSuccessfulClientKey = null
     }
 
     fun markPreferredClientFailed(

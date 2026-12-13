@@ -39,6 +39,7 @@ class PlaybackRecoveryEngine(
         fun findNextMediaItemById(mediaId: String): MediaItem?
         fun pause()
         fun registerRetryAttempt(mediaId: String): Boolean
+        fun registerRefusedStreamRetry(mediaId: String): Boolean
         fun shouldAutoSkipOnError(): Boolean
     }
 

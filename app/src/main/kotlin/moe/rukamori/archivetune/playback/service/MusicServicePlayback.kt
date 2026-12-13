@@ -272,6 +272,8 @@ internal fun MusicService.createPlaybackRecoveryEngine(): PlaybackRecoveryEngine
                 this@createPlaybackRecoveryEngine.cancelCrossfade(resetVolume, resetPauseAtEnd)
             override fun registerRetryAttempt(mediaId: String): Boolean =
                 playbackStreamRecoveryTracker.registerRetryAttempt(mediaId)
+            override fun registerRefusedStreamRetry(mediaId: String): Boolean =
+                playbackStreamRecoveryTracker.registerRefusedStreamRetry(mediaId)
             override fun shouldAutoSkipOnError(): Boolean =
                 dataStore.get(AutoSkipNextOnErrorKey, false)
         },

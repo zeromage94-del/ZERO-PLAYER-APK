@@ -120,6 +120,18 @@ class YouTubeStreamUrlCacheTest {
     }
 
     @Test
+    fun aClientWhoseAudioIsRefusedIsNoLongerTriedFirst() {
+        StreamUrlCache.lastSuccessfulClientKey = "WEB_CREATOR@1"
+
+        StreamUrlCache.markStreamClientFailed(mediaId, "IOS@1", 403, authFingerprint)
+        StreamUrlCache.markStreamClientFailed(mediaId, "WEB_CREATOR@1", 503, authFingerprint)
+        assertEquals("WEB_CREATOR@1", StreamUrlCache.lastSuccessfulClientKey)
+
+        StreamUrlCache.markStreamClientFailed(mediaId, "web_creator@1", 403, authFingerprint)
+        assertNull(StreamUrlCache.lastSuccessfulClientKey)
+    }
+
+    @Test
     fun testSourceIsolationBetweenYouTubeAndFlac() {
         val flacCache = FlacStreamUrlCache()
         val flacUrl = StreamUrl("https://flac.example/stream", System.currentTimeMillis() + 300_000L, origin = "qobuz")
