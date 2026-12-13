@@ -7,16 +7,21 @@
 package moe.rukamori.archivetune.ui.player.player_0
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.StateFlow
 import moe.rukamori.archivetune.constants.FloatingToolbarHorizontalPadding
 import moe.rukamori.archivetune.ui.component.LikeBurstState
@@ -24,9 +29,11 @@ import moe.rukamori.archivetune.ui.player.player_0.buttons.PlayerAction
 import moe.rukamori.archivetune.ui.player.player_0.scoped.FullPlayerVisualState
 import moe.rukamori.archivetune.ui.player.player_0.scoped.SheetVerticalDragGestureHandler
 import moe.rukamori.archivetune.ui.player.player_0.sett.PlayerMenuScreen
+import moe.rukamori.archivetune.ui.scaffold.statusBarScrim
 import moe.rukamori.archivetune.ui.state.PlayerUiState
 import moe.rukamori.archivetune.ui.state.QueueUiState
 import moe.rukamori.archivetune.ui.state.UpdateState
+import moe.rukamori.archivetune.ui.theme.YdsInsets
 
 @Composable
 internal fun UnifiedPlayerSheetLayers(
@@ -198,6 +205,16 @@ internal fun UnifiedPlayerSheetLayers(
                     dragHandler = dragHandler,
                 )
             }
+
+            // Na fila e na capa imersiva a foto chega ao topo da tela e esconderia o relógio e os ícones.
+            val statusBarHeight = with(LocalDensity.current) { YdsInsets.stableSystemBars.getTop(this).toDp() }
+            Spacer(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(statusBarHeight + 24.dp)
+                    .graphicsLayer { alpha = expansionFractionProvider().coerceIn(0f, 1f) }
+                    .statusBarScrim(Color.Black, statusBarHeight)
+            )
         }
     }
 }

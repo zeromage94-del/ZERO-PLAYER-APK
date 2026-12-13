@@ -4,8 +4,6 @@ import android.view.Window
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import moe.rukamori.archivetune.constants.PlayerBackgroundStyle
-import moe.rukamori.archivetune.constants.PlayerBackgroundStyleKey
 import moe.rukamori.archivetune.constants.PlayerDesignStyle
 import moe.rukamori.archivetune.constants.PlayerDesignStyleKey
 import moe.rukamori.archivetune.ui.component.BottomSheetState
@@ -18,25 +16,16 @@ internal fun PlayerSystemBars(
     useDarkTheme: Boolean,
     sheetState: BottomSheetState,
     isYearInMusic: Boolean,
+    isPlayerOpen: Boolean,
 ) {
-    val playerBackground by rememberEnumPreference(
-        key = PlayerBackgroundStyleKey,
-        defaultValue = PlayerBackgroundStyle.DEFAULT,
-    )
     val playerDesignStyle by rememberEnumPreference(
         key = PlayerDesignStyleKey,
         defaultValue = PlayerDesignStyle.V4,
     )
 
-    LaunchedEffect(useDarkTheme, sheetState.isExpanded, playerBackground) {
-        val isDarkStatusBar =
-            if (sheetState.isExpanded &&
-                playerBackground != PlayerBackgroundStyle.DEFAULT
-            ) {
-                true
-            } else {
-                useDarkTheme
-            }
+    LaunchedEffect(useDarkTheme, isPlayerOpen) {
+        // The open player is dark in the light theme too.
+        val isDarkStatusBar = isPlayerOpen || useDarkTheme
         if (systemBarController != null) {
             systemBarController.setSystemBarAppearance(isDarkStatusBar)
         } else if (targetWindow != null) {

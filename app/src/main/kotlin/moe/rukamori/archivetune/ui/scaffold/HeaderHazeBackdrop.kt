@@ -42,6 +42,22 @@ import moe.rukamori.archivetune.utils.rememberPreference
 /** Deixa o contraste de um ícone branco sobre capa branca (ou preto sobre preta) acima de 4,5:1. */
 private const val StatusBarScrimAlpha = 0.62f
 
+/** Cheio até o fim da barra de status e sumindo até o fim do elemento, que começa no topo da tela. */
+internal fun Modifier.statusBarScrim(
+    color: Color,
+    statusBarHeight: Dp,
+): Modifier =
+    drawWithCache {
+        val statusBarEnd = (statusBarHeight.toPx() / size.height).coerceIn(0f, 0.9f)
+        val scrim =
+            Brush.verticalGradient(
+                0f to color.copy(alpha = StatusBarScrimAlpha),
+                statusBarEnd to color.copy(alpha = StatusBarScrimAlpha * 0.85f),
+                1f to color.copy(alpha = 0f),
+            )
+        onDrawBehind { drawRect(scrim) }
+    }
+
 @Composable
 fun HeaderHazeBackdrop(
     progress: () -> Float,
@@ -110,16 +126,7 @@ fun HeaderHazeBackdrop(
                     // A capa vai até o topo da tela: sem isto, relógio e ícones somem numa capa da mesma cor.
                     // Preto ou branco, e não a cor da tela: num álbum ela vem da capa e pode ser um cinza médio.
                     val scrimColor = if (effectiveSurfaceColor.luminance() > 0.5f) Color.White else Color.Black
-                    Modifier.drawWithCache {
-                        val statusBarEnd = (statusBarTop.toPx() / size.height).coerceIn(0f, 0.9f)
-                        val scrim =
-                            Brush.verticalGradient(
-                                0f to scrimColor.copy(alpha = StatusBarScrimAlpha),
-                                statusBarEnd to scrimColor.copy(alpha = StatusBarScrimAlpha * 0.85f),
-                                1f to scrimColor.copy(alpha = 0f),
-                            )
-                        onDrawBehind { drawRect(scrim) }
-                    }
+                    Modifier.statusBarScrim(scrimColor, statusBarTop)
                 } else {
                     Modifier
                 },
