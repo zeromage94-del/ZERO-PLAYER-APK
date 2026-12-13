@@ -18,6 +18,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.BuildConfig
+import moe.rukamori.archivetune.R
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
@@ -223,7 +224,7 @@ object AppUpdateInstaller {
     ) {
         if (!canRequestPackageInstalls(context)) {
             openInstallPermissionSettings(context)
-            throw SecurityException("Please allow app installation from this source in Settings")
+            throw SecurityException(context.getString(R.string.update_allow_install))
         }
 
         val uri =

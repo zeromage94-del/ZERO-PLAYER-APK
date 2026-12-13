@@ -84,7 +84,7 @@ internal fun UpdateDownloadDialog(
     val downloadTitle =
         buildString {
             when (updateChannel) {
-                UpdateChannel.DAILY_NIGHTLY -> append("${context.getString(R.string.app_name)} Nightly")
+                UpdateChannel.DAILY_NIGHTLY -> append("${context.getString(R.string.app_name)} ${context.getString(R.string.channel_canary)}")
                 else -> append(context.getString(R.string.app_name))
             }
             append(' ')
@@ -216,7 +216,7 @@ internal fun UpdateErrorDialog(
         },
         title = {
             Text(
-                text = stringResource(R.string.error_loading_changelog),
+                text = stringResource(R.string.update_error_title),
                 style = MaterialTheme.typography.headlineSmall,
             )
         },

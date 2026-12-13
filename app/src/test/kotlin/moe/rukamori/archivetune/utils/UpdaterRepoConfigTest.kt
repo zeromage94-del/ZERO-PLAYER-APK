@@ -28,4 +28,10 @@ class UpdaterRepoConfigTest {
         assertFalse(Updater.isUpdateAvailable("1.5.1", "1.5.1"))
         assertFalse(Updater.isUpdateAvailable("1.5.0", "1.5.1"))
     }
+
+    /** Only a published Canary release has a `canary.apk`; asking for it otherwise answers 404. */
+    @Test
+    fun canaryChannelOffersTheReleaseFileWhenThereIsNoCanaryRelease() {
+        assertFalse(Updater.getLatestCanaryDownloadUrl().endsWith("canary.apk"))
+    }
 }

@@ -1745,6 +1745,8 @@
     <string name="about_solana_label">Solana (SOL)</string>
     <string name="about_license_notice">Baseado no ArchiveTune, de Rukamori.\nCódigo-fonte disponível sob a GPL-3.0.</string>
     <string name="update_download_url_unavailable">Endereço de download da atualização indisponível</string>
+    <string name="update_error_title">Erro na atualização</string>
+    <string name="update_allow_install">Permita que este app instale atualizações nas configurações do Android e toque em Baixar APK de novo</string>
     <string name="import_preparing">Preparando importação…</string>
     <string name="import_progress_status">Importando: %1$d/%2$d\nFalharam: %3$d</string>
     <string name="cache_songs_queue_title">Músicas em cache</string>

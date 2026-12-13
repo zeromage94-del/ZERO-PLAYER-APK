@@ -66,6 +66,9 @@ object Updater {
     private var latestReleaseDownloadUrl: String? = null
     private var latestCanaryReleaseTag: String? = null
 
+    // Sem versão Canary publicada, o canal oferece a estável, que tem outro nome de arquivo.
+    private var latestCanaryReleaseIsPreview = false
+
     private val isUpdaterDistribution: Boolean
         get() =
             BuildConfig.UPDATER_AVAILABLE &&
@@ -600,6 +603,7 @@ object Updater {
                     ?: throw IllegalStateException("No canary releases found")
             lastCheckTime = System.currentTimeMillis()
             latestCanaryReleaseTag = latest.tagName
+            latestCanaryReleaseIsPreview = latest.prerelease || parseReleaseSemVerOrNull(latest)?.canaryDate != null
             latest
         }
 
@@ -671,7 +675,7 @@ object Updater {
             return "$CanaryReleaseBaseUrl/latest"
         }
 
-        val artifactName = releaseArtifactName(isCanary = true)
+        val artifactName = releaseArtifactName(isCanary = latestCanaryReleaseIsPreview)
         val tag = latestCanaryReleaseTag
         if (tag != null) {
             return "$CanaryReleaseBaseUrl/download/$tag/$artifactName"

@@ -189,7 +189,7 @@ fun UpdateScreen(
         showCheckingDialog = updateSheetLoading, downloadDialog = showDownloadDialog,
         onCancelDownload = { updateDownloadJob?.cancel(); updateDownloadJob = null; updateDownloadProgress = null },
         updateChannel = updateChannel, latestCommitSha = latestCommit?.sha,
-        downloadVersion = updateSheetVersion, downloadProgress = updateDownloadProgress,
+        downloadVersion = updateSheetVersion ?: latestVersion, downloadProgress = updateDownloadProgress,
         upToDateDialog = showUpToDateDialog, errorDialog = showErrorDialog, errorMessage = updateSheetError,
     )
 }
