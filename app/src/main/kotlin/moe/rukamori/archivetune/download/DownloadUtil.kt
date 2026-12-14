@@ -35,6 +35,7 @@ import androidx.media3.exoplayer.offline.DownloadIndex
 import androidx.media3.exoplayer.offline.DownloadManager
 import androidx.media3.exoplayer.offline.DownloadNotificationHelper
 import androidx.media3.exoplayer.offline.DownloadProgress
+import androidx.media3.exoplayer.offline.DownloadService
 import coil3.SingletonImageLoader
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
@@ -68,6 +69,7 @@ import moe.rukamori.archivetune.di.DownloadCache
 import moe.rukamori.archivetune.di.PlayerCache
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.extensions.toEnum
+import moe.rukamori.archivetune.flaccore.qbdlx.QbdlxQobuzSource
 import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.playback.engine.ChunkedDataSource
 import moe.rukamori.archivetune.playback.engine.STREAM_CHUNK_BYTES
@@ -130,6 +132,7 @@ class DownloadUtil
         val databaseProvider: DatabaseProvider,
         @DownloadCache val downloadCache: Cache,
         @PlayerCache val playerCache: Cache,
+        private val qbdlxSource: dagger.Lazy<QbdlxQobuzSource>,
     ) {
         private val connectivityManager = context.getSystemService<ConnectivityManager>()!!
         private val downloadScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -155,7 +158,7 @@ class DownloadUtil
                 .dispatcher(
                     okhttp3.Dispatcher().apply {
                         maxRequests = MAX_DOWNLOAD_HTTP_REQUESTS
-                        maxRequestsPerHost = DEFAULT_MAX_PARALLEL_DOWNLOADS
+                        maxRequestsPerHost = DEFAULT_MAX_PARALLEL_DOWNLOADS * 2
                     },
                 ).connectionPool(
                     ConnectionPool(
@@ -445,6 +448,7 @@ class DownloadUtil
                                 UnreadableDownloads.remove(downloadId)
                                 clearFailureReason(downloadId)
                                 lastResolveFailures.remove(downloadId)
+                                DownloadFallbackGuard.clear(downloadId, context)
                                 synchronized(batchLock) {
                                     batchFailedIds.remove(downloadId)
                                     batchMatchFailedIds.remove(downloadId)
@@ -472,6 +476,18 @@ class DownloadUtil
                                         batchMatchFailedIds.add(downloadId)
                                     } else {
                                         batchMatchFailedIds.remove(downloadId)
+                                    }
+                                }
+                                val cameFromQobuz = DownloadFallbackGuard.consumeFallbackFromQobuz(downloadId, context)
+                                if (!cameFromQobuz &&
+                                    DownloadFallbackPolicy.shouldFallbackYouTubeToQobuz(
+                                        reason = reason,
+                                        allowFallback = true,
+                                        qobuzEnabled = true,
+                                    )
+                                ) {
+                                    downloadScope.launch {
+                                        tryFallbackToQobuz(downloadId, reason)
                                     }
                                 }
                             } else {
@@ -527,6 +543,7 @@ class DownloadUtil
                             UnreadableDownloads.remove(downloadId)
                             clearFailureReason(downloadId)
                             lastResolveFailures.remove(downloadId)
+                            DownloadFallbackGuard.clear(downloadId, context)
                             updateNextDownloadPreload(downloadManager)
                         }
                     },
@@ -635,7 +652,7 @@ class DownloadUtil
                             } else {
                                 SongEntity(
                                     id = mediaId,
-                                    title = playbackData.videoDetails?.title ?: context.getString(R.string.unknown),
+                                    title = playbackData.videoDetails?.title?.takeIf { it.isNotBlank() } ?: context.getString(R.string.unknown),
                                     duration = playbackData.videoDetails?.lengthSeconds?.toIntOrNull() ?: 0,
                                     thumbnailUrl =
                                         playbackData.videoDetails
@@ -781,6 +798,56 @@ class DownloadUtil
                 if (mediaId in map) map - mediaId else map
             }
             if (failureReasonPrefs.contains(mediaId)) failureReasonPrefs.edit { remove(mediaId) }
+        }
+
+        /**
+         * Quando o download pelo YouTube Music falha por restrição/stream (ex.: LOGIN_REQUIRED) e o
+         * Qobuz está ativo, encaminha automaticamente a faixa para baixar em FLAC pelo Qobuz, com
+         * [FlacDownloader.downloadFlac] (`allowFallback = false`) para nunca criar loop.
+         */
+        private suspend fun tryFallbackToQobuz(
+            downloadId: String,
+            reason: DownloadFailureReason,
+        ) {
+            try {
+                val enabled = qbdlxSource.get().isEnabledForStreaming()
+                if (!DownloadFallbackPolicy.shouldFallbackYouTubeToQobuz(reason, allowFallback = true, qobuzEnabled = enabled)) {
+                    return
+                }
+                val dbSong = database.getSongByIdBlocking(downloadId)
+                val placeholderMeta = if (dbSong == null) SpotifyPlaceholders.metadataFor(downloadId) else null
+                val title = dbSong?.song?.title?.takeIf { it.isNotBlank() } ?: placeholderMeta?.title?.takeIf { it.isNotBlank() } ?: return
+                val artist =
+                    dbSong?.artists?.mapNotNull { it.name.takeIf(String::isNotBlank) }?.joinToString(", ")?.takeIf { it.isNotBlank() }
+                        ?: placeholderMeta?.artists?.mapNotNull { it.name.takeIf(String::isNotBlank) }?.joinToString(", ")?.takeIf { it.isNotBlank() }
+                        ?: return
+                val album = dbSong?.song?.albumName.orEmpty().ifBlank { placeholderMeta?.album?.title.orEmpty() }
+
+                Timber.tag(TAG).w(
+                    "Fallback YouTube Music -> Qobuz para '%s' (id=%s, motivo=%s)",
+                    title,
+                    downloadId,
+                    reason,
+                )
+                FlacDownloader.downloadFlac(
+                    context = context,
+                    songId = downloadId,
+                    title = title,
+                    artist = artist,
+                    album = album,
+                    allowFallback = false,
+                )
+                synchronized(batchLock) {
+                    batchFailedIds.remove(downloadId)
+                    batchMatchFailedIds.remove(downloadId)
+                }
+                clearFailureReason(downloadId)
+                DownloadService.sendRemoveDownload(context, ExoDownloadService::class.java, downloadId, false)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.tag(TAG).w(e, "Fallback YouTube Music -> Qobuz falhou para %s", downloadId)
+            }
         }
 
         private fun classifyDownloadFailure(

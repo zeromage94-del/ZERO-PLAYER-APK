@@ -60,78 +60,96 @@ fun PlaylistDownloadPanelHost(
             downloadUtil.downloadsWithProgress,
         ) { job, qobuzWorkInfos, youtubeDownloads ->
             if (job == null) return@combine null
+            val qobuzById = SpotifyPlaylistDownload.qobuzStates(qobuzWorkInfos)
+
+            fun youtubeSnapshot(songId: String, title: String, dl: Download?): TrackDownloadSnapshot {
+                val transferState = when (dl?.state) {
+                    Download.STATE_COMPLETED -> TrackTransferState.SUCCEEDED
+                    Download.STATE_DOWNLOADING -> TrackTransferState.DOWNLOADING
+                    Download.STATE_FAILED -> TrackTransferState.FAILED
+                    Download.STATE_REMOVING -> TrackTransferState.CANCELLED
+                    else -> if (job.phase == PlaylistDownloadPhase.CANCELLED) TrackTransferState.CANCELLED else TrackTransferState.QUEUED
+                }
+                return TrackDownloadSnapshot(
+                    songId = songId,
+                    title = title,
+                    state = transferState,
+                    bytesDownloaded = dl?.bytesDownloaded ?: 0L,
+                    bytesTotal = dl?.contentLength ?: -1L,
+                )
+            }
+
+            suspend fun qobuzSnapshot(id: String, info: WorkInfo?, meta: moe.rukamori.archivetune.download.TrackedDownloadMeta?): TrackDownloadSnapshot {
+                val title = meta?.title.orEmpty()
+                if (info?.state == WorkInfo.State.SUCCEEDED &&
+                    info.outputData.getString(FlacDownloader.OUT_FALLBACK_SOURCE) == FlacDownloader.FALLBACK_SOURCE_YOUTUBE
+                ) {
+                    val ytId = info.outputData.getString(FlacDownloader.OUT_FALLBACK_ID) ?: id
+                    return youtubeSnapshot(id, title, youtubeDownloads[ytId])
+                }
+                var transferState = when (info?.state) {
+                    WorkInfo.State.SUCCEEDED -> TrackTransferState.SUCCEEDED
+                    WorkInfo.State.RUNNING ->
+                        if (info.progress.getBoolean("active", false)) TrackTransferState.DOWNLOADING
+                        else TrackTransferState.QUEUED
+                    WorkInfo.State.FAILED -> TrackTransferState.FAILED
+                    WorkInfo.State.CANCELLED -> TrackTransferState.CANCELLED
+                    WorkInfo.State.ENQUEUED,
+                    WorkInfo.State.BLOCKED,
+                    -> TrackTransferState.QUEUED
+                    null -> if (job.phase == PlaylistDownloadPhase.CANCELLED) TrackTransferState.CANCELLED else TrackTransferState.QUEUED
+                }
+                if (transferState == TrackTransferState.SUCCEEDED && meta != null) {
+                    val present = fileCheck.getOrPut(id) {
+                        FlacDownloader.findHealthyLocalAudio(
+                            context = context,
+                            title = meta.title,
+                            artist = meta.artist,
+                            album = meta.album,
+                        ) != null
+                    }
+                    if (!present) transferState = TrackTransferState.FAILED
+                }
+                val bytes = when (transferState) {
+                    TrackTransferState.SUCCEEDED -> info?.outputData?.getLong(FlacDownloader.OUT_BYTES, 0L) ?: 0L
+                    TrackTransferState.DOWNLOADING -> info?.progress?.getLong("done", 0L) ?: 0L
+                    else -> 0L
+                }
+                val totalBytes = if (transferState == TrackTransferState.DOWNLOADING) {
+                    info?.progress?.getLong("total", -1L) ?: -1L
+                } else {
+                    -1L
+                }
+                val speed = if (transferState == TrackTransferState.DOWNLOADING) {
+                    info?.progress?.getLong("speed", 0L) ?: 0L
+                } else {
+                    0L
+                }
+                return TrackDownloadSnapshot(
+                    songId = id,
+                    title = title,
+                    state = transferState,
+                    bytesDownloaded = bytes,
+                    bytesTotal = totalBytes,
+                    speedBytesPerSec = speed,
+                )
+            }
+
             val trackStates: Map<String, TrackDownloadSnapshot> =
                 if (job.format == PlaylistDownloadFormat.YOUTUBE) {
                     job.trackedIds.associateWith { id ->
                         val dl = youtubeDownloads[id]
-                        val title = job.trackedMeta[id]?.title.orEmpty()
-                        val transferState = when (dl?.state) {
-                            Download.STATE_COMPLETED -> TrackTransferState.SUCCEEDED
-                            Download.STATE_DOWNLOADING -> TrackTransferState.DOWNLOADING
-                            Download.STATE_FAILED -> TrackTransferState.FAILED
-                            Download.STATE_REMOVING -> TrackTransferState.CANCELLED
-                            else -> if (job.phase == PlaylistDownloadPhase.CANCELLED) TrackTransferState.CANCELLED else TrackTransferState.QUEUED
+                        val meta = job.trackedMeta[id]
+                        val qobuzFallback = qobuzById[id]
+                        if ((dl == null || dl.state == Download.STATE_FAILED) && qobuzFallback != null) {
+                            qobuzSnapshot(id, qobuzFallback, meta)
+                        } else {
+                            youtubeSnapshot(id, meta?.title.orEmpty(), dl)
                         }
-                        TrackDownloadSnapshot(
-                            songId = id,
-                            title = title,
-                            state = transferState,
-                            bytesDownloaded = dl?.bytesDownloaded ?: 0L,
-                            bytesTotal = dl?.contentLength ?: -1L,
-                        )
                     }
                 } else {
-                    val byId = SpotifyPlaylistDownload.qobuzStates(qobuzWorkInfos)
                     job.trackedIds.associateWith { id ->
-                        val info = byId[id]
-                        val meta = job.trackedMeta[id]
-                        val title = meta?.title.orEmpty()
-                        var transferState = when (info?.state) {
-                            WorkInfo.State.SUCCEEDED -> TrackTransferState.SUCCEEDED
-                            WorkInfo.State.RUNNING ->
-                                if (info.progress.getBoolean("active", false)) TrackTransferState.DOWNLOADING
-                                else TrackTransferState.QUEUED
-                            WorkInfo.State.FAILED -> TrackTransferState.FAILED
-                            WorkInfo.State.CANCELLED -> TrackTransferState.CANCELLED
-                            WorkInfo.State.ENQUEUED,
-                            WorkInfo.State.BLOCKED,
-                            -> TrackTransferState.QUEUED
-                            null -> if (job.phase == PlaylistDownloadPhase.CANCELLED) TrackTransferState.CANCELLED else TrackTransferState.QUEUED
-                        }
-                        if (transferState == TrackTransferState.SUCCEEDED && meta != null) {
-                            val present = fileCheck.getOrPut(id) {
-                                FlacDownloader.findHealthyLocalAudio(
-                                    context = context,
-                                    title = meta.title,
-                                    artist = meta.artist,
-                                    album = meta.album,
-                                ) != null
-                            }
-                            if (!present) transferState = TrackTransferState.FAILED
-                        }
-                        val bytes = when (transferState) {
-                            TrackTransferState.SUCCEEDED -> info?.outputData?.getLong(FlacDownloader.OUT_BYTES, 0L) ?: 0L
-                            TrackTransferState.DOWNLOADING -> info?.progress?.getLong("done", 0L) ?: 0L
-                            else -> 0L
-                        }
-                        val totalBytes = if (transferState == TrackTransferState.DOWNLOADING) {
-                            info?.progress?.getLong("total", -1L) ?: -1L
-                        } else {
-                            -1L
-                        }
-                        val speed = if (transferState == TrackTransferState.DOWNLOADING) {
-                            info?.progress?.getLong("speed", 0L) ?: 0L
-                        } else {
-                            0L
-                        }
-                        TrackDownloadSnapshot(
-                            songId = id,
-                            title = title,
-                            state = transferState,
-                            bytesDownloaded = bytes,
-                            bytesTotal = totalBytes,
-                            speedBytesPerSec = speed,
-                        )
+                        qobuzSnapshot(id, qobuzById[id], job.trackedMeta[id])
                     }
                 }
             PlaylistDownloadProgressCalculator.compute(

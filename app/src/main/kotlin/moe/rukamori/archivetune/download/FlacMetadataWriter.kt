@@ -206,7 +206,7 @@ object FlacMetadataWriter {
             output.write(b.data.size and 0xFF)
             output.write(b.data)
         }
-        val audio = input.copyTo(output, 64 * 1024)
+        val audio = input.copyTo(output, 256 * 1024)
         output.flush()
         if (audio <= 0L) throw InvalidFlacException("FLAC sem quadros de áudio")
         return Result(additions.map { it.first }.distinct(), picture != null, audio)

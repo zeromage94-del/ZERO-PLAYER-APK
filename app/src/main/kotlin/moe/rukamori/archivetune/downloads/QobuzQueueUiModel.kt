@@ -83,6 +83,7 @@ private fun failedItemsOf(infos: List<WorkInfo>): List<QobuzFailedItem> =
 /** Null when cancelled, and for the ones queued by a version that did not write down the time. */
 private fun WorkInfo.toBatchItem(): DownloadBatchItem? {
     if (state == WorkInfo.State.CANCELLED) return null
+    if (outputData.getString(FlacDownloader.OUT_FALLBACK_SOURCE) != null) return null
     val queuedAt =
         tags.firstNotNullOfOrNull { tag ->
             if (tag.startsWith(FlacDownloader.QUEUED_TAG_PREFIX)) {

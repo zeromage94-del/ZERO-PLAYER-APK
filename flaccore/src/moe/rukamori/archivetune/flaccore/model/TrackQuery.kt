@@ -64,7 +64,7 @@ data class TrackQuery(
         )
         private val BRACKET_REGEX = Regex("""\s*\[[^\]]*]""")
         internal val DASH_BENIGN_SUFFIX_REGEX = Regex(
-            """\s+-\s+(?:from\b.*|\d{4}\s+remaster(?:ed)?.*|remaster(?:ed)?.*|.*?\b(?:version|edit)\b.*|original(?:\s+\w+)*\s+mix.*|spider-man\b.*|.*?soundtrack.*)""",
+            """\s+-\s+(?:from\b.*|\d{4}\s+remaster(?:ed)?.*|remaster(?:ed)?.*|.*?\b(?:version|edit)\b.*|(?:original|album|radio)(?:\s+\w+)*\s+mix.*|spider-man\b.*|.*?soundtrack.*)""",
             RegexOption.IGNORE_CASE,
         )
 

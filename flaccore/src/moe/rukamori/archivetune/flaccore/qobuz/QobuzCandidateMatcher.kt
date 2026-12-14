@@ -66,7 +66,16 @@ object QobuzCandidateMatcher {
         val candParts = TitleParts.of("$candTitle ${candVersion.orEmpty()}")
         if (queryParts.isNotEmpty() && candParts.isNotEmpty() && queryParts != candParts) return 0f
 
-        val titleSim = jaccard(normalize(query.title), normalize(candTitle))
+        val normQueryTitle = normalize(query.title)
+        val baseTitleSim = jaccard(normQueryTitle, normalize(candTitle))
+        // O Qobuz separa título e versão (ex.: title="Weightless", version="jamesjamesjames Remix"),
+        // enquanto o Spotify/YouTube junta ambos no título ("Weightless - jamesjamesjames Remix").
+        val titleSim =
+            if (!candVersion.isNullOrBlank()) {
+                maxOf(baseTitleSim, jaccard(normQueryTitle, normalize("$candTitle $candVersion")))
+            } else {
+                baseTitleSim
+            }
         // Spotify often expands artist names with collaborators/eras
         // ("Diana Ross and the Supremes", "Joey Bada$$ feat. Jay
         // Electronica") while Qobuz indexes the canonical short form

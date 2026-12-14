@@ -48,6 +48,13 @@ class QbdlxQobuzSource(
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<QbdlxTrack, Float>>?): Boolean =
             size > SEARCH_CACHE_MAX_SIZE
     }
+    // Cache negativo curto (10 min) só quando TODAS as buscas retornaram HTTP 200 sem match:
+    // evita gastar 3-4 tokens do rate limiter de novo em faixas inexistentes no Qobuz.
+    private val searchMissCache = object : LinkedHashMap<String, Long>(128, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Long>?): Boolean =
+            size > SEARCH_MISS_CACHE_MAX_SIZE
+    }
+    internal var clockMs: () -> Long = { System.currentTimeMillis() }
 
     val id: String = SOURCE_ID
 
@@ -110,25 +117,40 @@ class QbdlxQobuzSource(
     ): Triple<QbdlxTrack, Float, String>? {
         var token = credentialStore.activeToken() ?: return null
         val cacheKey = buildSearchCacheKey(query)
-        synchronized(searchCacheLock) { searchCache[cacheKey] }?.let { (cachedTrack, cachedConf) ->
-            return Triple(cachedTrack, cachedConf, token)
+        synchronized(searchCacheLock) {
+            searchCache[cacheKey]?.let { (cachedTrack, cachedConf) ->
+                return Triple(cachedTrack, cachedConf, token)
+            }
+            val missedAt = searchMissCache[cacheKey]
+            if (missedAt != null) {
+                if (clockMs() - missedAt < SEARCH_MISS_TTL_MS) return null
+                searchMissCache.remove(cacheKey)
+            }
         }
         val tried = mutableSetOf<String>()
         var guard = 0
         while (guard++ < MAX_TOKEN_ATTEMPTS) {
             tried += token
             try {
+                var hadApiError = false
                 for (term in query.searchTerms()) {
                     val candidates = callLimited(bypassRateLimit) {
                         apiClient.search(term, token)
-                    } ?: continue // api error / 429 / acquire-denied (already reported)
+                    }
+                    if (candidates == null) {
+                        hadApiError = true
+                        continue // api error / 429 / acquire-denied (already reported)
+                    }
                     val match = candidates
                         .map { it to confidence(query, it) }
                         .filter { it.second >= QobuzCandidateMatcher.MIN_CONFIDENCE }
                         .maxByOrNull { it.second }
                     if (match != null) {
                         val t = match.first
-                        synchronized(searchCacheLock) { searchCache[cacheKey] = t to match.second }
+                        synchronized(searchCacheLock) {
+                            searchMissCache.remove(cacheKey)
+                            searchCache[cacheKey] = t to match.second
+                        }
                         // Prova de que o áudio é a música pedida: pedido × escolhido, sem dados de conta.
                         logger.i(
                             "match '${query.title}' (${query.durationMs?.div(1000) ?: "?"}s) -> " +
@@ -137,6 +159,9 @@ class QbdlxQobuzSource(
                         )
                         return Triple(t, match.second, token)
                     }
+                }
+                if (!hadApiError) {
+                    synchronized(searchCacheLock) { searchMissCache[cacheKey] = clockMs() }
                 }
                 return null // searched all terms, no match (search itself succeeded)
             } catch (e: QbdlxAuthException) {
@@ -323,5 +348,7 @@ class QbdlxQobuzSource(
          */
         private const val MAX_TOKEN_ATTEMPTS = 6
         private const val SEARCH_CACHE_MAX_SIZE = 1024
+        private const val SEARCH_MISS_CACHE_MAX_SIZE = 512
+        private const val SEARCH_MISS_TTL_MS = 10L * 60L * 1000L
     }
 }

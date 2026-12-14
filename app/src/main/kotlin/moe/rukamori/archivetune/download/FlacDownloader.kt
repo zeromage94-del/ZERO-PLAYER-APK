@@ -52,6 +52,13 @@ object FlacDownloader {
     const val OUT_FAILURE_REASON = "failureReason"
     const val OUT_FAILURE_DETAIL = "failureDetail"
     const val OUT_HTTP_CODE = "httpCode"
+    /** Quando o Qobuz falhou e o download foi encaminhado para outra fonte (ex.: "youtube"). */
+    const val OUT_FALLBACK_SOURCE = "fallbackSource"
+    const val OUT_FALLBACK_ID = "fallbackId"
+    const val FALLBACK_SOURCE_YOUTUBE = "youtube"
+
+    /** Se false, o worker não encaminha falhas do Qobuz para o YouTube (evita loop com fallback inverso). */
+    const val KEY_ALLOW_FALLBACK = "allowFallback"
 
     /** Faixa/disco no álbum (opcionais): viram TRACKNUMBER/DISCNUMBER no FLAC. */
     const val KEY_TRACK_NUMBER = "trackNumber"
@@ -91,6 +98,8 @@ object FlacDownloader {
         discNumber: Int? = null,
         /** Troca o pedido desta música que ainda não terminou (ex.: estava na fila em outro formato). */
         replacePending: Boolean = false,
+        /** Permite encaminhar para o YouTube Music se o Qobuz falhar. */
+        allowFallback: Boolean = true,
     ) {
         val data =
             Data.Builder()
@@ -98,6 +107,7 @@ object FlacDownloader {
                 .putString("title", title)
                 .putString("artist", artist)
                 .putString("album", album)
+                .putBoolean(KEY_ALLOW_FALLBACK, allowFallback)
                 .apply {
                     if (formatId != null) putInt(KEY_FORMAT_ID, formatId)
                     if (trackNumber != null && trackNumber > 0) putInt(KEY_TRACK_NUMBER, trackNumber)
@@ -149,6 +159,7 @@ object FlacDownloader {
                     formatId = out.getInt(KEY_FORMAT_ID, -1).takeIf { it >= 0 },
                     trackNumber = out.getInt(KEY_TRACK_NUMBER, 0).takeIf { it > 0 },
                     discNumber = out.getInt(KEY_DISC_NUMBER, 0).takeIf { it > 0 },
+                    allowFallback = out.getBoolean(KEY_ALLOW_FALLBACK, true),
                 )
             }
         notifications.cancel(FlacDownloadWorker.FAILED_SUMMARY_ID)

@@ -229,4 +229,39 @@ class QbdlxQobuzSourceTest {
         }
         coVerify(exactly = 0) { rateLimiter.reportFailure(sid) }
     }
+
+    @Test
+    fun `clean catalog miss is cached until TTL expires`() = runTest {
+        enabledAndAcquired()
+        var now = 1_000L
+        val s = source().apply { clockMs = { now } }
+        coEvery { credentialStore.activeToken() } returns "tok1"
+        coEvery { apiClient.search(any(), "tok1") } returns emptyList()
+
+        assertNull(s.resolveImmediate(query))
+        // Segunda tentativa dentro de 10 min usa cache negativo e não bate na API de novo.
+        now += 60_000L
+        assertNull(s.resolveImmediate(query))
+        coVerify(exactly = query.searchTerms().size) { apiClient.search(any(), "tok1") }
+
+        // Depois de expirar o TTL (10 min), consulta novamente.
+        now += 11 * 60_000L
+        assertNull(s.resolveImmediate(query))
+        coVerify(exactly = query.searchTerms().size * 2) { apiClient.search(any(), "tok1") }
+    }
+
+    @Test
+    fun `transient api error is never cached as a catalog miss`() = runTest {
+        enabledAndAcquired()
+        val s = source()
+        coEvery { credentialStore.activeToken() } returns "tok1"
+        coEvery { apiClient.search(any(), "tok1") } throws QbdlxApiException(503, "Service Unavailable")
+
+        assertNull(s.resolveImmediate(query))
+        // Na próxima tentativa a API volta a responder: precisa consultar de novo.
+        coEvery { apiClient.search(any(), "tok1") } returns listOf(candidate())
+        coEvery { apiClient.getFileUrl(42, 27, "tok1") } returns ok()
+
+        assertNotNull(s.resolveImmediate(query))
+    }
 }

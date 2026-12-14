@@ -230,8 +230,13 @@ object PlaybackStreamFetcher {
                     preferredStreamClient.name,
                     videoId,
                 )
-                // Cada tentativa já percorre todos os clientes: repetir durante um bloqueio só o prolonga.
-                if (lastError is BotDetectionPlaybackException) break
+                // Cada tentativa já percorre todos os clientes: repetir durante um bloqueio ou restrição de login só prolonga a falha.
+                if (lastError is BotDetectionPlaybackException ||
+                    lastError is LoginRequiredForPlaybackException ||
+                    lastError is YTPlayerUtils.InvalidPlaybackLoginContextException
+                ) {
+                    break
+                }
             }
 
             throw lastError ?: IllegalStateException("Failed to resolve download stream for $videoId")

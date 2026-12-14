@@ -1,10 +1,18 @@
 package moe.rukamori.archivetune.download
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FlacDownloadWorkerThrottleTest {
+
+    @Test
+    fun parallelSegmentsScaleWithFileSize() {
+        assertEquals(1, FlacDownloadWorker.parallelSegmentsFor(512 * 1024L))
+        assertEquals(2, FlacDownloadWorker.parallelSegmentsFor(8L * 1024L * 1024L))
+        assertEquals(4, FlacDownloadWorker.parallelSegmentsFor(35L * 1024L * 1024L))
+    }
 
     @Test
     fun emitsWhenBothWorkerAndGlobalIntervalsElapsed() {

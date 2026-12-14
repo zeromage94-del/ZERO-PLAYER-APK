@@ -99,6 +99,23 @@ class FlacStreamRegistryTest {
         assertNull(result)
     }
 
+    @Test
+    fun `forDownload uses downloadTimeoutMs instead of streaming timeoutMs`() = runTest {
+        val registry = FlacStreamRegistry(
+            qbdlx = { _, _ -> null },
+            qbdlxForDownload = { _, _ ->
+                delay(200)
+                FlacStreamUrl("qbdlx-dl", 0, origin = "qbdlx")
+            },
+        ).apply {
+            timeoutMs = 100L
+            downloadTimeoutMs = 500L
+        }
+
+        val result = registry.resolve(query, quality, forDownload = true)
+        assertEquals("qbdlx-dl", result?.url)
+    }
+
     @Test(expected = CancellationException::class)
     fun `CancellationException is propagated`() = runTest {
         val registry = FlacStreamRegistry(

@@ -187,6 +187,22 @@ class DownloadStreamGuardTest {
     }
 
     @Test
+    fun loginRequiredEndsTheDownloadResolveAfterOneLadder() {
+        mockkObject(PlaybackStreamFetcher)
+        val manager = mockk<ConnectivityManager>()
+        coEvery {
+            PlaybackStreamFetcher.playerResponseForPlayback(any(), any(), any(), any(), any(), any(), any(), any())
+        } returns Result.failure(YTPlayerUtils.LoginRequiredForPlaybackException(id, "https://music.youtube.com/watch?v=$id", "Faça login"))
+
+        val result = runBlocking { PlaybackStreamFetcher.playerResponseForDownload(id, null, AudioQuality.AUTO, manager) }
+
+        assertEquals(DownloadFailureReason.LOGIN_REQUIRED, downloadFailureReasonOf(result.exceptionOrNull()!!))
+        coVerify(exactly = 1) {
+            PlaybackStreamFetcher.playerResponseForPlayback(any(), any(), any(), any(), any(), any(), any(), any())
+        }
+    }
+
+    @Test
     fun pacerSpacesRequestsAndPausesTheWholeBatchOncePerBlock() {
         val pacer = DownloadPacer(spacingsMs = listOf(100), backoffsMs = listOf(1_000, 2_000), blockedMs = 5_000)
         assertEquals(listOf(0L, 100L, 200L), List(3) { pacer.reserveSlot(0) })

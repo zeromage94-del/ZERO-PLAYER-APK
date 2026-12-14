@@ -14,4 +14,6 @@ interface FlacDownloaderEntryPoint {
     fun database(): MusicDatabase
 
     fun safDirectoryManager(): SafDirectoryManager
+
+    fun downloadUtil(): DownloadUtil
 }

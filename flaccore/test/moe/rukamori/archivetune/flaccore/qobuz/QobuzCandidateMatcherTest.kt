@@ -193,4 +193,22 @@ class QobuzCandidateMatcherTest {
         assertEquals(1f, score("Quebec", "Quebec", candVersion = "Remastered 2024"), 0.0001f)
         assertEquals(1f, score("Live Your Life", "Live Your Life"), 0.0001f)
     }
+
+    @Test fun `remix no formato Spotify com hifen casa com campo version do Qobuz`() {
+        assertEquals(
+            1f,
+            score("Weightless - jamesjamesjames Remix", "Weightless", candVersion = "jamesjamesjames Remix"),
+            0.0001f,
+        )
+        assertEquals(
+            1f,
+            score("Lie Alone - 16BL Remix", "Lie Alone", candVersion = "16BL Remix"),
+            0.0001f,
+        )
+    }
+
+    @Test fun `sufixo Album Mix e Radio Mix no formato com hifen sao aceitos`() {
+        assertTrue(score("Disconnected - Album Mix", "Disconnected") >= 0.99f)
+        assertTrue(score("Disconnected - Radio Mix", "Disconnected") >= 0.99f)
+    }
 }

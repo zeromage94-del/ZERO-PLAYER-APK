@@ -53,7 +53,7 @@ class QbdlxApiClient(
     private val logger = FlacLogger(TAG)
 
     /** Search the Qobuz catalog. Throws [QbdlxAuthException] on 401, [QbdlxApiException] otherwise. */
-    suspend fun search(query: String, token: String, limit: Int = 10): List<QbdlxTrack> =
+    suspend fun search(query: String, token: String, limit: Int = 15): List<QbdlxTrack> =
         withContext(Dispatchers.IO) {
             appId = config.qbdlxAppId().ifEmpty { appId }
             val url = "$baseUrl/api.json/0.2/catalog/search".toHttpUrl().newBuilder()

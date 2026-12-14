@@ -14,6 +14,9 @@ import android.util.LruCache
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.net.toUri
+import androidx.media3.exoplayer.offline.DownloadRequest
+import androidx.media3.exoplayer.offline.DownloadService
 import androidx.work.CoroutineWorker
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
@@ -40,8 +43,15 @@ import moe.rukamori.archivetune.db.entities.Song
 import moe.rukamori.archivetune.db.entities.SongEntity
 import moe.rukamori.archivetune.extensions.toEnum
 import moe.rukamori.archivetune.flaccore.streaming.FlacTrackInfo
+import moe.rukamori.archivetune.playback.ExoDownloadService
 import moe.rukamori.archivetune.playback.resolvers.LocalAudioIndex
 import moe.rukamori.archivetune.spotify.AdaptiveLimiter
+import moe.rukamori.archivetune.spotify.MatchPriority
+import moe.rukamori.archivetune.spotify.SpotifyPlaceholders
+import moe.rukamori.archivetune.spotify.SpotifyPlaybackResolver
+import moe.rukamori.archivetune.spotify.models.SpotifySimpleAlbum
+import moe.rukamori.archivetune.spotify.models.SpotifySimpleArtist
+import moe.rukamori.archivetune.spotify.models.SpotifyTrack
 import moe.rukamori.archivetune.utils.dataStore
 import moe.rukamori.archivetune.utils.getAsync
 import okhttp3.ConnectionPool
@@ -114,6 +124,7 @@ class FlacDownloadWorker(
         // Formato pedido explicitamente (ex.: MP3 320 na tela da playlist); -1 = qualidade FLAC das configurações.
         val requestedFormatId = inputData.getInt(FlacDownloader.KEY_FORMAT_ID, -1)
         val wantsMp3 = requestedFormatId == FlacDownloader.FORMAT_MP3_320
+        val allowFallback = inputData.getBoolean(FlacDownloader.KEY_ALLOW_FALLBACK, true)
         val startedAtMs = android.os.SystemClock.elapsedRealtime()
 
         // Fase 0 (disco, sem rede e sem notificação): destino gravável e faixa já baixada.
@@ -137,7 +148,7 @@ class FlacDownloadWorker(
                 setProgress(workDataOf("active" to true, "done" to 0L, "total" to -1L, "speed" to 0L))
                 runCatching { setForeground(createForegroundInfo(title)) }
                 lastForegroundNotifyNs.set(System.nanoTime())
-                downloadPhaseWithPermit(prepared, title, artist, album, wantsMp3)
+                downloadPhaseWithPermit(prepared, title, artist, album, wantsMp3, allowFallback)
             }
         }
         val netOutcome = if (lowBattery) {
@@ -147,9 +158,10 @@ class FlacDownloadWorker(
         }
         return@withContext when (netOutcome) {
             is NetworkOutcome.Done -> netOutcome.result
+            is NetworkOutcome.FallbackToYouTube -> fallbackToYouTube(netOutcome)
             is NetworkOutcome.ReadyToFinalize -> {
                 diskWriteSemaphore.withPermit {
-                    finalizeDownloadedFile(netOutcome, startedAtMs)
+                    finalizeDownloadedFile(netOutcome, startedAtMs, allowFallback)
                 }
             }
         }
@@ -171,6 +183,15 @@ class FlacDownloadWorker(
 
     private sealed interface NetworkOutcome {
         data class Done(val result: Result) : NetworkOutcome
+        data class FallbackToYouTube(
+            val song: Song,
+            val title: String,
+            val artist: String,
+            val album: String,
+            val reason: FlacDownloader.FlacFailureReason,
+            val detail: String?,
+            val entryPoint: FlacDownloaderEntryPoint,
+        ) : NetworkOutcome
         data class ReadyToFinalize(
             val song: Song,
             val title: String,
@@ -180,6 +201,7 @@ class FlacDownloadWorker(
             val tmp: File,
             val target: AlbumFolder,
             val coverArtUrl: String?,
+            val prefetchedCover: ByteArray?,
             val trackInfo: FlacTrackInfo?,
             val entryPoint: FlacDownloaderEntryPoint,
         ) : NetworkOutcome
@@ -274,10 +296,18 @@ class FlacDownloadWorker(
         artist: String,
         album: String,
         wantsMp3: Boolean,
+        allowFallback: Boolean,
     ): NetworkOutcome {
         val song = prepared.song
         val entryPoint = prepared.entryPoint
         val baseName = sanitizeFileName(title)
+
+        fun failOrFallback(reason: FlacDownloader.FlacFailureReason, detail: String?): NetworkOutcome =
+            if (DownloadFallbackPolicy.shouldFallbackQobuzToYouTube(reason, allowFallback)) {
+                NetworkOutcome.FallbackToYouTube(song, title, artist, album, reason, detail, entryPoint)
+            } else {
+                NetworkOutcome.Done(failWithReason(reason, title, detail))
+            }
 
         // 2) Só agora consulta a fonte: já estamos dentro do slot ativo do downloadLimiter.
         // Caminho de download: SEMPRE pelo rate limiter do Qobuz (nunca bypass em lote).
@@ -285,10 +315,12 @@ class FlacDownloadWorker(
         val streamUrl =
             if (wantsMp3) resolver.resolveFormatForDownload(song, FlacDownloader.FORMAT_MP3_320)
             else resolver.resolveForDownload(song, prepared.quality)
-        downloadLimiter.report(success = streamUrl != null)
         if (streamUrl == null) {
-            showDownloadError()
-            return NetworkOutcome.Done(failWithReason(FlacDownloader.FlacFailureReason.SOURCE_UNAVAILABLE, title, "no stream url (not found, rate limited or token invalid)"))
+            // Faixa ausente no catálogo do Qobuz não é sobrecarga de CDN: não derruba a concorrência dos outros downloads.
+            val detail = "no stream url (not found, rate limited or token invalid)"
+            return failOrFallback(FlacDownloader.FlacFailureReason.SOURCE_UNAVAILABLE, detail).also {
+                if (it is NetworkOutcome.Done) showDownloadError()
+            }
         }
 
         // A fonte não tem nada melhor do que o arquivo que já está aqui (ex.: 24-bit pedido, faixa só em 16-bit).
@@ -309,8 +341,24 @@ class FlacDownloadWorker(
                 ?: File(context.externalCacheDir ?: context.cacheDir, "flac_download").apply { mkdirs() }
         val tmp = File(tmpDir, ".${id}.part")
         if (tmp.exists()) tmp.delete() // começa limpo; a retomada por Range acontece dentro de downloadResilient
+        val resolvedCoverUrl = streamUrl.coverArtUrl ?: song.song.thumbnailUrl
         return try {
-            when (downloadResilient(streamUrl.url, tmp)) {
+            val (dlResult, prefetchedCover) =
+                coroutineScope {
+                    // Baixa a capa em paralelo com o áudio (e reaproveita coverCache no mesmo álbum):
+                    // libera o diskWriteSemaphore de qualquer I/O de rede.
+                    val coverDeferred = async(FlacDownloadDispatcher) { fetchCover(resolvedCoverUrl) }
+                    val res = downloadResilient(streamUrl.url, tmp)
+                    val cover =
+                        if (res == DlResult.OK) {
+                            runCatching { coverDeferred.await() }.getOrNull()
+                        } else {
+                            coverDeferred.cancel()
+                            null
+                        }
+                    res to cover
+                }
+            when (dlResult) {
                 DlResult.OK -> NetworkOutcome.ReadyToFinalize(
                     song = song,
                     title = title,
@@ -319,44 +367,46 @@ class FlacDownloadWorker(
                     baseName = baseName,
                     tmp = tmp,
                     target = prepared.target,
-                    coverArtUrl = streamUrl.coverArtUrl ?: song.song.thumbnailUrl,
+                    coverArtUrl = resolvedCoverUrl,
+                    prefetchedCover = prefetchedCover,
                     trackInfo = streamUrl.trackInfo,
                     entryPoint = entryPoint,
                 )
                 DlResult.RETRY -> {
                     tmp.delete()
-                    NetworkOutcome.Done(
-                        if (runAttemptCount < MAX_NETWORK_ATTEMPTS) Result.retry()
-                        else {
-                            showDownloadError()
-                            failWithReason(FlacDownloader.FlacFailureReason.NETWORK_ERROR, title, "max retries reached")
-                        },
-                    )
+                    if (runAttemptCount < MAX_NETWORK_ATTEMPTS) {
+                        NetworkOutcome.Done(Result.retry())
+                    } else {
+                        failOrFallback(FlacDownloader.FlacFailureReason.NETWORK_ERROR, "max retries reached").also {
+                            if (it is NetworkOutcome.Done) showDownloadError()
+                        }
+                    }
                 }
                 DlResult.FAIL -> {
                     tmp.delete()
-                    showDownloadError()
-                    NetworkOutcome.Done(failWithReason(FlacDownloader.FlacFailureReason.NETWORK_ERROR, title, "http failure"))
+                    failOrFallback(FlacDownloader.FlacFailureReason.NETWORK_ERROR, "http failure").also {
+                        if (it is NetworkOutcome.Done) showDownloadError()
+                    }
                 }
             }
         } catch (e: java.net.SocketTimeoutException) {
             tmp.delete()
-            NetworkOutcome.Done(
-                if (runAttemptCount < MAX_NETWORK_ATTEMPTS) Result.retry()
-                else {
-                    showDownloadError()
-                    failWithReason(FlacDownloader.FlacFailureReason.TIMEOUT, title, e.message)
-                },
-            )
+            if (runAttemptCount < MAX_NETWORK_ATTEMPTS) {
+                NetworkOutcome.Done(Result.retry())
+            } else {
+                failOrFallback(FlacDownloader.FlacFailureReason.TIMEOUT, e.message).also {
+                    if (it is NetworkOutcome.Done) showDownloadError()
+                }
+            }
         } catch (e: IOException) {
             tmp.delete()
-            NetworkOutcome.Done(
-                if (runAttemptCount < MAX_NETWORK_ATTEMPTS) Result.retry()
-                else {
-                    showDownloadError()
-                    failWithReason(FlacDownloader.FlacFailureReason.NETWORK_ERROR, title, e.message)
-                },
-            )
+            if (runAttemptCount < MAX_NETWORK_ATTEMPTS) {
+                NetworkOutcome.Done(Result.retry())
+            } else {
+                failOrFallback(FlacDownloader.FlacFailureReason.NETWORK_ERROR, e.message).also {
+                    if (it is NetworkOutcome.Done) showDownloadError()
+                }
+            }
         } catch (e: CancellationException) {
             tmp.delete()
             throw e
@@ -367,9 +417,95 @@ class FlacDownloadWorker(
         }
     }
 
+    /**
+     * Quando o Qobuz falha (faixa ausente no catálogo, bloqueio regional ou erro de rede após
+     * retentativas), encaminha o download para o YouTube Music fora do semáforo do Qobuz.
+     */
+    private suspend fun fallbackToYouTube(outcome: NetworkOutcome.FallbackToYouTube): Result {
+        val database = outcome.entryPoint.database()
+        val rawId = outcome.song.song.id
+        val resolvedMetadata =
+            when {
+                DownloadFallbackPolicy.isDirectYouTubeId(rawId) -> null
+                SpotifyPlaceholders.isPlaceholder(rawId) -> {
+                    try {
+                        SpotifyPlaceholders.resolve(rawId, database, priority = MatchPriority.USER_BATCH, force = true)
+                            ?: run {
+                                val fallbackTrack =
+                                    SpotifyTrack(
+                                        id = rawId,
+                                        name = outcome.title,
+                                        artists = listOf(SpotifySimpleArtist(id = null, name = outcome.artist)),
+                                        album = outcome.album.takeIf { it.isNotBlank() }?.let { SpotifySimpleAlbum(id = "", name = it) },
+                                        durationMs = outcome.song.song.duration.takeIf { it > 0 }?.times(1000) ?: 0,
+                                        explicit = outcome.song.song.explicit,
+                                    )
+                                SpotifyPlaybackResolver.resolveToMetadata(fallbackTrack, database, MatchPriority.USER_BATCH)
+                            }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Timber.tag("FlacDownloadWorker").w(e, "Fallback YouTube match falhou para '%s'", outcome.title)
+                        null
+                    }
+                }
+                else -> null
+            }
+
+        val youtubeId =
+            when {
+                DownloadFallbackPolicy.isDirectYouTubeId(rawId) -> rawId
+                resolvedMetadata != null && DownloadFallbackPolicy.isDirectYouTubeId(resolvedMetadata.id) -> resolvedMetadata.id
+                else -> null
+            }
+
+        if (youtubeId == null) {
+            showDownloadError()
+            return failWithReason(outcome.reason, outcome.title, outcome.detail)
+        }
+
+        return try {
+            if (resolvedMetadata != null) {
+                database.withTransaction { insert(resolvedMetadata) }
+            }
+            val alreadyCompleted = outcome.entryPoint.downloadUtil().completedDownloadIds.value.contains(youtubeId)
+            if (!alreadyCompleted) {
+                DownloadFallbackGuard.markFallbackToYouTube(youtubeId, context)
+                val request =
+                    DownloadRequest
+                        .Builder(youtubeId, youtubeId.toUri())
+                        .setCustomCacheKey(youtubeId)
+                        .setData(outcome.title.toByteArray())
+                        .build()
+                DownloadService.sendAddDownload(context, ExoDownloadService::class.java, request, false)
+            }
+            Timber.tag("FlacDownloadWorker").w(
+                "Fallback Qobuz -> YouTube Music para '%s' (songId=%s -> ytId=%s, motivo=%s)",
+                outcome.title,
+                rawId,
+                youtubeId,
+                outcome.reason.name,
+            )
+            Result.success(
+                workDataOf(
+                    FlacDownloader.OUT_FALLBACK_SOURCE to FlacDownloader.FALLBACK_SOURCE_YOUTUBE,
+                    FlacDownloader.OUT_FALLBACK_ID to youtubeId,
+                    FlacDownloader.OUT_EXT to "youtube",
+                ),
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Timber.tag("FlacDownloadWorker").w(e, "Fallback YouTube Music falhou ao enfileirar '%s'", outcome.title)
+            showDownloadError()
+            failWithReason(outcome.reason, outcome.title, outcome.detail)
+        }
+    }
+
     private suspend fun finalizeDownloadedFile(
         ready: NetworkOutcome.ReadyToFinalize,
         startedAtMs: Long,
+        allowFallback: Boolean,
     ): Result {
         val song = ready.song
         val title = ready.title
@@ -384,14 +520,35 @@ class FlacDownloadWorker(
             val header = readHeader { tmp.inputStream() }
             val container = FlacMetadataWriter.sniffContainer(header)
             if (container == "flac" && !LibraryCheck.isHealthy(tmp.length(), header)) {
+                if (DownloadFallbackPolicy.shouldFallbackQobuzToYouTube(FlacDownloader.FlacFailureReason.CORRUPT_FILE, allowFallback)) {
+                    return fallbackToYouTube(
+                        NetworkOutcome.FallbackToYouTube(
+                            song, title, artist, album, FlacDownloader.FlacFailureReason.CORRUPT_FILE, "flac header/size invalid", entryPoint,
+                        ),
+                    )
+                }
                 showDownloadError()
                 return failWithReason(FlacDownloader.FlacFailureReason.CORRUPT_FILE, title, "flac header/size invalid")
             }
             if (container == "mp3" && tmp.length() < LibraryCheck.MIN_AUDIO_BYTES) {
+                if (DownloadFallbackPolicy.shouldFallbackQobuzToYouTube(FlacDownloader.FlacFailureReason.CORRUPT_FILE, allowFallback)) {
+                    return fallbackToYouTube(
+                        NetworkOutcome.FallbackToYouTube(
+                            song, title, artist, album, FlacDownloader.FlacFailureReason.CORRUPT_FILE, "mp3 truncated", entryPoint,
+                        ),
+                    )
+                }
                 showDownloadError()
                 return failWithReason(FlacDownloader.FlacFailureReason.CORRUPT_FILE, title, "mp3 truncated")
             }
             if (container == "desconhecido") {
+                if (DownloadFallbackPolicy.shouldFallbackQobuzToYouTube(FlacDownloader.FlacFailureReason.INVALID_FORMAT, allowFallback)) {
+                    return fallbackToYouTube(
+                        NetworkOutcome.FallbackToYouTube(
+                            song, title, artist, album, FlacDownloader.FlacFailureReason.INVALID_FORMAT, "non-audio container", entryPoint,
+                        ),
+                    )
+                }
                 showDownloadError()
                 return failWithReason(FlacDownloader.FlacFailureReason.INVALID_FORMAT, title, "non-audio container")
             }
@@ -403,7 +560,7 @@ class FlacDownloadWorker(
                 else -> "audio/mpeg"
             }
             val taggable = container == "flac" || container == "mp3"
-            val cover = if (taggable) fetchCover(ready.coverArtUrl) else null
+            val cover = if (taggable) ready.prefetchedCover ?: fetchCover(ready.coverArtUrl) else null
             val artists = song.artists.map { it.name }.filter { it.isNotBlank() }.ifEmpty { listOf(artist) }
             val tags = FlacMetadataWriter.Tags(
                 title = song.song.title.ifBlank { title },
@@ -567,7 +724,7 @@ class FlacDownloadWorker(
 
         return try {
             java.io.RandomAccessFile(tmp, "rw").use { raf -> raf.setLength(totalBytes) }
-            val segments = PARALLEL_SEGMENTS
+            val segments = parallelSegmentsFor(totalBytes)
             val chunkSize = (totalBytes + segments - 1) / segments
             val downloaded = java.util.concurrent.atomic.AtomicLong(0L)
             val lastUiNs = java.util.concurrent.atomic.AtomicLong(0L)
@@ -765,13 +922,15 @@ class FlacDownloadWorker(
         tags: FlacMetadataWriter.Tags,
         cover: ByteArray?,
     ) {
-        tmp.inputStream().buffered().use { input ->
+        val bufferedOut = java.io.BufferedOutputStream(out, COPY_BUFFER_BYTES)
+        tmp.inputStream().buffered(COPY_BUFFER_BYTES).use { input ->
             when (container) {
-                "flac" -> FlacMetadataWriter.rewrite(input, out, tags, cover)
-                "mp3" -> Mp3TagWriter.write(input, out, tags, cover)
-                else -> input.copyTo(out)
+                "flac" -> FlacMetadataWriter.rewrite(input, bufferedOut, tags, cover)
+                "mp3" -> Mp3TagWriter.write(input, bufferedOut, tags, cover)
+                else -> input.copyTo(bufferedOut, COPY_BUFFER_BYTES)
             }
         }
+        bufferedOut.flush()
     }
 
     /** Capa em boa resolução com cache LRU em memória (evita baixar a mesma capa em todas as faixas de um álbum). */
@@ -912,9 +1071,17 @@ class FlacDownloadWorker(
         // Status HTTP transitórios que merecem nova tentativa (rede/limite), não falha imediata.
         val RETRYABLE_STATUS = setOf(408, 425, 429, 500, 502, 503, 504)
 
-        // Pool compartilhado de conexões HTTP/TLS: no máximo 2 segmentos x 4 faixas = 8 conexões.
-        private const val PARALLEL_SEGMENTS = 2
+        // Pool compartilhado de conexões HTTP/TLS: até 4 segmentos x 4 faixas = 16 conexões (Wi-Fi rápido).
         private const val PARALLEL_MIN_BYTES = 2L * 1024L * 1024L
+        private const val PARALLEL_HIRES_MIN_BYTES = 15L * 1024L * 1024L
+        private const val COPY_BUFFER_BYTES = 256 * 1024
+
+        internal fun parallelSegmentsFor(totalBytes: Long): Int =
+            when {
+                totalBytes >= PARALLEL_HIRES_MIN_BYTES -> 4
+                totalBytes >= PARALLEL_MIN_BYTES -> 2
+                else -> 1
+            }
 
         private val httpClient: OkHttpClient by lazy {
             val dispatcher = okhttp3.Dispatcher().apply {
@@ -939,8 +1106,8 @@ class FlacDownloadWorker(
             coverCache.evictAll()
         }
 
-        // Concorrência adaptativa para Qobuz (até 4 simultâneos; cai até 2 se houver 429/5xx).
-        private val downloadLimiter = AdaptiveLimiter(min = 2, max = 4, initial = 3)
+        // Concorrência adaptativa para Qobuz (4 simultâneos; cai até 2 só em 429/5xx reais da CDN).
+        private val downloadLimiter = AdaptiveLimiter(min = 2, max = 4, initial = 4)
         // Redução suave para 2 slots quando a bateria está <= 20% fora do carregador.
         private val lowBatterySemaphore = Semaphore(2)
         // Pool de disco separado (3 slots) para reescrever tags FLAC sem travar os slots de rede.

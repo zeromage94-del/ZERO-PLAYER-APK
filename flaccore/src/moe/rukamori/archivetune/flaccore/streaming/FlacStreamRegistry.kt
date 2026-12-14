@@ -20,6 +20,8 @@ class FlacStreamRegistry(
 ) {
     private val logger = FlacLogger(TAG)
     var timeoutMs = 35_000L
+    /** Downloads passam pelo rate limiter (1 req/3s + pausa de 429 até 150s): precisam de teto maior que o streaming interativo. */
+    var downloadTimeoutMs = 180_000L
 
     suspend fun resolve(query: TrackQuery, requestedQuality: Int, forDownload: Boolean = false): FlacStreamUrl? {
         val dynamic = dynamicResolvers()
@@ -31,17 +33,18 @@ class FlacStreamRegistry(
         val order = providerOrder()
         val orderedKeys = (order.filter { it in available } + available.keys).distinct()
         val resolvers = orderedKeys.mapNotNull { name -> available[name]?.let { fn -> name to fn } }
+        val effectiveTimeoutMs = if (forDownload) downloadTimeoutMs else timeoutMs
 
         logger.i("chain for '${query.title}': [${resolvers.joinToString(",") { it.first }}]")
 
         for ((name, fn) in resolvers) {
             val result = runCatching {
-                withTimeout(timeoutMs) {
+                withTimeout(effectiveTimeoutMs) {
                     fn(query, requestedQuality)
                 }
             }.onFailure { e ->
                 if (e is TimeoutCancellationException) {
-                    logger.w("$name timed out after ${timeoutMs}ms")
+                    logger.w("$name timed out after ${effectiveTimeoutMs}ms")
                     return@onFailure
                 }
                 if (e is CancellationException) throw e
