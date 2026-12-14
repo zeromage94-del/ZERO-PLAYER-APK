@@ -17,6 +17,7 @@ import moe.rukamori.archivetune.innertube.models.YouTubeClient
 import moe.rukamori.archivetune.innertube.models.YouTubeClient.Companion.VISIONOS
 import moe.rukamori.archivetune.innertube.models.YouTubeClient.Companion.WEB_REMIX
 import moe.rukamori.archivetune.innertube.models.response.PlayerResponse
+import moe.rukamori.archivetune.spotify.SpotifyPlaceholders
 import moe.rukamori.archivetune.utils.PlaybackErrorMapper
 import moe.rukamori.archivetune.utils.StreamClientUtils
 import moe.rukamori.archivetune.utils.StreamUrlCache
@@ -46,6 +47,10 @@ internal object PlaybackFallbackLadderResolver {
         allowVisionOs: Boolean = true,
     ): PlaybackData {
         Timber.tag(TAG).i("Fetching player response for videoId: $videoId, playlistId: $playlistId")
+        if (SpotifyPlaceholders.isPlaceholder(videoId)) {
+            Timber.tag(TAG).w("Refusing to resolve Spotify placeholder %s against YouTube clients", videoId)
+            throw BadStreamPlayerResponseException(videoId)
+        }
         val fetchAttemptId = if (moe.rukamori.archivetune.BuildConfig.DEBUG) {
             moe.rukamori.archivetune.playback.PlaybackTiming.getAttemptId(videoId)
         } else 0L

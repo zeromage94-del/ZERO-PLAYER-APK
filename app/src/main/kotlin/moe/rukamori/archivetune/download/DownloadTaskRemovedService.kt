@@ -43,7 +43,8 @@ class DownloadTaskRemovedService : Service() {
             try {
                 context.startService(Intent(context, DownloadTaskRemovedService::class.java))
             } catch (error: IllegalStateException) {
-                Timber.w(error, "Could not watch for the app being closed")
+                // Android 12+ bloqueia startService se a Activity estiver transitando em background.
+                Timber.d(error, "Skipped DownloadTaskRemovedService start while app is in background")
             }
         }
     }

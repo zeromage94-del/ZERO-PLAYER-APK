@@ -77,6 +77,10 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         musicServiceBinding.onStart()
+    }
+
+    override fun onResume() {
+        super.onResume()
         DownloadTaskRemovedService.start(this)
     }
 

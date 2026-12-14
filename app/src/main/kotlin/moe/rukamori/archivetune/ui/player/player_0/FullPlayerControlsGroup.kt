@@ -61,7 +61,13 @@ internal data class CompactedControlsLayout(
     val g: Float = 0f,
 ) {
     val isReady: Boolean
-        get() = rootHeight > 0f && capsuleHeaderHeight > 0f && toolbarBottom > 0f && m0 > 0f && b0 > m0
+        get() = rootHeight > 0f &&
+            capsuleHeaderHeight > 0f &&
+            toolbarBottom > 0f &&
+            m0 > 0f &&
+            b0 > m0 &&
+            m0 < rootHeight &&
+            b0 <= rootHeight * 1.05f
 
     val bc: Float
         get() = b0 - d
@@ -162,7 +168,7 @@ internal fun FullPlayerControlsGroup(
 
     LaunchedEffect(layoutInfo.isReady, layoutInfo.isFeasible, layoutInfo.deficit) {
         if (layoutInfo.isReady && !layoutInfo.isFeasible) {
-            Timber.tag("FullPlayerGeometry").e(
+            Timber.tag("FullPlayerGeometry").d(
                 "Feasibility deficit: H=%.1f, C=%.1f, T=%.1f, M0=%.1f, B0=%.1f, d=%.1f, Qpeek=%.1f, g=%.1f, deficit=%.1f",
                 layoutInfo.rootHeight, layoutInfo.capsuleHeaderHeight, layoutInfo.toolbarBottom,
                 layoutInfo.m0, layoutInfo.b0, layoutInfo.d, layoutInfo.qPeek, layoutInfo.g, layoutInfo.deficit

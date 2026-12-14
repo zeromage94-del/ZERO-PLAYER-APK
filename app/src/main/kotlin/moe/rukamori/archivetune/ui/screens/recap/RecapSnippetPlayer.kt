@@ -39,6 +39,7 @@ import moe.rukamori.archivetune.download.FlacDownloader
 import moe.rukamori.archivetune.download.FlacDownloaderEntryPoint
 import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.innertube.models.SongItem
+import moe.rukamori.archivetune.spotify.SpotifyPlaceholders
 import moe.rukamori.archivetune.utils.YTPlayerUtils
 import timber.log.Timber
 import java.io.File
@@ -275,8 +276,8 @@ internal class RecapSnippetPlayer(private val context: Context, private val scop
                 }
             }
 
-            // Tier 3: YouTube Music (pula IDs virtuais sp_ / local_ que nunca existem no YT)
-            val isNonYoutubeId = songId.startsWith("sp_") || songId.startsWith("local_")
+            // Tier 3: YouTube Music (pula IDs virtuais sp_ / local_ / spotify: que nunca existem no YT)
+            val isNonYoutubeId = songId.startsWith("sp_") || songId.startsWith("local_") || SpotifyPlaceholders.isPlaceholder(songId)
             if (!isNonYoutubeId) {
                 val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
                 val ytUrl = try {

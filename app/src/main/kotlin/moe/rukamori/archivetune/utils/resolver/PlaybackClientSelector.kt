@@ -43,26 +43,28 @@ object PlaybackClientSelector {
 
     /**
      * Clients used for fallback streams in case the streams of the main client do not work.
+     * Clientes atualmente funcionais vêm primeiro; clientes que frequentemente respondem 400
+     * (FAILED_PRECONDITION) ou erro de compatibilidade ficam no fim como último recurso.
      */
     val STREAM_FALLBACK_CLIENTS: Array<YouTubeClient> =
         arrayOf(
-            IOS,
-            MOBILE,
+            VISIONOS,
             ANDROID_MUSIC,
-            IOS_MUSIC,
+            MOBILE,
             ANDROID_VR_NO_AUTH,
             ANDROID_VR_1_61_48,
             ANDROID_VR_1_43_32,
-            ANDROID_CREATOR,
-            ANDROID_TESTSUITE,
-            ANDROID_UNPLUGGED,
-            IPADOS,
-            VISIONOS,
+            WEB_REMIX,
             TVHTML5,
-            TVHTML5_SIMPLY_EMBEDDED_PLAYER,
+            IOS_MUSIC,
+            ANDROID_UNPLUGGED,
             WEB,
             WEB_CREATOR,
-            WEB_REMIX,
+            IOS,
+            IPADOS,
+            ANDROID_CREATOR,
+            ANDROID_TESTSUITE,
+            TVHTML5_SIMPLY_EMBEDDED_PLAYER,
         )
 
     internal val downloadPreferredStreamClientAttempts: List<PlayerStreamClient> =

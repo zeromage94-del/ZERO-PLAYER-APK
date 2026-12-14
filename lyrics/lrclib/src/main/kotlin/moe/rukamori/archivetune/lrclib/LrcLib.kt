@@ -107,7 +107,9 @@ object LrcLib {
                 }
 
                 else -> {
-                    tracks.sortedBy { track -> abs(track.duration.toInt() - duration) }
+                    tracks.sortedBy { track ->
+                        track.duration?.let { abs(it.toInt() - duration) } ?: Int.MAX_VALUE
+                    }
                 }
             }
 
@@ -132,7 +134,7 @@ object LrcLib {
     }
 
     private fun Track.matchesDuration(duration: Int): Boolean =
-        duration == -1 || abs(this.duration.toInt() - duration) <= MAX_DURATION_DELTA_SECONDS
+        duration == -1 || (this.duration != null && abs(this.duration.toInt() - duration) <= MAX_DURATION_DELTA_SECONDS)
 
     private fun Track.preferredLyrics(): String? = syncedLyrics.takeIf { it.isUsableLyrics() } ?: plainLyrics.takeIf { it.isUsableLyrics() }
 

@@ -17,6 +17,7 @@ import moe.rukamori.archivetune.constants.PlaybackSource
 import moe.rukamori.archivetune.extensions.toEnum
 import moe.rukamori.archivetune.models.MediaMetadata
 import moe.rukamori.archivetune.playback.MusicService
+import moe.rukamori.archivetune.spotify.SpotifyPlaceholders
 import moe.rukamori.archivetune.utils.dataStore
 import moe.rukamori.archivetune.utils.get
 import timber.log.Timber
@@ -45,6 +46,7 @@ internal fun MusicService.resolveFlacPlaybackDataSpec(
                         Timber.tag("FLAC_PLAYBACK").w("Song $mediaId not found in DB for FLAC resolving, attempting to create transient song")
                         val metadata = (dataSpec.customData as? MediaMetadata)
                             ?: queueMetadataSnapshot[mediaId]
+                            ?: SpotifyPlaceholders.metadataFor(mediaId)
 
                         if (metadata != null) {
                             song = createTransientSongFromMedia(metadata)

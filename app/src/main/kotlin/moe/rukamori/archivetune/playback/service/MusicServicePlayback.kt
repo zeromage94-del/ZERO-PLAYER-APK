@@ -89,9 +89,9 @@ internal fun MusicService.resolvePlaybackDataSpec(
         }
     }
     if (SpotifyPlaceholders.isPlaceholder(mediaId)) {
-        val youtubeId =
+        val resolvedMetadata =
             try {
-                SpotifyPlaceholders.resolveBlocking(mediaId, database, force = true)?.id
+                SpotifyPlaceholders.resolveBlocking(mediaId, database, force = true)
             } catch (e: InterruptedException) {
                 throw InterruptedIOException("Placeholder match cancelled").apply { initCause(e) }
             } catch (e: CancellationException) {
@@ -113,6 +113,9 @@ internal fun MusicService.resolvePlaybackDataSpec(
                     PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND,
                 )
             }
+        val youtubeId = resolvedMetadata.id
+        // Preserva metadados resolvidos no snapshot para o FLAC_PLAYBACK encontrar título/artista/ISRC sem reler a fila.
+        queueMetadataSnapshot[youtubeId] = resolvedMetadata
         return resolvePlaybackDataSpec(
             dataSpec = dataSpec.buildUpon().setUri(youtubeId).setKey(youtubeId).build(),
             allowCacheShortCircuit = allowCacheShortCircuit,

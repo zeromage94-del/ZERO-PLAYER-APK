@@ -37,24 +37,55 @@ internal object PlayerWatchNextOps {
                     endpoint.params,
                     continuation,
                 ).body<NextResponse>()
-        val playlistPanelRenderer =
-            response.continuationContents?.playlistPanelContinuation
-                ?: response.contents.singleColumnMusicWatchNextResultsRenderer
-                    ?.tabbedRenderer
-                    ?.watchNextTabbedResultsRenderer
-                    ?.tabs
-                    ?.get(0)
-                    ?.tabRenderer
-                    ?.content
-                    ?.musicQueueRenderer
-                    ?.content
-                    ?.playlistPanelRenderer!!
-        val title =
+        val (baseResult, automixEndpoint) = parseNextResponse(response, endpoint)
+        if (followAutomixPreview && automixEndpoint != null) {
+            return@runCatching next(innerTube, automixEndpoint).getOrThrow().let { result ->
+                result.copy(
+                    title = baseResult.title,
+                    items = baseResult.items + result.items,
+                    lyricsEndpoint = baseResult.lyricsEndpoint,
+                    relatedEndpoint = baseResult.relatedEndpoint,
+                    currentIndex = baseResult.currentIndex,
+                    endpoint = automixEndpoint,
+                )
+            }
+        }
+        baseResult
+    }
+
+    internal fun parseNextResponse(
+        response: NextResponse,
+        endpoint: WatchEndpoint,
+    ): Pair<NextResult, WatchEndpoint?> {
+        val tabs =
             response.contents.singleColumnMusicWatchNextResultsRenderer
                 ?.tabbedRenderer
                 ?.watchNextTabbedResultsRenderer
                 ?.tabs
-                ?.get(0)
+        val lyricsEndpoint =
+            tabs
+                ?.getOrNull(1)
+                ?.tabRenderer
+                ?.endpoint
+                ?.browseEndpoint
+        val relatedEndpoint =
+            tabs
+                ?.getOrNull(2)
+                ?.tabRenderer
+                ?.endpoint
+                ?.browseEndpoint
+        val playlistPanelRenderer =
+            response.continuationContents?.playlistPanelContinuation
+                ?: tabs
+                    ?.getOrNull(0)
+                    ?.tabRenderer
+                    ?.content
+                    ?.musicQueueRenderer
+                    ?.content
+                    ?.playlistPanelRenderer
+        val title =
+            tabs
+                ?.getOrNull(0)
                 ?.tabRenderer
                 ?.content
                 ?.musicQueueRenderer
@@ -64,6 +95,20 @@ internal object PlayerWatchNextOps {
                 ?.runs
                 ?.firstOrNull()
                 ?.text
+        if (playlistPanelRenderer == null) {
+            if (lyricsEndpoint != null || relatedEndpoint != null) {
+                return NextResult(
+                    title = title,
+                    items = emptyList(),
+                    currentIndex = null,
+                    lyricsEndpoint = lyricsEndpoint,
+                    relatedEndpoint = relatedEndpoint,
+                    continuation = null,
+                    endpoint = endpoint,
+                ) to null
+            }
+            throw IllegalStateException("Watch next playlist panel unavailable")
+        }
         val items =
             playlistPanelRenderer.contents.mapNotNull { content ->
                 content.playlistPanelVideoRenderer
@@ -72,8 +117,7 @@ internal object PlayerWatchNextOps {
             }
         val songs = items.map { it.first }
         val currentIndex = items.indexOfFirst { it.second }.takeIf { it != -1 }
-
-        if (followAutomixPreview) {
+        val automixEndpoint =
             playlistPanelRenderer.contents
                 .lastOrNull()
                 ?.automixPreviewVideoRenderer
@@ -81,60 +125,17 @@ internal object PlayerWatchNextOps {
                 ?.automixPlaylistVideoRenderer
                 ?.navigationEndpoint
                 ?.watchPlaylistEndpoint
-                ?.let { watchPlaylistEndpoint ->
-                    return@runCatching next(innerTube, watchPlaylistEndpoint).getOrThrow().let { result ->
-                        result.copy(
-                            title = title,
-                            items = songs + result.items,
-                            lyricsEndpoint =
-                                response.contents.singleColumnMusicWatchNextResultsRenderer
-                                    ?.tabbedRenderer
-                                    ?.watchNextTabbedResultsRenderer
-                                    ?.tabs
-                                    ?.getOrNull(1)
-                                    ?.tabRenderer
-                                    ?.endpoint
-                                    ?.browseEndpoint,
-                            relatedEndpoint =
-                                response.contents.singleColumnMusicWatchNextResultsRenderer
-                                    ?.tabbedRenderer
-                                    ?.watchNextTabbedResultsRenderer
-                                    ?.tabs
-                                    ?.getOrNull(2)
-                                    ?.tabRenderer
-                                    ?.endpoint
-                                    ?.browseEndpoint,
-                            currentIndex = currentIndex,
-                            endpoint = watchPlaylistEndpoint,
-                        )
-                    }
-                }
-        }
-        NextResult(
-            title = title,
-            items = songs,
-            currentIndex = currentIndex,
-            lyricsEndpoint =
-                response.contents.singleColumnMusicWatchNextResultsRenderer
-                    ?.tabbedRenderer
-                    ?.watchNextTabbedResultsRenderer
-                    ?.tabs
-                    ?.getOrNull(1)
-                    ?.tabRenderer
-                    ?.endpoint
-                    ?.browseEndpoint,
-            relatedEndpoint =
-                response.contents.singleColumnMusicWatchNextResultsRenderer
-                    ?.tabbedRenderer
-                    ?.watchNextTabbedResultsRenderer
-                    ?.tabs
-                    ?.getOrNull(2)
-                    ?.tabRenderer
-                    ?.endpoint
-                    ?.browseEndpoint,
-            continuation = playlistPanelRenderer.continuations?.getContinuation(),
-            endpoint = endpoint,
-        )
+        val nextResult =
+            NextResult(
+                title = title,
+                items = songs,
+                currentIndex = currentIndex,
+                lyricsEndpoint = lyricsEndpoint,
+                relatedEndpoint = relatedEndpoint,
+                continuation = playlistPanelRenderer.continuations?.getContinuation(),
+                endpoint = endpoint,
+            )
+        return nextResult to automixEndpoint
     }
 
     suspend fun queue(

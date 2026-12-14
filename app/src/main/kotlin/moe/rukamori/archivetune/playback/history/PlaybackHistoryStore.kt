@@ -34,6 +34,7 @@ import moe.rukamori.archivetune.playback.MusicService
 import moe.rukamori.archivetune.playback.host.currentHistoryPlayedMs
 import moe.rukamori.archivetune.playback.host.historyThresholdMs
 import moe.rukamori.archivetune.playback.host.syncHistoryThresholdJob
+import moe.rukamori.archivetune.spotify.SpotifyPlaceholders
 import moe.rukamori.archivetune.utils.YTPlayerUtils
 import moe.rukamori.archivetune.utils.dataStore
 import moe.rukamori.archivetune.utils.get
@@ -173,6 +174,7 @@ internal class PlaybackHistoryStore(
     }
 
     suspend fun registerRemotePlaybackHistory(mediaId: String): Boolean {
+        if (SpotifyPlaceholders.isPlaceholder(mediaId)) return false
         if (service.database.song(mediaId).first()?.song?.isLocal == true) return false
 
         val tracking =
