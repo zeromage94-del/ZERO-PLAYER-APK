@@ -596,7 +596,14 @@ jobs:
           - `app-gms-mobile-universal-release.apk`: funciona em qualquer celular (arquivo maior).
           - `app-foss-*`: variante sem serviços do Google (sem Chromecast).
 
-          **Novidades desta versão (2.0.11)**
+          **Novidades desta versão (2.0.12)**
+          - Fallback automático entre fontes no download: quando uma música falha no Qobuz (não encontrada no catálogo ou indisponível), o app baixa automaticamente pelo YouTube Music — e se falhar no YouTube Music com o Qobuz configurado, tenta pelo Qobuz, com proteção contra loop e contagem unificada no painel de download.
+          - Downloads em lote do Qobuz mais confiáveis e rápidos: limite de espera ampliado para respeitar pausas de rate limit (180 s), segmentação paralela adaptativa para faixas grandes (até 4 segmentos em FLAC), download da capa em paralelo, buffers de escrita de 256 KB, busca com mais candidatos e cache de faixas ausentes sem penalizar a velocidade da fila.
+          - Melhor reconhecimento de remixes e versões no Qobuz (como "Título - Remix" e "Album/Radio Mix") vindos do Spotify.
+          - Downloads do YouTube Music mais rápidos e sem travamentos: mais conexões paralelas por host, interrupção imediata quando o YouTube exige login (sem tempestade de tentativas repetidas) e leitura correta de respostas `TVHTML5` sem título/autor.
+          - Estabilidade geral: bloqueio de IDs `spotify:` antes de chamadas ao YouTube, correção de crash nas letras (LrcLib sem duração e YouTube sem painel de fila), priorização dos clients saudáveis do YouTube, metadados de FLAC preservados para faixas do Spotify e eliminação de alertas falsos de serviço em segundo plano e geometria do player.
+
+          **Da versão 2.0.11**
           - Novo em Configurações > Armazenamento: "Excluir duplicatas inferiores". Quando uma música tem mais de uma cópia no mesmo álbum (FLAC repetido ou MP3 ao lado do FLAC), fica a melhor e as outras são apagadas. A lista aparece antes, e não dá para desfazer.
           - Novo no mesmo lugar: "Apagar todas as músicas baixadas", que apaga os FLAC e MP3 de Music/ZeroPlayer e Music/YumaPlayer. As playlists ficam.
           - Corrigido: com uma cópia de 16 bits e outra de 24 na mesma pasta, o app continuava tocando a de 16. Agora toca a melhor.
