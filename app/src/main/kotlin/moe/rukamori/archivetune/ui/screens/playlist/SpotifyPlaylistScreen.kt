@@ -384,6 +384,7 @@ fun SpotifyPlaylistScreen(
                                         alreadyDownloadedIds = downloadUtil.completedDownloadIds.value,
                                         format = format,
                                         pendingYoutubeIds = downloadUtil.pendingYoutubeIds(),
+                                        playlistTitle = playlist?.name,
                                     )
                                 }
                             },
@@ -624,6 +625,7 @@ fun SpotifyPlaylistScreen(
                                 alreadyDownloadedIds = downloadUtil.completedDownloadIds.value,
                                 format = chosenFormat,
                                 pendingYoutubeIds = downloadUtil.pendingYoutubeIds(),
+                                playlistTitle = currentPlaylist.name,
                             )
                         }
                     },

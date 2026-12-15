@@ -23,6 +23,12 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
@@ -101,6 +107,27 @@ internal fun PlayerMenuDownloadSection(
             }
 
             else -> {
+                val scope = rememberCoroutineScope()
+                var showFormatDialog by remember { mutableStateOf(false) }
+                if (showFormatDialog) {
+                    moe.rukamori.archivetune.ui.screens.playlist.download.SingleTrackFormatDialog(
+                        trackTitle = mediaMetadata.title,
+                        onDismiss = { showFormatDialog = false },
+                        onConfirm = { chosenFormat ->
+                            showFormatDialog = false
+                            onDismiss()
+                            val appContext = context.applicationContext
+                            scope.launch {
+                                moe.rukamori.archivetune.ui.screens.playlist.download.enqueueSingleTrackDownload(
+                                    context = appContext,
+                                    database = database,
+                                    metadata = mediaMetadata,
+                                    format = chosenFormat,
+                                )
+                            }
+                        },
+                    )
+                }
                 ListItem(
                     headlineContent = { Text(text = stringResource(R.string.action_download)) },
                     leadingContent = {
@@ -111,21 +138,7 @@ internal fun PlayerMenuDownloadSection(
                     },
                     modifier =
                         Modifier.clickable {
-                            database.transaction {
-                                insert(mediaMetadata)
-                            }
-                            val downloadRequest =
-                                DownloadRequest
-                                    .Builder(mediaMetadata.id, mediaMetadata.id.toUri())
-                                    .setCustomCacheKey(mediaMetadata.id)
-                                    .setData(mediaMetadata.title.toByteArray())
-                                    .build()
-                            DownloadService.sendAddDownload(
-                                context,
-                                ExoDownloadService::class.java,
-                                downloadRequest,
-                                false,
-                            )
+                            showFormatDialog = true
                         },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 )

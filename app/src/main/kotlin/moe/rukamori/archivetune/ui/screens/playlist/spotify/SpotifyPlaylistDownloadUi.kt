@@ -82,6 +82,7 @@ internal fun PlaylistDownloadFormatDialog(
     onDismiss: () -> Unit,
     onConfirm: (PlaylistDownloadFormat) -> Unit,
     isAlbum: Boolean = false,
+    isSingleTrack: Boolean = false,
 ) {
     val safeInitial = PlaylistDownloadFormatOptions.initialSelection(initialFormat, canDownloadQobuz)
     var selected by remember(safeInitial) { mutableStateOf(safeInitial) }
@@ -112,7 +113,12 @@ internal fun PlaylistDownloadFormatDialog(
         },
         title = {
             Text(
-                text = stringResource(if (isAlbum) R.string.album_download_title else R.string.playlist_download_title),
+                text =
+                    when {
+                        isSingleTrack -> stringResource(R.string.action_download)
+                        isAlbum -> stringResource(R.string.album_download_title)
+                        else -> stringResource(R.string.playlist_download_title)
+                    },
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
             )

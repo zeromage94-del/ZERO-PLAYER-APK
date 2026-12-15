@@ -80,11 +80,15 @@ sealed interface DownloadPopupState {
         val finishedCount: Int,
         val totalCount: Int,
         val progress: Float,
+        val contextLabel: String? = null,
+        val formatLabel: String? = null,
     ) : DownloadPopupState
 
     @Immutable
     data class Summary(
         val summary: DownloadBatchSummary,
+        val contextLabel: String? = null,
+        val formatLabel: String? = null,
     ) : DownloadPopupState
 }
 
@@ -186,14 +190,21 @@ private fun DownloadBatchBannerCard(
         }
     val titleText =
         when (state) {
-            is DownloadPopupState.Active -> stringResource(R.string.download_batch_active_title)
+            is DownloadPopupState.Active -> {
+                val base = stringResource(R.string.download_batch_active_title)
+                val withFormat = state.formatLabel?.takeIf(String::isNotBlank)?.let { "$base $it" } ?: base
+                state.contextLabel?.takeIf(String::isNotBlank)?.let { "$withFormat · $it" } ?: withFormat
+            }
             is DownloadPopupState.Summary -> {
                 val summary = state.summary
-                when {
-                    summary.failed == 0 -> stringResource(R.string.download_complete)
-                    summary.completed == 0 -> stringResource(R.string.download_batch_failed_title)
-                    else -> stringResource(R.string.download_batch_partial_title)
-                }
+                val base =
+                    when {
+                        summary.failed == 0 -> stringResource(R.string.download_complete)
+                        summary.completed == 0 -> stringResource(R.string.download_batch_failed_title)
+                        else -> stringResource(R.string.download_batch_partial_title)
+                    }
+                val withFormat = state.formatLabel?.takeIf(String::isNotBlank)?.let { "$base ($it)" } ?: base
+                state.contextLabel?.takeIf(String::isNotBlank)?.let { "$withFormat · $it" } ?: withFormat
             }
         }
     val subtitleText =

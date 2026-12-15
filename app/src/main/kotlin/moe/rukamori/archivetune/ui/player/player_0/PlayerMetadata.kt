@@ -228,7 +228,7 @@ fun PlayerMetadata(
             ) {
                 Icon(
                     painter = painterResource(id = if (state.isLiked) R.drawable.ic_heart_filled else R.drawable.ic_heart_outline),
-                    contentDescription = null,
+                    contentDescription = androidx.compose.ui.res.stringResource(if (state.isLiked) R.string.action_remove_like else R.string.action_like),
                     tint = heartColor,
                     modifier = Modifier.size(30.dp)
                 )
@@ -271,7 +271,7 @@ fun PlayerMetadata(
                 ) {
                     Icon(
                         painter = painterResource(id = R.drawable.ic_more),
-                        contentDescription = null,
+                        contentDescription = androidx.compose.ui.res.stringResource(R.string.more_options),
                         tint = Color.White.copy(alpha = 0.85f),
                         modifier = Modifier.size(24.dp)
                     )

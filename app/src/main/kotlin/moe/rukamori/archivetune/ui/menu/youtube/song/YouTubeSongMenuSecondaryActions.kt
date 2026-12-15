@@ -18,6 +18,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -47,6 +53,28 @@ internal fun YouTubeSongDownloadSection(
     onDismiss: () -> Unit,
 ) {
     val downloadItemCount = 1 + (if (externalDownloaderEnabled) 1 else 0)
+    val scope = rememberCoroutineScope()
+    var showFormatDialog by remember { mutableStateOf(false) }
+
+    if (showFormatDialog) {
+        moe.rukamori.archivetune.ui.screens.playlist.download.SingleTrackFormatDialog(
+            trackTitle = song.title,
+            onDismiss = { showFormatDialog = false },
+            onConfirm = { chosenFormat ->
+                showFormatDialog = false
+                onDismiss()
+                val appContext = context.applicationContext
+                scope.launch {
+                    moe.rukamori.archivetune.ui.screens.playlist.download.enqueueSingleTrackDownload(
+                        context = appContext,
+                        database = database,
+                        metadata = song.toMediaMetadata(),
+                        format = chosenFormat,
+                    )
+                }
+            },
+        )
+    }
     MenuSurfaceSection {
         when (download?.state) {
             Download.STATE_COMPLETED -> {
@@ -107,23 +135,7 @@ internal fun YouTubeSongDownloadSection(
                             contentDescription = null,
                         )
                     },
-                    onClick = {
-                        database.transaction {
-                            insert(song.toMediaMetadata())
-                        }
-                        val downloadRequest =
-                            DownloadRequest
-                                .Builder(song.id, song.id.toUri())
-                                .setCustomCacheKey(song.id)
-                                .setData(song.title.toByteArray())
-                                .build()
-                        DownloadService.sendAddDownload(
-                            context,
-                            ExoDownloadService::class.java,
-                            downloadRequest,
-                            false,
-                        )
-                    },
+                    onClick = { showFormatDialog = true },
                     index = 0,
                     count = downloadItemCount,
                 )

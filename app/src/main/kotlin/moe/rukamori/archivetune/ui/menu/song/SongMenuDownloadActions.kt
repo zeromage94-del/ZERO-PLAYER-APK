@@ -20,6 +20,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
+import moe.rukamori.archivetune.download.DownloadDestinationTracker
+import moe.rukamori.archivetune.models.toMediaMetadata
+import moe.rukamori.archivetune.ui.main.LocalDatabase
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -51,6 +59,30 @@ internal fun SongMenuDownloadItems(
     context: Context,
     onDismiss: () -> Unit,
 ) {
+    val database = LocalDatabase.current
+    val scope = rememberCoroutineScope()
+    var showFormatDialog by remember { mutableStateOf(false) }
+
+    if (showFormatDialog) {
+        moe.rukamori.archivetune.ui.screens.playlist.download.SingleTrackFormatDialog(
+            trackTitle = song.song.title,
+            onDismiss = { showFormatDialog = false },
+            onConfirm = { chosenFormat ->
+                showFormatDialog = false
+                onDismiss()
+                val appContext = context.applicationContext
+                scope.launch {
+                    moe.rukamori.archivetune.ui.screens.playlist.download.enqueueSingleTrackDownload(
+                        context = appContext,
+                        database = database,
+                        metadata = song.toMediaMetadata(),
+                        format = chosenFormat,
+                    )
+                }
+            },
+        )
+    }
+
     when (download?.state) {
         Download.STATE_COMPLETED -> {
             NewMenuItem(
@@ -111,18 +143,29 @@ internal fun SongMenuDownloadItems(
                     )
                 },
                 onClick = {
-                    val downloadRequest =
-                        DownloadRequest
-                            .Builder(song.id, song.id.toUri())
-                            .setCustomCacheKey(song.id)
-                            .setData(song.song.title.toByteArray())
-                            .build()
-                    DownloadService.sendAddDownload(
-                        context,
-                        ExoDownloadService::class.java,
-                        downloadRequest,
-                        false,
-                    )
+                    if (canDownloadFlac) {
+                        showFormatDialog = true
+                    } else {
+                        DownloadDestinationTracker.recordSingleTrack(
+                            songId = song.id,
+                            title = song.song.title,
+                            artist = song.artists.mapNotNull { it.name.takeIf(String::isNotBlank) }.joinToString(", "),
+                            album = song.song.albumName.orEmpty(),
+                            thumbnailUrl = song.song.thumbnailUrl,
+                        )
+                        val downloadRequest =
+                            DownloadRequest
+                                .Builder(song.id, song.id.toUri())
+                                .setCustomCacheKey(song.id)
+                                .setData(song.song.title.toByteArray())
+                                .build()
+                        DownloadService.sendAddDownload(
+                            context,
+                            ExoDownloadService::class.java,
+                            downloadRequest,
+                            false,
+                        )
+                    }
                 },
                 index = downloadIndex,
                 count = mutationItemCount,

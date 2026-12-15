@@ -61,11 +61,13 @@ internal fun SpotifyAlbumHeader(
     disableBlur: Boolean = false,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
+    onDownload: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val thumbnailUrl = remember(album) { SpotifyMapper.getAlbumThumbnail(album)?.resize(544, 544) }
     val artists = remember(album.artists) { album.artists.joinToString { it.name } }
     val shuffleLabel = stringResource(R.string.shuffle)
+    val downloadLabel = stringResource(R.string.action_download)
 
     YumaHeroHeaderContainer(
         systemBarsTopPadding = systemBarsTopPadding,
@@ -188,6 +190,36 @@ internal fun SpotifyAlbumHeader(
                         tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(SettingsDimensions.RowIconInnerSize),
                     )
+                }
+
+                if (onDownload != null) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .size(48.dp)
+                                .yumaClickable(
+                                    pressedScale = SettingsAnimations.PressScale,
+                                    enabled = tracksCount > 0,
+                                    onClick = onDownload,
+                                )
+                                .yumaGlassCard(
+                                    shape = CircleShape,
+                                    backgroundColor = LocalYumaColors.current.glassBackground,
+                                )
+                                .clip(CircleShape)
+                                .semantics(mergeDescendants = true) {
+                                    contentDescription = downloadLabel
+                                    role = Role.Button
+                                },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.download),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(SettingsDimensions.RowIconInnerSize),
+                        )
+                    }
                 }
         }
     }

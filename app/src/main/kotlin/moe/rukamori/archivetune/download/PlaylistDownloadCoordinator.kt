@@ -120,6 +120,7 @@ object PlaylistDownloadCoordinator {
         alreadyDownloadedIds: Set<String>,
         format: PlaylistDownloadFormat,
         pendingYoutubeIds: Set<String> = emptySet(),
+        playlistTitle: String? = null,
     ): Boolean =
         startSeeds(
             context = context,
@@ -129,6 +130,7 @@ object PlaylistDownloadCoordinator {
             alreadyDownloadedIds = alreadyDownloadedIds,
             format = format,
             pendingYoutubeIds = pendingYoutubeIds,
+            playlistTitle = playlistTitle,
         )
 
     /**
@@ -144,9 +146,15 @@ object PlaylistDownloadCoordinator {
         alreadyDownloadedIds: Set<String>,
         format: PlaylistDownloadFormat,
         pendingYoutubeIds: Set<String> = emptySet(),
+        playlistTitle: String? = null,
     ): Boolean {
         if (running[playlistId]?.isActive == true) return false
         val appContext = context.applicationContext
+        DownloadDestinationTracker.recordCollection(
+            jobId = playlistId,
+            title = playlistTitle.orEmpty(),
+            formatLabel = format.shortBadgeLabel(),
+        )
         if (BuildConfig.DEBUG) {
             // Medição antes × depois no mesmo APK: o arquivo liga o modo antigo de busca.
             SpotifyPlaybackResolver.legacyBatchForBenchmark = File(appContext.filesDir, "bench_legacy_batch").exists()

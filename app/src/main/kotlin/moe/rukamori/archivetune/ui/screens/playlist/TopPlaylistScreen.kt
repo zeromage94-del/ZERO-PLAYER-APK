@@ -60,6 +60,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.flow.map
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
@@ -152,6 +154,15 @@ fun TopPlaylistScreen(
     val isPlaying by playerConnection.isPlaying.collectAsState()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
     val maxSize = viewModel.top
+    val topDownloadScope = rememberCoroutineScope()
+    val topDownloadUtil = moe.rukamori.archivetune.ui.main.LocalDownloadUtil.current
+    val topDatabase = moe.rukamori.archivetune.ui.main.LocalDatabase.current
+    val topDownloadLauncher = moe.rukamori.archivetune.ui.screens.playlist.download.rememberPlaylistDownloadLauncher()
+    moe.rukamori.archivetune.ui.screens.playlist.download.PlaylistDownloadLauncherDialogs(topDownloadLauncher)
+    val topJobId = "top_playlist:$maxSize"
+    val topDownloadJob by remember(topJobId) {
+        moe.rukamori.archivetune.download.PlaylistDownloadCoordinator.jobs.map { it[topJobId] }
+    }.collectAsState(initial = null)
 
     val songs by viewModel.topSongs.collectAsState(null)
     val mutableSongs = remember { mutableStateListOf<Song>() }
@@ -350,31 +361,29 @@ fun TopPlaylistScreen(
                                                     songIds = activeIds,
                                                 )
                                             } else {
-                                                sendAddMissingDownloads(
-                                                    context = context,
-                                                    songs =
-                                                        songs.orEmpty().map {
-                                                            HeaderDownloadItem(
-                                                                id = it.song.id,
-                                                                title = it.song.title,
-                                                            )
-                                                        },
-                                                    downloads = downloads,
+                                                topDownloadLauncher.open(
+                                                    scope = topDownloadScope,
+                                                    jobId = topJobId,
+                                                    name = name,
+                                                    loadSeeds = {
+                                                        songs.orEmpty().mapIndexed { idx, song ->
+                                                            moe.rukamori.archivetune.download.DownloadTrackSeed.of(song, trackNumber = idx + 1)
+                                                        }
+                                                    },
                                                 )
                                             }
                                         }
 
                                         else -> {
-                                            sendAddMissingDownloads(
-                                                context = context,
-                                                songs =
-                                                    songs.orEmpty().map {
-                                                        HeaderDownloadItem(
-                                                            id = it.song.id,
-                                                            title = it.song.title,
-                                                        )
-                                                    },
-                                                downloads = downloads,
+                                            topDownloadLauncher.open(
+                                                scope = topDownloadScope,
+                                                jobId = topJobId,
+                                                name = name,
+                                                loadSeeds = {
+                                                    songs.orEmpty().mapIndexed { idx, song ->
+                                                        moe.rukamori.archivetune.download.DownloadTrackSeed.of(song, trackNumber = idx + 1)
+                                                    }
+                                                },
                                             )
                                         }
                                     }
@@ -401,6 +410,29 @@ fun TopPlaylistScreen(
                                     )
                                 },
                             )
+                        }
+                        if (topDownloadJob != null) {
+                            item(key = "top_playlist_download_panel") {
+                                moe.rukamori.archivetune.ui.screens.playlist.download.PlaylistDownloadPanelHost(
+                                    playlistId = topJobId,
+                                    downloadUtil = topDownloadUtil,
+                                    onResume = songs?.takeIf { it.isNotEmpty() }?.let { currentSongs ->
+                                        { format ->
+                                            moe.rukamori.archivetune.download.PlaylistDownloadCoordinator.startSeeds(
+                                                context = context,
+                                                database = topDatabase,
+                                                playlistId = topJobId,
+                                                seeds = currentSongs.mapIndexed { idx, song ->
+                                                    moe.rukamori.archivetune.download.DownloadTrackSeed.of(song, trackNumber = idx + 1)
+                                                },
+                                                alreadyDownloadedIds = topDownloadUtil.completedDownloadIds.value,
+                                                format = format,
+                                                playlistTitle = name,
+                                            )
+                                        }
+                                    },
+                                )
+                            }
                         }
                     }
 

@@ -29,8 +29,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
@@ -81,7 +79,6 @@ import moe.rukamori.archivetune.ui.screens.spotifyhome.SpotifyPlaylistSectionRow
 import moe.rukamori.archivetune.ui.screens.spotifyhome.SpotifyRecentPanel
 import moe.rukamori.archivetune.ui.screens.spotifyhome.SpotifyTrackSectionRow
 import moe.rukamori.archivetune.ui.screens.spotifyhome.resolveSpotifySectionTitle
-import moe.rukamori.archivetune.ui.scaffold.LocalScaffoldHazeState
 import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalFoundationApi::class)
@@ -101,9 +98,10 @@ fun SpotifyHomeScreen(
     val scope = rememberCoroutineScope()
     val menuState = LocalMenuState.current
     val haptics = rememberYumaHaptics()
+    val downloadLauncher = moe.rukamori.archivetune.ui.screens.playlist.download.rememberPlaylistDownloadLauncher()
+    moe.rukamori.archivetune.ui.screens.playlist.download.PlaylistDownloadLauncherDialogs(downloadLauncher)
     val screenState by viewModel.screenState.collectAsStateWithLifecycle()
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
-    val hazeState = LocalScaffoldHazeState.current
     val lazyListState = rememberLazyListState()
     val (spotifyAccountName) = rememberPreference(SpotifyAccountNameKey, "")
     val (spotifyAvatarUrl) = rememberPreference(SpotifyAccountAvatarUrlKey, "")
@@ -244,9 +242,7 @@ fun SpotifyHomeScreen(
                     LazyColumn(
                         state = lazyListState,
                         contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .then(if (hazeState != null) Modifier.hazeSource(hazeState) else Modifier),
+                        modifier = Modifier.fillMaxSize(),
                     ) {
                         item(key = "spotify_recent_panel", contentType = "recent_panel") {
                             SpotifyRecentPanel(
@@ -327,8 +323,38 @@ fun SpotifyHomeScreen(
                                 key = "spotify_section_title_${section.title}_$index",
                                 contentType = "section_header"
                             ) {
+                                val resolvedTitle = resolveSpotifySectionTitle(section)
                                 HomeSectionHeader(
-                                    title = resolveSpotifySectionTitle(section),
+                                    title = resolvedTitle,
+                                    trailingContent =
+                                        if (section.type == SectionType.TRACKS && section.tracks.isNotEmpty()) {
+                                            {
+                                                androidx.compose.material3.IconButton(
+                                                    onClick = {
+                                                        downloadLauncher.open(
+                                                            scope = scope,
+                                                            jobId =
+                                                                moe.rukamori.archivetune.ui.screens.playlist.download
+                                                                    .spotifyTrackSectionDownloadJobId("${section.title}_$index"),
+                                                            name = resolvedTitle,
+                                                            loadSeeds = {
+                                                                section.tracks.distinctBy { it.id }.map(
+                                                                    moe.rukamori.archivetune.download.DownloadTrackSeed::of,
+                                                                )
+                                                            },
+                                                        )
+                                                    },
+                                                ) {
+                                                    androidx.compose.material3.Icon(
+                                                        painter = androidx.compose.ui.res.painterResource(R.drawable.download),
+                                                        contentDescription = androidx.compose.ui.res.stringResource(R.string.action_download),
+                                                        tint = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    )
+                                                }
+                                            }
+                                        } else {
+                                            null
+                                        },
                                     modifier = Modifier.animateItem()
                                 )
                             }

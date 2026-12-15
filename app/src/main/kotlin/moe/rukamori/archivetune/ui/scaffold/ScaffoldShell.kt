@@ -270,6 +270,7 @@ fun ScaffoldShell(
                             topInset = appState.topInset,
                             updateChannel = updateChannel,
                             coroutineScope = appState.coroutineScope,
+                            onExpandPlayer = { appState.playerBottomSheetState.expandSoft() },
                         )
                     }
                 }

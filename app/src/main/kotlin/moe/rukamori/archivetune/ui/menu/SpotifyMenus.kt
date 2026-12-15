@@ -28,8 +28,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -68,6 +70,15 @@ import moe.rukamori.archivetune.ui.component.NewActionGrid
 import moe.rukamori.archivetune.ui.component.NewMenuItem
 import moe.rukamori.archivetune.ui.main.LocalDatabase
 import moe.rukamori.archivetune.ui.main.LocalPlayerConnection
+import moe.rukamori.archivetune.ui.screens.playlist.download.PlaylistDownloadLauncherDialogs
+import moe.rukamori.archivetune.ui.screens.playlist.download.SingleTrackFormatDialog
+import moe.rukamori.archivetune.ui.screens.playlist.download.enqueueSingleSpotifyTrackDownload
+import moe.rukamori.archivetune.ui.screens.playlist.download.loadFullSpotifyAlbumSeeds
+import moe.rukamori.archivetune.ui.screens.playlist.download.loadFullSpotifyPlaylistSeeds
+import moe.rukamori.archivetune.ui.screens.playlist.download.loadSpotifyArtistTopSeeds
+import moe.rukamori.archivetune.ui.screens.playlist.download.rememberPlaylistDownloadLauncher
+import moe.rukamori.archivetune.ui.screens.playlist.download.spotifyAlbumDownloadJobId
+import moe.rukamori.archivetune.ui.screens.playlist.download.spotifyArtistTopTracksDownloadJobId
 import moe.rukamori.archivetune.ui.utils.ShowMediaInfoContent
 import moe.rukamori.archivetune.ui.utils.resize
 import moe.rukamori.archivetune.utils.isTrackLiked
@@ -116,6 +127,27 @@ fun SpotifyTrackMenu(
         track.album?.images?.firstOrNull()?.url ?: SpotifyMapper.getTrackThumbnailMedium(track)
     }
     val artistsText = remember(track) { track.artists.joinToString { it.name } }
+    var showDownloadFormatDialog by remember { mutableStateOf(false) }
+
+    if (showDownloadFormatDialog) {
+        SingleTrackFormatDialog(
+            trackTitle = track.name,
+            onDismiss = { showDownloadFormatDialog = false },
+            onConfirm = { chosenFormat ->
+                showDownloadFormatDialog = false
+                onDismiss()
+                val appContext = context.applicationContext
+                scope.launch {
+                    val ok = enqueueSingleSpotifyTrackDownload(appContext, database, track, chosenFormat)
+                    if (!ok) {
+                        withContext(Dispatchers.Main) {
+                            Toast.makeText(appContext, R.string.page_not_found_on_youtube, Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+            },
+        )
+    }
 
     SpotifyMenuHeader(
         title = track.name,
@@ -220,6 +252,13 @@ fun SpotifyTrackMenu(
                             ),
                         )
                     }
+                    add(
+                        NewAction(
+                            icon = { MenuActionIcon(R.drawable.download) },
+                            text = stringResource(R.string.action_download),
+                            onClick = { showDownloadFormatDialog = true },
+                        ),
+                    )
                     if (track.id.isNotBlank()) {
                         add(
                             NewAction(
@@ -335,6 +374,8 @@ fun SpotifyAlbumMenu(
     val scope = rememberCoroutineScope()
     val thumbnailUrl = remember(album) { SpotifyMapper.getAlbumThumbnail(album) }
     val artistsText = remember(album) { album.artists.joinToString { it.name } }
+    val downloadLauncher = rememberPlaylistDownloadLauncher()
+    PlaylistDownloadLauncherDialogs(downloadLauncher, onStarted = onDismiss)
 
     SpotifyMenuHeader(
         title = album.name,
@@ -366,6 +407,23 @@ fun SpotifyAlbumMenu(
                         ),
                     )
                     if (album.id.isNotBlank()) {
+                        add(
+                            NewAction(
+                                icon = { MenuActionIcon(R.drawable.download) },
+                                text = stringResource(R.string.action_download),
+                                onClick = {
+                                    downloadLauncher.open(
+                                        scope = scope,
+                                        jobId = spotifyAlbumDownloadJobId(album.id),
+                                        name = album.name,
+                                        loadSeeds = { loadFullSpotifyAlbumSeeds(album.id) },
+                                        onLoadFailed = {
+                                            Toast.makeText(context, "Não foi possível carregar o álbum", Toast.LENGTH_SHORT).show()
+                                        },
+                                    )
+                                },
+                            ),
+                        )
                         add(
                             NewAction(
                                 icon = { MenuActionIcon(R.drawable.ic_share) },
@@ -430,6 +488,9 @@ fun SpotifyPlaylistMenu(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val downloadLauncher = rememberPlaylistDownloadLauncher()
+    PlaylistDownloadLauncherDialogs(downloadLauncher, onStarted = onDismiss)
     val thumbnailUrl = remember(playlist) { SpotifyMapper.getPlaylistThumbnail(playlist) }
     val trackCount = playlist.tracks?.total ?: 0
     val countText = if (trackCount > 0) pluralStringResource(R.plurals.n_track, trackCount, trackCount) else null
@@ -467,6 +528,23 @@ fun SpotifyPlaylistMenu(
                     if (playlist.id.isNotBlank()) {
                         add(
                             NewAction(
+                                icon = { MenuActionIcon(R.drawable.download) },
+                                text = stringResource(R.string.action_download),
+                                onClick = {
+                                    downloadLauncher.open(
+                                        scope = scope,
+                                        jobId = playlist.id,
+                                        name = playlist.name,
+                                        loadSeeds = { loadFullSpotifyPlaylistSeeds(playlist.id) },
+                                        onLoadFailed = {
+                                            Toast.makeText(context, "Não foi possível carregar a playlist", Toast.LENGTH_SHORT).show()
+                                        },
+                                    )
+                                },
+                            ),
+                        )
+                        add(
+                            NewAction(
                                 icon = { MenuActionIcon(R.drawable.ic_share) },
                                 text = stringResource(R.string.share),
                                 onClick = {
@@ -490,6 +568,9 @@ fun SpotifyArtistMenu(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val downloadLauncher = rememberPlaylistDownloadLauncher()
+    PlaylistDownloadLauncherDialogs(downloadLauncher, onStarted = onDismiss)
     val thumbnailUrl = remember(artist) { SpotifyMapper.getArtistThumbnail(artist) }
 
     SpotifyMenuHeader(
@@ -523,6 +604,23 @@ fun SpotifyArtistMenu(
                         ),
                     )
                     if (artist.id.isNotBlank()) {
+                        add(
+                            NewAction(
+                                icon = { MenuActionIcon(R.drawable.download) },
+                                text = stringResource(R.string.action_download),
+                                onClick = {
+                                    downloadLauncher.open(
+                                        scope = scope,
+                                        jobId = spotifyArtistTopTracksDownloadJobId(artist.id),
+                                        name = artist.name,
+                                        loadSeeds = { loadSpotifyArtistTopSeeds(artist.id) },
+                                        onLoadFailed = {
+                                            Toast.makeText(context, "Não foi possível carregar as faixas do artista", Toast.LENGTH_SHORT).show()
+                                        },
+                                    )
+                                },
+                            ),
+                        )
                         add(
                             NewAction(
                                 icon = { MenuActionIcon(R.drawable.ic_share) },

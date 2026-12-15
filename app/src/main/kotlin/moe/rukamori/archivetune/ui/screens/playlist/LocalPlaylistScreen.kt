@@ -35,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.flow.map
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -103,6 +104,12 @@ fun LocalPlaylistScreen(
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val downloadUtil = LocalDownloadUtil.current
+    val localDownloadLauncher = moe.rukamori.archivetune.ui.screens.playlist.download.rememberPlaylistDownloadLauncher()
+    moe.rukamori.archivetune.ui.screens.playlist.download.PlaylistDownloadLauncherDialogs(localDownloadLauncher)
+    val localJobId = "local_playlist:${viewModel.playlistId}"
+    val localDownloadJob by remember(localJobId) {
+        moe.rukamori.archivetune.download.PlaylistDownloadCoordinator.jobs.map { it[localJobId] }
+    }.collectAsStateWithLifecycle(initialValue = null)
     val dialogState = rememberLocalPlaylistDialogState()
     val searchState = rememberLocalPlaylistSearchState(songs)
     val downloadUiState = rememberLocalPlaylistDownloadUiState()
@@ -169,7 +176,16 @@ fun LocalPlaylistScreen(
             onPickCover = { pickCoverLauncher.launch(arrayOf("image/*")) },
             onStartDownload = {
                 downloadUiState.dismissed = false
-                startLocalPlaylistDownloads(context, songs, downloadUiState.downloads)
+                localDownloadLauncher.open(
+                    scope = coroutineScope,
+                    jobId = localJobId,
+                    name = playlist?.playlist?.name.orEmpty().ifBlank { "Playlist" },
+                    loadSeeds = {
+                        songs.mapIndexed { idx, ps ->
+                            moe.rukamori.archivetune.download.DownloadTrackSeed.of(ps.song, trackNumber = idx + 1)
+                        }
+                    },
+                )
             },
             onSortTypeChange = { viewModel.updateSortPreference(it, sortDescending) },
             onSortDescendingChange = { viewModel.updateSortPreference(sortType, it) },
@@ -219,6 +235,30 @@ fun LocalPlaylistScreen(
                         headerProgress = headerProgress,
                         disableBlur = disableBlur,
                     )
+
+                    if (localDownloadJob != null) {
+                        item(key = "local_playlist_download_panel") {
+                            moe.rukamori.archivetune.ui.screens.playlist.download.PlaylistDownloadPanelHost(
+                                playlistId = localJobId,
+                                downloadUtil = downloadUtil,
+                                onResume = songs.takeIf { it.isNotEmpty() }?.let { currentSongs ->
+                                    { format ->
+                                        moe.rukamori.archivetune.download.PlaylistDownloadCoordinator.startSeeds(
+                                            context = context,
+                                            database = database,
+                                            playlistId = localJobId,
+                                            seeds = currentSongs.mapIndexed { idx, ps ->
+                                                moe.rukamori.archivetune.download.DownloadTrackSeed.of(ps.song, trackNumber = idx + 1)
+                                            },
+                                            alreadyDownloadedIds = downloadUtil.completedDownloadIds.value,
+                                            format = format,
+                                            playlistTitle = currentPlaylist.playlist.name,
+                                        )
+                                    }
+                                },
+                            )
+                        }
+                    }
 
                     localPlaylistSortHeaderItem(
                         sortType = uiState.sortType,

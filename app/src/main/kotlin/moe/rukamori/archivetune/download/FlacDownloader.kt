@@ -100,7 +100,18 @@ object FlacDownloader {
         replacePending: Boolean = false,
         /** Permite encaminhar para o YouTube Music se o Qobuz falhar. */
         allowFallback: Boolean = true,
+        /** true quando chamado por um lote de playlist/álbum para preservar o destino da coleção. */
+        fromBatch: Boolean = false,
     ) {
+        if (!fromBatch) {
+            DownloadDestinationTracker.recordSingleTrack(
+                songId = songId,
+                title = title,
+                artist = artist,
+                album = album,
+                formatLabel = if (formatId == FORMAT_MP3_320) "MP3 320" else "FLAC",
+            )
+        }
         val data =
             Data.Builder()
                 .putString("songId", songId)
@@ -160,6 +171,7 @@ object FlacDownloader {
                     trackNumber = out.getInt(KEY_TRACK_NUMBER, 0).takeIf { it > 0 },
                     discNumber = out.getInt(KEY_DISC_NUMBER, 0).takeIf { it > 0 },
                     allowFallback = out.getBoolean(KEY_ALLOW_FALLBACK, true),
+                    fromBatch = true,
                 )
             }
         notifications.cancel(FlacDownloadWorker.FAILED_SUMMARY_ID)

@@ -77,6 +77,13 @@ fun DownloadLibraryScreen(
     val state by viewModel.screenState.collectAsStateWithLifecycle()
     val playerConnection = LocalPlayerConnection.current
     val snackbarHostState = remember { SnackbarHostState() }
+    val tabRequest by moe.rukamori.archivetune.download.DownloadLibraryTabBus.request.collectAsStateWithLifecycle()
+
+    LaunchedEffect(tabRequest) {
+        val pending = tabRequest ?: return@LaunchedEffect
+        viewModel.selectTab(pending.tab)
+        moe.rukamori.archivetune.download.DownloadLibraryTabBus.consume(pending.seq)
+    }
 
     LaunchedEffect(viewModel, playerConnection) {
         viewModel.events.collect { event ->

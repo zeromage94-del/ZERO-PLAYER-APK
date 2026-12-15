@@ -83,6 +83,8 @@ import moe.rukamori.archivetune.ui.menu.SpotifyTrackMenu
 import moe.rukamori.archivetune.ui.menu.enqueueSpotifyTrack
 import moe.rukamori.archivetune.ui.scaffold.HeaderHazeBackdrop
 import moe.rukamori.archivetune.ui.scaffold.rememberHeaderScrollProgress
+import moe.rukamori.archivetune.ui.screens.playlist.download.pendingYoutubeIds
+import moe.rukamori.archivetune.ui.screens.playlist.download.toSimpleAlbum
 import moe.rukamori.archivetune.ui.screens.playlist.isResolvedAs
 import moe.rukamori.archivetune.ui.utils.backToMain
 import moe.rukamori.archivetune.utils.rememberPreference
@@ -109,10 +111,21 @@ fun SpotifyAlbumScreen(
     val coroutineScope = rememberCoroutineScope()
     val menuState = LocalMenuState.current
     val haptics = rememberYumaHaptics()
+    val downloadUtil = moe.rukamori.archivetune.ui.main.LocalDownloadUtil.current
+    val albumDownloadLauncher = moe.rukamori.archivetune.ui.screens.playlist.download.rememberPlaylistDownloadLauncher()
+    moe.rukamori.archivetune.ui.screens.playlist.download.PlaylistDownloadLauncherDialogs(albumDownloadLauncher)
     val lazyListState = rememberLazyListState()
     val hazeState = remember { HazeState() }
     val systemBarsTopPadding = WindowInsets.systemBars.asPaddingValues().calculateTopPadding()
     val successState = uiState as? SpotifyAlbumUiState.Success
+    val albumJobId: String? =
+        successState?.album?.id?.takeIf(String::isNotBlank)?.let {
+            moe.rukamori.archivetune.ui.screens.playlist.download.spotifyAlbumDownloadJobId(it)
+        }
+    val albumDownloadJob by remember(albumJobId) {
+        if (albumJobId == null) kotlinx.coroutines.flow.flowOf(null)
+        else moe.rukamori.archivetune.download.PlaylistDownloadCoordinator.jobs.map { it[albumJobId] }
+    }.collectAsStateWithLifecycle(initialValue = null)
     val hasHeader = successState != null
     val albumThumbnailUrl = remember(successState?.album) {
         successState?.album?.let { SpotifyMapper.getAlbumThumbnail(it) }
@@ -223,8 +236,50 @@ fun SpotifyAlbumScreen(
                                 disableBlur = disableBlur,
                                 onPlayAll = { playTracks(state.tracks, startIndex = 0, shuffled = false) },
                                 onShuffle = { playTracks(state.tracks, startIndex = 0, shuffled = true) },
+                                onDownload = {
+                                    val simpleAlbum = state.album.toSimpleAlbum()
+                                    albumDownloadLauncher.open(
+                                        scope = coroutineScope,
+                                        jobId = moe.rukamori.archivetune.ui.screens.playlist.download.spotifyAlbumDownloadJobId(state.album.id),
+                                        name = state.album.name,
+                                        loadSeeds = {
+                                            state.tracks.mapIndexed { idx, track ->
+                                                val enriched = if (track.album == null) track.copy(album = simpleAlbum) else track
+                                                moe.rukamori.archivetune.download.DownloadTrackSeed.of(
+                                                    enriched.copy(trackNumber = enriched.trackNumber ?: (idx + 1)),
+                                                )
+                                            }
+                                        },
+                                    )
+                                },
                                 modifier = Modifier.animateItem(),
                             )
+                        }
+                        if (albumDownloadJob != null && albumJobId != null) {
+                            item(key = "spotify_album_download_panel") {
+                                moe.rukamori.archivetune.ui.screens.playlist.download.PlaylistDownloadPanelHost(
+                                    playlistId = albumJobId,
+                                    downloadUtil = downloadUtil,
+                                    onResume = { format ->
+                                        val simpleAlbum = state.album.toSimpleAlbum()
+                                        moe.rukamori.archivetune.download.PlaylistDownloadCoordinator.startSeeds(
+                                            context = navController.context,
+                                            database = database,
+                                            playlistId = albumJobId,
+                                            seeds = state.tracks.mapIndexed { idx, track ->
+                                                val enriched = if (track.album == null) track.copy(album = simpleAlbum) else track
+                                                moe.rukamori.archivetune.download.DownloadTrackSeed.of(
+                                                    enriched.copy(trackNumber = enriched.trackNumber ?: (idx + 1)),
+                                                )
+                                            },
+                                            alreadyDownloadedIds = downloadUtil.completedDownloadIds.value,
+                                            format = format,
+                                            pendingYoutubeIds = downloadUtil.pendingYoutubeIds(),
+                                            playlistTitle = state.album.name,
+                                        )
+                                    },
+                                )
+                            }
                         }
                         itemsIndexed(
                             items = state.tracks,

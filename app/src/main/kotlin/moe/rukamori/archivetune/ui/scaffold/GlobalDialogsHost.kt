@@ -6,8 +6,27 @@
 package moe.rukamori.archivetune.ui.scaffold
 
 import android.net.Uri
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import moe.rukamori.archivetune.download.DownloadBatchSummary
+import moe.rukamori.archivetune.download.DownloadDestinationTracker
+import moe.rukamori.archivetune.download.DownloadLibraryTabBus
+import moe.rukamori.archivetune.download.DownloadPopupClickAction
+import moe.rukamori.archivetune.download.FlacDownloader
 import moe.rukamori.archivetune.download.PlaylistDownloadCoordinator
+import moe.rukamori.archivetune.download.PlaylistDownloadPhase
+import moe.rukamori.archivetune.download.resolveDownloadPopupAction
+import moe.rukamori.archivetune.extensions.toMediaItem
+import moe.rukamori.archivetune.models.MediaMetadata
+import moe.rukamori.archivetune.models.toMediaMetadata
+import moe.rukamori.archivetune.playback.queues.ListQueue
+import moe.rukamori.archivetune.ui.main.LocalDatabase
 import moe.rukamori.archivetune.ui.navigation.SettingsRoutes
+import moe.rukamori.archivetune.viewmodels.DownloadLibraryTab
+import java.util.UUID
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -112,18 +131,44 @@ fun BoxScope.GlobalDialogsHost(
     topInset: Dp = WindowInsets.systemBars.asPaddingValues().calculateTopPadding(),
     updateChannel: UpdateChannel = defaultUpdateChannel,
     coroutineScope: CoroutineScope = rememberCoroutineScope(),
+    onExpandPlayer: () -> Unit = {},
 ) {
+    val context = LocalContext.current
+    val database = LocalDatabase.current
     val playerConnection = LocalPlayerConnection.current
     val downloadUtil = LocalDownloadUtil.current
     val downloads by downloadUtil.downloads.collectAsStateWithLifecycle()
     val downloadProgress by downloadUtil.downloadProgress.collectAsStateWithLifecycle()
     val batchSummary by downloadUtil.batchSummary.collectAsStateWithLifecycle()
+    val downloadDestination by DownloadDestinationTracker.current.collectAsStateWithLifecycle()
+    val coordinatorJobs by PlaylistDownloadCoordinator.jobs.collectAsStateWithLifecycle()
+    val qobuzWorkInfos by remember(context) {
+        WorkManager.getInstance(context.applicationContext)
+            .getWorkInfosByTagFlow(FlacDownloader.TAG)
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
+
     var batchTrackedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var qobuzTrackedIds by remember { mutableStateOf<Set<UUID>>(emptySet()) }
+    var qobuzSummary by remember { mutableStateOf<DownloadBatchSummary?>(null) }
     var activeSessionDismissed by remember { mutableStateOf(false) }
+
     val activeDownloadIds =
         remember(downloads) {
             downloads.filterValues { it.isActiveDownload() }.keys
         }
+    val activeQobuzIds =
+        remember(qobuzWorkInfos) {
+            qobuzWorkInfos
+                .asSequence()
+                .filter { !it.state.isFinished }
+                .map { it.id }
+                .toSet()
+        }
+    val identifyingJobs =
+        remember(coordinatorJobs) {
+            coordinatorJobs.values.filter { it.phase == PlaylistDownloadPhase.IDENTIFYING }
+        }
+    val hasAnyActiveWork = activeDownloadIds.isNotEmpty() || activeQobuzIds.isNotEmpty() || identifyingJobs.isNotEmpty()
 
     LaunchedEffect(activeDownloadIds) {
         if (activeDownloadIds.isEmpty()) {
@@ -131,26 +176,94 @@ fun BoxScope.GlobalDialogsHost(
             // senão o aviso recomeça em "0 de 1" a cada faixa.
             delay(BATCH_GRACE_MS)
             batchTrackedIds = emptySet()
-            activeSessionDismissed = false
+            if (activeQobuzIds.isEmpty() && identifyingJobs.isEmpty()) {
+                activeSessionDismissed = false
+            }
         } else {
-            if (batchTrackedIds.isEmpty()) {
+            if (batchTrackedIds.isEmpty() && qobuzTrackedIds.isEmpty()) {
                 activeSessionDismissed = false
                 downloadUtil.dismissBatchSummary()
+                qobuzSummary = null
             }
             batchTrackedIds = batchTrackedIds + activeDownloadIds
         }
     }
 
-    val downloadPopupState =
-        remember(downloads, downloadProgress, activeDownloadIds, batchTrackedIds, activeSessionDismissed, batchSummary) {
+    LaunchedEffect(activeQobuzIds, qobuzWorkInfos, identifyingJobs.size) {
+        if (activeQobuzIds.isNotEmpty()) {
+            if (qobuzTrackedIds.isEmpty() && batchTrackedIds.isEmpty()) {
+                activeSessionDismissed = false
+                downloadUtil.dismissBatchSummary()
+                qobuzSummary = null
+            }
+            qobuzTrackedIds = qobuzTrackedIds + activeQobuzIds
+        } else if (qobuzTrackedIds.isNotEmpty() && identifyingJobs.isEmpty()) {
+            val trackedSnapshot = qobuzTrackedIds
+            val byId = qobuzWorkInfos.associateBy { it.id }
+            val completed = trackedSnapshot.count { byId[it]?.state == WorkInfo.State.SUCCEEDED }
+            val failed = trackedSnapshot.count { byId[it]?.state == WorkInfo.State.FAILED }
+            val cancelled = trackedSnapshot.count { byId[it]?.state == WorkInfo.State.CANCELLED }
+            if (completed + failed > 0 && cancelled < trackedSnapshot.size) {
+                qobuzSummary =
+                    DownloadBatchSummary(
+                        completed = completed,
+                        failed = failed,
+                        timestampMs = System.currentTimeMillis(),
+                    )
+            }
+            qobuzTrackedIds = emptySet()
+            if (activeDownloadIds.isEmpty()) {
+                activeSessionDismissed = false
+            }
+        }
+    }
+
+    val effectiveSummary =
+        remember(batchSummary, qobuzSummary) {
             when {
-                !activeSessionDismissed &&
-                    (activeDownloadIds.isNotEmpty() || (batchTrackedIds.isNotEmpty() && batchSummary == null)) -> {
-                    val trackedIds = batchTrackedIds + activeDownloadIds
-                    val totalCount = trackedIds.size.coerceAtLeast(1)
+                batchSummary != null && qobuzSummary != null ->
+                    if (qobuzSummary!!.timestampMs >= batchSummary!!.timestampMs) qobuzSummary else batchSummary
+                else -> batchSummary ?: qobuzSummary
+            }
+        }
+
+    val downloadPopupState =
+        remember(
+            downloads,
+            downloadProgress,
+            activeDownloadIds,
+            batchTrackedIds,
+            qobuzWorkInfos,
+            activeQobuzIds,
+            qobuzTrackedIds,
+            identifyingJobs,
+            activeSessionDismissed,
+            effectiveSummary,
+            downloadDestination,
+        ) {
+            val contextLabel = downloadDestination?.title?.takeIf(String::isNotBlank)
+            val formatLabel =
+                downloadDestination?.formatLabel?.takeIf(String::isNotBlank)
+                    ?: when {
+                        activeQobuzIds.isNotEmpty() -> "FLAC"
+                        activeDownloadIds.isNotEmpty() -> "YouTube"
+                        else -> null
+                    }
+            val ytActiveOrGrace = activeDownloadIds.isNotEmpty() || (batchTrackedIds.isNotEmpty() && batchSummary == null)
+            val qobuzActive = activeQobuzIds.isNotEmpty()
+            val identifyingActive = identifyingJobs.isNotEmpty()
+
+            when {
+                !activeSessionDismissed && (ytActiveOrGrace || qobuzActive || identifyingActive) -> {
+                    val ytTrackedIds = batchTrackedIds + activeDownloadIds
+                    val qobuzTracked = qobuzTrackedIds + activeQobuzIds
+                    val qobuzById = if (qobuzTracked.isNotEmpty()) qobuzWorkInfos.associateBy { it.id } else emptyMap()
+
+                    var totalCount = ytTrackedIds.size + qobuzTracked.size
                     var finishedCount = 0
                     var progressSum = 0f
-                    trackedIds.forEach { id ->
+
+                    ytTrackedIds.forEach { id ->
                         val download = downloads[id]
                         when (download?.state) {
                             Download.STATE_COMPLETED,
@@ -173,16 +286,56 @@ fun BoxScope.GlobalDialogsHost(
                             }
                         }
                     }
+
+                    qobuzTracked.forEach { id ->
+                        val info = qobuzById[id]
+                        when (info?.state) {
+                            WorkInfo.State.SUCCEEDED,
+                            WorkInfo.State.FAILED,
+                            WorkInfo.State.CANCELLED,
+                            -> {
+                                finishedCount++
+                                progressSum += 1f
+                            }
+
+                            WorkInfo.State.RUNNING -> {
+                                val p = info.progress.getInt("progress", 0).coerceIn(0, 100) / 100f
+                                progressSum += p
+                            }
+
+                            else -> Unit
+                        }
+                    }
+
+                    // Se o coordenador ainda está identificando faixas da playlist, usa o total real da playlist.
+                    if (identifyingActive) {
+                        val idTotal = identifyingJobs.sumOf { it.total }
+                        val idProcessed = identifyingJobs.sumOf { it.processed }
+                        if (idTotal > totalCount) {
+                            totalCount = idTotal
+                        }
+                        if (ytTrackedIds.isEmpty() && qobuzTracked.isEmpty() && idTotal > 0) {
+                            progressSum = (idProcessed.toFloat() / idTotal.toFloat()) * 0.2f
+                        }
+                    }
+
+                    val safeTotal = totalCount.coerceAtLeast(1)
                     DownloadPopupState.Active(
-                        activeCount = activeDownloadIds.size,
-                        finishedCount = finishedCount,
-                        totalCount = totalCount,
-                        progress = (progressSum / totalCount).coerceIn(0f, 1f),
+                        activeCount = (activeDownloadIds.size + activeQobuzIds.size + identifyingJobs.size).coerceAtLeast(1),
+                        finishedCount = finishedCount.coerceAtMost(safeTotal),
+                        totalCount = safeTotal,
+                        progress = (progressSum / safeTotal).coerceIn(0f, 1f),
+                        contextLabel = contextLabel,
+                        formatLabel = formatLabel,
                     )
                 }
 
-                activeDownloadIds.isEmpty() && batchSummary != null -> {
-                    batchSummary?.let { DownloadPopupState.Summary(it) }
+                !hasAnyActiveWork && effectiveSummary != null -> {
+                    DownloadPopupState.Summary(
+                        summary = effectiveSummary,
+                        contextLabel = contextLabel,
+                        formatLabel = formatLabel,
+                    )
                 }
 
                 else -> null
@@ -190,7 +343,6 @@ fun BoxScope.GlobalDialogsHost(
         }
     val bottomSheetPageState = LocalBottomSheetPageState.current
     val menuState = LocalMenuState.current
-    val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
 
     var latestVersionName by remember { mutableStateOf(BuildConfig.VERSION_NAME) }
@@ -395,26 +547,63 @@ fun BoxScope.GlobalDialogsHost(
             val currentState = downloadPopupState
             if (currentState is DownloadPopupState.Summary) {
                 downloadUtil.dismissBatchSummary()
+                qobuzSummary = null
             }
-            val route =
-                when (currentState) {
-                    is DownloadPopupState.Active -> "auto_playlist/downloaded?tab=progress"
-                    is DownloadPopupState.Summary ->
-                        if (currentState.summary.failed > 0) {
-                            "auto_playlist/downloaded?tab=progress"
-                        } else {
-                            "auto_playlist/downloaded"
-                        }
-                    null -> "auto_playlist/downloaded"
+            val action =
+                resolveDownloadPopupAction(
+                    isActive = currentState is DownloadPopupState.Active,
+                    hasFailures = currentState is DownloadPopupState.Summary && currentState.summary.failed > 0,
+                    destination = downloadDestination,
+                )
+            when (action) {
+                is DownloadPopupClickAction.Navigate -> {
+                    action.downloadsTab?.let(DownloadLibraryTabBus::requestTab)
+                    navController.navigate(action.route) {
+                        launchSingleTop = true
+                    }
                 }
-            navController.navigate(route) {
-                launchSingleTop = true
+
+                is DownloadPopupClickAction.PlaySingleTrack -> {
+                    val conn = playerConnection
+                    if (conn == null) {
+                        DownloadLibraryTabBus.requestTab(DownloadLibraryTab.DOWNLOADED)
+                        navController.navigate("auto_playlist/downloaded") {
+                            launchSingleTop = true
+                        }
+                    } else {
+                        val track = action.track
+                        coroutineScope.launch {
+                            val metadata =
+                                withContext(Dispatchers.IO) {
+                                    runCatching { database.getSongsByIds(listOf(track.songId)).firstOrNull()?.toMediaMetadata() }
+                                        .getOrNull()
+                                        ?: MediaMetadata(
+                                            id = track.songId,
+                                            title = track.title.ifBlank { track.songId },
+                                            artists =
+                                                listOfNotNull(track.artist.takeIf(String::isNotBlank))
+                                                    .map { MediaMetadata.Artist(id = null, name = it) },
+                                            duration = -1,
+                                            thumbnailUrl = track.thumbnailUrl,
+                                        )
+                                }
+                            conn.playQueue(
+                                ListQueue(
+                                    title = metadata.title,
+                                    items = listOf(metadata.toMediaItem()),
+                                    startIndex = 0,
+                                ),
+                            )
+                            onExpandPlayer()
+                        }
+                    }
+                }
             }
         },
         onCancelDownloads = {
+            activeSessionDismissed = true
             val idsToCancel = activeDownloadIds.toList()
             if (idsToCancel.isNotEmpty()) {
-                activeSessionDismissed = true
                 PlaylistDownloadCoordinator.cancelYouTubeRequests(
                     context = context,
                     songIds = idsToCancel.toSet(),
@@ -422,11 +611,31 @@ fun BoxScope.GlobalDialogsHost(
                 )
                 sendRemoveDownloads(context, idsToCancel)
             }
+            if (activeQobuzIds.isNotEmpty() || identifyingJobs.isNotEmpty()) {
+                val appContext = context.applicationContext
+                val finishedQobuzSongIds =
+                    qobuzWorkInfos
+                        .asSequence()
+                        .filter { it.state == WorkInfo.State.SUCCEEDED }
+                        .flatMap { info ->
+                            info.tags.mapNotNull { tag ->
+                                tag.removePrefix(FlacDownloader.SONG_TAG_PREFIX).takeIf { it != tag }
+                            }
+                        }.toSet()
+                coroutineScope.launch(Dispatchers.IO) {
+                    PlaylistDownloadCoordinator.stopIdentifying(appContext)
+                    WorkManager.getInstance(appContext).cancelAllWorkByTag(FlacDownloader.TAG)
+                    PlaylistDownloadCoordinator.onQobuzQueueCancelled(appContext, finishedQobuzSongIds)
+                }
+            }
         },
         onDismiss = {
             when (downloadPopupState) {
                 is DownloadPopupState.Active -> activeSessionDismissed = true
-                is DownloadPopupState.Summary -> downloadUtil.dismissBatchSummary()
+                is DownloadPopupState.Summary -> {
+                    downloadUtil.dismissBatchSummary()
+                    qobuzSummary = null
+                }
                 null -> Unit
             }
         },

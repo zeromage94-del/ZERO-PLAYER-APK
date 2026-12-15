@@ -77,6 +77,7 @@ import moe.rukamori.archivetune.ui.scaffold.HeaderHazeBackdrop
 import moe.rukamori.archivetune.ui.scaffold.rememberHeaderScrollProgress
 import moe.rukamori.archivetune.ui.screens.settings.SpotifyLoginFallback
 import moe.rukamori.archivetune.ui.screens.settings.SpotifyLoginSheet
+import moe.rukamori.archivetune.ui.screens.playlist.download.pendingYoutubeIds
 import moe.rukamori.archivetune.ui.utils.backToMain
 import moe.rukamori.archivetune.utils.rememberPreference
 
@@ -106,6 +107,13 @@ fun SpotifyLikedSongsScreen(
     val coroutineScope = rememberCoroutineScope()
     val menuState = LocalMenuState.current
     val haptics = rememberYumaHaptics()
+    val downloadUtil = moe.rukamori.archivetune.ui.main.LocalDownloadUtil.current
+    val likedDownloadLauncher = moe.rukamori.archivetune.ui.screens.playlist.download.rememberPlaylistDownloadLauncher()
+    moe.rukamori.archivetune.ui.screens.playlist.download.PlaylistDownloadLauncherDialogs(likedDownloadLauncher)
+    val likedDownloadJob by remember {
+        moe.rukamori.archivetune.download.PlaylistDownloadCoordinator.jobs.map { it["spotify_liked"] }
+    }.collectAsStateWithLifecycle(initialValue = null)
+    val likedTitle = androidx.compose.ui.res.stringResource(R.string.spotify_liked_songs)
     val isPlaying by playerConnection?.isPlaying?.collectAsStateWithLifecycle()
         ?: remember { mutableStateOf(false) }
     val mediaMetadata by playerConnection?.mediaMetadata?.collectAsStateWithLifecycle()
@@ -310,11 +318,43 @@ fun SpotifyLikedSongsScreen(
                             onRefresh = viewModel::refresh,
                             onPlay = { playPlaylist() },
                             onShuffle = { playPlaylist(shuffled = true) },
+                            onDownload = {
+                                likedDownloadLauncher.open(
+                                    scope = coroutineScope,
+                                    jobId = "spotify_liked",
+                                    name = likedTitle,
+                                    loadSeeds = {
+                                        tracks.distinctBy { it.id }.map(moe.rukamori.archivetune.download.DownloadTrackSeed::of)
+                                    },
+                                )
+                            },
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
                                     .padding(top = systemBarsTopPadding + AppBarHeight),
                         )
+                    }
+                    if (likedDownloadJob != null) {
+                        item(key = "spotify_liked_download_panel") {
+                            moe.rukamori.archivetune.ui.screens.playlist.download.PlaylistDownloadPanelHost(
+                                playlistId = "spotify_liked",
+                                downloadUtil = downloadUtil,
+                                onResume = database?.takeIf { tracks.isNotEmpty() }?.let { db ->
+                                    { format ->
+                                        moe.rukamori.archivetune.download.PlaylistDownloadCoordinator.start(
+                                            context = context,
+                                            database = db,
+                                            playlistId = "spotify_liked",
+                                            tracks = tracks,
+                                            alreadyDownloadedIds = downloadUtil.completedDownloadIds.value,
+                                            format = format,
+                                            pendingYoutubeIds = downloadUtil.pendingYoutubeIds(),
+                                            playlistTitle = likedTitle,
+                                        )
+                                    }
+                                },
+                            )
+                        }
                     }
                 }
 

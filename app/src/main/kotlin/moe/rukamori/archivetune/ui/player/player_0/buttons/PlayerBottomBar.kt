@@ -20,6 +20,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import moe.rukamori.archivetune.R
@@ -54,6 +56,7 @@ fun PlayerBottomBar(
     ) {
         AiryIconButton(
             iconRes = R.drawable.lyrics,
+            contentDescription = stringResource(R.string.lyrics),
             tint = lyricsColor,
             size = BottomBarIconSize,
             enabled = enabled
@@ -62,6 +65,7 @@ fun PlayerBottomBar(
         }
         AiryIconButton(
             iconRes = R.drawable.queue_music,
+            contentDescription = stringResource(R.string.queue),
             tint = queueColor,
             size = BottomBarIconSize,
             enabled = enabled
@@ -74,6 +78,7 @@ fun PlayerBottomBar(
 @Composable
 private fun AiryIconButton(
     iconRes: Int,
+    contentDescription: String,
     tint: Color,
     size: androidx.compose.ui.unit.Dp,
     isActive: Boolean = false,
@@ -95,7 +100,13 @@ private fun AiryIconButton(
             .clip(CircleShape)
             .then(
                 if (enabled) {
-                    Modifier.clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+                    Modifier.clickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        role = Role.Button,
+                        onClickLabel = contentDescription,
+                        onClick = onClick,
+                    )
                 } else {
                     Modifier
                 }
@@ -105,7 +116,7 @@ private fun AiryIconButton(
     ) {
         Icon(
             painter = painterResource(id = iconRes),
-            contentDescription = null,
+            contentDescription = contentDescription,
             tint = tint,
             modifier = Modifier.size(size)
         )

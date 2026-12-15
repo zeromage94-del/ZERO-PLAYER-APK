@@ -53,7 +53,21 @@ class SpotifyPlaylistDownloadOrderTest {
         every { DownloadService.sendAddDownload(any(), any(), any(), any<Boolean>()) } answers { steps += "enqueue" }
         mockkObject(FlacDownloader)
         every { FlacDownloader.safManager(any()) } returns mockk()
-        every { FlacDownloader.downloadFlac(any(), any(), any(), any(), any(), any(), any(), any()) } answers { steps += "enqueue" }
+        every {
+            FlacDownloader.downloadFlac(
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+            )
+        } answers { steps += "enqueue" }
     }
 
     @After

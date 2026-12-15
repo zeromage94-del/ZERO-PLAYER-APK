@@ -26,6 +26,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.flow.map
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -128,6 +130,15 @@ fun AutoPlaylistScreen(
 
     val searchState = rememberAutoPlaylistSearchState(songs)
     val downloadUiState = rememberAutoPlaylistDownloadState(songs)
+    val autoDownloadScope = rememberCoroutineScope()
+    val autoDownloadUtil = moe.rukamori.archivetune.ui.main.LocalDownloadUtil.current
+    val autoDatabase = moe.rukamori.archivetune.ui.main.LocalDatabase.current
+    val autoDownloadLauncher = moe.rukamori.archivetune.ui.screens.playlist.download.rememberPlaylistDownloadLauncher()
+    moe.rukamori.archivetune.ui.screens.playlist.download.PlaylistDownloadLauncherDialogs(autoDownloadLauncher)
+    val autoJobId = "auto_playlist:$playlistId"
+    val autoDownloadJob by remember(autoJobId) {
+        moe.rukamori.archivetune.download.PlaylistDownloadCoordinator.jobs.map { it[autoJobId] }
+    }.collectAsStateWithLifecycle(initialValue = null)
 
     LaunchedEffect(ytmSync, playlistType) {
         if (ytmSync && playlistType == PlaylistType.LIKE) {
@@ -234,16 +245,15 @@ fun AutoPlaylistScreen(
                                     songIds = activeIds,
                                 )
                             } else {
-                                sendAddMissingDownloads(
-                                    context = context,
-                                    songs =
-                                        songs.map {
-                                            HeaderDownloadItem(
-                                                id = it.song.id,
-                                                title = it.song.title,
-                                            )
-                                        },
-                                    downloads = downloadUiState.downloads,
+                                autoDownloadLauncher.open(
+                                    scope = autoDownloadScope,
+                                    jobId = autoJobId,
+                                    name = playlist,
+                                    loadSeeds = {
+                                        songs.mapIndexed { idx, song ->
+                                            moe.rukamori.archivetune.download.DownloadTrackSeed.of(song, trackNumber = idx + 1)
+                                        }
+                                    },
                                 )
                             }
                         },
@@ -259,6 +269,29 @@ fun AutoPlaylistScreen(
                         systemBarsTopPadding = systemBarsTopPadding,
                         likeLength = likeLength,
                     )
+                }
+                if (autoDownloadJob != null) {
+                    item(key = "auto_playlist_download_panel") {
+                        moe.rukamori.archivetune.ui.screens.playlist.download.PlaylistDownloadPanelHost(
+                            playlistId = autoJobId,
+                            downloadUtil = autoDownloadUtil,
+                            onResume = songs.takeIf { it.isNotEmpty() }?.let { currentSongs ->
+                                { format ->
+                                    moe.rukamori.archivetune.download.PlaylistDownloadCoordinator.startSeeds(
+                                        context = context,
+                                        database = autoDatabase,
+                                        playlistId = autoJobId,
+                                        seeds = currentSongs.mapIndexed { idx, song ->
+                                            moe.rukamori.archivetune.download.DownloadTrackSeed.of(song, trackNumber = idx + 1)
+                                        },
+                                        alreadyDownloadedIds = autoDownloadUtil.completedDownloadIds.value,
+                                        format = format,
+                                        playlistTitle = playlist,
+                                    )
+                                }
+                            },
+                        )
+                    }
                 }
             }
 

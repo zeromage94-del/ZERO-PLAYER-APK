@@ -110,15 +110,25 @@ internal fun YouTubeAlbumMenuContent(
                 },
                 onDownload = {
                     // Mesmo seletor das playlists: FLAC Qobuz, MP3 320 Qobuz ou YouTube Music.
-                    album?.let { current ->
-                        val songs = current.songs
-                        downloadLauncher.open(
-                            scope = launcherScope,
-                            jobId = albumDownloadJobId(current.album.id),
-                            name = current.album.title,
-                            loadSeeds = { songs.mapIndexed { index, song -> DownloadTrackSeed.of(song, trackNumber = index + 1) } },
-                        )
-                    }
+                    val cachedSongs = album?.songs.orEmpty()
+                    downloadLauncher.open(
+                        scope = launcherScope,
+                        jobId = albumDownloadJobId(album?.album?.id ?: albumItem.id),
+                        name = album?.album?.title ?: albumItem.title,
+                        loadSeeds = {
+                            if (cachedSongs.isNotEmpty()) {
+                                cachedSongs.mapIndexed { index, song -> DownloadTrackSeed.of(song, trackNumber = index + 1) }
+                            } else {
+                                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    moe.rukamori.archivetune.innertube.YouTube.album(albumItem.id)
+                                        .getOrNull()
+                                        ?.songs
+                                        .orEmpty()
+                                        .mapIndexed { index, songItem -> DownloadTrackSeed.of(songItem, trackNumber = index + 1) }
+                                }
+                            }
+                        },
+                    )
                 },
             )
         }

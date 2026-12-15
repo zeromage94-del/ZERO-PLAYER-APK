@@ -21,6 +21,7 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import moe.rukamori.archivetune.ui.main.LocalDownloadUtil
 import moe.rukamori.archivetune.R
+import moe.rukamori.archivetune.download.DownloadDestinationTracker
 import moe.rukamori.archivetune.download.FlacDownloader
 import moe.rukamori.archivetune.playback.ExoDownloadService
 import moe.rukamori.archivetune.ui.settings.SettingsDimensions
@@ -48,7 +49,12 @@ fun DownloadMenuContent(
     )
 
     val hasFlac = rememberCanDownloadFlac()
-    val totalRows = 1 + (if (hasFlac) 1 else 0) + (if (externalDownloaderEnabled) 1 else 0)
+    val flacWorkInfos by WorkManager.getInstance(context)
+        .getWorkInfosForUniqueWorkFlow("flac_download_${state.trackUrl}")
+        .collectAsState(emptyList())
+    val flacWorkState = flacWorkInfos.firstOrNull()?.state
+    val showMp3Row = hasFlac && flacWorkState != WorkInfo.State.RUNNING && flacWorkState != WorkInfo.State.ENQUEUED && flacWorkState != WorkInfo.State.SUCCEEDED
+    val totalRows = 1 + (if (hasFlac) 1 else 0) + (if (showMp3Row) 1 else 0) + (if (externalDownloaderEnabled) 1 else 0)
     var currentRow = 0
 
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -109,6 +115,12 @@ fun DownloadMenuContent(
                     subtitle = stringResource(R.string.standard_download_desc),
                     iconResId = R.drawable.download,
                     onClick = {
+                        DownloadDestinationTracker.recordSingleTrack(
+                            songId = state.trackUrl,
+                            title = state.title,
+                            artist = state.artist,
+                            thumbnailUrl = state.coverUrl,
+                        )
                         val downloadRequest = DownloadRequest
                             .Builder(state.trackUrl, state.trackUrl.toUri())
                             .setCustomCacheKey(state.trackUrl)
@@ -129,10 +141,6 @@ fun DownloadMenuContent(
 
         if (hasFlac) {
             Spacer(modifier = Modifier.height(SettingsDimensions.SegmentedItemGap))
-            val flacWorkInfos by WorkManager.getInstance(context)
-                .getWorkInfosForUniqueWorkFlow("flac_download_${state.trackUrl}")
-                .collectAsState(emptyList())
-            val flacWorkState = flacWorkInfos.firstOrNull()?.state
 
             when (flacWorkState) {
                 WorkInfo.State.RUNNING, WorkInfo.State.ENQUEUED -> {
@@ -190,6 +198,28 @@ fun DownloadMenuContent(
                         count = totalRows,
                     )
                 }
+            }
+
+            if (showMp3Row) {
+                Spacer(modifier = Modifier.height(SettingsDimensions.SegmentedItemGap))
+                CompactMenuRow(
+                    title = stringResource(R.string.playlist_format_mp3_title),
+                    subtitle = "MP3 320 kbps direto do Qobuz",
+                    iconResId = R.drawable.download,
+                    onClick = {
+                        FlacDownloader.downloadFlac(
+                            context = context,
+                            songId = state.trackUrl,
+                            title = state.title,
+                            artist = state.artist,
+                            album = "",
+                            formatId = FlacDownloader.FORMAT_MP3_320,
+                            replacePending = true,
+                        )
+                    },
+                    index = currentRow++,
+                    count = totalRows,
+                )
             }
         }
 

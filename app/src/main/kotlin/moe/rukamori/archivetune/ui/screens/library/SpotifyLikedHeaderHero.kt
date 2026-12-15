@@ -61,6 +61,7 @@ fun SpotifyLikedHeaderHero(
     onRefresh: () -> Unit,
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
+    onDownload: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -152,6 +153,7 @@ fun SpotifyLikedHeaderHero(
 
         val refreshLabel = stringResource(R.string.spotify_reload_playlist)
         val shuffleLabel = stringResource(R.string.shuffle)
+        val downloadLabel = stringResource(R.string.action_download)
 
         Row(
             modifier =
@@ -277,6 +279,41 @@ fun SpotifyLikedHeaderHero(
                         },
                     modifier = Modifier.size(SettingsDimensions.RowIconInnerSize),
                 )
+            }
+
+            if (onDownload != null) {
+                Box(
+                    modifier =
+                        Modifier
+                            .size(48.dp)
+                            .yumaClickable(
+                                enabled = hasTracks,
+                                pressedScale = SettingsAnimations.PressScale,
+                                onClick = onDownload,
+                            )
+                            .yumaGlassCard(
+                                shape = CircleShape,
+                                backgroundColor = LocalYumaColors.current.glassBackground,
+                            )
+                            .clip(CircleShape)
+                            .semantics(mergeDescendants = true) {
+                                contentDescription = downloadLabel
+                                role = Role.Button
+                            },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.download),
+                        contentDescription = null,
+                        tint =
+                            if (hasTracks) {
+                                MaterialTheme.colorScheme.onSurface
+                            } else {
+                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                            },
+                        modifier = Modifier.size(SettingsDimensions.RowIconInnerSize),
+                    )
+                }
             }
         }
 

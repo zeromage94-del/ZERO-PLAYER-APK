@@ -18,6 +18,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.ui.haptics.rememberYumaHaptics
@@ -77,6 +79,7 @@ fun PlayerControlCapsule(
             // 1. ШАФЛ
             CapsuleIconButton(
                 iconRes = R.drawable.ic_shuffle,
+                contentDescription = stringResource(R.string.shuffle),
                 tint = shuffleColor,
                 onClick = {
                     haptics.click()
@@ -89,6 +92,7 @@ fun PlayerControlCapsule(
             // 2. SHARE
             CapsuleIconButton(
                 iconRes = R.drawable.ic_share,
+                contentDescription = stringResource(R.string.share),
                 tint = InactiveButtonColor,
                 onClick = {
                     haptics.click()
@@ -101,6 +105,7 @@ fun PlayerControlCapsule(
             // 3. LIKE
             CapsuleIconButton(
                 iconRes = if (state.isLiked) R.drawable.ic_heart_filled else R.drawable.ic_heart_outline,
+                contentDescription = stringResource(if (state.isLiked) R.string.action_remove_like else R.string.action_like),
                 tint = heartColor,
                 onClick = {
                     val now = System.currentTimeMillis()
@@ -117,6 +122,7 @@ fun PlayerControlCapsule(
             // 4. LYRICS
             CapsuleIconButton(
                 iconRes = R.drawable.ic_lyrics,
+                contentDescription = stringResource(R.string.lyrics),
                 tint = InactiveButtonColor,
                 onClick = {
                     haptics.click()
@@ -129,6 +135,7 @@ fun PlayerControlCapsule(
             // 5. ПОВТОР
             CapsuleIconButton(
                 iconRes = repeatIcon,
+                contentDescription = stringResource(R.string.repeat),
                 tint = repeatColor,
                 onClick = {
                     haptics.click()
@@ -142,6 +149,7 @@ fun PlayerControlCapsule(
 @Composable
 private fun CapsuleIconButton(
     iconRes: Int,
+    contentDescription: String,
     tint: Color,
     onClick: () -> Unit
 ) {
@@ -164,13 +172,15 @@ private fun CapsuleIconButton(
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
-                onClick = onClick
+                role = Role.Button,
+                onClickLabel = contentDescription,
+                onClick = onClick,
             ),
         contentAlignment = Alignment.Center
     ) {
         Icon(
             painter = painterResource(id = iconRes),
-            contentDescription = null,
+            contentDescription = contentDescription,
             tint = tint,
             modifier = Modifier.size(ButtonIconSize) // Используем константу
         )

@@ -33,6 +33,7 @@ fun HomeSectionHeader(
     modifier: Modifier = Modifier,
     label: String? = null,
     thumbnail: (@Composable () -> Unit)? = null,
+    trailingContent: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
 ) {
     Row(
@@ -68,6 +69,7 @@ fun HomeSectionHeader(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        trailingContent?.invoke()
         if (onClick != null) {
             Icon(
                 painter = painterResource(R.drawable.arrow_forward),
