@@ -596,7 +596,10 @@ jobs:
           - `app-gms-mobile-universal-release.apk`: funciona em qualquer celular (arquivo maior).
           - `app-foss-*`: variante sem serviços do Google (sem Chromecast).
 
-          **Novidades desta versão (2.0.13)**
+          **Novidades desta versão (2.0.14)**
+          - Menos bloqueios e avisos do Google Play Protect: removida a permissão `REQUEST_INSTALL_PACKAGES` (o botão de atualização agora abre a página oficial da Release no navegador e o onboarding não pede mais "Instalar apps desconhecidos") e adicionada a flag `neverForLocation` em `BLUETOOTH_SCAN`.
+
+          **Da versão 2.0.13**
           - Fluidez em 120 Hz: troca de abas em Downloads muito mais rápida (filtragem/ordenação fora da thread principal e páginas mantidas em memória), redução de quedas de quadro nas letras sincronizadas (desfoque pausado durante rolagem e quantizado) e congelamento do fundo animado durante o arrasto do Full Player.
           - Letras sincronizadas mais legíveis: máscara de fade aplicada acima da barra de transporte inferior, impedindo que o texto desfocado vaze atrás do tempo da música e dos botões.
           - Clareza na fila e nos downloads: selo `YT · Fallback` para identificar faixas baixadas pelo YouTube Music via fallback automático do Qobuz, resumo de fallback e aviso de "Aguardando nova tentativa…" / "Aguardando conexão…" na fila do Qobuz.
