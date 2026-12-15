@@ -23,16 +23,30 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.unit.dp
+import moe.rukamori.archivetune.constants.RemoveYoutubeCopyAfterFlacUpgradeKey
+import moe.rukamori.archivetune.utils.rememberPreference
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -257,11 +271,63 @@ private fun DownloadPager(
     viewModel: DownloadLibraryViewModel,
 ) {
     val qobuzItems by viewModel.qobuzDownloads.collectAsStateWithLifecycle()
+    val qobuzAlbumGroups by viewModel.qobuzAlbumGroups.collectAsStateWithLifecycle()
+    val qobuzGroupMode by viewModel.qobuzGroupMode.collectAsStateWithLifecycle()
     val qobuzQueue by viewModel.qobuzQueue.collectAsStateWithLifecycle()
     val batch by viewModel.batch.collectAsStateWithLifecycle()
     val formatFilter by viewModel.formatFilter.collectAsStateWithLifecycle()
     val fallbackUpgradeIds by viewModel.fallbackUpgradeIds.collectAsStateWithLifecycle()
     val canDownloadFlac = moe.rukamori.archivetune.utils.rememberCanDownloadFlac()
+    var showUpgradeConfirm by remember { mutableStateOf(false) }
+    val (removeYtAfterUpgrade, onRemoveYtAfterUpgrade) = rememberPreference(RemoveYoutubeCopyAfterFlacUpgradeKey, false)
+    if (showUpgradeConfirm && fallbackUpgradeIds.isNotEmpty()) {
+        AlertDialog(
+            onDismissRequest = { showUpgradeConfirm = false },
+            title = { Text(stringResource(R.string.downloads_upgrade_fallback_dialog_title)) },
+            text = {
+                Column {
+                    Text(
+                        androidx.compose.ui.res.pluralStringResource(
+                            R.plurals.downloads_upgrade_fallback_dialog_body,
+                            fallbackUpgradeIds.size,
+                            fallbackUpgradeIds.size,
+                        ),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onRemoveYtAfterUpgrade(!removeYtAfterUpgrade) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(
+                            checked = removeYtAfterUpgrade,
+                            onCheckedChange = onRemoveYtAfterUpgrade,
+                        )
+                        Text(
+                            text = stringResource(R.string.downloads_upgrade_fallback_remove_yt_option),
+                            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showUpgradeConfirm = false
+                        viewModel.upgradeFallbackToFlac()
+                    },
+                ) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showUpgradeConfirm = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            },
+        )
+    }
     HorizontalPager(
         state = pagerState,
         beyondViewportPageCount = 1,
@@ -286,6 +352,18 @@ private fun DownloadPager(
             onRetryFailedEntry = viewModel::retryFailed,
             onRetryAllFailed = viewModel::retryAllFailed,
             qobuzItems = qobuzItems,
+            qobuzAlbumGroups = qobuzAlbumGroups,
+            qobuzGroupMode = qobuzGroupMode,
+            onToggleQobuzGroupMode = {
+                viewModel.selectQobuzGroupMode(
+                    if (qobuzGroupMode == moe.rukamori.archivetune.viewmodels.QobuzGroupMode.TRACKS) {
+                        moe.rukamori.archivetune.viewmodels.QobuzGroupMode.ALBUMS
+                    } else {
+                        moe.rukamori.archivetune.viewmodels.QobuzGroupMode.TRACKS
+                    },
+                )
+            },
+            onPlayQobuzAlbum = viewModel::playQobuzAlbum,
             onPlayQobuz = viewModel::playQobuz,
             onRemoveQobuz = viewModel::requestRemoveQobuz,
             qobuzQueue = qobuzQueue,
@@ -297,7 +375,7 @@ private fun DownloadPager(
             onPlayAll = { viewModel.playAll(shuffle = false) },
             onShuffleAll = { viewModel.playAll(shuffle = true) },
             fallbackUpgradeCount = if (canDownloadFlac) fallbackUpgradeIds.size else 0,
-            onUpgradeFallbackToFlac = viewModel::upgradeFallbackToFlac,
+            onUpgradeFallbackToFlac = { showUpgradeConfirm = true },
         )
     }
 }

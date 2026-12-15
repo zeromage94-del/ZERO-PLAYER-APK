@@ -211,6 +211,38 @@ fun SpotifyPlaylistScreen(
             showDownloadFormatDialog = true
         }
     }
+    val ytCompletedIds by downloadUtil.completedDownloadIds.collectAsStateWithLifecycle()
+    val dbDownloadedIds by remember(database) {
+        database?.downloadedSongs()?.map { list -> list.mapTo(hashSetOf()) { it.song.id } }
+            ?: kotlinx.coroutines.flow.flowOf(emptySet<String>())
+    }.collectAsStateWithLifecycle(initialValue = emptySet())
+    val newTracksToSyncCount =
+        remember(tracks, ytCompletedIds, dbDownloadedIds, offlineStatus) {
+            val activeDownload =
+                offlineStatus == moe.rukamori.archivetune.download.PlaylistOfflineStatus.DOWNLOADING ||
+                    offlineStatus == moe.rukamori.archivetune.download.PlaylistOfflineStatus.PROCESSING ||
+                    offlineStatus == moe.rukamori.archivetune.download.PlaylistOfflineStatus.QUEUED
+            if (activeDownload || tracks.isEmpty()) {
+                0
+            } else {
+                val allOfflineIds = ytCompletedIds + dbDownloadedIds
+                val aliasGroups =
+                    tracks.map { track ->
+                        val placeholder = "spotify:${track.id}"
+                        listOf(
+                            placeholder,
+                            track.id,
+                            moe.rukamori.archivetune.spotify.SpotifyPlaceholders.streamIdFor(placeholder),
+                        )
+                    }
+                val delta =
+                    moe.rukamori.archivetune.download.PlaylistDeltaCalculator.computeWithAliases(
+                        trackIdGroups = aliasGroups,
+                        downloadedIds = allOfflineIds,
+                    )
+                if (delta.hasNewTracksToSync) delta.missingCount else 0
+            }
+        }
     val systemBarsTopPadding = WindowInsets.systemBars.asPaddingValues().calculateTopPadding()
 
     val showTopBarTitle by remember {
@@ -331,6 +363,8 @@ fun SpotifyPlaylistScreen(
                             onDownload = downloadPlaylist,
                             downloadProgress = downloadProgress,
                             offlineStatus = offlineStatus,
+                            newTracksToSyncCount = newTracksToSyncCount,
+                            onSyncNewTracks = downloadPlaylist,
                         )
                     }
                 }

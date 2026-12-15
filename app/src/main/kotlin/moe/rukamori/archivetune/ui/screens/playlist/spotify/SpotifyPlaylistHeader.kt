@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -54,6 +56,8 @@ internal fun SpotifyPlaylistHeader(
     onDownload: (() -> Unit)? = null,
     downloadProgress: String? = null,
     offlineStatus: PlaylistOfflineStatus = PlaylistOfflineStatus.NOT_DOWNLOADED,
+    newTracksToSyncCount: Int = 0,
+    onSyncNewTracks: (() -> Unit)? = onDownload,
     modifier: Modifier = Modifier,
 ) {
     val hasArtwork = !thumbnailUrl.isNullOrBlank()
@@ -141,6 +145,27 @@ internal fun SpotifyPlaylistHeader(
                 icon = if (offlineStatus == PlaylistOfflineStatus.COMPLETED) R.drawable.offline else R.drawable.download,
                 text = playlistStatusLabel(offlineStatus),
             )
+        }
+
+        if (newTracksToSyncCount > 0 && downloadProgress == null && onSyncNewTracks != null) {
+            Spacer(modifier = Modifier.height(10.dp))
+            FilledTonalButton(onClick = onSyncNewTracks) {
+                Icon(
+                    painter = painterResource(R.drawable.sync),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = pluralStringResource(
+                        R.plurals.playlist_sync_new_tracks,
+                        newTracksToSyncCount,
+                        newTracksToSyncCount,
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
 
         playlist.description?.takeIf(String::isNotBlank)?.let { description ->

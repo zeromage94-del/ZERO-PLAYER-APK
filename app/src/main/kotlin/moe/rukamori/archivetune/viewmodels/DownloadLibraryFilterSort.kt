@@ -37,7 +37,10 @@ internal fun DownloadLibraryUiModel.filteredBy(query: String): DownloadLibraryUi
 internal fun DownloadLibraryUiModel.filteredBy(format: DownloadFormatFilter): DownloadLibraryUiModel =
     when (format) {
         DownloadFormatFilter.ALL, DownloadFormatFilter.YOUTUBE -> this
-        DownloadFormatFilter.FLAC, DownloadFormatFilter.MP3 -> copy(downloadedSections = emptyList())
+        DownloadFormatFilter.FLAC,
+        DownloadFormatFilter.HIRES_24BIT,
+        DownloadFormatFilter.MP3,
+        -> copy(downloadedSections = emptyList())
     }
 
 internal fun QobuzDownloadedItem.matches(
@@ -48,6 +51,7 @@ internal fun QobuzDownloadedItem.matches(
         when (format) {
             DownloadFormatFilter.ALL -> true
             DownloadFormatFilter.FLAC -> badge.startsWith("FLAC")
+            DownloadFormatFilter.HIRES_24BIT -> badge.contains("24-bit", ignoreCase = true)
             DownloadFormatFilter.MP3 -> badge.startsWith("MP3")
             DownloadFormatFilter.YOUTUBE -> false
         }
@@ -55,6 +59,46 @@ internal fun QobuzDownloadedItem.matches(
     return formatMatches &&
         (text.isEmpty() || listOf(title, artist, album).any { it.contains(text, ignoreCase = true) })
 }
+
+internal fun groupQobuzByAlbum(
+    items: List<QobuzDownloadedItem>,
+    singlesLabel: String = "Singles",
+): List<QobuzAlbumGroup> {
+    if (items.isEmpty()) return emptyList()
+    return items
+        .groupBy { item ->
+            val albumName = item.album.trim().ifBlank { singlesLabel }
+            val artistName = item.artist.trim()
+            "${albumName.lowercase()}|${artistName.lowercase()}"
+        }.entries
+        .map { (key, tracks) ->
+            val first = tracks.first()
+            val albumName = first.album.trim().ifBlank { singlesLabel }
+            val artistName = first.artist.trim()
+            val topBadge =
+                tracks.maxByOrNull { badgePriority(it.badge) }?.badge ?: first.badge
+            QobuzAlbumGroup(
+                key = key,
+                album = albumName,
+                artist = artistName,
+                tracks = tracks,
+                totalBytes = tracks.sumOf { it.sizeBytes },
+                topBadge = topBadge,
+            )
+        }.sortedWith(
+            compareBy<QobuzAlbumGroup, String>(String.CASE_INSENSITIVE_ORDER) { it.album }
+                .thenBy(String.CASE_INSENSITIVE_ORDER) { it.artist },
+        )
+}
+
+private fun badgePriority(badge: String): Int =
+    when {
+        badge.contains("24-bit", ignoreCase = true) -> 4
+        badge.contains("16-bit", ignoreCase = true) -> 3
+        badge.startsWith("FLAC", ignoreCase = true) -> 2
+        badge.startsWith("MP3", ignoreCase = true) -> 1
+        else -> 0
+    }
 
 /** How many songs are listed in Downloaded and the space they take. */
 @Immutable

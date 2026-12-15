@@ -22,9 +22,25 @@ enum class DownloadLibraryTab {
 enum class DownloadFormatFilter {
     ALL,
     FLAC,
+    HIRES_24BIT,
     MP3,
     YOUTUBE,
 }
+
+enum class QobuzGroupMode {
+    TRACKS,
+    ALBUMS,
+}
+
+@Immutable
+data class QobuzAlbumGroup(
+    val key: String,
+    val album: String,
+    val artist: String,
+    val tracks: List<moe.rukamori.archivetune.download.QobuzDownloadedItem>,
+    val totalBytes: Long,
+    val topBadge: String,
+)
 
 enum class DownloadLibrarySortField {
     NAME,

@@ -2305,6 +2305,36 @@
     <string name="qobuz_fetch_web_credentials_loading">Fetching public Qobuz web credentials…</string>
     <string name="qobuz_fetch_web_credentials_success">App ID and App Secret updated automatically</string>
     <string name="qobuz_fetch_web_credentials_failed">Could not fetch automatically — you can still paste them manually</string>
+    <string name="qobuz_test_connection">Test Qobuz account</string>
+    <string name="qobuz_test_connection_desc">Verifies your App ID, App Secret, and personal token right now</string>
+    <string name="qobuz_test_connection_loading">Testing Qobuz account and signing…</string>
+    <string name="qobuz_test_connection_missing">Fill in App ID, App Secret, and User Auth Token first</string>
+    <string name="qobuz_test_connection_invalid_token">Invalid or expired User Auth Token (HTTP 401)</string>
+    <string name="qobuz_test_connection_ok">Connected (%1$s) · %2$s · Signing OK</string>
+    <string name="qobuz_test_connection_bad_secret">Account valid (%1$s), but App Secret was rejected — try auto-fetching</string>
+    <string name="qobuz_test_connection_error">Connection test failed: %1$s</string>
+    <string name="qobuz_test_tier_hires">Hi-Res 24-bit</string>
+    <string name="qobuz_test_tier_cd">FLAC 16-bit</string>
+    <string name="qobuz_test_tier_mp3">MP3 only</string>
+    <string name="downloads_upgrade_fallback_dialog_title">Upgrade fallback tracks to FLAC</string>
+    <plurals name="downloads_upgrade_fallback_dialog_body">
+        <item quantity="one">Queue %1$d YouTube fallback track for Qobuz FLAC download?</item>
+        <item quantity="other">Queue %1$d YouTube fallback tracks for Qobuz FLAC download?</item>
+    </plurals>
+    <string name="downloads_upgrade_fallback_remove_yt_option">Remove old YouTube copy after FLAC succeeds</string>
+    <string name="downloads_filter_hires_24bit">Hi-Res 24-bit</string>
+    <string name="downloads_qobuz_albums_summary">%1$d albums · %2$d songs</string>
+    <string name="downloads_group_by_albums">Group by albums</string>
+    <string name="downloads_group_by_tracks">Show individual tracks</string>
+    <plurals name="playlist_sync_new_tracks">
+        <item quantity="one">+%1$d new track · Download new</item>
+        <item quantity="other">+%1$d new tracks · Download new</item>
+    </plurals>
+    <string name="flac_batch_summary_title">Download batch finished</string>
+    <string name="flac_batch_summary_flac">%1$d in FLAC</string>
+    <string name="flac_batch_summary_mp3">%1$d in MP3</string>
+    <string name="flac_batch_summary_youtube_fallback">%1$d via YouTube (fallback)</string>
+    <string name="flac_batch_summary_failed">%1$d failed</string>
     <string name="cleanup_title">Clean up downloads</string>
     <string name="cleanup_working">Working…</string>
     <string name="cleanup_copies">Delete inferior duplicates</string>

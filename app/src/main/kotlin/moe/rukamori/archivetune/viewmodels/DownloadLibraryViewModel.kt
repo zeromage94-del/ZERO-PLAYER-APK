@@ -66,6 +66,8 @@ class DownloadLibraryViewModel
         private val pendingRemoval = MutableStateFlow<DownloadRemovalConfirmation?>(null)
         private val selectedFormat = MutableStateFlow(DownloadFormatFilter.ALL)
         val formatFilter = selectedFormat.asStateFlow()
+        private val selectedQobuzGroupMode = MutableStateFlow(QobuzGroupMode.TRACKS)
+        val qobuzGroupMode = selectedQobuzGroupMode.asStateFlow()
 
         /** Seção "FLAC/MP3 (Qobuz)": arquivos reais no aparelho, filtrados pela busca e pelo formato. */
         val qobuzDownloads =
@@ -74,6 +76,14 @@ class DownloadLibraryViewModel
             }.distinctUntilChanged()
                 .flowOn(Dispatchers.Default)
                 .catch { emit(emptyList()) }
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+        /** Agrupamento por álbum/pasta da seção Qobuz, calculado fora da UI thread para manter 120 Hz. */
+        val qobuzAlbumGroups =
+            qobuzDownloads
+                .map { items -> groupQobuzByAlbum(items) }
+                .distinctUntilChanged()
+                .flowOn(Dispatchers.Default)
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
         /** Downloads do Qobuz na fila ou baixando, para a aba "Em andamento". */
@@ -256,6 +266,25 @@ class DownloadLibraryViewModel
 
         fun selectFormat(format: DownloadFormatFilter) {
             selectedFormat.value = format
+        }
+
+        fun selectQobuzGroupMode(mode: QobuzGroupMode) {
+            selectedQobuzGroupMode.value = mode
+        }
+
+        fun playQobuzAlbum(group: QobuzAlbumGroup) {
+            val items = group.tracks
+            if (items.isEmpty()) return
+            viewModelScope.launch(Dispatchers.IO) {
+                val queue = qobuzMetadata(items)
+                eventChannel.send(
+                    DownloadLibraryEvent.PlaySong(
+                        metadata = queue.first(),
+                        queue = ImmutableList.copyOf(queue),
+                        startIndex = 0,
+                    ),
+                )
+            }
         }
 
         fun activateSearch() {

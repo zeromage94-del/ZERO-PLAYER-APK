@@ -55,16 +55,25 @@ import moe.rukamori.archivetune.ui.screens.settings.components.segmentedSettings
 import moe.rukamori.archivetune.ui.settings.SettingsDimensions
 import moe.rukamori.archivetune.ui.theme.yumaClickable
 import moe.rukamori.archivetune.ui.utils.formatFileSize
+import moe.rukamori.archivetune.viewmodels.QobuzAlbumGroup
+import moe.rukamori.archivetune.viewmodels.QobuzGroupMode
 
 private const val CONTENT_TYPE_QOBUZ_HEADER = "qobuz_header"
 private const val CONTENT_TYPE_QOBUZ_ENTRY = "qobuz_entry"
+private const val CONTENT_TYPE_QOBUZ_ALBUM = "qobuz_album"
 private const val CONTENT_TYPE_QOBUZ_QUEUE = "qobuz_queue"
 private const val CONTENT_TYPE_QOBUZ_FAILED = "qobuz_failed"
 private val DownloadCoverSize = 56.dp
 
-/** Seção "FLAC/MP3 (Qobuz)" da aba Baixados: arquivos reais, com selo de qualidade e remoção. */
+/** Seção "FLAC/MP3 (Qobuz)" da aba Baixados: arquivos reais, agrupáveis por faixas ou álbuns. */
 internal fun LazyListScope.qobuzDownloadSection(
     items: List<QobuzDownloadedItem>,
+    albumGroups: List<QobuzAlbumGroup>,
+    groupMode: QobuzGroupMode,
+    expandedAlbumKeys: Set<String>,
+    onToggleGroupMode: () -> Unit,
+    onToggleExpandAlbum: (String) -> Unit,
+    onPlayAlbum: (QobuzAlbumGroup) -> Unit,
     onPlay: (QobuzDownloadedItem) -> Unit,
     onRemoveAll: () -> Unit,
     onRemove: (QobuzDownloadedItem) -> Unit,
@@ -74,6 +83,7 @@ internal fun LazyListScope.qobuzDownloadSection(
         Row(
             modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp).padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -81,12 +91,34 @@ internal fun LazyListScope.qobuzDownloadSection(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                 )
+                val subtitle =
+                    if (groupMode == QobuzGroupMode.ALBUMS) {
+                        stringResource(
+                            R.string.downloads_qobuz_albums_summary,
+                            albumGroups.size,
+                            items.size,
+                        )
+                    } else {
+                        pluralStringResource(R.plurals.n_song, items.size, items.size)
+                    }
                 Text(
-                    text = pluralStringResource(R.plurals.n_song, items.size, items.size),
+                    text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            YdsHeaderActionButton(
+                icon = if (groupMode == QobuzGroupMode.ALBUMS) R.drawable.music_note else R.drawable.album,
+                contentDescription =
+                    stringResource(
+                        if (groupMode == QobuzGroupMode.ALBUMS) {
+                            R.string.downloads_group_by_tracks
+                        } else {
+                            R.string.downloads_group_by_albums
+                        },
+                    ),
+                onClick = onToggleGroupMode,
+            )
             YdsHeaderActionButton(
                 icon = R.drawable.delete,
                 contentDescription = stringResource(R.string.downloads_qobuz_remove_all),
@@ -95,21 +127,139 @@ internal fun LazyListScope.qobuzDownloadSection(
         }
     }
     item(key = "qobuz_header_gap") { Spacer(Modifier.height(6.dp)) }
-    itemsIndexed(
-        items = items,
-        key = { _, item -> "qobuz:${item.songId}" },
-        contentType = { _, _ -> CONTENT_TYPE_QOBUZ_ENTRY },
-    ) { index, item ->
-        QobuzDownloadRow(
-            item = item,
-            shape = segmentedSettingsItemShape(index, items.size),
-            position = yumaSegmentPosition(index, items.size),
-            onPlay = { onPlay(item) },
-            onRemove = { onRemove(item) },
-            modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp),
-        )
+    if (groupMode == QobuzGroupMode.ALBUMS) {
+        val hasExpanded = expandedAlbumKeys.isNotEmpty() && albumGroups.any { it.key in expandedAlbumKeys }
+        if (!hasExpanded) {
+            itemsIndexed(
+                items = albumGroups,
+                key = { _, group -> "qobuz_album:${group.key}" },
+                contentType = { _, _ -> CONTENT_TYPE_QOBUZ_ALBUM },
+            ) { index, group ->
+                QobuzAlbumRow(
+                    group = group,
+                    expanded = false,
+                    shape = segmentedSettingsItemShape(index, albumGroups.size),
+                    position = yumaSegmentPosition(index, albumGroups.size),
+                    onToggleExpand = { onToggleExpandAlbum(group.key) },
+                    onPlayAlbum = { onPlayAlbum(group) },
+                    modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp),
+                )
+            }
+        } else {
+            albumGroups.forEach { group ->
+                val isExpanded = group.key in expandedAlbumKeys
+                val groupCount = if (isExpanded) 1 + group.tracks.size else 1
+                item(
+                    key = "qobuz_album:${group.key}",
+                    contentType = CONTENT_TYPE_QOBUZ_ALBUM,
+                ) {
+                    QobuzAlbumRow(
+                        group = group,
+                        expanded = isExpanded,
+                        shape = segmentedSettingsItemShape(0, groupCount),
+                        position = yumaSegmentPosition(0, groupCount),
+                        onToggleExpand = { onToggleExpandAlbum(group.key) },
+                        onPlayAlbum = { onPlayAlbum(group) },
+                        modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp),
+                    )
+                }
+                if (isExpanded) {
+                    group.tracks.forEachIndexed { trackIndex, track ->
+                        item(
+                            key = "qobuz_album_track:${group.key}:${track.songId}",
+                            contentType = CONTENT_TYPE_QOBUZ_ENTRY,
+                        ) {
+                            QobuzDownloadRow(
+                                item = track,
+                                shape = segmentedSettingsItemShape(1 + trackIndex, groupCount),
+                                position = yumaSegmentPosition(1 + trackIndex, groupCount),
+                                onPlay = { onPlay(track) },
+                                onRemove = { onRemove(track) },
+                                modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    } else {
+        itemsIndexed(
+            items = items,
+            key = { _, item -> "qobuz:${item.songId}" },
+            contentType = { _, _ -> CONTENT_TYPE_QOBUZ_ENTRY },
+        ) { index, item ->
+            QobuzDownloadRow(
+                item = item,
+                shape = segmentedSettingsItemShape(index, items.size),
+                position = yumaSegmentPosition(index, items.size),
+                onPlay = { onPlay(item) },
+                onRemove = { onRemove(item) },
+                modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp),
+            )
+        }
     }
     item(key = "qobuz_spacer") { Spacer(Modifier.height(SettingsDimensions.SectionSpacing)) }
+}
+
+@Composable
+private fun QobuzAlbumRow(
+    group: QobuzAlbumGroup,
+    expanded: Boolean,
+    shape: Shape,
+    position: YumaSegmentPosition,
+    onToggleExpand: () -> Unit,
+    onPlayAlbum: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalYumaColors.current
+    val coverItem = group.tracks.firstOrNull()
+    Row(
+        modifier =
+            modifier
+                .yumaClickable(pressedScale = SettingsAnimations.PressScale, onClick = onToggleExpand)
+                .yumaGlassCard(
+                    shape = shape,
+                    backgroundColor = colors.glassBackground,
+                    borderColor = colors.glassBorder,
+                    position = position,
+                    strokeWidth = SettingsDimensions.GlassBorderThickness,
+                ).clip(shape)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        DownloadedCover(thumbnailUrl = coverItem?.thumbnailUrl, fileUri = coverItem?.fileUri)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = group.album,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val tracksLabel = pluralStringResource(R.plurals.n_song, group.tracks.size, group.tracks.size)
+            val subtitle = listOf(group.artist, tracksLabel).filter { it.isNotBlank() }.joinToString(" · ")
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            DownloadFormatLine(badge = group.topBadge, sizeBytes = group.totalBytes)
+        }
+        YdsHeaderActionButton(
+            icon = R.drawable.play,
+            contentDescription = stringResource(R.string.play_all),
+            onClick = onPlayAlbum,
+        )
+        YdsHeaderActionButton(
+            icon = if (expanded) R.drawable.expand_less else R.drawable.expand_more,
+            contentDescription = group.album,
+            onClick = onToggleExpand,
+        )
+    }
 }
 
 @Composable

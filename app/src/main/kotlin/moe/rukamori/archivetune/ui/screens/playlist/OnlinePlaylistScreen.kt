@@ -14,12 +14,16 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import kotlinx.coroutines.flow.map
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -65,6 +69,7 @@ import moe.rukamori.archivetune.download.PlaylistDownloadCoordinator
 import moe.rukamori.archivetune.ui.screens.playlist.download.ConfirmRemoveCollectionDownloadsDialog
 import moe.rukamori.archivetune.ui.screens.playlist.download.PlaylistDownloadLauncherDialogs
 import moe.rukamori.archivetune.ui.screens.playlist.download.PlaylistDownloadPanelHost
+import moe.rukamori.archivetune.ui.screens.playlist.download.pendingYoutubeIds
 import moe.rukamori.archivetune.ui.screens.playlist.download.rememberPlaylistDownloadLauncher
 import moe.rukamori.archivetune.ui.screens.playlist.download.youtubePlaylistDownloadJobId
 import moe.rukamori.archivetune.ui.utils.sendRemoveDownloads
@@ -102,6 +107,11 @@ fun OnlinePlaylistScreen(
     val hazeState = remember { HazeState() }
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+
+    val ytCompletedIds by downloadUtil.completedDownloadIds.collectAsStateWithLifecycle()
+    val dbDownloadedIds by remember(database) {
+        database.downloadedSongs().map { list -> list.mapTo(hashSetOf()) { it.song.id } }
+    }.collectAsStateWithLifecycle(initialValue = emptySet())
 
     val searchState = rememberOnlinePlaylistSearchState(songs)
     val downloadUiState = rememberOnlinePlaylistDownloadUiState()
@@ -181,6 +191,22 @@ fun OnlinePlaylistScreen(
     val fallbackCover = remember(viewModel.playlistId) { containerTransformCover("playlist-${viewModel.playlistId}") }
     val artworkBackground = rememberArtworkBackground(uiState.playlist?.thumbnail ?: fallbackCover)
 
+    val pendingYoutubeIds = downloadUtil.pendingYoutubeIds()
+    val newTracksDelta =
+        remember(uiState.songs, ytCompletedIds, dbDownloadedIds, pendingYoutubeIds) {
+            val anyActive = uiState.songs.any { it.id in pendingYoutubeIds }
+            if (anyActive || uiState.songs.isEmpty()) {
+                0
+            } else {
+                val delta =
+                    moe.rukamori.archivetune.download.PlaylistDeltaCalculator.compute(
+                        trackIds = uiState.songs.map { it.id },
+                        downloadedIds = ytCompletedIds + dbDownloadedIds,
+                    )
+                if (delta.hasNewTracksToSync) delta.missingCount else 0
+            }
+        }
+
     ExpressivePullToRefreshBox(
         isRefreshing = uiState.isRefreshing,
         onRefresh = viewModel::refresh,
@@ -215,6 +241,33 @@ fun OnlinePlaylistScreen(
                         downloadUtil = downloadUtil,
                         onResume = null,
                     )
+                }
+
+                if (newTracksDelta > 0) {
+                    item(key = "playlist_sync_new_tracks") {
+                        androidx.compose.foundation.layout.Box(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                            contentAlignment = androidx.compose.ui.Alignment.Center,
+                        ) {
+                            androidx.compose.material3.FilledTonalButton(onClick = actions.onDownload) {
+                                androidx.compose.material3.Icon(
+                                    painter = androidx.compose.ui.res.painterResource(moe.rukamori.archivetune.R.drawable.sync),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
+                                androidx.compose.material3.Text(
+                                    text = androidx.compose.ui.res.pluralStringResource(
+                                        moe.rukamori.archivetune.R.plurals.playlist_sync_new_tracks,
+                                        newTracksDelta,
+                                        newTracksDelta,
+                                    ),
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
                 }
 
                 if (uiState.songs.isEmpty() && uiState.error == null) {

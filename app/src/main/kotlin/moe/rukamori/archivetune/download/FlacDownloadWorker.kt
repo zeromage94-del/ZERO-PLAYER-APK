@@ -499,6 +499,8 @@ class FlacDownloadWorker(
                 youtubeId,
                 outcome.reason.name,
             )
+            FlacBatchSummaryTracker.recordYoutubeFallback()
+            maybeShowBatchSummary()
             Result.success(
                 workDataOf(
                     FlacDownloader.OUT_FALLBACK_SOURCE to FlacDownloader.FALLBACK_SOURCE_YOUTUBE,
@@ -607,7 +609,30 @@ class FlacDownloadWorker(
 
             registerDownloaded(entryPoint, song, title, artist, album, tags)
             if (ext == "flac") {
+                val wasFallback = DownloadFallbackGuard.hasFallbackBadge(song.song.id, context)
                 DownloadFallbackGuard.clearBadge(song.song.id, context)
+                if (wasFallback && (moe.rukamori.archivetune.utils.PreferenceStore.get(
+                        moe.rukamori.archivetune.constants.RemoveYoutubeCopyAfterFlacUpgradeKey,
+                    ) ?: false)
+                ) {
+                    runCatching {
+                        DownloadService.sendRemoveDownload(context, ExoDownloadService::class.java, song.song.id, false)
+                        Timber.tag("FlacDownloadWorker").i(
+                            "Cópia YouTube de fallback removida após upgrade para FLAC: '%s' (%s)",
+                            title,
+                            song.song.id,
+                        )
+                    }
+                }
+                FlacLyricsSidecar.fetchAndSave(
+                    database = entryPoint.database(),
+                    target = target,
+                    songId = song.song.id,
+                    title = song.song.title.ifBlank { title },
+                    artist = artists.firstOrNull().orEmpty(),
+                    durationSeconds = song.song.duration,
+                    baseName = baseName,
+                )
             }
             val savedBytes = saved.bytes.takeIf { it > 0L } ?: tmp.takeIf { it.exists() }?.length() ?: 0L
             val elapsedMs = android.os.SystemClock.elapsedRealtime() - startedAtMs
@@ -624,6 +649,12 @@ class FlacDownloadWorker(
                     Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                 }
             }
+            if (ext == "flac") {
+                FlacBatchSummaryTracker.recordFlac(savedBytes)
+            } else {
+                FlacBatchSummaryTracker.recordMp3(savedBytes)
+            }
+            maybeShowBatchSummary()
             Result.success(androidx.work.workDataOf(FlacDownloader.OUT_BYTES to savedBytes, FlacDownloader.OUT_EXT to ext))
         } catch (e: IOException) {
             // Queda de conexão / disco: retenta (com backoff do WorkManager) até um limite,
@@ -706,6 +737,39 @@ class FlacDownloadWorker(
         cachedQueueCount = count
         lastQueueCountAtMs = now
         return count
+    }
+
+    /** Consulta direta (sem cache de 2s) usada ao concluir para disparar o resumo do lote no último item. */
+    private suspend fun countQueuedOthersFresh(): Int =
+        runCatching {
+            WorkManager.getInstance(context).getWorkInfosByTagFlow(FlacDownloader.TAG).first()
+                .count { it.id != id && !it.state.isFinished }
+        }.getOrDefault(0)
+
+    @SuppressLint("MissingPermission")
+    private suspend fun maybeShowBatchSummary() {
+        val remaining = countQueuedOthersFresh()
+        val summary = FlacBatchSummaryTracker.consumeIfBatchFinished(remaining) ?: return
+        createNotificationChannel()
+        val nm = NotificationManagerCompat.from(context)
+        if (!nm.areNotificationsEnabled()) return
+        val detail =
+            FlacBatchSummaryTracker.formatLine(
+                summary = summary,
+                flacLabel = { n -> context.getString(R.string.flac_batch_summary_flac, n) },
+                mp3Label = { n -> context.getString(R.string.flac_batch_summary_mp3, n) },
+                fallbackLabel = { n -> context.getString(R.string.flac_batch_summary_youtube_fallback, n) },
+                failedLabel = { n -> context.getString(R.string.flac_batch_summary_failed, n) },
+            )
+        val notification =
+            NotificationCompat.Builder(context, "download")
+                .setContentTitle(context.getString(R.string.flac_batch_summary_title))
+                .setContentText(detail)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(detail))
+                .setSmallIcon(R.drawable.download)
+                .setAutoCancel(true)
+                .build()
+        nm.notify(BATCH_SUMMARY_NOTIFICATION_ID, notification)
     }
 
     private suspend fun countFailed(): Int =
@@ -1097,6 +1161,8 @@ class FlacDownloadWorker(
         val nm = NotificationManagerCompat.from(context)
         if (!nm.areNotificationsEnabled()) return
         // Uma notificação só, atualizada a cada falha (antes era mais uma por faixa), com "Tentar de novo" para todas.
+        FlacBatchSummaryTracker.recordFailure()
+        maybeShowBatchSummary()
         val failed = countFailed() + 1 // este ainda não consta como FAILED
         val retryIntent =
             PendingIntent.getBroadcast(
@@ -1173,6 +1239,8 @@ class FlacDownloadWorker(
         const val FAILED_SUMMARY_ID = 0x5A_F1AC
         /** Notificação foreground única (agregada) de todos os downloads FLAC/MP3 em andamento. */
         const val FLAC_DOWNLOAD_NOTIFICATION_ID = 0x5A_F1AD
+        /** Notificação final com resumo agregado do lote (FLAC, MP3, fallback YouTube e tamanho total). */
+        const val BATCH_SUMMARY_NOTIFICATION_ID = 0x5A_F1AE
         // Máximo de reagendamentos do worker (WorkManager) em erro de rede antes de desistir.
         const val MAX_NETWORK_ATTEMPTS = 5
         // Máximo de tentativas internas (com retomada por Range) dentro de um único download.

@@ -8,6 +8,8 @@ package moe.rukamori.archivetune.ui.screens.downloads
 
 import moe.rukamori.archivetune.viewmodels.downloadedSummaryOf
 import moe.rukamori.archivetune.viewmodels.DownloadFormatFilter
+import moe.rukamori.archivetune.viewmodels.QobuzAlbumGroup
+import moe.rukamori.archivetune.viewmodels.QobuzGroupMode
 import moe.rukamori.archivetune.downloads.DownloadBatchProgress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -78,6 +80,10 @@ internal fun DownloadSections(
     onRetryFailedEntry: (DownloadEntryUiModel) -> Unit = onResumeEntry,
     onRetryAllFailed: (Collection<String>) -> Unit = {},
     qobuzItems: List<QobuzDownloadedItem> = emptyList(),
+    qobuzAlbumGroups: List<QobuzAlbumGroup> = emptyList(),
+    qobuzGroupMode: QobuzGroupMode = QobuzGroupMode.TRACKS,
+    onToggleQobuzGroupMode: () -> Unit = {},
+    onPlayQobuzAlbum: (QobuzAlbumGroup) -> Unit = {},
     onPlayQobuz: (QobuzDownloadedItem) -> Unit = {},
     onRemoveQobuz: (List<QobuzDownloadedItem>) -> Unit = {},
     qobuzQueue: QobuzQueueUiModel = QobuzQueueUiModel.Empty,
@@ -92,6 +98,7 @@ internal fun DownloadSections(
     onUpgradeFallbackToFlac: () -> Unit = {},
 ) {
     var expandedItemIds by remember { mutableStateOf(emptySet<String>()) }
+    var expandedQobuzAlbums by remember { mutableStateOf(emptySet<String>()) }
     val nothingListed =
         sections.isEmpty() &&
             if (inProgress) qobuzQueue.count == 0 && qobuzQueue.failedCount == 0 else qobuzItems.isEmpty()
@@ -261,6 +268,15 @@ internal fun DownloadSections(
             }
             qobuzDownloadSection(
                 items = qobuzItems,
+                albumGroups = qobuzAlbumGroups,
+                groupMode = qobuzGroupMode,
+                expandedAlbumKeys = expandedQobuzAlbums,
+                onToggleGroupMode = onToggleQobuzGroupMode,
+                onToggleExpandAlbum = { key ->
+                    expandedQobuzAlbums =
+                        if (key in expandedQobuzAlbums) expandedQobuzAlbums - key else expandedQobuzAlbums + key
+                },
+                onPlayAlbum = onPlayQobuzAlbum,
                 onPlay = onPlayQobuz,
                 onRemoveAll = { onRemoveQobuz(qobuzItems) },
                 onRemove = { onRemoveQobuz(listOf(it)) },

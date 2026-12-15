@@ -31,8 +31,10 @@ import moe.rukamori.archivetune.ui.component.ActionPromptDialog
 import moe.rukamori.archivetune.ui.component.PreferenceEntry
 import moe.rukamori.archivetune.ui.component.PreferenceGroup
 import moe.rukamori.archivetune.ui.component.SwitchPreference
+import moe.rukamori.archivetune.constants.AutoDownloadLyricsWithFlacKey
 import moe.rukamori.archivetune.constants.FlacDownloadChargingOnlyKey
 import moe.rukamori.archivetune.constants.FlacDownloadWifiOnlyKey
+import moe.rukamori.archivetune.constants.RemoveYoutubeCopyAfterFlacUpgradeKey
 import moe.rukamori.archivetune.utils.rememberPreference
 
 /** "Verificar biblioteca": duplicatas, arquivos quebrados e resumo de qualidade dos FLAC baixados. */
@@ -49,6 +51,8 @@ fun LibraryCheckSection() {
 
     val (wifiOnly, onWifiOnly) = rememberPreference(FlacDownloadWifiOnlyKey, false)
     val (chargingOnly, onChargingOnly) = rememberPreference(FlacDownloadChargingOnlyKey, false)
+    val (autoLyrics, onAutoLyrics) = rememberPreference(AutoDownloadLyricsWithFlacKey, true)
+    val (removeYtAfterUpgrade, onRemoveYtAfterUpgrade) = rememberPreference(RemoveYoutubeCopyAfterFlacUpgradeKey, false)
     PreferenceGroup(title = "Downloads FLAC") {
         item {
             SwitchPreference(
@@ -66,6 +70,24 @@ fun LibraryCheckSection() {
                 icon = { Icon(painterResource(R.drawable.download), contentDescription = null) },
                 checked = chargingOnly,
                 onCheckedChange = onChargingOnly,
+            )
+        }
+        item {
+            SwitchPreference(
+                title = { Text("Baixar letra sincronizada (.lrc) junto") },
+                description = "Busca e salva a letra automaticamente com cada FLAC para uso 100% offline.",
+                icon = { Icon(painterResource(R.drawable.lyrics), contentDescription = null) },
+                checked = autoLyrics,
+                onCheckedChange = onAutoLyrics,
+            )
+        }
+        item {
+            SwitchPreference(
+                title = { Text("Remover cópia YouTube após upgrade FLAC") },
+                description = "Quando uma faixa fallback é baixada em FLAC, apaga a cópia antiga do YouTube para economizar espaço.",
+                icon = { Icon(painterResource(R.drawable.delete), contentDescription = null) },
+                checked = removeYtAfterUpgrade,
+                onCheckedChange = onRemoveYtAfterUpgrade,
             )
         }
     }

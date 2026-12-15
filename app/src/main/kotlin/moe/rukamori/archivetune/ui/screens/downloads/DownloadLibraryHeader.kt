@@ -140,6 +140,7 @@ internal fun DownloadFormatChips(
                     when (format) {
                         DownloadFormatFilter.ALL -> stringResource(R.string.downloads_filter_all)
                         DownloadFormatFilter.FLAC -> "FLAC"
+                        DownloadFormatFilter.HIRES_24BIT -> stringResource(R.string.downloads_filter_hires_24bit)
                         DownloadFormatFilter.MP3 -> "MP3"
                         DownloadFormatFilter.YOUTUBE -> "YouTube"
                     },

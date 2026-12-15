@@ -234,12 +234,8 @@ class PlaybackStateHolder(
                         } else {
                             ""
                         }
-                        // Fonte real + formato, ex.: "FLAC | 24-bit/96 kHz" ou "YouTube · FLAC indisponível · OPUS | 160 kbps"
-                        when {
-                            sourceLabel.isBlank() || sourceLabel == "FLAC" -> format
-                            format.isBlank() -> sourceLabel
-                            else -> "$sourceLabel · $format"
-                        }
+                        // Fonte real + formato sem duplicar "FLAC" (ex.: "FLAC Offline · 16-bit / 44.1 kHz").
+                        combineSourceAndFormat(sourceLabel, format)
                     }
                 }
                 .collect { format ->
@@ -335,4 +331,25 @@ class PlaybackStateHolder(
     fun stopSleepTimer() {
         sleepTimer?.stop()
     }
+}
+
+/**
+ * Combina o rótulo de origem (ex.: "FLAC Offline", "YouTube · FLAC indisponível") com o formato
+ * de áudio sem repetir o prefixo do codec ("FLAC Offline · FLAC · 16-bit" -> "FLAC Offline · 16-bit").
+ */
+internal fun combineSourceAndFormat(
+    sourceLabel: String,
+    format: String,
+): String {
+    val src = sourceLabel.trim()
+    val fmt = format.trim()
+    if (src.isBlank() || src.equals("FLAC", ignoreCase = true)) return fmt
+    if (fmt.isBlank()) return src
+    val dedupFmt =
+        if (src.contains("FLAC", ignoreCase = true) && fmt.startsWith("FLAC", ignoreCase = true)) {
+            fmt.removePrefix("FLAC").removePrefix("flac").trimStart(' ', '·', '|', '-').trim()
+        } else {
+            fmt
+        }
+    return if (dedupFmt.isBlank()) src else "$src · $dedupFmt"
 }

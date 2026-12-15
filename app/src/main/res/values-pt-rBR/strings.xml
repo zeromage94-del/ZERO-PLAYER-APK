@@ -2049,7 +2049,7 @@
     <string name="duration_days_hours_minutes_seconds">%1$dd %2$dh %3$dmin %4$ds</string>
     <string name="duration_hours_minutes_seconds">%1$dh %2$dmin %3$ds</string>
     <string name="mixing">Misturando</string>
-    <string name="signal_path_title">Caminho do sinal de áudio</string>
+    <string name="signal_path_title">Caminho do sinal</string>
     <string name="signal_path_stage_source">Fonte</string>
     <string name="signal_path_stage_decoder">Decodificador</string>
     <string name="signal_path_stage_resampler">Reamostrador</string>
@@ -2301,6 +2301,36 @@
     <string name="qobuz_fetch_web_credentials_loading">Buscando credenciais públicas do Qobuz…</string>
     <string name="qobuz_fetch_web_credentials_success">App ID e App Secret atualizados automaticamente</string>
     <string name="qobuz_fetch_web_credentials_failed">Não foi possível buscar automaticamente — você pode colar manualmente</string>
+    <string name="qobuz_test_connection">Testar conta Qobuz</string>
+    <string name="qobuz_test_connection_desc">Valida agora seu App ID, App Secret e token pessoal</string>
+    <string name="qobuz_test_connection_loading">Testando conta e assinatura do Qobuz…</string>
+    <string name="qobuz_test_connection_missing">Preencha App ID, App Secret e Token primeiro</string>
+    <string name="qobuz_test_connection_invalid_token">Token pessoal inválido ou expirado (HTTP 401)</string>
+    <string name="qobuz_test_connection_ok">Conectado (%1$s) · %2$s · Assinatura OK</string>
+    <string name="qobuz_test_connection_bad_secret">Conta válida (%1$s), mas App Secret recusado — tente buscar automaticamente</string>
+    <string name="qobuz_test_connection_error">Falha ao testar conexão: %1$s</string>
+    <string name="qobuz_test_tier_hires">Hi-Res 24-bit</string>
+    <string name="qobuz_test_tier_cd">FLAC 16-bit</string>
+    <string name="qobuz_test_tier_mp3">Apenas MP3</string>
+    <string name="downloads_upgrade_fallback_dialog_title">Atualizar faixas fallback para FLAC</string>
+    <plurals name="downloads_upgrade_fallback_dialog_body">
+        <item quantity="one">Enviar %1$d faixa baixada via YouTube (fallback) para a fila FLAC do Qobuz?</item>
+        <item quantity="other">Enviar %1$d faixas baixadas via YouTube (fallback) para a fila FLAC do Qobuz?</item>
+    </plurals>
+    <string name="downloads_upgrade_fallback_remove_yt_option">Remover cópia antiga do YouTube quando o FLAC concluir</string>
+    <string name="downloads_filter_hires_24bit">Hi-Res 24-bit</string>
+    <string name="downloads_qobuz_albums_summary">%1$d álbuns · %2$d músicas</string>
+    <string name="downloads_group_by_albums">Agrupar por álbuns</string>
+    <string name="downloads_group_by_tracks">Mostrar faixas individuais</string>
+    <plurals name="playlist_sync_new_tracks">
+        <item quantity="one">+%1$d nova faixa · Baixar novidade</item>
+        <item quantity="other">+%1$d novas faixas · Baixar novidades</item>
+    </plurals>
+    <string name="flac_batch_summary_title">Lote de downloads concluído</string>
+    <string name="flac_batch_summary_flac">%1$d em FLAC</string>
+    <string name="flac_batch_summary_mp3">%1$d em MP3</string>
+    <string name="flac_batch_summary_youtube_fallback">%1$d via YouTube (fallback)</string>
+    <string name="flac_batch_summary_failed">%1$d com falha</string>
     <string name="cleanup_title">Limpar downloads</string>
     <string name="cleanup_working">Trabalhando…</string>
     <string name="cleanup_copies">Excluir duplicatas inferiores</string>

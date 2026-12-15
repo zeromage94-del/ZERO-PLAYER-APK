@@ -22,6 +22,8 @@ import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.constants.AudioQuality
 import moe.rukamori.archivetune.constants.FlacQuality
 import moe.rukamori.archivetune.constants.PlaybackSource
+import moe.rukamori.archivetune.flaccore.qbdlx.QobuzConnectionResult
+import moe.rukamori.archivetune.flaccore.qbdlx.QobuzConnectionTester
 import moe.rukamori.archivetune.flaccore.qbdlx.QobuzSecrets
 import moe.rukamori.archivetune.flaccore.qbdlx.QobuzWebCredentialsClient
 import okhttp3.OkHttpClient
@@ -128,9 +130,92 @@ fun PreferenceGroupScope.FlacTokenInputs(
             isMasked = true,
         )
     }
+    item {
+        var testStatus by remember(qobuzAppId, qobuzAppSecret, qobuzUserAuthToken) {
+            mutableStateOf<QobuzTestUiStatus>(QobuzTestUiStatus.Idle)
+        }
+        val scope = rememberCoroutineScope()
+        val description =
+            when (val status = testStatus) {
+                QobuzTestUiStatus.Idle -> stringResource(R.string.qobuz_test_connection_desc)
+                QobuzTestUiStatus.Testing -> stringResource(R.string.qobuz_test_connection_loading)
+                QobuzTestUiStatus.Missing -> stringResource(R.string.qobuz_test_connection_missing)
+                QobuzTestUiStatus.InvalidToken -> stringResource(R.string.qobuz_test_connection_invalid_token)
+                is QobuzTestUiStatus.Connected -> {
+                    val qualityLabel =
+                        when {
+                            status.hiRes -> stringResource(R.string.qobuz_test_tier_hires)
+                            status.lossless -> stringResource(R.string.qobuz_test_tier_cd)
+                            else -> stringResource(R.string.qobuz_test_tier_mp3)
+                        }
+                    if (status.signingValid) {
+                        stringResource(R.string.qobuz_test_connection_ok, qualityLabel, status.planOrName)
+                    } else {
+                        stringResource(R.string.qobuz_test_connection_bad_secret, qualityLabel)
+                    }
+                }
+                is QobuzTestUiStatus.Error -> stringResource(R.string.qobuz_test_connection_error, status.detail)
+            }
+        PreferenceEntry(
+            title = { Text(stringResource(R.string.qobuz_test_connection)) },
+            description = description,
+            icon = { Icon(painterResource(R.drawable.check), null) },
+            isEnabled = testStatus != QobuzTestUiStatus.Testing,
+            onClick = {
+                testStatus = QobuzTestUiStatus.Testing
+                scope.launch {
+                    val client =
+                        OkHttpClient
+                            .Builder()
+                            .connectTimeout(12, TimeUnit.SECONDS)
+                            .readTimeout(20, TimeUnit.SECONDS)
+                            .build()
+                    val result =
+                        QobuzConnectionTester(client).test(
+                            appId = qobuzAppId,
+                            appSecretRaw = qobuzAppSecret,
+                            userAuthToken = qobuzUserAuthToken,
+                        )
+                    testStatus =
+                        when (result) {
+                            QobuzConnectionResult.MissingCredentials -> QobuzTestUiStatus.Missing
+                            QobuzConnectionResult.InvalidToken -> QobuzTestUiStatus.InvalidToken
+                            is QobuzConnectionResult.Connected -> {
+                                val label =
+                                    listOfNotNull(
+                                        result.account.plan?.takeIf(String::isNotBlank),
+                                        result.account.country?.takeIf(String::isNotBlank),
+                                    ).joinToString(" · ").ifBlank { result.account.name.ifBlank { "Qobuz" } }
+                                QobuzTestUiStatus.Connected(
+                                    hiRes = result.account.hiRes,
+                                    lossless = result.account.lossless,
+                                    signingValid = result.signingValid,
+                                    planOrName = label,
+                                )
+                            }
+                            is QobuzConnectionResult.Error -> QobuzTestUiStatus.Error(result.detail)
+                        }
+                }
+            },
+        )
+    }
 }
 
 private enum class QobuzCredsFetchStatus { Idle, Loading, Success, Failed }
+
+private sealed interface QobuzTestUiStatus {
+    data object Idle : QobuzTestUiStatus
+    data object Testing : QobuzTestUiStatus
+    data object Missing : QobuzTestUiStatus
+    data object InvalidToken : QobuzTestUiStatus
+    data class Connected(
+        val hiRes: Boolean,
+        val lossless: Boolean,
+        val signingValid: Boolean,
+        val planOrName: String,
+    ) : QobuzTestUiStatus
+    data class Error(val detail: String) : QobuzTestUiStatus
+}
 
 @Composable
 internal fun PlayerLosslessSection(

@@ -150,6 +150,8 @@ val FlacDownloadQualityKey = stringPreferencesKey("flacDownloadQuality")
 val PlaylistDownloadFormatKey = stringPreferencesKey("playlistDownloadFormat")
 val FlacDownloadWifiOnlyKey = booleanPreferencesKey("flacDownloadWifiOnly")
 val FlacDownloadChargingOnlyKey = booleanPreferencesKey("flacDownloadChargingOnly")
+val AutoDownloadLyricsWithFlacKey = booleanPreferencesKey("autoDownloadLyricsWithFlac")
+val RemoveYoutubeCopyAfterFlacUpgradeKey = booleanPreferencesKey("removeYoutubeCopyAfterFlacUpgrade")
 val AudioQualityKey = stringPreferencesKey("audioQuality")
 
 val NetworkMeteredKey = booleanPreferencesKey("networkMetered")
