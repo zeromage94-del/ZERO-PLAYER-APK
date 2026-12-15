@@ -18,6 +18,8 @@ import moe.rukamori.archivetune.download.DownloadPopupClickAction
 import moe.rukamori.archivetune.download.FlacDownloader
 import moe.rukamori.archivetune.download.PlaylistDownloadCoordinator
 import moe.rukamori.archivetune.download.PlaylistDownloadPhase
+import moe.rukamori.archivetune.download.isSameDownloadDestinationRoute
+import moe.rukamori.archivetune.download.resolveConcreteNavRoute
 import moe.rukamori.archivetune.download.resolveDownloadPopupAction
 import moe.rukamori.archivetune.extensions.toMediaItem
 import moe.rukamori.archivetune.models.MediaMetadata
@@ -132,6 +134,7 @@ fun BoxScope.GlobalDialogsHost(
     updateChannel: UpdateChannel = defaultUpdateChannel,
     coroutineScope: CoroutineScope = rememberCoroutineScope(),
     onExpandPlayer: () -> Unit = {},
+    onCollapsePlayer: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val database = LocalDatabase.current
@@ -541,9 +544,15 @@ fun BoxScope.GlobalDialogsHost(
                 ).zIndex(10f),
     )
 
+    var lastDownloadPopupClickAtMs by remember { mutableStateOf(0L) }
+
     DownloadBatchSummaryPopup(
         state = downloadPopupState,
         onOpenDownloads = {
+            val nowMs = android.os.SystemClock.elapsedRealtime()
+            if (nowMs - lastDownloadPopupClickAtMs < 400L) return@DownloadBatchSummaryPopup
+            lastDownloadPopupClickAtMs = nowMs
+
             val currentState = downloadPopupState
             if (currentState is DownloadPopupState.Summary) {
                 downloadUtil.dismissBatchSummary()
@@ -558,8 +567,16 @@ fun BoxScope.GlobalDialogsHost(
             when (action) {
                 is DownloadPopupClickAction.Navigate -> {
                     action.downloadsTab?.let(DownloadLibraryTabBus::requestTab)
-                    navController.navigate(action.route) {
-                        launchSingleTop = true
+                    onCollapsePlayer()
+                    val currentEntry = navController.currentBackStackEntry
+                    val currentConcreteRoute =
+                        resolveConcreteNavRoute(currentEntry?.destination?.route) { argKey ->
+                            currentEntry?.arguments?.getString(argKey)
+                        }
+                    if (!isSameDownloadDestinationRoute(currentConcreteRoute, action.route)) {
+                        navController.navigate(action.route) {
+                            launchSingleTop = true
+                        }
                     }
                 }
 
@@ -567,8 +584,16 @@ fun BoxScope.GlobalDialogsHost(
                     val conn = playerConnection
                     if (conn == null) {
                         DownloadLibraryTabBus.requestTab(DownloadLibraryTab.DOWNLOADED)
-                        navController.navigate("auto_playlist/downloaded") {
-                            launchSingleTop = true
+                        onCollapsePlayer()
+                        val currentEntry = navController.currentBackStackEntry
+                        val currentConcreteRoute =
+                            resolveConcreteNavRoute(currentEntry?.destination?.route) { argKey ->
+                                currentEntry?.arguments?.getString(argKey)
+                            }
+                        if (!isSameDownloadDestinationRoute(currentConcreteRoute, "auto_playlist/downloaded")) {
+                            navController.navigate("auto_playlist/downloaded") {
+                                launchSingleTop = true
+                            }
                         }
                     } else {
                         val track = action.track

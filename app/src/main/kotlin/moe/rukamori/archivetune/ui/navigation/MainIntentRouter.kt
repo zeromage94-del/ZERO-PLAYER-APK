@@ -25,6 +25,7 @@ import moe.rukamori.archivetune.playback.service.MusicServiceBinding
 import moe.rukamori.archivetune.spotify.Spotify
 import moe.rukamori.archivetune.spotify.SpotifyPlaybackResolver
 import moe.rukamori.archivetune.spotify.SpotifyTracksQueue
+import moe.rukamori.archivetune.utils.AppSecurityPolicies
 import moe.rukamori.archivetune.utils.IntentParser
 import moe.rukamori.archivetune.utils.SpotifyLinks
 import timber.log.Timber
@@ -152,8 +153,12 @@ class MainIntentRouter(
         if (intent == null) return
 
         intent.getStringExtra("navigate_to")?.takeIf { it.isNotBlank() }?.let { route ->
-            navigateWhenReady(navController, route)
             intent.removeExtra("navigate_to")
+            if (AppSecurityPolicies.isAllowedExternalNavigateToRoute(route)) {
+                navigateWhenReady(navController, route)
+            } else {
+                Timber.w("Blocked untrusted navigate_to intent route")
+            }
             return
         }
 

@@ -66,6 +66,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.spotify.SpotifyAuth
+import moe.rukamori.archivetune.utils.AppSecurityPolicies
 import moe.rukamori.archivetune.utils.getCleanChromeUserAgent
 import moe.rukamori.archivetune.utils.keepScrollGestures
 import moe.rukamori.archivetune.utils.resetAuthWebViewSession
@@ -331,12 +332,14 @@ private fun WebView.configureSpotifyLoginWebView() {
         javaScriptEnabled = true
         domStorageEnabled = true
         databaseEnabled = true
+        allowFileAccess = false
+        allowContentAccess = false
         javaScriptCanOpenWindowsAutomatically = true
         setSupportMultipleWindows(true)
         setSupportZoom(true)
         builtInZoomControls = true
         displayZoomControls = false
-        mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+        mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
         cacheMode = WebSettings.LOAD_DEFAULT
         if (WebViewFeature.isFeatureSupported(WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST)) {
             WebSettingsCompat.setRequestedWithHeaderOriginAllowList(this, emptySet())
@@ -462,20 +465,14 @@ private fun shouldOverrideSpotifyLoginUrl(
     return true
 }
 
-private fun String.isWebViewLoadableUrl(): Boolean {
-    val scheme = runCatching { Uri.parse(this).scheme?.lowercase() }.getOrNull()
-    return scheme == "http" ||
-        scheme == "https" ||
-        scheme == "javascript" ||
-        scheme == "data" ||
-        scheme == "blob"
-}
+private fun String.isWebViewLoadableUrl(): Boolean =
+    AppSecurityPolicies.isSafeHttpsWebViewUrl(this)
 
 private fun String.intentBrowserFallbackUrl(): String? =
     runCatching { Intent.parseUri(this, Intent.URI_INTENT_SCHEME) }
         .getOrNull()
         ?.getStringExtra("browser_fallback_url")
-        ?.takeIf { it.isWebViewLoadableUrl() }
+        ?.takeIf { AppSecurityPolicies.isSafeHttpsWebViewUrl(it) }
 
 private fun readSpotifyCookies(
     cookieManager: CookieManager,

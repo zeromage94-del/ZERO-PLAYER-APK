@@ -271,6 +271,11 @@ fun ScaffoldShell(
                             updateChannel = updateChannel,
                             coroutineScope = appState.coroutineScope,
                             onExpandPlayer = { appState.playerBottomSheetState.expandSoft() },
+                            onCollapsePlayer = {
+                                if (appState.playerBottomSheetState.isExpanded) {
+                                    appState.playerBottomSheetState.collapseSoft()
+                                }
+                            },
                         )
                     }
                 }

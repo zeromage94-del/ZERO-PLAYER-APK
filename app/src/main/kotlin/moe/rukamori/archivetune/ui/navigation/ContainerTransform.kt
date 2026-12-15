@@ -105,6 +105,7 @@ internal object ContainerTransformRegistry {
     val hosts = mutableMapOf<String, MutableList<String>>()
     val scopedOwners = mutableMapOf<String, MutableList<TransformOwner>>()
     val claimed = mutableStateMapOf<String, TransformOwner>()
+    val activeTargets = mutableStateMapOf<String, String>()
     var targetWidth: Float = 0f
 }
 
@@ -299,7 +300,36 @@ fun Modifier.containerTransformTarget(
     val animatedContentScope = LocalNavAnimatedContentScope.current ?: return this
 
     val own = currentScreenId()
-    val scoped = rememberSaveable(key) { screenKey(key, ContainerTransformRegistry.hosts[key]?.lastOrNull { it != own }) }
+    val hostId =
+        rememberSaveable(key, own) {
+            ContainerTransformRegistry.hosts[key]?.lastOrNull { it != own }.orEmpty()
+        }.ifEmpty { null }
+    // Without an active source card on another screen (e.g. opened from download popup,
+    // notification, or deep link), skip sharedBounds so we never attach an orphan
+    // SharedTransition overlay layer or collide on a null-host key.
+    if (hostId == null || own.isBlank()) return this
+    val scoped = screenKey(key, hostId)
+
+    // Guard against two overlapping target entries claiming the exact same sharedBounds key
+    // simultaneously (e.g. launchSingleTop replacement), which can destabilize RenderNode layers.
+    val isPrimaryTarget =
+        remember(scoped, own) {
+            val currentOwner = ContainerTransformRegistry.activeTargets[scoped]
+            if (currentOwner == null || currentOwner == own) {
+                ContainerTransformRegistry.activeTargets[scoped] = own
+                true
+            } else {
+                false
+            }
+        }
+    DisposableEffect(scoped, own, isPrimaryTarget) {
+        onDispose {
+            if (isPrimaryTarget && ContainerTransformRegistry.activeTargets[scoped] == own) {
+                ContainerTransformRegistry.activeTargets.remove(scoped)
+            }
+        }
+    }
+    if (!isPrimaryTarget) return this
 
     val density = LocalDensity.current
     val fallbackRadiusPx = with(density) { sourceCornerRadius.toPx() }

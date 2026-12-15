@@ -5,7 +5,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.navigation.NavHostController
-import dev.chrisbanes.haze.hazeSource
 import moe.rukamori.archivetune.LocalAnimationsDisabled
 import moe.rukamori.archivetune.constants.UpdateChannel
 import moe.rukamori.archivetune.ui.component.LocalMenuState
@@ -32,13 +31,6 @@ internal fun ScaffoldBody(
         updateState = appState.updateState,
         modifier = modifier
             .fillMaxSize()
-            .then(
-                if (scaffoldHazeState.effectiveSearchHazeState != null) {
-                    Modifier.hazeSource(scaffoldHazeState.effectiveSearchHazeState)
-                } else {
-                    Modifier
-                },
-            )
             .yumaSheetBackdropRecession(
                 progressProvider = {
                     val playerProgress = if (disableAnimations) 0f else playerExpansionFraction().coerceIn(0f, 1f)

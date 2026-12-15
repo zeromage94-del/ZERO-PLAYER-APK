@@ -65,6 +65,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.ui.theme.ArchiveTuneTheme
+import moe.rukamori.archivetune.utils.LogSanitizer
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -82,7 +83,8 @@ class DebugActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val stack = intent.getStringExtra(EXTRA_STACK_TRACE) ?: "No stack trace available"
+        val rawStack = intent.getStringExtra(EXTRA_STACK_TRACE) ?: "No stack trace available"
+        val stack = LogSanitizer.sanitize(rawStack, maxLength = 200_000)
         val previewText = stack.lineSequence().firstOrNull()?.take(100) ?: getString(R.string.error_unknown)
         val timestampText =
             runCatching {

@@ -156,4 +156,26 @@ class DownloadNavigationTargetTest {
         DownloadLibraryTabBus.consume(second.seq)
         assertNull(DownloadLibraryTabBus.request.value)
     }
+
+    @Test
+    fun `resolveConcreteNavRoute and same-route detection avoid redundant navigation`() {
+        val albumConcrete =
+            resolveConcreteNavRoute("spotify_album/{albumId}") { key ->
+                if (key == "albumId") "4aawyAB9vmqN3uQ7FjRGTy" else null
+            }
+        assertEquals("spotify_album/4aawyAB9vmqN3uQ7FjRGTy", albumConcrete)
+        assertTrue(isSameDownloadDestinationRoute(albumConcrete, "spotify_album/4aawyAB9vmqN3uQ7FjRGTy"))
+        assertTrue(!isSameDownloadDestinationRoute(albumConcrete, "spotify_album/otherId"))
+
+        val downloadsConcrete =
+            resolveConcreteNavRoute("auto_playlist/{playlist}?tab={tab}") { key ->
+                if (key == "playlist") "downloaded" else null
+            }
+        assertEquals("auto_playlist/downloaded", downloadsConcrete)
+        assertTrue(isSameDownloadDestinationRoute(downloadsConcrete, "auto_playlist/downloaded?tab=progress"))
+        assertTrue(isSameDownloadDestinationRoute(downloadsConcrete, "auto_playlist/downloaded"))
+        assertTrue(!isSameDownloadDestinationRoute(downloadsConcrete, "auto_playlist/liked"))
+
+        assertNull(resolveConcreteNavRoute("spotify_album/{albumId}") { null })
+    }
 }

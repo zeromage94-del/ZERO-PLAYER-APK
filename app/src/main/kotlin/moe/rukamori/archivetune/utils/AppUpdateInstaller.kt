@@ -8,6 +8,7 @@ package moe.rukamori.archivetune.utils
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -23,6 +24,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.io.IOException
+import java.security.MessageDigest
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import java.util.zip.ZipFile
@@ -82,6 +84,9 @@ object AppUpdateInstaller {
         if (url.isBlank()) {
             throw IOException("Update download URL is empty")
         }
+        if (!AppSecurityPolicies.isTrustedGitHubUpdateUrl(url, Updater.GITHUB_REPO)) {
+            throw SecurityException("Untrusted update download URL")
+        }
 
         val updateDir = File(context.cacheDir, UpdateDirectoryName)
         updateDir.mkdirs()
@@ -95,6 +100,10 @@ object AppUpdateInstaller {
                 .build()
 
         client.newCall(request).execute().use { response ->
+            val finalUrl = response.request.url.toString()
+            if (!AppSecurityPolicies.isTrustedGitHubUpdateUrl(finalUrl, Updater.GITHUB_REPO)) {
+                throw SecurityException("Update redirected to untrusted host")
+            }
             val responseCode = response.code
             if (responseCode !in 200..299) {
                 throw IOException("Update download failed: HTTP $responseCode")
@@ -102,6 +111,9 @@ object AppUpdateInstaller {
 
             val body = response.body ?: throw IOException("Update download failed: empty body")
             val totalBytes = body.contentLength()
+            if (totalBytes > MAX_APK_BYTES) {
+                throw IOException("Update file exceeds maximum allowed size")
+            }
             downloadedFile.outputStream().use { output ->
                 body.byteStream().use { input ->
                     val buffer = ByteArray(STREAM_BUFFER_SIZE)
@@ -111,8 +123,11 @@ object AppUpdateInstaller {
                         currentCoroutineContext().ensureActive()
                         val read = input.read(buffer)
                         if (read == -1) break
-                        output.write(buffer, 0, read)
                         downloadedBytes += read.toLong()
+                        if (downloadedBytes > MAX_APK_BYTES) {
+                            throw IOException("Update file exceeds maximum allowed size")
+                        }
+                        output.write(buffer, 0, read)
                         val now = System.currentTimeMillis()
                         if (now - lastUpdateMs >= PROGRESS_UPDATE_INTERVAL_MS) {
                             emitProgress(downloadedBytes, totalBytes, onProgress)
@@ -124,16 +139,24 @@ object AppUpdateInstaller {
             }
         }
 
-        return if (url.lowercase(Locale.US).substringBefore('?').endsWith(".apk")) {
-            downloadedFile.renameAsApk()
-        } else {
-            extractGmsApk(downloadedFile, File(updateDir, ApkFileName))
-                ?: if (downloadedFile.containsApkManifest()) {
-                    downloadedFile.renameAsApk()
-                } else {
-                    throw IOException("No GMS APK found in update artifact")
-                }
+        val apkFile =
+            if (url.lowercase(Locale.US).substringBefore('?').endsWith(".apk")) {
+                downloadedFile.renameAsApk()
+            } else {
+                extractGmsApk(downloadedFile, File(updateDir, ApkFileName))
+                    ?: if (downloadedFile.containsApkManifest()) {
+                        downloadedFile.renameAsApk()
+                    } else {
+                        throw IOException("No GMS APK found in update artifact")
+                    }
+            }
+        try {
+            verifyDownloadedApk(context, apkFile)
+        } catch (e: Throwable) {
+            apkFile.delete()
+            throw e
         }
+        return apkFile
     }
 
     private suspend fun emitProgress(
@@ -178,7 +201,19 @@ object AppUpdateInstaller {
                         ?: return@runCatching null
 
                 zip.getInputStream(selectedEntry).use { input ->
-                    targetFile.outputStream().use { output -> input.copyTo(output) }
+                    targetFile.outputStream().use { output ->
+                        val buffer = ByteArray(STREAM_BUFFER_SIZE)
+                        var copied = 0L
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read == -1) break
+                            copied += read.toLong()
+                            if (copied > MAX_APK_BYTES) {
+                                throw IOException("Extracted update APK exceeds maximum allowed size")
+                            }
+                            output.write(buffer, 0, read)
+                        }
+                    }
                 }
                 targetFile
             }
@@ -241,10 +276,53 @@ object AppUpdateInstaller {
         context.startActivity(intent)
     }
 
+    @Suppress("DEPRECATION")
+    private fun verifyDownloadedApk(
+        context: Context,
+        apkFile: File,
+    ) {
+        val pm = context.packageManager
+        val flags =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                PackageManager.GET_SIGNING_CERTIFICATES
+            } else {
+                PackageManager.GET_SIGNATURES
+            }
+        val archiveInfo =
+            pm.getPackageArchiveInfo(apkFile.absolutePath, flags)
+                ?: throw SecurityException("Downloaded file is not a valid Android APK")
+        if (archiveInfo.packageName != context.packageName) {
+            throw SecurityException("Update APK package name mismatch")
+        }
+        val installedInfo = pm.getPackageInfo(context.packageName, flags)
+        val installedDigests = extractSignerSha256Digests(installedInfo)
+        val archiveDigests = extractSignerSha256Digests(archiveInfo)
+        if (installedDigests.isEmpty() || archiveDigests.isEmpty() || installedDigests.intersect(archiveDigests).isEmpty()) {
+            throw SecurityException("Update APK signature does not match installed application")
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun extractSignerSha256Digests(info: android.content.pm.PackageInfo): Set<String> {
+        val signatures =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                info.signingInfo?.apkContentsSigners?.toList().orEmpty()
+            } else {
+                info.signatures?.toList().orEmpty()
+            }
+        val digest = MessageDigest.getInstance("SHA-256")
+        return signatures
+            .map { sig ->
+                digest.reset()
+                digest.digest(sig.toByteArray()).joinToString("") { "%02x".format(it) }
+            }.toSet()
+    }
+
     private const val UpdateDirectoryName = "app_update"
     private const val DownloadFileName = "archive-tune-update.download"
     private const val ApkFileName = "archive-tune-update.apk"
     private const val ApkMimeType = "application/vnd.android.package-archive"
     private const val STREAM_BUFFER_SIZE = 256 * 1024
+    private const val MAX_APK_BYTES = 250L * 1024 * 1024
     private const val PROGRESS_UPDATE_INTERVAL_MS = 200L
 }

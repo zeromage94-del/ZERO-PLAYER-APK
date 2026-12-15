@@ -1,10 +1,13 @@
 package moe.rukamori.archivetune.library
 
+import moe.rukamori.archivetune.utils.AppSecurityPolicies
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.ResponseBody
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.DatagramPacket
 import java.net.DatagramSocket
@@ -24,6 +27,7 @@ data class DiscoveredPcPeer(
  */
 object LanSyncClient {
     const val DISCOVERY_UDP_PORT = 47821
+    private const val MAX_SYNC_RESPONSE_BYTES = 16 * 1024 * 1024 // 16 MB
     private val discoveryProbeBytes = "ZERO_SYNC_DISCOVER".toByteArray(Charsets.UTF_8)
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
 
@@ -32,6 +36,8 @@ object LanSyncClient {
             .connectTimeout(8, TimeUnit.SECONDS)
             .readTimeout(15, TimeUnit.SECONDS)
             .writeTimeout(15, TimeUnit.SECONDS)
+            .followRedirects(false)
+            .followSslRedirects(false)
             .build()
     }
 
@@ -44,8 +50,14 @@ object LanSyncClient {
             "http://$trimmed"
         }
         val uri = URI(withScheme)
+        val scheme = uri.scheme?.lowercase().orEmpty()
+        require(scheme == "http" || scheme == "https") { "Esquema de rede inválido." }
+        require(uri.userInfo.isNullOrEmpty()) { "Endereço de rede inválido." }
         val host = uri.host?.trim().orEmpty()
         require(host.isNotEmpty()) { "Endereço de rede inválido." }
+        require(AppSecurityPolicies.isAllowedLanSyncHost(host)) {
+            "A sincronização LAN só aceita endereços privados da rede local."
+        }
         val basePath = if (uri.path.isNullOrBlank() || uri.path == "/") "/sync" else uri.path
         val cleanToken = optionalToken.trim()
         val query = when {
@@ -55,7 +67,7 @@ object LanSyncClient {
         }
         val portPart = if (uri.port > 0) ":${uri.port}" else ""
         val queryPart = if (query != null) "?$query" else ""
-        return "${uri.scheme.lowercase()}://$host$portPart$basePath$queryPart"
+        return "$scheme://$host$portPart$basePath$queryPart"
     }
 
     fun discoverPcOnLan(
@@ -75,14 +87,40 @@ object LanSyncClient {
             val raw = String(resp.data, 0, resp.length, Charsets.UTF_8)
             val obj = JSONObject(raw)
             require(obj.optString("app") == "ZeroMusicSync") { "Resposta inválida na rede local." }
-            val url = obj.optString("url").trim()
-            require(url.isNotEmpty()) { "Endereço do PC ausente na resposta." }
+            val rawUrl = obj.optString("url").trim()
+            require(rawUrl.isNotEmpty()) { "Endereço do PC ausente na resposta." }
+            val token = obj.optString("token").trim()
+            // Valida estritamente que a URL anunciada via UDP aponta para um host privado LAN.
+            val validatedUrl = normalizeLanSyncUrl(rawUrl, token)
             DiscoveredPcPeer(
-                url = url,
-                token = obj.optString("token").trim(),
+                url = validatedUrl,
+                token = token,
                 deviceName = obj.optString("deviceName").trim().ifBlank { "Zero Music PC" },
             )
         }
+    }
+
+    private fun readBoundedBody(body: ResponseBody?): String {
+        val stream = body?.byteStream() ?: return ""
+        val declared = body.contentLength()
+        if (declared > MAX_SYNC_RESPONSE_BYTES) {
+            throw IOException("Resposta de sincronização LAN excede o limite de segurança.")
+        }
+        val buffer = ByteArray(8192)
+        val out = ByteArrayOutputStream()
+        var total = 0
+        stream.use { input ->
+            while (true) {
+                val read = input.read(buffer)
+                if (read == -1) break
+                total += read
+                if (total > MAX_SYNC_RESPONSE_BYTES) {
+                    throw IOException("Resposta de sincronização LAN excede o limite de segurança.")
+                }
+                out.write(buffer, 0, read)
+            }
+        }
+        return out.toString(Charsets.UTF_8.name())
     }
 
     fun pullFromPc(rawUrl: String, optionalToken: String = ""): Result<PortableSyncBundle> = runCatching {
@@ -93,7 +131,7 @@ object LanSyncClient {
             .header("Accept", "application/json")
             .build()
         client.newCall(req).execute().use { resp ->
-            val body = resp.body?.string().orEmpty()
+            val body = readBoundedBody(resp.body)
             if (!resp.isSuccessful) {
                 throw IOException("HTTP ${resp.code}: ${body.take(180)}")
             }
@@ -115,7 +153,7 @@ object LanSyncClient {
             .header("Accept", "application/json")
             .build()
         client.newCall(req).execute().use { resp ->
-            val body = resp.body?.string().orEmpty()
+            val body = readBoundedBody(resp.body)
             if (!resp.isSuccessful) {
                 throw IOException("HTTP ${resp.code}: ${body.take(180)}")
             }

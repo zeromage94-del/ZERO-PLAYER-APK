@@ -18,17 +18,26 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 private val FORBIDDEN_FILE_NAME_CHARS = Regex("[\\\\/:*?\"<>|]")
+private val CONTROL_FILE_NAME_CHARS = Regex("[\\u0000-\\u001F\\u007F]")
 private val WHITESPACE_RUNS = Regex("\\s+")
 private const val MAX_FILE_NAME_LENGTH = 200
 private const val FALLBACK_FILE_NAME = "untitled"
 
 fun sanitizeFileName(name: String): String {
-    val sanitized = name
-        .replace(FORBIDDEN_FILE_NAME_CHARS, "_")
-        .trim()
-        .replace(WHITESPACE_RUNS, " ")
-    if (sanitized.isEmpty()) return FALLBACK_FILE_NAME
-    return if (sanitized.length > MAX_FILE_NAME_LENGTH) sanitized.take(MAX_FILE_NAME_LENGTH) else sanitized
+    val sanitized =
+        name
+            .replace(CONTROL_FILE_NAME_CHARS, "")
+            .replace(FORBIDDEN_FILE_NAME_CHARS, "_")
+            .trim()
+            .replace(WHITESPACE_RUNS, " ")
+            .trim('.')
+            .trim()
+    if (sanitized.isEmpty() || sanitized == "." || sanitized == "..") return FALLBACK_FILE_NAME
+    return if (sanitized.length > MAX_FILE_NAME_LENGTH) {
+        sanitized.take(MAX_FILE_NAME_LENGTH).trimEnd('.', ' ').ifEmpty { FALLBACK_FILE_NAME }
+    } else {
+        sanitized
+    }
 }
 
 /**

@@ -220,3 +220,43 @@ fun resolveDownloadPopupAction(
         )
     }
 }
+
+private val ROUTE_PLACEHOLDER_REGEX = Regex("\\{([^}]+)\\}")
+
+/**
+ * Resolve o padrão de rota do Navigation (`spotify_album/{albumId}`, `auto_playlist/{playlist}?tab={tab}`)
+ * para a rota concreta sem query string (`spotify_album/123`, `auto_playlist/downloaded`).
+ */
+fun resolveConcreteNavRoute(
+    routePattern: String?,
+    argumentLookup: (String) -> String?,
+): String? {
+    val base = routePattern?.substringBefore('?')?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    var missingPlaceholder = false
+    val resolved =
+        ROUTE_PLACEHOLDER_REGEX.replace(base) { match ->
+            val key = match.groupValues[1]
+            val value = argumentLookup(key)?.trim().orEmpty()
+            if (value.isEmpty()) {
+                missingPlaceholder = true
+                match.value
+            } else {
+                value
+            }
+        }
+    return if (missingPlaceholder) null else resolved
+}
+
+/**
+ * Verdadeiro quando o usuário já está exatamente na mesma tela concreta (ignorando query `?tab=...`),
+ * evitando que `navController.navigate(route) { launchSingleTop = true }` recrie a própria tela
+ * por cima dela mesma durante uma transição ativa.
+ */
+fun isSameDownloadDestinationRoute(
+    currentConcreteRoute: String?,
+    targetRoute: String,
+): Boolean {
+    val currentBase = currentConcreteRoute?.substringBefore('?')?.trim()?.takeIf { it.isNotEmpty() } ?: return false
+    val targetBase = targetRoute.substringBefore('?').trim().takeIf { it.isNotEmpty() } ?: return false
+    return currentBase == targetBase
+}

@@ -87,7 +87,11 @@ object IntentParser {
 
         val authority = uri.authority?.lowercase()
         if (uri.scheme.equals("yuma", ignoreCase = true) && authority == "login") {
-            return ParsedIntentAction.Login(uri.getQueryParameter(LOGIN_URL_ARGUMENT))
+            val requestedUrl =
+                uri
+                    .getQueryParameter(LOGIN_URL_ARGUMENT)
+                    ?.takeIf { AppSecurityPolicies.isTrustedGoogleYouTubeAuthUrl(it) }
+            return ParsedIntentAction.Login(requestedUrl)
         }
 
         val path = uri.pathSegments.firstOrNull()

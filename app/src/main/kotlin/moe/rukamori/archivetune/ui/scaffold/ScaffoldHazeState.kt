@@ -22,15 +22,17 @@ internal data class ScaffoldHazeState(
 internal fun rememberScaffoldHazeState(blurNavBar: Boolean): ScaffoldHazeState {
     val (disableBlur) = rememberPreference(DisableBlurKey, false)
     val blurEnabled = blurNavBar && !disableBlur
+    // Single shared HazeState for top bar, search bar, mini player, and floating nav bar:
+    // avoids stacking two Modifier.hazeSource() offscreen RenderNode layers on the same NavHost.
     val hazeState = remember { HazeState() }
-    val searchHazeState = remember { HazeState() }
 
-    return remember(hazeState, searchHazeState, blurEnabled) {
+    return remember(hazeState, blurEnabled) {
+        val effective = if (blurEnabled) hazeState else null
         ScaffoldHazeState(
             hazeState = hazeState,
-            effectiveHazeState = if (blurEnabled) hazeState else null,
-            searchHazeState = searchHazeState,
-            effectiveSearchHazeState = if (blurEnabled) searchHazeState else null,
+            effectiveHazeState = effective,
+            searchHazeState = hazeState,
+            effectiveSearchHazeState = effective,
         )
     }
 }

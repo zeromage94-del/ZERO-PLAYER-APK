@@ -10,6 +10,7 @@ import android.annotation.SuppressLint
 import android.net.Uri
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
@@ -25,9 +26,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -47,6 +52,7 @@ import moe.rukamori.archivetune.auth.LoginScreenState
 import moe.rukamori.archivetune.auth.LoginViewModel
 import moe.rukamori.archivetune.ui.component.IconButton
 import moe.rukamori.archivetune.ui.utils.backToMain
+import moe.rukamori.archivetune.utils.AppSecurityPolicies
 import moe.rukamori.archivetune.utils.getCleanChromeUserAgent
 import moe.rukamori.archivetune.utils.keepScrollGestures
 import moe.rukamori.archivetune.utils.resetAuthWebViewSession
@@ -55,7 +61,11 @@ const val LOGIN_ROUTE = "login"
 const val LOGIN_URL_ARGUMENT = "url"
 
 fun buildLoginRoute(startUrl: String? = null): String {
-    val resolvedUrl = startUrl?.trim().takeUnless { it.isNullOrBlank() } ?: return LOGIN_ROUTE
+    val resolvedUrl =
+        startUrl
+            ?.trim()
+            ?.takeIf { AppSecurityPolicies.isTrustedGoogleYouTubeAuthUrl(it) }
+            ?: return LOGIN_ROUTE
     return "$LOGIN_ROUTE?$LOGIN_URL_ARGUMENT=${Uri.encode(resolvedUrl)}"
 }
 
@@ -82,7 +92,21 @@ fun LoginScreen(
     @Suppress("UNUSED_VARIABLE")
     val screenState by viewModel.screenState.collectAsStateWithLifecycle()
     val loginSuccessMessage = stringResource(R.string.login_success)
-    var webView: WebView? = null
+    var webView by remember { mutableStateOf<WebView?>(null) }
+    val safeStartUrl = remember(startUrl) {
+        AppSecurityPolicies.sanitizeGoogleLoginStartUrl(startUrl, DEFAULT_LOGIN_URL)
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            webView?.apply {
+                stopLoading()
+                loadUrl("about:blank")
+                destroy()
+            }
+            webView = null
+        }
+    }
 
     LaunchedEffect(viewModel, loginSuccessMessage) {
         viewModel.events.collect { event ->
@@ -123,11 +147,16 @@ fun LoginScreen(
                         keepScrollGestures()
                         val cookieManager = CookieManager.getInstance()
                         var extractionJob: Job? = null
+                        val currentTrustedPageUrl = java.util.concurrent.atomic.AtomicReference<String?>(safeStartUrl)
 
                         fun startSessionExtraction(view: WebView, currentUrl: String?, restart: Boolean = false) {
-                            val isYouTubePage = currentUrl?.contains("youtube.com", ignoreCase = true) == true
-                            mergeYouTubeCookies(cookieManager, currentUrl)?.let { cookie ->
-                                viewModel.onCookiesCaptured(cookie)
+                            val activeUrl = currentUrl ?: view.url
+                            currentTrustedPageUrl.set(activeUrl)
+                            val isYouTubePage = AppSecurityPolicies.isTrustedYouTubeOrigin(activeUrl)
+                            if (isYouTubePage) {
+                                mergeYouTubeCookies(cookieManager, activeUrl)?.let { cookie ->
+                                    viewModel.onCookiesCaptured(cookie)
+                                }
                             }
                             if (!isYouTubePage) return
                             if (!restart && extractionJob?.isActive == true) return
@@ -136,6 +165,10 @@ fun LoginScreen(
                             extractionJob = coroutineScope.launch {
                                 repeat(20) {
                                     val pageUrl = view.url ?: currentUrl
+                                    currentTrustedPageUrl.set(pageUrl)
+                                    if (!AppSecurityPolicies.isTrustedYouTubeOrigin(pageUrl)) {
+                                        return@launch
+                                    }
                                     val cookie = mergeYouTubeCookies(cookieManager, pageUrl)
                                     if (cookie != null) {
                                         viewModel.onCookiesCaptured(cookie)
@@ -165,12 +198,22 @@ fun LoginScreen(
                                     view: WebView?,
                                     request: android.webkit.WebResourceRequest?,
                                 ): Boolean {
-                                    val target = request?.url?.toString() ?: return false
-                                    if (target.startsWith("http://") || target.startsWith("https://")) {
+                                    val target = request?.url?.toString() ?: return true
+                                    if (AppSecurityPolicies.isSafeHttpsWebViewUrl(target)) {
                                         view?.loadUrl(target, mapOf("X-Requested-With" to ""))
                                         return true
                                     }
-                                    return false
+                                    // Bloqueia esquemas inseguros (http://, file://, content://, javascript:)
+                                    return true
+                                }
+
+                                override fun onPageStarted(
+                                    view: WebView?,
+                                    url: String?,
+                                    favicon: android.graphics.Bitmap?,
+                                ) {
+                                    super.onPageStarted(view, url, favicon)
+                                    currentTrustedPageUrl.set(url)
                                 }
 
                                 override fun onPageFinished(
@@ -195,6 +238,9 @@ fun LoginScreen(
                             javaScriptEnabled = true
                             domStorageEnabled = true
                             databaseEnabled = true
+                            allowFileAccess = false
+                            allowContentAccess = false
+                            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                             setSupportZoom(true)
                             builtInZoomControls = true
                             displayZoomControls = false
@@ -204,22 +250,25 @@ fun LoginScreen(
                             object {
                                 @JavascriptInterface
                                 fun onRetrieveVisitorData(visitorData: String) {
+                                    if (!AppSecurityPolicies.isTrustedYouTubeOrigin(currentTrustedPageUrl.get())) return
                                     viewModel.onVisitorDataExtracted(visitorData)
                                 }
 
                                 @JavascriptInterface
                                 fun onRetrieveDataSyncId(dataSyncId: String) {
+                                    if (!AppSecurityPolicies.isTrustedYouTubeOrigin(currentTrustedPageUrl.get())) return
                                     viewModel.onDataSyncIdExtracted(dataSyncId)
                                 }
 
                                 @JavascriptInterface
                                 fun onRetrievePoToken(poToken: String) {
+                                    if (!AppSecurityPolicies.isTrustedYouTubeOrigin(currentTrustedPageUrl.get())) return
                                     viewModel.onPoTokenExtracted(poToken)
                                 }
                             },
                             "Android",
                         )
-                        loadUrl(startUrl ?: DEFAULT_LOGIN_URL, mapOf("X-Requested-With" to ""))
+                        loadUrl(safeStartUrl, mapOf("X-Requested-With" to ""))
                         webView = this
                     }
                 },

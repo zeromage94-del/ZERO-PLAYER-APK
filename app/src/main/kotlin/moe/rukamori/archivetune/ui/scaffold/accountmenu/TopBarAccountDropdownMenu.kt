@@ -26,12 +26,7 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.ExperimentalHazeApi
-import dev.chrisbanes.haze.HazeInput
-import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.blur.HazeBlurStyle
-import dev.chrisbanes.haze.blur.HazeColorEffect
-import dev.chrisbanes.haze.blur.hazeBlur
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.ui.settings.SettingsDimensions
 
@@ -49,36 +44,18 @@ internal fun TopBarAccountDropdownMenu(
     val shape = RoundedCornerShape(20.dp)
     val surfaceColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainerHigh
     val contentColor = if (pureBlack) Color.White else MaterialTheme.colorScheme.onSurface
-    val isHazeActive = blurNavBar && hazeState != null
     val menuTitle = stringResource(R.string.more_options)
-    val fixedTintAlpha = if (pureBlack) SettingsDimensions.HazePureBlackTintAlpha else SettingsDimensions.HazeDefaultTintAlpha
 
-    val hazeModifier = if (blurNavBar && hazeState != null) {
-        val blurStyle = remember(surfaceColor, blurRadius, fixedTintAlpha) {
-            val tintEffect = HazeColorEffect.tint(surfaceColor.copy(alpha = fixedTintAlpha))
-            HazeBlurStyle {
-                backgroundColor(surfaceColor)
-                colorEffects(listOf(tintEffect))
-                fallbackColorEffect(tintEffect)
-                blurRadius(blurRadius.dp)
-                noiseFactor(SettingsDimensions.HazeNoiseFactor)
-            }
+    // DropdownMenu renders inside a separate Android Popup Window; sampling a main-window
+    // HazeState GraphicsLayer across windows is unsupported in HWUI/Haze and can corrupt
+    // RenderNode trees on Android 16/17. Use a crisp translucent container instead.
+    val popupBackground = if (pureBlack) Color.Black.copy(alpha = 0.96f) else surfaceColor.copy(alpha = 0.96f)
+    val popupBorderColor =
+        if (blurNavBar && hazeState != null) {
+            contentColor.copy(alpha = 0.14f)
+        } else {
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
         }
-        Modifier.hazeBlur(
-            input = HazeInput.Sources(hazeState),
-            style = blurStyle,
-            performanceMode = HazePerformanceMode.Fixed(SettingsDimensions.HazeQualityFraction),
-        )
-    } else {
-        Modifier
-    }
-
-    val popupBackground = if (isHazeActive) Color.Transparent else surfaceColor
-    val popupBorderColor = if (isHazeActive) {
-        contentColor.copy(alpha = 0.12f)
-    } else {
-        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-    }
 
     DropdownMenu(
         expanded = expanded,
@@ -92,7 +69,6 @@ internal fun TopBarAccountDropdownMenu(
             .widthIn(min = 230.dp, max = 290.dp)
             .shadow(SettingsDimensions.BottomSheetShadowElevation, shape)
             .clip(shape)
-            .then(hazeModifier)
             .background(popupBackground)
             .border(
                 width = SettingsDimensions.GlassBorderThickness,

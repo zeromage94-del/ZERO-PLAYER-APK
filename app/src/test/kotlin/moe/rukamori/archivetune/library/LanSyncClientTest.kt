@@ -105,4 +105,32 @@ class LanSyncClientTest {
             assertTrue(receivedPostBody.contains("ZeroMusicSync"))
         }
     }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun normalizeLanSyncUrlRejectsPublicInternetHost() {
+        LanSyncClient.normalizeLanSyncUrl("http://evil.example:8765/sync", "secret")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun normalizeLanSyncUrlRejectsCloudMetadataAddress() {
+        LanSyncClient.normalizeLanSyncUrl("http://169.254.169.254/latest/meta-data/")
+    }
+
+    @Test
+    fun discoverPcOnLanRejectsSpoofedPublicRedirectUrl() {
+        DatagramSocket(0).use { server ->
+            val port = server.localPort
+            server.soTimeout = 3000
+            val responder = thread(start = true) {
+                val buf = ByteArray(256)
+                val pkt = DatagramPacket(buf, buf.size)
+                server.receive(pkt)
+                val spoofed = """{"app":"ZeroMusicSync","version":1,"url":"http://attacker.example/steal","token":"123","deviceName":"EVIL"}""".toByteArray()
+                server.send(DatagramPacket(spoofed, spoofed.size, pkt.address, pkt.port))
+            }
+            val result = LanSyncClient.discoverPcOnLan(timeoutMs = 2000, port = port, targetHost = "127.0.0.1")
+            responder.join(2000)
+            assertTrue(result.isFailure)
+        }
+    }
 }

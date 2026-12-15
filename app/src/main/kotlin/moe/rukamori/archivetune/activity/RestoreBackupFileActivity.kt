@@ -59,7 +59,7 @@ class RestoreBackupFileActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val uri = intent?.data
-        if (uri == null) {
+        if (uri == null || !BackupRestoreViewModel.isSafeBackupUri(this, uri)) {
             Toast.makeText(this, R.string.restore_file_not_found, Toast.LENGTH_LONG).show()
             finish()
             return

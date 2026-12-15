@@ -57,9 +57,13 @@ import moe.rukamori.archivetune.utils.dataStore
 import moe.rukamori.archivetune.utils.reportException
 import org.xmlpull.v1.XmlPullParser
 import java.io.File
+import java.io.ByteArrayOutputStream
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.IOException
+import java.io.InputStream
 import java.io.InputStreamReader
+import java.io.OutputStream
 import java.io.PushbackReader
 import java.io.Reader
 import java.io.StringReader
@@ -352,12 +356,19 @@ class BackupRestoreViewModel
                         indeterminate = true,
                     )
 
+                    if (!isSafeBackupUri(context, uri)) {
+                        throw SecurityException("Invalid backup source URI")
+                    }
+
                     val entryNames = ArrayList<String>()
                     var hasDb = false
                     context.applicationContext.contentResolver.openInputStream(uri)?.use { stream ->
                         stream.zipInputStream().use { zip ->
                             var entry = zip.nextEntry
                             while (entry != null) {
+                                if (entryNames.size >= MAX_BACKUP_ENTRIES) {
+                                    throw IOException("Backup archive has too many entries")
+                                }
                                 entryNames.add(entry.name)
                                 if (entry.name == InternalDatabase.DB_NAME) hasDb = true
                                 entry = zip.nextEntry
@@ -399,6 +410,7 @@ class BackupRestoreViewModel
                         check(stagedDir.mkdirs()) { "Could not create ${stagedDir.name}" }
                     }
 
+                    var totalRestoredBytes = 0L
                     context.applicationContext.contentResolver.openInputStream(uri)?.use { stream ->
                         stream.zipInputStream().use { zip ->
                             var entry = zip.nextEntry
@@ -408,10 +420,11 @@ class BackupRestoreViewModel
                                     entry = zip.nextEntry
                                     continue
                                 }
+                                val remainingBudget = MAX_RESTORE_TOTAL_BYTES - totalRestoredBytes
                                 when (name) {
                                     SETTINGS_XML_FILENAME -> {
                                         emit(context.getString(R.string.restore_step_restoring_settings), indeterminate = true)
-                                        restoreSettingsFromXml(context, zip, settingsExcludedKeys)
+                                        totalRestoredBytes += restoreSettingsFromXml(context, zip, settingsExcludedKeys, remainingBudget)
                                     }
 
                                     SETTINGS_FILENAME -> {
@@ -419,7 +432,7 @@ class BackupRestoreViewModel
                                         val settingsDir = context.filesDir / "datastore"
                                         if (!settingsDir.exists()) settingsDir.mkdirs()
                                         (settingsDir / SETTINGS_FILENAME).outputStream().use { out ->
-                                            zip.copyTo(out)
+                                            totalRestoredBytes += copyBounded(zip, out, minOf(remainingBudget, MAX_SETTINGS_XML_BYTES.toLong()))
                                         }
                                     }
 
@@ -429,7 +442,7 @@ class BackupRestoreViewModel
                                     -> {
                                         emit(context.getString(R.string.restore_step_restoring_file, name), indeterminate = true)
                                         FileOutputStream(stagedDir.resolve(name)).use { out ->
-                                            zip.copyTo(out)
+                                            totalRestoredBytes += copyBounded(zip, out, remainingBudget)
                                         }
                                     }
                                 }
@@ -530,13 +543,17 @@ class BackupRestoreViewModel
 
         private suspend fun restoreSettingsFromXml(
             context: Context,
-            inputStream: java.io.InputStream,
+            inputStream: InputStream,
             excludedKeyNames: Set<String> = emptySet(),
-        ) {
-            val content = inputStream.readBytes().toString(Charsets.UTF_8)
-            if (content.isBlank()) return
+            remainingBudget: Long = MAX_SETTINGS_XML_BYTES.toLong(),
+        ): Long {
+            val rawBytes = readBoundedBytes(inputStream, minOf(remainingBudget, MAX_SETTINGS_XML_BYTES.toLong()).toInt().coerceAtLeast(0))
+            val content = rawBytes.toString(Charsets.UTF_8)
+            if (content.isBlank()) return rawBytes.size.toLong()
 
             val parser = android.util.Xml.newPullParser()
+            runCatching { parser.setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false) }
+            runCatching { parser.setFeature(XmlPullParser.FEATURE_VALIDATION, false) }
             parser.setInput(StringReader(content))
 
             var eventType = parser.eventType
@@ -620,7 +637,7 @@ class BackupRestoreViewModel
                 strings.isEmpty() &&
                 stringSets.isEmpty()
             ) {
-                return
+                return rawBytes.size.toLong()
             }
 
             context.dataStore.edit { prefs ->
@@ -631,6 +648,7 @@ class BackupRestoreViewModel
                 strings.forEach { (k, v) -> prefs[stringPreferencesKey(k)] = v }
                 stringSets.forEach { (k, v) -> prefs[stringSetPreferencesKey(k)] = v }
             }
+            return rawBytes.size.toLong()
         }
 
         private fun normalizeCsvHeaderCell(value: String): String =
@@ -778,6 +796,13 @@ class BackupRestoreViewModel
         ): BackupValidationResult =
             withContext(Dispatchers.IO) {
                 try {
+                    if (!isSafeBackupUri(context, uri)) {
+                        return@withContext BackupValidationResult(
+                            isValid = false,
+                            availableCategories = emptySet(),
+                            errorMessage = context.getString(R.string.restore_invalid_file),
+                        )
+                    }
                     val stream =
                         context.applicationContext.contentResolver.openInputStream(uri)
                     if (stream == null) {
@@ -793,6 +818,13 @@ class BackupRestoreViewModel
                         zipStream.use { zip ->
                             var entry = zip.nextEntry
                             while (entry != null) {
+                                if (entryNames.size >= MAX_BACKUP_ENTRIES) {
+                                    return@withContext BackupValidationResult(
+                                        isValid = false,
+                                        availableCategories = emptySet(),
+                                        errorMessage = context.getString(R.string.restore_corrupted),
+                                    )
+                                }
                                 entryNames.add(entry.name)
                                 entry = zip.nextEntry
                             }
@@ -930,6 +962,53 @@ class BackupRestoreViewModel
             const val SETTINGS_FILENAME = "settings.preferences_pb"
             const val SETTINGS_XML_FILENAME = "settings.xml"
             private const val BUFFER_SIZE = 64 * 1024
+            internal const val MAX_BACKUP_ENTRIES = 64
+            internal const val MAX_SETTINGS_XML_BYTES = 4 * 1024 * 1024 // 4 MB
+            internal const val MAX_RESTORE_TOTAL_BYTES = 256L * 1024 * 1024 // 256 MB
+
+            internal fun isSafeBackupUri(
+                context: Context,
+                uri: Uri,
+            ): Boolean {
+                val scheme = uri.scheme?.lowercase() ?: return false
+                if (scheme == "content") return true
+                if (scheme != "file") return false
+                val path = uri.path ?: return false
+                val canonicalTarget = runCatching { File(path).canonicalPath }.getOrNull() ?: return false
+                val privateRoot = runCatching { context.applicationInfo.dataDir?.let { File(it).canonicalPath } }.getOrNull()
+                if (privateRoot != null && (canonicalTarget == privateRoot || canonicalTarget.startsWith("$privateRoot${File.separator}"))) {
+                    return false
+                }
+                return true
+            }
+
+            internal fun copyBounded(
+                input: InputStream,
+                output: OutputStream,
+                maxBytes: Long,
+            ): Long {
+                val buffer = ByteArray(BUFFER_SIZE)
+                var copied = 0L
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read == -1) break
+                    copied += read.toLong()
+                    if (copied > maxBytes) {
+                        throw IOException("Backup entry exceeds maximum allowed uncompressed size")
+                    }
+                    output.write(buffer, 0, read)
+                }
+                return copied
+            }
+
+            internal fun readBoundedBytes(
+                input: InputStream,
+                maxBytes: Int,
+            ): ByteArray {
+                val out = ByteArrayOutputStream()
+                copyBounded(input, out, maxBytes.toLong())
+                return out.toByteArray()
+            }
 
             val ACCOUNT_PREF_KEYS: Set<String> =
                 setOf(

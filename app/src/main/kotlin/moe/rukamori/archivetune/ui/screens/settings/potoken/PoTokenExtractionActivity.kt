@@ -14,6 +14,8 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.webkit.JavascriptInterface
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
@@ -58,6 +60,7 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.ui.component.IconButton
+import moe.rukamori.archivetune.utils.AppSecurityPolicies
 import moe.rukamori.archivetune.utils.potoken.BotGuardTokenGenerator
 import moe.rukamori.archivetune.utils.resetAuthWebViewSession
 
@@ -80,10 +83,10 @@ class PoTokenExtractionActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         val targetUrl =
-            intent
-                .getStringExtra(EXTRA_SOURCE_URL)
-                ?.takeIf { it.isNotBlank() }
-                ?: DEFAULT_EXTRACT_URL
+            AppSecurityPolicies.sanitizeGoogleLoginStartUrl(
+                rawUrl = intent.getStringExtra(EXTRA_SOURCE_URL),
+                defaultUrl = DEFAULT_EXTRACT_URL,
+            )
 
         setContent {
             PoTokenExtractionContent(targetUrl)
@@ -288,6 +291,9 @@ class PoTokenExtractionActivity : ComponentActivity() {
                     WebView(ctx).apply {
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
+                        settings.allowFileAccess = false
+                        settings.allowContentAccess = false
+                        settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                         settings.setSupportZoom(true)
                         settings.builtInZoomControls = true
                         settings.displayZoomControls = false
@@ -296,6 +302,7 @@ class PoTokenExtractionActivity : ComponentActivity() {
                             object {
                                 @JavascriptInterface
                                 fun onRetrieveVisitorData(newVisitorData: String?) {
+                                    if (!AppSecurityPolicies.isTrustedYouTubeOrigin(currentUrl)) return
                                     if (!newVisitorData.isNullOrBlank()) {
                                         extractedVisitorData = newVisitorData
                                         runOnUiThread { completeIfReady() }
@@ -304,6 +311,7 @@ class PoTokenExtractionActivity : ComponentActivity() {
 
                                 @JavascriptInterface
                                 fun onRetrievePoToken(newPoToken: String?) {
+                                    if (!AppSecurityPolicies.isTrustedYouTubeOrigin(currentUrl)) return
                                     if (!newPoToken.isNullOrBlank()) {
                                         extractedGvsToken = newPoToken
                                         runOnUiThread { completeIfReady() }
@@ -315,6 +323,23 @@ class PoTokenExtractionActivity : ComponentActivity() {
 
                         webViewClient =
                             object : WebViewClient() {
+                                override fun shouldOverrideUrlLoading(
+                                    view: WebView?,
+                                    request: WebResourceRequest?,
+                                ): Boolean {
+                                    val nextUrl = request?.url?.toString() ?: return true
+                                    return !AppSecurityPolicies.isSafeHttpsWebViewUrl(nextUrl)
+                                }
+
+                                override fun onPageStarted(
+                                    view: WebView?,
+                                    url: String?,
+                                    favicon: android.graphics.Bitmap?,
+                                ) {
+                                    super.onPageStarted(view, url, favicon)
+                                    currentUrl = url.orEmpty()
+                                }
+
                                 override fun onPageFinished(
                                     view: WebView,
                                     url: String?,

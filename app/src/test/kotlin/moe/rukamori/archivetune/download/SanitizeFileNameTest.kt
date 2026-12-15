@@ -29,4 +29,15 @@ class SanitizeFileNameTest {
         val result = sanitizeFileName("x".repeat(500))
         assertEquals(200, result.length)
     }
+
+    @Test
+    fun `dot traversal and control characters are neutralized`() {
+        assertEquals("untitled", sanitizeFileName("."))
+        assertEquals("untitled", sanitizeFileName(".."))
+        assertEquals("untitled", sanitizeFileName("..."))
+        assertEquals("untitled", sanitizeFileName("  ..  "))
+        assertEquals("_secret", sanitizeFileName("../secret"))
+        assertEquals("Track Name", sanitizeFileName("\u0000Track\u0007 Name\u001F"))
+        assertEquals("hidden", sanitizeFileName("..hidden.."))
+    }
 }
