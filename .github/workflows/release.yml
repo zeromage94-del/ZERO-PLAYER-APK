@@ -596,7 +596,14 @@ jobs:
           - `app-gms-mobile-universal-release.apk`: funciona em qualquer celular (arquivo maior).
           - `app-foss-*`: variante sem serviços do Google (sem Chromecast).
 
-          **Novidades desta versão (2.0.12)**
+          **Novidades desta versão (2.0.13)**
+          - Fluidez em 120 Hz: troca de abas em Downloads muito mais rápida (filtragem/ordenação fora da thread principal e páginas mantidas em memória), redução de quedas de quadro nas letras sincronizadas (desfoque pausado durante rolagem e quantizado) e congelamento do fundo animado durante o arrasto do Full Player.
+          - Letras sincronizadas mais legíveis: máscara de fade aplicada acima da barra de transporte inferior, impedindo que o texto desfocado vaze atrás do tempo da música e dos botões.
+          - Clareza na fila e nos downloads: selo `YT · Fallback` para identificar faixas baixadas pelo YouTube Music via fallback automático do Qobuz, resumo de fallback e aviso de "Aguardando nova tentativa…" / "Aguardando conexão…" na fila do Qobuz.
+          - Diálogo de download ajustado: mostra "Baixar álbum completo" ao baixar álbuns e estima o tamanho real conforme a qualidade FLAC escolhida (CD ~32 MB/faixa, Hi-Res ~85 MB/faixa, Max ~95 MB/faixa).
+          - Motor de gravação FLAC/MP3 otimizado: buffers de 512 KB para menos chamadas ao armazenamento do Android e preservação segura de downloads parciais lineares em quedas de rede para retomada por Range.
+
+          **Da versão 2.0.12**
           - Fallback automático entre fontes no download: quando uma música falha no Qobuz (não encontrada no catálogo ou indisponível), o app baixa automaticamente pelo YouTube Music — e se falhar no YouTube Music com o Qobuz configurado, tenta pelo Qobuz, com proteção contra loop e contagem unificada no painel de download.
           - Downloads em lote do Qobuz mais confiáveis e rápidos: limite de espera ampliado para respeitar pausas de rate limit (180 s), segmentação paralela adaptativa para faixas grandes (até 4 segmentos em FLAC), download da capa em paralelo, buffers de escrita de 256 KB, busca com mais candidatos e cache de faixas ausentes sem penalizar a velocidade da fila.
           - Melhor reconhecimento de remixes e versões no Qobuz (como "Título - Remix" e "Album/Radio Mix") vindos do Spotify.
