@@ -69,6 +69,8 @@ internal fun DownloadedSummaryHeader(
     onPlayAll: () -> Unit,
     onShuffleAll: () -> Unit,
     modifier: Modifier = Modifier,
+    fallbackUpgradeCount: Int = 0,
+    onUpgradeFallbackToFlac: () -> Unit = {},
 ) {
     Column(modifier = modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
         Text(
@@ -92,6 +94,21 @@ internal fun DownloadedSummaryHeader(
             }
             FilledTonalButton(onClick = onShuffleAll, modifier = Modifier.weight(1f).heightIn(min = ActionMinHeight)) {
                 ActionLabel(R.drawable.shuffle, stringResource(R.string.shuffle))
+            }
+        }
+        if (fallbackUpgradeCount > 0) {
+            FilledTonalButton(
+                onClick = onUpgradeFallbackToFlac,
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp).heightIn(min = ActionMinHeight),
+            ) {
+                ActionLabel(
+                    icon = R.drawable.download,
+                    text = pluralStringResource(
+                        R.plurals.downloads_upgrade_fallback_flac,
+                        fallbackUpgradeCount,
+                        fallbackUpgradeCount,
+                    ),
+                )
             }
         }
     }

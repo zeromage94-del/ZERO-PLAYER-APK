@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
@@ -22,6 +23,7 @@ import moe.rukamori.archivetune.db.entities.PlaylistSongMap
 import moe.rukamori.archivetune.db.entities.Song
 import moe.rukamori.archivetune.download.DownloadCanceller
 import moe.rukamori.archivetune.download.DownloadFailureReason
+import moe.rukamori.archivetune.download.DownloadFallbackGuard
 import moe.rukamori.archivetune.download.DownloadUtil
 import moe.rukamori.archivetune.download.FlacDownloader
 import moe.rukamori.archivetune.download.PlaylistDownloadCoordinator
@@ -65,6 +67,12 @@ interface DownloadRepository {
 
     /** Cancels what has not finished in every source and removes the download notifications. */
     suspend fun cancelAll()
+
+    /** IDs de faixas baixadas no YouTube via fallback automático do Qobuz. */
+    fun observeFallbackBadgeIds(): Flow<Set<String>> = flowOf(emptySet())
+
+    /** Reenfileira faixas de fallback no Qobuz (sem loop de fallback) para tentar upgrade em FLAC. */
+    suspend fun upgradeFallbackToFlac(songIds: Collection<String>): Int = 0
 }
 
 @Singleton
@@ -190,6 +198,30 @@ class Media3DownloadRepository
         override suspend fun cancelQobuzQueue() = cancelQobuzDownloads(context)
 
         override suspend fun cancelAll() = downloadCanceller.cancelAll()
+
+        override fun observeFallbackBadgeIds(): Flow<Set<String>> =
+            DownloadFallbackGuard.badgeVersion
+                .map { DownloadFallbackGuard.allFallbackBadgeIds(context) }
+                .distinctUntilChanged()
+                .flowOn(Dispatchers.IO)
+
+        override suspend fun upgradeFallbackToFlac(songIds: Collection<String>): Int {
+            val distinctIds = songIds.distinct().filter(String::isNotBlank)
+            if (distinctIds.isEmpty()) return 0
+            val songs = distinctIds.chunked(500).flatMap { database.getSongsByIds(it) }
+            songs.forEach { song ->
+                FlacDownloader.downloadFlac(
+                    context = context,
+                    songId = song.song.id,
+                    title = song.song.title,
+                    artist = song.artists.joinToString(", ") { it.name },
+                    album = song.album?.title ?: song.song.albumName.orEmpty(),
+                    replacePending = true,
+                    allowFallback = false,
+                )
+            }
+            return songs.size
+        }
 
         private companion object {
             const val NO_STOP_REASON = 0

@@ -340,10 +340,17 @@ class FlacDownloadWorker(
             (prepared.target as? AlbumFolder.FileFolder)?.dir
                 ?: File(context.externalCacheDir ?: context.cacheDir, "flac_download").apply { mkdirs() }
         val tmp = File(tmpDir, ".${id}.part")
-        // Se um .part linear íntegro sobreviveu a uma queda de Wi-Fi (< 30 min), reaproveita via HTTP Range.
+        // Se um .part (linear ou paralelo com .meta) sobreviveu a uma queda de Wi-Fi (< 30 min), reaproveita via HTTP Range.
         if (tmp.exists() && (System.currentTimeMillis() - tmp.lastModified() > PART_RESUME_MAX_AGE_MS || tmp.length() == 0L)) {
-            tmp.delete()
+            ParallelRangeState.deleteTempAndMeta(tmp)
         }
+        val resumeFingerprint =
+            ParallelRangeState.fingerprintFor(
+                songId = song.song.id,
+                qualityTag = if (wantsMp3) "mp3" else prepared.quality.name,
+                bitsPerSample = streamUrl.bitsPerSample,
+                sampleRateHz = streamUrl.sampleRateHz,
+            )
         val resolvedCoverUrl = streamUrl.coverArtUrl ?: song.song.thumbnailUrl
         return try {
             val (dlResult, prefetchedCover) =
@@ -351,7 +358,7 @@ class FlacDownloadWorker(
                     // Baixa a capa em paralelo com o áudio (e reaproveita coverCache no mesmo álbum):
                     // libera o diskWriteSemaphore de qualquer I/O de rede.
                     val coverDeferred = async(FlacDownloadDispatcher) { fetchCover(resolvedCoverUrl) }
-                    val res = downloadResilient(streamUrl.url, tmp)
+                    val res = downloadResilient(streamUrl.url, tmp, resumeFingerprint)
                     val cover =
                         if (res == DlResult.OK) {
                             runCatching { coverDeferred.await() }.getOrNull()
@@ -377,17 +384,17 @@ class FlacDownloadWorker(
                 )
                 DlResult.RETRY -> {
                     if (runAttemptCount < MAX_NETWORK_ATTEMPTS) {
-                        // Preserva .part linear para retomar de onde parou quando a rede voltar.
+                        // Preserva .part (e .part.meta paralelo, se houver) para retomar quando a rede voltar.
                         NetworkOutcome.Done(Result.retry())
                     } else {
-                        tmp.delete()
+                        ParallelRangeState.deleteTempAndMeta(tmp)
                         failOrFallback(FlacDownloader.FlacFailureReason.NETWORK_ERROR, "max retries reached").also {
                             if (it is NetworkOutcome.Done) showDownloadError()
                         }
                     }
                 }
                 DlResult.FAIL -> {
-                    tmp.delete()
+                    ParallelRangeState.deleteTempAndMeta(tmp)
                     failOrFallback(FlacDownloader.FlacFailureReason.NETWORK_ERROR, "http failure").also {
                         if (it is NetworkOutcome.Done) showDownloadError()
                     }
@@ -397,7 +404,7 @@ class FlacDownloadWorker(
             if (runAttemptCount < MAX_NETWORK_ATTEMPTS) {
                 NetworkOutcome.Done(Result.retry())
             } else {
-                tmp.delete()
+                ParallelRangeState.deleteTempAndMeta(tmp)
                 failOrFallback(FlacDownloader.FlacFailureReason.TIMEOUT, e.message).also {
                     if (it is NetworkOutcome.Done) showDownloadError()
                 }
@@ -406,18 +413,18 @@ class FlacDownloadWorker(
             if (runAttemptCount < MAX_NETWORK_ATTEMPTS) {
                 NetworkOutcome.Done(Result.retry())
             } else {
-                tmp.delete()
+                ParallelRangeState.deleteTempAndMeta(tmp)
                 failOrFallback(FlacDownloader.FlacFailureReason.NETWORK_ERROR, e.message).also {
                     if (it is NetworkOutcome.Done) showDownloadError()
                 }
             }
         } catch (e: CancellationException) {
-            // Se o cancelamento veio de restrição do WorkManager (ex.: queda de Wi-Fi), mantém o .part linear
-            // para retomar via Range; o modo paralelo já apaga seu arquivo esparso em tryParallelRangeDownload.
-            if (!isStopped) tmp.delete()
+            // Se o cancelamento veio de restrição do WorkManager (ex.: queda de Wi-Fi), mantém .part/.part.meta
+            // para retomar via Range na próxima tentativa; cancelamento explícito do usuário descarta tudo.
+            if (!isStopped) ParallelRangeState.deleteTempAndMeta(tmp)
             throw e
         } catch (e: Exception) {
-            tmp.delete()
+            ParallelRangeState.deleteTempAndMeta(tmp)
             showDownloadError()
             NetworkOutcome.Done(failWithReason(FlacDownloader.FlacFailureReason.UNKNOWN, title, e.javaClass.simpleName))
         }
@@ -599,6 +606,9 @@ class FlacDownloadWorker(
                     ) { o -> writeFinal(tmp, o, container, tags, cover) }
 
             registerDownloaded(entryPoint, song, title, artist, album, tags)
+            if (ext == "flac") {
+                DownloadFallbackGuard.clearBadge(song.song.id, context)
+            }
             val savedBytes = saved.bytes.takeIf { it > 0L } ?: tmp.takeIf { it.exists() }?.length() ?: 0L
             val elapsedMs = android.os.SystemClock.elapsedRealtime() - startedAtMs
             Timber.tag("DownloadBench").i(
@@ -633,7 +643,7 @@ class FlacDownloadWorker(
             showDownloadError()
             failWithReason(FlacDownloader.FlacFailureReason.UNKNOWN, title, "${e.javaClass.simpleName}: ${e.message.orEmpty()}")
         } finally {
-            tmp.delete()
+            ParallelRangeState.deleteTempAndMeta(tmp)
         }
     }
 
@@ -711,7 +721,12 @@ class FlacDownloadWorker(
      */
     private class ParallelRangeUnsupported(message: String) : IOException(message)
 
-    private suspend fun tryParallelRangeDownload(streamUrl: String, tmp: File): DlResult? {
+    private suspend fun tryParallelRangeDownload(
+        streamUrl: String,
+        tmp: File,
+        resumeFingerprint: String,
+    ): DlResult? {
+        val metaFile = ParallelRangeState.metaFileFor(tmp)
         val headReq = Request.Builder()
             .url(streamUrl)
             .head()
@@ -726,27 +741,72 @@ class FlacDownloadWorker(
                 if (acceptRanges.contains("bytes", ignoreCase = true) && len >= PARALLEL_MIN_BYTES) len else -1L
             }
         }.getOrDefault(-1L)
-        if (totalBytes < PARALLEL_MIN_BYTES) return null
+        if (totalBytes < PARALLEL_MIN_BYTES) {
+            if (metaFile.exists()) ParallelRangeState.deleteTempAndMeta(tmp)
+            return null
+        }
 
+        val segments = parallelSegmentsFor(totalBytes)
+        val resumedState =
+            ParallelRangeState.loadValid(
+                metaFile = metaFile,
+                tmpFile = tmp,
+                expectedFingerprint = resumeFingerprint,
+                expectedTotalBytes = totalBytes,
+                expectedSegmentCount = segments,
+            )
+        val writtenCounters = java.util.concurrent.atomic.AtomicLongArray(segments)
+        val initialDone: Long
+        if (resumedState != null) {
+            for (idx in 0 until segments) writtenCounters.set(idx, resumedState.written[idx])
+            initialDone = resumedState.totalWritten()
+            Timber.tag("FlacDownloadWorker").i(
+                "Retomando Range paralelo (%d/%d bytes, %d segs) para '%s'",
+                initialDone,
+                totalBytes,
+                segments,
+                currentTitle,
+            )
+        } else {
+            initialDone = 0L
+        }
+
+        val checkpointLock = Any()
+        val lastCheckpointNs = java.util.concurrent.atomic.AtomicLong(System.nanoTime())
+        fun persistCheckpoint() {
+            synchronized(checkpointLock) {
+                val snapshot = LongArray(segments) { idx -> writtenCounters.get(idx) }
+                ParallelRangeState(
+                    fingerprint = resumeFingerprint,
+                    totalBytes = totalBytes,
+                    segmentCount = segments,
+                    written = snapshot,
+                ).save(metaFile)
+            }
+        }
+
+        val downloaded = java.util.concurrent.atomic.AtomicLong(initialDone)
         return try {
-            java.io.RandomAccessFile(tmp, "rw").use { raf -> raf.setLength(totalBytes) }
-            val segments = parallelSegmentsFor(totalBytes)
-            val chunkSize = (totalBytes + segments - 1) / segments
-            val downloaded = java.util.concurrent.atomic.AtomicLong(0L)
+            if (resumedState == null) {
+                // Persiste .part.meta ANTES de alocar o arquivo esparso para que um kill abrupto
+                // nunca faça o modo linear confundir um arquivo esparso com prefixo contínuo.
+                persistCheckpoint()
+                java.io.RandomAccessFile(tmp, "rw").use { raf -> raf.setLength(totalBytes) }
+            }
             val lastUiNs = java.util.concurrent.atomic.AtomicLong(0L)
             val lastSpeedNs = java.util.concurrent.atomic.AtomicLong(System.nanoTime())
-            val lastSpeedBytes = java.util.concurrent.atomic.AtomicLong(0L)
+            val lastSpeedBytes = java.util.concurrent.atomic.AtomicLong(initialDone)
             val lastFgNs = java.util.concurrent.atomic.AtomicLong(System.nanoTime())
 
             coroutineScope {
                 val jobs = (0 until segments).mapNotNull { idx ->
-                    val rangeStart = idx * chunkSize
+                    val rangeStart = ParallelRangeState.segmentStart(idx, totalBytes, segments)
                     if (rangeStart >= totalBytes) return@mapNotNull null
-                    val rangeEnd = minOf(totalBytes - 1, rangeStart + chunkSize - 1)
+                    val rangeEnd = ParallelRangeState.segmentEnd(idx, totalBytes, segments)
+                    val segmentTotal = ParallelRangeState.segmentTotal(idx, totalBytes, segments)
                     async(FlacDownloadDispatcher) {
                         var segAttempt = 0
-                        var segWritten = 0L
-                        val segmentTotal = (rangeEnd - rangeStart + 1)
+                        var segWritten = writtenCounters.get(idx)
                         while (segWritten < segmentTotal) {
                             currentCoroutineContext().ensureActive()
                             try {
@@ -782,8 +842,15 @@ class FlacDownloadWorker(
                                                 if (n < 0) break
                                                 raf.write(buf, 0, n)
                                                 segWritten += n
+                                                writtenCounters.set(idx, segWritten)
                                                 val doneTotal = downloaded.addAndGet(n.toLong())
                                                 val now = System.nanoTime()
+                                                val prevCp = lastCheckpointNs.get()
+                                                if (now - prevCp >= PARALLEL_CHECKPOINT_INTERVAL_NS &&
+                                                    lastCheckpointNs.compareAndSet(prevCp, now)
+                                                ) {
+                                                    persistCheckpoint()
+                                                }
                                                 val prevUi = lastUiNs.get()
                                                 if (now - prevUi >= 400_000_000L && lastUiNs.compareAndSet(prevUi, now)) {
                                                     val prevSpNs = lastSpeedNs.getAndSet(now)
@@ -804,12 +871,14 @@ class FlacDownloadWorker(
                                         }
                                     }
                                     if (segWritten < segmentTotal) throw IOException("Truncated segment $idx")
+                                    persistCheckpoint()
                                 }
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: ParallelRangeUnsupported) {
                                 throw e // servidor não respeita Range: sem novas tentativas em paralelo
                             } catch (e: IOException) {
+                                persistCheckpoint()
                                 if (++segAttempt > 2) throw e
                                 backoff(segAttempt)
                             }
@@ -818,32 +887,68 @@ class FlacDownloadWorker(
                 }
                 jobs.forEach { it.await() }
             }
-            if (tmp.length() == totalBytes) {
+            val allComplete =
+                (0 until segments).all { idx ->
+                    writtenCounters.get(idx) >= ParallelRangeState.segmentTotal(idx, totalBytes, segments)
+                }
+            if (tmp.length() == totalBytes && allComplete) {
+                runCatching { metaFile.delete() }
                 downloadLimiter.report(success = true)
                 DlResult.OK
             } else {
-                tmp.delete()
+                ParallelRangeState.deleteTempAndMeta(tmp)
                 null
             }
         } catch (e: CancellationException) {
-            tmp.delete()
+            if (isStopped && downloaded.get() > 0L) {
+                persistCheckpoint()
+            } else {
+                ParallelRangeState.deleteTempAndMeta(tmp)
+            }
             throw e
+        } catch (e: ParallelRangeUnsupported) {
+            Timber.tag("FlacDownloadWorker").d("Range paralelo não suportado: %s", e.message)
+            ParallelRangeState.deleteTempAndMeta(tmp)
+            null
+        } catch (e: IOException) {
+            val savedSoFar = downloaded.get()
+            if (savedSoFar > 0L) {
+                persistCheckpoint()
+                Timber.tag("FlacDownloadWorker").i(
+                    "Range paralelo pausado com %d/%d bytes salvos (%s); retomará por segmento",
+                    savedSoFar,
+                    totalBytes,
+                    e.message.orEmpty(),
+                )
+                DlResult.RETRY
+            } else {
+                Timber.tag("FlacDownloadWorker").d("Range paralelo abortado sem bytes: %s", e.message)
+                ParallelRangeState.deleteTempAndMeta(tmp)
+                null
+            }
         } catch (e: Exception) {
             // Fallback transparente para download sequencial resiliente (conexão única).
             Timber.tag("FlacDownloadWorker").d("Range paralelo abortado: %s", e.message)
-            tmp.delete()
+            ParallelRangeState.deleteTempAndMeta(tmp)
             null
         }
     }
 
     /**
      * Baixa [streamUrl] para [tmp] de forma resiliente com pool de conexões HTTP (OkHttp),
-     * usando 2 segmentos paralelos por HTTP Range em arquivos >= 2 MB com
+     * usando segmentos paralelos retomáveis por HTTP Range em arquivos >= 2 MB com
      * fallback automático para stream único retomável por Range.
      */
-    private suspend fun downloadResilient(streamUrl: String, tmp: File): DlResult {
-        if (!tmp.exists() || tmp.length() == 0L) {
-            tryParallelRangeDownload(streamUrl, tmp)?.let { return it }
+    private suspend fun downloadResilient(
+        streamUrl: String,
+        tmp: File,
+        resumeFingerprint: String,
+    ): DlResult {
+        val metaFile = ParallelRangeState.metaFileFor(tmp)
+        if (!tmp.exists() || tmp.length() == 0L || metaFile.exists()) {
+            tryParallelRangeDownload(streamUrl, tmp, resumeFingerprint)?.let { return it }
+            // Nunca permite que o modo linear trate um arquivo esparso do modo paralelo como prefixo contínuo.
+            if (metaFile.exists()) ParallelRangeState.deleteTempAndMeta(tmp)
         }
         var attempt = 0
         while (true) {
@@ -1082,6 +1187,7 @@ class FlacDownloadWorker(
         private const val PARALLEL_HIRES_MIN_BYTES = 15L * 1024L * 1024L
         private const val COPY_BUFFER_BYTES = 512 * 1024
         private const val PART_RESUME_MAX_AGE_MS = 30L * 60L * 1000L
+        private const val PARALLEL_CHECKPOINT_INTERVAL_NS = 1_500_000_000L
 
         internal fun parallelSegmentsFor(totalBytes: Long): Int =
             when {

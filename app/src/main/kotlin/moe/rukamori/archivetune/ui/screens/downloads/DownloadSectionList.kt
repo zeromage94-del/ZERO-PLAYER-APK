@@ -88,6 +88,8 @@ internal fun DownloadSections(
     onSelectFormat: (DownloadFormatFilter) -> Unit = {},
     onPlayAll: () -> Unit = {},
     onShuffleAll: () -> Unit = {},
+    fallbackUpgradeCount: Int = 0,
+    onUpgradeFallbackToFlac: () -> Unit = {},
 ) {
     var expandedItemIds by remember { mutableStateOf(emptySet<String>()) }
     val nothingListed =
@@ -235,6 +237,8 @@ internal fun DownloadSections(
                         summary = remember(sections, qobuzItems) { downloadedSummaryOf(sections, qobuzItems) },
                         onPlayAll = onPlayAll,
                         onShuffleAll = onShuffleAll,
+                        fallbackUpgradeCount = fallbackUpgradeCount,
+                        onUpgradeFallbackToFlac = onUpgradeFallbackToFlac,
                         modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp),
                     )
                 }
@@ -251,7 +255,7 @@ internal fun DownloadSections(
                     EmptyPlaceholder(
                         icon = R.drawable.offline,
                         text = stringResource(R.string.no_matching_downloads),
-                        modifier = Modifier.fillMaxWidth().animateItem(),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
@@ -272,7 +276,7 @@ internal fun DownloadSections(
                         onPause = { onPauseSection(section) },
                         onResume = { onResumeSection(section) },
                         onRemove = { onRequestRemoveSection(section) },
-                        modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp).animateItem(),
+                        modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp),
                     )
                 }
 
@@ -281,59 +285,90 @@ internal fun DownloadSections(
                 }
 
                 val entries = section.entries
-                // Uma coleção expandida vira um grupo próprio (pai + filhas); as entradas recolhidas
-                // vizinhas formam grupos separados, cada um com cantos arredondados nas pontas.
-                val collapsedSegments =
-                    downloadCollapsedSegments(entries.map { it.id in expandedItemIds && it.children.isNotEmpty() })
-                entries.forEachIndexed { entryIndex, entry ->
-                    val isExpanded = entry.id in expandedItemIds
-                    val hasChildren = isExpanded && entry.children.isNotEmpty()
-                    val groupCount = if (hasChildren) 1 + entry.children.size else collapsedSegments[entryIndex].second
-                    val parentIndex = if (hasChildren) 0 else collapsedSegments[entryIndex].first
-                    val entryShape = segmentedSettingsItemShape(parentIndex, groupCount)
-                    val entryPosition = yumaSegmentPosition(parentIndex, groupCount)
-
-                    item(
-                        key = entry.id,
-                        contentType = CONTENT_TYPE_DOWNLOAD_ENTRY,
-                    ) {
+                val hasExpandedChildren =
+                    expandedItemIds.isNotEmpty() &&
+                        entries.any { it.id in expandedItemIds && it.children.isNotEmpty() }
+                if (!hasExpandedChildren) {
+                    // Caminho rápido para listas grandes (troca de filtro Todos/FLAC/MP3/YouTube a 120 Hz):
+                    // um único intervalo LazyColumn e sem animateItem em massa na UI thread.
+                    itemsIndexed(
+                        items = entries,
+                        key = { _, entry -> entry.id },
+                        contentType = { _, _ -> CONTENT_TYPE_DOWNLOAD_ENTRY },
+                    ) { entryIndex, entry ->
                         DownloadEntry(
                             entry = entry,
                             inProgress = false,
-                            shape = entryShape,
-                            position = entryPosition,
+                            shape = segmentedSettingsItemShape(entryIndex, entries.size),
+                            position = yumaSegmentPosition(entryIndex, entries.size),
                             onOpen = { onOpenEntry(entry) },
                             onPause = { onPauseEntry(entry) },
                             onResume = { onResumeEntry(entry) },
                             onRemove = { onRequestRemoveEntry(entry) },
-                            isExpanded = isExpanded,
+                            isExpanded = false,
                             onExpandToggle = {
-                                expandedItemIds =
-                                    if (isExpanded) {
-                                        expandedItemIds - entry.id
-                                    } else {
-                                        expandedItemIds + entry.id
-                                    }
+                                if (entry.children.isNotEmpty()) {
+                                    expandedItemIds = expandedItemIds + entry.id
+                                }
                             },
-                            modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp).animateItem(),
+                            modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp),
                         )
                     }
+                } else {
+                    // Uma coleção expandida vira um grupo próprio (pai + filhas); as entradas recolhidas
+                    // vizinhas formam grupos separados, cada um com cantos arredondados nas pontas.
+                    val collapsedSegments =
+                        downloadCollapsedSegments(entries.map { it.id in expandedItemIds && it.children.isNotEmpty() })
+                    entries.forEachIndexed { entryIndex, entry ->
+                        val isExpanded = entry.id in expandedItemIds
+                        val hasChildren = isExpanded && entry.children.isNotEmpty()
+                        val groupCount = if (hasChildren) 1 + entry.children.size else collapsedSegments[entryIndex].second
+                        val parentIndex = if (hasChildren) 0 else collapsedSegments[entryIndex].first
+                        val entryShape = segmentedSettingsItemShape(parentIndex, groupCount)
+                        val entryPosition = yumaSegmentPosition(parentIndex, groupCount)
 
-                    if (hasChildren) {
-                        val expandedCount = 1 + entry.children.size
-                        entry.children.forEachIndexed { childIndex, child ->
-                            item(
-                                key = "${entry.id}_child_${child.id}",
-                                contentType = CONTENT_TYPE_CHILD_ENTRY,
-                            ) {
-                                DownloadChildEntryRow(
-                                    child = child,
-                                    segmentIndex = 1 + childIndex,
-                                    segmentCount = expandedCount,
-                                    onOpen = { onOpenEntry(child) },
-                                    onRemove = { onRequestRemoveEntry(child) },
-                                    modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp).animateItem(),
-                                )
+                        item(
+                            key = entry.id,
+                            contentType = CONTENT_TYPE_DOWNLOAD_ENTRY,
+                        ) {
+                            DownloadEntry(
+                                entry = entry,
+                                inProgress = false,
+                                shape = entryShape,
+                                position = entryPosition,
+                                onOpen = { onOpenEntry(entry) },
+                                onPause = { onPauseEntry(entry) },
+                                onResume = { onResumeEntry(entry) },
+                                onRemove = { onRequestRemoveEntry(entry) },
+                                isExpanded = isExpanded,
+                                onExpandToggle = {
+                                    expandedItemIds =
+                                        if (isExpanded) {
+                                            expandedItemIds - entry.id
+                                        } else {
+                                            expandedItemIds + entry.id
+                                        }
+                                },
+                                modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp),
+                            )
+                        }
+
+                        if (hasChildren) {
+                            val expandedCount = 1 + entry.children.size
+                            entry.children.forEachIndexed { childIndex, child ->
+                                item(
+                                    key = "${entry.id}_child_${child.id}",
+                                    contentType = CONTENT_TYPE_CHILD_ENTRY,
+                                ) {
+                                    DownloadChildEntryRow(
+                                        child = child,
+                                        segmentIndex = 1 + childIndex,
+                                        segmentCount = expandedCount,
+                                        onOpen = { onOpenEntry(child) },
+                                        onRemove = { onRequestRemoveEntry(child) },
+                                        modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp),
+                                    )
+                                }
                             }
                         }
                     }

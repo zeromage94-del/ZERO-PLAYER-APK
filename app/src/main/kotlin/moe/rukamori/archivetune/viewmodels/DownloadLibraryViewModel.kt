@@ -122,6 +122,28 @@ class DownloadLibraryViewModel
                 .flowOn(Dispatchers.Default)
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+        /** Faixas atualmente baixadas no YouTube Music por fallback do Qobuz que ainda não têm FLAC local. */
+        val fallbackUpgradeIds =
+            combine(
+                libraryResults,
+                qobuzLibrary.observe(),
+                manageDownloads.observeFallbackBadgeIds(),
+            ) { result, qobuzItems, badgeIds ->
+                if (badgeIds.isEmpty()) return@combine emptyList()
+                val qobuzIds = qobuzItems.mapTo(hashSetOf()) { it.songId }
+                val youtubeSongIds =
+                    (result as? DownloadLibraryResult.Data)
+                        ?.library
+                        ?.downloadedSections
+                        ?.firstOrNull { it.mediaType == DownloadMediaType.SONG }
+                        ?.songIds
+                        .orEmpty()
+                youtubeSongIds.filter { id -> id in badgeIds && id !in qobuzIds }
+            }.distinctUntilChanged()
+                .flowOn(Dispatchers.Default)
+                .catch { emit(emptyList()) }
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
         private val actionJobs = ConcurrentHashMap<String, Job>()
         private val eventChannel = Channel<DownloadLibraryEvent>(Channel.BUFFERED)
         val events = eventChannel.receiveAsFlow()
@@ -380,6 +402,18 @@ class DownloadLibraryViewModel
                 manageDownloads.retryFailed(songIds)
                 manageDownloads.retryFailedQobuz()
             }
+
+        /** Reenfileira no Qobuz (sem loop de fallback) as faixas baixadas em YouTube por fallback automático. */
+        fun upgradeFallbackToFlac() {
+            val ids = fallbackUpgradeIds.value
+            if (ids.isEmpty()) return
+            runAction("upgrade:fallback") {
+                val queued = manageDownloads.upgradeFallbackToFlac(ids)
+                if (queued > 0) {
+                    eventChannel.send(DownloadLibraryEvent.Message(R.string.downloads_upgrade_fallback_started))
+                }
+            }
+        }
 
         /** X of an entry in progress: what is already downloaded stays. */
         fun cancel(entry: DownloadEntryUiModel) = runAction(entry.id) { manageDownloads.cancel(entry.songIds) }

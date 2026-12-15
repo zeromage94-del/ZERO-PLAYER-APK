@@ -106,7 +106,7 @@ internal fun LazyListScope.qobuzDownloadSection(
             position = yumaSegmentPosition(index, items.size),
             onPlay = { onPlay(item) },
             onRemove = { onRemove(item) },
-            modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp).animateItem(),
+            modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp),
         )
     }
     item(key = "qobuz_spacer") { Spacer(Modifier.height(SettingsDimensions.SectionSpacing)) }
@@ -362,7 +362,8 @@ internal fun youtubeBadge(songId: String): String {
     val context = LocalContext.current
     val database = LocalDatabase.current
     val format by remember(songId) { database.format(songId) }.collectAsState(initial = null)
-    val isFallback = remember(songId) {
+    val badgeVersion by moe.rukamori.archivetune.download.DownloadFallbackGuard.badgeVersion.collectAsState()
+    val isFallback = remember(songId, badgeVersion) {
         moe.rukamori.archivetune.download.DownloadFallbackGuard.hasFallbackBadge(songId, context)
     }
     val base = listOfNotNull("YT", youtubeCodecLabel(format?.mimeType, format?.codecs)).joinToString(" ")

@@ -390,9 +390,9 @@ class PlayerConnection(
     }
 
     override fun onTracksChanged(tracks: Tracks) {
-        var codecInfo: String? = null
         var foundBitrate = -1
         var foundSampleRate = -1
+        var foundBitsPerSample = 0
         var foundMimeType = "UNKNOWN"
 
         for (group in tracks.groups) {
@@ -406,6 +406,7 @@ class PlayerConnection(
 
                 foundBitrate = bitrate
                 foundSampleRate = format.sampleRate
+                foundBitsPerSample = pcmEncodingToBits(format.pcmEncoding)
                 break
             }
         }
@@ -414,8 +415,14 @@ class PlayerConnection(
             val isLossless = foundMimeType.contains("FLAC", true) || foundMimeType.contains("ALAC", true)
 
             if (!isLossless && foundBitrate > 0) {
-                val bitrateKbps = if (foundBitrate > 2000) foundBitrate / 1000 else foundBitrate
-                audioFormat.value = "$foundMimeType | $bitrateKbps kbps"
+                audioFormat.value =
+                    formatAudioQualityBadge(
+                        codecLabel = foundMimeType,
+                        bitsPerSample = 0,
+                        sampleRateHz = foundSampleRate,
+                        bitrateBps = foundBitrate,
+                        isLossless = false,
+                    )
             } else {
                 scope.launch(kotlinx.coroutines.Dispatchers.IO) {
                     val mediaId = mediaMetadata.value?.id ?: return@launch
@@ -444,24 +451,24 @@ class PlayerConnection(
                     if (isLossless && formatEntity != null) {
                         val quality = formatEntity.formattedQuality()
                         audioFormat.value = when {
-                            quality != "Unknown" -> "${formatEntity.codecLabel()} | $quality"
-                            foundBitrate > 0 -> {
-                                val bitrateKbps = if (foundBitrate > 2000) foundBitrate / 1000 else foundBitrate
-                                "${formatEntity.codecLabel()} | $bitrateKbps kbps"
-                            }
-                            foundSampleRate > 0 -> {
-                                val khz = (foundSampleRate / 100.0).roundToInt() / 10.0
-                                "${formatEntity.codecLabel()} | $khz kHz"
-                            }
-                            else -> formatEntity.codecLabel()
+                            quality != "Unknown" -> "${formatEntity.codecLabel()} · $quality"
+                            else -> formatAudioQualityBadge(
+                                codecLabel = formatEntity.codecLabel(),
+                                bitsPerSample = foundBitsPerSample,
+                                sampleRateHz = foundSampleRate,
+                                bitrateBps = foundBitrate,
+                                isLossless = true,
+                            )
                         }
                     } else if (isLossless && formatEntity == null) {
-                        if (foundSampleRate > 0) {
-                            val khz = (foundSampleRate / 100.0).roundToInt() / 10.0
-                            audioFormat.value = "$foundMimeType | $khz kHz"
-                        } else {
-                            audioFormat.value = foundMimeType
-                        }
+                        audioFormat.value =
+                            formatAudioQualityBadge(
+                                codecLabel = foundMimeType,
+                                bitsPerSample = foundBitsPerSample,
+                                sampleRateHz = foundSampleRate,
+                                bitrateBps = foundBitrate,
+                                isLossless = true,
+                            )
                     } else {
                         val finalBitrate = when {
                             foundBitrate > 0 -> foundBitrate
@@ -469,12 +476,14 @@ class PlayerConnection(
                             else -> -1
                         }
 
-                        audioFormat.value = if (finalBitrate > 0) {
-                            val bitrateKbps = if (finalBitrate > 2000) finalBitrate / 1000 else finalBitrate
-                            "$foundMimeType | $bitrateKbps kbps"
-                        } else {
-                            foundMimeType
-                        }
+                        audioFormat.value =
+                            formatAudioQualityBadge(
+                                codecLabel = foundMimeType,
+                                bitsPerSample = 0,
+                                sampleRateHz = foundSampleRate,
+                                bitrateBps = finalBitrate,
+                                isLossless = false,
+                            )
                     }
                 }
             }
@@ -526,5 +535,53 @@ class PlayerConnection(
     fun dispose() {
         player.removeListener(this)
         controllerFuture?.let(MediaController::releaseFuture)
+    }
+}
+
+internal fun pcmEncodingToBits(pcmEncoding: Int): Int =
+    when (pcmEncoding) {
+        C.ENCODING_PCM_8BIT -> 8
+        C.ENCODING_PCM_16BIT, C.ENCODING_PCM_16BIT_BIG_ENDIAN -> 16
+        C.ENCODING_PCM_24BIT, C.ENCODING_PCM_24BIT_BIG_ENDIAN -> 24
+        C.ENCODING_PCM_32BIT, C.ENCODING_PCM_32BIT_BIG_ENDIAN, C.ENCODING_PCM_FLOAT -> 32
+        else -> 0
+    }
+
+internal fun formatAudioQualityBadge(
+    codecLabel: String,
+    bitsPerSample: Int,
+    sampleRateHz: Int,
+    bitrateBps: Int,
+    isLossless: Boolean,
+): String {
+    val label = codecLabel.trim()
+    if (label.isEmpty()) return ""
+    if (isLossless) {
+        val rateText =
+            if (sampleRateHz > 0) {
+                if (sampleRateHz % 1000 == 0) {
+                    "${sampleRateHz / 1000} kHz"
+                } else {
+                    val khz = (sampleRateHz / 100.0).roundToInt() / 10.0
+                    "$khz kHz"
+                }
+            } else {
+                null
+            }
+        return when {
+            bitsPerSample > 0 && rateText != null -> "$label · $bitsPerSample-bit / $rateText"
+            rateText != null -> "$label · $rateText"
+            bitrateBps > 0 -> {
+                val kbps = if (bitrateBps > 2000) bitrateBps / 1000 else bitrateBps
+                "$label · $kbps kbps"
+            }
+            else -> label
+        }
+    }
+    return if (bitrateBps > 0) {
+        val kbps = if (bitrateBps > 2000) bitrateBps / 1000 else bitrateBps
+        "$label · $kbps kbps"
+    } else {
+        label
     }
 }

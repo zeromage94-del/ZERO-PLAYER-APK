@@ -8,6 +8,9 @@ package moe.rukamori.archivetune.download
 
 import android.content.Context
 import androidx.core.content.edit
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import moe.rukamori.archivetune.spotify.SpotifyPlaceholders
 import java.util.concurrent.ConcurrentHashMap
 
@@ -79,6 +82,8 @@ object DownloadFallbackGuard {
 
     private val fromQobuz = ConcurrentHashMap<String, Long>()
     private val fallbackBadges = ConcurrentHashMap<String, Boolean>()
+    private val _badgeVersion = MutableStateFlow(0L)
+    val badgeVersion: StateFlow<Long> = _badgeVersion.asStateFlow()
 
     fun markFallbackToYouTube(
         youtubeId: String,
@@ -98,6 +103,28 @@ object DownloadFallbackGuard {
                     }
             }
         }
+        _badgeVersion.value = _badgeVersion.value + 1L
+    }
+
+    /** Todos os IDs atualmente marcados com selo de fallback automático (memória + disco). */
+    fun allFallbackBadgeIds(context: Context? = null): Set<String> {
+        val result = linkedSetOf<String>()
+        fallbackBadges.forEach { (id, active) -> if (active) result += id }
+        context?.let { ctx ->
+            runCatching {
+                val prefs = ctx.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                prefs.all.forEach { (key, value) ->
+                    if (key.startsWith(BADGE_PREFIX) && value == true) {
+                        val id = key.removePrefix(BADGE_PREFIX)
+                        if (id.isNotBlank()) {
+                            fallbackBadges[id] = true
+                            result += id
+                        }
+                    }
+                }
+            }
+        }
+        return result
     }
 
     /** Verdadeiro se esta faixa do YouTube Music chegou via fallback automático do Qobuz (para exibir selo na UI). */
@@ -132,6 +159,7 @@ object DownloadFallbackGuard {
                 if (prefs.contains(key)) prefs.edit { remove(key) }
             }
         }
+        _badgeVersion.value = _badgeVersion.value + 1L
     }
 
     fun consumeFallbackFromQobuz(
@@ -173,5 +201,6 @@ object DownloadFallbackGuard {
     internal fun resetForTest() {
         fromQobuz.clear()
         fallbackBadges.clear()
+        _badgeVersion.value = _badgeVersion.value + 1L
     }
 }

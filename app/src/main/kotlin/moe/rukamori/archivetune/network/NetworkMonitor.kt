@@ -12,10 +12,16 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.shareIn
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -33,8 +39,10 @@ internal class ValidatedNetworkRegistry<T>(
 ) {
     private val validatedNetworks = initialValidatedNetworks.toMutableSet()
 
+    @Synchronized
     fun isOnline(): Boolean = validatedNetworks.isNotEmpty()
 
+    @Synchronized
     fun onCapabilitiesChanged(
         network: T,
         isValidatedInternet: Boolean,
@@ -44,21 +52,22 @@ internal class ValidatedNetworkRegistry<T>(
         } else {
             validatedNetworks -= network
         }
-        return isOnline()
+        return validatedNetworks.isNotEmpty()
     }
 
+    @Synchronized
     fun onLost(network: T): Boolean {
         validatedNetworks -= network
-        return isOnline()
+        return validatedNetworks.isNotEmpty()
     }
 }
 
 internal fun <T> validatedNetworkStatusFlow(
-    initialValidatedNetworks: Set<T> = emptySet(),
+    initialValidatedNetworks: () -> Set<T> = { emptySet() },
     register: (NetworkEvents<T>) -> AutoCloseable,
 ): Flow<Boolean> =
     callbackFlow {
-        val registry = ValidatedNetworkRegistry(initialValidatedNetworks)
+        val registry = ValidatedNetworkRegistry(initialValidatedNetworks())
         trySend(registry.isOnline())
 
         val handle =
@@ -91,8 +100,10 @@ class NetworkMonitor
         private val connectivityManager =
             requireNotNull(context.getSystemService(ConnectivityManager::class.java))
 
+        private val monitorScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
         val isOnline: Flow<Boolean> =
-            validatedNetworkStatusFlow(initialValidatedNetworks = currentValidatedNetworks()) { events ->
+            validatedNetworkStatusFlow(initialValidatedNetworks = ::currentValidatedNetworks) { events ->
                 val callback =
                     object : ConnectivityManager.NetworkCallback() {
                         override fun onCapabilitiesChanged(
@@ -116,14 +127,21 @@ class NetworkMonitor
                         .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
                         .build()
 
-                connectivityManager.registerNetworkCallback(request, callback)
+                runCatching {
+                    connectivityManager.registerNetworkCallback(request, callback)
+                }
 
                 AutoCloseable {
                     runCatching {
                         connectivityManager.unregisterNetworkCallback(callback)
                     }
                 }
-            }
+            }.flowOn(Dispatchers.IO)
+                .shareIn(
+                    scope = monitorScope,
+                    started = SharingStarted.WhileSubscribed(stopTimeoutMillis = 5_000L),
+                    replay = 1,
+                )
 
         private fun currentValidatedNetworks(): Set<Network> {
             val activeNetwork = connectivityManager.activeNetwork ?: return emptySet()

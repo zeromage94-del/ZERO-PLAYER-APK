@@ -146,6 +146,10 @@ class ManageDownloadsUseCase
 
         suspend fun cancelAll() = repository.cancelAll()
 
+        fun observeFallbackBadgeIds(): Flow<Set<String>> = repository.observeFallbackBadgeIds()
+
+        suspend fun upgradeFallbackToFlac(songIds: Collection<String>): Int = repository.upgradeFallbackToFlac(songIds)
+
         private fun mapSnapshot(snapshot: DownloadRepositorySnapshot): DownloadLibraryUiModel {
             val now = SystemClock.elapsedRealtime()
             val speeds = calculateSpeeds(snapshot.downloads, now)

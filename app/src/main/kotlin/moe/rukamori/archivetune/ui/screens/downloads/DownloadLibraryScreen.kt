@@ -260,6 +260,8 @@ private fun DownloadPager(
     val qobuzQueue by viewModel.qobuzQueue.collectAsStateWithLifecycle()
     val batch by viewModel.batch.collectAsStateWithLifecycle()
     val formatFilter by viewModel.formatFilter.collectAsStateWithLifecycle()
+    val fallbackUpgradeIds by viewModel.fallbackUpgradeIds.collectAsStateWithLifecycle()
+    val canDownloadFlac = moe.rukamori.archivetune.utils.rememberCanDownloadFlac()
     HorizontalPager(
         state = pagerState,
         beyondViewportPageCount = 1,
@@ -294,6 +296,8 @@ private fun DownloadPager(
             onSelectFormat = viewModel::selectFormat,
             onPlayAll = { viewModel.playAll(shuffle = false) },
             onShuffleAll = { viewModel.playAll(shuffle = true) },
+            fallbackUpgradeCount = if (canDownloadFlac) fallbackUpgradeIds.size else 0,
+            onUpgradeFallbackToFlac = viewModel::upgradeFallbackToFlac,
         )
     }
 }

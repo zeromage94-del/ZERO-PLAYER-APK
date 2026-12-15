@@ -2291,6 +2291,16 @@
     <string name="qobuz_queue_waiting">Aguardando conexão…</string>
     <string name="qobuz_queue_fallback_summary">%1$d no YouTube Music (fallback)</string>
     <string name="download_badge_fallback">Fallback</string>
+    <plurals name="downloads_upgrade_fallback_flac">
+        <item quantity="one">Tentar baixar %1$d faixa fallback em FLAC</item>
+        <item quantity="other">Tentar baixar %1$d faixas fallback em FLAC</item>
+    </plurals>
+    <string name="downloads_upgrade_fallback_started">Faixas fallback enviadas para a fila FLAC do Qobuz</string>
+    <string name="qobuz_fetch_web_credentials">Buscar App ID e Secret automaticamente</string>
+    <string name="qobuz_fetch_web_credentials_desc">Preenche App ID e App Secret públicos do player web do Qobuz (seu token pessoal continua intacto)</string>
+    <string name="qobuz_fetch_web_credentials_loading">Buscando credenciais públicas do Qobuz…</string>
+    <string name="qobuz_fetch_web_credentials_success">App ID e App Secret atualizados automaticamente</string>
+    <string name="qobuz_fetch_web_credentials_failed">Não foi possível buscar automaticamente — você pode colar manualmente</string>
     <string name="cleanup_title">Limpar downloads</string>
     <string name="cleanup_working">Trabalhando…</string>
     <string name="cleanup_copies">Excluir duplicatas inferiores</string>

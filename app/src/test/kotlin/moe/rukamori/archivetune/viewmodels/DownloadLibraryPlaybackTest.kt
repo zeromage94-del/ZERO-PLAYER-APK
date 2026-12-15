@@ -262,4 +262,21 @@ class DownloadLibraryPlaybackTest {
         coVerify(timeout = 5_000, exactly = 1) { repository.cancel(listOf("done", "queued")) }
         coVerify(exactly = 0) { repository.remove(any()) }
     }
+
+    @Test
+    fun fallbackUpgradeExcludesSongsAlreadyDownloadedInQobuzAndQueuesRemaining() = runBlocking {
+        youtube(songs = listOf(song("fb1", "Fallback 1"), song("fb2", "Fallback 2"), song("normal", "Normal")), playlists = emptyList(), maps = emptyList())
+        every { repository.observeFallbackBadgeIds() } returns flowOf(setOf("fb1", "fb2"))
+        coEvery { repository.upgradeFallbackToFlac(any()) } returns 1
+        // fb1 já ganhou FLAC no Qobuz; só fb2 precisa de upgrade.
+        val viewModel = openScreen(qobuz("fb1", "Fallback 1"))
+        screen.launch { viewModel.fallbackUpgradeIds.collect {} }
+        withTimeout(5_000) {
+            viewModel.fallbackUpgradeIds.first { it == listOf("fb2") }
+        }
+
+        viewModel.upgradeFallbackToFlac()
+
+        coVerify(timeout = 5_000, exactly = 1) { repository.upgradeFallbackToFlac(listOf("fb2")) }
+    }
 }

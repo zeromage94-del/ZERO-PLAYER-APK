@@ -227,7 +227,7 @@ class PlaybackStateHolder(
                             if (isLossless && quality == "Unknown" && !liveFormat.isNullOrBlank() && liveFormat != "UNKNOWN") {
                                 liveFormat
                             } else {
-                                "${dbFormat.codecLabel()} | $quality"
+                                "${dbFormat.codecLabel()} · $quality"
                             }
                         } else if (!liveFormat.isNullOrBlank() && liveFormat != "UNKNOWN") {
                             liveFormat

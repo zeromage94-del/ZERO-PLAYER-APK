@@ -125,7 +125,7 @@ class SettingsRepositoryImpl @Inject constructor(
     }
 
     override fun isShowCodecInfoEnabled(): Boolean =
-        prefs.getBoolean("show_codec_info", false)
+        prefs.getBoolean("show_codec_info", true)
 
     override fun setShowCodecInfoEnabled(enabled: Boolean) {
         prefs.edit().putBoolean("show_codec_info", enabled).apply()

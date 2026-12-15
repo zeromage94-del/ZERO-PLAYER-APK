@@ -9,14 +9,23 @@ package moe.rukamori.archivetune.ui.screens.settings.player
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.constants.AudioQuality
 import moe.rukamori.archivetune.constants.FlacQuality
 import moe.rukamori.archivetune.constants.PlaybackSource
 import moe.rukamori.archivetune.flaccore.qbdlx.QobuzSecrets
+import moe.rukamori.archivetune.flaccore.qbdlx.QobuzWebCredentialsClient
+import okhttp3.OkHttpClient
+import java.util.concurrent.TimeUnit
 import moe.rukamori.archivetune.ui.component.EditTextPreference
 import moe.rukamori.archivetune.ui.component.EnumListPreference
 import moe.rukamori.archivetune.ui.component.PreferenceEntry
@@ -75,6 +84,42 @@ fun PreferenceGroupScope.FlacTokenInputs(
         )
     }
     item {
+        var fetchStatus by remember { mutableStateOf<QobuzCredsFetchStatus>(QobuzCredsFetchStatus.Idle) }
+        val scope = rememberCoroutineScope()
+        val description =
+            when (fetchStatus) {
+                QobuzCredsFetchStatus.Idle -> stringResource(R.string.qobuz_fetch_web_credentials_desc)
+                QobuzCredsFetchStatus.Loading -> stringResource(R.string.qobuz_fetch_web_credentials_loading)
+                QobuzCredsFetchStatus.Success -> stringResource(R.string.qobuz_fetch_web_credentials_success)
+                QobuzCredsFetchStatus.Failed -> stringResource(R.string.qobuz_fetch_web_credentials_failed)
+            }
+        PreferenceEntry(
+            title = { Text(stringResource(R.string.qobuz_fetch_web_credentials)) },
+            description = description,
+            icon = { Icon(painterResource(R.drawable.cached), null) },
+            isEnabled = fetchStatus != QobuzCredsFetchStatus.Loading,
+            onClick = {
+                fetchStatus = QobuzCredsFetchStatus.Loading
+                scope.launch {
+                    val client =
+                        OkHttpClient
+                            .Builder()
+                            .connectTimeout(12, TimeUnit.SECONDS)
+                            .readTimeout(20, TimeUnit.SECONDS)
+                            .build()
+                    val creds = QobuzWebCredentialsClient(client).fetch()
+                    if (creds != null) {
+                        onQobuzAppIdChange(creds.appId)
+                        onQobuzAppSecretChange(creds.normalizedSecrets)
+                        fetchStatus = QobuzCredsFetchStatus.Success
+                    } else {
+                        fetchStatus = QobuzCredsFetchStatus.Failed
+                    }
+                }
+            },
+        )
+    }
+    item {
         EditTextPreference(
             title = { Text(stringResource(R.string.qobuz_user_auth_token)) },
             icon = { Icon(painterResource(R.drawable.lock), null) },
@@ -84,6 +129,8 @@ fun PreferenceGroupScope.FlacTokenInputs(
         )
     }
 }
+
+private enum class QobuzCredsFetchStatus { Idle, Loading, Success, Failed }
 
 @Composable
 internal fun PlayerLosslessSection(

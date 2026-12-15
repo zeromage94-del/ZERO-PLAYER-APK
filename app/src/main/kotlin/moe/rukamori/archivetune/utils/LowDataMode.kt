@@ -12,13 +12,15 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.getSystemService
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import moe.rukamori.archivetune.constants.LowDataModeKey
 
 fun Context.isLowDataModeActive(): Boolean = isLowDataModeActive(dataStore.get(LowDataModeKey, false))
@@ -41,54 +43,61 @@ fun rememberLowDataModeActive(): Boolean {
 @Composable
 fun rememberLowDataModeActive(enabled: Boolean): Boolean {
     val appContext = LocalContext.current.applicationContext
-    var active by remember(appContext, enabled) {
-        mutableStateOf(appContext.isLowDataModeActive(enabled))
+    val active by produceState(initialValue = false, key1 = appContext, key2 = enabled) {
+        if (!enabled) {
+            value = false
+            return@produceState
+        }
+        lowDataModeFlow(appContext).collect { value = it }
     }
+    return active
+}
 
-    DisposableEffect(appContext, enabled) {
+private fun lowDataModeFlow(appContext: Context) =
+    callbackFlow {
         val connectivityManager = appContext.getSystemService<ConnectivityManager>()
-        if (connectivityManager == null || !enabled) {
-            active = false
-            return@DisposableEffect onDispose {}
+        if (connectivityManager == null) {
+            trySend(false)
+            close()
+            return@callbackFlow
         }
 
         val callback =
             object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) {
-                    active = appContext.isLowDataModeActive(enabled)
+                    trySend(appContext.isLowDataModeActive(enabled = true))
                 }
 
                 override fun onCapabilitiesChanged(
                     network: Network,
                     networkCapabilities: NetworkCapabilities,
                 ) {
-                    active = appContext.isLowDataModeActive(enabled)
+                    trySend(appContext.isLowDataModeActive(enabled = true))
                 }
 
                 override fun onLost(network: Network) {
-                    active = appContext.isLowDataModeActive(enabled)
+                    trySend(appContext.isLowDataModeActive(enabled = true))
                 }
             }
 
-        active = appContext.isLowDataModeActive(enabled)
+        trySend(appContext.isLowDataModeActive(enabled = true))
         val request =
             NetworkRequest
                 .Builder()
                 .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
                 .build()
 
-        runCatching {
-            connectivityManager.registerNetworkCallback(request, callback)
-        }.onFailure {
-            active = appContext.isLowDataModeActive(enabled)
-        }
-
-        onDispose {
+        val registered =
             runCatching {
-                connectivityManager.unregisterNetworkCallback(callback)
+                connectivityManager.registerNetworkCallback(request, callback)
+                true
+            }.getOrDefault(false)
+
+        awaitClose {
+            if (registered) {
+                runCatching {
+                    connectivityManager.unregisterNetworkCallback(callback)
+                }
             }
         }
-    }
-
-    return active
-}
+    }.distinctUntilChanged().flowOn(Dispatchers.IO)

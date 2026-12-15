@@ -12,8 +12,13 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
 import timber.log.Timber
 
 /**
@@ -28,6 +33,8 @@ class NetworkConnectivityObserver(
         appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
 
     private val isRegistered = AtomicBoolean(false)
+    private val isClosed = AtomicBoolean(false)
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val _networkStatus = Channel<Boolean>(Channel.CONFLATED)
     val networkStatus = _networkStatus.receiveAsFlow()
@@ -44,33 +51,48 @@ class NetworkConnectivityObserver(
         }
 
     init {
-        val request =
-            NetworkRequest
-                .Builder()
-                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED)
-                .build()
+        ioScope.launch {
+            if (isClosed.get()) return@launch
+            val request =
+                NetworkRequest
+                    .Builder()
+                    .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED)
+                    .build()
 
-        try {
-            connectivityManager.registerNetworkCallback(request, networkCallback)
-            isRegistered.set(true)
-        } catch (e: Exception) {
-            // Fallback: assume connected if registration fails
-            _networkStatus.trySend(true)
+            try {
+                connectivityManager.registerNetworkCallback(request, networkCallback)
+                isRegistered.set(true)
+                if (isClosed.get() && isRegistered.compareAndSet(true, false)) {
+                    runCatching { connectivityManager.unregisterNetworkCallback(networkCallback) }
+                    return@launch
+                }
+            } catch (e: Exception) {
+                // Fallback: assume connected if registration fails
+                _networkStatus.trySend(true)
+            }
+
+            // Send initial state off the main thread
+            if (!isClosed.get()) {
+                _networkStatus.trySend(isCurrentlyConnected())
+            }
         }
-
-        // Send initial state
-        val isInitiallyConnected = isCurrentlyConnected()
-        _networkStatus.trySend(isInitiallyConnected)
     }
 
     fun unregister() {
+        isClosed.set(true)
         if (isRegistered.compareAndSet(true, false)) {
-            try {
-                connectivityManager.unregisterNetworkCallback(networkCallback)
-            } catch (e: IllegalArgumentException) {
-                Timber.tag("NetworkConnectivityObserver").w(e, "Callback was not registered")
+            ioScope.launch {
+                try {
+                    connectivityManager.unregisterNetworkCallback(networkCallback)
+                } catch (e: IllegalArgumentException) {
+                    Timber.tag("NetworkConnectivityObserver").w(e, "Callback was not registered")
+                } finally {
+                    ioScope.cancel()
+                }
             }
+        } else {
+            ioScope.cancel()
         }
         _networkStatus.close()
     }

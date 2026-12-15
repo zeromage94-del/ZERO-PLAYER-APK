@@ -18,6 +18,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.abs
@@ -245,9 +247,12 @@ fun PlayerSeekBar(
                                     } else {
                                         Text(
                                             text = codecInfo,
-                                            color = Color(0x80FFFFFF),
+                                            color = Color(0xCCFFFFFF),
                                             fontFamily = LocalArchiveTuneFontFamily.current,
-                                            fontSize = 10.sp
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
                                         )
                                     }
                                 }

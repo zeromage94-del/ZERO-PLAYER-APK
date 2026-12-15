@@ -130,6 +130,20 @@ class DownloadFallbackPolicyTest {
     }
 
     @Test
+    fun `allFallbackBadgeIds tracks active fallback tracks and bumps badgeVersion`() {
+        val v0 = DownloadFallbackGuard.badgeVersion.value
+        DownloadFallbackGuard.markFallbackToYouTube("fb_1", nowMs = 1_000L)
+        DownloadFallbackGuard.markFallbackToYouTube("fb_2", nowMs = 1_000L)
+        assertEquals(setOf("fb_1", "fb_2"), DownloadFallbackGuard.allFallbackBadgeIds())
+        assertTrue(DownloadFallbackGuard.badgeVersion.value > v0)
+
+        val v1 = DownloadFallbackGuard.badgeVersion.value
+        DownloadFallbackGuard.clearBadge("fb_1")
+        assertEquals(setOf("fb_2"), DownloadFallbackGuard.allFallbackBadgeIds())
+        assertTrue(DownloadFallbackGuard.badgeVersion.value > v1)
+    }
+
+    @Test
     fun `playlist size estimate scales with selected FLAC quality`() {
         val cd = PlaylistDownloadProgressCalculator.estimatePlaylistBytes(4, PlaylistDownloadFormat.FLAC, FlacQuality.CD)
         val hiRes = PlaylistDownloadProgressCalculator.estimatePlaylistBytes(4, PlaylistDownloadFormat.FLAC, FlacQuality.HI_RES)
