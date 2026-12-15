@@ -1,8 +1,13 @@
 package moe.rukamori.archivetune.downloads
 
+import androidx.work.Data
+import androidx.work.WorkInfo
+import androidx.work.workDataOf
+import moe.rukamori.archivetune.download.FlacDownloader
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.util.UUID
 
 class DownloadBatchProgressTest {
     private fun done(queued: Long, finished: Long) = DownloadBatchItem(queued, finished)
@@ -44,5 +49,48 @@ class DownloadBatchProgressTest {
     fun thereIsNoBatchWhenEverythingFinished() {
         assertNull(currentDownloadBatch(emptyList()))
         assertNull(currentDownloadBatch(listOf(done(10, 20))))
+    }
+
+    @Test
+    fun qobuzQueueCountsRetryingWaitingAndFallbackItems() {
+        val waitingWork =
+            WorkInfo(
+                id = UUID.randomUUID(),
+                state = WorkInfo.State.ENQUEUED,
+                tags = setOf(FlacDownloader.TAG),
+                outputData = Data.EMPTY,
+                progress = Data.EMPTY,
+                runAttemptCount = 0,
+                generation = 0,
+            )
+        val retryingWork =
+            WorkInfo(
+                id = UUID.randomUUID(),
+                state = WorkInfo.State.ENQUEUED,
+                tags = setOf(FlacDownloader.TAG),
+                outputData = Data.EMPTY,
+                progress = Data.EMPTY,
+                runAttemptCount = 2,
+                generation = 0,
+            )
+        val fallbackWork =
+            WorkInfo(
+                id = UUID.randomUUID(),
+                state = WorkInfo.State.SUCCEEDED,
+                tags = setOf(FlacDownloader.TAG),
+                outputData = workDataOf(
+                    FlacDownloader.OUT_FALLBACK_SOURCE to FlacDownloader.FALLBACK_SOURCE_YOUTUBE,
+                    FlacDownloader.OUT_FALLBACK_ID to "abc123",
+                ),
+                progress = Data.EMPTY,
+                runAttemptCount = 0,
+                generation = 0,
+            )
+        val queue = qobuzQueueOf(listOf(waitingWork, retryingWork, fallbackWork))
+        assertEquals(2, queue.count)
+        assertEquals(1, queue.waitingCount)
+        assertEquals(1, queue.retryingCount)
+        assertEquals(1, queue.fallbackCount)
+        assertEquals(2, queue.batchItems.size)
     }
 }

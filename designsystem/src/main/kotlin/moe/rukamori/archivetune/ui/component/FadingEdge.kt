@@ -72,48 +72,66 @@ fun Modifier.horizontalFadingEdge(
 fun Modifier.smoothFadingEdge(
     top: Dp? = null,
     bottom: Dp? = null,
-) = graphicsLayer(alpha = 0.99f)
+    bottomClearance: Dp = 0.dp,
+) = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
     .drawWithContent {
         drawContent()
         if (top != null) {
             val topPx = top.toPx()
-            drawRect(
-                brush =
-                    Brush.verticalGradient(
-                        colorStops =
-                            arrayOf(
-                                0.0f to Color.Transparent,
-                                0.3f to Color.Black.copy(alpha = 0.15f),
-                                0.5f to Color.Black.copy(alpha = 0.4f),
-                                0.7f to Color.Black.copy(alpha = 0.7f),
-                                0.85f to Color.Black.copy(alpha = 0.9f),
-                                1.0f to Color.Black,
-                            ),
-                        startY = 0f,
-                        endY = topPx,
-                    ),
-                blendMode = BlendMode.DstIn,
-            )
+            if (topPx > 0f) {
+                drawRect(
+                    brush =
+                        Brush.verticalGradient(
+                            colorStops =
+                                arrayOf(
+                                    0.0f to Color.Transparent,
+                                    0.3f to Color.Black.copy(alpha = 0.15f),
+                                    0.5f to Color.Black.copy(alpha = 0.4f),
+                                    0.7f to Color.Black.copy(alpha = 0.7f),
+                                    0.85f to Color.Black.copy(alpha = 0.9f),
+                                    1.0f to Color.Black,
+                                ),
+                            startY = 0f,
+                            endY = topPx,
+                        ),
+                    blendMode = BlendMode.DstIn,
+                )
+            }
         }
-        if (bottom != null) {
-            val bottomPx = bottom.toPx()
-            drawRect(
-                brush =
-                    Brush.verticalGradient(
-                        colorStops =
-                            arrayOf(
-                                0.0f to Color.Black,
-                                0.15f to Color.Black.copy(alpha = 0.9f),
-                                0.3f to Color.Black.copy(alpha = 0.7f),
-                                0.5f to Color.Black.copy(alpha = 0.4f),
-                                0.7f to Color.Black.copy(alpha = 0.15f),
-                                1.0f to Color.Transparent,
-                            ),
-                        startY = size.height - bottomPx,
-                        endY = size.height,
-                    ),
-                blendMode = BlendMode.DstIn,
-            )
+        if (bottom != null || bottomClearance > 0.dp) {
+            val clearancePx = bottomClearance.toPx().coerceIn(0f, size.height)
+            val fadeEndY = (size.height - clearancePx).coerceAtLeast(0f)
+            val bottomPx = (bottom?.toPx() ?: 0f).coerceIn(0f, fadeEndY)
+            if (bottomPx > 0f) {
+                val fadeStartY = (fadeEndY - bottomPx).coerceAtLeast(0f)
+                drawRect(
+                    brush =
+                        Brush.verticalGradient(
+                            colorStops =
+                                arrayOf(
+                                    0.0f to Color.Black,
+                                    0.15f to Color.Black.copy(alpha = 0.9f),
+                                    0.3f to Color.Black.copy(alpha = 0.7f),
+                                    0.5f to Color.Black.copy(alpha = 0.4f),
+                                    0.7f to Color.Black.copy(alpha = 0.15f),
+                                    1.0f to Color.Transparent,
+                                ),
+                            startY = fadeStartY,
+                            endY = fadeEndY,
+                        ),
+                    topLeft = androidx.compose.ui.geometry.Offset(0f, fadeStartY),
+                    size = androidx.compose.ui.geometry.Size(size.width, fadeEndY - fadeStartY),
+                    blendMode = BlendMode.DstIn,
+                )
+            }
+            if (clearancePx > 0f) {
+                drawRect(
+                    color = Color.Transparent,
+                    topLeft = androidx.compose.ui.geometry.Offset(0f, fadeEndY),
+                    size = androidx.compose.ui.geometry.Size(size.width, size.height - fadeEndY),
+                    blendMode = BlendMode.DstIn,
+                )
+            }
         }
     }
 

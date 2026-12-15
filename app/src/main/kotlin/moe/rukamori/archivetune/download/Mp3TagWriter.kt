@@ -23,7 +23,7 @@ object Mp3TagWriter {
         val alreadyTagged = read == 3 && String(start, Charsets.ISO_8859_1) == "ID3"
         if (!alreadyTagged) output.write(buildTag(tags, cover))
         output.write(start, 0, read)
-        input.copyTo(output, 256 * 1024)
+        input.copyTo(output, 512 * 1024)
         output.flush()
     }
 

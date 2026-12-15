@@ -544,6 +544,7 @@ class DownloadUtil
                             clearFailureReason(downloadId)
                             lastResolveFailures.remove(downloadId)
                             DownloadFallbackGuard.clear(downloadId, context)
+                            DownloadFallbackGuard.clearBadge(downloadId, context)
                             updateNextDownloadPreload(downloadManager)
                         }
                     },

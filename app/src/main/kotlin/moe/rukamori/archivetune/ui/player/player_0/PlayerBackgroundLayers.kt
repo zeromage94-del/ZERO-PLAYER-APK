@@ -147,12 +147,16 @@ fun PlayerBackgroundLayers(
             )
         }
 
+        val isSheetSettled by remember {
+            derivedStateOf { currentExpansionProvider() >= 0.99f }
+        }
+
         if (state.isLiveBackgroundEnabled) {
             AmbientBackdrop(
                 colors = ambientColors,
                 modifier = Modifier.fillMaxSize(),
-                // só anima com o player visível e tocando; com animações desativadas fica parado
-                running = isLayerOnScreen && state.isPlaying && !animationsDisabled,
+                // Só anima com o player totalmente aberto e tocando; congela durante o arrasto para manter 120 Hz.
+                running = isLayerOnScreen && isSheetSettled && state.isPlaying && !animationsDisabled,
             )
             if (glowTransition > 0.01f) {
                 Spacer(

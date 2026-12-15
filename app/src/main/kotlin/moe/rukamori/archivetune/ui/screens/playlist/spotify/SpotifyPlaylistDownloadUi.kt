@@ -61,6 +61,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.constants.DownloadLocationUriKey
+import moe.rukamori.archivetune.constants.FlacDownloadQualityKey
+import moe.rukamori.archivetune.constants.FlacQuality
+import moe.rukamori.archivetune.extensions.toEnum
 import moe.rukamori.archivetune.download.PlaylistDownloadFormat
 import moe.rukamori.archivetune.download.PlaylistDownloadFormatOptions
 import moe.rukamori.archivetune.download.PlaylistDownloadProgressCalculator
@@ -78,6 +81,7 @@ internal fun PlaylistDownloadFormatDialog(
     initialFormat: PlaylistDownloadFormat,
     onDismiss: () -> Unit,
     onConfirm: (PlaylistDownloadFormat) -> Unit,
+    isAlbum: Boolean = false,
 ) {
     val safeInitial = PlaylistDownloadFormatOptions.initialSelection(initialFormat, canDownloadQobuz)
     var selected by remember(safeInitial) { mutableStateOf(safeInitial) }
@@ -85,8 +89,15 @@ internal fun PlaylistDownloadFormatDialog(
     val freeBytes by produceState<Long?>(initialValue = null) {
         value = withContext(Dispatchers.IO) { availableDownloadBytes(context.applicationContext) }
     }
-    val selectedEstimatedBytes = remember(trackCount, selected) {
-        PlaylistDownloadProgressCalculator.estimatePlaylistBytes(trackCount, selected)
+    val flacQuality by produceState(initialValue = FlacQuality.HI_RES) {
+        value = withContext(Dispatchers.IO) {
+            context.applicationContext.dataStore
+                .getAsync(FlacDownloadQualityKey, FlacQuality.HI_RES.name)
+                .toEnum(FlacQuality.HI_RES)
+        }
+    }
+    val selectedEstimatedBytes = remember(trackCount, selected, flacQuality) {
+        PlaylistDownloadProgressCalculator.estimatePlaylistBytes(trackCount, selected, flacQuality)
     }
     val lowSpaceWarning = freeBytes?.let { selectedEstimatedBytes > it } == true
 
@@ -101,7 +112,7 @@ internal fun PlaylistDownloadFormatDialog(
         },
         title = {
             Text(
-                text = stringResource(R.string.playlist_download_title),
+                text = stringResource(if (isAlbum) R.string.album_download_title else R.string.playlist_download_title),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
             )
@@ -139,7 +150,7 @@ internal fun PlaylistDownloadFormatDialog(
                 // As 3 opções aparecem SEMPRE (Spotify e YouTube Music): FLAC, MP3 320 e YouTube Music.
                 for (option in PlaylistDownloadFormatOptions.options(canDownloadQobuz)) {
                     val est = PlaylistDownloadProgressCalculator.formatBytes(
-                        PlaylistDownloadProgressCalculator.estimatePlaylistBytes(trackCount, option.format),
+                        PlaylistDownloadProgressCalculator.estimatePlaylistBytes(trackCount, option.format, flacQuality),
                     )
                     val (optionTitle, optionSubtitle) = when (option.format) {
                         PlaylistDownloadFormat.FLAC ->

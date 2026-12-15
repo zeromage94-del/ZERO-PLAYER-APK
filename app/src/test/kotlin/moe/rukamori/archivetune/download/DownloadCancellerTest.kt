@@ -114,6 +114,7 @@ class DownloadCancellerTest {
         every { outputData } returns output
         every { state } returns workState
         every { progress } returns workProgress
+        every { runAttemptCount } returns 0
     }
 
     private fun qobuz(vararg infos: WorkInfo) {

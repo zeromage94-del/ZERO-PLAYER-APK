@@ -237,11 +237,27 @@ internal fun LazyListScope.qobuzQueueItem(
                     Text(text = stringResource(R.string.downloads_qobuz_title), style = MaterialTheme.typography.bodyLarge)
                     val songs = pluralStringResource(R.plurals.n_song, queue.count, queue.count)
                     val speed = stringResource(R.string.download_speed, formatFileSize(queue.speedBytesPerSecond))
+                    val statusDetail =
+                        when {
+                            queue.progress != null -> "$songs · $speed"
+                            queue.retryingCount > 0 -> "$songs · ${stringResource(R.string.qobuz_queue_retrying)}"
+                            queue.waitingCount == queue.count && queue.count > 0 ->
+                                "$songs · ${stringResource(R.string.qobuz_queue_waiting)}"
+                            else -> songs
+                        }
                     Text(
-                        text = if (queue.progress != null) "$songs · $speed" else songs,
+                        text = statusDetail,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    if (queue.fallbackCount > 0) {
+                        Text(
+                            text = stringResource(R.string.qobuz_queue_fallback_summary, queue.fallbackCount),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                    }
                     queue.progress?.let { progress ->
                         LinearProgressIndicator(
                             progress = { progress },
@@ -340,12 +356,17 @@ internal fun CodecBadge(label: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** Selo de um download do YouTube Music: "YT" e, quando o banco sabe, o codec real (OPUS/AAC). */
+/** Selo de um download do YouTube Music: "YT", codec real (OPUS/AAC) e "· Fallback" quando veio do Qobuz. */
 @Composable
 internal fun youtubeBadge(songId: String): String {
+    val context = LocalContext.current
     val database = LocalDatabase.current
     val format by remember(songId) { database.format(songId) }.collectAsState(initial = null)
-    return listOfNotNull("YT", youtubeCodecLabel(format?.mimeType, format?.codecs)).joinToString(" ")
+    val isFallback = remember(songId) {
+        moe.rukamori.archivetune.download.DownloadFallbackGuard.hasFallbackBadge(songId, context)
+    }
+    val base = listOfNotNull("YT", youtubeCodecLabel(format?.mimeType, format?.codecs)).joinToString(" ")
+    return if (isFallback) "$base · ${stringResource(R.string.download_badge_fallback)}" else base
 }
 
 internal fun youtubeCodecLabel(mimeType: String?, codecs: String?): String? {

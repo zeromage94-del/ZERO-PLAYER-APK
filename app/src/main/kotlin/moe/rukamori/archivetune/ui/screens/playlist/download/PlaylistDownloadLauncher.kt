@@ -136,6 +136,7 @@ fun PlaylistDownloadLauncherDialogs(
         trackCount = request.seeds.distinctBy { it.key }.size,
         canDownloadQobuz = canDownloadQobuz,
         initialFormat = PlaylistDownloadFormatOptions.fromSavedName(savedFormatName, canDownloadQobuz),
+        isAlbum = request.jobId.startsWith("album:"),
         onDismiss = state::clear,
         onConfirm = { format ->
             state.clear()

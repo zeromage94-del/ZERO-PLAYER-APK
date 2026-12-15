@@ -215,12 +215,22 @@ object PlaylistDownloadProgressCalculator {
     }
 
     const val ESTIMATED_FLAC_BYTES_PER_TRACK = 32_000_000L
+    const val ESTIMATED_FLAC_HIRES_BYTES_PER_TRACK = 85_000_000L
+    const val ESTIMATED_FLAC_MAX_BYTES_PER_TRACK = 95_000_000L
     const val ESTIMATED_MP3_BYTES_PER_TRACK = 9_000_000L
     const val ESTIMATED_YOUTUBE_BYTES_PER_TRACK = 4_000_000L
 
-    fun estimatePlaylistBytes(trackCount: Int, format: PlaylistDownloadFormat): Long {
+    fun estimatePlaylistBytes(
+        trackCount: Int,
+        format: PlaylistDownloadFormat,
+        flacQuality: moe.rukamori.archivetune.constants.FlacQuality = moe.rukamori.archivetune.constants.FlacQuality.CD,
+    ): Long {
         val perTrack = when (format) {
-            PlaylistDownloadFormat.FLAC -> ESTIMATED_FLAC_BYTES_PER_TRACK
+            PlaylistDownloadFormat.FLAC -> when (flacQuality) {
+                moe.rukamori.archivetune.constants.FlacQuality.CD -> ESTIMATED_FLAC_BYTES_PER_TRACK
+                moe.rukamori.archivetune.constants.FlacQuality.HI_RES -> ESTIMATED_FLAC_HIRES_BYTES_PER_TRACK
+                moe.rukamori.archivetune.constants.FlacQuality.MAX -> ESTIMATED_FLAC_MAX_BYTES_PER_TRACK
+            }
             PlaylistDownloadFormat.MP3_320 -> ESTIMATED_MP3_BYTES_PER_TRACK
             PlaylistDownloadFormat.YOUTUBE -> ESTIMATED_YOUTUBE_BYTES_PER_TRACK
         }

@@ -74,9 +74,11 @@ object DownloadFallbackPolicy {
  */
 object DownloadFallbackGuard {
     private const val PREFS_NAME = "download_fallback_guard"
+    private const val BADGE_PREFIX = "badge_"
     private const val ENTRY_TTL_MS = 6L * 60L * 60L * 1000L // 6 horas
 
     private val fromQobuz = ConcurrentHashMap<String, Long>()
+    private val fallbackBadges = ConcurrentHashMap<String, Boolean>()
 
     fun markFallbackToYouTube(
         youtubeId: String,
@@ -85,11 +87,49 @@ object DownloadFallbackGuard {
     ) {
         if (youtubeId.isBlank()) return
         fromQobuz[youtubeId] = nowMs
+        fallbackBadges[youtubeId] = true
         context?.let { ctx ->
             runCatching {
                 ctx.applicationContext
                     .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                    .edit { putLong(youtubeId, nowMs) }
+                    .edit {
+                        putLong(youtubeId, nowMs)
+                        putBoolean(BADGE_PREFIX + youtubeId, true)
+                    }
+            }
+        }
+    }
+
+    /** Verdadeiro se esta faixa do YouTube Music chegou via fallback automático do Qobuz (para exibir selo na UI). */
+    fun hasFallbackBadge(
+        youtubeId: String,
+        context: Context? = null,
+    ): Boolean {
+        if (youtubeId.isBlank()) return false
+        fallbackBadges[youtubeId]?.let { return it }
+        val persisted =
+            context?.let { ctx ->
+                runCatching {
+                    ctx.applicationContext
+                        .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                        .getBoolean(BADGE_PREFIX + youtubeId, false)
+                }.getOrDefault(false)
+            } ?: false
+        if (persisted) fallbackBadges[youtubeId] = true
+        return persisted
+    }
+
+    fun clearBadge(
+        youtubeId: String,
+        context: Context? = null,
+    ) {
+        if (youtubeId.isBlank()) return
+        fallbackBadges.remove(youtubeId)
+        context?.let { ctx ->
+            runCatching {
+                val prefs = ctx.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                val key = BADGE_PREFIX + youtubeId
+                if (prefs.contains(key)) prefs.edit { remove(key) }
             }
         }
     }
@@ -132,5 +172,6 @@ object DownloadFallbackGuard {
 
     internal fun resetForTest() {
         fromQobuz.clear()
+        fallbackBadges.clear()
     }
 }

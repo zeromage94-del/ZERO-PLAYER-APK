@@ -384,6 +384,7 @@ fun YumaKaraokeView(
             lineHeights,
             preparedLines,
             viewportHeightPx,
+            bottomOverlayPadding,
             cullMarginPx,
             motion,
             tokens,
@@ -398,7 +399,8 @@ fun YumaKaraokeView(
                     val tSec = positionMsProvider() / 1000.0
                     val currentScroll = scrollTop
                     val minVisY = -cullMarginPx
-                    val maxVisY = viewportHeightPx + cullMarginPx
+                    val bottomClearancePx = with(density) { bottomOverlayPadding.toPx() }.coerceIn(0f, viewportHeightPx)
+                    val maxVisY = (viewportHeightPx - bottomClearancePx).coerceAtLeast(0f) + cullMarginPx
                     var bgShiftAbove = 0f
                     var first = -1
                     var last = -1
@@ -458,6 +460,14 @@ fun YumaKaraokeView(
             }
         }
 
+        // Pausa o blur por linha durante rolagem ativa ou stagger para evitar recriação de RenderEffect em 120 Hz.
+        val isMotionBlurSuspended by remember(scrollableState) {
+            derivedStateOf {
+                scrollAnimVersion.intValue
+                scrollableState.isScrollInProgress || scrollAnims.isNotEmpty()
+            }
+        }
+
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -467,7 +477,11 @@ fun YumaKaraokeView(
                     orientation = Orientation.Vertical,
                     flingBehavior = ScrollableDefaults.flingBehavior(),
                 )
-                .smoothFadingEdge(top = visual.topEdgeFadeDp.dp, bottom = visual.bottomEdgeFadeDp.dp),
+                .smoothFadingEdge(
+                    top = visual.topEdgeFadeDp.dp,
+                    bottom = visual.bottomEdgeFadeDp.dp,
+                    bottomClearance = bottomOverlayPadding,
+                ),
         ) {
             for (index in visibleLineRange) {
                 val prepared = preparedLines[index]
@@ -481,7 +495,7 @@ fun YumaKaraokeView(
                         activeLineIndex >= 0 && index < activeLineIndex -> ladderStyle(visual.past, distance)
                         else -> ladderStyle(visual.upcoming, distance)
                     }
-                    val targetBlurDp = if (style.blurEnabled && !isLineActive && !isAutoscrollPaused) {
+                    val targetBlurDp = if (style.blurEnabled && !isLineActive && !isAutoscrollPaused && !isMotionBlurSuspended) {
                         style.maxBlurRadiusDp * distStyle.blurFraction
                     } else {
                         0f
@@ -494,6 +508,8 @@ fun YumaKaraokeView(
                         ),
                         label = "yumaLineBlur",
                     )
+                    // Quantiza em passos de 0.5 dp para reduzir recriação de RenderEffect no RenderThread em 120 Hz.
+                    val quantizedBlurDp = (animatedBlurDp * 2f).roundToInt() / 2f
 
                     val transformOrigin = when (prepared.resolvedAlignment) {
                         YumaLyricsAlignment.Center -> TransformOrigin(0.5f, 0.5f)
@@ -570,8 +586,8 @@ fun YumaKaraokeView(
                             )
                             .padding(horizontal = visual.horizontalPaddingDp.dp)
                             .then(
-                                if (animatedBlurDp > 0.25f) {
-                                    Modifier.blur(animatedBlurDp.dp)
+                                if (quantizedBlurDp >= 0.5f) {
+                                    Modifier.blur(quantizedBlurDp.dp)
                                 } else {
                                     Modifier
                                 },

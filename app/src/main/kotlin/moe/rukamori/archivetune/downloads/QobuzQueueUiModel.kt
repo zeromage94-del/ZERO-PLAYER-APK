@@ -33,6 +33,12 @@ data class QobuzQueueUiModel(
     val failedCount: Int = 0,
     val failedItems: List<QobuzFailedItem> = emptyList(),
     val batchItems: List<DownloadBatchItem> = emptyList(),
+    /** Faixas aguardando nova tentativa (backoff exponencial do WorkManager). */
+    val retryingCount: Int = 0,
+    /** Faixas enfileiradas aguardando restrição (ex.: Wi-Fi / carregador). */
+    val waitingCount: Int = 0,
+    /** Faixas redirecionadas automaticamente para o YouTube Music neste lote. */
+    val fallbackCount: Int = 0,
 ) {
     companion object {
         val Empty = QobuzQueueUiModel(count = 0, progress = null, speedBytesPerSecond = 0L)
@@ -46,6 +52,13 @@ internal fun qobuzQueueOf(infos: List<WorkInfo>): QobuzQueueUiModel {
             .filter { it.state == WorkInfo.State.RUNNING }
             .map { it.progress }
             .filter { it.getLong("total", -1L) > 0L }
+    val retryingCount = unfinished.count { it.state == WorkInfo.State.ENQUEUED && it.runAttemptCount > 0 }
+    val waitingCount = unfinished.count { it.state == WorkInfo.State.ENQUEUED && it.runAttemptCount == 0 }
+    val fallbackCount =
+        infos.count {
+            it.state == WorkInfo.State.SUCCEEDED &&
+                it.outputData.getString(FlacDownloader.OUT_FALLBACK_SOURCE) != null
+        }
     return QobuzQueueUiModel(
         count = unfinished.size,
         progress =
@@ -59,6 +72,9 @@ internal fun qobuzQueueOf(infos: List<WorkInfo>): QobuzQueueUiModel {
         failedCount = infos.count { it.state == WorkInfo.State.FAILED },
         failedItems = failedItemsOf(infos),
         batchItems = infos.mapNotNull { it.toBatchItem() },
+        retryingCount = retryingCount,
+        waitingCount = waitingCount,
+        fallbackCount = fallbackCount,
     )
 }
 

@@ -2241,6 +2241,7 @@
     <string name="autoeq_applied">AutoEQ aplicado (%1$d bandas, preamp %2$s dB)</string>
     <string name="autoeq_invalid_file">Arquivo AutoEQ inválido (esperado formato ParametricEQ .txt)</string>
     <string name="playlist_download_title">Baixar playlist completa</string>
+    <string name="album_download_title">Baixar álbum completo</string>
     <string name="playlist_download_identifying_progress">Identificando… %1$s</string>
     <string name="playlist_download_free_space">Espaço livre: %1$s</string>
     <string name="playlist_download_summary">\"%1$s\" · %2$d músicas%3$s. Faixas já baixadas ou na fila serão puladas.</string>
@@ -2286,6 +2287,10 @@
     <string name="downloads_batch_progress">%1$d de %2$d concluídas</string>
     <string name="downloads_qobuz_title">FLAC/MP3 (Qobuz)</string>
     <string name="downloads_qobuz_remove_all">Remover todos os downloads do Qobuz</string>
+    <string name="qobuz_queue_retrying">Aguardando nova tentativa…</string>
+    <string name="qobuz_queue_waiting">Aguardando conexão…</string>
+    <string name="qobuz_queue_fallback_summary">%1$d no YouTube Music (fallback)</string>
+    <string name="download_badge_fallback">Fallback</string>
     <string name="cleanup_title">Limpar downloads</string>
     <string name="cleanup_working">Trabalhando…</string>
     <string name="cleanup_copies">Excluir duplicatas inferiores</string>

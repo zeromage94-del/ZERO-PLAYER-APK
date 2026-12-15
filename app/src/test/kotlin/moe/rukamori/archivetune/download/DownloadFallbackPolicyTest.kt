@@ -6,7 +6,9 @@
 
 package moe.rukamori.archivetune.download
 
+import moe.rukamori.archivetune.constants.FlacQuality
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -113,5 +115,28 @@ class DownloadFallbackPolicyTest {
         DownloadFallbackGuard.markFallbackToYouTube("clr123", nowMs = 1_000L)
         DownloadFallbackGuard.clear("clr123")
         assertFalse(DownloadFallbackGuard.consumeFallbackFromQobuz("clr123", nowMs = 2_000L))
+    }
+
+    @Test
+    fun `fallback badge persists across completion clear and clears on removal`() {
+        DownloadFallbackGuard.markFallbackToYouTube("fb_vid_1", nowMs = 1_000L)
+        assertTrue(DownloadFallbackGuard.hasFallbackBadge("fb_vid_1"))
+        // Ao concluir o download, clear() limpa apenas o anti-loop; o selo da UI permanece.
+        DownloadFallbackGuard.clear("fb_vid_1")
+        assertTrue(DownloadFallbackGuard.hasFallbackBadge("fb_vid_1"))
+        // Ao remover o download, clearBadge() limpa o selo.
+        DownloadFallbackGuard.clearBadge("fb_vid_1")
+        assertFalse(DownloadFallbackGuard.hasFallbackBadge("fb_vid_1"))
+    }
+
+    @Test
+    fun `playlist size estimate scales with selected FLAC quality`() {
+        val cd = PlaylistDownloadProgressCalculator.estimatePlaylistBytes(4, PlaylistDownloadFormat.FLAC, FlacQuality.CD)
+        val hiRes = PlaylistDownloadProgressCalculator.estimatePlaylistBytes(4, PlaylistDownloadFormat.FLAC, FlacQuality.HI_RES)
+        val max = PlaylistDownloadProgressCalculator.estimatePlaylistBytes(4, PlaylistDownloadFormat.FLAC, FlacQuality.MAX)
+        assertEquals(4L * PlaylistDownloadProgressCalculator.ESTIMATED_FLAC_BYTES_PER_TRACK, cd)
+        assertEquals(4L * PlaylistDownloadProgressCalculator.ESTIMATED_FLAC_HIRES_BYTES_PER_TRACK, hiRes)
+        assertEquals(4L * PlaylistDownloadProgressCalculator.ESTIMATED_FLAC_MAX_BYTES_PER_TRACK, max)
+        assertTrue(hiRes > cd * 2)
     }
 }

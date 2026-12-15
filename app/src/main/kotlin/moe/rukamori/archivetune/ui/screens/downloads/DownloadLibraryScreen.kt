@@ -262,6 +262,7 @@ private fun DownloadPager(
     val formatFilter by viewModel.formatFilter.collectAsStateWithLifecycle()
     HorizontalPager(
         state = pagerState,
+        beyondViewportPageCount = 1,
         modifier = Modifier.fillMaxSize(),
         verticalAlignment = Alignment.Top,
     ) { page ->

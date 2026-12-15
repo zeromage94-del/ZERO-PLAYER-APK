@@ -340,7 +340,10 @@ class FlacDownloadWorker(
             (prepared.target as? AlbumFolder.FileFolder)?.dir
                 ?: File(context.externalCacheDir ?: context.cacheDir, "flac_download").apply { mkdirs() }
         val tmp = File(tmpDir, ".${id}.part")
-        if (tmp.exists()) tmp.delete() // começa limpo; a retomada por Range acontece dentro de downloadResilient
+        // Se um .part linear íntegro sobreviveu a uma queda de Wi-Fi (< 30 min), reaproveita via HTTP Range.
+        if (tmp.exists() && (System.currentTimeMillis() - tmp.lastModified() > PART_RESUME_MAX_AGE_MS || tmp.length() == 0L)) {
+            tmp.delete()
+        }
         val resolvedCoverUrl = streamUrl.coverArtUrl ?: song.song.thumbnailUrl
         return try {
             val (dlResult, prefetchedCover) =
@@ -373,10 +376,11 @@ class FlacDownloadWorker(
                     entryPoint = entryPoint,
                 )
                 DlResult.RETRY -> {
-                    tmp.delete()
                     if (runAttemptCount < MAX_NETWORK_ATTEMPTS) {
+                        // Preserva .part linear para retomar de onde parou quando a rede voltar.
                         NetworkOutcome.Done(Result.retry())
                     } else {
+                        tmp.delete()
                         failOrFallback(FlacDownloader.FlacFailureReason.NETWORK_ERROR, "max retries reached").also {
                             if (it is NetworkOutcome.Done) showDownloadError()
                         }
@@ -390,25 +394,27 @@ class FlacDownloadWorker(
                 }
             }
         } catch (e: java.net.SocketTimeoutException) {
-            tmp.delete()
             if (runAttemptCount < MAX_NETWORK_ATTEMPTS) {
                 NetworkOutcome.Done(Result.retry())
             } else {
+                tmp.delete()
                 failOrFallback(FlacDownloader.FlacFailureReason.TIMEOUT, e.message).also {
                     if (it is NetworkOutcome.Done) showDownloadError()
                 }
             }
         } catch (e: IOException) {
-            tmp.delete()
             if (runAttemptCount < MAX_NETWORK_ATTEMPTS) {
                 NetworkOutcome.Done(Result.retry())
             } else {
+                tmp.delete()
                 failOrFallback(FlacDownloader.FlacFailureReason.NETWORK_ERROR, e.message).also {
                     if (it is NetworkOutcome.Done) showDownloadError()
                 }
             }
         } catch (e: CancellationException) {
-            tmp.delete()
+            // Se o cancelamento veio de restrição do WorkManager (ex.: queda de Wi-Fi), mantém o .part linear
+            // para retomar via Range; o modo paralelo já apaga seu arquivo esparso em tryParallelRangeDownload.
+            if (!isStopped) tmp.delete()
             throw e
         } catch (e: Exception) {
             tmp.delete()
@@ -1074,7 +1080,8 @@ class FlacDownloadWorker(
         // Pool compartilhado de conexões HTTP/TLS: até 4 segmentos x 4 faixas = 16 conexões (Wi-Fi rápido).
         private const val PARALLEL_MIN_BYTES = 2L * 1024L * 1024L
         private const val PARALLEL_HIRES_MIN_BYTES = 15L * 1024L * 1024L
-        private const val COPY_BUFFER_BYTES = 256 * 1024
+        private const val COPY_BUFFER_BYTES = 512 * 1024
+        private const val PART_RESUME_MAX_AGE_MS = 30L * 60L * 1000L
 
         internal fun parallelSegmentsFor(totalBytes: Long): Int =
             when {

@@ -71,7 +71,9 @@ class DownloadLibraryViewModel
         val qobuzDownloads =
             combine(qobuzLibrary.observe(), query, selectedFormat) { items, q, format ->
                 items.filter { it.matches(format, q) }
-            }.catch { emit(emptyList()) }
+            }.distinctUntilChanged()
+                .flowOn(Dispatchers.Default)
+                .catch { emit(emptyList()) }
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
         /** Downloads do Qobuz na fila ou baixando, para a aba "Em andamento". */
@@ -141,38 +143,70 @@ class DownloadLibraryViewModel
                 )
             }
 
-        val screenState =
+        private data class FilteredLibraryData(
+            val rawEmpty: Boolean,
+            val library: DownloadLibraryUiModel,
+        )
+
+        /**
+         * Filtragem e ordenação desacopladas de [selectedTab]/[isSearchActive]/[pendingRemoval]:
+         * trocar entre Baixadas e Em andamento não refiltra nem reordena as 700+ faixas.
+         */
+        private val filteredLibraryResults =
             combine(
                 libraryResults,
-                screenControls,
+                query,
                 selectedFormat,
-            ) { result, controls, format ->
+                sort,
+            ) { result, currentQuery, format, currentSort ->
                 when (result) {
                     is DownloadLibraryResult.Data -> {
                         if (result.library.isEmpty) {
-                            DownloadLibraryScreenState.Empty(
-                                selectedTab = controls.selectedTab,
-                                query = controls.query,
-                                isSearchActive = controls.isSearchActive,
-                                sort = controls.sort,
-                                pendingRemoval = controls.pendingRemoval,
-                            )
+                            FilteredLibraryData(rawEmpty = true, library = result.library)
                         } else {
-                            DownloadLibraryScreenState.Success(
-                                selectedTab = controls.selectedTab,
-                                library = result.library.filteredBy(controls.query).filteredBy(format).sortedBy(controls.sort),
-                                query = controls.query,
-                                isSearchActive = controls.isSearchActive,
-                                sort = controls.sort,
-                                pendingRemoval = controls.pendingRemoval,
+                            FilteredLibraryData(
+                                rawEmpty = false,
+                                library = result.library.filteredBy(currentQuery).filteredBy(format).sortedBy(currentSort),
                             )
                         }
                     }
 
-                    DownloadLibraryResult.Failure -> {
+                    DownloadLibraryResult.Failure -> null
+                }
+            }.distinctUntilChanged()
+                .flowOn(Dispatchers.Default)
+
+        val screenState =
+            combine(
+                filteredLibraryResults,
+                screenControls,
+            ) { result, controls ->
+                when {
+                    result == null -> {
                         DownloadLibraryScreenState.Error(
                             selectedTab = controls.selectedTab,
                             messageRes = R.string.downloads_load_failed,
+                            query = controls.query,
+                            isSearchActive = controls.isSearchActive,
+                            sort = controls.sort,
+                            pendingRemoval = controls.pendingRemoval,
+                        )
+                    }
+
+                    result.rawEmpty -> {
+                        DownloadLibraryScreenState.Empty(
+                            selectedTab = controls.selectedTab,
+                            query = controls.query,
+                            isSearchActive = controls.isSearchActive,
+                            sort = controls.sort,
+                            pendingRemoval = controls.pendingRemoval,
+                        )
+                    }
+
+                    else -> {
+                        DownloadLibraryScreenState.Success(
+                            selectedTab = controls.selectedTab,
+                            library = result.library,
                             query = controls.query,
                             isSearchActive = controls.isSearchActive,
                             sort = controls.sort,
