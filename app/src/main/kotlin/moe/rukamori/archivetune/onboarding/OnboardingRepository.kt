@@ -42,7 +42,6 @@ class OnboardingRepository
                     add(installGrantedData(OnboardingPermissionId.AUDIO_SETTINGS))
 
                     if (BuildConfig.DISTRIBUTION == DISTRIBUTION_GMS) {
-                        add(appInstallationData())
                         add(runtimePermissionData(OnboardingPermissionId.BLUETOOTH_SCAN, bluetoothScanPermission()))
                     }
                 },
