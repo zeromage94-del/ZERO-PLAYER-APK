@@ -67,8 +67,9 @@ import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.ui.theme.ArchiveTuneTheme
 import moe.rukamori.archivetune.utils.LogSanitizer
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 class DebugActivity : ComponentActivity() {
@@ -76,6 +77,13 @@ class DebugActivity : ComponentActivity() {
         const val EXTRA_STACK_TRACE = "extra_stack_trace"
         private const val CRASH_LOG_FILE_NAME = "Crashlog.txt"
         private const val SHARED_CRASH_LOG_DIRECTORY = "shared_crash_logs"
+        private val CRASH_TIMESTAMP_FORMATTER: DateTimeFormatter =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.ROOT)
+
+        internal fun formatCrashTimestamp(
+            instant: Instant = Instant.now(),
+            zoneId: ZoneId = ZoneId.systemDefault(),
+        ): String = CRASH_TIMESTAMP_FORMATTER.format(instant.atZone(zoneId))
     }
 
     private var shareJob: Job? = null
@@ -88,7 +96,7 @@ class DebugActivity : ComponentActivity() {
         val previewText = stack.lineSequence().firstOrNull()?.take(100) ?: getString(R.string.error_unknown)
         val timestampText =
             runCatching {
-                SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date())
+                formatCrashTimestamp()
             }.getOrDefault("")
         val reportText = buildCrashReport(this, timestampText, stack)
         val deviceInfo = buildDeviceInfo(this)

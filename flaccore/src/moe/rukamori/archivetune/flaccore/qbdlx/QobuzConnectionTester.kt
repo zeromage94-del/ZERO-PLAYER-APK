@@ -11,6 +11,8 @@ sealed interface QobuzConnectionResult {
     data class Connected(
         val account: QbdlxAccountInfo,
         val signingValid: Boolean,
+        /** Preenchido quando o teste recuperou automaticamente um par `(appId, appSecret)` web compatível com o token. */
+        val healedCredentials: QobuzWebCreds? = null,
     ) : QobuzConnectionResult
 
     data object InvalidToken : QobuzConnectionResult
@@ -25,64 +27,109 @@ sealed interface QobuzConnectionResult {
 class QobuzConnectionTester(
     private val client: OkHttpClient,
     internal var baseUrl: String = QbdlxApiClient.ORIGIN,
+    private val webCredentialsClient: QobuzWebCredentialsClient = QobuzWebCredentialsClient(client),
 ) {
     suspend fun test(
         appId: String,
         appSecretRaw: String,
         userAuthToken: String,
+        tryWebCredentialsFallback: Boolean = false,
     ): QobuzConnectionResult =
         withContext(Dispatchers.IO) {
             val cleanAppId = appId.trim()
             val cleanSecrets = QobuzSecrets.parse(appSecretRaw)
             val cleanToken = userAuthToken.trim()
-            if (cleanAppId.isEmpty() || cleanSecrets.isEmpty() || cleanToken.isEmpty()) {
+            if (cleanToken.isEmpty()) {
                 return@withContext QobuzConnectionResult.MissingCredentials
             }
-
-            val config =
-                object : FlacConfig {
-                    override suspend fun qbdlxEnabled(): Boolean = true
-                    override suspend fun qbdlxAppId(): String = cleanAppId
-                    override suspend fun qbdlxAppSecret(): String = QobuzSecrets.normalize(appSecretRaw)
-                    override suspend fun qbdlxTokenPool(): String = cleanToken
-                    override suspend fun qobuzEnabled(): Boolean = true
+            if (cleanAppId.isEmpty() || cleanSecrets.isEmpty()) {
+                if (!tryWebCredentialsFallback) {
+                    return@withContext QobuzConnectionResult.MissingCredentials
                 }
+                return@withContext tryFallbackCandidates(
+                    excludedAppId = cleanAppId,
+                    cleanToken = cleanToken,
+                    onEmptyCandidates = QobuzConnectionResult.MissingCredentials,
+                )
+            }
 
-            var secretIndex = 0
-            val signingResolver =
-                object : QbdlxSigningResolver {
-                    override suspend fun signingFor(token: String): QbdlxSigning =
-                        QbdlxSigning(appId = cleanAppId, appSecret = cleanSecrets[secretIndex])
+            val primaryResult = testWithPair(cleanAppId, cleanSecrets, cleanToken)
+            if (primaryResult == QobuzConnectionResult.InvalidToken && tryWebCredentialsFallback) {
+                return@withContext tryFallbackCandidates(
+                    excludedAppId = cleanAppId,
+                    cleanToken = cleanToken,
+                    onEmptyCandidates = QobuzConnectionResult.InvalidToken,
+                )
+            }
+            primaryResult
+        }
 
-                    override suspend fun rotateSecretAfterRejection(appId: String, rejectedSecret: String): Boolean {
-                        if (secretIndex + 1 < cleanSecrets.size) {
-                            secretIndex++
-                            return true
-                        }
-                        return false
-                    }
-                }
-
-            val api =
-                QbdlxApiClient(
-                    config = config,
-                    sharedClient = client,
-                    signer = QbdlxSigner(),
-                    signingResolver = signingResolver,
-                ).apply {
-                    this.baseUrl = this@QobuzConnectionTester.baseUrl
-                }
-
-            try {
-                val account = api.account(cleanToken)
-                val signingValid = runCatching { api.checkSigning(cleanToken) }.getOrDefault(false)
-                QobuzConnectionResult.Connected(account = account, signingValid = signingValid)
-            } catch (e: QbdlxAuthException) {
-                QobuzConnectionResult.InvalidToken
-            } catch (e: QbdlxApiException) {
-                QobuzConnectionResult.Error("HTTP ${e.status}")
-            } catch (e: Exception) {
-                QobuzConnectionResult.Error(e.message ?: e::class.simpleName.orEmpty())
+    private suspend fun tryFallbackCandidates(
+        excludedAppId: String,
+        cleanToken: String,
+        onEmptyCandidates: QobuzConnectionResult,
+    ): QobuzConnectionResult {
+        val candidates = webCredentialsClient.fetchCandidates().filter { it.appId != excludedAppId }
+        if (candidates.isEmpty()) return onEmptyCandidates
+        for (candidate in candidates) {
+            val res = testWithPair(candidate.appId, candidate.appSecrets, cleanToken)
+            if (res is QobuzConnectionResult.Connected) {
+                return res.copy(healedCredentials = candidate)
             }
         }
+        return QobuzConnectionResult.InvalidToken
+    }
+
+    private suspend fun testWithPair(
+        cleanAppId: String,
+        cleanSecrets: List<String>,
+        cleanToken: String,
+    ): QobuzConnectionResult {
+        val normalizedSecrets = cleanSecrets.joinToString(",")
+        val config =
+            object : FlacConfig {
+                override suspend fun qbdlxEnabled(): Boolean = true
+                override suspend fun qbdlxAppId(): String = cleanAppId
+                override suspend fun qbdlxAppSecret(): String = normalizedSecrets
+                override suspend fun qbdlxTokenPool(): String = cleanToken
+                override suspend fun qobuzEnabled(): Boolean = true
+            }
+
+        var secretIndex = 0
+        val signingResolver =
+            object : QbdlxSigningResolver {
+                override suspend fun signingFor(token: String): QbdlxSigning =
+                    QbdlxSigning(appId = cleanAppId, appSecret = cleanSecrets[secretIndex])
+
+                override suspend fun rotateSecretAfterRejection(appId: String, rejectedSecret: String): Boolean {
+                    if (secretIndex + 1 < cleanSecrets.size) {
+                        secretIndex++
+                        return true
+                    }
+                    return false
+                }
+            }
+
+        val api =
+            QbdlxApiClient(
+                config = config,
+                sharedClient = client,
+                signer = QbdlxSigner(),
+                signingResolver = signingResolver,
+            ).apply {
+                this.baseUrl = this@QobuzConnectionTester.baseUrl
+            }
+
+        return try {
+            val account = api.account(cleanToken)
+            val signingValid = runCatching { api.checkSigning(cleanToken) }.getOrDefault(false)
+            QobuzConnectionResult.Connected(account = account, signingValid = signingValid)
+        } catch (e: QbdlxAuthException) {
+            QobuzConnectionResult.InvalidToken
+        } catch (e: QbdlxApiException) {
+            QobuzConnectionResult.Error("HTTP ${e.status}")
+        } catch (e: Exception) {
+            QobuzConnectionResult.Error(e.message ?: e::class.simpleName.orEmpty())
+        }
+    }
 }

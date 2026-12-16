@@ -1,13 +1,17 @@
 package moe.rukamori.archivetune.viewmodels
 
 import android.content.Context
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.lifecycle.SavedStateHandle
 import io.mockk.coEvery
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkObject
+import io.mockk.mockkStatic
 import io.mockk.unmockkAll
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -20,6 +24,7 @@ import moe.rukamori.archivetune.innertube.models.SongItem
 import moe.rukamori.archivetune.innertube.pages.BrowseResult
 import moe.rukamori.archivetune.ui.screens.browse.YouTubeBrowseUiState
 import moe.rukamori.archivetune.ui.screens.browse.YouTubeBrowseViewModel
+import moe.rukamori.archivetune.utils.dataStore
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -37,6 +42,8 @@ class YouTubeBrowseViewModelTest {
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
         mockkObject(YouTube)
+        mockkStatic("moe.rukamori.archivetune.utils.DataStoreKt")
+        every { context.dataStore.data } returns flowOf(emptyPreferences())
     }
 
     @After

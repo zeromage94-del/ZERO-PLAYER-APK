@@ -29,7 +29,9 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -159,7 +161,7 @@ class ArtistViewModel
 
         fun fetchArtistsFromYTM() {
             viewModelScope.launch {
-                val hideExplicit = context.dataStore.get(HideExplicitKey, false)
+                val hideExplicit = withContext(Dispatchers.IO) { context.dataStore.data.first()[HideExplicitKey] ?: false }
                 val blockedArtistIds = database.getBlockedArtistIds().toSet()
                 loadFailed = false
                 YouTube

@@ -28,7 +28,7 @@ class AiLyricsTranslator {
                 translated[segment.id] = batchTranslations[segment.id] ?: segment.text
             }
         }
-        return document.rebuild(translated)
+        return document.rebuild(translated, targetLanguage)
     }
 
     private fun List<AiLyricsSegment>.chunkedByBudget(): List<List<AiLyricsSegment>> {
@@ -57,7 +57,7 @@ class AiLyricsTranslator {
             .replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
 
     private companion object {
-        const val MaxItemsPerBatch = 80
-        const val MaxCharsPerBatch = 6000
+        const val MaxItemsPerBatch = 24
+        const val MaxCharsPerBatch = 2500
     }
 }

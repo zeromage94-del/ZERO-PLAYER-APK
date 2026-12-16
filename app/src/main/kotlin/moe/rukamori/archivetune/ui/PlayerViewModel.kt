@@ -59,7 +59,7 @@ import moe.rukamori.archivetune.utils.isLocalMediaId
  */
 @HiltViewModel
 class PlayerViewModel @Inject constructor(
-    application: Application? = null,
+    private val application: Application? = null,
     private val connectionHolder: moe.rukamori.archivetune.playback.host.PlayerConnectionHolder,
     private val settingsRepository: SettingsRepository,
     private val lyricsHelper: LyricsHelper,
@@ -69,7 +69,7 @@ class PlayerViewModel @Inject constructor(
     resolveWatchPlaylistEndpointUseCase: ResolveWatchPlaylistEndpointUseCase? = null,
     lyricsRepository: LyricsRepository? = null,
     lyricsTranslationUseCase: LyricsTranslationUseCase? = null,
-    @IoDispatcher ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    @IoDispatcher private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     @DefaultDispatcher defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     private val playerConnection get() = connectionHolder.connection.value
@@ -95,18 +95,26 @@ class PlayerViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(PlayerUiState())
 
-    // Ajuste de sincronia da letra salvo por música (antes valia só enquanto a tela estava aberta)
-    private val lyricsOffsetPrefs: SharedPreferences? =
-        application?.getSharedPreferences("lyrics_sync_offsets", Context.MODE_PRIVATE)
+    // Ajuste de sincronia da letra salvo por música (carregado fora da main thread para evitar DiskRead/StrictMode)
+    private val lyricsOffsetCache = java.util.concurrent.ConcurrentHashMap<String, Int>()
+    @Volatile
+    private var lyricsOffsetPrefs: SharedPreferences? = null
 
     private fun savedLyricsOffset(trackUrl: String): Int =
-        if (trackUrl.isBlank()) 0 else lyricsOffsetPrefs?.getInt(trackUrl, 0) ?: 0
+        if (trackUrl.isBlank()) 0 else lyricsOffsetCache[trackUrl] ?: 0
 
     private fun saveLyricsOffset(trackUrl: String, offsetMs: Int) {
         if (trackUrl.isBlank()) return
-        lyricsOffsetPrefs?.edit()?.apply {
-            if (offsetMs == 0) remove(trackUrl) else putInt(trackUrl, offsetMs)
-            apply()
+        if (offsetMs == 0) lyricsOffsetCache.remove(trackUrl) else lyricsOffsetCache[trackUrl] = offsetMs
+        viewModelScope.launch(ioDispatcher) {
+            val prefs = lyricsOffsetPrefs
+                ?: application?.getSharedPreferences("lyrics_sync_offsets", Context.MODE_PRIVATE)
+                    ?.also { lyricsOffsetPrefs = it }
+                ?: return@launch
+            prefs.edit().apply {
+                if (offsetMs == 0) remove(trackUrl) else putInt(trackUrl, offsetMs)
+                apply()
+            }
         }
     }
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
@@ -135,6 +143,7 @@ class PlayerViewModel @Inject constructor(
         resolveAlbumBrowseIdUseCase = resolveAlbumBrowseIdUseCase,
         resolveQueueMediaItemUseCase = resolveQueueMediaItemUseCase,
         resolveWatchPlaylistEndpointUseCase = resolveWatchPlaylistEndpointUseCase,
+        connectionFlow = connectionHolder.connection,
     )
 
     val searchHistoryWriter = SearchHistoryWriter(
@@ -201,6 +210,23 @@ class PlayerViewModel @Inject constructor(
     val event: Flow<PlayerEvent> = _event.receiveAsFlow()
 
     init {
+        viewModelScope.launch(ioDispatcher) {
+            val prefs = application?.getSharedPreferences("lyrics_sync_offsets", Context.MODE_PRIVATE) ?: return@launch
+            lyricsOffsetPrefs = prefs
+            prefs.all.forEach { (key, value) ->
+                if (value is Int && value != 0) {
+                    lyricsOffsetCache.putIfAbsent(key, value)
+                }
+            }
+            val currentUrl = _uiState.value.trackUrl
+            if (currentUrl.isNotBlank()) {
+                val loaded = lyricsOffsetCache[currentUrl] ?: 0
+                if (loaded != 0 && _uiState.value.lyricsSyncOffset == 0) {
+                    _uiState.update { it.copy(lyricsSyncOffset = loaded) }
+                }
+            }
+        }
+
         // Подписка на лирику из базы данных через холдер плеера
         viewModelScope.launch {
             connectionHolder.connection

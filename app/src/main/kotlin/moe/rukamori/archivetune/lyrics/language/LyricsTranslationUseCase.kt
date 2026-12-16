@@ -15,6 +15,7 @@ import moe.rukamori.archivetune.ai.AiLyricsTranslator
 import moe.rukamori.archivetune.ai.readOpenRouterConfig
 import moe.rukamori.archivetune.constants.AiApiValidationStatus
 import moe.rukamori.archivetune.constants.AiApiValidationStatusKey
+import moe.rukamori.archivetune.constants.ShowLyricsTranslationKey
 import moe.rukamori.archivetune.utils.dataStore
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -23,6 +24,7 @@ interface LyricsTranslationUseCase {
     suspend fun translateAi(lyrics: String, targetLanguage: String): String
     suspend fun onAiTranslationFailed()
     suspend fun translateStandard(lyrics: String, targetLanguage: String, trackId: String? = null): String
+    suspend fun enableShowTranslation() {}
 }
 
 @Singleton
@@ -52,6 +54,12 @@ class LyricsTranslationUseCaseImpl @Inject constructor(
     override suspend fun onAiTranslationFailed(): Unit = withContext(Dispatchers.IO) {
         context.dataStore.edit { settings ->
             settings[AiApiValidationStatusKey] = AiApiValidationStatus.FAILED.name
+        }
+    }
+
+    override suspend fun enableShowTranslation(): Unit = withContext(Dispatchers.IO) {
+        context.dataStore.edit { settings ->
+            settings[ShowLyricsTranslationKey] = true
         }
     }
 

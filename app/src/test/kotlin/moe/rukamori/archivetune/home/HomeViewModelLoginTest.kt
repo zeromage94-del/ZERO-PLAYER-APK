@@ -30,6 +30,7 @@ import moe.rukamori.archivetune.home.account.HomeAccountCoordinator
 import moe.rukamori.archivetune.home.feed.HomeFeedCoordinator
 import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.innertube.pages.HomePage
+import moe.rukamori.archivetune.network.NetworkMonitor
 import moe.rukamori.archivetune.utils.dataStore
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -84,6 +85,7 @@ class HomeViewModelLoginTest {
                 feedCoordinator = feedCoordinator,
                 stateComposer = mockk(relaxed = true),
                 feedCache = mockk(relaxed = true) { coEvery { loadHomePage() } returns null },
+                networkMonitor = mockk(relaxed = true) { every { isOnline } returns flowOf(true) },
             )
     }
 

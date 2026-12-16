@@ -1340,7 +1340,8 @@
     <string name="spotify_no_tracks">Nenhuma faixa do Spotify encontrada.</string>
     <string name="login_success">Login realizado com sucesso</string>
     <string name="ai_integration">Integração de IA</string>
-    <string name="ai_integration_desc">Configurar tradução por IA e automações personalizadas do usuário.</string>
+    <string name="ai_integration_desc">Configure a IA para tradução inteligente de letras e geração de Top Mixes personalizados na biblioteca.</string>
+    <string name="smart_playlists">Playlists inteligentes</string>
     <string name="ai_provider_settings">OpenRouter (Grátis)</string>
     <string name="ai_api_key">Chave da API OpenRouter</string>
     <string name="ai_remove_credential">Remover credencial</string>

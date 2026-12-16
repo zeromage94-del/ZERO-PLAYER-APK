@@ -1642,7 +1642,8 @@
     <string name="spotify_liked_songs">Liked Songs</string>
     <string name="login_success">Logged in successfully</string>
     <string name="ai_integration">AI Integration</string>
-    <string name="ai_integration_desc">Configure AI translation and personalized user automates.</string>
+    <string name="ai_integration_desc">Configure AI for smart lyrics translation and personalized Top Mixes in your library.</string>
+    <string name="smart_playlists">Smart playlists</string>
     <string name="ai_provider_settings">OpenRouter (Free)</string>
     <string name="ai_api_key">OpenRouter API key</string>
     <string name="ai_remove_credential">Remove credential</string>

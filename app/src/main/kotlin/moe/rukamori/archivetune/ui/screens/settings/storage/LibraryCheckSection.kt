@@ -1,6 +1,10 @@
 package moe.rukamori.archivetune.ui.screens.settings
 
+import android.app.Activity
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
@@ -48,6 +52,22 @@ fun LibraryCheckSection() {
     var report by remember { mutableStateOf<LibraryReport?>(null) }
     var auditReport by remember { mutableStateOf<OfflineAuditReport?>(null) }
     var progress by remember { mutableStateOf("") }
+    var pendingQuarantineResult by remember { mutableStateOf<moe.rukamori.archivetune.download.QuarantineResult?>(null) }
+
+    val quarantineDeleteLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { activityResult ->
+            val pending = pendingQuarantineResult
+            pendingQuarantineResult = null
+            if (pending != null) {
+                val msg = if (activityResult.resultCode == Activity.RESULT_OK) {
+                    "${pending.totalHandled} arquivo(s) movido(s) para \"_Revisar (Zero Player)\"" +
+                        if (pending.failed > 0) " (${pending.failed} falha(s))" else ""
+                } else {
+                    "${pending.moved} movido(s); ${pending.copiedPendingDelete} copiado(s) para revisão mantendo o original"
+                }
+                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+            }
+        }
 
     val (wifiOnly, onWifiOnly) = rememberPreference(FlacDownloadWifiOnlyKey, false)
     val (chargingOnly, onChargingOnly) = rememberPreference(FlacDownloadChargingOnlyKey, false)
@@ -185,9 +205,28 @@ fun LibraryCheckSection() {
                 report = null
             } else {
                 scope.launch {
-                    val moved = scanner.quarantine(review)
-                    Toast.makeText(context, "$moved arquivo(s) movido(s) para \"_Revisar (Zero Player)\"", Toast.LENGTH_LONG).show()
+                    val result = scanner.quarantine(review)
                     report = null
+                    val sender = if (result.hasPendingSystemDelete) {
+                        scanner.createDeleteRequest(result.pendingDeleteUris)
+                    } else {
+                        null
+                    }
+                    if (sender != null) {
+                        pendingQuarantineResult = result
+                        quarantineDeleteLauncher.launch(IntentSenderRequest.Builder(sender).build())
+                    } else {
+                        val details = buildString {
+                            append("${result.moved} arquivo(s) movido(s) para \"_Revisar (Zero Player)\"")
+                            if (result.copiedPendingDelete > 0) {
+                                append(" · ${result.copiedPendingDelete} copiado(s) (original mantido)")
+                            }
+                            if (result.failed > 0) {
+                                append(" · ${result.failed} falha(s)")
+                            }
+                        }
+                        Toast.makeText(context, details, Toast.LENGTH_LONG).show()
+                    }
                 }
             }
         },

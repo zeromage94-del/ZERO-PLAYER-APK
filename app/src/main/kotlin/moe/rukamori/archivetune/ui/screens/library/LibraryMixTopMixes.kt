@@ -164,7 +164,7 @@ private fun TopMixesEmptySection(
         TopMixesHeader(
             isRefreshing = isRefreshing,
             onRefresh = onRefresh,
-            showRefresh = reason != LibraryTopMixEmptyReason.AI_NOT_CONFIGURED,
+            showRefresh = true,
         )
         Box(
             modifier =
@@ -206,8 +206,19 @@ private fun TopMixesEmptySection(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (reason == LibraryTopMixEmptyReason.AI_NOT_CONFIGURED) {
-                    Button(onClick = onConfigureAi) {
-                        Text(text = stringResource(R.string.library_top_mixes_configure_ai))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Button(onClick = onConfigureAi) {
+                            Text(text = stringResource(R.string.library_top_mixes_configure_ai))
+                        }
+                        FilledTonalButton(
+                            onClick = onRefresh,
+                            enabled = !isRefreshing,
+                        ) {
+                            Text(text = stringResource(R.string.library_top_mixes_refresh))
+                        }
                     }
                 } else {
                     FilledTonalButton(

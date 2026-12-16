@@ -100,7 +100,7 @@ internal class MusicServicePlayerListeners(
         fun updateNotification()
         fun shouldKeepAudioEffectSessionOpen(): Boolean
         fun ensureAudioFocusForActivePlayback(): Boolean
-        fun updateWakeLock()
+        fun updateWakeLock(renew: Boolean = false)
         fun hasResumablePlaybackNotification(): Boolean
         fun cancelIdleStop()
         fun promoteToStartedService()

@@ -47,9 +47,9 @@ class AiContentFilterRepository
         @ApplicationContext private val context: Context,
         private val httpClient: OkHttpClient,
     ) {
-        private val cacheDirectory = File(context.filesDir, CACHE_DIRECTORY_NAME)
-        private val blocklistFile = AtomicFile(File(cacheDirectory, BLOCKLIST_FILE_NAME))
-        private val warnlistFile = AtomicFile(File(cacheDirectory, WARNLIST_FILE_NAME))
+        private val cacheDirectory by lazy { File(context.filesDir, CACHE_DIRECTORY_NAME) }
+        private val blocklistFile by lazy { AtomicFile(File(cacheDirectory, BLOCKLIST_FILE_NAME)) }
+        private val warnlistFile by lazy { AtomicFile(File(cacheDirectory, WARNLIST_FILE_NAME)) }
         private val refreshMutex = Mutex()
         private val cacheStatus =
             MutableStateFlow(

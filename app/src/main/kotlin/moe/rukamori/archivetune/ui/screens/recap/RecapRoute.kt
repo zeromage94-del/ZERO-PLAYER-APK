@@ -161,7 +161,7 @@ private fun RecapStoryLoader(
         snippet.prebuffer(initialPrebufferIds)
 
         launch(Dispatchers.IO) {
-            val resolvedGenres = RecapGenres.shares(loaded.topArtists)
+            val resolvedGenres = RecapGenres.shares(loaded.topArtists, context)
             if (resolvedGenres.isNotEmpty()) {
                 withContext(Dispatchers.Main) {
                     genres = resolvedGenres

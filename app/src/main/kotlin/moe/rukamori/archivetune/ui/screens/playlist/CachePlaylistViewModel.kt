@@ -24,6 +24,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.constants.HideExplicitKey
@@ -347,7 +348,7 @@ class CachePlaylistViewModel
         }
 
         internal suspend fun updateCacheState() {
-            val hideExplicit = context.dataStore.get(HideExplicitKey, false)
+            val hideExplicit = context.dataStore.data.first()[HideExplicitKey] ?: false
             val playerKeys = playerCache.keys
             val downloadCacheKeys = downloadCache.keys
             val allCachedKeys = playerKeys + downloadCacheKeys

@@ -572,6 +572,14 @@ class MusicService :
                 streamProcessingFlow.value = proc
             }
         }
+
+        override fun onHiResReconfigureNeeded() {
+            if (isPlayerInitialized() && owner === localPlayer) {
+                scope.launch(Dispatchers.Main) {
+                    reconfigurePlayerForHiResIfNeeded()
+                }
+            }
+        }
     }
 
     private val streamSourceFormatFlow = MutableStateFlow<Format?>(null)
@@ -869,10 +877,7 @@ class MusicService :
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             audioManager.setAllowedCapturePolicy(android.media.AudioAttributes.ALLOW_CAPTURE_BY_ALL)
         }
-        wakeLock =
-            (getSystemService(Context.POWER_SERVICE) as PowerManager)
-                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ArchiveTune:Playback")
-                .also { it.setReferenceCounted(false) }
+        wakeLock = createPlaybackWakeLock(getSystemService(Context.POWER_SERVICE) as PowerManager)
         setupAudioFocusRequest()
 
         mediaLibrarySessionCallback.apply {
@@ -963,6 +968,7 @@ class MusicService :
         // está ativo (EQ, efeitos, transições, pular silêncio; velocidade/tom no PrecisionSink); volume/normalização são ganho
         // do AudioTrack e funcionam em float. O MediaCodec continua sem receber KEY_PCM_ENCODING=FLOAT
         // (PrecisionSink mascara), então o quirk dos decoders Samsung c2.sec.* não volta.
+        var previousHiResAllowed: Boolean? = null
         combine(
             dataStore.data,
             audioLabStore.state,
@@ -971,7 +977,12 @@ class MusicService :
             PureSound.hiResAllowed(prefs, LabSound.of(lab), bypassed)
         }.distinctUntilChanged()
             .collect(scope) { allowed ->
+                val restoredHiRes = previousHiResAllowed == false && allowed
+                previousHiResAllowed = allowed
                 audioOutputs.floatAllowed = allowed
+                if (restoredHiRes) {
+                    reconfigurePlayerForHiResIfNeeded()
+                }
             }
 
         combine(dataStore.data, passBlockers) { prefs, blockers ->
@@ -1216,8 +1227,33 @@ class MusicService :
         val mixing: Boolean,
     )
 
-    private companion object {
-        val LosslessCodecs = setOf("FLAC", "ALAC", "WAV", "PCM", "AIFF")
+    companion object {
+        private val LosslessCodecs = setOf("FLAC", "ALAC", "WAV", "PCM", "AIFF")
+        internal const val WAKELOCK_TAG = "ZeroPlayer:Playback"
+        internal const val WAKELOCK_TIMEOUT_MS = 15 * 60 * 1000L
+
+        internal fun createPlaybackWakeLock(powerManager: PowerManager): PowerManager.WakeLock =
+            powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, WAKELOCK_TAG).apply {
+                setReferenceCounted(false)
+            }
+
+        internal fun acquirePlaybackWakeLock(
+            wakeLock: PowerManager.WakeLock?,
+            timeoutMs: Long = WAKELOCK_TIMEOUT_MS,
+        ) {
+            runCatching {
+                val wl = wakeLock ?: return
+                // Non-reference-counted: acquire(timeout) renova o timeout de forma idempotente sem empilhar contagem.
+                wl.acquire(timeoutMs)
+            }
+        }
+
+        internal fun releasePlaybackWakeLock(wakeLock: PowerManager.WakeLock?) {
+            runCatching {
+                val wl = wakeLock ?: return
+                if (wl.isHeld) wl.release()
+            }
+        }
     }
     internal fun ensureScopesActive() {
         if (!scopeJob.isActive) scopeJob = Job()
@@ -1299,21 +1335,72 @@ class MusicService :
     internal fun isCurrentPlaybackItemLocal(currentMediaMetadata: MediaMetadata): Boolean =
         currentSong.value?.song?.isLocal == true || currentMediaMetadata.id.trim().isLocalMediaId() || player.currentMediaItem?.localConfiguration?.uri?.shouldBypassPlayerCache() == true
 
-    internal fun onPlayerError(error: PlaybackException) = playbackRecoveryEngine.onPlayerError(error)
+    internal fun onPlayerError(error: PlaybackException) {
+        updateWakeLock()
+        playbackRecoveryEngine.onPlayerError(error)
+    }
+
+    private var reconfiguringHiRes = false
+
+    internal fun isCurrentSourceHiRes(): Boolean {
+        val sourceFmt = streamSourceFormatFlow.value
+        if (sourceFmt != null && androidx.media3.common.util.Util.isEncodingHighResolutionPcm(sourceFmt.pcmEncoding)) {
+            return true
+        }
+        val headerBits = sourceFmt?.initializationData?.firstOrNull()
+            ?.let { moe.rukamori.archivetune.download.LibraryCheck.parseStreamInfo(it)?.bitsPerSample }
+        if (headerBits != null && headerBits > 16) return true
+        val sourceStage = audioSignalPath.value.source
+        if (sourceStage.bitsPerSample > 16) return true
+        if (sourceStage.isLossless && sourceStage.sampleRateHz > 48_000) return true
+        return false
+    }
+
+    internal fun reconfigurePlayerForHiResIfNeeded() {
+        if (reconfiguringHiRes || !audioOutputs.floatAllowed || !isPlayerInitialized()) return
+        val state = localPlayer.playbackState
+        if (localPlayer.currentMediaItem == null || state == Player.STATE_IDLE || state == Player.STATE_ENDED) return
+        if (!isCurrentSourceHiRes()) return
+        val sinkEnc = streamSinkFormatFlow.value?.pcmEncoding ?: Format.NO_VALUE
+        // Quando o decoder já entrega PCM Hi-Res (float/24/32-bit), o PrecisionSink volta para 24-bit no
+        // próximo buffer sem reiniciar o player nem interromper o áudio.
+        if (androidx.media3.common.util.Util.isEncodingHighResolutionPcm(sinkEnc)) return
+
+        val index = localPlayer.currentMediaItemIndex
+        if (index < 0) return
+        val positionMs = localPlayer.currentPosition.coerceAtLeast(0L)
+        val shouldPlay = localPlayer.playWhenReady
+        reconfiguringHiRes = true
+        try {
+            timber.log.Timber.tag("AudioPipelineDiag").i(
+                "reconfigureHiRes mid-track index=%d posMs=%d sinkEnc=%d sourceBits=%d",
+                index,
+                positionMs,
+                sinkEnc,
+                audioSignalPath.value.source.bitsPerSample,
+            )
+            localPlayer.stop()
+            localPlayer.seekTo(index, positionMs)
+            localPlayer.prepare()
+            localPlayer.playWhenReady = shouldPlay
+        } finally {
+            reconfiguringHiRes = false
+        }
+    }
 
     override fun updateAudioOffload(enabled: Boolean) {
         val passEngaged = audioPass.engaged
         playerEngineHolder.updateAudioOffload(enabled, crossfadeEnabled, passEngaged)
     }
 
-    internal fun updateWakeLock() = serviceLifecycle.updateWakeLock()
+    internal fun updateWakeLock(renew: Boolean = false) = serviceLifecycle.updateWakeLock(renew)
 
     override fun acquireWakeLock() {
-        runCatching { wakeLock?.acquire() }
+        acquirePlaybackWakeLock(wakeLock)
     }
 
     override fun releaseWakeLock() {
-        runCatching { wakeLock?.release() }
+        releasePlaybackWakeLock(wakeLock)
     }
 
     override fun isWakeLockHeld(): Boolean = wakeLock?.isHeld == true
@@ -1668,7 +1755,7 @@ class MusicService :
             val lyrics = kotlinx.coroutines.withTimeoutOrNull(1_500L) {
                 runCatching { lyricsHelper.getLyrics(metadata) }.getOrNull()
             } ?: return@withContext null
-            lyrics.takeUnless { it == LyricsEntity.LYRICS_NOT_FOUND }
+            lyrics.takeUnless { it.isBlank() || it == LyricsEntity.LYRICS_NOT_FOUND }
         }
 
         override fun baseParameters(): PlaybackParameters = player.playbackParameters

@@ -9,6 +9,7 @@ package moe.rukamori.archivetune.ui.screens.settings.player
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -131,8 +132,27 @@ fun PreferenceGroupScope.FlacTokenInputs(
         )
     }
     item {
-        var testStatus by remember(qobuzAppId, qobuzAppSecret, qobuzUserAuthToken) {
+        var testStatus by remember {
             mutableStateOf<QobuzTestUiStatus>(QobuzTestUiStatus.Idle)
+        }
+        var lastTestedInputs by remember {
+            mutableStateOf<Triple<String, String, String>?>(null)
+        }
+        var pendingHealedPair by remember {
+            mutableStateOf<Pair<String, String>?>(null)
+        }
+        LaunchedEffect(qobuzAppId, qobuzAppSecret, qobuzUserAuthToken) {
+            val current = Triple(qobuzAppId, qobuzAppSecret, qobuzUserAuthToken)
+            val pending = pendingHealedPair
+            if (pending != null) {
+                if (qobuzAppId == pending.first && qobuzAppSecret == pending.second) {
+                    pendingHealedPair = null
+                    lastTestedInputs = current
+                }
+            } else if (lastTestedInputs != null && lastTestedInputs != current) {
+                testStatus = QobuzTestUiStatus.Idle
+                lastTestedInputs = null
+            }
         }
         val scope = rememberCoroutineScope()
         val description =
@@ -163,6 +183,7 @@ fun PreferenceGroupScope.FlacTokenInputs(
             isEnabled = testStatus != QobuzTestUiStatus.Testing,
             onClick = {
                 testStatus = QobuzTestUiStatus.Testing
+                val testedInputs = Triple(qobuzAppId, qobuzAppSecret, qobuzUserAuthToken)
                 scope.launch {
                     val client =
                         OkHttpClient
@@ -172,15 +193,31 @@ fun PreferenceGroupScope.FlacTokenInputs(
                             .build()
                     val result =
                         QobuzConnectionTester(client).test(
-                            appId = qobuzAppId,
-                            appSecretRaw = qobuzAppSecret,
-                            userAuthToken = qobuzUserAuthToken,
+                            appId = testedInputs.first,
+                            appSecretRaw = testedInputs.second,
+                            userAuthToken = testedInputs.third,
+                            tryWebCredentialsFallback = true,
                         )
                     testStatus =
                         when (result) {
-                            QobuzConnectionResult.MissingCredentials -> QobuzTestUiStatus.Missing
-                            QobuzConnectionResult.InvalidToken -> QobuzTestUiStatus.InvalidToken
+                            QobuzConnectionResult.MissingCredentials -> {
+                                lastTestedInputs = testedInputs
+                                QobuzTestUiStatus.Missing
+                            }
+                            QobuzConnectionResult.InvalidToken -> {
+                                lastTestedInputs = testedInputs
+                                QobuzTestUiStatus.InvalidToken
+                            }
                             is QobuzConnectionResult.Connected -> {
+                                val healed = result.healedCredentials
+                                if (healed != null) {
+                                    pendingHealedPair = healed.appId to healed.normalizedSecrets
+                                    lastTestedInputs = Triple(healed.appId, healed.normalizedSecrets, testedInputs.third)
+                                    onQobuzAppIdChange(healed.appId)
+                                    onQobuzAppSecretChange(healed.normalizedSecrets)
+                                } else {
+                                    lastTestedInputs = testedInputs
+                                }
                                 val label =
                                     listOfNotNull(
                                         result.account.plan?.takeIf(String::isNotBlank),
@@ -193,7 +230,10 @@ fun PreferenceGroupScope.FlacTokenInputs(
                                     planOrName = label,
                                 )
                             }
-                            is QobuzConnectionResult.Error -> QobuzTestUiStatus.Error(result.detail)
+                            is QobuzConnectionResult.Error -> {
+                                lastTestedInputs = testedInputs
+                                QobuzTestUiStatus.Error(result.detail)
+                            }
                         }
                 }
             },

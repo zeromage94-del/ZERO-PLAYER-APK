@@ -6,6 +6,7 @@
 
 package moe.rukamori.archivetune.viewmodels
 
+import android.content.IntentSender
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import com.google.common.collect.ImmutableList
@@ -123,6 +124,10 @@ sealed interface DownloadLibraryEvent {
         val startIndex: Int,
         /** Name of the queue; null uses the title of the song. */
         @StringRes val queueTitleRes: Int? = null,
+    ) : DownloadLibraryEvent
+
+    data class RequestSystemDelete(
+        val intentSender: IntentSender,
     ) : DownloadLibraryEvent
 }
 

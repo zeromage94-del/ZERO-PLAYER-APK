@@ -13,10 +13,13 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.artist.ArtistItemsPrefetcher
 import moe.rukamori.archivetune.constants.HideExplicitKey
 import moe.rukamori.archivetune.db.MusicDatabase
@@ -72,7 +75,7 @@ class ArtistItemsViewModel
                     }.onSuccess { artistItemsPage ->
                         title.value = artistItemsPage.title
                         itemsLayout.value = artistItemsPage.layout
-                        val hideExplicit = context.dataStore.get(HideExplicitKey, false)
+                        val hideExplicit = withContext(Dispatchers.IO) { context.dataStore.data.first()[HideExplicitKey] ?: false }
                         val blockedArtistIds = database.getBlockedArtistIds().toSet()
 
                         val rawCount = artistItemsPage.items.size
@@ -117,7 +120,7 @@ class ArtistItemsViewModel
                 YouTube
                     .artistItemsContinuation(continuation)
                     .onSuccess { artistItemsContinuationPage ->
-                        val hideExplicit = context.dataStore.get(HideExplicitKey, false)
+                        val hideExplicit = withContext(Dispatchers.IO) { context.dataStore.data.first()[HideExplicitKey] ?: false }
                         val blockedArtistIds = database.getBlockedArtistIds().toSet()
 
                         val prevPublishedCount = oldItemsPage.items.size

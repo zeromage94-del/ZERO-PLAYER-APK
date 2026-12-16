@@ -92,6 +92,9 @@ class NewReleaseViewModel
                             }
                         }
                     }
+                    val prefs = context.dataStore.data.first()
+                    val hideExplicit = prefs[HideExplicitKey] ?: false
+                    val hideVideo = prefs[HideVideoKey] ?: false
                     val filtered =
                         albums
                             .sortedBy { album ->
@@ -101,8 +104,8 @@ class NewReleaseViewModel
                                         favouriteArtistRanks[artistId] ?: artistRanks[artistId]
                                     } ?: Int.MAX_VALUE
                                 firstArtistKey
-                            }.filterExplicit(context.dataStore.get(HideExplicitKey, false))
-                            .filterVideo(context.dataStore.get(HideVideoKey, false))
+                            }.filterExplicit(hideExplicit)
+                            .filterVideo(hideVideo)
                             .filterBlockedArtists(blockedArtistIds)
                             .distinctBy { it.id }
                     val content = filtered.toNewReleaseContent()

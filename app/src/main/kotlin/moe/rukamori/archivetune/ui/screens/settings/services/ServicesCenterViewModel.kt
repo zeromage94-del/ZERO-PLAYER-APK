@@ -1,6 +1,7 @@
 package moe.rukamori.archivetune.ui.screens.settings.services
 
 import android.content.Context
+import androidx.datastore.preferences.core.edit
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -26,7 +27,10 @@ import moe.rukamori.archivetune.constants.SpotifySpDcKey
 import moe.rukamori.archivetune.flaccore.qbdlx.QbdlxAccountInfo
 import moe.rukamori.archivetune.flaccore.qbdlx.QbdlxApiClient
 import moe.rukamori.archivetune.flaccore.qbdlx.QbdlxAuthException
+import moe.rukamori.archivetune.flaccore.qbdlx.QobuzConnectionResult
+import moe.rukamori.archivetune.flaccore.qbdlx.QobuzConnectionTester
 import moe.rukamori.archivetune.utils.dataStore
+import okhttp3.OkHttpClient
 import javax.inject.Inject
 
 /** Estado de cada serviço, lido das configurações salvas. Nenhum segredo sai daqui. */
@@ -58,6 +62,7 @@ sealed interface QobuzCheck {
 class ServicesCenterViewModel @Inject constructor(
     @ApplicationContext context: Context,
     private val qobuzApi: QbdlxApiClient,
+    private val okHttpClient: OkHttpClient,
 ) : ViewModel() {
     private val store = context.dataStore
 
@@ -84,7 +89,8 @@ class ServicesCenterViewModel @Inject constructor(
         if (_qobuzCheck.value == QobuzCheck.Checking) return
         _qobuzCheck.value = QobuzCheck.Checking
         viewModelScope.launch {
-            val raw = store.data.first()[QobuzUserAuthTokenKey].orEmpty()
+            val prefs = store.data.first()
+            val raw = prefs[QobuzUserAuthTokenKey].orEmpty()
             val token = raw.split(",").firstOrNull()?.substringBefore(":")?.trim().orEmpty()
             _qobuzCheck.value = if (token.isEmpty()) {
                 QobuzCheck.Rejected
@@ -102,7 +108,26 @@ class ServicesCenterViewModel @Inject constructor(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: QbdlxAuthException) {
-                    QobuzCheck.Rejected
+                    // O Qobuz vincula o token ao app_id de origem: se o app_id salvo não bater
+                    // (ex.: open.qobuz.com vs play.qobuz.com), tenta recuperar automaticamente.
+                    val fallback =
+                        QobuzConnectionTester(okHttpClient).test(
+                            appId = prefs[QobuzAppIdKey].orEmpty(),
+                            appSecretRaw = prefs[QobuzAppSecretKey].orEmpty(),
+                            userAuthToken = token,
+                            tryWebCredentialsFallback = true,
+                        )
+                    if (fallback is QobuzConnectionResult.Connected) {
+                        fallback.healedCredentials?.let { healed ->
+                            store.edit { mutable ->
+                                mutable[QobuzAppIdKey] = healed.appId
+                                mutable[QobuzAppSecretKey] = healed.normalizedSecrets
+                            }
+                        }
+                        QobuzCheck.Valid(fallback.account, fallback.signingValid)
+                    } else {
+                        QobuzCheck.Rejected
+                    }
                 } catch (e: Exception) {
                     QobuzCheck.Failed(e.message?.take(120) ?: e.javaClass.simpleName)
                 }

@@ -14,7 +14,7 @@ import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -139,11 +139,11 @@ fun ScaffoldShell(
                     .fromApplication(activity.applicationContext, DownloadedTrackCatalogEntryPoint::class.java)
                     .downloadedTrackCatalog()
                     .tracks
-            }.collectAsState()
+            }.collectAsStateWithLifecycle()
 
         // Texto correndo redesenha a tela inteira sem parar: só vale a bateria enquanto a música toca.
         val isMusicPlaying by remember(playerConnection) { playerConnection?.isPlaying ?: MutableStateFlow(false) }
-            .collectAsState()
+            .collectAsStateWithLifecycle()
         val isMarqueeRunning = marqueeEnabled && isMusicPlaying
         val isCoveredByPlayer by remember(playerExpansionFraction) {
             derivedStateOf { playerExpansionFraction() >= SettingsDimensions.FullyExpandedThreshold }

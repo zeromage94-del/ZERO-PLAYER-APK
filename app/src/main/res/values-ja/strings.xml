@@ -1482,7 +1482,7 @@
     <string name="spotify_no_tracks">Spotifyトラックが見つからない。</string>
     <string name="login_success">ログインに成功</string>
     <string name="ai_integration">AI連携</string>
-    <string name="ai_integration_desc">AI翻訳とパーソナライズされたユーザー自動処理を設定。</string>
+    <string name="ai_integration_desc">歌詞のAI翻訳とライブラリ内のパーソナライズされたトップミックスを設定します。</string>
     <string name="ai_provider_settings">プロバイダー</string>
     <string name="ai_api_key">APIキー</string>
     <string name="ai_api_key_missing">AI機能を実行する前に必要。</string>

@@ -237,13 +237,15 @@ object AppModule {
     @Singleton
     @Provides
     fun provideQbdlxApiClient(
+        baseOkHttpClient: okhttp3.OkHttpClient,
         config: moe.rukamori.archivetune.flaccore.FlacConfig,
         signer: moe.rukamori.archivetune.flaccore.qbdlx.QbdlxSigner,
         credentialStore: moe.rukamori.archivetune.flaccore.qbdlx.QbdlxCredentialStore
     ): moe.rukamori.archivetune.flaccore.qbdlx.QbdlxApiClient {
-        val sharedClient = okhttp3.OkHttpClient.Builder()
+        val sharedClient = baseOkHttpClient.newBuilder()
             .connectTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
             .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+            .callTimeout(0, java.util.concurrent.TimeUnit.SECONDS)
             .build()
         return moe.rukamori.archivetune.flaccore.qbdlx.QbdlxApiClient(
             config = config,

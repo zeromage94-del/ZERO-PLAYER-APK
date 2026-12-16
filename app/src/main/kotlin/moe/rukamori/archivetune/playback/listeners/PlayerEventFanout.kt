@@ -107,12 +107,23 @@ internal class PlayerEventFanout(
         if (events.containsAny(
                 EVENT_PLAYBACK_STATE_CHANGED,
                 EVENT_PLAY_WHEN_READY_CHANGED,
+                EVENT_IS_PLAYING_CHANGED,
+                EVENT_MEDIA_ITEM_TRANSITION,
+            )
+        ) {
+            val shouldRenewWakeLock =
+                events.contains(EVENT_MEDIA_ITEM_TRANSITION) ||
+                    (events.contains(EVENT_PLAYBACK_STATE_CHANGED) && player.playbackState == Player.STATE_BUFFERING)
+            notificationDelegate.updateWakeLock(renew = shouldRenewWakeLock)
+        }
+        if (events.containsAny(
+                EVENT_PLAYBACK_STATE_CHANGED,
+                EVENT_PLAY_WHEN_READY_CHANGED,
             )
         ) {
             if (player.playWhenReady && notificationDelegate.shouldKeepAudioEffectSessionOpen()) {
                 notificationDelegate.ensureAudioFocusForActivePlayback()
             }
-            notificationDelegate.updateWakeLock()
             if (notificationDelegate.hasResumablePlaybackNotification()) {
                 notificationDelegate.cancelIdleStop()
                 notificationDelegate.promoteToStartedService()

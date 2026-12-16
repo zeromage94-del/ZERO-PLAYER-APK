@@ -54,6 +54,7 @@ import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.innertube.models.Artist
 import moe.rukamori.archivetune.innertube.models.SongItem
 import moe.rukamori.archivetune.innertube.pages.HomePage
+import moe.rukamori.archivetune.network.NetworkMonitor
 import moe.rukamori.archivetune.utils.SavedAccount
 import moe.rukamori.archivetune.utils.SyncUtils
 import moe.rukamori.archivetune.utils.dataStore
@@ -81,6 +82,9 @@ class HomeViewModelCacheTest {
     private val loadCommunityUseCase: LoadCommunityPlaylistPreviewsUseCase = mockk(relaxed = true)
     private val filterCommunityUseCase: FilterCommunityPreviewsUseCase = mockk(relaxed = true)
     private val feedCache: HomeFeedCache = mockk(relaxed = true)
+    private val networkMonitor: NetworkMonitor = mockk(relaxed = true) {
+        every { isOnline } returns flowOf(true)
+    }
 
     private val localRecommendations: HomeLocalRecommendationsUseCase = mockk()
     private val quickPicksManager: HomeQuickPicksManager = mockk()
@@ -179,6 +183,7 @@ class HomeViewModelCacheTest {
                 feedCoordinator = coordinator,
                 stateComposer = HomeStateComposer(),
                 feedCache = feedCache,
+                networkMonitor = networkMonitor,
             )
         viewModelStore.put("home-view-model-${System.nanoTime()}", viewModel)
         return viewModel

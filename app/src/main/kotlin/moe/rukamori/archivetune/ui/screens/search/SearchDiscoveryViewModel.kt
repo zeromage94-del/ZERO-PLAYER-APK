@@ -18,6 +18,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.R
+import moe.rukamori.archivetune.network.NetworkMonitor
+import moe.rukamori.archivetune.network.onNetworkReconnected
 import moe.rukamori.archivetune.search.LoadSearchDiscoveryUseCase
 import moe.rukamori.archivetune.search.SearchDiscoveryUiModel
 import moe.rukamori.archivetune.utils.reportException
@@ -28,6 +30,7 @@ sealed interface SearchDiscoveryScreenState {
 
     data class Success(
         val data: SearchDiscoveryUiModel,
+        val isCached: Boolean = false,
     ) : SearchDiscoveryScreenState
 
     data object Empty : SearchDiscoveryScreenState
@@ -47,6 +50,7 @@ class SearchDiscoveryViewModel
     @Inject
     constructor(
         private val loadSearchDiscovery: LoadSearchDiscoveryUseCase,
+        private val networkMonitor: NetworkMonitor,
     ) : ViewModel() {
         private val _state = MutableStateFlow<SearchDiscoveryScreenState>(SearchDiscoveryScreenState.Loading)
         val state: StateFlow<SearchDiscoveryScreenState> = _state.asStateFlow()
@@ -57,7 +61,26 @@ class SearchDiscoveryViewModel
         private var loadJob: Job? = null
 
         init {
-            load()
+            viewModelScope.launch {
+                val cached = runCatching { loadSearchDiscovery.loadCached() }.getOrNull()
+                if (cached != null && !cached.isEmpty && _state.value !is SearchDiscoveryScreenState.Success) {
+                    _state.value = SearchDiscoveryScreenState.Success(cached, isCached = true)
+                }
+                load(force = false)
+            }
+            viewModelScope.launch {
+                networkMonitor.isOnline.onNetworkReconnected().collect {
+                    val current = _state.value
+                    val shouldReload =
+                        current is SearchDiscoveryScreenState.Error ||
+                            current is SearchDiscoveryScreenState.Empty ||
+                            current is SearchDiscoveryScreenState.Loading ||
+                            (current is SearchDiscoveryScreenState.Success && current.isCached)
+                    if (shouldReload) {
+                        load(force = true)
+                    }
+                }
+            }
         }
 
         fun selectTab(tab: SearchDiscoveryTab) {
@@ -71,30 +94,46 @@ class SearchDiscoveryViewModel
         private fun load(force: Boolean = false) {
             if (!force && loadJob?.isActive == true) return
             loadJob?.cancel()
-            _state.value = SearchDiscoveryScreenState.Loading
+            if (_state.value !is SearchDiscoveryScreenState.Success) {
+                _state.value = SearchDiscoveryScreenState.Loading
+            }
             loadJob =
                 viewModelScope.launch {
-                    _state.value =
+                    val previousState = _state.value
+                    val nextState =
                         try {
                             loadSearchDiscovery()
                                 .fold(
                                     onSuccess = { data ->
                                         if (data.isEmpty) {
-                                            SearchDiscoveryScreenState.Empty
+                                            if (previousState is SearchDiscoveryScreenState.Success) {
+                                                previousState
+                                            } else {
+                                                SearchDiscoveryScreenState.Empty
+                                            }
                                         } else {
-                                            SearchDiscoveryScreenState.Success(data)
+                                            SearchDiscoveryScreenState.Success(data, isCached = false)
                                         }
                                     },
                                     onFailure = {
                                         reportException(it)
-                                        SearchDiscoveryScreenState.Error(R.string.error_unknown)
+                                        if (previousState is SearchDiscoveryScreenState.Success) {
+                                            previousState
+                                        } else {
+                                            SearchDiscoveryScreenState.Error(R.string.error_unknown)
+                                        }
                                     },
                                 )
                         } catch (throwable: Throwable) {
                             if (throwable is CancellationException) throw throwable
                             reportException(throwable)
-                            SearchDiscoveryScreenState.Error(R.string.error_unknown)
+                            if (previousState is SearchDiscoveryScreenState.Success) {
+                                previousState
+                            } else {
+                                SearchDiscoveryScreenState.Error(R.string.error_unknown)
+                            }
                         }
+                    _state.value = nextState
                 }
         }
     }

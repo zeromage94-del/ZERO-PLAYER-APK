@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -115,16 +116,23 @@ fun OnlineSearchResult(
                     }
             }
         }
+    val isAllModeLoading = viewModel.isAllModeLoading
+    val hasAllModeError = viewModel.hasAllModeError
     val isAllModeLoaded =
-        searchSummary != null ||
-            listOf(
-                FILTER_SONG,
-                FILTER_VIDEO,
-                FILTER_ALBUM,
-                FILTER_ARTIST,
-                FILTER_COMMUNITY_PLAYLIST,
-                FILTER_FEATURED_PLAYLIST,
-            ).all { viewModel.viewStateMap.containsKey(it.value) }
+        !isAllModeLoading && (
+            searchSummary != null ||
+                hasAllModeError ||
+                listOf(
+                    FILTER_SONG,
+                    FILTER_VIDEO,
+                    FILTER_ALBUM,
+                    FILTER_ARTIST,
+                    FILTER_COMMUNITY_PLAYLIST,
+                    FILTER_FEATURED_PLAYLIST,
+                ).all { viewModel.viewStateMap.containsKey(it.value) }
+            )
+    val isFilteredLoading = searchFilter?.let { viewModel.isFilterLoading(it) } ?: false
+    val hasFilteredError = searchFilter?.let { viewModel.hasFilterError(it) } ?: false
 
     LaunchedEffect(lazyListState) {
         snapshotFlow {
@@ -208,8 +216,21 @@ fun OnlineSearchResult(
                 }
 
                 if (allModeSections.isEmpty() && isAllModeLoaded) {
-                    item(key = "empty_all", contentType = "empty") {
-                        OnlineSearchEmptyBlock()
+                    if (hasAllModeError) {
+                        item(key = "error_all", contentType = "error") {
+                            SearchStateMessage(
+                                message = stringResource(R.string.error_unknown),
+                                action = {
+                                    Button(onClick = viewModel::retry) {
+                                        Text(stringResource(R.string.retry_button))
+                                    }
+                                },
+                            )
+                        }
+                    } else {
+                        item(key = "empty_all", contentType = "empty") {
+                            OnlineSearchEmptyBlock()
+                        }
                     }
                 }
             } else {
@@ -230,10 +251,24 @@ fun OnlineSearchResult(
                     item(key = "empty_filtered", contentType = "empty") {
                         OnlineSearchEmptyBlock()
                     }
+                } else if (itemsPage == null && !isFilteredLoading && hasFilteredError) {
+                    item(key = "error_filtered", contentType = "error") {
+                        SearchStateMessage(
+                            message = stringResource(R.string.error_unknown),
+                            action = {
+                                Button(onClick = viewModel::retry) {
+                                    Text(stringResource(R.string.retry_button))
+                                }
+                            },
+                        )
+                    }
                 }
             }
 
-            if (searchFilter == null && allModeSections.isEmpty() && !isAllModeLoaded || searchFilter != null && itemsPage == null) {
+            if (
+                (searchFilter == null && allModeSections.isEmpty() && !isAllModeLoaded) ||
+                (searchFilter != null && itemsPage == null && (isFilteredLoading || !hasFilteredError))
+            ) {
                 item(key = "initial_loading", contentType = "loading") {
                     ShimmerHost {
                         repeat(8) {

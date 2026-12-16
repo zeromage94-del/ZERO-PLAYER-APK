@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -44,6 +45,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.roundToLong
 import moe.rukamori.archivetune.R
+import moe.rukamori.archivetune.constants.AppLanguageKey
+import moe.rukamori.archivetune.constants.SYSTEM_DEFAULT
+import moe.rukamori.archivetune.constants.ShowLyricsTranslationKey
+import moe.rukamori.archivetune.lyrics.language.Romanizer.providedTranslationTextForEntry
 import moe.rukamori.archivetune.lyrics.model.LyricsEntry
 import moe.rukamori.archivetune.ui.ParsedLyricsState
 import moe.rukamori.archivetune.ui.component.lyrics.LocalParsedLyrics
@@ -57,6 +62,7 @@ import moe.rukamori.archivetune.ui.component.lyrics.YumaLyricsWord
 import moe.rukamori.archivetune.ui.component.lyrics.insertInstrumentalBreaks
 import moe.rukamori.archivetune.ui.theme.LocalArchiveTuneFontFamily
 import moe.rukamori.archivetune.ui.theme.yumaClickable
+import moe.rukamori.archivetune.utils.rememberPreference
 
 private val InlineLyricsSlotHeight = 30.dp
 
@@ -84,11 +90,26 @@ internal fun PlayerInlineLyricsStrip(
             !parsedLyrics.isParsing &&
             parsedLyrics.entries.isNotEmpty()
 
-    val yumaLines = remember(hasValidLyrics, parsedLyrics) {
+    val context = LocalContext.current
+    val (showLyricsTranslation) = rememberPreference(ShowLyricsTranslationKey, defaultValue = true)
+    val (appLanguage) = rememberPreference(AppLanguageKey, defaultValue = SYSTEM_DEFAULT)
+    val targetLanguageTag = remember(context, appLanguage) {
+        appLanguage
+            .takeIf { it != SYSTEM_DEFAULT && it.isNotBlank() }
+            ?: context.resources.configuration.locales
+                .takeUnless { it.isEmpty }
+                ?.get(0)
+                ?.toLanguageTag()
+    }
+
+    val yumaLines = remember(hasValidLyrics, parsedLyrics, targetLanguageTag) {
         if (!hasValidLyrics) {
             emptyList()
         } else {
-            parsedLyrics.entries.toInlineYumaLines(isSynced = parsedLyrics.isSynced)
+            parsedLyrics.entries.toInlineYumaLines(
+                isSynced = parsedLyrics.isSynced,
+                targetLanguageTag = targetLanguageTag,
+            )
         }
     }
 
@@ -143,12 +164,12 @@ internal fun PlayerInlineLyricsStrip(
     val displayLine = activeLine ?: lastLine
 
     val fontFamily = LocalArchiveTuneFontFamily.current
-    val inlineLyricsStyle = remember(fontFamily) {
+    val inlineLyricsStyle = remember(fontFamily, showLyricsTranslation) {
         YumaLyricsStyle(
             textScale = 15f / YumaLyricsTokens.Default.visual.baseFontSizeSp,
             alignment = YumaLyricsAlignment.Start,
             blurEnabled = false,
-            showTranslation = false,
+            showTranslation = showLyricsTranslation,
             showRomanization = false,
             textColor = Color.White,
             fontFamily = fontFamily,
@@ -174,7 +195,7 @@ internal fun PlayerInlineLyricsStrip(
             ) {
                 AnimatedContent(
                     targetState = displayLine,
-                    contentKey = { "${it.timeMs}:${it.isInstrumental}:${it.text}" },
+                    contentKey = { "${it.timeMs}:${it.isInstrumental}:${it.text}:${it.translationText}" },
                     transitionSpec = {
                         (fadeIn(animationSpec = tween(220)) + slideInVertically(animationSpec = tween(220)) { it / 3 })
                             .togetherWith(
@@ -214,15 +235,19 @@ internal fun PlayerInlineLyricsStrip(
     }
 }
 
-private fun List<LyricsEntry>.toInlineYumaLines(isSynced: Boolean): List<YumaLyricsLine> {
+private fun List<LyricsEntry>.toInlineYumaLines(
+    isSynced: Boolean,
+    targetLanguageTag: String? = null,
+): List<YumaLyricsLine> {
     if (isEmpty()) return emptyList()
     if (!isSynced) {
-        val firstText = firstOrNull { !it.isInstrumental && it.text.isNotBlank() }?.text?.trim() ?: return emptyList()
+        val firstEntry = firstOrNull { !it.isInstrumental && it.text.isNotBlank() } ?: return emptyList()
         return listOf(
             YumaLyricsLine(
                 timeMs = 0L,
                 endTimeMs = 60_000L,
-                text = firstText,
+                text = firstEntry.text.trim(),
+                translationText = providedTranslationTextForEntry(firstEntry, targetLanguageTag),
             )
         )
     }
@@ -262,6 +287,7 @@ private fun List<LyricsEntry>.toInlineYumaLines(isSynced: Boolean): List<YumaLyr
                 text = if (isInst) "" else entry.text.trim(),
                 words = mappedWords,
                 isInstrumental = isInst,
+                translationText = if (isInst) null else providedTranslationTextForEntry(entry, targetLanguageTag),
             )
         )
     }

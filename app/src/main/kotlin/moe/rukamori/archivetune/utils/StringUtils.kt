@@ -10,6 +10,18 @@ import android.content.Context
 import moe.rukamori.archivetune.R
 import java.math.BigInteger
 import java.security.MessageDigest
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private val EPOCH_DATE_TIME_FORMATTER: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.ROOT)
+
+internal fun formatEpochMillis(
+    epochMillis: Long,
+    zoneId: ZoneId = ZoneId.systemDefault(),
+): String = EPOCH_DATE_TIME_FORMATTER.format(Instant.ofEpochMilli(epochMillis).atZone(zoneId))
 
 fun makeTimeString(duration: Long?): String =
     formatTimeString(duration) { day, hour, minute, sec ->
@@ -44,9 +56,7 @@ private inline fun formatTimeString(
     // format as a human-readable date/time rather than a duration.
     // (1_000_000_000_000L ~= 2001-09-09 UTC)
     if (duration > 1_000_000_000_000L) {
-        val sdf = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss")
-        sdf.timeZone = java.util.TimeZone.getDefault()
-        return sdf.format(java.util.Date(duration))
+        return formatEpochMillis(duration)
     }
 
     var sec = duration / 1000

@@ -23,24 +23,13 @@ import moe.rukamori.archivetune.constants.MaxImageCacheSizeKey
 import moe.rukamori.archivetune.constants.SmartTrimmerKey
 import moe.rukamori.archivetune.storage.StorageFolderKind
 import moe.rukamori.archivetune.storage.StorageLocationRepository
-import moe.rukamori.archivetune.utils.dataStore
-import moe.rukamori.archivetune.utils.get
+import moe.rukamori.archivetune.utils.PreferenceStore
 import java.io.File
 
 internal fun App.createAppImageLoader(context: PlatformContext): ImageLoader {
-    val smartTrimmer = dataStore[SmartTrimmerKey] ?: false
-    val imageCacheConfig = resolveImageDiskCacheConfig(dataStore[MaxImageCacheSizeKey])
-
-    val diskCache =
-        DiskCache
-            .Builder()
-            .directory(StorageLocationRepository.cacheDirectory(this, StorageFolderKind.IMAGE_CACHE))
-            .maxSizeBytes(imageCacheConfig.maxSizeBytes)
-            .build()
-
-    if (smartTrimmer && imageCacheConfig.policy == CachePolicy.ENABLED && didRunImageCacheTrim.compareAndSet(false, true)) {
-        applicationScope.launch(Dispatchers.IO) { trimImageDiskCache(diskCache) }
-    }
+    // Leitura em memória via PreferenceStore + DiskCache lazy para evitar DiskRead/DiskWrite na main thread (StrictMode).
+    val smartTrimmer = PreferenceStore.get(SmartTrimmerKey) ?: false
+    val imageCacheConfig = resolveImageDiskCacheConfig(PreferenceStore.get(MaxImageCacheSizeKey))
 
     return ImageLoader
         .Builder(this)
@@ -53,7 +42,18 @@ internal fun App.createAppImageLoader(context: PlatformContext): ImageLoader {
                 .maxSizePercent(this, 0.25)
                 .build()
         }
-        .diskCache(diskCache)
+        .diskCache {
+            DiskCache
+                .Builder()
+                .directory(StorageLocationRepository.cacheDirectory(this, StorageFolderKind.IMAGE_CACHE))
+                .maxSizeBytes(imageCacheConfig.maxSizeBytes)
+                .build()
+                .also { builtCache ->
+                    if (smartTrimmer && imageCacheConfig.policy == CachePolicy.ENABLED && didRunImageCacheTrim.compareAndSet(false, true)) {
+                        applicationScope.launch(Dispatchers.IO) { trimImageDiskCache(builtCache) }
+                    }
+                }
+        }
         .diskCachePolicy(imageCacheConfig.policy)
         .components {
             add(YouTubeThumbnailFallbackInterceptor())

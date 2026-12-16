@@ -15,7 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -108,7 +108,7 @@ fun PlayerCoverCard(
     }
 
     val painter = rememberAsyncImagePainter(model = request)
-    val state by painter.state.collectAsState()
+    val state by painter.state.collectAsStateWithLifecycle()
 
     var previousPainter by remember { mutableStateOf<Painter?>(null) }
     var lastLoadedMediaId by remember { mutableStateOf(cleanUrl) }

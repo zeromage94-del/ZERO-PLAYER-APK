@@ -89,7 +89,7 @@ internal fun MusicService.createMusicServicePlayerListeners(): MusicServicePlaye
             override fun updateNotification() = service.updateNotification()
             override fun shouldKeepAudioEffectSessionOpen(): Boolean = service.shouldKeepAudioEffectSessionOpen()
             override fun ensureAudioFocusForActivePlayback(): Boolean = service.ensureAudioFocusForActivePlayback()
-            override fun updateWakeLock() = service.updateWakeLock()
+            override fun updateWakeLock(renew: Boolean) = service.updateWakeLock(renew)
             override fun hasResumablePlaybackNotification(): Boolean = service.hasResumablePlaybackNotification()
             override fun cancelIdleStop() = service.cancelIdleStop()
             override fun promoteToStartedService() = service.promoteToStartedService()

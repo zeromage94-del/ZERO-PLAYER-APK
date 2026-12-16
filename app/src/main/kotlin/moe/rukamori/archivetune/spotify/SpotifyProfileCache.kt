@@ -9,6 +9,7 @@ import kotlinx.serialization.json.Json
 import moe.rukamori.archivetune.constants.SpotifyProfileArtistsKey
 import moe.rukamori.archivetune.constants.SpotifyProfileCacheTsKey
 import moe.rukamori.archivetune.constants.SpotifyProfileRecentItemsKey
+import moe.rukamori.archivetune.constants.SpotifyProfileSectionsKey
 import moe.rukamori.archivetune.constants.SpotifyProfileTopTracksKey
 import moe.rukamori.archivetune.models.SpotifyRecentItem
 import moe.rukamori.archivetune.spotify.models.SpotifyArtist
@@ -21,6 +22,7 @@ data class SpotifyProfileCachedData(
     val recentItems: List<SpotifyRecentItem> = emptyList(),
     val topTracks: List<SpotifyTrack> = emptyList(),
     val frequentArtists: List<SpotifyArtist> = emptyList(),
+    val sections: List<SpotifyHomeSection> = emptyList(),
     val timestamp: Long = 0L,
 )
 
@@ -36,6 +38,7 @@ class SpotifyProfileCache @Inject constructor(
         val recentItemsJson = prefs[SpotifyProfileRecentItemsKey]
         val topTracksJson = prefs[SpotifyProfileTopTracksKey]
         val artistsJson = prefs[SpotifyProfileArtistsKey]
+        val sectionsJson = prefs[SpotifyProfileSectionsKey]
 
         val recentItems = recentItemsJson?.let {
             runCatching { json.decodeFromString(ListSerializer(SpotifyRecentItem.serializer()), it) }.getOrNull()
@@ -49,10 +52,15 @@ class SpotifyProfileCache @Inject constructor(
             runCatching { json.decodeFromString(ListSerializer(SpotifyArtist.serializer()), it) }.getOrNull()
         }.orEmpty()
 
+        val sections = sectionsJson?.let {
+            runCatching { json.decodeFromString(ListSerializer(SpotifyHomeSection.serializer()), it) }.getOrNull()
+        }.orEmpty()
+
         return SpotifyProfileCachedData(
             recentItems = recentItems,
             topTracks = topTracks,
             frequentArtists = artists,
+            sections = sections,
             timestamp = ts,
         )
     }
@@ -61,7 +69,19 @@ class SpotifyProfileCache @Inject constructor(
         recentItems: List<SpotifyRecentItem>,
         topTracks: List<SpotifyTrack>,
         frequentArtists: List<SpotifyArtist>,
+        sections: List<SpotifyHomeSection> = emptyList(),
     ) {
+        val compactSections =
+            sections
+                .take(MAX_CACHED_SECTIONS)
+                .map { section ->
+                    section.copy(
+                        tracks = section.tracks.take(MAX_ITEMS_PER_SECTION),
+                        artists = section.artists.take(MAX_ITEMS_PER_SECTION),
+                        albums = section.albums.take(MAX_ITEMS_PER_SECTION),
+                        playlists = section.playlists.take(MAX_ITEMS_PER_SECTION),
+                    )
+                }
         context.dataStore.edit { prefs ->
             prefs[SpotifyProfileCacheTsKey] = System.currentTimeMillis()
             if (recentItems.isNotEmpty()) {
@@ -73,6 +93,9 @@ class SpotifyProfileCache @Inject constructor(
             if (frequentArtists.isNotEmpty()) {
                 runCatching { prefs[SpotifyProfileArtistsKey] = json.encodeToString(ListSerializer(SpotifyArtist.serializer()), frequentArtists) }
             }
+            if (compactSections.isNotEmpty()) {
+                runCatching { prefs[SpotifyProfileSectionsKey] = json.encodeToString(ListSerializer(SpotifyHomeSection.serializer()), compactSections) }
+            }
         }
     }
 
@@ -81,7 +104,13 @@ class SpotifyProfileCache @Inject constructor(
             prefs.remove(SpotifyProfileRecentItemsKey)
             prefs.remove(SpotifyProfileTopTracksKey)
             prefs.remove(SpotifyProfileArtistsKey)
+            prefs.remove(SpotifyProfileSectionsKey)
             prefs.remove(SpotifyProfileCacheTsKey)
         }
+    }
+
+    private companion object {
+        const val MAX_CACHED_SECTIONS = 6
+        const val MAX_ITEMS_PER_SECTION = 10
     }
 }

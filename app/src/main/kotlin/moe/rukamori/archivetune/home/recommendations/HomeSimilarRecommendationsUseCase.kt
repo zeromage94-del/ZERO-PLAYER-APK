@@ -37,8 +37,9 @@ class HomeSimilarRecommendationsUseCase
     ) {
         suspend operator fun invoke(): List<SimilarRecommendation> =
             withContext(Dispatchers.IO) {
-                val hideExplicit = context.dataStore.get(HideExplicitKey, false)
-                val hideVideo = context.dataStore.get(HideVideoKey, false)
+                val prefs = runCatching { context.dataStore.data.first() }.getOrNull()
+                val hideExplicit = prefs?.get(HideExplicitKey) ?: false
+                val hideVideo = prefs?.get(HideVideoKey) ?: false
                 val blockedArtistIds = database.getBlockedArtistIds().toSet()
                 val aiContentFilterPolicy = loadAiContentFilterPolicy()
                 val fromTimeStamp = System.currentTimeMillis() - 86400000 * 7 * 2

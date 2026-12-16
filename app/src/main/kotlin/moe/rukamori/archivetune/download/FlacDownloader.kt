@@ -285,20 +285,61 @@ object FlacDownloader {
         return DownloadStorage.findHealthyMp3(entries, title)?.let { LocalAudioMatch(it.uri, "mp3", null, 44100, it.length) }
     }
 
-    fun deleteFlac(
+    sealed interface DeleteFlacOutcome {
+        data class Deleted(val deletedPath: String?) : DeleteFlacOutcome
+        data class PendingSystemDelete(val uris: List<Uri>) : DeleteFlacOutcome
+        data object Failed : DeleteFlacOutcome
+    }
+
+    internal fun uriExists(context: Context, uri: Uri): Boolean =
+        when {
+            uri.scheme == "file" -> uri.path?.let { java.io.File(it).exists() } == true
+            uri.authority == android.provider.MediaStore.AUTHORITY ->
+                runCatching {
+                    context.contentResolver.query(
+                        uri,
+                        arrayOf(android.provider.MediaStore.MediaColumns._ID),
+                        null,
+                        null,
+                        null,
+                    )?.use { it.moveToFirst() } == true
+                }.getOrDefault(false)
+            else ->
+                runCatching {
+                    androidx.documentfile.provider.DocumentFile.fromSingleUri(context, uri)?.exists() == true
+                }.getOrDefault(false)
+        }
+
+    private fun deleteUriDirectly(context: Context, uri: Uri): Boolean =
+        when {
+            uri.scheme == "file" ->
+                uri.path?.let { path ->
+                    val f = java.io.File(path)
+                    !f.exists() || f.delete()
+                } == true
+            uri.authority == android.provider.MediaStore.AUTHORITY ->
+                runCatching { context.contentResolver.delete(uri, null, null) > 0 }.getOrDefault(false)
+            else ->
+                runCatching {
+                    androidx.documentfile.provider.DocumentFile.fromSingleUri(context, uri)?.delete() == true
+                }.getOrDefault(false)
+        }
+
+    suspend fun deleteFlacResult(
         context: Context,
         songId: String,
         title: String,
         artist: String,
         album: String,
-    ) {
-        val workManager = WorkManager.getInstance(context)
-        workManager.cancelUniqueWork("flac_download_$songId")
-        workManager.pruneWork()
+        fileUri: Uri? = null,
+    ): DeleteFlacOutcome =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val workManager = WorkManager.getInstance(context)
+                workManager.cancelUniqueWork("flac_download_$songId")
+                workManager.pruneWork()
+            }
 
-        CoroutineScope(Dispatchers.IO).launch {
-            var deleted = false
-            var targetPath = ""
             val libraryAlbum = runCatching {
                 EntryPointAccessors.fromApplication(context.applicationContext, FlacDownloaderEntryPoint::class.java)
                     .database().song(songId).first()?.song?.albumName
@@ -307,25 +348,74 @@ object FlacDownloader {
             val albumNames = listOf(folderAlbumName(album, libraryAlbum), album).distinct()
             val saf = safManager(context)
             val safeTitle = sanitizeFileName(title)
-            outer@ for (albumName in albumNames) {
+
+            var deletedPath: String? = null
+            val seenUris = LinkedHashSet<String>()
+            val pendingSystemDeleteUris = ArrayList<Uri>()
+            var hasUnrecoverableFailure = false
+
+            fun handleAttempt(uri: Uri, nameFallback: String, deletedNow: Boolean) {
+                if (deletedNow || !uriExists(context, uri)) {
+                    if (deletedPath == null) deletedPath = uri.path ?: nameFallback
+                } else if (uri.authority == android.provider.MediaStore.AUTHORITY) {
+                    pendingSystemDeleteUris += uri
+                } else {
+                    hasUnrecoverableFailure = true
+                }
+            }
+
+            if (fileUri != null && seenUris.add(fileUri.toString())) {
+                val ok = deleteUriDirectly(context, fileUri)
+                handleAttempt(fileUri, title, ok)
+            }
+
+            for (albumName in albumNames) {
                 for (folder in DownloadStorage.readFolders(context, saf, artist, albumName)) {
                     val entries = folder.entries()
                     val names = entries.map { it.name }
-                    val match =
-                        entries.firstOrNull { it.name == "$safeTitle.flac" }
-                            ?: entries.firstOrNull { it.name == "$safeTitle.mp3" }
-                            ?: LibraryCheck.findExisting(title, names)?.let { n -> entries.firstOrNull { it.name == n } }
-                            ?: entries.firstOrNull { LibraryCheck.isMp3Of(title, it.name) }
-                    if (match != null && folder.delete(match)) {
-                        targetPath = match.uri.path ?: match.name
-                        deleted = true
-                        break@outer
+                    val matches = buildList {
+                        entries.firstOrNull { it.name == "$safeTitle.flac" }?.let(::add)
+                        entries.firstOrNull { it.name == "$safeTitle.mp3" }?.let(::add)
+                        LibraryCheck.findExisting(title, names)
+                            ?.let { n -> entries.firstOrNull { it.name == n } }
+                            ?.let(::add)
+                        entries.firstOrNull { LibraryCheck.isMp3Of(title, it.name) }?.let(::add)
+                    }.distinctBy { it.uri.toString() }
+
+                    for (match in matches) {
+                        if (!seenUris.add(match.uri.toString())) continue
+                        val ok = folder.delete(match)
+                        handleAttempt(match.uri, match.name, ok)
                     }
                 }
             }
-            if (deleted) {
+
+            when {
+                pendingSystemDeleteUris.isNotEmpty() ->
+                    DeleteFlacOutcome.PendingSystemDelete(pendingSystemDeleteUris.distinct())
+                hasUnrecoverableFailure ->
+                    DeleteFlacOutcome.Failed
+                else ->
+                    DeleteFlacOutcome.Deleted(deletedPath)
+            }
+        }
+
+    fun deleteFlac(
+        context: Context,
+        songId: String,
+        title: String,
+        artist: String,
+        album: String,
+    ) {
+        CoroutineScope(Dispatchers.IO).launch {
+            val outcome = deleteFlacResult(context, songId, title, artist, album)
+            if (outcome is DeleteFlacOutcome.Deleted && outcome.deletedPath != null) {
                 withContext(Dispatchers.Main) {
-                    Toast.makeText(context, context.getString(moe.rukamori.archivetune.R.string.flac_download_deleted, targetPath), Toast.LENGTH_SHORT).show()
+                    Toast.makeText(
+                        context,
+                        context.getString(moe.rukamori.archivetune.R.string.flac_download_deleted, outcome.deletedPath),
+                        Toast.LENGTH_SHORT,
+                    ).show()
                 }
             }
         }

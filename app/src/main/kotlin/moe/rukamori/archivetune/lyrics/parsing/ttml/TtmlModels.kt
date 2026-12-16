@@ -34,6 +34,7 @@ data class TtmlTrack(
     val text: String,
     val language: String?,
     val segments: List<TtmlSegment>,
+    val isUserGenerated: Boolean = false,
 )
 
 data class TtmlAgent(

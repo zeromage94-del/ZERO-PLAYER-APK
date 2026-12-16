@@ -37,7 +37,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -511,8 +511,8 @@ internal fun CodecBadge(label: String, modifier: Modifier = Modifier) {
 internal fun youtubeBadge(songId: String): String {
     val context = LocalContext.current
     val database = LocalDatabase.current
-    val format by remember(songId) { database.format(songId) }.collectAsState(initial = null)
-    val badgeVersion by moe.rukamori.archivetune.download.DownloadFallbackGuard.badgeVersion.collectAsState()
+    val format by remember(songId) { database.format(songId) }.collectAsStateWithLifecycle(initialValue = null)
+    val badgeVersion by moe.rukamori.archivetune.download.DownloadFallbackGuard.badgeVersion.collectAsStateWithLifecycle()
     val isFallback = remember(songId, badgeVersion) {
         moe.rukamori.archivetune.download.DownloadFallbackGuard.hasFallbackBadge(songId, context)
     }

@@ -387,10 +387,10 @@ class PlayerEngineHolder {
                     },
                 )
                 if (ffmpegFlac) {
-                    // O FFmpeg escolhe 16-bit ou float uma vez, ao criar o decoder, e o Media3 não permite trocar isso
-                    // no meio da faixa sem reiniciar o renderer, o que interrompe o áudio. Por isso uma faixa que começou
-                    // com efeito 16-bit só volta a 24-bit na próxima. Se ela começou sem efeito, o decoder segue em
-                    // float e o PrecisionSink volta a 24-bit no buffer seguinte.
+                    // O FFmpeg escolhe 16-bit ou float ao criar o decoder. Se a faixa começou sem efeito,
+                    // o decoder segue em float e o PrecisionSink volta a 24-bit no buffer seguinte. Se ela
+                    // começou com efeito 16-bit e o efeito for desligado no meio da faixa, PrecisionSink +
+                    // MusicService disparam reconfiguração limpa preservando a posição atual.
                     val softwareSink = SoftwareDecoderSink(audioSink) {
                         audioOutputs?.floatAllowed == true || audioPass?.wantsFloat(songs?.sourceFormat, softwareDecoded = true) == true
                     }

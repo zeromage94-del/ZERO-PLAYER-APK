@@ -8,6 +8,7 @@ package moe.rukamori.archivetune
 
 import android.app.ActivityManager
 import android.app.Application
+import android.content.ComponentCallbacks2
 import android.content.Context
 import android.os.Build
 import android.os.StrictMode
@@ -26,11 +27,17 @@ import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.constants.*
 import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.innertube.models.YouTubeLocale
@@ -148,8 +155,9 @@ class App :
             }
         initializeCriticalSync()
         initializeDeferredAsync()
-        // Apaga credenciais de provedores de IA removidos; só uma chave sk-or-* é reaproveitada.
         applicationScope.launch(Dispatchers.IO) {
+            installSpotifyHashRefresher()
+            // Apaga credenciais de provedores de IA removidos; só uma chave sk-or-* é reaproveitada.
             runCatching { openRouterCredentialStore.get().migrateLegacy() }
                 .onFailure { Timber.w(it, "OpenRouter credential migration failed") }
         }
@@ -158,20 +166,17 @@ class App :
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         if (currentProcessName()?.endsWith(":crash") == true) return
-        val memoryCache = SingletonImageLoader.get(this).memoryCache ?: return
-        when (level) {
-            TRIM_MEMORY_BACKGROUND -> {
-                memoryCache.clear()
-                moe.rukamori.archivetune.download.FlacDownloadWorker.clearCoverCache()
-            }
-            TRIM_MEMORY_UI_HIDDEN -> {
-                memoryCache.trimToSize(memoryCache.maxSize / 4)
-                moe.rukamori.archivetune.download.FlacDownloadWorker.clearCoverCache()
-            }
-            TRIM_MEMORY_RUNNING_LOW -> {
-                memoryCache.trimToSize(memoryCache.maxSize / 2)
-                moe.rukamori.archivetune.download.FlacDownloadWorker.clearCoverCache()
-            }
+        val memoryCache = SingletonImageLoader.get(this).memoryCache
+        val action =
+            applyTrimMemory(
+                level = level,
+                maxCacheSize = memoryCache?.maxSize ?: 0L,
+                trimCacheToSize = { targetSize -> memoryCache?.trimToSize(targetSize) },
+                clearCache = { memoryCache?.clear() },
+                clearCoverCache = { moe.rukamori.archivetune.download.FlacDownloadWorker.clearCoverCache() },
+            )
+        if (action != TrimMemoryAction.NONE) {
+            Timber.i("onTrimMemory level=%d action=%s", level, action)
         }
     }
 
@@ -179,14 +184,6 @@ class App :
         CipherBootstrap.init(this, CipherEngineType.QUICKJS)
         ProxyAuth.init()
 
-        val locale = Locale.getDefault()
-        val languageTag = locale.toLanguageTag().replace("-Hant", "")
-        YouTube.locale = YouTubeLocale(
-            gl = locale.country.takeIf { it in CountryCodeToName } ?: "US",
-            hl = locale.language.takeIf { it in LanguageCodeToName }
-                ?: languageTag.takeIf { it in LanguageCodeToName }
-                ?: "en",
-        )
         Spotify.logger = { level, message ->
             when (level) {
                 "D" -> Timber.tag("SpotifyPipeline").d(message)
@@ -194,10 +191,6 @@ class App :
                 "E" -> Timber.tag("SpotifyPipeline").e(message)
                 else -> Timber.tag("SpotifyPipeline").i(message)
             }
-        }
-        installSpotifyHashRefresher()
-        YouTube.traceLogger = { message ->
-            Timber.tag("ArtistItemsTrace").d(message)
         }
     }
 
@@ -218,17 +211,107 @@ class App :
     companion object {
         private const val WORK_MANAGER_CONCURRENCY = 4
 
+        private val accountSessionMutex = Mutex()
+        private val fallbackBackgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
         lateinit var instance: App
             private set
+
+        internal fun applicationScopeOrNull(): CoroutineScope? =
+            if (::instance.isInitialized) instance.applicationScope else null
+
+        internal fun resolveTrimMemoryAction(level: Int): TrimMemoryAction =
+            when {
+                level >= ComponentCallbacks2.TRIM_MEMORY_COMPLETE ||
+                    level >= ComponentCallbacks2.TRIM_MEMORY_MODERATE ||
+                    level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND -> TrimMemoryAction.CLEAR_ALL
+                level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN -> TrimMemoryAction.TRIM_QUARTER
+                level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL -> TrimMemoryAction.CLEAR_ALL
+                level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW -> TrimMemoryAction.TRIM_HALF
+                else -> TrimMemoryAction.NONE
+            }
+
+        internal fun applyTrimMemory(
+            level: Int,
+            maxCacheSize: Long,
+            trimCacheToSize: (Long) -> Unit,
+            clearCache: () -> Unit,
+            clearCoverCache: () -> Unit,
+        ): TrimMemoryAction {
+            val action = resolveTrimMemoryAction(level)
+            when (action) {
+                TrimMemoryAction.CLEAR_ALL -> {
+                    clearCache()
+                    clearCoverCache()
+                }
+                TrimMemoryAction.TRIM_QUARTER -> {
+                    if (maxCacheSize > 0L) trimCacheToSize(maxCacheSize / 4)
+                    clearCoverCache()
+                }
+                TrimMemoryAction.TRIM_HALF -> {
+                    if (maxCacheSize > 0L) trimCacheToSize(maxCacheSize / 2)
+                    clearCoverCache()
+                }
+                TrimMemoryAction.NONE -> Unit
+            }
+            return action
+        }
+
+        suspend fun <T> withAccountSessionLock(block: suspend () -> T): T =
+            accountSessionMutex.withLock { block() }
+
+        suspend fun forgetAccountSuspend(
+            context: Context,
+            clearWebAuthSession: Boolean = true,
+            ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+            webSessionCleaner: (Context) -> Unit = { clearPlaybackWebAuthSession(it) },
+            dataStoreCleaner: suspend (Context) -> Unit = { ctx ->
+                ctx.dataStore.edit { settings -> settings.clearPlaybackAuthSession() }
+            },
+        ) {
+            withAccountSessionLock {
+                withContext(ioDispatcher) {
+                    if (clearWebAuthSession) {
+                        webSessionCleaner(context)
+                    }
+                    dataStoreCleaner(context)
+                }
+            }
+        }
 
         fun forgetAccount(
             context: Context,
             clearWebAuthSession: Boolean = true,
-        ) {
-            if (clearWebAuthSession) clearPlaybackWebAuthSession(context)
-            CoroutineScope(Dispatchers.IO).launch {
-                context.dataStore.edit { settings -> settings.clearPlaybackAuthSession() }
+            scope: CoroutineScope = applicationScopeOrNull() ?: fallbackBackgroundScope,
+            ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+            webSessionCleaner: (Context) -> Unit = { clearPlaybackWebAuthSession(it) },
+            dataStoreCleaner: suspend (Context) -> Unit = { ctx ->
+                ctx.dataStore.edit { settings -> settings.clearPlaybackAuthSession() }
+            },
+        ): Job {
+            val appContext = context.applicationContext ?: context
+            return scope.launch(ioDispatcher) {
+                try {
+                    forgetAccountSuspend(
+                        context = appContext,
+                        clearWebAuthSession = clearWebAuthSession,
+                        ioDispatcher = ioDispatcher,
+                        webSessionCleaner = webSessionCleaner,
+                        dataStoreCleaner = dataStoreCleaner,
+                    )
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    Timber.e(error, "Failed to forget account session")
+                }
             }
         }
     }
+}
+
+internal enum class TrimMemoryAction {
+    NONE,
+    TRIM_HALF,
+    TRIM_QUARTER,
+    CLEAR_ALL,
 }

@@ -115,23 +115,28 @@
     private void readObject(java.io.ObjectInputStream);
 }
 
-## Media3 Protection Rules
-# Protect Guava from conflicts with system versions
--keep class com.google.common.** { *; }
--keep class com.google.common.util.concurrent.** { *; }
--keep class com.google.common.collect.** { *; }
+## Media3 & Guava Protection Rules
+# Keep only Guava ListenableFuture interop (Media3/coroutines-guava); let R8 strip unused Guava packages.
+-keep class com.google.common.util.concurrent.ListenableFuture { *; }
 -dontwarn com.google.common.**
 
-# Protect Media3 from obfuscation
--keep class androidx.media3.** { *; }
--keep interface androidx.media3.** { *; }
+# Media3 AARs bundle official consumer ProGuard rules; keep reflection targets used directly by Zero Player.
+-keep class androidx.media3.common.AudioOffloadPreferences { *; }
+-keep class androidx.media3.common.AudioOffloadPreferences$Builder { *; }
+-keepclassmembers class androidx.media3.common.TrackSelectionParameters$Builder {
+    public *** setAudioOffloadPreferences(...);
+}
+-keep class io.github.anilbeesetti.nextlib.media3ext.ffdecoder.** { *; }
 -dontwarn androidx.media3.**
 
 ## JAudioTagger - suppress missing AWT/ImageIO classes (not available on Android)
 -dontwarn java.awt.**
 -dontwarn javax.imageio.**
 -dontwarn javax.swing.**
--keep class org.jaudiotagger.** { *; }
+-keep class org.jaudiotagger.audio.flac.** { *; }
+-keep class org.jaudiotagger.tag.flac.** { *; }
+-keep class org.jaudiotagger.tag.vorbiscomment.** { *; }
+-dontwarn org.jaudiotagger.**
 
 ## Jetpack Glance
 # Keep ActionCallback implementations and their no-arg constructors
@@ -145,8 +150,13 @@
 -keep class * extends androidx.glance.appwidget.GlanceAppWidget { *; }
 -keep class * extends androidx.glance.appwidget.GlanceAppWidgetReceiver { *; }
 
-# internal Ktor HTTP Client
--keep class io.ktor.** { *; }
+# Ktor HTTP Client (ServiceLoader + OkHttp engine + ContentNegotiation + kotlinx.serialization)
+-keep class io.ktor.client.HttpClientEngineContainer
+-keep class * implements io.ktor.client.HttpClientEngineContainer { <init>(); }
+-keep class io.ktor.client.engine.okhttp.** { *; }
+-keep class io.ktor.client.plugins.contentnegotiation.** { *; }
+-keep class io.ktor.serialization.kotlinx.** { *; }
+-keep class io.ktor.util.reflect.** { *; }
 -dontwarn io.ktor.**
 -keep class moe.rukamori.archivetune.moriextractor.BackendExtractorResponse { *; }
 

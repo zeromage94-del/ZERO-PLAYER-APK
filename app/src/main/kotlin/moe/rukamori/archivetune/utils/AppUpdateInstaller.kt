@@ -42,10 +42,11 @@ object AppUpdateInstaller {
                     ?.coerceIn(0f, 1f)
     }
 
-    private val client by lazy {
-        OkHttpClient.Builder()
+    internal val client by lazy {
+        moe.rukamori.archivetune.innertube.network.SharedHttpClient.newBuilder()
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)
+            .callTimeout(0, TimeUnit.SECONDS)
             .retryOnConnectionFailure(true)
             .followRedirects(true)
             .build()

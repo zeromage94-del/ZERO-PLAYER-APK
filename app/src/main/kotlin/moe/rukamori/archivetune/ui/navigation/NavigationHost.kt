@@ -11,7 +11,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -99,7 +99,7 @@ fun NavigationHost(
     }
 
     // Two screens are on display only while one replaces the other.
-    val visibleEntries by navController.visibleEntries.collectAsState()
+    val visibleEntries by navController.visibleEntries.collectAsStateWithLifecycle()
     HighFrameRateWhile(inMotion = { visibleEntries.size > 1 }) {
         // Keep the single Modifier.hazeSource() OUTSIDE SharedTransitionLayout so sharedBounds
         // overlay RenderNodes stay strictly nested below the Haze capture layer (acyclic tree).

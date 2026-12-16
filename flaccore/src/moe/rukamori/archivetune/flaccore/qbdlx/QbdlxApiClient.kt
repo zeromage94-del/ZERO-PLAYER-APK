@@ -248,7 +248,9 @@ class QbdlxApiClient(
         /** Qobuz recusou a assinatura do pedido (secret errado), olhando o corpo inteiro. */
         fun isSignatureRejection(status: Int, body: String): Boolean =
             status == 400 &&
-                (body.contains("request_sig", ignoreCase = true) || body.contains("invalid signature", ignoreCase = true))
+                (body.contains("request_sig", ignoreCase = true) ||
+                    body.contains("invalid signature", ignoreCase = true) ||
+                    body.contains("invalid request signature", ignoreCase = true))
 
         /**
          * `Retry-After` em segundos ou HTTP-date (RFC 7231). Devolve ms limitados a

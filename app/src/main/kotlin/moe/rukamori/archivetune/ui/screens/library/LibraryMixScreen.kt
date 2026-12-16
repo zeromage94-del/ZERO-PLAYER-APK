@@ -6,6 +6,7 @@
 
 package moe.rukamori.archivetune.ui.screens.library
 
+import android.widget.Toast
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -18,12 +19,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
@@ -45,6 +47,7 @@ import moe.rukamori.archivetune.spotify.SpotifyLikedSongsQueue
 import moe.rukamori.archivetune.spotify.SpotifyLibraryViewModel
 import moe.rukamori.archivetune.spotify.SpotifyPlaybackResolver
 import moe.rukamori.archivetune.ui.component.ExpressivePullToRefreshBox
+import moe.rukamori.archivetune.ui.navigation.SettingsRoutes
 import moe.rukamori.archivetune.ui.settings.SettingsDimensions
 import moe.rukamori.archivetune.utils.rememberPreference
 
@@ -63,11 +66,19 @@ fun LibraryMixScreen(
     val coroutineScope = rememberCoroutineScope()
     val database = LocalDatabase.current
 
-    val likedSongsCount by database.likedSongsCount(LikeSource.YTM).collectAsState(initial = 0)
+    val likedSongsCount by database.likedSongsCount(LikeSource.YTM).collectAsStateWithLifecycle(initialValue = 0)
 
     val artists by viewModel.artists.collectAsStateWithLifecycle()
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
+    val topMixesUiState by viewModel.topMixesUiState.collectAsStateWithLifecycle()
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) {
+        viewModel.ensureInitialTopMixes()
+        viewModel.topMixEvents.collect { message ->
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        }
+    }
     val spotifyPlaylists by spotifyLibraryViewModel.playlists.collectAsStateWithLifecycle()
     val spotifyAccountState by spotifyAccountViewModel.uiState.collectAsStateWithLifecycle()
     val likedSongsTotal by spotifyLibraryViewModel.likedSongsTotal.collectAsStateWithLifecycle()
@@ -78,7 +89,7 @@ fun LibraryMixScreen(
     val filteredPlaylistIds by database
         .playlistIdsByTags(
             if (selectedTagIds.isEmpty()) emptyList() else selectedTagIds.toList(),
-        ).collectAsState(initial = emptyList())
+        ).collectAsStateWithLifecycle(initialValue = emptyList())
 
     val visiblePlaylists =
         remember(playlists, selectedTagIds, filteredPlaylistIds) {
@@ -123,7 +134,7 @@ fun LibraryMixScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     androidx.compose.material3.Text(
-                        text = "Playlists inteligentes",
+                        text = stringResource(R.string.smart_playlists),
                         style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
                         color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
                     )
@@ -143,6 +154,22 @@ fun LibraryMixScreen(
                     }
                 }
             }
+
+            topMixesSection(
+                uiState = topMixesUiState,
+                onRefreshTopMixes = { viewModel.refreshTopMixes() },
+                onConfigureAi = { navController.navigate(SettingsRoutes.AI_INTEGRATION) },
+                onPlayMix = { mix ->
+                    if (mix.tracks.isNotEmpty()) {
+                        playerConnection.playQueue(
+                            ListQueue(
+                                title = mix.title,
+                                items = mix.tracks.map { it.toMediaItem() },
+                            ),
+                        )
+                    }
+                },
+            )
 
             // Playlists Row
             playlistsRowSection(

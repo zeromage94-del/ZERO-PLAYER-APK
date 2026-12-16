@@ -1437,7 +1437,7 @@
     <string name="top_songs">Canciones más populares</string>
     <string name="login_success">Inicio de sesión correcto</string>
     <string name="ai_integration">Integración de la IA</string>
-    <string name="ai_integration_desc">Configura la traducción mediante IA y los flujos de trabajo personalizados para los usuarios.</string>
+    <string name="ai_integration_desc">Configura la IA para traducción inteligente de letras y Top Mixes personalizados en tu biblioteca.</string>
     <string name="ai_provider_settings">Proveedor</string>
     <string name="ai_api_key">Clave API</string>
     <string name="local_songs_scan_included_folders_title">Carpetas incluidas</string>

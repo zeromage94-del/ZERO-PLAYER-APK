@@ -16,19 +16,12 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.firstOrNull
-import kotlinx.coroutines.withContext
-import moe.rukamori.archivetune.db.entities.FormatEntity
 import moe.rukamori.archivetune.extensions.toMediaItem
 import moe.rukamori.archivetune.library.SmartPlaylistEngine
 import moe.rukamori.archivetune.library.SmartPlaylistPreset
@@ -50,18 +43,9 @@ fun SmartPlaylistScreen(
     val preset = remember(presetId) { SmartPlaylistPreset.fromId(presetId) }
     val database = LocalDatabase.current
     val playerConnection = LocalPlayerConnection.current
-    val allSongs by database.allSongs().collectAsState(initial = emptyList())
-    var formatsMap by remember { mutableStateOf<Map<String, FormatEntity>>(emptyMap()) }
-
-    LaunchedEffect(allSongs) {
-        formatsMap = withContext(Dispatchers.IO) {
-            val map = HashMap<String, FormatEntity>(allSongs.size)
-            for (s in allSongs) {
-                database.format(s.id).firstOrNull()?.let { map[s.id] = it }
-            }
-            map
-        }
-    }
+    val allSongs by database.allSongs().collectAsStateWithLifecycle(initialValue = emptyList())
+    val allFormats by database.allFormats().collectAsStateWithLifecycle(initialValue = emptyList())
+    val formatsMap = remember(allFormats) { allFormats.associateBy { it.id } }
 
     val songs = remember(preset, allSongs, formatsMap) {
         SmartPlaylistEngine.evaluate(preset, allSongs, formatsMap)

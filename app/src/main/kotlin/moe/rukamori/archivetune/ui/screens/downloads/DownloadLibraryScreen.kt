@@ -78,6 +78,10 @@ fun DownloadLibraryScreen(
     val playerConnection = LocalPlayerConnection.current
     val snackbarHostState = remember { SnackbarHostState() }
     val tabRequest by moe.rukamori.archivetune.download.DownloadLibraryTabBus.request.collectAsStateWithLifecycle()
+    val systemDeleteLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+            viewModel.onSystemDeleteResult(result.resultCode == android.app.Activity.RESULT_OK)
+        }
 
     LaunchedEffect(tabRequest) {
         val pending = tabRequest ?: return@LaunchedEffect
@@ -103,6 +107,12 @@ fun DownloadLibraryScreen(
                             items = event.queue.map { metadata -> metadata.toMediaItem() },
                             startIndex = event.startIndex,
                         ),
+                    )
+                }
+
+                is DownloadLibraryEvent.RequestSystemDelete -> {
+                    systemDeleteLauncher.launch(
+                        androidx.activity.result.IntentSenderRequest.Builder(event.intentSender).build(),
                     )
                 }
             }

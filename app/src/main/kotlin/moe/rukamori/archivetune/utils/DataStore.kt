@@ -9,7 +9,7 @@ package moe.rukamori.archivetune.utils
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
@@ -150,7 +150,7 @@ fun <T> rememberPreference(
             context.dataStore.data
                 .map { it[key] ?: defaultValue }
                 .distinctUntilChanged()
-        }.collectAsState(PreferenceStore.get(key) ?: defaultValue)
+        }.collectAsStateWithLifecycle(PreferenceStore.get(key) ?: defaultValue)
 
     return remember {
         object : MutableState<T> {
@@ -184,7 +184,7 @@ inline fun <reified T : Enum<T>> rememberEnumPreference(
             context.dataStore.data
                 .map { it[key].toEnum(defaultValue = defaultValue) }
                 .distinctUntilChanged()
-        }.collectAsState(PreferenceStore.get(key).toEnum(defaultValue))
+        }.collectAsStateWithLifecycle(PreferenceStore.get(key).toEnum(defaultValue))
 
     return remember {
         object : MutableState<T> {

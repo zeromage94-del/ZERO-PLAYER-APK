@@ -141,7 +141,7 @@ class LyricsPreloadManager
 
                 try {
                     val lyrics = fetchLyricsForSong(song)
-                    if (lyrics != null && lyrics != LyricsEntity.LYRICS_NOT_FOUND) {
+                    if (!lyrics.isNullOrBlank() && lyrics != LyricsEntity.LYRICS_NOT_FOUND) {
                         database.query {
                             insertLyricsIfAbsent(
                                 id = song.id,

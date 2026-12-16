@@ -158,7 +158,10 @@ object AuthSessionStore {
     fun currentPlaybackAuthState(): PlaybackAuthState = authState
 
     fun createDnsOverHttps(url: String): Dns {
-        val bootstrapClient = OkHttpClient.Builder().build()
+        val bootstrapClient =
+            SharedHttpClient.newBuilder()
+                .callTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+                .build()
         return DnsOverHttps
             .Builder()
             .client(bootstrapClient)

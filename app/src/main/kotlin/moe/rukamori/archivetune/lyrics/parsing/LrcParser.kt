@@ -38,6 +38,8 @@ object LrcParser {
     private const val INSTRUMENTAL_OUTRO_VOCAL_TAIL_MS = 2500L
 
     private val LRC_META_TAG_REGEX = Regex("""^\[([A-Za-z]+):(.*)]$""")
+    const val PLAIN_TRANSLATION_PREFIX = "[tr] "
+    private val PLAIN_TRANSLATION_LINE_REGEX = Regex("""^\s*\[tr\]\s*(.*)$""", RegexOption.IGNORE_CASE)
     private val SONGWRITER_META_KEYS = setOf("by", "au", "wr", "lyricist", "composer", "songwriter", "songwriters")
     private val SONGWRITER_CREDIT_PREFIXES = listOf("written by", "lyrics by", "composed by", "作词", "作曲", "填词", "谱曲")
 
@@ -185,6 +187,41 @@ object LrcParser {
         return result
     }
 
+    fun isPlainTranslationLine(line: String): Boolean = PLAIN_TRANSLATION_LINE_REGEX.matches(line)
+
+    fun extractPlainTranslationText(line: String): String? =
+        PLAIN_TRANSLATION_LINE_REGEX
+            .matchEntire(line)
+            ?.groupValues
+            ?.getOrNull(1)
+            ?.replace(WHITESPACE_REGEX, " ")
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+
+    fun parsePlainLyrics(lyrics: String): List<LyricsEntry> {
+        val result = mutableListOf<LyricsEntry>()
+        for (rawLine in lyrics.lines()) {
+            val trimmed = rawLine.trim()
+            if (trimmed.isEmpty()) continue
+            if (isPlainTranslationLine(trimmed)) {
+                val translation = extractPlainTranslationText(trimmed) ?: continue
+                val lastIndex = result.lastIndex
+                if (lastIndex >= 0) {
+                    val last = result[lastIndex]
+                    if (last.providerTranslationText == null && !translation.equals(last.text.trim(), ignoreCase = true)) {
+                        result[lastIndex] = last.copy(providerTranslationText = translation)
+                    }
+                }
+                continue
+            }
+            val cleaned = cleanInlineWordTimingText(trimmed)
+            if (cleaned.isNotEmpty()) {
+                result.add(LyricsEntry(time = -1L, text = cleaned))
+            }
+        }
+        return result
+    }
+
     fun parseLyrics(lyrics: String): List<LyricsEntry> {
         val lines = lyrics.lines()
         val result = mutableListOf<LyricsEntry>()
@@ -231,7 +268,7 @@ object LrcParser {
                 isTtml(raw) -> runCatching { parseTtml(raw).map { it.text } }.getOrElse { emptyList() }
                 isLineSyncedLrc(raw) -> runCatching { parseLyrics(raw).map { it.text } }.getOrElse { emptyList() }
                 raw.startsWith("<") -> emptyList()
-                else -> raw.lines().map(::cleanInlineWordTimingText)
+                else -> raw.lines().filterNot(::isPlainTranslationLine).map(::cleanInlineWordTimingText)
             }
 
         return visibleLines
@@ -383,7 +420,7 @@ object LrcParser {
         return mergedByTime.values.toList()
     }
 
-    private fun cleanInlineWordTimingText(text: String): String =
+    fun cleanInlineWordTimingText(text: String): String =
         text
             .replace(ENHANCED_LRC_WORD_TIME_REGEX, "")
             .replace(INLINE_MILLISECONDS_TIME_REGEX, "")

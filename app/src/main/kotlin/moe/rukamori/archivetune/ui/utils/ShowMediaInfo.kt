@@ -60,7 +60,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -167,14 +167,14 @@ fun ShowMediaInfoContent(
     val selectedSourceFlow = remember(playerConnection) {
         playerConnection?.currentPlaybackSource ?: flowOf(PlaybackSource.YT_MUSIC)
     }
-    val currentMediaMetadata by mediaMetadataFlow.collectAsState(initial = null)
-    val selectedSource by selectedSourceFlow.collectAsState(initial = PlaybackSource.YT_MUSIC)
+    val currentMediaMetadata by mediaMetadataFlow.collectAsStateWithLifecycle(initialValue = null)
+    val selectedSource by selectedSourceFlow.collectAsStateWithLifecycle(initialValue = PlaybackSource.YT_MUSIC)
     val isCurrentTrack = videoId == currentMediaMetadata?.id
-    val song by database.song(videoId).collectAsState(initial = null)
-    val currentPlayingFormat by currentFormatFlow.collectAsState(initial = null)
+    val song by database.song(videoId).collectAsStateWithLifecycle(initialValue = null)
+    val currentPlayingFormat by currentFormatFlow.collectAsStateWithLifecycle(initialValue = null)
     val fallbackDbFormat by remember(videoId, selectedSource) {
         database.formatForSource(videoId, selectedSource)
-    }.collectAsState(initial = null)
+    }.collectAsStateWithLifecycle(initialValue = null)
     val currentFormat = if (isCurrentTrack) currentPlayingFormat else fallbackDbFormat
 
     var info by remember(videoId) { mutableStateOf<MediaInfo?>(null) }

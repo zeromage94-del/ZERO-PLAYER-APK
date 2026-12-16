@@ -39,7 +39,7 @@ object PureSound {
         blockers(prefs, lab).isNotEmpty() || (prefs[LowDataModeKey] ?: false)
 
     /** Bloqueios cujo processamento só existe em PCM 16-bit (ficariam inativos em float). */
-    private val HiResIncompatibleBlockers = setOf(
+    internal val HiResIncompatibleBlockers = setOf(
         PassBlocker.EQUALIZER,
         PassBlocker.AUDIO_FX,
         PassBlocker.TRANSITIONS,

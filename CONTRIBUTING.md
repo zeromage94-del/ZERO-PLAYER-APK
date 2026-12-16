@@ -1,19 +1,22 @@
-# Contributing to YumaPlayer
+# Contributing to Zero Player
 
-Thanks for considering contributing to YumaPlayer! 
-
-## 🌍 Translations
-All translations are managed exclusively via **Hosted Weblate**. Please do not open manual pull requests for `strings.xml` edits directly on GitHub.
-👉 **[Join the translation team on Weblate](https://hosted.weblate.org/engage/yumaplayer/)**
+Thanks for considering contributing to **Zero Player** (`zeromage94-del/ZERO-PLAYER-APK`, based on [YumaPlayer](https://github.com/MuwMx/YumaPlayer) under GPL-3.0)!
 
 ## 🐛 Bug Reports & Feature Requests
-- Check existing [Issues](https://github.com/MuwMx/YumaPlayer/issues) before opening a new one to avoid duplicates.
-- When reporting a playback or metadata bug, please attach your Android version, device model, and Logcat output if possible.
+- Check existing [Issues](https://github.com/zeromage94-del/ZERO-PLAYER-APK/issues) before opening a new one to avoid duplicates.
+- When reporting a playback, download, or metadata bug, please include your Android version, device model, app build variant (Debug / Release / Canary), and relevant Logcat output.
 
 ## 💻 Code Contributions
-1. Fork the repo and create your branch from `main` (e.g. `feat/new-audio-effect` or `fix/lyrics-timeout`).
-2. Adhere to our architectural rules (Compose, UDF, 19-module boundaries — there are no `:feature:*` or `:service:*` modules). See [Architecture Docs](docs/architecture/ARCHITECTURE.md), [Modules](docs/architecture/MODULES.md), and [Yuma Rules](docs/development/YUMA_RULES.md).
-3. Follow the [Coding Standard](docs/development/CODING_STANDARD.md) (naming, mappers, Flow collection).
-4. Keep `docs/` in sync when your change affects architecture, modules, or workflows.
-5. Ensure the project builds cleanly: `./gradlew assembleRelease` (JDK 21, Android SDK 37).
-6. Open a Pull Request with a clear explanation of what was changed and why.
+1. Fork the repository and create a branch from `main` (e.g., `feat/audio-profile` or `fix/scoped-storage-delete`).
+2. Respect the project's core boundaries and architecture (**15 active Gradle modules** defined in `settings.gradle.kts`, Compose + UDF, Hilt DI, Room v42):
+   - Preserve real **Qobuz FLAC** downloads and always keep **YouTube Music (Opus/AAC)** visible and functional.
+   - Keep **Pure Audio / 24-bit Hi-Res** faithful to the original source when DSP effects are off.
+   - Keep AI features strictly on **OpenRouter Free** (never reintroduce removed integrations such as Discord, Last.fm, ListenBrainz, Tidal, Shazam, Canvas, Together, Addons, Stage, or AOD).
+   - Preserve GPL-3.0 license headers and upstream credits (`MuwMx/YumaPlayer`, `ArchiveTune`, and `Zeromage94`).
+3. Keep `README.md`, `PRIVACY.md`, and `docs/` in sync when your change affects architecture, permissions, or modules.
+4. Run the official verification gate before opening a Pull Request (JDK 21, Android SDK 37):
+   ```bash
+   ./gradlew :spotifycore:test :core:innertube:test :flaccore:test :database:testDebugUnitTest :app:testGmsMobileUniversalDebugUnitTest :app:assembleGmsMobileUniversalDebug
+   ```
+5. For Release / R8 changes, also verify a Release build (`./gradlew :app:assembleGmsMobileArm64Release -Pcanary=true`) and test on device.
+6. Open a Pull Request with a clear explanation of what was changed, why, and how it was verified.

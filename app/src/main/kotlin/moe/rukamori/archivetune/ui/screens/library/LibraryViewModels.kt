@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
@@ -513,6 +514,7 @@ class LibraryMixViewModel
         private val _topMixInitialError = MutableStateFlow<String?>(null)
         private val _topMixEvents = MutableSharedFlow<String>()
         val topMixEvents = _topMixEvents.asSharedFlow()
+        private var initialTopMixesRequested = false
 
         private val isTopMixAiAvailable =
             context.dataStore.data
@@ -614,6 +616,17 @@ class LibraryMixViewModel
                     emit(MostPlayedAlbumUiState.Error(context.getString(R.string.error_unknown)))
                 }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MostPlayedAlbumUiState.Loading)
 
+        fun ensureInitialTopMixes() {
+            if (initialTopMixesRequested) return
+            initialTopMixesRequested = true
+            viewModelScope.launch(Dispatchers.IO) {
+                val existing = observedTopMixes.first { it != null }.orEmpty()
+                if (existing.isEmpty()) {
+                    refreshTopMixesInternal(isInitialGeneration = true)
+                }
+            }
+        }
+
         fun syncAllLibrary() {
             if (_isRefreshing.value) return
             _isRefreshing.value = true
@@ -621,6 +634,7 @@ class LibraryMixViewModel
                 try {
                     syncUtils.performFullSync()
                     syncUtils.trySpotifyAutoSync(authoritative = true)
+                    refreshTopMixesInternal(isInitialGeneration = false)
                 } catch (e: Exception) {
                     timber.log.Timber.e(e, "Error during manual sync")
                     reportException(e)
@@ -648,11 +662,18 @@ class LibraryMixViewModel
 
                         is RefreshLibraryTopMixesResult.Failure -> {
                             result.cause?.let(::reportException)
-                            val message = result.reason.toTopMixMessage(result.cause)
-                            if (!isInitialGeneration && hasVisibleMixes) {
-                                _topMixEvents.emit(message)
+                            val isExpectedEmptyState =
+                                result.reason == TopMixGenerationFailure.AI_NOT_CONFIGURED ||
+                                    result.reason == TopMixGenerationFailure.NO_RECENT_HISTORY
+                            if (isInitialGeneration && isExpectedEmptyState) {
+                                _topMixInitialError.value = null
                             } else {
-                                _topMixInitialError.value = message
+                                val message = result.reason.toTopMixMessage(result.cause)
+                                if (!isInitialGeneration && hasVisibleMixes) {
+                                    _topMixEvents.emit(message)
+                                } else {
+                                    _topMixInitialError.value = message
+                                }
                             }
                         }
                     }

@@ -144,20 +144,21 @@ class LyricsHelper
             }
             if (request.missingKey() in knownMissing) return LYRICS_NOT_FOUND
             return inFlight.await(request) {
-                if (!isNetworkAvailable()) return@await LYRICS_NOT_FOUND
+                if (!isNetworkAvailable()) return@await ""
                 val answered = AtomicBoolean(false)
                 val lyrics = fetchPriorityLyrics(providers, request) { answered.set(true) }
+                val confirmedNotFound = lyrics == LYRICS_NOT_FOUND && answered.get() && isNetworkAvailable()
                 synchronized(cacheLock) {
                     if (generation == cacheGeneration) {
                         if (lyrics != LYRICS_NOT_FOUND) {
                             singleLyricsCache.put(request, lyrics)
-                        } else if (answered.get() && isNetworkAvailable()) {
+                        } else if (confirmedNotFound) {
                             // Só conta como "sem letra" se algum provedor respondeu; queda de rede não conta.
                             knownMissing.add(request.missingKey())
                         }
                     }
                 }
-                lyrics
+                if (lyrics == LYRICS_NOT_FOUND && !confirmedNotFound) "" else lyrics
             }
         }
 
@@ -490,7 +491,7 @@ object SharedLyricsEngine {
         private set
 
     fun createOkHttpClient(): OkHttpClient =
-        OkHttpClient.Builder()
+        moe.rukamori.archivetune.innertube.network.SharedHttpClient.newBuilder()
             .dns(YouTube.dns)
             .proxy(YouTube.streamOkHttpProxy)
             .apply {
@@ -509,6 +510,7 @@ object SharedLyricsEngine {
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
             .writeTimeout(20, TimeUnit.SECONDS)
+            .callTimeout(0, TimeUnit.SECONDS)
             .build()
 
     fun createHttpClient(okHttp: OkHttpClient = createOkHttpClient()): HttpClient =

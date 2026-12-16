@@ -88,7 +88,7 @@ object AiTextService {
                 // Muitos modelos grátis raciocinam antes de responder e gastam tokens com isso.
                 maxTokens = 2048,
             ).trim()
-        val cleaned = response.trim().trimEnd('.', '!', ' ')
+        val cleaned = stripThinkingAndCodeFences(response).trim().trimEnd('.', '!', ' ')
         if (!cleaned.equals("OK", ignoreCase = true) && !cleaned.uppercase().contains("OK")) {
             throw AiServiceException("AI API returned an unexpected test response")
         }
@@ -148,15 +148,31 @@ object AiTextService {
                     maxTokens = maxTokens,
                     jsonMode = jsonMode,
                 )
-            try {
-                postChatCompletion(config.apiKey, body)
-            } catch (e: AiServiceException) {
-                // Alguns provedores recusam um parâmetro opcional: tenta uma vez sem ele.
-                val rejected = OptionalParameters.filter { body.has(it) && e.message.orEmpty().contains(it, ignoreCase = true) }
-                if (e.status != 400 || rejected.isEmpty()) throw e
-                rejected.forEach(body::remove)
-                postChatCompletion(config.apiKey, body)
+            executeWithOptionalParamRetry(body) { payload ->
+                postChatCompletion(config.apiKey, payload)
             }
+        }
+    }
+
+    /**
+     * Modelos gratuitos do OpenRouter frequentemente devolvem HTTP 400/422 genérico quando
+     * recebem `reasoning` ou `response_format`. Nesses casos, remove esses parâmetros opcionais
+     * e tenta mais uma vez.
+     */
+    internal suspend fun executeWithOptionalParamRetry(
+        body: JSONObject,
+        post: suspend (JSONObject) -> String,
+    ): String {
+        return try {
+            post(body)
+        } catch (e: AiServiceException) {
+            if (e.status != 400 && e.status != 422) throw e
+            val removable = LinkedHashSet<String>()
+            RetryStrippedParameters.filterTo(removable) { body.has(it) }
+            OptionalParameters.filterTo(removable) { body.has(it) && e.message.orEmpty().contains(it, ignoreCase = true) }
+            if (removable.isEmpty()) throw e
+            removable.forEach(body::remove)
+            post(body)
         }
     }
 
@@ -301,24 +317,41 @@ object AiTextService {
         return outputs.length() == 1 && outputs.optString(0) == "text"
     }
 
+    /** Remove blocos `<think>...</think>` e cercas markdown ```json ... ``` antes do parse JSON. */
+    internal fun stripThinkingAndCodeFences(raw: String): String {
+        var cleaned = raw.replace(THINK_BLOCK_REGEX, "")
+        val strayCloseThink = cleaned.indexOf("</think>", ignoreCase = true)
+        if (strayCloseThink >= 0) {
+            cleaned = cleaned.substring(strayCloseThink + "</think>".length)
+        }
+        cleaned = cleaned.trim()
+        val fencedMatch = CODE_FENCE_REGEX.find(cleaned)
+        if (fencedMatch != null) {
+            cleaned = fencedMatch.groupValues[1].trim()
+        } else {
+            cleaned = cleaned
+                .removePrefix("```json")
+                .removePrefix("```JSON")
+                .removePrefix("```")
+                .removeSuffix("```")
+                .trim()
+        }
+        return cleaned
+    }
+
     /** Lê `{"lines":[{"id","text"}]}` (ou array solto) e devolve só IDs esperados com texto não vazio. */
     internal fun parseTranslationById(
         raw: String,
         expectedIds: Set<Int>,
     ): Map<Int, String> {
-        val cleaned =
-            raw
-                .trim()
-                .removePrefix("```json")
-                .removePrefix("```")
-                .removeSuffix("```")
-                .trim()
+        val cleaned = stripThinkingAndCodeFences(raw)
         val items =
             runCatching {
                 val start = cleaned.indexOf('{')
+                val end = cleaned.lastIndexOf('}')
                 val arrayStart = cleaned.indexOf('[')
-                if (start >= 0 && (arrayStart < 0 || start < arrayStart)) {
-                    val obj = JSONObject(cleaned.substring(start, cleaned.lastIndexOf('}') + 1))
+                if (start >= 0 && end > start && (arrayStart < 0 || start < arrayStart)) {
+                    val obj = JSONObject(cleaned.substring(start, end + 1))
                     obj.optJSONArray("lines") ?: obj.optJSONArray("translations")
                 } else {
                     extractJsonArray(cleaned)
@@ -340,7 +373,10 @@ object AiTextService {
 
     private val DefaultModelOption = AiModelOption(id = DefaultModel, displayName = "Automático (grátis)")
 
+    private val RetryStrippedParameters = listOf("response_format", "reasoning")
     private val OptionalParameters = listOf("response_format", "temperature", "reasoning")
+    private val THINK_BLOCK_REGEX = Regex("""<think\b[^>]*>.*?</think>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+    private val CODE_FENCE_REGEX = Regex("""```(?:json)?\s*([\s\S]*?)```""", RegexOption.IGNORE_CASE)
 
     private val NonChatMarkers =
         listOf("whisper", "tts", "dall-e", "embed", "moderation", "rerank", "audio", "transcribe", "image", "guard")

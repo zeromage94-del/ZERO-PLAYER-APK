@@ -11,10 +11,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.constants.HideExplicitKey
@@ -26,10 +32,9 @@ import moe.rukamori.archivetune.innertube.models.YTItem
 import moe.rukamori.archivetune.innertube.models.filterExplicit
 import moe.rukamori.archivetune.innertube.models.filterVideo
 import moe.rukamori.archivetune.utils.dataStore
-import moe.rukamori.archivetune.utils.get
 import javax.inject.Inject
 
-@OptIn(ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 @HiltViewModel
 class OnlineSearchSuggestionViewModel
     @Inject
@@ -44,17 +49,22 @@ class OnlineSearchSuggestionViewModel
         init {
             viewModelScope.launch {
                 query
-                    .flatMapLatest { query ->
-                        if (query.isEmpty()) {
+                    .debounce { currentQuery -> if (currentQuery.isEmpty()) 0L else 300L }
+                    .distinctUntilChanged()
+                    .flatMapLatest { currentQuery ->
+                        if (currentQuery.isEmpty()) {
                             database.searchHistory().map { history ->
                                 SearchSuggestionViewState(
                                     history = history,
                                 )
                             }
                         } else {
-                            val result = YouTube.searchSuggestions(query).getOrNull()
+                            val result = YouTube.searchSuggestions(currentQuery).getOrNull()
+                            val prefs = context.dataStore.data.first()
+                            val hideExplicit = prefs[HideExplicitKey] ?: false
+                            val hideVideo = prefs[HideVideoKey] ?: false
                             database
-                                .searchHistory(query)
+                                .searchHistory(currentQuery)
                                 .map { it.take(3) }
                                 .map { history ->
                                     SearchSuggestionViewState(
@@ -62,23 +72,21 @@ class OnlineSearchSuggestionViewModel
                                         suggestions =
                                             result
                                                 ?.queries
-                                                ?.filter { query ->
-                                                    history.none { it.query == query }
+                                                ?.filter { suggestion ->
+                                                    history.none { it.query == suggestion }
                                                 }.orEmpty(),
                                         items =
                                             result
                                                 ?.recommendedItems
-                                                ?.filterExplicit(
-                                                    context.dataStore.get(
-                                                        HideExplicitKey,
-                                                        false,
-                                                    ),
-                                                )?.filterVideo(context.dataStore.get(HideVideoKey, false))
+                                                ?.filterExplicit(hideExplicit)
+                                                ?.filterVideo(hideVideo)
                                                 .orEmpty(),
                                     )
                                 }
                         }
-                    }.collect {
+                    }
+                    .flowOn(Dispatchers.IO)
+                    .collect {
                         _viewState.value = it
                     }
             }

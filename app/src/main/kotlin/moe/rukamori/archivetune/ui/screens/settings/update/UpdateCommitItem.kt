@@ -44,9 +44,11 @@ import moe.rukamori.archivetune.ui.theme.LocalYumaColors
 import moe.rukamori.archivetune.ui.theme.yumaClickable
 import moe.rukamori.archivetune.ui.theme.yumaGlassCard
 import moe.rukamori.archivetune.utils.GitCommit
-import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
-import java.util.TimeZone
 
 @Composable
 internal fun CommitItem(
@@ -166,13 +168,16 @@ internal fun CommitAvatar(avatarUrl: String?) {
     }
 }
 
-internal fun formatCommitDate(isoDate: String): String =
+internal fun formatCommitDate(
+    isoDate: String,
+    locale: Locale = Locale.getDefault(),
+    zoneId: ZoneId = ZoneId.systemDefault(),
+): String =
     try {
-        val inputFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)
-        inputFormat.timeZone = TimeZone.getTimeZone("UTC")
-        val date = inputFormat.parse(isoDate)
-        val outputFormat = SimpleDateFormat("MMM d", Locale.getDefault())
-        outputFormat.format(date!!)
+        val zoned =
+            runCatching { Instant.parse(isoDate).atZone(zoneId) }
+                .getOrElse { OffsetDateTime.parse(isoDate).atZoneSameInstant(zoneId) }
+        DateTimeFormatter.ofPattern("MMM d", locale).format(zoned)
     } catch (_: Exception) {
         isoDate.take(10)
     }

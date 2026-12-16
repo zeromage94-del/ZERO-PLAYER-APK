@@ -49,6 +49,18 @@ internal fun App.initializeDeferredAsync() {
 
     applicationScope.launch(Dispatchers.IO) {
         try {
+            val locale = java.util.Locale.getDefault()
+            val languageTag = locale.toLanguageTag().replace("-Hant", "")
+            YouTube.locale = moe.rukamori.archivetune.innertube.models.YouTubeLocale(
+                gl = locale.country.takeIf { it in CountryCodeToName } ?: "US",
+                hl = locale.language.takeIf { it in LanguageCodeToName }
+                    ?: languageTag.takeIf { it in LanguageCodeToName }
+                    ?: "en",
+            )
+            YouTube.traceLogger = { message ->
+                Timber.tag("ArtistItemsTrace").d(message)
+            }
+
             deviceGraphicsClassifier.applyDefaultPresetIfFirstRun()
             val prefs = dataStore.data.first()
 

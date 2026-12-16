@@ -14,11 +14,14 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.constants.HideExplicitKey
 import moe.rukamori.archivetune.constants.HideVideoKey
@@ -82,10 +85,12 @@ class YouTubeBrowseViewModel
                         .browse(browseId, rawParams)
                         .onSuccess { rawResult ->
                             try {
-                                val hideVideo = context.dataStore.get(HideVideoKey, false)
+                                val prefs = context.dataStore.data.first()
+                                val hideVideo = prefs[HideVideoKey] ?: false
+                                val hideExplicit = prefs[HideExplicitKey] ?: false
                                 val filtered =
                                     rawResult
-                                        .filterExplicit(context.dataStore.get(HideExplicitKey, false))
+                                        .filterExplicit(hideExplicit)
                                         .filterVideo(hideVideo)
                                         .filterBlockedArtists(database.getBlockedArtistIds().toSet())
                                 _result.value = filtered

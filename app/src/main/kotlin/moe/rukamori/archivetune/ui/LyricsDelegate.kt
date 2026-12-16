@@ -58,6 +58,7 @@ class LyricsDelegate(
 ) {
     private var lyricsJob: Job? = null
     private var romanizationJob: Job? = null
+    private var translationJob: Job? = null
     private val lyricsFetchGeneration = AtomicLong(0)
 
     private val _parsedLyrics = MutableStateFlow(ParsedLyricsState())
@@ -70,7 +71,20 @@ class LyricsDelegate(
 
     fun onTrackChanged(trackId: String) {
         if (_parsedLyrics.value.trackId != trackId) {
+            translationJob?.cancel()
+            translationJob = null
             _parsedLyrics.value = ParsedLyricsState(trackId = trackId)
+            updateUiState {
+                if (it.isAiTranslating || it.isStandardTranslating || it.aiTranslationError != null) {
+                    it.copy(
+                        isAiTranslating = false,
+                        isStandardTranslating = false,
+                        aiTranslationError = null,
+                    )
+                } else {
+                    it
+                }
+            }
         }
     }
 
@@ -78,6 +92,8 @@ class LyricsDelegate(
         lyricsFetchGeneration.incrementAndGet()
         lyricsJob?.cancel()
         romanizationJob?.cancel()
+        translationJob?.cancel()
+        translationJob = null
     }
 
     fun resetLyrics() {
@@ -90,6 +106,9 @@ class LyricsDelegate(
                 currentLineIndex = -1,
                 lyricsError = null,
                 isLoadingLyrics = false,
+                isAiTranslating = false,
+                isStandardTranslating = false,
+                aiTranslationError = null,
             )
         }
     }
@@ -177,7 +196,7 @@ class LyricsDelegate(
                     val entries = when {
                         isTtmlFormat -> LrcParser.parseTtml(raw)
                         isLineSynced -> LrcParser.parseLyrics(raw)
-                        else -> raw.lines().filter { it.isNotBlank() }.map { LyricsEntry(time = -1L, text = it.trim()) }
+                        else -> LrcParser.parsePlainLyrics(raw)
                     }
                     val writers = LrcParser.parseSongwriters(raw)
                     ParsedLyricsState(
@@ -222,19 +241,56 @@ class LyricsDelegate(
         if (trackId.isEmpty()) return
         coroutineScope.launch(ioDispatcher) {
             val cached = lyricsRepository.getLyricsById(trackId)
-            var rawText = cached?.lyrics ?: ""
+            var rawText = cached?.lyrics?.takeUnless { it == LYRICS_NOT_FOUND } ?: ""
             if (rawText.isBlank()) {
-                rawText = uiState.value.lyricsList.joinToString("\n") { line ->
-                    val min = line.time / 60000
-                    val sec = (line.time % 60000) / 1000
-                    val ms = (line.time % 1000) / 10
-                    String.format(Locale.US, "[%02d:%02d.%02d] %s", min, sec, ms, line.text)
-                }
+                rawText = serializeFallbackLyrics(uiState.value.lyricsList)
             }
             withContext(Dispatchers.Main) {
                 updateUiState { it.copy(lyricsEditText = rawText) }
             }
         }
+    }
+
+    private fun serializeFallbackLyrics(lines: List<LyricsEntry>): String {
+        val nonEmpty = lines.filter { !it.isInstrumental && it.text.isNotBlank() }
+        if (nonEmpty.isEmpty()) return ""
+        val hasTimedLines = nonEmpty.any { it.time >= 0L }
+        return if (hasTimedLines) {
+            nonEmpty
+                .filter { it.time >= 0L }
+                .joinToString("\n") { line ->
+                    val min = line.time / 60000
+                    val sec = (line.time % 60000) / 1000
+                    val ms = (line.time % 1000) / 10
+                    String.format(Locale.US, "[%02d:%02d.%02d] %s", min, sec, ms, line.text)
+                }
+        } else {
+            nonEmpty.joinToString("\n") { it.text.trim() }
+        }
+    }
+
+    private fun buildParsedState(
+        trackId: String,
+        raw: String,
+    ): ParsedLyricsState {
+        val normalized = LrcParser.normalizeLyricsText(raw)
+        val isTtmlFormat = LrcParser.isTtml(normalized)
+        val isLineSynced = LrcParser.isLineSyncedLrc(normalized)
+        val entries = when {
+            isTtmlFormat -> LrcParser.parseTtml(normalized)
+            isLineSynced -> LrcParser.parseLyrics(normalized)
+            else -> LrcParser.parsePlainLyrics(normalized)
+        }
+        val writers = LrcParser.parseSongwriters(normalized)
+        return ParsedLyricsState(
+            trackId = trackId,
+            rawLyrics = raw,
+            entries = entries,
+            writers = writers,
+            isSynced = isLineSynced || isTtmlFormat,
+            isTtmlFormat = isTtmlFormat,
+            isParsing = false,
+        )
     }
 
     fun saveLyrics(text: String) {
@@ -263,84 +319,83 @@ class LyricsDelegate(
         val trackId = metadata.id
         if (trackId.isEmpty()) return
         val durationMs = audioPlayerProvider()?.duration?.takeIf { it > 0L && it != C.TIME_UNSET } ?: 0L
+        val generation = lyricsFetchGeneration.get()
 
-        coroutineScope.launch(ioDispatcher) {
-            if (useAi) {
+        translationJob?.cancel()
+        translationJob = coroutineScope.launch(ioDispatcher) {
+            withContext(Dispatchers.Main) {
+                if (generation != lyricsFetchGeneration.get() || uiState.value.trackUrl != trackId) return@withContext
+                updateUiState {
+                    if (useAi) {
+                        it.copy(isAiTranslating = true, isStandardTranslating = false, aiTranslationError = null)
+                    } else {
+                        it.copy(isStandardTranslating = true, isAiTranslating = false, aiTranslationError = null)
+                    }
+                }
+            }
+            try {
+                val cached = lyricsRepository.getLyricsById(trackId)
+                var rawText = cached?.lyrics?.takeUnless { it == LYRICS_NOT_FOUND } ?: ""
+                if (rawText.isBlank()) {
+                    rawText = serializeFallbackLyrics(uiState.value.lyricsList)
+                }
+                if (rawText.isBlank() || rawText == LYRICS_NOT_FOUND) {
+                    throw IllegalStateException("Lyrics are empty")
+                }
+
+                val translatedLyrics = if (useAi) {
+                    lyricsTranslationUseCase.translateAi(rawText, langCode)
+                } else {
+                    lyricsTranslationUseCase.translateStandard(rawText, langCode, trackId)
+                }
+
+                ensureActive()
+                if (generation != lyricsFetchGeneration.get() || uiState.value.trackUrl != trackId) return@launch
+
+                lyricsRepository.replaceLyrics(
+                    id = trackId,
+                    lyrics = translatedLyrics,
+                    source = LyricsEntity.Source.AI_TRANSLATION.value,
+                )
+                lyricsTranslationUseCase.enableShowTranslation()
+
+                val parsedLines = parseLyrics(translatedLyrics, durationMs)
+                val parsedState = buildParsedState(trackId, translatedLyrics)
+
+                ensureActive()
+                if (generation != lyricsFetchGeneration.get() || uiState.value.trackUrl != trackId) return@launch
+
+                _parsedLyrics.value = parsedState
+                startRomanizationJob(parsedLines, generation)
                 withContext(Dispatchers.Main) {
-                    updateUiState { it.copy(isAiTranslating = true, aiTranslationError = null) }
+                    if (generation != lyricsFetchGeneration.get() || uiState.value.trackUrl != trackId) return@withContext
+                    updateUiState {
+                        it.copy(
+                            isAiTranslating = false,
+                            isStandardTranslating = false,
+                            aiTranslationError = null,
+                            lyricsList = parsedLines,
+                            isSynced = parsedLines.any { line -> line.time > 0 },
+                        )
+                    }
                 }
-                try {
-                    val cached = lyricsRepository.getLyricsById(trackId)
-                    var rawText = cached?.lyrics ?: ""
-                    if (rawText.isBlank()) {
-                        rawText = uiState.value.lyricsList.joinToString("\n") { line ->
-                            val min = line.time / 60000
-                            val sec = (line.time % 60000) / 1000
-                            val ms = (line.time % 1000) / 10
-                            String.format(Locale.US, "[%02d:%02d.%02d] %s", min, sec, ms, line.text)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Cota, demora e falta de rede passam: só marca a chave se o OpenRouter a recusou.
+                if (useAi && (e as? AiServiceException)?.isKeyRejected == true) {
+                    lyricsTranslationUseCase.onAiTranslationFailed()
+                }
+                if (generation == lyricsFetchGeneration.get() && uiState.value.trackUrl == trackId) {
+                    withContext(Dispatchers.Main) {
+                        if (generation != lyricsFetchGeneration.get() || uiState.value.trackUrl != trackId) return@withContext
+                        updateUiState {
+                            it.copy(
+                                isAiTranslating = false,
+                                isStandardTranslating = false,
+                                aiTranslationError = e.localizedMessage ?: e.toString(),
+                            )
                         }
-                    }
-                    if (rawText.isBlank()) {
-                        throw IllegalStateException("Lyrics are empty")
-                    }
-
-                    val translatedLyrics = lyricsTranslationUseCase.translateAi(rawText, langCode)
-
-                    lyricsRepository.replaceLyrics(
-                        id = trackId,
-                        lyrics = translatedLyrics,
-                        source = LyricsEntity.Source.AI_TRANSLATION.value,
-                    )
-
-                    val parsedLines = parseLyrics(translatedLyrics, durationMs)
-                    startRomanizationJob(parsedLines, lyricsFetchGeneration.get())
-                    withContext(Dispatchers.Main) {
-                        updateUiState { it.copy(isAiTranslating = false, lyricsList = parsedLines, isSynced = parsedLines.any { line -> line.time > 0 }) }
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    // Cota, demora e falta de rede passam: só marca a chave se o OpenRouter a recusou.
-                    if ((e as? AiServiceException)?.isKeyRejected == true) lyricsTranslationUseCase.onAiTranslationFailed()
-                    withContext(Dispatchers.Main) {
-                        updateUiState { it.copy(isAiTranslating = false, aiTranslationError = e.localizedMessage ?: e.toString()) }
-                    }
-                }
-            } else {
-                withContext(Dispatchers.Main) {
-                    updateUiState { it.copy(isStandardTranslating = true, aiTranslationError = null) }
-                }
-                try {
-                    val cached = lyricsRepository.getLyricsById(trackId)
-                    var rawText = cached?.lyrics ?: ""
-                    if (rawText.isBlank()) {
-                        rawText = uiState.value.lyricsList.joinToString("\n") { line ->
-                            val min = line.time / 60000
-                            val sec = (line.time % 60000) / 1000
-                            val ms = (line.time % 1000) / 10
-                            String.format(Locale.US, "[%02d:%02d.%02d] %s", min, sec, ms, line.text)
-                        }
-                    }
-                    if (rawText.isBlank()) {
-                        throw IllegalStateException("Lyrics are empty")
-                    }
-
-                    val translatedLyrics = lyricsTranslationUseCase.translateStandard(rawText, langCode, trackId)
-                    lyricsRepository.replaceLyrics(
-                        id = trackId,
-                        lyrics = translatedLyrics,
-                        source = LyricsEntity.Source.AI_TRANSLATION.value,
-                    )
-                    val parsedLines = parseLyrics(translatedLyrics, durationMs)
-                    startRomanizationJob(parsedLines, lyricsFetchGeneration.get())
-                    withContext(Dispatchers.Main) {
-                        updateUiState { it.copy(isStandardTranslating = false, lyricsList = parsedLines, isSynced = parsedLines.any { line -> line.time > 0 }) }
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    withContext(Dispatchers.Main) {
-                        updateUiState { it.copy(isStandardTranslating = false, aiTranslationError = e.localizedMessage ?: e.toString()) }
                     }
                 }
             }
@@ -402,12 +457,12 @@ class LyricsDelegate(
 
                 val rawLyrics = withTimeoutOrNull(15000) {
                     lyricsHelper.getLyrics(metadata)
-                } ?: ""
+                }
 
                 ensureActive()
                 if (generation != lyricsFetchGeneration.get() || uiState.value.trackUrl != trackUrl) return@launch
 
-                if (rawLyrics.isNotBlank() && rawLyrics != LyricsEntity.LYRICS_NOT_FOUND) {
+                if (!rawLyrics.isNullOrBlank() && rawLyrics != LyricsEntity.LYRICS_NOT_FOUND) {
                     lyricsRepository.replaceLyrics(
                         id = trackUrl,
                         lyrics = rawLyrics,
@@ -415,7 +470,7 @@ class LyricsDelegate(
                     )
                     if (generation != lyricsFetchGeneration.get() || uiState.value.trackUrl != trackUrl) return@launch
                     success = true
-                } else {
+                } else if (rawLyrics == LyricsEntity.LYRICS_NOT_FOUND) {
                     lyricsRepository.replaceLyrics(
                         id = trackUrl,
                         lyrics = LyricsEntity.LYRICS_NOT_FOUND,
@@ -431,6 +486,20 @@ class LyricsDelegate(
                                 currentLineIndex = -1,
                                 isLoadingLyrics = false,
                                 lyricsError = "lyrics_not_found",
+                            )
+                        }
+                    }
+                } else {
+                    // Timeout (null) or offline/network failure (blank): never persist LYRICS_NOT_FOUND.
+                    withContext(Dispatchers.Main) {
+                        if (generation != lyricsFetchGeneration.get() || uiState.value.trackUrl != trackUrl) return@withContext
+                        updateUiState {
+                            it.copy(
+                                lyricsList = emptyList(),
+                                isSynced = false,
+                                currentLineIndex = -1,
+                                isLoadingLyrics = false,
+                                lyricsError = "lyrics_error_loading",
                             )
                         }
                     }
@@ -475,11 +544,7 @@ class LyricsDelegate(
                 LrcParser.parseLyrics(normalized)
             }
             else -> {
-                normalized.lines()
-                    .filter { it.isNotBlank() }
-                    .map { line ->
-                        LyricsEntry(time = -1L, text = line.trim())
-                    }
+                LrcParser.parsePlainLyrics(normalized)
             }
         }
 

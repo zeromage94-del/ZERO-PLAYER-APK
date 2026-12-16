@@ -26,6 +26,12 @@ interface LyricsDao {
     @Query("SELECT * FROM format WHERE id = :id LIMIT 1")
     fun getFormatById(id: String): FormatEntity?
 
+    @Query("SELECT * FROM format")
+    fun allFormats(): Flow<List<FormatEntity>>
+
+    @Query("SELECT * FROM format WHERE id IN (:ids)")
+    suspend fun formatsByIds(ids: List<String>): List<FormatEntity>
+
     @Transaction
     @Query("SELECT * FROM lyrics WHERE id = :id")
     fun lyrics(id: String?): Flow<LyricsEntity?>

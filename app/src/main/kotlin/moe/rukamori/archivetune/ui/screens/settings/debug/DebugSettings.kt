@@ -74,7 +74,7 @@ import moe.rukamori.archivetune.ui.component.YumaDropdownMenuItem
 import moe.rukamori.archivetune.ui.screens.settings.components.YumaSettingsScaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -130,7 +130,6 @@ import moe.rukamori.archivetune.utils.rememberPreference
 import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
-import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
@@ -239,7 +238,7 @@ private fun DebugTimestampItem(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LogViewerPanel() {
-    val allLogs by GlobalLog.logs.collectAsState()
+    val allLogs by GlobalLog.logs.collectAsStateWithLifecycle()
     var logcatEntries by remember { mutableStateOf<List<LogEntry>>(emptyList()) }
     var clearTimestamp by remember { mutableStateOf(0L) }
     val coroutineScope = rememberCoroutineScope()
@@ -253,7 +252,7 @@ private fun LogViewerPanel() {
     }
     var levelsMenuExpanded by remember { mutableStateOf(false) }
 
-    val performance by PerformanceTelemetry.history.collectAsState()
+    val performance by PerformanceTelemetry.history.collectAsStateWithLifecycle()
     val measureNow: () -> Unit = {
         coroutineScope.launch {
             try {
@@ -903,8 +902,8 @@ private fun LogLevelBadge(
 private fun NerdStatsSection(playerConnection: moe.rukamori.archivetune.playback.PlayerConnection?) {
     if (playerConnection == null) return
 
-    val currentFormat by playerConnection.currentFormat.collectAsState(initial = null)
-    val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
+    val currentFormat by playerConnection.currentFormat.collectAsStateWithLifecycle(initialValue = null)
+    val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
     val player = playerConnection.player
 
     var bufferPercentage by remember { mutableStateOf(0) }

@@ -22,6 +22,8 @@ interface StreamInspector {
     fun onSourceFormatChanged(format: Format?) {}
     fun onSinkConfigured(format: Format) {}
     fun onProcessing(resampler: SincResampler?, dithered: Boolean) {}
+    /** Disparado quando hiResAllowed() muda de false -> true enquanto o decoder ainda entrega 16-bit. */
+    fun onHiResReconfigureNeeded() {}
 }
 
 @UnstableApi
@@ -35,6 +37,7 @@ class PrecisionSink(
     private var bufferSize = 0
     private var outputChannels: IntArray? = null
     private var configuredAllowed = false
+    private var hasConfigured = false
     private var configuredTarget: Int? = null
     private var configuredCap: Int? = null
     private var handedFormat: Format? = null
@@ -100,6 +103,7 @@ class PrecisionSink(
         this.bufferSize = specifiedBufferSize
         this.outputChannels = outputChannels
         handedFormat = null
+        hasConfigured = false
         inspector?.onSinkConfigured(inputFormat)
         applyConfiguration()
         reapplyTempoIfNeeded()
@@ -107,12 +111,26 @@ class PrecisionSink(
 
     private fun applyConfiguration() {
         val format = inputFormat ?: return
-        configuredAllowed = hiResAllowed()
+        val wasConfigured = hasConfigured
+        val wasAllowed = configuredAllowed
+        val nowAllowed = hiResAllowed()
+        configuredAllowed = nowAllowed
         configuredTarget = outputs.fixedOutputRate
         configuredCap = outputs.effectRateCap
+        hasConfigured = true
         val encoding = format.pcmEncoding
         val workable = MimeTypes.AUDIO_RAW == format.sampleMimeType && encoding in Workable && format.channelCount > 0
         val hiRes = workable && Util.isEncodingHighResolutionPcm(encoding)
+        val restoredHiRes = wasConfigured && !wasAllowed && nowAllowed
+        if (restoredHiRes && workable && !hiRes) {
+            timber.log.Timber.tag("AudioPipelineDiag").i(
+                "precisionSink hiResAllowed false->true on 16-bit input (inEnc=%d rate=%dHz ch=%d); requesting clean reconfigure",
+                encoding,
+                format.sampleRate,
+                format.channelCount,
+            )
+            inspector?.onHiResReconfigureNeeded()
+        }
         // Hi-Res liberado (HiResOutputKey + nenhum DSP 16-bit ativo): 24/32-bit e float seguem sem truncar.
         val keepHiRes = hiRes && configuredAllowed
         val capped = configuredCap?.takeIf { format.sampleRate > it }
@@ -207,6 +225,9 @@ class PrecisionSink(
 
     override fun reset() {
         inFlight = false
+        hasConfigured = false
+        inputFormat = null
+        handedFormat = null
         pending = null
         pendingSource = null
         resampler?.reset()

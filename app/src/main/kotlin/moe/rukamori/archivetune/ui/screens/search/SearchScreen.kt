@@ -180,6 +180,21 @@ fun SearchScreen(
                                         modifier = Modifier.animateItem(),
                                     )
                                 }
+                            } else {
+                                item(
+                                    key = "search_explore_empty",
+                                    contentType = "search_explore_empty",
+                                ) {
+                                    SearchStateMessage(
+                                        message = stringResource(R.string.no_results_found),
+                                        action = {
+                                            Button(onClick = viewModel::retry) {
+                                                Text(stringResource(R.string.retry_button))
+                                            }
+                                        },
+                                        modifier = Modifier.animateItem(),
+                                    )
+                                }
                             }
                         }
 

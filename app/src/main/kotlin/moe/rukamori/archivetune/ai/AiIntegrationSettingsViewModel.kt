@@ -55,6 +55,7 @@ class AiIntegrationSettingsViewModel
 
         private val _availableModels = MutableStateFlow<List<AiModelOption>>(emptyList())
         val availableModels: StateFlow<List<AiModelOption>> = _availableModels.asStateFlow()
+        private var saveJob: Job? = null
         private var fetchModelsJob: Job? = null
         private val fetchModelsRequestId = AtomicInteger()
 
@@ -75,7 +76,9 @@ class AiIntegrationSettingsViewModel
         }
 
         fun saveApiKey(apiKey: String) {
-            viewModelScope.launch(Dispatchers.IO) {
+            val previousSave = saveJob
+            saveJob = viewModelScope.launch(Dispatchers.IO) {
+                previousSave?.join()
                 credentialStore.save(apiKey)
                 context.dataStore.edit { prefs ->
                     prefs[AiApiValidationStatusKey] = AiApiValidationStatus.UNKNOWN.name
@@ -86,7 +89,9 @@ class AiIntegrationSettingsViewModel
 
         /** Remove a credencial cifrada, o status de validação e a lista de modelos carregada. */
         fun removeApiKey() {
-            viewModelScope.launch(Dispatchers.IO) {
+            val previousSave = saveJob
+            saveJob = viewModelScope.launch(Dispatchers.IO) {
+                previousSave?.join()
                 credentialStore.clear()
                 context.dataStore.edit { prefs ->
                     prefs[AiApiValidationStatusKey] = AiApiValidationStatus.UNKNOWN.name
@@ -107,6 +112,7 @@ class AiIntegrationSettingsViewModel
                         )
                     _availableModels.value = emptyList()
                     try {
+                        saveJob?.join()
                         val config = AiServiceConfig(apiKey = credentialStore.apiKey().orEmpty(), model = "")
                         val models = AiTextService.fetchModels(config)
                         if (requestId == fetchModelsRequestId.get()) {
@@ -139,6 +145,7 @@ class AiIntegrationSettingsViewModel
                         errorMessage = null,
                     )
                 try {
+                    saveJob?.join()
                     AiTextService.test(context.readOpenRouterConfig())
                     context.dataStore.edit { prefs ->
                         prefs[AiApiValidationStatusKey] = AiApiValidationStatus.SUCCESS.name

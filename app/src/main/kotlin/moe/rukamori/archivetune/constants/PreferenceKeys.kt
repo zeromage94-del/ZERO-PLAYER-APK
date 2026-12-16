@@ -309,10 +309,6 @@ val PauseListenHistoryKey = booleanPreferencesKey("pauseListenHistory")
 val PauseSearchHistoryKey = booleanPreferencesKey("pauseSearchHistory")
 val DisableScreenshotKey = booleanPreferencesKey("disableScreenshot")
 
-val TranslatorContextsKey = stringPreferencesKey("translatorContexts")
-val TranslatorTargetLangKey = stringPreferencesKey("translatorTargetLang")
-val EnableTranslatorKey = booleanPreferencesKey("enableTranslator")
-
 val ChipSortTypeKey = stringPreferencesKey("chipSortType")
 val SongSortTypeKey = stringPreferencesKey("songSortType")
 val SongSortDescendingKey = booleanPreferencesKey("songSortDescending")
@@ -569,7 +565,6 @@ val LyricsRomanizeKoreanKey = booleanPreferencesKey("lyricsRomanizeKorean")
 val LyricsRomanizeChineseKey = booleanPreferencesKey("lyricsRomanizeChinese")
 val LyricsRomanizeHindiKey = booleanPreferencesKey("lyricsRomanizeHindi")
 val LyricsRomanizeOtherLanguagesKey = booleanPreferencesKey("lyricsRomanizeOtherLanguages")
-val TranslateLyricsKey = booleanPreferencesKey("translateLyrics")
 
 // Queue lyrics pre-load settings
 val PreloadQueueLyricsEnabledKey = booleanPreferencesKey("preload_queue_lyrics_enabled")
@@ -617,6 +612,7 @@ val SpotifyLikedSongsCacheKey = stringPreferencesKey("spotify_liked_songs_cache"
 val SpotifyProfileRecentItemsKey = stringPreferencesKey("spotify_profile_recent_items_json")
 val SpotifyProfileTopTracksKey = stringPreferencesKey("spotify_profile_top_tracks_json")
 val SpotifyProfileArtistsKey = stringPreferencesKey("spotify_profile_artists_json")
+val SpotifyProfileSectionsKey = stringPreferencesKey("spotify_profile_sections_json")
 val SpotifyProfileCacheTsKey = longPreferencesKey("spotify_profile_cache_ts")
 val UseSpotifySearchKey = booleanPreferencesKey("use_spotify_search")
 val SpotifySyncLikesKey = booleanPreferencesKey("spotify_sync_likes")

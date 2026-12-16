@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.shareIn
 import javax.inject.Inject
@@ -97,13 +98,14 @@ class NetworkMonitor
     constructor(
         @ApplicationContext context: Context,
     ) {
-        private val connectivityManager =
-            requireNotNull(context.getSystemService(ConnectivityManager::class.java))
+        private val connectivityManager: ConnectivityManager? =
+            runCatching { context.getSystemService(ConnectivityManager::class.java) }.getOrNull()
 
         private val monitorScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
         val isOnline: Flow<Boolean> =
             validatedNetworkStatusFlow(initialValidatedNetworks = ::currentValidatedNetworks) { events ->
+                val cm = connectivityManager ?: return@validatedNetworkStatusFlow AutoCloseable {}
                 val callback =
                     object : ConnectivityManager.NetworkCallback() {
                         override fun onCapabilitiesChanged(
@@ -128,12 +130,12 @@ class NetworkMonitor
                         .build()
 
                 runCatching {
-                    connectivityManager.registerNetworkCallback(request, callback)
+                    cm.registerNetworkCallback(request, callback)
                 }
 
                 AutoCloseable {
                     runCatching {
-                        connectivityManager.unregisterNetworkCallback(callback)
+                        cm.unregisterNetworkCallback(callback)
                     }
                 }
             }.flowOn(Dispatchers.IO)
@@ -144,8 +146,9 @@ class NetworkMonitor
                 )
 
         private fun currentValidatedNetworks(): Set<Network> {
-            val activeNetwork = connectivityManager.activeNetwork ?: return emptySet()
-            val capabilities = connectivityManager.getNetworkCapabilities(activeNetwork)
+            val cm = connectivityManager ?: return emptySet()
+            val activeNetwork = cm.activeNetwork ?: return emptySet()
+            val capabilities = cm.getNetworkCapabilities(activeNetwork)
             return if (capabilities.isValidatedInternet()) {
                 setOf(activeNetwork)
             } else {
@@ -157,3 +160,19 @@ class NetworkMonitor
 private fun NetworkCapabilities?.isValidatedInternet(): Boolean =
     this?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true &&
         this.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+
+/**
+ * Emits once whenever connectivity transitions from offline (`false`) back to online (`true`).
+ */
+fun Flow<Boolean>.onNetworkReconnected(): Flow<Unit> =
+    flow {
+        var wasOffline = false
+        distinctUntilChanged().collect { online ->
+            if (!online) {
+                wasOffline = true
+            } else if (wasOffline) {
+                wasOffline = false
+                emit(Unit)
+            }
+        }
+    }

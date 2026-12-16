@@ -1128,7 +1128,7 @@
     <string name="spotify_waiting_for_login">Warten auf Spotify-Anmeldung</string>
     <string name="login_success">Erfolgreich angemeldet</string>
     <string name="ai_integration">KI Integration</string>
-    <string name="ai_integration_desc">Konfiguriere die KI-Übersetzung und personalisierte Benutzerautomatisierungen.</string>
+    <string name="ai_integration_desc">Konfiguriere KI für intelligente Songtext-Übersetzungen und personalisierte Top Mixes in deiner Bibliothek.</string>
     <string name="ai_provider_settings">Anbieter</string>
     <string name="ai_api_key">API-Schlüssel</string>
     <string name="ai_api_key_missing">Erforderlich, bevor KI-Funktionen ausgeführt werden können.</string>

@@ -18,7 +18,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -176,7 +176,7 @@ internal fun SongMenuDownloadItems(
     if (canDownloadFlac) {
         val flacWorkInfos by WorkManager.getInstance(context)
             .getWorkInfosForUniqueWorkFlow("flac_download_${song.id}")
-            .collectAsState(emptyList())
+            .collectAsStateWithLifecycle(emptyList())
         val flacWorkState = flacWorkInfos.firstOrNull()?.state
 
         when (flacWorkState) {

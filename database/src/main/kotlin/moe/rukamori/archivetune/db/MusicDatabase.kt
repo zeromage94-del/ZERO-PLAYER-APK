@@ -460,7 +460,7 @@ abstract class InternalDatabase : RoomDatabase() {
     companion object {
         const val DB_NAME = "song.db"
 
-        fun newInstance(context: Context): MusicDatabase {
+        internal fun allMigrations(context: Context): Array<Migration> {
             // Versions with an explicit chain to CURRENT_VERSION are excluded: Room keeps only one
             // migration per (start, end) pair and prefers the one reaching the highest version, so a
             // UniversalMigration(39, 42) would silently replace MIGRATION_39_40 -> ... -> MIGRATION_41_42.
@@ -470,24 +470,28 @@ abstract class InternalDatabase : RoomDatabase() {
                     .map { from -> UniversalMigration(context, from, CURRENT_VERSION) }
                     .toTypedArray()
 
-            backupBeforeUpgrade(context)
+            return arrayOf(
+                MIGRATION_1_2,
+                MIGRATION_33_34,
+                MIGRATION_34_35,
+                MIGRATION_35_36,
+                MIGRATION_38_39,
+                MIGRATION_39_40,
+                MIGRATION_40_41,
+                MIGRATION_41_42,
+                *universalMigrations,
+            )
+        }
+
+        fun newInstance(context: Context): MusicDatabase {
+            val migrations = allMigrations(context)
+            val backupVerified = backupBeforeUpgrade(context)
 
             fun build(): InternalDatabase =
                 Room
                     .databaseBuilder(context, InternalDatabase::class.java, DB_NAME)
-                    .addMigrations(
-                        MIGRATION_1_2,
-                        MIGRATION_33_34,
-                        MIGRATION_34_35,
-                        MIGRATION_35_36,
-                        MIGRATION_38_39,
-                        MIGRATION_39_40,
-                        MIGRATION_40_41,
-                        MIGRATION_41_42,
-                        *universalMigrations,
-                    ).addCallback(DatabaseCallback())
-                    .fallbackToDestructiveMigration()
-                    .fallbackToDestructiveMigrationOnDowngrade()
+                    .addMigrations(*migrations)
+                    .addCallback(DatabaseCallback())
                     .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
                     .setTransactionExecutor(
                         java.util.concurrent.Executors
@@ -515,12 +519,17 @@ abstract class InternalDatabase : RoomDatabase() {
 
                 val repaired =
                     runCatching { SchemaTools.repairDatabaseFile(context = context, name = DB_NAME) }
-                        .onFailure { Log.e(TAG, "Schema repair failed, recreating database", it) }
+                        .onFailure { Log.e(TAG, "Schema repair failed", it) }
                         .isSuccess
 
                 db = build()
                 runCatching { db.openHelper.writableDatabase }.getOrElse { openError ->
-                    Log.e(TAG, "Database still failed to open after schema repair=$repaired, recreating database", openError)
+                    val hasSafeBackup = backupVerified || backupBeforeUpgrade(context, force = true)
+                    if (!hasSafeBackup) {
+                        Log.e(TAG, "Refusing destructive reset without verified backup (repair=$repaired)", openError)
+                        throw openError
+                    }
+                    Log.e(TAG, "Database still failed to open after schema repair=$repaired; verified backup exists, recreating database", openError)
                     runCatching { db.close() }
                     runCatching { context.deleteDatabase(DB_NAME) }
                     db = build()
@@ -534,29 +543,44 @@ abstract class InternalDatabase : RoomDatabase() {
         const val UPGRADE_BACKUP_SUFFIX = ".pre-upgrade.bak"
 
         /**
-         * Copies the on-disk database (and its WAL/SHM side files) before a schema upgrade, so
-         * that a destructive fallback can never be the only copy of the user's library.
-         * No-op for fresh installs or when the file is already at [CURRENT_VERSION].
+         * Copies the on-disk database (and its WAL/SHM side files) before a schema change
+         * (upgrade or downgrade) and verifies the backup file exists and is non-empty.
+         * Returns true if no backup is needed (fresh install or already at [CURRENT_VERSION])
+         * or if the backup succeeded and was verified.
          */
-        internal fun backupBeforeUpgrade(context: Context) {
+        internal fun backupBeforeUpgrade(
+            context: Context,
+            force: Boolean = false,
+        ): Boolean {
             val dbFile = context.getDatabasePath(DB_NAME)
-            if (!dbFile.exists()) return
-            runCatching {
-                // Not OPEN_READONLY: closing the last connection of a WAL database takes a write lock, which the
-                // system refuses on a read-only descriptor ("POSIX Error : 9 SQLite Error : 3850" at every start).
-                val flags =
-                    SQLiteDatabase.OPEN_READWRITE or
-                        SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING or
-                        SQLiteDatabase.NO_LOCALIZED_COLLATORS
-                val version = SQLiteDatabase.openDatabase(dbFile.path, null, flags).use { it.version }
-                if (version <= 0 || version >= CURRENT_VERSION) return
+            if (!dbFile.exists()) return true
+            return runCatching {
+                if (!force) {
+                    // Not OPEN_READONLY: closing the last connection of a WAL database takes a write lock, which the
+                    // system refuses on a read-only descriptor ("POSIX Error : 9 SQLite Error : 3850" at every start).
+                    val flags =
+                        SQLiteDatabase.OPEN_READWRITE or
+                            SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING or
+                            SQLiteDatabase.NO_LOCALIZED_COLLATORS
+                    val version = SQLiteDatabase.openDatabase(dbFile.path, null, flags).use { it.version }
+                    if (version <= 0 || version == CURRENT_VERSION) return@runCatching true
+                    Log.i(TAG, "Backing up database v$version before migration to v$CURRENT_VERSION")
+                }
                 listOf("", "-wal", "-shm").forEach { suffix ->
                     val source = java.io.File(dbFile.path + suffix)
                     val target = java.io.File(dbFile.path + suffix + UPGRADE_BACKUP_SUFFIX)
                     if (source.exists()) source.copyTo(target, overwrite = true) else target.delete()
                 }
-                Log.i(TAG, "Backed up database v$version before upgrade to v$CURRENT_VERSION")
+                val mainBackup = java.io.File(dbFile.path + UPGRADE_BACKUP_SUFFIX)
+                val verified = mainBackup.exists() && mainBackup.length() > 0L
+                if (verified) {
+                    Log.i(TAG, "Verified database backup (${mainBackup.length()} bytes)")
+                } else {
+                    Log.w(TAG, "Database backup verification failed")
+                }
+                verified
             }.onFailure { Log.w(TAG, "Database backup before upgrade failed", it) }
+                .getOrDefault(false)
         }
     }
 }

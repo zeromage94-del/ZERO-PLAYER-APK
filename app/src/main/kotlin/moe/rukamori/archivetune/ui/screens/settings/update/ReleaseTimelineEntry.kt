@@ -46,7 +46,8 @@ import moe.rukamori.archivetune.ui.settings.SettingsAnimations
 import moe.rukamori.archivetune.ui.settings.SettingsDimensions
 import moe.rukamori.archivetune.ui.theme.yumaClickable
 import moe.rukamori.archivetune.utils.ReleaseNoteCategory
-import java.text.SimpleDateFormat
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @Composable
@@ -278,18 +279,22 @@ private fun ReleaseSummaryChip(
     }
 }
 
+internal fun formatReleaseDate(
+    publishedAt: String,
+    locale: Locale = Locale.getDefault(),
+): String {
+    if (publishedAt.isBlank()) return ""
+    return runCatching {
+        val date = LocalDate.parse(publishedAt.take(10), DateTimeFormatter.ISO_LOCAL_DATE)
+        DateTimeFormatter.ofPattern("MMM d, yyyy", locale).format(date)
+    }.getOrNull() ?: publishedAt
+}
+
 @Composable
 private fun releaseDateLabel(publishedAt: String): String {
-    val inputFormat = remember { SimpleDateFormat("yyyy-MM-dd", Locale.ROOT) }
-    val outputFormat = remember { SimpleDateFormat("MMM d, yyyy", Locale.getDefault()) }
-    return remember(publishedAt) {
-        if (publishedAt.isBlank()) {
-            ""
-        } else {
-            runCatching {
-                inputFormat.parse(publishedAt.take(10))?.let(outputFormat::format)
-            }.getOrNull() ?: publishedAt
-        }
+    val locale = Locale.getDefault()
+    return remember(publishedAt, locale) {
+        formatReleaseDate(publishedAt, locale)
     }
 }
 

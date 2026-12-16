@@ -20,36 +20,44 @@ class LoadSearchDiscoveryUseCase
     @Inject
     constructor(
         private val repository: SearchDiscoveryRepository,
+        private val cache: SearchDiscoveryCache,
     ) {
+        suspend fun loadCached(): SearchDiscoveryUiModel? = cache.load()
+
         suspend operator fun invoke(): Result<SearchDiscoveryUiModel> =
             repository.loadDiscovery().map { data ->
                 val chartItems = data.chartSections.flatMap { section -> section.items }
 
-                SearchDiscoveryUiModel(
-                    moodAndGenres = ImmutableList.copyOf(data.moodAndGenres),
-                    suggestedSongs =
-                        ImmutableList.copyOf(
-                            data
-                                .suggestedSongs
-                                .distinctBy { item -> item.id }
-                                .take(MaxDiscoveryItems),
-                        ),
-                    trendingAlbums =
-                        ImmutableList.copyOf(
-                            (
-                                chartItems.filterIsInstance<AlbumItem>() +
-                                    data.newReleaseAlbums +
-                                    data.searchedAlbums
-                            ).distinctBy { item -> item.id }.take(MaxDiscoveryItems),
-                        ),
-                    suggestedArtists =
-                        ImmutableList.copyOf(
-                            data
-                                .suggestedArtists
-                                .distinctBy { item -> item.id }
-                                .take(MaxDiscoveryItems),
-                        ),
-                )
+                val model =
+                    SearchDiscoveryUiModel(
+                        moodAndGenres = ImmutableList.copyOf(data.moodAndGenres),
+                        suggestedSongs =
+                            ImmutableList.copyOf(
+                                data
+                                    .suggestedSongs
+                                    .distinctBy { item -> item.id }
+                                    .take(MaxDiscoveryItems),
+                            ),
+                        trendingAlbums =
+                            ImmutableList.copyOf(
+                                (
+                                    chartItems.filterIsInstance<AlbumItem>() +
+                                        data.newReleaseAlbums +
+                                        data.searchedAlbums
+                                ).distinctBy { item -> item.id }.take(MaxDiscoveryItems),
+                            ),
+                        suggestedArtists =
+                            ImmutableList.copyOf(
+                                data
+                                    .suggestedArtists
+                                    .distinctBy { item -> item.id }
+                                    .take(MaxDiscoveryItems),
+                            ),
+                    )
+                if (!model.isEmpty) {
+                    cache.save(model)
+                }
+                model
             }
 
         private companion object {

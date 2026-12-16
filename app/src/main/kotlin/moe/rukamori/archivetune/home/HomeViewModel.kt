@@ -55,6 +55,8 @@ import moe.rukamori.archivetune.innertube.models.YTItem
 import moe.rukamori.archivetune.innertube.pages.HomePage
 import moe.rukamori.archivetune.innertube.utils.youtubeLoginCookieValue
 import moe.rukamori.archivetune.models.SimilarRecommendation
+import moe.rukamori.archivetune.network.NetworkMonitor
+import moe.rukamori.archivetune.network.onNetworkReconnected
 import moe.rukamori.archivetune.utils.SavedAccount
 import moe.rukamori.archivetune.utils.SyncUtils
 import moe.rukamori.archivetune.utils.dataStore
@@ -77,6 +79,7 @@ constructor(
     private val feedCoordinator: HomeFeedCoordinator,
     private val stateComposer: HomeStateComposer,
     private val feedCache: HomeFeedCache,
+    private val networkMonitor: NetworkMonitor,
 ) : ViewModel() {
     constructor(
         context: Context,
@@ -90,6 +93,7 @@ constructor(
         loadCommunityPlaylistPreviews: LoadCommunityPlaylistPreviewsUseCase,
         filterCommunityPreviews: FilterCommunityPreviewsUseCase,
         feedCache: HomeFeedCache = HomeFeedCache(context),
+        networkMonitor: NetworkMonitor = NetworkMonitor(context),
     ) : this(
         context = context,
         syncUtils = syncUtils,
@@ -109,6 +113,7 @@ constructor(
         ),
         stateComposer = HomeStateComposer(),
         feedCache = feedCache,
+        networkMonitor = networkMonitor,
     )
 
     private val isRefreshing = MutableStateFlow(false)
@@ -126,6 +131,8 @@ constructor(
     /** YouTube login the current feed was requested with; null when it was requested signed out. */
     @Volatile
     private var feedLogin: String? = null
+    @Volatile
+    private var hasFreshNetworkFeed: Boolean = false
     private var cacheHydrationJob: Job? = null
 
     private val quickPicks = quickPicksManager.observe(viewModelScope)
@@ -259,6 +266,7 @@ constructor(
                     val prepared = feedCoordinator.prepareInitialHome(page)
                     synchronized(stateLock) {
                         if (currentAccountGen == activeAccountGeneration.get()) {
+                            hasFreshNetworkFeed = true
                             feedCoordinator.publishPreparedInitialHome(prepared)
                             updateAllYtItems()
                         }
@@ -271,6 +279,7 @@ constructor(
                 }.onFailure {
                     synchronized(stateLock) {
                         if (currentAccountGen == activeAccountGeneration.get()) {
+                            hasFreshNetworkFeed = false
                             reportException(it)
                             loadError.value = R.string.error_unknown
                             feedCoordinator.onInitialHomeFailure()
@@ -445,5 +454,18 @@ constructor(
             },
         )
         accountCoordinator.observeAccentColor(viewModelScope)
+
+        viewModelScope.launch(Dispatchers.IO) {
+            networkMonitor.isOnline.onNetworkReconnected().collect {
+                val shouldReload =
+                    loadError.value != null ||
+                        !hasFreshNetworkFeed ||
+                        feedCoordinator.homePage.value == null ||
+                        isLoading.value
+                if (shouldReload) {
+                    load()
+                }
+            }
+        }
     }
 }

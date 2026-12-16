@@ -46,16 +46,16 @@ Fase solicitada pelo usuario: **$ARGUMENTS**
 ### FASE 4
 - Escopo: `P1-2`, `P1-3`, `P1-4`, `P1-8`, `P1-11`, `P1-12`, `P1-16`, `P2-1` a `P2-8`, `P2-14` a `P2-21`, `P3-2`, `P3-3`, `P3-5` e **toda a Secao 6 (Codigo Morto)**.
 - Apague definitivamente as 8 pastas de modulos orfaos: `tidalsync/`, `lastfm/`, `shazamkit/`, `canvas/`, `addons/`, `lyrics/betterlyrics/`, `lyrics/kugou/`, `lyrics/simpmusic/` (NAO apagar `desktop/`).
-- IA exclusivamente **OpenAI**: Keystore AES-GCM com migracao da chave antiga, botao Remover credencial, teste real, `max_completion_tokens` (sem `temperature`) em `o1/o3/o4/gpt-5*`, filtro chat-only em `/v1/models`, traducao JSON resiliente por ID.
+- IA exclusivamente **OpenRouter Free**: Keystore AES-GCM com migracao/limpeza de chaves legadas (apenas chaves `sk-or-*` reaproveitadas), botao Remover credencial, teste real, selecao de modelos gratuitos no OpenRouter e traducao JSON resiliente por ID.
 - Em `app/build.gradle.kts`: fixar `targetSdk = 35` mantendo `compileSdk` compativel com as versoes atuais do AndroidX/AGP, corrigir `abiFilters` e limpar duplicatas.
-- Crie testes unitarios para payload/filtro OpenAI e `SpotifyGqlExecutor` (`Retry-After` + cooldown global).
+- Crie testes unitarios para payload/filtro OpenRouter Free e `SpotifyGqlExecutor` (`Retry-After` + cooldown global).
 - Rode o grep de verificacao de referencias mortas da Secao 7 do Markdown e confirme zero sobras.
 - Rode o portao rapido ate ficar 100% verde: `./gradlew :flaccore:test :database:testDebugUnitTest :app:testGmsMobileUniversalDebugUnitTest :app:assembleGmsMobileUniversalDebug` (no Windows/PowerShell: `$env:ANDROID_HOME="$env:LOCALAPPDATA\Android\Sdk"; .\gradlew.bat ...`). NAO rode `testDebugUnitTest`/`assembleDebug` da raiz nas Fases 1 a 4: o `assembleDebug` compila 20 variantes e estoura memoria no KSP, e o `testDebugUnitTest` da raiz nao roda os testes do `:app`. Build Release completo fica so na FASE 5.
-- Faca 1 commit limpo: `fix(phase4): openai-only ai, shaders, spotify 429, flac matcher, gradle cleanup and dead code removal`.
+- Faca 1 commit limpo: `fix(phase4): openrouter-free ai, shaders, spotify 429, flac matcher, gradle cleanup and dead code removal`.
 
 ### FASE 5
 - Rode `./gradlew testDebugUnitTest` e `./gradlew assembleDebug assembleRelease` (com R8/minify ativo).
 - Inspecione o APK Release final (Manifest mesclado, `DebugActivity exported="false"`, ausencia de `FOREGROUND_SERVICE_MICROPHONE`, ABIs em `lib/`, presenca da lib FLAC e `libyumapass.so`).
 - Calcule o **SHA-256 real** dos APKs gerados (`Get-FileHash -Algorithm SHA256` ou `sha256sum`).
-- Se houver dispositivo/emulador via `adb`, instale e rode os testes reais do checklist da Fase 5 capturando logcat; se nao houver aparelho ou credenciais (Qobuz/OpenAI/Spotify), declare honestamente em **Nao executados / Pendencias externas** (nunca simule).
+- Se houver dispositivo/emulador via `adb`, instale e rode os testes reais do checklist da Fase 5 capturando logcat; se nao houver aparelho ou credenciais (Qobuz/OpenRouter/Spotify), declare honestamente em **Nao executados / Pendencias externas** (nunca simule).
 - Entregue o Relatorio Final Completo com: arquivos modificados/removidos, compilacao, tabela de testes (**Aprovados / Reprovados / Nao executados / Pendencias externas**), caminho do APK, **SHA-256**, branch e hashes dos commits.

@@ -50,6 +50,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import moe.rukamori.archivetune.app.init.SplashGate
 import moe.rukamori.archivetune.audiodsp.CrossfadeConfig
 import moe.rukamori.archivetune.audiodsp.CrossfadeConstants
@@ -89,7 +90,6 @@ import moe.rukamori.archivetune.extensions.toEnum
 import moe.rukamori.archivetune.lyrics.LyricsHelper
 import moe.rukamori.archivetune.models.MediaMetadata
 import moe.rukamori.archivetune.utils.NetworkConnectivityObserver
-import moe.rukamori.archivetune.utils.get
 import timber.log.Timber
 import kotlin.math.roundToLong
 import kotlin.time.Duration.Companion.seconds
@@ -99,6 +99,7 @@ class MusicServiceLifecycle(
     private val scope: CoroutineScope,
     private val ioScope: CoroutineScope,
     private val delegate: Delegate,
+    private val finalSaveTimeoutMs: Long = FINAL_QUEUE_SAVE_TIMEOUT_MS,
 ) {
     interface Delegate {
         val dataStore: DataStore<Preferences>
@@ -202,6 +203,14 @@ class MusicServiceLifecycle(
     private var wakelockEnabled = false
     private var audioDeviceCallbackRegistered = false
 
+    @Volatile
+    internal var persistentQueueEnabled: Boolean = true
+        private set
+
+    @Volatile
+    internal var stopMusicOnTaskClearEnabled: Boolean = false
+        private set
+
     var hasBoundClients: Boolean = false
         private set
 
@@ -270,11 +279,17 @@ class MusicServiceLifecycle(
         bluetoothReceiverRegistered = false
     }
 
-    fun updateWakeLock() {
-        val shouldHold = wakelockEnabled && delegate.player.isPlaying
-        if (shouldHold && !delegate.isWakeLockHeld()) {
-            delegate.acquireWakeLock()
-        } else if (!shouldHold && delegate.isWakeLockHeld()) {
+    fun updateWakeLock(renew: Boolean = false) {
+        val state = delegate.player.playbackState
+        val isActivePlayback =
+            delegate.player.isPlaying ||
+                (delegate.player.playWhenReady && state == Player.STATE_BUFFERING)
+        val shouldHold = wakelockEnabled && isActivePlayback
+        if (shouldHold) {
+            if (renew || !delegate.isWakeLockHeld()) {
+                delegate.acquireWakeLock()
+            }
+        } else if (delegate.isWakeLockHeld()) {
             delegate.releaseWakeLock()
         }
     }
@@ -410,11 +425,13 @@ class MusicServiceLifecycle(
                     .first() == null
             ) {
                 val lyrics = delegate.lyricsHelper.getLyrics(mediaMetadata)
-                delegate.database.query {
-                    insertLyricsIfAbsent(
-                        id = mediaMetadata.id,
-                        lyrics = lyrics,
-                    )
+                if (lyrics.isNotBlank()) {
+                    delegate.database.query {
+                        insertLyricsIfAbsent(
+                            id = mediaMetadata.id,
+                            lyrics = lyrics,
+                        )
+                    }
                 }
             }
         }
@@ -508,6 +525,14 @@ class MusicServiceLifecycle(
             }
 
         delegate.dataStore.data
+            .map { (it[PersistentQueueKey] ?: true) to (it[StopMusicOnTaskClearKey] ?: false) }
+            .distinctUntilChanged()
+            .collectLatest(scope) { (persistentQueue, stopOnTaskClear) ->
+                persistentQueueEnabled = persistentQueue
+                stopMusicOnTaskClearEnabled = stopOnTaskClear
+            }
+
+        delegate.dataStore.data
             .map { it[WakelockKey] ?: false }
             .distinctUntilChanged()
             .collectLatest(scope) { enabled ->
@@ -559,7 +584,9 @@ class MusicServiceLifecycle(
 
         scope.launch(Dispatchers.IO) {
             runCatching {
-                if (delegate.dataStore.get(PersistentQueueKey, true)) {
+                val shouldRestore = delegate.dataStore.data.first()[PersistentQueueKey] ?: true
+                persistentQueueEnabled = shouldRestore
+                if (shouldRestore) {
                     delegate.playerInitialized.first { it }
                     delegate.restorePersistentState()
                 }
@@ -578,11 +605,31 @@ class MusicServiceLifecycle(
         scope.launch {
             while (isActive) {
                 delay(if (delegate.player.isPlaying) 10.seconds else 30.seconds)
-                val shouldSave = withContext(Dispatchers.IO) { delegate.dataStore.get(PersistentQueueKey, true) }
-                if (shouldSave && delegate.player.mediaItemCount > 0) {
+                if (persistentQueueEnabled && delegate.player.mediaItemCount > 0) {
                     delegate.saveQueueToStorage()
                 }
             }
+        }
+    }
+
+    private fun saveQueueBounded(caller: String) {
+        if (!persistentQueueEnabled || delegate.player.mediaItemCount <= 0) return
+        runCatching {
+            val saved = runBlocking {
+                withTimeoutOrNull(finalSaveTimeoutMs) {
+                    delegate.saveQueueToStorage()
+                    true
+                }
+            }
+            if (saved == null) {
+                Timber.tag(PlaybackConstants.TAG).w(
+                    "Final queue save timed out after %dms in %s",
+                    finalSaveTimeoutMs,
+                    caller,
+                )
+            }
+        }.onFailure { error ->
+            Timber.tag(PlaybackConstants.TAG).w(error, "Final queue save failed in %s", caller)
         }
     }
 
@@ -607,14 +654,7 @@ class MusicServiceLifecycle(
             delegate.releaseServiceAudioEffects()
         } catch (_: Exception) {
         }
-        try {
-            if (delegate.dataStore.get(PersistentQueueKey, true) && delegate.player.mediaItemCount > 0) {
-                runBlocking {
-                    delegate.saveQueueToStorage()
-                }
-            }
-        } catch (_: Exception) {
-        }
+        saveQueueBounded("onDestroy")
         try {
             delegate.mediaLibrarySession.release()
         } catch (_: Exception) {
@@ -661,19 +701,16 @@ class MusicServiceLifecycle(
 
     fun onTaskRemoved(rootIntent: Intent?) {
         delegate.stopDownloadsOnTaskRemoved()
-        val stopMusicOnTaskClearEnabled = delegate.dataStore.get(StopMusicOnTaskClearKey, false)
+        val stopMusicOnTaskClear = stopMusicOnTaskClearEnabled
 
         try {
-            val player = delegate.player
-            if (PlaybackConstants.shouldStopServiceOnTaskRemoved(stopMusicOnTaskClearEnabled)) {
+            if (PlaybackConstants.shouldStopServiceOnTaskRemoved(stopMusicOnTaskClear)) {
                 runCatching { delegate.stopAndClearPlaybackSession(clearPersistentState = true) }
                 stopForegroundAndSelf()
                 return
             }
 
-            if (delegate.dataStore.get(PersistentQueueKey, true) && player.mediaItemCount > 0) {
-                runBlocking { delegate.saveQueueToStorage() }
-            }
+            saveQueueBounded("onTaskRemoved")
         } catch (_: Exception) {
         }
     }
@@ -740,5 +777,9 @@ class MusicServiceLifecycle(
             ensureStartedAsForeground()
         }
         callSuper(keepInForeground)
+    }
+
+    companion object {
+        internal const val FINAL_QUEUE_SAVE_TIMEOUT_MS = 1_500L
     }
 }

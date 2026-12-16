@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -37,7 +37,7 @@ fun DownloadMenuContent(
     val context = LocalContext.current
     val download by LocalDownloadUtil.current
         .getDownload(state.trackUrl)
-        .collectAsState(initial = null)
+        .collectAsStateWithLifecycle(initialValue = null)
 
     val (externalDownloaderEnabled) = moe.rukamori.archivetune.utils.rememberPreference(
         moe.rukamori.archivetune.constants.ExternalDownloaderEnabledKey,
@@ -51,7 +51,7 @@ fun DownloadMenuContent(
     val hasFlac = rememberCanDownloadFlac()
     val flacWorkInfos by WorkManager.getInstance(context)
         .getWorkInfosForUniqueWorkFlow("flac_download_${state.trackUrl}")
-        .collectAsState(emptyList())
+        .collectAsStateWithLifecycle(emptyList())
     val flacWorkState = flacWorkInfos.firstOrNull()?.state
     val showMp3Row = hasFlac && flacWorkState != WorkInfo.State.RUNNING && flacWorkState != WorkInfo.State.ENQUEUED && flacWorkState != WorkInfo.State.SUCCEEDED
     val totalRows = 1 + (if (hasFlac) 1 else 0) + (if (showMp3Row) 1 else 0) + (if (externalDownloaderEnabled) 1 else 0)

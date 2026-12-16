@@ -20,7 +20,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -227,7 +227,7 @@ private fun rememberRowProgress(
     val downloadUtil = LocalDownloadUtil.current
     val progress by remember(downloadUtil, songId) {
         downloadUtil.downloadProgress.map { it[songId] ?: -1f }.distinctUntilChanged()
-    }.collectAsState(initial = download.percentDownloaded)
+    }.collectAsStateWithLifecycle(initialValue = download.percentDownloaded)
     return progress
 }
 

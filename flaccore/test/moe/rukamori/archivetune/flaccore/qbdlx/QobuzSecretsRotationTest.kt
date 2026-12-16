@@ -57,6 +57,7 @@ class QobuzSecretsRotationTest {
         val longBody = "{\"status\":\"error\",\"message\":\"" + "x".repeat(300) + " request_sig mismatch\"}"
         assertTrue(QbdlxApiClient.isSignatureRejection(400, longBody))
         assertTrue(QbdlxApiClient.isSignatureRejection(400, "Invalid Signature"))
+        assertTrue(QbdlxApiClient.isSignatureRejection(400, """{"message":"Invalid Request Signature"}"""))
         assertFalse(QbdlxApiClient.isSignatureRejection(500, longBody))
         assertFalse(QbdlxApiClient.isSignatureRejection(400, "outro erro"))
     }

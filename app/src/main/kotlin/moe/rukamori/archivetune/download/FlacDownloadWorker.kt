@@ -1264,16 +1264,11 @@ class FlacDownloadWorker(
                 else -> 1
             }
 
-        private val httpClient: OkHttpClient by lazy {
-            val dispatcher = okhttp3.Dispatcher().apply {
-                maxRequests = 64
-                maxRequestsPerHost = 32
-            }
-            OkHttpClient.Builder()
-                .dispatcher(dispatcher)
-                .connectionPool(ConnectionPool(16, 2, TimeUnit.MINUTES))
+        internal val httpClient: OkHttpClient by lazy {
+            moe.rukamori.archivetune.innertube.network.SharedHttpClient.newBuilder()
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(30, TimeUnit.SECONDS)
+                .callTimeout(0, TimeUnit.SECONDS)
                 .retryOnConnectionFailure(true)
                 .build()
         }

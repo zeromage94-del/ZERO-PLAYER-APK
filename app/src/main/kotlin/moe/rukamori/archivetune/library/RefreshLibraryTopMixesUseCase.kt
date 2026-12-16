@@ -9,6 +9,7 @@ package moe.rukamori.archivetune.library
 import android.content.Context
 import com.google.common.collect.ImmutableList
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -61,15 +62,18 @@ class RefreshLibraryTopMixesUseCase
                 return RefreshLibraryTopMixesResult.Failure(TopMixGenerationFailure.NO_RECENT_HISTORY)
             }
 
-            return runCatching {
+            return try {
                 val mixes = requestAiMixes(config = config, candidates = candidates)
                 if (mixes.isEmpty()) {
-                    RefreshLibraryTopMixesResult.Failure(TopMixGenerationFailure.NO_VALID_MIXES)
+                    buildDailyMixesWithoutAi()
+                        ?: RefreshLibraryTopMixesResult.Failure(TopMixGenerationFailure.NO_VALID_MIXES)
                 } else {
                     repository.replaceTopMixes(mixes)
                     RefreshLibraryTopMixesResult.Success
                 }
-            }.getOrElse { throwable ->
+            } catch (e: CancellationException) {
+                throw e
+            } catch (throwable: Throwable) {
                 // IA falhou (sem saldo, fora do ar...): os mixes ainda saem pelo algoritmo local.
                 buildDailyMixesWithoutAi() ?: RefreshLibraryTopMixesResult.Failure(
                     reason = TopMixGenerationFailure.AI_REQUEST_FAILED,
@@ -139,7 +143,7 @@ class RefreshLibraryTopMixesUseCase
                     config = config,
                     systemPrompt =
                         """
-                        You are a music curator for ArchiveTune.
+                        You are a music curator for Zero Player.
                         Build up to $TopMixCountLimit personal mixes using only the provided candidate song IDs.
                         Return JSON only with this schema: {"mixes":[{"title":"short title containing Mix","description":"short genre and mood description","songIds":["id"]}]}.
                         Every title must contain the word Mix.
@@ -156,6 +160,7 @@ class RefreshLibraryTopMixesUseCase
                             .toString(),
                     temperature = 0.35,
                     maxTokens = 4096,
+                    jsonMode = true,
                 )
             return parseGeneratedMixes(
                 response = response,
@@ -163,11 +168,15 @@ class RefreshLibraryTopMixesUseCase
             )
         }
 
-        private fun parseGeneratedMixes(
+        internal fun parseGeneratedMixes(
             response: String,
             candidateById: Map<String, ValidatedTopMixSong>,
         ): List<GeneratedLibraryTopMix> {
-            val json = JSONObject(response.substringAfter('{').substringBeforeLast('}').let { "{$it}" })
+            val cleaned = AiTextService.stripThinkingAndCodeFences(response)
+            val start = cleaned.indexOf('{')
+            val end = cleaned.lastIndexOf('}')
+            if (start < 0 || end <= start) return emptyList()
+            val json = runCatching { JSONObject(cleaned.substring(start, end + 1)) }.getOrNull() ?: return emptyList()
             val globalSongIds = LinkedHashSet<String>()
             val mixes = json.optJSONArray("mixes") ?: JSONArray()
             return buildList {
@@ -213,30 +222,64 @@ enum class TopMixGenerationFailure {
     AI_REQUEST_FAILED,
 }
 
-private data class ValidatedTopMixSong(
-    val ytmSong: SongItem,
-) {
-    val id: String
-        get() = ytmSong.id
-    val title: String
-        get() = ytmSong.title
-    val artists: List<String>
-        get() = ytmSong.artists.map { it.name }
-    val mediaMetadata: MediaMetadata
-        get() = ytmSong.toMediaMetadata()
-}
+internal data class ValidatedTopMixSong(
+    val id: String,
+    val title: String,
+    val artists: List<String>,
+    val mediaMetadata: MediaMetadata,
+)
 
-// Até 100 buscas no YouTube Music: em sequência levavam 1–2 minutos. Em paralelo (limitado),
-// mantendo a ordem original do histórico.
-private const val YtmValidationParallelism = 8
+private const val YtmValidationParallelism = 4
+private const val MaxYtmValidationLookups = 15
+private val YOUTUBE_VIDEO_ID_REGEX = Regex("^[A-Za-z0-9_-]{11}$")
+
+private fun Song.hasKnownYouTubeMetadata(): Boolean =
+    !song.isLocal && YOUTUBE_VIDEO_ID_REGEX.matches(id) && song.title.isNotBlank()
 
 private suspend fun List<Song>.validateWithYtm(): List<ValidatedTopMixSong> {
     val localSongs = distinctBy { it.id }
     val permits = Semaphore(YtmValidationParallelism)
+    var remoteLookupsUsed = 0
     return coroutineScope {
         localSongs
-            .map { song -> async { permits.withPermit { song.validateWithYtm() } } }
-            .awaitAll()
+            .map { song ->
+                if (song.hasKnownYouTubeMetadata()) {
+                    async {
+                        ValidatedTopMixSong(
+                            id = song.id,
+                            title = song.song.title,
+                            artists = song.artists.map { it.name },
+                            mediaMetadata = song.toMediaMetadata(),
+                        )
+                    }
+                } else if (remoteLookupsUsed < MaxYtmValidationLookups) {
+                    remoteLookupsUsed++
+                    async {
+                        permits.withPermit {
+                            song.validateWithYtm()
+                                ?: song.takeIf { it.song.title.isNotBlank() }?.let {
+                                    ValidatedTopMixSong(
+                                        id = it.id,
+                                        title = it.song.title,
+                                        artists = it.artists.map { artist -> artist.name },
+                                        mediaMetadata = it.toMediaMetadata(),
+                                    )
+                                }
+                        }
+                    }
+                } else {
+                    async {
+                        song.takeIf { it.song.title.isNotBlank() }?.let {
+                            ValidatedTopMixSong(
+                                id = it.id,
+                                title = it.song.title,
+                                artists = it.artists.map { artist -> artist.name },
+                                mediaMetadata = it.toMediaMetadata(),
+                            )
+                        }
+                    }
+                }
+            }.awaitAll()
             .filterNotNull()
     }
 }
@@ -256,7 +299,10 @@ private suspend fun Song.validateWithYtm(): ValidatedTopMixSong? {
             ?: songs.firstOrNull { it.matchesLocalIdentity(this) }
     return match?.let { songItem ->
         ValidatedTopMixSong(
-            ytmSong = songItem,
+            id = songItem.id,
+            title = songItem.title,
+            artists = songItem.artists.map { it.name },
+            mediaMetadata = songItem.toMediaMetadata(),
         )
     }
 }

@@ -150,9 +150,15 @@ object TTMLParser {
                                 )
                             }
                         }?.takeIf { it.isNotEmpty() }
+                val userGeneratedTranslations = line.translations.filter { it.isUserGenerated }
+                val effectiveTranslations = if (userGeneratedTranslations.isNotEmpty()) {
+                    userGeneratedTranslations
+                } else {
+                    line.translations
+                }
                 val translations =
                     buildMap {
-                        line.translations.forEach { track ->
+                        effectiveTranslations.forEach { track ->
                             val text = track.text.normalizedText()
                             if (text.isNotEmpty()) {
                                 val langKey = track.language?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return@forEach
@@ -176,7 +182,7 @@ object TTMLParser {
                             ?.takeIf { words -> words.isNotEmpty() },
                     providerRomanizedTimedWords = romanizedTimedWords,
                     providerRomanizedLanguage = romanization?.language,
-                    providerTranslationText = line.translations.firstOrNull()?.text?.normalizedText(),
+                    providerTranslationText = effectiveTranslations.firstOrNull()?.text?.normalizedText(),
                     providerTranslations = translations,
                 )
             }

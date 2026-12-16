@@ -24,6 +24,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
@@ -33,6 +34,7 @@ import moe.rukamori.archivetune.constants.SpotifyAccessTokenExpiresAtKey
 import moe.rukamori.archivetune.constants.SpotifyAccessTokenKey
 import moe.rukamori.archivetune.constants.SpotifySpDcKey
 import moe.rukamori.archivetune.constants.UseSpotifyHomeKey
+import moe.rukamori.archivetune.network.NetworkMonitor
 import moe.rukamori.archivetune.spotify.library.SpotifySessionRepository
 import moe.rukamori.archivetune.spotify.library.clearSpotifySession
 import moe.rukamori.archivetune.utils.PreferenceStore
@@ -96,7 +98,8 @@ class SpotifyHomeFallbackTest {
     private val rejected = Spotify.SpotifyException(401, "expired")
 
     private suspend fun openHome(): SpotifyHomeScreenState.Error {
-        val viewModel = SpotifyHomeViewModel(repository, profileCache).also { this.viewModel = it }
+        val networkMonitor = mockk<NetworkMonitor>(relaxed = true) { every { isOnline } returns flowOf(true) }
+        val viewModel = SpotifyHomeViewModel(repository, profileCache, networkMonitor).also { this.viewModel = it }
         return withTimeout(5_000) { viewModel.screenState.first { it is SpotifyHomeScreenState.Error } } as SpotifyHomeScreenState.Error
     }
 

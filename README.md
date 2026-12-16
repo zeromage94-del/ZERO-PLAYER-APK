@@ -4,64 +4,57 @@
 
   <h1>Zero Player</h1>
 
-  <p><em>Baseado no <a href="https://github.com/MuwMx/YumaPlayer">YumaPlayer</a> de MuwMx, distribuído sob a licença GPL-3.0.</em></p>
+  <p><em>Mantido por <strong>Zeromage94</strong> • Baseado no <a href="https://github.com/MuwMx/YumaPlayer">YumaPlayer</a> de MuwMx e projetos open-source GPL-3.0.</em></p>
 
   <p>
-    <strong>A hybrid music client for Android focused on usability, clean aesthetics, and audiophile-grade sound.</strong><br>
-    <em>Spotify UI + Discovery Algorithms + YouTube Music Library + Hi-Res Lossless (FLAC) + Smart Automix.</em>
+    <strong>A hybrid audiophile music client for Android focused on real 24-bit Hi-Res FLAC playback, lossless downloads, and dual YouTube Music + Spotify catalog integration.</strong><br>
+    <em>Real Qobuz FLAC Downloads + YouTube Music (Opus/AAC) + Spotify Playlist Conversion + 24-bit Pure Audio + OpenRouter Free AI Lyrics.</em>
   </p>
 
   <p>
     <a href="#-showcase">Showcase</a> •
     <a href="#-key-features">Features</a> •
-    <a href="#-architecture--tech-stack">Architecture</a> •
-    <a href="#-download--installation">Download</a> •
+    <a href="#-architecture--modules">Architecture</a> •
+    <a href="#-building-from-source">Build</a> •
     <a href="#-contributing">Contributing</a> •
-    <a href="#-support-the-project">Support</a>
+    <a href="#-acknowledgments-open-source-credits">Credits</a>
   </p>
 
- <div>
-      <img src="https://img.shields.io/github/v/release/MuwMx/YumaPlayer?style=for-the-badge&color=6366f1&labelColor=1e1e2e&logo=github" alt="Latest Release" />
-      <img src="https://img.shields.io/github/stars/MuwMx/YumaPlayer?style=for-the-badge&color=6366f1&labelColor=1e1e2e&logo=github" alt="GitHub Stars" />
-      <img src="https://img.shields.io/github/downloads/MuwMx/YumaPlayer/total?style=for-the-badge&color=6366f1&labelColor=1e1e2e&logo=github" alt="Downloads" />
-      <img src="https://img.shields.io/badge/License-GPLv3-6366f1?style=for-the-badge&logo=gnu&logoColor=white&labelColor=1e1e2e" alt="License: GPLv3" />
-      <img src="https://img.shields.io/badge/Platform-Android%208.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white&labelColor=1e1e2e" alt="Android 8.0+" />
-      <a href="https://t.me/yumaplayer"><img src="https://img.shields.io/badge/Telegram-Community-2CA5E0?style=for-the-badge&logo=telegram&logoColor=white&labelColor=1e1e2e" alt="Telegram" /></a>
-    </div>
-  
-  </div>
-  
-  <p align="center">
-    <a href="https://trendshift.io/repositories/202305?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-202305" target="_blank" rel="noopener noreferrer">
-      <img src="https://trendshift.io/api/badge/trendshift/repositories/202305/daily?language=Kotlin" alt="MuwMx%2FYumaPlayer | Trendshift" width="250" height="55"/>
+  <div>
+    <a href="https://github.com/zeromage94-del/ZERO-PLAYER-APK/releases">
+      <img src="https://img.shields.io/github/v/release/zeromage94-del/ZERO-PLAYER-APK?style=for-the-badge&color=6366f1&labelColor=1e1e2e&logo=github" alt="Latest Release" />
     </a>
-  </p>
+    <img src="https://img.shields.io/badge/License-GPLv3-6366f1?style=for-the-badge&logo=gnu&logoColor=white&labelColor=1e1e2e" alt="License: GPLv3" />
+    <img src="https://img.shields.io/badge/Platform-Android%208.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white&labelColor=1e1e2e" alt="Android 8.0+" />
+    <img src="https://img.shields.io/badge/Audio-24--bit%20Hi--Res%20FLAC-10B981?style=for-the-badge&logo=audiomack&logoColor=white&labelColor=1e1e2e" alt="24-bit Hi-Res FLAC" />
+  </div>
 
 </div>
 
 ---
 
-## 🌟 About the Project
+## 🌟 About Zero Player
 
-**YumaPlayer** is an independent, open-source Android music player that unites the libraries and recommendation features of two leading streaming services alongside standalone local playback in Hi-Res quality.
+**Zero Player** is an open-source Android music player focused on audiophile-grade local and streaming playback, real lossless FLAC downloads via user-provided Qobuz credentials, and unified browsing across **YouTube Music** and **Spotify** catalogs.
 
-The project evolved as a comprehensive rebuild of **ArchiveTune** (with foundations from **Metrolist** and **SimpMusic**), inspired by **PixelPlayer's** queue mechanics, **Meld's** Spotify integration pipeline, and **Stash's** FLAC architecture. On top of this base, YumaPlayer implements a modular 20-module architecture, a dedicated low-level audio DSP engine, the custom **YDS 2.1** design system, and hardware-accelerated fluid gesture physics.
+The project builds upon the open-source foundations of **[YumaPlayer](https://github.com/MuwMx/YumaPlayer)** and **[ArchiveTune](https://github.com/rukamori/ArchiveTune)** (with inspiration from **Metrolist**, **Meld**, **Mochy Music**, **PixelPlayer**, **Stash**, and **QBDLX**), streamlined into a focused **15-module architecture** without bloatware, trackers, ads, or telemetry.
 
-No subscriptions. No advertisements. Zero telemetry, crash reporters, or third-party trackers. All credentials live exclusively on your device, encrypted with AES-256-GCM via Google Tink, and the codebase is completely open under the GNU General Public License v3.0.
+All credentials stay on your device, sensitive keys (such as optional OpenRouter Free API keys) are protected with AES-256-GCM in Android Keystore, cloud endpoints enforce HTTPS via `network_security_config.xml`, and backup rules exclude tokens and preferences. Distributed under the **GNU General Public License v3.0 (GPL-3.0)**.
 
 ---
 
 ## 📸 Showcase
+
 <div align="center">
   <table>
     <tr>
       <td width="33%" align="center">
         <img src="assets/screenshots/fullplayer.png" alt="Full Player" width="100%" style="border-radius: 16px;" /><br />
-        <sub><b>Main Player (FLAC & Glass)</b></sub>
+        <sub><b>Main Player (FLAC &amp; Glass)</b></sub>
       </td>
       <td width="33%" align="center">
-        <img src="assets/screenshots/lyrics_screen.png" alt="3-Tier Lyrics" width="100%" style="border-radius: 16px;" /><br />
-        <sub><b>3-Tier Synced Lyrics</b></sub>
+        <img src="assets/screenshots/lyrics_screen.png" alt="Synced Lyrics" width="100%" style="border-radius: 16px;" /><br />
+        <sub><b>Synced Lyrics &amp; Translation</b></sub>
       </td>
       <td width="33%" align="center">
         <img src="assets/screenshots/queue.png" alt="Queue Management" width="100%" style="border-radius: 16px;" /><br />
@@ -71,25 +64,25 @@ No subscriptions. No advertisements. Zero telemetry, crash reporters, or third-p
     <tr>
       <td width="33%" align="center">
         <img src="assets/screenshots/artist_screen.png" alt="Artist Header" width="100%" style="border-radius: 16px;" /><br />
-        <sub><b>Immersive Artist Poster</b></sub>
+        <sub><b>Immersive Artist Header</b></sub>
       </td>
       <td width="33%" align="center">
         <img src="assets/screenshots/artist_screen2.png" alt="Morphing Collapse" width="100%" style="border-radius: 16px;" /><br />
-        <sub><b>Telegram-Style Morphing</b></sub>
+        <sub><b>Collapsing Header</b></sub>
       </td>
       <td width="33%" align="center">
         <img src="assets/screenshots/main_screen.png" alt="Home Screen" width="100%" style="border-radius: 16px;" /><br />
-        <sub><b>Home (Quick Picks & YDS)</b></sub>
+        <sub><b>Home &amp; Quick Picks</b></sub>
       </td>
     </tr>
     <tr>
       <td width="33%" align="center">
         <img src="assets/screenshots/spotify.png" alt="Spotify Screen" width="100%" style="border-radius: 16px;" /><br />
-        <sub><b>Spotify Feed & Recommendations</b></sub>
+        <sub><b>Spotify Feed &amp; Playlists</b></sub>
       </td>
       <td width="33%" align="center">
         <img src="assets/screenshots/spotify_radio.png" alt="Spotify Radio" width="100%" style="border-radius: 16px;" /><br />
-        <sub><b>Spotify Radio & Mixes</b></sub>
+        <sub><b>Spotify Radio &amp; Mixes</b></sub>
       </td>
       <td width="33%" align="center">
         <img src="assets/screenshots/spotify_dailymix.png" alt="Spotify Daily" width="100%" style="border-radius: 16px;" /><br />
@@ -101,211 +94,114 @@ No subscriptions. No advertisements. Zero telemetry, crash reporters, or third-p
 
 ---
 
-</table>
-
-### 🎬 Feature Walkthrough
-
-https://github.com/user-attachments/assets/d363db0c-522b-4694-bd19-0dd9155ca240
-
-
----
-
 ## ✨ Key Features
 
-### 🎛️ Audio Engine & Smart Automix 
-- **Dual-Deck Continuous Crossfade:** True gapless and overlapping playback using two independent, synchronized audio deck controllers with atomic role swapping. Zero silence between tracks.
-- **DJ Transition Intelligence:** Automated outro/intro cue detection, energy cliff analysis, BPM matching, and complementary bass-swap filters (0.45–0.55 window).
-- **Audiophile Codec Pipeline:** Dedicated 24-bit packed PCM processing, Kopus-first Opus decoding with MediaCodec fallback, and native FLAC length resolution.
-- **Smart Stall Recovery:** Automatic degradation to hard cut on buffer underruns, automated stream revival upon network reconnection, and strict source-scoped cache identities.
-- **N+1 Prefetching:** Seamless background caching of upcoming tracks into the local download cache.
+### 🎛️ 24-bit Audiophile Audio Pipeline & Pure Audio
+- **Pure Audio Mode (24-bit / Hi-Res):** Disables DSP blockers and preserves 24-bit/32-bit PCM fidelity end-to-end via software FFmpeg FLAC decoding (`nextlib-media3ext`) and `PrecisionSink` without altering the original signal.
+- **Mid-Track Hi-Res Recovery:** Turning off 16-bit DSP effects or enabling Pure Audio mid-track cleanly restores 24-bit output preserving the exact playback position.
+- **Audio Lab & Per-Device Profiles:** Optional 5-band custom EQ, spatial/reverb/loudness/8D DSP effects, sinc resampling, USB DAC routing & bit-perfect mixer support (Android 14+), and automatic Pure Audio profiles per output device.
+- **Dual-Deck Crossfade & Automix:** Smooth gapless and crossfade transitions with smart stall recovery and N+1 prefetching.
 
-### 🔄 Dual Mode (Spotify + YouTube Music)
-- **Spotify Catalog:** In-app browsing of Spotify albums, Daily Mixes, Discover Weekly, and playlists with cross-script deduplication and locale-aware metadata.
-- **YouTube Music Catalog:** Full-catalog search across YouTube Music, charts, mood & genre categories, radio stations, and fast channel switching.
-- **SponsorBlock Integration:** Configurable in-app segment skipping for sponsor messages, music hooks, fillers, and subscription reminders.
+### ⬇️ Real Lossless FLAC Downloads & YouTube Music Offline
+- **Unified Playlist Downloader:** Download playlists from Spotify or YouTube Music with all 3 options always available: **FLAC (Qobuz)**, **MP3 320 (Qobuz)**, and **YouTube Music (Opus/AAC)**.
+- **Scoped Storage & SAF Support:** Saves directly to `Music/ZeroPlayer/` via MediaStore on Android 10+ (or user-selected SAF folder), reads legacy `Music/YumaPlayer/` libraries, and uses `MediaStore.createDeleteRequest` for safe cleanup/quarantine.
+- **Library Integrity & Cleanup:** Built-in FLAC header verification, duplicate detection, quarantine to `_Revisar (Zero Player)`, and offline database consistency auditing.
 
-### 🎧 Lossless Playback & Local Audio
-- **Lossless FLAC:** Stream and download true lossless FLAC tracks (via Qobuz / QBDLX backbone integration) using your own credentials or open community resolvers.
-- **Seamless Fallback:** If a track is unavailable in lossless catalogs, playback instantly routes through YouTube Music's high-bitrate stream (Opus / AAC).
-- **Local Audio Engine:** Built-in player for standalone files stored on your device (FLAC, MP3, AAC, OGG, WAV).
-- **Audio Tuning:** Built-in 5-band equalizer, EBU R128 loudness normalization, tempo and pitch adjustment, and a sleep timer.
+### 🔄 Dual Catalog (YouTube Music + Spotify)
+- **YouTube Music:** Full catalog search, charts, mood & genre exploration, radio stations, SponsorBlock segment skipping, and optional account sync.
+- **Spotify Catalog:** Browse Spotify albums, Daily Mixes, Discover Weekly, and playlists with automatic matching to lossless FLAC or YouTube Music playback.
+- **Offline Resilience:** Local Room database (v42), offline Recap statistics, cached search discovery, and Jetpack Glance home screen widgets.
 
-### 🎨 Yuma Design System (YDS) & Fluid Motion
-- **Draggable Navigation Island:** Compact floating navigation dock inspired by Telegram specifications, featuring dynamic corner morphing, scroll-hide sync, and local haptic feedback.
-- **Unified Player Sheet V2:** Re-engineered gesture physics with GPU-accelerated backdrop blur (`Haze`), isolated drag layers, and independent artwork scaling.
-- **Canvas Video Backdrops:** Hardware-accelerated background video loops supporting up to 4K resolution with an isolated cache.
-- **Spoiler Veil:** Interactive Telegram-grade particle engine to obscure tokens and sensitive settings.
-- **Dynamic Monet Theming:** Adaptive palette extraction powered by the currently playing track's artwork, tuned for strict WCAG contrast compliance.
-
-### 🎤 Synchronized Lyrics & AI Translation
-- **3-Tier Synchronized Display:** Simultaneous live display of original lyrics (Kanji / Hangul), pronunciation guide (Romaji), and translated lines.
-- **Live Karaoke Scrolling:** Word-by-word and line-by-line sync pulled from 6+ providers (LRCLIB, Kugou, BetterLyrics, SimpMusic, Unison, YouLyPlus) with bounded memory allocation to prevent OOM.
-- **On-the-Fly AI Translation:** Instant translation of lyrics into your preferred language right inside the player.
-- **Lyrics Card Sharing:** Export and share formatted lyrics quote cards as clean images.
+### 🎤 Synchronized Lyrics & OpenRouter Free AI Translation
+- **3 Active Lyrics Providers:** Synchronized lyrics (LRC/TTML) pulled from **LRCLIB**, **Unison**, and **YouLyPlus**, cached locally in Room for offline use.
+- **Optional OpenRouter Free AI:** Translate synced lyrics on demand using exclusively **OpenRouter Free** models with your own `sk-or-*` API key stored encrypted in Android Keystore.
+- **Lyrics Card Sharing:** Export formatted lyrics cards as images.
 
 ---
 
-## 📥 Download & Installation
+## 🏛️ Architecture & Modules
 
-<div align="center">
-  <table>
-    <thead>
-      <tr>
-        <th align="center">GitHub Releases</th>
-        <th align="center">Telegram Channel</th>
-        <th align="center">Canary Channel</th>
-        <th align="center">Obtainium</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td align="center">
-          <a href="https://github.com/MuwMx/YumaPlayer/releases/latest">
-            <img src="https://img.shields.io/badge/GitHub_Releases-Download_APK-7C4DFF?style=for-the-badge&logo=github" height="40" alt="GitHub Releases">
-          </a>
-        </td>
-        <td align="center">
-          <a href="https://t.me/yumaplayer">
-            <img src="https://img.shields.io/badge/Telegram-Channel-2CA5E0?style=for-the-badge&logo=telegram&logoColor=white" height="40" alt="Get on Telegram">
-          </a>
-        </td>
-        <td align="center">
-          <a href="https://github.com/MuwMx/YumaCanary">
-            <img src="https://img.shields.io/badge/YumaCanary-Bleeding_Edge-FF6D00?style=for-the-badge&logo=git" height="40" alt="Canary Channel">
-          </a>
-        </td>
-        <td align="center">
-          <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/MuwMx/YumaPlayer">
-            <img src="https://img.shields.io/badge/Obtainium-Auto_Updates-purple?style=for-the-badge&logo=android" height="40" alt="Add to Obtainium">
-          </a>
-        </td>
-      </tr>
-    </tbody>
-  </table>
-</div>
+Zero Player is organized into **15 active Gradle modules** (declared in `settings.gradle.kts`):
 
-### Building from Source
+| Module | Responsibility |
+| --- | --- |
+| `:app` | Android application, Jetpack Compose UI, `MusicService`, playback/download orchestration, widgets |
+| `:designsystem` | Shared design tokens, themes, and reusable UI primitives |
+| `:database` | Room database (schema v42), DAOs, FTS4 search, entities, and migrations |
+| `:core` | Core domain models, shared utilities, and NewPipeExtractor integration |
+| `:core:innertube` | YouTube Music InnerTube API client and shared HTTP/auth infrastructure |
+| `:core:audio-dsp` | Dual-deck crossfade/automix engine, DJ filter, and audio DSP helpers |
+| `:lyrics:lrclib` | LRCLIB synchronized lyrics provider |
+| `:lyrics:unison` | Unison lyrics provider |
+| `:lyrics:youlyplus` | YouLyPlus word/line-synced lyrics provider |
+| `:spotifycore` | Spotify catalog, GraphQL executor, rate-limit handling, and playlist parsing |
+| `:flaccore` | Qobuz lossless FLAC / MP3 320 resolver and metadata handling |
+| `:moriextractor` | Stream extraction backend helpers |
+| `:morideobfuscator` | Signature deobfuscation core |
+| `:morideobfuscator-quickjs` | QuickJS-based signature cipher engine |
+| `:cipher-api` | Shared cipher abstraction API |
+
+---
+
+## 🛠️ Building from Source
+
+*Prerequisites:* JDK 21, Android SDK (`compileSdk = 37`, `targetSdk = 35`, `minSdk = 26`).
+
 ```bash
-git clone https://github.com/MuwMx/YumaPlayer.git
-cd YumaPlayer
-./gradlew assembleRelease
-# Built APK will be located at: app/build/outputs/apk/release/
+git clone https://github.com/zeromage94-del/ZERO-PLAYER-APK.git
+cd ZERO-PLAYER-APK
+
+# Official unit test + debug verification gate
+./gradlew :spotifycore:test :core:innertube:test :flaccore:test :database:testDebugUnitTest :app:testGmsMobileUniversalDebugUnitTest :app:assembleGmsMobileUniversalDebug
+
+# Release APK (arm64, R8 minify + resource shrinking)
+./gradlew :app:assembleGmsMobileArm64Release
+
+# Parallel Canary Release APK (installs alongside com.zeromage.zeroplayer as .canary)
+./gradlew :app:assembleGmsMobileArm64Release -Pcanary=true
 ```
-*Prerequisites:* Android Studio with AGP 9.x support, JDK 21, Android SDK 37 (compileSdk/targetSdk 37, minSdk 26).
-
----
-
-## 🏛️ Architecture & Tech Stack
-
-YumaPlayer is organized as a 20-module Clean Architecture project following Unidirectional Data Flow (UDF):
-
-- **UI & Presentation:** Jetpack Compose, YDS 2.1 design tokens, GPU-accelerated Haze overlays, fluid gesture physics.
-- **Audio Engine:** Media3 (ExoPlayer), `:core:audio-dsp` (Smart Automix, dual-deck continuous crossfader, DJ filter cascade).
-- **Network & Ingestion:** `:core:innertube` (YouTube Music engine), Ktor/Retrofit, SOCKS5 proxy support with JVM Authenticator.
-- **Storage & Security:** Room ORM, hardware-backed secure preferences (AES-256-GCM via Google Tink).
-
-📖 **Detailed Developer Documentation:**
-- [Architecture Overview & Module Graph](docs/architecture/ARCHITECTURE.md)
-- [Architectural Decision Records (ADRs)](docs/architecture/DECISIONS.md)
-- [Yuma Design System Specification (YDS 2.2)](docs/design/YDS.md)
-- [Coding Standards & Rules](docs/development/YUMA_RULES.md)
-
----
-
-## 🌍 Globalization & Localization
-
-YumaPlayer is localized into multiple languages thanks to our community translators. The localization pipeline is continuously synchronized with the codebase via [Hosted Weblate](https://hosted.weblate.org/).
-
-<div align="center">
-  <a href="https://hosted.weblate.org/engage/yumaplayer/">
-    <img src="https://hosted.weblate.org/widgets/yumaplayer/-/multi-auto.svg" alt="Translation status" />
-  </a>
-</div>
-
-> **Want to help translate Yuma?** No coding or Git knowledge required. Just open our [Weblate translation dashboard](https://hosted.weblate.org/engage/yumaplayer/), choose your language, and start contributing directly through your browser.
 
 ---
 
 ## ⚙️ Account Setup
 
-YumaPlayer is fully functional out of the box without signing in. Logging in is optional and only required to sync personal playlists, likes, and recommendations:
+Zero Player works out of the box for browsing and playback. Signing in is optional:
 
-### 🎵 Connecting Spotify
-1. Open **Settings** → **Account** → **Spotify** → Tap **Log In**.
-2. Sign in with your standard Spotify credentials in the secure in-app browser window.
-3. Your session cookie (`sp_dc`) will be automatically captured and encrypted on your device.
-
-### 📺 Connecting YouTube Music
-Two login methods are supported:
-- **Method 1 (Google Account):** Open **Settings** → **Account** → **YouTube** → Sign in using the secure in-app authentication sheet.
-- **Method 2 (Token / Cookie Input):** If you use two-factor authentication or prefer manual setup, navigate to **Settings** → **Account** → **Token Editor** and paste your session cookies directly.
-
----
-
-## ☕ Support the Project
-
-YumaPlayer is free, open source, and has no ads or subscriptions. If you enjoy using the player and wish to support ongoing development:
-
-- **Solana (SOL, USDT, USDC):**  
-  `DT3ckdbNuiQMR1mrCpBXCMrhLB19GckVv3YfxsLLiF8z`
-- **PayPal / Email Transfer:**  
-  `muwmix.coffee@gmail.com`
-
----
-
-## 📈 Star History
-
-<p align="center">
-  <a href="https://star-history.com/#MuwMx/YumaPlayer&Date">
-    <img src="https://api.star-history.com/svg?repos=MuwMx/YumaPlayer&type=Date&theme=dark" alt="Star History Chart" width="100%" />
-  </a>
-</p>
+- **Qobuz (FLAC Downloads):** Configure your Qobuz token/credentials in **Settings** → **Account / Lossless**.
+- **YouTube Music:** Sign in via **Settings** → **Account** → **YouTube** to sync playlists, likes, and history.
+- **Spotify:** Connect in **Settings** → **Account** → **Spotify** to browse personal playlists and convert them to FLAC or YouTube Music.
+- **OpenRouter Free (AI Lyrics):** Optionally add a free `sk-or-*` key in **Settings** → **AI / Lyrics** (stored encrypted in Android Keystore).
 
 ---
 
 ## 💡 Contributing
 
-Contributions make open-source projects thrive! Whether you are fixing bugs, proposing new features, or improving docs:
-
-- Read our **[Contribution Guidelines](CONTRIBUTING.md)** before submitting code or PRs.
-- Want to translate? Head over to our **[Hosted Weblate](https://hosted.weblate.org/engage/yumaplayer/)** — no coding required.
-
-### 👥 Contributors
-
-<div align="center">
-  <a href="https://github.com/MuwMx/YumaPlayer/graphs/contributors">
-    <img src="https://contrib.rocks/image?repo=MuwMx/YumaPlayer" alt="Contributors" />
-  </a>
-</div>
+Contributions, bug reports, and pull requests are welcome at [zeromage94-del/ZERO-PLAYER-APK](https://github.com/zeromage94-del/ZERO-PLAYER-APK).
+Please read **[CONTRIBUTING.md](CONTRIBUTING.md)** and **[PRIVACY.md](PRIVACY.md)** before submitting changes.
 
 ---
 
 ## 🤝 Acknowledgments (Open-Source Credits)
 
-YumaPlayer is built on the shoulders of the open-source community:
+Zero Player is built on top of and inspired by the open-source community (GPL-3.0):
 
-- **[ArchiveTune](https://github.com/rukamori/ArchiveTune)** — for the solid playback foundations, rich settings base, and core architecture.
-- **[Meld](https://github.com/FrancescoGrazioso/Meld)** — for the conceptual breakthrough and implementation of the Spotify hybrid integration.
-- **[Mochy Music](https://github.com/realidkroo/Mochy-Music)** — for UI themes, visual styling, and interface components.
-- **[Stash](https://github.com/rawnaldclark/Stash)** — for inspiration in organizing lossless FLAC streaming and download pipelines.
-- **[Metrolist](https://github.com/mostafaalagamy/Metrolist)** & **[SimpMusic](https://github.com/maxrave-dev/SimpMusic)** — for early lyrics parsing and interface inspirations.
-- **[PixelPlayer](https://github.com/theovilardo/PixelPlayer)** — for swipe kinematics ideas and queue structure.
-- **[QBDLX](https://github.com/ImAiiR/QobuzDownloaderX)** — for the lossless audio streaming infrastructure.
-- **[LRCLIB](https://lrclib.net/)** & **[BetterLyrics](https://better-lyrics.boidu.dev/)** — for the open synchronized lyrics databases.
+- **[YumaPlayer](https://github.com/MuwMx/YumaPlayer)** (MuwMx) — direct upstream base for UI, playback, and architecture.
+- **[ArchiveTune](https://github.com/rukamori/ArchiveTune)** (Rukamori) — core playback foundations, settings architecture, and InnerTube base.
+- **[Meld](https://github.com/FrancescoGrazioso/Meld)** — inspiration for the Spotify hybrid integration.
+- **[Mochy Music](https://github.com/realidkroo/Mochy-Music)** — visual styling and audio pipeline inspiration.
+- **[Stash](https://github.com/rawnaldclark/Stash)** — inspiration for lossless FLAC streaming and download pipelines.
+- **[Metrolist](https://github.com/mostafaalagamy/Metrolist)** — early playback and UI foundations.
+- **[PixelPlayer](https://github.com/theovilardo/PixelPlayer)** — queue and gesture mechanics ideas.
+- **[QBDLX](https://github.com/ImAiiR/QobuzDownloaderX)** — lossless Qobuz download concepts.
+- **[LRCLIB](https://lrclib.net/)** — open synchronized lyrics database.
 
 ---
 
 ## ⚖️ License & Legal Disclaimer
 
 ### License
-YumaPlayer is free software licensed under the **GNU General Public License v3.0 (GPLv3)**.  
-You may freely copy, modify, and redistribute the source code provided you preserve copyright notices and distribute derivative works under the same GPL-3.0 license.
+Zero Player is free software licensed under the **GNU General Public License v3.0 (GPL-3.0)**.
+Copyright notices and upstream credits are preserved in source files and git history; derivative works must be distributed under GPL-3.0.
 
 ### Disclaimer
-YumaPlayer is an independent third-party client. It is **not affiliated with, endorsed by, or sponsored by Google LLC, YouTube Music, or Spotify AB**. The application is provided for personal use only as a tool for managing your own library.
-
----
-
-<div align="center">
-  Crafted with ❤️ and attention to every frame. Enjoy the music! 🎵
-</div>
+Zero Player is an independent third-party client. It is **not affiliated with, endorsed by, or sponsored by Google LLC, YouTube Music, Spotify AB, Qobuz, or OpenRouter**. The application is provided for personal use only.

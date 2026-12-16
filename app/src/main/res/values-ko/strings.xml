@@ -1139,7 +1139,7 @@
     <string name="backup_category_account">계정 정보</string>
     <string name="login_success">로그인에 성공했습니다.</string>
     <string name="ai_integration">AI 연동</string>
-    <string name="ai_integration_desc">AI 가사 번역 및 사용자 지정을 구성합니다.</string>
+    <string name="ai_integration_desc">스마트 가사 번역 및 라이브러리의 개인 맞춤 Top Mixes 생성을 위해 AI를 구성합니다.</string>
     <string name="ai_provider_settings">제공업체</string>
     <string name="ai_api_key">API 키</string>
     <string name="ai_api_key_missing">AI 기능을 구동하려면 API 키가 필요합니다.</string>

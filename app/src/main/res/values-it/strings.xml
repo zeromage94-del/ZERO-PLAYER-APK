@@ -1612,7 +1612,7 @@
     <string name="spotify_liked_songs">Brani che ti piacciono</string>
     <string name="login_success">Accesso effettuato</string>
     <string name="ai_integration">Integrazione AI</string>
-    <string name="ai_integration_desc">Configura le traduzioni AI e le automazioni personalizzate.</string>
+    <string name="ai_integration_desc">Configura l\'IA per la traduzione intelligente dei testi e i Top Mix personalizzati nella libreria.</string>
     <string name="ai_provider_settings">Provider</string>
     <string name="ai_api_key">Chiave API</string>
     <string name="ai_api_key_missing">Richiesto affinché l\'AI possa funzionare.</string>

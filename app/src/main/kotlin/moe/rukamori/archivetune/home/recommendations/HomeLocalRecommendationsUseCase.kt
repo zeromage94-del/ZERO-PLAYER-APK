@@ -31,7 +31,7 @@ class HomeLocalRecommendationsUseCase
     ) {
         suspend fun loadSpeedDial(): List<LocalItem> =
             withContext(Dispatchers.IO) {
-                val pins = parseSpeedDialPins(context.dataStore.get(SpeedDialSongIdsKey, ""))
+                val pins = parseSpeedDialPins(runCatching { context.dataStore.data.first()[SpeedDialSongIdsKey] }.getOrNull().orEmpty())
                 if (pins.isEmpty()) {
                     return@withContext emptyList()
                 }

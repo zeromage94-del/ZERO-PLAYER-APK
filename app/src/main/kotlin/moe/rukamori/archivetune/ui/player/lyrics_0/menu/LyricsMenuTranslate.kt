@@ -67,20 +67,34 @@ internal fun LyricsMenuTranslate(
     val isAiTranslationEnabled = isOpenRouterConfigured &&
             aiValidationStatus != moe.rukamori.archivetune.constants.AiApiValidationStatus.FAILED
 
+    var userToggledAi by remember { mutableStateOf(false) }
     var useAi by remember { mutableStateOf(isAiTranslationEnabled) }
     var langExpanded by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
-        if (state.lyricsTranslateLanguage.isEmpty()) {
-            val defaultLangCode = context.resources.configuration.locales.get(0)
-                .getDisplayLanguage(java.util.Locale.ENGLISH)
-                .uppercase(java.util.Locale.US)
-                .replace(' ', '_')
-            onAction(PlayerAction.UpdateTranslateLanguage(defaultLangCode))
+    LaunchedEffect(isAiTranslationEnabled) {
+        if (!userToggledAi) {
+            useAi = isAiTranslationEnabled
+        } else if (!isAiTranslationEnabled) {
+            useAi = false
         }
     }
 
-    val selectedLang = languages.find { it.code == state.lyricsTranslateLanguage } ?: languages.firstOrNull()
+    LaunchedEffect(languages, state.lyricsTranslateLanguage) {
+        if (languages.isEmpty()) return@LaunchedEffect
+        val locale = context.resources.configuration.locales.takeUnless { it.isEmpty }?.get(0)
+            ?: java.util.Locale.getDefault()
+        val resolvedCode = moe.rukamori.archivetune.utils.TranslatorLanguages.resolveValidLanguageCode(
+            currentCode = state.lyricsTranslateLanguage,
+            locale = locale,
+            languages = languages,
+        )
+        if (resolvedCode.isNotBlank() && resolvedCode != state.lyricsTranslateLanguage) {
+            onAction(PlayerAction.UpdateTranslateLanguage(resolvedCode))
+        }
+    }
+
+    val selectedLang = languages.find { it.code == state.lyricsTranslateLanguage }
+    val canTranslate = languages.isNotEmpty() && selectedLang != null && state.lyricsTranslateLanguage.isNotBlank()
 
     Column(
         modifier = Modifier
@@ -130,7 +144,10 @@ internal fun LyricsMenuTranslate(
                     )
                     Switch(
                         checked = useAi,
-                        onCheckedChange = { useAi = it },
+                        onCheckedChange = {
+                            userToggledAi = true
+                            useAi = it
+                        },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = Color(state.vibrantColor),
                             checkedTrackColor = Color(state.vibrantColor).copy(alpha = 0.5f)
@@ -203,11 +220,20 @@ internal fun LyricsMenuTranslate(
                     Text(stringResource(R.string.action_cancel), color = Color.White, fontFamily = font)
                 }
                 TextButton(
+                    enabled = canTranslate,
                     onClick = {
-                        onAction(PlayerAction.TranslateLyrics(state.lyricsTranslateLanguage, useAi))
+                        val langCode = selectedLang?.code.orEmpty()
+                        if (langCode.isNotBlank()) {
+                            onAction(PlayerAction.TranslateLyrics(langCode, useAi && isAiTranslationEnabled))
+                        }
                     }
                 ) {
-                    Text(stringResource(R.string.action_translate), color = Color(state.vibrantColor), fontWeight = FontWeight.Bold, fontFamily = font)
+                    Text(
+                        text = stringResource(R.string.action_translate),
+                        color = if (canTranslate) Color(state.vibrantColor) else Color.White.copy(alpha = 0.35f),
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = font
+                    )
                 }
             }
         }

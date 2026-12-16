@@ -17,7 +17,11 @@ data class QobuzWebCreds(
 
 /**
  * Busca opcional das credenciais públicas (`app_id` e `app_secret`) expostas pelo player web
- * oficial do Qobuz (`open.qobuz.com` com fallback para o bundle de `play.qobuz.com/login`).
+ * oficial do Qobuz (`play.qobuz.com/login` primeiro, com fallback para `open.qobuz.com`).
+ *
+ * O Qobuz vincula o `user_auth_token` ao `app_id` em que ele foi gerado: tokens obtidos no player
+ * web (`play.qobuz.com`) falham com HTTP 401 se enviados com o `app_id` de `open.qobuz.com`.
+ * Por isso `play.qobuz.com` tem prioridade.
  *
  * Não substitui nem altera o `user_auth_token` pessoal do usuário e nunca registra secrets em log.
  */
@@ -31,11 +35,23 @@ class QobuzWebCredentialsClient(
     suspend fun fetch(): QobuzWebCreds? =
         withContext(Dispatchers.IO) {
             runCatching {
-                fetchFromOpenQobuz() ?: fetchFromPlayQobuz()
+                fetchFromPlayQobuz() ?: fetchFromOpenQobuz()
             }.getOrElse { e ->
                 logger.w("fetch error: ${e::class.simpleName}")
                 null
             }
+        }
+
+    /**
+     * Devolve todas as credenciais web disponíveis em ordem de prioridade (`play.qobuz.com`,
+     * depois `open.qobuz.com`), sem repetir `appId`.
+     */
+    suspend fun fetchCandidates(): List<QobuzWebCreds> =
+        withContext(Dispatchers.IO) {
+            val out = LinkedHashMap<String, QobuzWebCreds>()
+            runCatching { fetchFromPlayQobuz() }.getOrNull()?.let { out[it.appId] = it }
+            runCatching { fetchFromOpenQobuz() }.getOrNull()?.let { out.putIfAbsent(it.appId, it) }
+            out.values.toList()
         }
 
     private fun fetchFromOpenQobuz(): QobuzWebCreds? {

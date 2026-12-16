@@ -16,8 +16,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.aicontentfilter.FilterAiContentUseCase
 import moe.rukamori.archivetune.aicontentfilter.LoadAiContentFilterPolicyUseCase
 import moe.rukamori.archivetune.constants.HideExplicitKey
@@ -35,10 +39,11 @@ import moe.rukamori.archivetune.innertube.models.filterExplicit
 import moe.rukamori.archivetune.innertube.models.filterVideo
 import moe.rukamori.archivetune.innertube.pages.SearchSummaryPage
 import moe.rukamori.archivetune.models.ItemsPage
+import moe.rukamori.archivetune.network.NetworkMonitor
+import moe.rukamori.archivetune.network.onNetworkReconnected
 import moe.rukamori.archivetune.ui.screens.search.OnlineSearchResultArgument
 import moe.rukamori.archivetune.ui.screens.search.decodeOnlineSearchQuery
 import moe.rukamori.archivetune.utils.dataStore
-import moe.rukamori.archivetune.utils.get
 import moe.rukamori.archivetune.utils.reportException
 import javax.inject.Inject
 
@@ -55,6 +60,7 @@ class OnlineSearchViewModel
         savedStateHandle: SavedStateHandle,
         private val loadAiContentFilterPolicy: LoadAiContentFilterPolicyUseCase,
         private val filterAiContent: FilterAiContentUseCase,
+        private val networkMonitor: NetworkMonitor,
     ) : ViewModel() {
         val query =
             decodeOnlineSearchQuery(
@@ -65,6 +71,13 @@ class OnlineSearchViewModel
         var summaryPage by mutableStateOf<SearchSummaryPage?>(null)
         val viewStateMap = mutableStateMapOf<String, ItemsPage?>()
 
+        var isSummaryLoading by mutableStateOf(false)
+            private set
+        var summaryLoadFailed by mutableStateOf(false)
+            private set
+        val loadingFilterKeys = mutableStateMapOf<String, Boolean>()
+        val filterLoadFailed = mutableStateMapOf<String, Boolean>()
+
         private val allModeFilters =
             listOf(
                 FILTER_SONG,
@@ -74,41 +87,89 @@ class OnlineSearchViewModel
                 FILTER_COMMUNITY_PLAYLIST,
                 FILTER_FEATURED_PLAYLIST,
             )
-        private var isSummaryLoading = false
-        private val loadingFilters = mutableSetOf<String>()
+
+        val isAllModeLoading: Boolean
+            get() = isSummaryLoading || allModeFilters.any { loadingFilterKeys[it.value] == true }
+
+        val hasAllModeError: Boolean
+            get() = summaryLoadFailed || allModeFilters.any { filterLoadFailed[it.value] == true }
+
+        fun isFilterLoading(filter: YouTube.SearchFilter): Boolean = loadingFilterKeys[filter.value] == true
+
+        fun hasFilterError(filter: YouTube.SearchFilter): Boolean = filterLoadFailed[filter.value] == true
 
         init {
             viewModelScope.launch {
                 filter.collect { selectedFilter ->
-                    if (selectedFilter == null) {
-                        viewModelScope.launch {
-                            loadSummaryIfNeeded()
+                    loadForFilter(selectedFilter)
+                }
+            }
+            viewModelScope.launch {
+                networkMonitor.isOnline.onNetworkReconnected().collect {
+                    val selected = filter.value
+                    val shouldRetry =
+                        if (selected == null) {
+                            summaryPage == null && (hasAllModeError || !isAllModeLoading)
+                        } else {
+                            viewStateMap[selected.value] == null && (hasFilterError(selected) || !isFilterLoading(selected))
                         }
-                        allModeFilters.forEach { allModeFilter ->
-                            viewModelScope.launch {
-                                loadFilterIfNeeded(allModeFilter)
-                            }
-                        }
-                    } else {
-                        loadFilterIfNeeded(selectedFilter)
+                    if (shouldRetry) {
+                        retry()
                     }
                 }
             }
         }
 
+        fun retry() {
+            val selected = filter.value
+            if (selected == null) {
+                summaryLoadFailed = false
+                allModeFilters.forEach { filterLoadFailed.remove(it.value) }
+                loadForFilter(null)
+            } else {
+                filterLoadFailed.remove(selected.value)
+                loadForFilter(selected)
+            }
+        }
+
+        private fun loadForFilter(selectedFilter: YouTube.SearchFilter?) {
+            if (selectedFilter == null) {
+                viewModelScope.launch {
+                    loadSummaryIfNeeded()
+                }
+                allModeFilters.forEach { allModeFilter ->
+                    viewModelScope.launch {
+                        loadFilterIfNeeded(allModeFilter)
+                    }
+                }
+            } else {
+                viewModelScope.launch {
+                    loadFilterIfNeeded(selectedFilter)
+                }
+            }
+        }
+
+        private suspend fun readFilterPrefs(): Pair<Boolean, Boolean> =
+            withContext(Dispatchers.IO) {
+                val prefs = context.dataStore.data.first()
+                (prefs[HideExplicitKey] ?: false) to (prefs[HideVideoKey] ?: false)
+            }
+
         private suspend fun loadSummaryIfNeeded() {
             if (summaryPage != null || isSummaryLoading) return
 
             isSummaryLoading = true
+            summaryLoadFailed = false
             try {
                 YouTube
                     .searchSummary(query)
                     .onSuccess {
                         val aiContentFilterPolicy = loadAiContentFilterPolicy()
+                        val (hideExplicit, hideVideo) = readFilterPrefs()
                         val contentFilteredPage =
                             it
-                                .filterExplicit(context.dataStore.get(HideExplicitKey, false))
-                                .filterVideo(context.dataStore.get(HideVideoKey, false))
+                                .filterExplicit(hideExplicit)
+                                .filterVideo(hideVideo)
                         summaryPage =
                             contentFilteredPage.copy(
                                 summaries =
@@ -119,8 +180,15 @@ class OnlineSearchViewModel
                                     },
                             )
                     }.onFailure {
+                        if (it is CancellationException) throw it
+                        summaryLoadFailed = true
                         reportException(it)
                     }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                summaryLoadFailed = true
+                reportException(e)
             } finally {
                 isSummaryLoading = false
             }
@@ -128,33 +196,39 @@ class OnlineSearchViewModel
 
         private suspend fun loadFilterIfNeeded(filter: YouTube.SearchFilter) {
             val filterKey = filter.value
-            if (viewStateMap.containsKey(filterKey) || !loadingFilters.add(filterKey)) return
+            if (viewStateMap.containsKey(filterKey) || loadingFilterKeys[filterKey] == true) return
 
+            loadingFilterKeys[filterKey] = true
+            filterLoadFailed[filterKey] = false
             try {
                 YouTube
                     .search(query, filter)
                     .onSuccess { result ->
                         val aiContentFilterPolicy = loadAiContentFilterPolicy()
+                        val (hideExplicit, hideVideo) = readFilterPrefs()
                         viewStateMap[filterKey] =
                             ItemsPage(
                                 filterAiContent(
                                     result.items
                                         .distinctBy { it.id }
-                                        .filterExplicit(
-                                            context.dataStore.get(
-                                                HideExplicitKey,
-                                                false,
-                                            ),
-                                        ).filterVideo(context.dataStore.get(HideVideoKey, false)),
+                                        .filterExplicit(hideExplicit)
+                                        .filterVideo(hideVideo),
                                     aiContentFilterPolicy,
                                 ),
                                 result.continuation,
                             )
                     }.onFailure {
+                        if (it is CancellationException) throw it
+                        filterLoadFailed[filterKey] = true
                         reportException(it)
                     }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                filterLoadFailed[filterKey] = true
+                reportException(e)
             } finally {
-                loadingFilters.remove(filterKey)
+                loadingFilterKeys.remove(filterKey)
             }
         }
 
@@ -168,11 +242,12 @@ class OnlineSearchViewModel
                     val searchResult =
                         YouTube.searchContinuation(continuation).getOrNull() ?: return@launch
                     val aiContentFilterPolicy = loadAiContentFilterPolicy()
+                    val (hideExplicit, hideVideo) = readFilterPrefs()
                     val continuedItems =
                         filterAiContent(
                             searchResult.items
-                                .filterExplicit(context.dataStore.get(HideExplicitKey, false))
-                                .filterVideo(context.dataStore.get(HideVideoKey, false)),
+                                .filterExplicit(hideExplicit)
+                                .filterVideo(hideVideo),
                             aiContentFilterPolicy,
                         )
                     viewStateMap[filter] =

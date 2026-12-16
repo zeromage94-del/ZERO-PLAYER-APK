@@ -43,47 +43,57 @@ class QobuzWebCredentialsClientTest {
     }
 
     @Test
-    fun `fetch reads open origin first and falls back to play origin when open fails`() = runBlocking {
+    fun `fetch reads play origin first and falls back to open origin when play fails`() = runBlocking {
         val openServer = MockWebServer()
         val playServer = MockWebServer()
         try {
             openServer.start()
             playServer.start()
 
-            // Case 1: open.qobuz.com succeeds
-            openServer.enqueue(MockResponse().setBody("""<script src="/resources/1.2.3/app.js"></script>"""))
-            openServer.enqueue(
-                MockResponse().setBody("""app_id:"123456789",app_secret:"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa""""),
-            )
+            val secret = "fedcba9876543210fedcba9876543210"
+            val encoded = Base64.getEncoder().encodeToString(secret.toByteArray(Charsets.UTF_8)) + "Z".repeat(44)
+            val playBundleBody =
+                """production:{api:{appId:"798273057"}} initialSeed("${encoded.substring(0, 16)}",window.utimezone.london) name:"Europe/London",info:"${encoded.substring(16, 36)}",extras:"${encoded.substring(36)}""""
+
+            // Case 1: play.qobuz.com succeeds (preferred over open.qobuz.com)
+            playServer.enqueue(MockResponse().setBody("""<script src="/resources/7.1.0/bundle.js"></script>"""))
+            playServer.enqueue(MockResponse().setBody(playBundleBody))
             val client =
                 QobuzWebCredentialsClient(
                     client = OkHttpClient(),
                     openOrigin = openServer.url("").toString().trimEnd('/'),
                     playOrigin = playServer.url("").toString().trimEnd('/'),
                 )
-            val openCreds = client.fetch()
-            assertNotNull(openCreds)
-            assertEquals("123456789", openCreds!!.appId)
-            assertEquals("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", openCreds.normalizedSecrets)
-
-            // Case 2: open.qobuz.com fails 404 -> falls back to play.qobuz.com bundle
-            val secret = "fedcba9876543210fedcba9876543210"
-            val encoded = Base64.getEncoder().encodeToString(secret.toByteArray(Charsets.UTF_8)) + "Z".repeat(44)
-            openServer.enqueue(MockResponse().setResponseCode(404))
-            playServer.enqueue(MockResponse().setBody("""<script src="/resources/7.1.0/bundle.js"></script>"""))
-            playServer.enqueue(
-                MockResponse().setBody(
-                    """production:{api:{appId:"987654321"}} initialSeed("${encoded.substring(0, 16)}",window.utimezone.london) name:"Europe/London",info:"${encoded.substring(16, 36)}",extras:"${encoded.substring(36)}"""",
-                ),
-            )
             val playCreds = client.fetch()
             assertNotNull(playCreds)
-            assertEquals("987654321", playCreds!!.appId)
+            assertEquals("798273057", playCreds!!.appId)
             assertEquals(secret, playCreds.normalizedSecrets)
+            assertEquals(0, openServer.requestCount)
 
-            // Case 3: both fail -> returns null cleanly
-            openServer.enqueue(MockResponse().setResponseCode(500))
+            // Case 2: play.qobuz.com fails 404 -> falls back to open.qobuz.com
+            playServer.enqueue(MockResponse().setResponseCode(404))
+            openServer.enqueue(MockResponse().setBody("""<script src="/resources/1.2.3/app.js"></script>"""))
+            openServer.enqueue(
+                MockResponse().setBody("""app_id:"712109809",app_secret:"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa""""),
+            )
+            val openCreds = client.fetch()
+            assertNotNull(openCreds)
+            assertEquals("712109809", openCreds!!.appId)
+            assertEquals("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", openCreds.normalizedSecrets)
+
+            // Case 3: fetchCandidates returns play first, then open
+            playServer.enqueue(MockResponse().setBody("""<script src="/resources/7.1.0/bundle.js"></script>"""))
+            playServer.enqueue(MockResponse().setBody(playBundleBody))
+            openServer.enqueue(MockResponse().setBody("""<script src="/resources/1.2.3/app.js"></script>"""))
+            openServer.enqueue(
+                MockResponse().setBody("""app_id:"712109809",app_secret:"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa""""),
+            )
+            val candidates = client.fetchCandidates()
+            assertEquals(listOf("798273057", "712109809"), candidates.map { it.appId })
+
+            // Case 4: both fail -> returns null cleanly
             playServer.enqueue(MockResponse().setResponseCode(500))
+            openServer.enqueue(MockResponse().setResponseCode(500))
             assertNull(client.fetch())
         } finally {
             openServer.shutdown()

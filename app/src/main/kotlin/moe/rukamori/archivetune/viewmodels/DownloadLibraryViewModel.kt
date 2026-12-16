@@ -94,6 +94,8 @@ class DownloadLibraryViewModel
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QobuzQueueUiModel.Empty)
 
         val pendingQobuzRemoval = MutableStateFlow<List<moe.rukamori.archivetune.download.QobuzDownloadedItem>?>(null)
+        @Volatile
+        private var pendingSystemDeleteItems: List<QobuzDownloadedItem> = emptyList()
 
         fun requestRemoveQobuz(items: List<moe.rukamori.archivetune.download.QobuzDownloadedItem>) {
             if (items.isNotEmpty()) pendingQobuzRemoval.value = items
@@ -108,7 +110,36 @@ class DownloadLibraryViewModel
             pendingQobuzRemoval.value = null
             viewModelScope.launch(Dispatchers.IO) {
                 try {
-                    qobuzLibrary.remove(items)
+                    val result = qobuzLibrary.remove(items)
+                    if (result.hasPendingSystemDelete) {
+                        val sender = qobuzLibrary.createDeleteRequest(result.pendingDeleteUris)
+                        if (sender != null) {
+                            pendingSystemDeleteItems = result.pendingItems
+                            eventChannel.send(DownloadLibraryEvent.RequestSystemDelete(sender))
+                        } else {
+                            eventChannel.send(DownloadLibraryEvent.Message(R.string.download_action_failed))
+                        }
+                    } else if (result.failedIds.isNotEmpty()) {
+                        eventChannel.send(DownloadLibraryEvent.Message(R.string.download_action_failed))
+                    }
+                } catch (cancel: kotlinx.coroutines.CancellationException) {
+                    throw cancel
+                } catch (error: Exception) {
+                    eventChannel.send(DownloadLibraryEvent.Message(R.string.download_action_failed))
+                }
+            }
+        }
+
+        fun onSystemDeleteResult(confirmed: Boolean) {
+            val pending = pendingSystemDeleteItems
+            pendingSystemDeleteItems = emptyList()
+            if (pending.isEmpty()) return
+            viewModelScope.launch(Dispatchers.IO) {
+                try {
+                    val cleared = qobuzLibrary.finalizeRemoved(pending)
+                    if (confirmed && cleared.size < pending.size) {
+                        eventChannel.send(DownloadLibraryEvent.Message(R.string.download_action_failed))
+                    }
                 } catch (cancel: kotlinx.coroutines.CancellationException) {
                     throw cancel
                 } catch (error: Exception) {

@@ -18,7 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -271,7 +271,7 @@ internal fun CoverMorphLayer(
             .build()
     }
     val asyncPainter = rememberAsyncImagePainter(model = request)
-    val painterState by asyncPainter.state.collectAsState()
+    val painterState by asyncPainter.state.collectAsStateWithLifecycle()
     var currentPainter by remember { mutableStateOf<Painter?>(null) }
     var previousPainter by remember { mutableStateOf<Painter?>(null) }
     var lastLoadedUrl by remember { mutableStateOf<String?>(null) }

@@ -54,7 +54,7 @@ import androidx.compose.material3.TopAppBarScrollBehavior
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -151,8 +151,8 @@ fun TopPlaylistScreen(
     val haptics = rememberYumaHaptics()
     val focusManager = LocalFocusManager.current
     val playerConnection = LocalPlayerConnection.current ?: return
-    val isPlaying by playerConnection.isPlaying.collectAsState()
-    val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
+    val isPlaying by playerConnection.isPlaying.collectAsStateWithLifecycle()
+    val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
     val maxSize = viewModel.top
     val topDownloadScope = rememberCoroutineScope()
     val topDownloadUtil = moe.rukamori.archivetune.ui.main.LocalDownloadUtil.current
@@ -162,9 +162,9 @@ fun TopPlaylistScreen(
     val topJobId = "top_playlist:$maxSize"
     val topDownloadJob by remember(topJobId) {
         moe.rukamori.archivetune.download.PlaylistDownloadCoordinator.jobs.map { it[topJobId] }
-    }.collectAsState(initial = null)
+    }.collectAsStateWithLifecycle(initialValue = null)
 
-    val songs by viewModel.topSongs.collectAsState(null)
+    val songs by viewModel.topSongs.collectAsStateWithLifecycle(null)
     val mutableSongs = remember { mutableStateListOf<Song>() }
 
     val likeLength =
@@ -201,7 +201,7 @@ fun TopPlaylistScreen(
         }
     }
 
-    val sortType by viewModel.topPeriod.collectAsState()
+    val sortType by viewModel.topPeriod.collectAsStateWithLifecycle()
     val name = stringResource(R.string.my_top) + " $maxSize"
 
     val downloadUtil = LocalDownloadUtil.current

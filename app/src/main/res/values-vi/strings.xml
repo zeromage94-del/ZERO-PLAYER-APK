@@ -1190,7 +1190,7 @@
     <string name="spotify_reload_playlist_desc">Làm mới danh sách phát Spotify từ tài khoản của bạn.</string>
     <string name="spotify_no_tracks">Không tìm thấy bài hát Spotify nào.</string>
     <string name="ai_integration">Tích hợp AI</string>
-    <string name="ai_integration_desc">Cấu hình dịch thuật AI và tự động hóa cá nhân hóa.</string>
+    <string name="ai_integration_desc">Cấu hình AI để dịch lời bài hát thông minh và tạo Top Mixes cá nhân hóa trong thư viện.</string>
     <string name="ai_provider_settings">Nhà cung cấp</string>
     <string name="ai_api_key">Khóa API</string>
     <string name="ai_api_key_missing">Bắt buộc trước khi các tính năng AI có thể chạy.</string>

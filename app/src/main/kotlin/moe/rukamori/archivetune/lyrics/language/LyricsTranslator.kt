@@ -1,6 +1,7 @@
 package moe.rukamori.archivetune.lyrics.language
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.ai.AiLyricsDocumentParser
 import moe.rukamori.archivetune.ai.AiLyricsSegment
@@ -11,25 +12,36 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
+
+class GoogleTranslateRateLimitException(message: String) : IOException(message)
 
 object LyricsTranslator {
     private const val GOOGLE_PRIMARY_URL = "https://translate.googleapis.com/translate_a/single"
     private const val GOOGLE_FALLBACK_URL = "https://clients5.google.com/translate_a/single"
 
-    private const val MAX_BATCH_ITEMS = 50
-    private const val MAX_BATCH_CHARS = 4000
-    private const val BATCH_SEPARATOR = "\n\n;\n\n"
+    private const val MAX_BATCH_ITEMS = 20
+    private const val MAX_BATCH_CHARS = 1800
+    private const val MAX_SPLIT_REQUESTS_PER_BATCH = 12
+    private const val INTER_REQUEST_DELAY_MS = 120L
+    private const val RATE_LIMIT_BACKOFF_MS = 700L
     private const val MAX_CACHE_FILES = 200
     private val SAFE_CACHE_KEY_REGEX = Regex("[^a-zA-Z0-9._-]")
+    private val DOUBLE_BRACKET_MARKER_REGEX =
+        Regex("""(?:\[\s*\[|［\s*［|【\s*【)\s*(\d+)\s*(?:\]\s*\]|］\s*］|】\s*】)""")
+    private val SINGLE_BRACKET_MARKER_REGEX =
+        Regex("""(?:^|\n)\s*(?:\[|［|【)\s*(\d+)\s*(?:\]|］|】)\s*""")
 
-    private val client: OkHttpClient by lazy {
-        OkHttpClient.Builder()
+    internal val client: OkHttpClient by lazy {
+        moe.rukamori.archivetune.innertube.network.SharedHttpClient.newBuilder()
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(15, TimeUnit.SECONDS)
             .writeTimeout(15, TimeUnit.SECONDS)
+            .callTimeout(30, TimeUnit.SECONDS)
             .build()
     }
 
@@ -202,15 +214,22 @@ object LyricsTranslator {
         val cacheFile = resolveCacheFile(cacheDir, cacheKey, targetIso)
         if (cacheFile != null) {
             readCachedTranslations(cacheFile, document.segments)?.let { cached ->
-                return@withContext document.rebuild(cached)
+                return@withContext document.rebuild(cached, targetIso)
             }
         }
 
         val translatedSegments = mutableMapOf<Int, String>()
         val missingSegments = document.segments.filter { !translatedSegments.containsKey(it.id) }
         if (missingSegments.isNotEmpty()) {
-            missingSegments.chunkedForTranslator().forEach { batch ->
-                translateBatchViaGoogle(batch, targetIso, translatedSegments)
+            val batches = missingSegments.chunkedForTranslator()
+            batches.forEachIndexed { index, batch ->
+                if (index > 0) delay(INTER_REQUEST_DELAY_MS)
+                translateBatchWithTransport(
+                    batch = batch,
+                    targetIso = targetIso,
+                    out = translatedSegments,
+                    transport = { text, iso -> translateViaGoogle(text, iso) },
+                )
             }
         }
 
@@ -218,49 +237,102 @@ object LyricsTranslator {
             writeCachedTranslations(cacheFile, document.segments, translatedSegments)
         }
 
-        document.rebuild(translatedSegments)
+        document.rebuild(translatedSegments, targetIso)
     }
 
-    private fun translateBatchViaGoogle(
+    internal suspend fun translateBatchWithTransport(
         batch: List<AiLyricsSegment>,
         targetIso: String,
         out: MutableMap<Int, String>,
+        transport: suspend (String, String) -> String,
+        interRequestDelayMs: Long = INTER_REQUEST_DELAY_MS,
     ) {
+        val requestBudget = intArrayOf(MAX_SPLIT_REQUESTS_PER_BATCH)
+        translateBatchRecursive(
+            batch = batch,
+            targetIso = targetIso,
+            out = out,
+            transport = transport,
+            remainingBudget = requestBudget,
+            interRequestDelayMs = interRequestDelayMs,
+        )
+    }
+
+    private suspend fun translateBatchRecursive(
+        batch: List<AiLyricsSegment>,
+        targetIso: String,
+        out: MutableMap<Int, String>,
+        transport: suspend (String, String) -> String,
+        remainingBudget: IntArray,
+        interRequestDelayMs: Long,
+    ) {
+        if (batch.isEmpty()) return
+        if (remainingBudget[0] <= 0) {
+            throw IOException("Google Translate: limite de tentativas excedido para o lote")
+        }
+        remainingBudget[0]--
+
         if (batch.size == 1) {
             val segment = batch[0]
-            out[segment.id] = translateViaGoogle(segment.text, targetIso).trim()
+            out[segment.id] = transport(segment.text, targetIso).trim()
             return
         }
 
-        val joined = batch.joinToString(separator = BATCH_SEPARATOR) { it.text }
-        val translatedJoined = translateViaGoogle(joined, targetIso)
+        val payload = encodeNumberedBatch(batch)
+        val translatedJoined = transport(payload, targetIso)
         val parts = splitTranslatedBatch(translatedJoined, batch.size)
 
         if (parts != null) {
             batch.forEachIndexed { index, segment ->
                 out[segment.id] = parts[index].trim()
             }
-        } else {
-            batch.forEach { segment ->
-                out[segment.id] = translateViaGoogle(segment.text, targetIso).trim()
-            }
+            return
         }
+
+        // Binary split instead of line-by-line cascade to prevent HTTP 429 storms.
+        val mid = batch.size / 2
+        val left = batch.subList(0, mid)
+        val right = batch.subList(mid, batch.size)
+        if (interRequestDelayMs > 0L) delay(interRequestDelayMs)
+        translateBatchRecursive(left, targetIso, out, transport, remainingBudget, interRequestDelayMs)
+        if (interRequestDelayMs > 0L) delay(interRequestDelayMs)
+        translateBatchRecursive(right, targetIso, out, transport, remainingBudget, interRequestDelayMs)
     }
 
-    private fun splitTranslatedBatch(
+    internal fun encodeNumberedBatch(batch: List<AiLyricsSegment>): String =
+        batch.mapIndexed { index, segment -> "[[$index]] ${segment.text}" }.joinToString(separator = "\n")
+
+    internal fun splitTranslatedBatch(
         translated: String,
         expectedSize: Int,
     ): List<String>? {
-        val exact = translated.split(BATCH_SEPARATOR)
-        if (exact.size == expectedSize) return exact
-
-        val newlineSplit = translated.lines().filter { it.isNotBlank() }
-        if (newlineSplit.size == expectedSize) return newlineSplit
-
+        if (expectedSize <= 0) return emptyList()
+        extractByMarkerRegex(translated, DOUBLE_BRACKET_MARKER_REGEX, expectedSize)?.let { return it }
+        extractByMarkerRegex(translated, SINGLE_BRACKET_MARKER_REGEX, expectedSize)?.let { return it }
         return null
     }
 
-    private fun translateViaGoogle(
+    private fun extractByMarkerRegex(
+        translated: String,
+        regex: Regex,
+        expectedSize: Int,
+    ): List<String>? {
+        val matches = regex.findAll(translated).toList()
+        if (matches.size != expectedSize) return null
+        val extracted = ArrayList<String>(expectedSize)
+        for (expectedIndex in 0 until expectedSize) {
+            val match = matches[expectedIndex]
+            val parsedIndex = match.groupValues[1].toIntOrNull() ?: return null
+            if (parsedIndex != expectedIndex) return null
+            val contentStart = match.range.last + 1
+            val contentEnd = matches.getOrNull(expectedIndex + 1)?.range?.first ?: translated.length
+            if (contentEnd < contentStart) return null
+            extracted.add(translated.substring(contentStart, contentEnd).trim())
+        }
+        return extracted
+    }
+
+    private suspend fun translateViaGoogle(
         text: String,
         targetIso: String,
     ): String {
@@ -275,13 +347,28 @@ object LyricsTranslator {
         if (primaryResult.isSuccess) {
             return primaryResult.getOrThrow()
         }
+        val primaryError = primaryResult.exceptionOrNull()
+        if (primaryError is UnknownHostException || primaryError is SocketTimeoutException) {
+            throw IOException("Sem conexão com a internet para traduzir a letra.", primaryError)
+        }
+        if (primaryError is GoogleTranslateRateLimitException) {
+            delay(RATE_LIMIT_BACKOFF_MS)
+        }
 
-        return executeGoogleTranslateRequest(
-            baseUrl = GOOGLE_FALLBACK_URL,
-            clientParam = "dict-chrome-ex",
-            text = text,
-            targetIso = targetIso,
-        )
+        return try {
+            executeGoogleTranslateRequest(
+                baseUrl = GOOGLE_FALLBACK_URL,
+                clientParam = "dict-chrome-ex",
+                text = text,
+                targetIso = targetIso,
+            )
+        } catch (fallbackError: GoogleTranslateRateLimitException) {
+            throw GoogleTranslateRateLimitException(
+                "Google Translate limitou requisições (HTTP 429). Aguarde instantes ou use tradução por IA."
+            )
+        } catch (fallbackError: UnknownHostException) {
+            throw IOException("Sem conexão com a internet para traduzir a letra.", fallbackError)
+        }
     }
 
     private fun executeGoogleTranslateRequest(
@@ -304,7 +391,10 @@ object LyricsTranslator {
             .build()
 
         client.newCall(request).execute().use { response ->
-            if (response.code == 429 || !response.isSuccessful) {
+            if (response.code == 429) {
+                throw GoogleTranslateRateLimitException("Google Translate HTTP 429")
+            }
+            if (!response.isSuccessful) {
                 throw IOException("Google Translate HTTP ${response.code}")
             }
             val body = response.body.string()

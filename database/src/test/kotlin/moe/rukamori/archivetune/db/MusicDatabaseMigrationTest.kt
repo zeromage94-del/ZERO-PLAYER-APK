@@ -45,6 +45,22 @@ class MusicDatabaseMigrationTest {
     }
 
     @Test
+    fun everyVersionFrom1ToCurrentHasContinuousMigrationChain() {
+        val migrationsByStart = InternalDatabase.allMigrations(context).groupBy { it.startVersion }
+        for (start in 1 until 42) {
+            var current = start
+            var steps = 0
+            while (current < 42 && steps < 50) {
+                val next = migrationsByStart[current]?.maxByOrNull { it.endVersion }
+                assertNotNull("Missing migration path from version $current (starting from $start)", next)
+                current = next!!.endVersion
+                steps++
+            }
+            assertEquals("Migration chain from $start did not reach 42", 42, current)
+        }
+    }
+
+    @Test
     fun version37UpgradesToCurrentWithoutDataLoss() =
         runBlocking(Dispatchers.IO) {
             createDatabaseFromSchema(37) { seedLibrary() }

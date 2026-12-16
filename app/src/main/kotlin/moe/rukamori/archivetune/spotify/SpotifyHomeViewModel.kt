@@ -22,6 +22,8 @@ import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.innertube.models.ArtistItem
 import moe.rukamori.archivetune.models.SpotifyRecentItem
+import moe.rukamori.archivetune.network.NetworkMonitor
+import moe.rukamori.archivetune.network.onNetworkReconnected
 import moe.rukamori.archivetune.spotify.library.isSpotifySessionRejected
 import moe.rukamori.archivetune.spotify.models.SpotifyArtist
 import moe.rukamori.archivetune.spotify.models.SpotifyHomeFeed
@@ -38,6 +40,7 @@ import javax.inject.Inject
 class SpotifyHomeViewModel @Inject constructor(
     private val repository: SpotifyLibraryRepository,
     private val profileCache: SpotifyProfileCache,
+    private val networkMonitor: NetworkMonitor,
 ) : ViewModel() {
 
     private val _screenState = MutableStateFlow<SpotifyHomeScreenState>(SpotifyHomeScreenState.Loading)
@@ -47,12 +50,23 @@ class SpotifyHomeViewModel @Inject constructor(
     val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
 
     private var loadJob: Job? = null
+    @Volatile
+    private var showingCachedOnly: Boolean = false
 
     private val _navigationEvents = MutableSharedFlow<SpotifyHomeNavigationEvent>(extraBufferCapacity = 1)
     val navigationEvents: SharedFlow<SpotifyHomeNavigationEvent> = _navigationEvents.asSharedFlow()
 
     init {
         load()
+        viewModelScope.launch {
+            networkMonitor.isOnline.onNetworkReconnected().collect {
+                val current = _screenState.value
+                val isRecoverableError = current is SpotifyHomeScreenState.Error && !current.notAuthenticated
+                if (isRecoverableError || current is SpotifyHomeScreenState.Empty || current is SpotifyHomeScreenState.Loading || showingCachedOnly) {
+                    load(force = true)
+                }
+            }
+        }
     }
 
     fun onAction(action: SpotifyHomeAction) {
@@ -99,20 +113,29 @@ class SpotifyHomeViewModel @Inject constructor(
             }
 
             val cachedData = profileCache.restoreFromDataStore()
-            val hasCachedData = cachedData.recentItems.isNotEmpty() || cachedData.topTracks.isNotEmpty() || cachedData.frequentArtists.isNotEmpty()
+            val hasCachedData =
+                cachedData.recentItems.isNotEmpty() ||
+                    cachedData.topTracks.isNotEmpty() ||
+                    cachedData.frequentArtists.isNotEmpty() ||
+                    cachedData.sections.isNotEmpty()
 
             if (hasCachedData) {
                 if (_screenState.value !is SpotifyHomeScreenState.Success) {
-                    val cachedSections = mutableListOf<SpotifyHomeSection>()
-                    if (cachedData.topTracks.isNotEmpty()) {
-                        cachedSections.add(
-                            SpotifyHomeSection(
-                                title = "spotify_top_tracks",
-                                type = SectionType.TRACKS,
-                                tracks = cachedData.topTracks
+                    val cachedSections =
+                        if (cachedData.sections.isNotEmpty()) {
+                            cachedData.sections
+                        } else if (cachedData.topTracks.isNotEmpty()) {
+                            listOf(
+                                SpotifyHomeSection(
+                                    title = "spotify_top_tracks",
+                                    type = SectionType.TRACKS,
+                                    tracks = cachedData.topTracks,
+                                ),
                             )
-                        )
-                    }
+                        } else {
+                            emptyList()
+                        }
+                    showingCachedOnly = true
                     _screenState.update {
                         SpotifyHomeScreenState.Success(
                             sections = cachedSections,
@@ -238,17 +261,28 @@ class SpotifyHomeViewModel @Inject constructor(
                 if (recentItems.isEmpty()) {
                     recentItems = cachedData.recentItems
                 }
+                if (sections.isEmpty() && cachedData.sections.isNotEmpty()) {
+                    sections.addAll(cachedData.sections)
+                }
 
-                if (recentItems.isNotEmpty() || topTracksList.isNotEmpty() || frequentArtists.isNotEmpty()) {
+                val allNetworkCallsFailed = feed.all.none { it.isSuccess }
+
+                if (!allNetworkCallsFailed && (recentItems.isNotEmpty() || topTracksList.isNotEmpty() || frequentArtists.isNotEmpty() || sections.isNotEmpty())) {
                     profileCache.persistToDataStore(
                         recentItems = recentItems,
                         topTracks = topTracksList.ifEmpty { cachedData.topTracks },
                         frequentArtists = frequentArtists,
+                        sections = sections,
                     )
                 }
 
                 if (sections.isEmpty() && recentItems.isEmpty() && frequentArtists.isEmpty()) {
-                    _screenState.update { SpotifyHomeScreenState.Empty }
+                    if (allNetworkCallsFailed) {
+                        _screenState.update { SpotifyHomeScreenState.Error(R.string.error_unknown) }
+                    } else {
+                        showingCachedOnly = false
+                        _screenState.update { SpotifyHomeScreenState.Empty }
+                    }
                 } else {
                     val success =
                         SpotifyHomeScreenState.Success(
@@ -257,12 +291,15 @@ class SpotifyHomeViewModel @Inject constructor(
                             frequentArtists = frequentArtists,
                         )
                     _screenState.update { success }
-                    lastNetworkSuccess =
-                        NetworkSnapshot(
-                            loadedAtMs = System.currentTimeMillis(),
-                            tokenHash = SpotifyGraphqlClient.accessToken?.hashCode(),
-                            state = success,
-                        )
+                    if (!allNetworkCallsFailed) {
+                        showingCachedOnly = false
+                        lastNetworkSuccess =
+                            NetworkSnapshot(
+                                loadedAtMs = System.currentTimeMillis(),
+                                tokenHash = SpotifyGraphqlClient.accessToken?.hashCode(),
+                                state = success,
+                            )
+                    }
                 }
 
             } catch (e: CancellationException) {

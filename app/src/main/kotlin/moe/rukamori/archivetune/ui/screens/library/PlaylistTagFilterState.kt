@@ -8,7 +8,7 @@ package moe.rukamori.archivetune.ui.screens.library
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import moe.rukamori.archivetune.constants.PlaylistTagsFilterKey
@@ -18,7 +18,7 @@ import moe.rukamori.archivetune.utils.rememberPreference
 
 @Composable
 internal fun rememberPlaylistTagFilterState(database: MusicDatabase): Pair<Set<String>, (Set<String>) -> Unit> {
-    val allTags: List<TagEntity>? by database.allTags().collectAsState(initial = null)
+    val allTags: List<TagEntity>? by database.allTags().collectAsStateWithLifecycle(initialValue = null)
     val (selectedTagsFilter, onSelectedTagsFilterChange) = rememberPreference(PlaylistTagsFilterKey, "")
     val selectedTagIds =
         remember(selectedTagsFilter) {

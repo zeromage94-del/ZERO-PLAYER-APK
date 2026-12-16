@@ -24,6 +24,7 @@ internal data class RawTrack(
     val beginMs: Long? = null,
     val endMs: Long? = null,
     val durationMs: Long? = null,
+    val isUserGenerated: Boolean = false,
 )
 
 internal data class RawLine(
@@ -131,13 +132,19 @@ internal object TtmlSpanHandler {
             .filter { it.hasLocalName(containerName) }
             .forEach { container ->
                 val language = container.attribute("lang")
+                val isUserGenerated = container.getAttribute("data-archivetune") == "translation"
                 container.descendantElements()
                     .filter { it.hasLocalName("text") }
                     .forEach textLoop@{ textElement ->
                         val lineKey = textElement.attribute("for")?.removePrefix("#") ?: return@textLoop
-                        val track = parseGenericTrack(textElement, language, timingContext)
+                        val track = parseGenericTrack(textElement, language, timingContext, isUserGenerated)
                         if (track.text.isNotBlank()) {
-                            result.getOrPut(lineKey) { mutableListOf() } += track
+                            val list = result.getOrPut(lineKey) { mutableListOf() }
+                            if (isUserGenerated) {
+                                list.add(0, track)
+                            } else {
+                                list += track
+                            }
                         }
                     }
             }
@@ -161,6 +168,11 @@ internal object TtmlSpanHandler {
                         ?: content.backgrounds.joinToString(separator = " ") { it.text.normalizedText() }
                 if (visibleText.isBlank()) return@mapIndexedNotNull null
 
+                val headLineTranslations = key?.let(headTranslations::get).orEmpty()
+                val userHeadTranslations = headLineTranslations.filter { it.isUserGenerated }
+                val otherHeadTranslations = headLineTranslations.filterNot { it.isUserGenerated }
+                val orderedTranslations = userHeadTranslations + content.translations + otherHeadTranslations
+
                 RawLine(
                     key = key,
                     sourceOrder = index,
@@ -170,7 +182,7 @@ internal object TtmlSpanHandler {
                     agentId = paragraph.inheritedAttribute("agent")?.removePrefix("#"),
                     main = content.main.copy(text = mainText),
                     backgrounds = content.backgrounds,
-                    translations = content.translations + key?.let(headTranslations::get).orEmpty(),
+                    translations = orderedTranslations,
                     romanizations = content.romanizations + key?.let(headRomanizations::get).orEmpty(),
                 )
             }.toList()
@@ -265,6 +277,7 @@ internal object TtmlSpanHandler {
         element: Element,
         inheritedLanguage: String?,
         timingContext: TimingContext,
+        isUserGenerated: Boolean = false,
     ): RawTrack {
         val language = element.attribute("lang") ?: inheritedLanguage
         val builder = TrackBuilder(language)
@@ -273,7 +286,7 @@ internal object TtmlSpanHandler {
             beginMs = element.attribute("begin")?.let { TtmlTimeParser.parseTime(it, timingContext) },
             endMs = element.attribute("end")?.let { TtmlTimeParser.parseTime(it, timingContext) },
             durationMs = element.attribute("dur")?.let { TtmlTimeParser.parseTime(it, timingContext) },
-        )
+        ).copy(isUserGenerated = isUserGenerated)
     }
 
     private fun parseGenericNodes(
@@ -416,6 +429,7 @@ internal object TtmlSpanHandler {
             text = rawTrack.text.normalizedEdgeWhitespace(),
             language = rawTrack.language,
             segments = normalizedSegments,
+            isUserGenerated = rawTrack.isUserGenerated,
         )
     }
 

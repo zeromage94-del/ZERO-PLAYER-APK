@@ -1555,7 +1555,7 @@
     <string name="spotify_liked_songs">Lagu yang Disukai</string>
     <string name="login_success">Berhasil masuk</string>
     <string name="ai_integration">Integrasi AI</string>
-    <string name="ai_integration_desc">Konfigurasikan terjemahan AI dan otomatisasi pengguna yang dipersonalisasi</string>
+    <string name="ai_integration_desc">Konfigurasikan AI untuk terjemahan lirik cerdas dan Top Mixes yang dipersonalisasi di perpustakaan Anda.</string>
     <string name="ai_provider_settings">Penyedia</string>
     <string name="ai_api_key">Kunci API</string>
     <string name="ai_api_key_missing">Diperlukan sebelum fitur AI dapat berjalan.</string>

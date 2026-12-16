@@ -31,11 +31,12 @@ object LanSyncClient {
     private val discoveryProbeBytes = "ZERO_SYNC_DISCOVER".toByteArray(Charsets.UTF_8)
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
 
-    private val client: OkHttpClient by lazy {
-        OkHttpClient.Builder()
+    internal val client: OkHttpClient by lazy {
+        moe.rukamori.archivetune.innertube.network.SharedHttpClient.newBuilder()
             .connectTimeout(8, TimeUnit.SECONDS)
             .readTimeout(15, TimeUnit.SECONDS)
             .writeTimeout(15, TimeUnit.SECONDS)
+            .callTimeout(0, TimeUnit.SECONDS)
             .followRedirects(false)
             .followSslRedirects(false)
             .build()

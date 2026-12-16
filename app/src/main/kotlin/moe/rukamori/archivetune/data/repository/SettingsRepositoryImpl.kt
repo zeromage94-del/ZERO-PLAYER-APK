@@ -3,12 +3,15 @@ package moe.rukamori.archivetune.data.repository
 import android.content.Context
 import androidx.datastore.preferences.core.edit
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.constants.AppFontPreference
 import moe.rukamori.archivetune.constants.LastDarkMutedColorKey
@@ -29,11 +32,18 @@ import javax.inject.Singleton
 class SettingsRepositoryImpl @Inject constructor(
     @ApplicationContext private val context: Context
 ) : SettingsRepository {
-    private val prefs = context.getSharedPreferences("_settings", Context.MODE_PRIVATE)
-    private val sharedPrefs = context.getSharedPreferences("yuma_prefs", Context.MODE_PRIVATE)
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val prefs by lazy { context.getSharedPreferences("_settings", Context.MODE_PRIVATE) }
+    private val sharedPrefs by lazy { context.getSharedPreferences("yuma_prefs", Context.MODE_PRIVATE) }
 
-    private val _settingsFlow = MutableStateFlow(loadSettings())
+    private val _settingsFlow = MutableStateFlow(UserSettings())
     override val userSettings: Flow<UserSettings> = _settingsFlow.asStateFlow()
+
+    init {
+        ioScope.launch {
+            _settingsFlow.value = loadSettings()
+        }
+    }
 
     override val lyricsRomanizationPrefsFlow: Flow<LyricsRomanizationPreferences> = context.dataStore.data.map { preferences ->
         LyricsRomanizationPreferences(

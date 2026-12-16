@@ -53,42 +53,50 @@ internal class InnerTubeHttp {
 
     var proxy: Proxy? = null
         set(value) {
+            if (field == value) return
             field = value
             rebuildClient()
         }
 
     var proxyUsername: String? = null
         set(value) {
+            if (field == value) return
             field = value
             rebuildClient()
         }
 
     var proxyPassword: String? = null
         set(value) {
+            if (field == value) return
             field = value
             rebuildClient()
         }
 
     var proxySelector: RotatingProxySelector? = null
         set(value) {
+            if (field == value) return
             field = value
             rebuildClient()
         }
 
     var dns: Dns = Dns.SYSTEM
         set(value) {
+            if (field == value) return
             field = value
             rebuildClient()
         }
 
+    @Volatile
     private var httpClient: HttpClient = createClient()
 
     val client: HttpClient
         get() = httpClient
 
+    @Synchronized
     private fun rebuildClient() {
-        httpClient.close()
+        val previous = httpClient
         httpClient = createClient()
+        runCatching { previous.close() }
     }
 
     @OptIn(ExperimentalSerializationApi::class)

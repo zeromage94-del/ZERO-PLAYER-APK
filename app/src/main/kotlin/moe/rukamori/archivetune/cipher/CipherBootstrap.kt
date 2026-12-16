@@ -39,7 +39,8 @@ object CipherBootstrap {
         }
 
         val appContext = context.applicationContext
-        val cacheDir = File(appContext.noBackupFilesDir, "mori_cipher")
+        // Lazy para evitar DiskRead/DiskWrite na main thread (StrictMode) durante o cold start.
+        val cacheDir by lazy { File(appContext.noBackupFilesDir, "mori_cipher") }
 
         CipherBridge.registerFactory(CipherEngineType.RHINO) {
             MoriCipherRuntime.initialize(
