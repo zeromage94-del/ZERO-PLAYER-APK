@@ -12,7 +12,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.db.MusicDatabase
@@ -30,7 +30,14 @@ class LocalSongsViewModel
         private val localSongScanner: LocalSongScanner,
     ) : ViewModel() {
         private val _scanState = MutableStateFlow(LocalSongsScanState())
-        val scanState = _scanState.asStateFlow()
+        val scanState =
+            combine(_scanState, localSongScanner.isScanning) { state, scannerBusy ->
+                state.copy(isScanning = state.isScanning || scannerBusy)
+            }.stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(5_000),
+                LocalSongsScanState(isScanning = localSongScanner.isScanning.value),
+            )
 
         val songs =
             database.localSongs().stateIn(
@@ -40,7 +47,7 @@ class LocalSongsViewModel
             )
 
         fun scanDevice(scanConfig: LocalSongScanConfig = LocalSongScanConfig()) {
-            if (_scanState.value.isScanning) return
+            if (_scanState.value.isScanning || localSongScanner.isScanning.value) return
             viewModelScope.launch(Dispatchers.IO) {
                 _scanState.value = _scanState.value.copy(isScanning = true, errorMessage = null)
                 runCatching { localSongScanner.scanDevice(scanConfig) }

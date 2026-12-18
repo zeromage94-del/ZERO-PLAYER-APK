@@ -47,4 +47,35 @@ class SmartPlaylistEngineTest {
         assertEquals(listOf("s3", "s1", "s2"), SmartPlaylistEngine.evaluate(SmartPlaylistPreset.TOP_50, all, formats, now).map { it.id })
         assertEquals("s2", SmartPlaylistEngine.evaluate(SmartPlaylistPreset.FORGOTTEN, all, formats, now).first().id)
     }
+
+    @Test
+    fun `recognizes local FLAC tracks with dateModified and deduplicates synced plus local copies`() {
+        val now = LocalDateTime.of(2026, 12, 17, 12, 0)
+        val synced = Song(
+            song = SongEntity(id = "yt_1", title = "Vanished", dateDownload = now.minusDays(1)),
+            artists = emptyList(),
+            album = null,
+        )
+        val localDup = Song(
+            song = SongEntity(id = "content://media/external/audio/media/1", title = "Vanished", isLocal = true, dateModified = now.minusDays(2)),
+            artists = emptyList(),
+            album = null,
+        )
+        val localOnly = Song(
+            song = SongEntity(id = "content://media/external/audio/media/2", title = "Local HiRes", isLocal = true, dateModified = now.minusDays(3)),
+            artists = emptyList(),
+            album = null,
+        )
+        val formats = mapOf(
+            "yt_1" to FormatEntity(id = "yt_1", itag = -1, mimeType = "audio/flac", codecs = "flac", bitrate = 1_000_000, sampleRate = 44_100, contentLength = 25_000_000L, loudnessDb = null, playbackUrl = null, bitsPerSample = 16),
+            "content://media/external/audio/media/1" to FormatEntity(id = "content://media/external/audio/media/1", itag = -1, mimeType = "audio/flac", codecs = "flac", bitrate = 1_000_000, sampleRate = 44_100, contentLength = 25_000_000L, loudnessDb = null, playbackUrl = null, bitsPerSample = 16),
+            "content://media/external/audio/media/2" to FormatEntity(id = "content://media/external/audio/media/2", itag = -1, mimeType = "audio/mp4", codecs = "flac", bitrate = 2_600_000, sampleRate = 96_000, contentLength = 70_000_000L, loudnessDb = null, playbackUrl = null, bitsPerSample = 24),
+        )
+        val all = listOf(synced, localDup, localOnly)
+
+        assertEquals(listOf("content://media/external/audio/media/2"), SmartPlaylistEngine.evaluate(SmartPlaylistPreset.HI_RES, all, formats, now).map { it.id })
+        assertEquals(listOf("yt_1", "content://media/external/audio/media/2"), SmartPlaylistEngine.evaluate(SmartPlaylistPreset.FLAC_OFFLINE, all, formats, now).map { it.id })
+        assertEquals(listOf("yt_1", "content://media/external/audio/media/2"), SmartPlaylistEngine.evaluate(SmartPlaylistPreset.RECENT_30D, all, formats, now).map { it.id })
+        assertEquals(2, SmartPlaylistEngine.evaluate(SmartPlaylistPreset.FORGOTTEN, all, formats, now).size)
+    }
 }

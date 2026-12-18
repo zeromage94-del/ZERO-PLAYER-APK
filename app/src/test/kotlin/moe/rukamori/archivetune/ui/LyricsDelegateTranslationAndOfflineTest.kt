@@ -230,6 +230,50 @@ class LyricsDelegateTranslationAndOfflineTest {
         assertEquals("track_2", delegate.parsedLyrics.value.trackId)
     }
 
+    @Test
+    fun `translateLyrics falls back to standard translator when AI hits transient timeout`() = runTest(testDispatcher) {
+        val delegate = createDelegate(backgroundScope)
+        lyricsRepository.stored["track_1"] = LyricsEntity(
+            id = "track_1",
+            lyrics = "[00:01.00] Hello world",
+        )
+        translationUseCase.onTranslateAi = { _, _ ->
+            throw moe.rukamori.archivetune.ai.AiServiceException("timeout", status = 408)
+        }
+        translationUseCase.onTranslateStandard = { _, _, _ ->
+            "[00:01.00] Hello world\n[00:01.00] Olá mundo"
+        }
+
+        delegate.translateLyrics(langCode = "PORTUGUESE", useAi = true)
+        runCurrent()
+        advanceUntilIdle()
+
+        assertEquals(1, translationUseCase.aiCalls)
+        assertEquals(1, translationUseCase.standardCalls)
+        assertEquals(null, uiStateFlow.value.aiTranslationError)
+        assertEquals("Olá mundo", uiStateFlow.value.lyricsList.first().providerTranslationText)
+    }
+
+    @Test
+    fun `translateLyrics does not hide rejected API key error behind fallback`() = runTest(testDispatcher) {
+        val delegate = createDelegate(backgroundScope)
+        lyricsRepository.stored["track_1"] = LyricsEntity(
+            id = "track_1",
+            lyrics = "[00:01.00] Hello world",
+        )
+        translationUseCase.onTranslateAi = { _, _ ->
+            throw moe.rukamori.archivetune.ai.AiServiceException("Unauthorized", status = 401)
+        }
+
+        delegate.translateLyrics(langCode = "PORTUGUESE", useAi = true)
+        runCurrent()
+        advanceUntilIdle()
+
+        assertEquals(1, translationUseCase.aiCalls)
+        assertEquals(0, translationUseCase.standardCalls)
+        assertNotNull(uiStateFlow.value.aiTranslationError)
+    }
+
     private class FakeLyricsRepository : LyricsRepository {
         val stored = mutableMapOf<String, LyricsEntity>()
         val saved = mutableListOf<Triple<String, String, String>>()

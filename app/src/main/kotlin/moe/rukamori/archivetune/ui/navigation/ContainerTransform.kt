@@ -383,9 +383,12 @@ internal fun containerTransformKeyForEntry(entry: NavBackStackEntry): String? {
         "spotify_playlist/{playlistId}",
         -> args.getString("playlistId")?.let { "playlist-$it" }
 
-        "auto_playlist/{playlist}",
-        "cache_playlist/{playlist}",
-        -> args.getString("playlist")?.let { "playlist-$it" }
+        "auto_playlist/{playlist}" ->
+            args.getString("playlist")
+                ?.takeUnless { it == "downloaded" }
+                ?.let { "playlist-$it" }
+
+        "cache_playlist/{playlist}" -> args.getString("playlist")?.let { "playlist-$it" }
 
         "top_playlist/{top}" -> args.getString("top")?.let { "playlist-$it" }
 

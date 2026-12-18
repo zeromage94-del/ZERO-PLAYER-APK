@@ -106,6 +106,7 @@ class LibrarySongsViewModel
         database: MusicDatabase,
         downloadUtil: DownloadUtil,
         private val syncUtils: SyncUtils,
+        private val localSongScanner: moe.rukamori.archivetune.localmedia.LocalSongScanner,
     ) : ViewModel() {
         private val _isRefreshing = MutableStateFlow(false)
         val isRefreshing = _isRefreshing.asStateFlow()
@@ -156,7 +157,7 @@ class LibrarySongsViewModel
                                     .flowOn(Dispatchers.IO)
                                     .map { songs ->
                                         songs.filter { song: Song ->
-                                            completedIds.contains(song.id) &&
+                                            (completedIds.contains(song.id) || song.song.dateDownload != null) &&
                                                 (!hideYtmLikedSongs || !(song.song.likedYtm && !song.song.likedSpotify))
                                         }
                                     }.map { songs ->
@@ -199,8 +200,13 @@ class LibrarySongsViewModel
                 try {
                     when (filter) {
                         SongFilter.LIKED -> syncUtils.syncLikedSongs()
-                        SongFilter.LIBRARY -> syncUtils.syncLibrarySongs()
-                        SongFilter.DOWNLOADED -> Unit
+                        SongFilter.LIBRARY -> {
+                            runCatching { localSongScanner.scanIfPermitted() }
+                            syncUtils.syncLibrarySongs()
+                        }
+                        SongFilter.DOWNLOADED -> {
+                            runCatching { localSongScanner.scanIfPermitted() }
+                        }
                     }
                 } catch (e: Exception) {
                     reportException(e)
@@ -507,7 +513,19 @@ class LibraryMixViewModel
         private val syncUtils: SyncUtils,
         observeLibraryTopMixes: ObserveLibraryTopMixesUseCase,
         private val refreshLibraryTopMixes: RefreshLibraryTopMixesUseCase,
+        private val localSongScanner: moe.rukamori.archivetune.localmedia.LocalSongScanner,
     ) : ViewModel() {
+        init {
+            // Recuperação automática após reinstalação: se o banco ainda não tem faixas locais e a
+            // permissão de áudio já está concedida, indexa imediatamente as pastas de música/downloads.
+            viewModelScope.launch(Dispatchers.IO) {
+                runCatching {
+                    if (database.localSongIds().isEmpty()) {
+                        localSongScanner.scanIfPermitted()
+                    }
+                }
+            }
+        }
         private val _isRefreshing = MutableStateFlow(false)
         val isRefreshing = _isRefreshing.asStateFlow()
         private val _isTopMixRefreshing = MutableStateFlow(false)
@@ -632,6 +650,7 @@ class LibraryMixViewModel
             _isRefreshing.value = true
             viewModelScope.launch(Dispatchers.IO) {
                 try {
+                    runCatching { localSongScanner.scanIfPermitted() }
                     syncUtils.performFullSync()
                     syncUtils.trySpotifyAutoSync(authoritative = true)
                     refreshTopMixesInternal(isInitialGeneration = false)

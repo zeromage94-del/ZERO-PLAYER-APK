@@ -6,18 +6,30 @@
 
 package moe.rukamori.archivetune.localmedia
 
+import android.Manifest
 import android.content.ContentUris
 import android.content.Context
+import android.content.pm.PackageManager
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.R
+import moe.rukamori.archivetune.constants.LocalSongsExcludedFoldersKey
+import moe.rukamori.archivetune.constants.LocalSongsIncludedFoldersKey
+import moe.rukamori.archivetune.constants.LocalSongsMinDurationSecondsKey
 import moe.rukamori.archivetune.db.MusicDatabase
 import moe.rukamori.archivetune.db.entities.AlbumArtistMap
 import moe.rukamori.archivetune.db.entities.AlbumEntity
@@ -28,7 +40,9 @@ import moe.rukamori.archivetune.db.entities.Song
 import moe.rukamori.archivetune.db.entities.SongAlbumMap
 import moe.rukamori.archivetune.db.entities.SongArtistMap
 import moe.rukamori.archivetune.db.entities.SongEntity
+import moe.rukamori.archivetune.download.LibraryCheck
 import moe.rukamori.archivetune.lyrics.parsing.LrcParser
+import moe.rukamori.archivetune.utils.dataStore
 import timber.log.Timber
 import java.io.File
 import java.io.FileOutputStream
@@ -39,6 +53,7 @@ import java.time.ZoneId
 import java.util.Locale
 import java.util.UUID
 import javax.inject.Inject
+import javax.inject.Singleton
 
 data class LocalSongScanConfig(
     val minimumDurationSeconds: Int = 0,
@@ -82,15 +97,51 @@ data class LocalSongScanSummary(
     val removedSongs: Int,
 )
 
+@Singleton
 class LocalSongScanner
     @Inject
     constructor(
         @ApplicationContext private val context: Context,
         private val database: MusicDatabase,
     ) {
+        private val scanMutex = Mutex()
+        private val _isScanning = MutableStateFlow(false)
+        val isScanning: StateFlow<Boolean> = _isScanning.asStateFlow()
+
+        fun hasAudioPermission(): Boolean {
+            val permission =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    Manifest.permission.READ_MEDIA_AUDIO
+                } else {
+                    Manifest.permission.READ_EXTERNAL_STORAGE
+                }
+            return ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+        }
+
+        /**
+         * Executa varredura usando as preferências salvas caso a permissão de áudio já esteja concedida.
+         * Usado na recuperação automática pós-reinstalação e no pull-to-refresh da Biblioteca.
+         */
+        suspend fun scanIfPermitted(configOverride: LocalSongScanConfig? = null): LocalSongScanSummary? {
+            if (!hasAudioPermission() || _isScanning.value) return null
+            val config =
+                configOverride ?: run {
+                    val prefs = context.dataStore.data.first()
+                    LocalSongScanConfig(
+                        minimumDurationSeconds = prefs[LocalSongsMinDurationSecondsKey] ?: 0,
+                        includedFolders = prefs[LocalSongsIncludedFoldersKey].orEmpty(),
+                        excludedFolders = prefs[LocalSongsExcludedFoldersKey].orEmpty(),
+                    )
+                }
+            return scanDevice(config)
+        }
+
         suspend fun scanDevice(scanConfig: LocalSongScanConfig = LocalSongScanConfig()): LocalSongScanSummary =
-            withContext(Dispatchers.IO) {
-                val snapshot = queryTracks(scanConfig)
+            scanMutex.withLock {
+                _isScanning.value = true
+                try {
+                    withContext(Dispatchers.IO) {
+                        val snapshot = queryTracks(scanConfig)
                 database.withTransaction {
                     val existingLocalIds = localSongIds()
                     val scannedIds = snapshot.tracks.map(LocalTrackRecord::id)
@@ -164,6 +215,11 @@ class LocalSongScanner
 
                     snapshot.tracks.forEach { track ->
                         val existingSong = existingSongs[track.id]?.song
+                        val fallbackTimestamp = track.dateModified ?: LocalDateTime.now()
+                        val resolvedInLibrary = existingSong?.inLibrary ?: fallbackTimestamp
+                        val resolvedDateDownload =
+                            existingSong?.dateDownload
+                                ?: if (track.isZeroPlayerDownloadFolder) fallbackTimestamp else null
                         upsert(
                             SongEntity(
                                 id = track.id,
@@ -179,8 +235,8 @@ class LocalSongScanner
                                 liked = existingSong?.liked ?: false,
                                 likedDate = existingSong?.likedDate,
                                 totalPlayTime = existingSong?.totalPlayTime ?: 0L,
-                                inLibrary = null,
-                                dateDownload = existingSong?.dateDownload,
+                                inLibrary = resolvedInLibrary,
+                                dateDownload = resolvedDateDownload,
                                 isLocal = true,
                             ),
                         )
@@ -189,13 +245,14 @@ class LocalSongScanner
                                 id = track.id,
                                 itag = -1,
                                 mimeType = track.mimeType,
-                                codecs = "",
+                                codecs = track.codecs,
                                 bitrate = track.bitrate,
-                                sampleRate = null,
+                                sampleRate = track.sampleRate,
                                 contentLength = track.sizeBytes,
                                 loudnessDb = null,
                                 perceptualLoudnessDb = null,
                                 playbackUrl = null,
+                                bitsPerSample = track.bitsPerSample,
                             ),
                         )
                         deleteSongArtistMaps(track.id)
@@ -230,6 +287,10 @@ class LocalSongScanner
                         scannedSongs = snapshot.tracks.size,
                         removedSongs = removedIds.size,
                     )
+                }
+            }
+                } finally {
+                    _isScanning.value = false
                 }
             }
 
@@ -357,11 +418,31 @@ class LocalSongScanner
                         if (shouldExcludeFolder(normalizedFolderPath, sanitizedExcludedFolders)) {
                             continue
                         }
-                        val displayName = cursor.getString(displayNameIndex)
-                        val mimeType = cursor.getString(mimeTypeIndex)?.takeIf(String::isNotBlank) ?: "audio/*"
-                        if (!SupportedLocalAudio.isSupported(displayName, mimeType)) {
+                        if (sanitizedIncludedFolders.isEmpty() && isDefaultNoiseFolder(normalizedFolderPath)) {
                             continue
                         }
+                        val displayName = cursor.getString(displayNameIndex)
+                        val rawMimeType = cursor.getString(mimeTypeIndex)?.takeIf(String::isNotBlank) ?: "audio/*"
+                        if (!SupportedLocalAudio.isSupported(displayName, rawMimeType)) {
+                            continue
+                        }
+                        val isFlacCandidate =
+                            displayName?.endsWith(".flac", ignoreCase = true) == true ||
+                                rawMimeType.contains("flac", ignoreCase = true)
+                        val flacInfo = if (isFlacCandidate) inspectFlacHeader(contentUri) else null
+                        val mimeType =
+                            when {
+                                flacInfo != null || isFlacCandidate -> "audio/flac"
+                                else -> rawMimeType
+                            }
+                        val codecs =
+                            when {
+                                flacInfo != null || isFlacCandidate -> "flac"
+                                displayName?.endsWith(".mp3", ignoreCase = true) == true -> "mp3"
+                                displayName?.endsWith(".opus", ignoreCase = true) == true -> "opus"
+                                displayName?.endsWith(".m4a", ignoreCase = true) == true -> "aac"
+                                else -> ""
+                            }
                         val artistValue = normalizeArtistName(cursor.getString(artistIndex), unknownArtist)
                         val splitArtists = splitArtistNames(artistValue).ifEmpty { listOf(unknownArtist) }
                         val mediaStoreArtistId = cursor.getLongOrNull(artistIdIndex)
@@ -433,6 +514,10 @@ class LocalSongScanner
                                 sizeBytes = sizeBytes,
                                 bitrate = bitrate,
                                 mimeType = mimeType,
+                                codecs = codecs,
+                                sampleRate = flacInfo?.sampleRate,
+                                bitsPerSample = flacInfo?.bitsPerSample,
+                                isZeroPlayerDownloadFolder = isZeroPlayerDownloadFolder(normalizedFolderPath),
                                 thumbnailUrl = thumbnailUrl,
                                 embeddedLyrics = embeddedLyrics,
                             )
@@ -666,6 +751,36 @@ class LocalSongScanner
             return normalizedAbsoluteFolder.takeIf(String::isNotEmpty)?.lowercase(Locale.ROOT)
         }
 
+        private fun inspectFlacHeader(contentUri: Uri): LibraryCheck.FlacInfo? =
+            runCatching {
+                context.contentResolver.openInputStream(contentUri)?.use { input ->
+                    val header = ByteArray(42)
+                    var read = 0
+                    while (read < header.size) {
+                        val n = input.read(header, read, header.size - read)
+                        if (n <= 0) break
+                        read += n
+                    }
+                    if (read >= 42) LibraryCheck.parseStreamInfo(header) else null
+                }
+            }.getOrNull()
+
+        private fun isDefaultNoiseFolder(folderPath: String?): Boolean {
+            if (folderPath.isNullOrEmpty()) return false
+            val segments = folderPath.split('/')
+            return segments.any { seg -> seg in DefaultNoiseFolderSegments } ||
+                DefaultNoiseFolderPrefixes.any { prefix ->
+                    folderPath == prefix || folderPath.startsWith("$prefix/") || folderPath.contains("/$prefix/")
+                }
+        }
+
+        private fun isZeroPlayerDownloadFolder(folderPath: String?): Boolean {
+            if (folderPath.isNullOrEmpty()) return false
+            return ZeroPlayerDownloadFolders.any { folder ->
+                folderPath == folder || folderPath.startsWith("$folder/")
+            }
+        }
+
         private fun shouldIncludeFolder(
             folderPath: String?,
             includedFolders: Set<String>,
@@ -722,6 +837,10 @@ class LocalSongScanner
             val sizeBytes: Long,
             val bitrate: Int,
             val mimeType: String,
+            val codecs: String,
+            val sampleRate: Int?,
+            val bitsPerSample: Int?,
+            val isZeroPlayerDownloadFolder: Boolean,
             val thumbnailUrl: String?,
             val embeddedLyrics: String?,
         )
@@ -741,11 +860,37 @@ class LocalSongScanner
             val artistIds: List<String>,
         )
 
-        private companion object {
+        internal companion object {
             val AlbumArtUri: Uri = Uri.parse("content://media/external/audio/albumart")
             val ArtistSeparators = Regex("[,;/&]")
             const val LocalArtworkDirectoryName = "local_music_artwork"
             const val LogTag = "LocalSongScanner"
             const val SqlBatchSize = 900
+            val DefaultNoiseFolderSegments =
+                setOf(
+                    "whatsapp audio",
+                    "whatsapp voice notes",
+                    "telegram audio",
+                    "recordings",
+                    "voice recorder",
+                    "call",
+                    "calls",
+                    "alarms",
+                    "notifications",
+                    "ringtones",
+                )
+            val DefaultNoiseFolderPrefixes =
+                listOf(
+                    "android/media/com.whatsapp",
+                    "android/media/org.telegram",
+                )
+            val ZeroPlayerDownloadFolders =
+                listOf(
+                    "music/zeroplayer",
+                    "music/yumaplayer",
+                    "music/zeromusic",
+                    "download/zeroplayer",
+                    "download/música yuma",
+                )
         }
     }

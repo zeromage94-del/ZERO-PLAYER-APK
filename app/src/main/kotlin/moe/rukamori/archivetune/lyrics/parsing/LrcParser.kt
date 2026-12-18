@@ -38,6 +38,7 @@ object LrcParser {
     private const val INSTRUMENTAL_OUTRO_VOCAL_TAIL_MS = 2500L
 
     private val LRC_META_TAG_REGEX = Regex("""^\[([A-Za-z]+):(.*)]$""")
+    private val LRC_OFFSET_TAG_REGEX = Regex("""^\s*\[offset:\s*([+-]?\d+)\s*]\s*$""", RegexOption.IGNORE_CASE)
     const val PLAIN_TRANSLATION_PREFIX = "[tr] "
     private val PLAIN_TRANSLATION_LINE_REGEX = Regex("""^\s*\[tr\]\s*(.*)$""", RegexOption.IGNORE_CASE)
     private val SONGWRITER_META_KEYS = setOf("by", "au", "wr", "lyricist", "composer", "songwriter", "songwriters")
@@ -224,16 +225,29 @@ object LrcParser {
 
     fun parseLyrics(lyrics: String): List<LyricsEntry> {
         val lines = lyrics.lines()
+        val offsetMs = parseLrcOffsetMs(lines)
         val result = mutableListOf<LyricsEntry>()
 
         for (line in lines) {
-            val entries = parseLineSyncedLrcLine(line) ?: parseMillisecondsSyncedLine(line)
+            val entries = parseLineSyncedLrcLine(line, offsetMs) ?: parseMillisecondsSyncedLine(line, offsetMs)
             if (entries != null) {
                 result.addAll(entries)
             }
         }
         val merged = mergeLineSyncedTranslations(result).sorted()
         return merged
+    }
+
+    /**
+     * Lê a tag padrão `[offset:±ms]` do LRC (positivo adianta a letra, negativo atrasa).
+     * Retorna 0 quando ausente ou inválida.
+     */
+    internal fun parseLrcOffsetMs(lines: List<String>): Long {
+        for (line in lines) {
+            val match = LRC_OFFSET_TAG_REGEX.matchEntire(line) ?: continue
+            return match.groupValues[1].toLongOrNull()?.coerceIn(-60_000L, 60_000L) ?: 0L
+        }
+        return 0L
     }
 
     fun normalizeLyricsText(lyrics: String): String {
@@ -364,7 +378,7 @@ object LrcParser {
         )
     }
 
-    private fun parseLineSyncedLrcLine(line: String): List<LyricsEntry>? {
+    private fun parseLineSyncedLrcLine(line: String, offsetMs: Long = 0L): List<LyricsEntry>? {
         if (line.isEmpty()) {
             return null
         }
@@ -383,17 +397,19 @@ object LrcParser {
                     1 -> mil *= 100
                     2 -> mil *= 10
                 }
-                val time = min * DateUtils.MINUTE_IN_MILLIS + sec * DateUtils.SECOND_IN_MILLIS + mil
+                val rawTime = min * DateUtils.MINUTE_IN_MILLIS + sec * DateUtils.SECOND_IN_MILLIS + mil
+                val time = (rawTime - offsetMs).coerceAtLeast(0L)
                 LyricsEntry(time, text)
             }.toList()
     }
 
-    private fun parseMillisecondsSyncedLine(line: String): List<LyricsEntry>? {
+    private fun parseMillisecondsSyncedLine(line: String, offsetMs: Long = 0L): List<LyricsEntry>? {
         if (line.isEmpty()) {
             return null
         }
         val matchResult = YRC_LINE_REGEX.matchEntire(line.trim()) ?: return null
-        val time = matchResult.groupValues[1].toLongOrNull() ?: return null
+        val rawTime = matchResult.groupValues[1].toLongOrNull() ?: return null
+        val time = (rawTime - offsetMs).coerceAtLeast(0L)
         val text = cleanInlineWordTimingText(matchResult.groupValues[2])
         return listOf(LyricsEntry(time, text))
     }

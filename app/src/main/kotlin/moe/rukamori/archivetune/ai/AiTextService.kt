@@ -58,7 +58,7 @@ object AiTextService {
      * Tempo total de uma tentativa. O readTimeout não basta: enquanto o modelo pensa, o OpenRouter
      * manda sinais de vida que o reiniciam, e a espera não acabava nunca.
      */
-    private const val AttemptTimeoutMs = 60_000L
+    private const val AttemptTimeoutMs = 25_000L
 
     internal const val TimeoutMessage = "A IA gratuita demorou demais para responder. Tente de novo em instantes."
 

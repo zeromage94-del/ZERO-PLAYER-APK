@@ -13,7 +13,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.ui.res.painterResource
 import androidx.compose.runtime.setValue
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
+import moe.rukamori.archivetune.LocalAnimationsDisabled
+import moe.rukamori.archivetune.constants.PureBlackKey
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -152,6 +158,15 @@ private fun DownloadLibraryScreenContent(
             downloadedListState
         }
     val collapseProgressState = rememberCollapseProgress(activeListState)
+    val animationsDisabled = LocalAnimationsDisabled.current
+    val smoothCollapseProgress by animateFloatAsState(
+        targetValue = collapseProgressState.value,
+        animationSpec = if (animationsDisabled) snap() else tween(durationMillis = 160),
+        label = "downloadCollapseProgress",
+    )
+    val (pureBlack) = rememberPreference(PureBlackKey, false)
+    val scaffoldBackground =
+        if (pureBlack) Color.Black else androidx.compose.material3.MaterialTheme.colorScheme.surface
     // Exportar para pasta: copia os arquivos baixados (YouTube e Qobuz), sem converter, para uma pasta
     // à escolha. Roda em escopo de app: sair desta tela não interrompe a cópia.
     val exportState by viewModel.exportManager.progress.collectAsStateWithLifecycle()
@@ -166,10 +181,12 @@ private fun DownloadLibraryScreenContent(
 
     LaunchedEffect(selectedTab) {
         val targetPage = tabs.indexOf(selectedTab)
-        if (pagerState.currentPage != targetPage) pagerState.animateScrollToPage(targetPage)
+        if (pagerState.settledPage != targetPage && !pagerState.isScrollInProgress) {
+            pagerState.animateScrollToPage(targetPage)
+        }
     }
     LaunchedEffect(pagerState) {
-        snapshotFlow { pagerState.currentPage }
+        snapshotFlow { pagerState.settledPage }
             .distinctUntilChanged()
             .collect { page -> viewModel.selectTab(tabs[page]) }
     }
@@ -178,10 +195,10 @@ private fun DownloadLibraryScreenContent(
         title = stringResource(R.string.downloads),
         modifier = Modifier
             .fillMaxSize()
-            .background(androidx.compose.material3.MaterialTheme.colorScheme.background),
+            .background(scaffoldBackground),
         onBack = onBack,
         onBackLongClick = onBackToMain,
-        progressProvider = { collapseProgressState.value },
+        progressProvider = { smoothCollapseProgress },
         actions = {
             IconButton(
                 onClick = { if (exportProgress == null) exportLauncher.launch(null) },

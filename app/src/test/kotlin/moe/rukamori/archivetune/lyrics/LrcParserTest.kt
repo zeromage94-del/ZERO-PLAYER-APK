@@ -80,4 +80,30 @@ class LrcParserTest {
         assertEquals(22500L, withBreaks[3].time)
         assertEquals(7500L, withBreaks[3].durationMs)
     }
+
+    @Test
+    fun `parseLyrics honors positive and negative LRC offset metadata tag`() {
+        val positive = LrcParser.parseLyrics(
+            """
+            [offset:500]
+            [00:01.00] First line
+            [00:00.20] Clamped line
+            """.trimIndent(),
+        )
+        assertEquals(2, positive.size)
+        assertEquals(0L, positive[0].time)
+        assertEquals("Clamped line", positive[0].text)
+        assertEquals(500L, positive[1].time)
+        assertEquals("First line", positive[1].text)
+
+        val negative = LrcParser.parseLyrics(
+            """
+            [offset:-300]
+            [00:02.00] Delayed line
+            """.trimIndent(),
+        )
+        assertEquals(1, negative.size)
+        assertEquals(2300L, negative[0].time)
+        assertEquals("Delayed line", negative[0].text)
+    }
 }

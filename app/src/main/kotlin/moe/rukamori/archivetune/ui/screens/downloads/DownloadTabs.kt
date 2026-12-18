@@ -36,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -65,16 +66,6 @@ internal fun DownloadTabs(
     val colors = LocalYumaColors.current
     val animationsDisabled = LocalAnimationsDisabled.current
     val selectedIndex = pagerState.currentPage.coerceIn(0, tabs.lastIndex)
-
-    val indicatorOffset by animateFloatAsState(
-        targetValue = selectedIndex.toFloat(),
-        animationSpec = if (animationsDisabled) {
-            snap()
-        } else {
-            MaterialTheme.motionScheme.defaultSpatialSpec()
-        },
-        label = "downloadSegmentedPillOffset",
-    )
 
     val itemHeight = 38.dp
 
@@ -111,7 +102,15 @@ internal fun DownloadTabs(
                     .align(Alignment.CenterStart)
                     .width(tabWidth)
                     .fillMaxHeight()
-                    .offset { IntOffset((tabWidth.toPx() * indicatorOffset).roundToInt(), 0) },
+                    .graphicsLayer {
+                        val rawOffset =
+                            if (animationsDisabled) {
+                                pagerState.currentPage.toFloat()
+                            } else {
+                                pagerState.currentPage + pagerState.currentPageOffsetFraction
+                            }
+                        translationX = tabWidth.toPx() * rawOffset.coerceIn(0f, tabs.lastIndex.toFloat())
+                    },
             ) {}
 
             Row(

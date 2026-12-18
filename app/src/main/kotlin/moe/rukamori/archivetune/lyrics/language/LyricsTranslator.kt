@@ -309,8 +309,19 @@ object LyricsTranslator {
         if (expectedSize <= 0) return emptyList()
         extractByMarkerRegex(translated, DOUBLE_BRACKET_MARKER_REGEX, expectedSize)?.let { return it }
         extractByMarkerRegex(translated, SINGLE_BRACKET_MARKER_REGEX, expectedSize)?.let { return it }
+        // Fallback por linhas quando o Google Translate altera/remove os marcadores [[n]],
+        // preservando correspondência 1:1 sem disparar rajadas recursivas (HTTP 429).
+        val lines = translated.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        if (lines.size == expectedSize) {
+            return lines.map { line ->
+                line.replace(LEADING_MARKER_STRIP_REGEX, "").trim()
+            }
+        }
         return null
     }
+
+    private val LEADING_MARKER_STRIP_REGEX =
+        Regex("""^(?:[\[\(［【]{1,2}\s*\d+\s*[\]\)］】]{1,2}\s*)""")
 
     private fun extractByMarkerRegex(
         translated: String,

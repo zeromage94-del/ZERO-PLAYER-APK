@@ -15,17 +15,20 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -34,6 +37,7 @@ import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -41,6 +45,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -169,6 +174,13 @@ fun LocalSongScreen(
         onPauseOrDispose { }
     }
 
+    // Varredura automática ao abrir "Arquivos locais" quando a permissão já foi concedida e ainda não há músicas.
+    LaunchedEffect(hasStoragePermission, songs.isEmpty(), scanConfig) {
+        if (hasStoragePermission && songs.isEmpty() && !scanState.isScanning && scanState.lastSummary == null) {
+            viewModel.scanDevice(scanConfig)
+        }
+    }
+
     val includedFolderPickerLauncher =
         rememberLauncherForActivityResult(
             contract = ActivityResultContracts.OpenDocumentTree(),
@@ -213,7 +225,10 @@ fun LocalSongScreen(
             val normalizedQuery = query.trim()
             val supportedSongs =
                 songs.filter { song ->
-                    SupportedLocalAudio.isSupportedMimeType(song.format?.mimeType)
+                    val mime = song.format?.mimeType
+                    mime.isNullOrBlank() ||
+                        mime.equals("audio/*", ignoreCase = true) ||
+                        SupportedLocalAudio.isSupportedMimeType(mime)
                 }
             val filteredSongs =
                 if (normalizedQuery.isBlank()) {
@@ -263,7 +278,7 @@ fun LocalSongScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
         YumaCollapsingScaffold(
-            title = stringResource(R.string.local_history),
+            title = stringResource(R.string.local_files),
             modifier = Modifier.fillMaxSize(),
             onBack = navController::navigateUp,
             progressProvider = { collapseProgressState.value },
@@ -359,6 +374,7 @@ fun LocalSongScreen(
                     sortDescending = sortDescending,
                     visibleSongCount = visibleSongs.size,
                     shuffleEnabled = queueItems.isNotEmpty(),
+                    isScanning = scanState.isScanning,
                     onSortTypeChange = { onSortTypeNameChange(it.name) },
                     onSortDescendingChange = onSortDescendingChange,
                     onShuffleClick = {
@@ -376,6 +392,15 @@ fun LocalSongScreen(
                             )
                         }
                     },
+                    onRescanClick = {
+                        if (hasStoragePermission) {
+                            viewModel.scanDevice(scanConfig)
+                        } else if (storagePermissionBlocked) {
+                            context.openAppDetailsSettings()
+                        } else {
+                            permissionLauncher.launch(storagePermission)
+                        }
+                    },
                 )
             }
 
@@ -384,12 +409,52 @@ fun LocalSongScreen(
                     key = "empty",
                     contentType = CONTENT_TYPE_HEADER,
                 ) {
-                    LibraryEmptyState(
-                        iconRes = if (query.isBlank()) R.drawable.music_note else R.drawable.ic_search,
-                        titleRes = if (query.isBlank()) R.string.local_songs_empty_title else R.string.local_songs_no_matches_title,
-                        subtitleRes = if (query.isBlank()) R.string.local_songs_empty_desc else R.string.local_songs_no_matches_desc,
-                        modifier = Modifier.padding(horizontal = SettingsDimensions.ScreenHorizontalPadding, vertical = 24.dp),
-                    )
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = SettingsDimensions.ScreenHorizontalPadding, vertical = 24.dp),
+                    ) {
+                        LibraryEmptyState(
+                            iconRes = if (query.isBlank()) R.drawable.music_note else R.drawable.ic_search,
+                            titleRes =
+                                when {
+                                    scanState.isScanning -> R.string.scanning_device
+                                    query.isBlank() -> R.string.local_songs_empty_title
+                                    else -> R.string.local_songs_no_matches_title
+                                },
+                            subtitleRes =
+                                when {
+                                    scanState.isScanning -> R.string.local_songs_ready_desc
+                                    query.isBlank() -> R.string.local_songs_empty_desc
+                                    else -> R.string.local_songs_no_matches_desc
+                                },
+                        )
+                        if (query.isBlank()) {
+                            Spacer(Modifier.height(16.dp))
+                            Button(
+                                enabled = !scanState.isScanning,
+                                onClick = {
+                                    if (hasStoragePermission) {
+                                        viewModel.scanDevice(scanConfig)
+                                    } else if (storagePermissionBlocked) {
+                                        context.openAppDetailsSettings()
+                                    } else {
+                                        permissionLauncher.launch(storagePermission)
+                                    }
+                                },
+                            ) {
+                                Text(
+                                    text =
+                                        if (hasStoragePermission) {
+                                            stringResource(R.string.scan_device)
+                                        } else {
+                                            stringResource(R.string.allow)
+                                        },
+                                )
+                            }
+                        }
+                    }
                 }
             } else {
                 itemsIndexed(

@@ -57,7 +57,7 @@ class AiLyricsTranslator {
             .replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
 
     private companion object {
-        const val MaxItemsPerBatch = 24
-        const val MaxCharsPerBatch = 2500
+        const val MaxItemsPerBatch = 60
+        const val MaxCharsPerBatch = 5000
     }
 }

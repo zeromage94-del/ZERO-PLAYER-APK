@@ -17,4 +17,8 @@
     <cache-path
         name="shared_images"
         path="images/" />
+    <!-- Apenas o subdiretório isolado de capas extraídas de faixas locais (nunca expõe filesDir raiz nem datastore). -->
+    <files-path
+        name="local_music_artwork"
+        path="local_music_artwork/" />
 </paths>

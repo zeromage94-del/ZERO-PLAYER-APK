@@ -437,7 +437,7 @@ internal fun LazyListScope.qobuzFailedItems(items: List<QobuzFailedItem>) {
         Surface(
             shape = segmentedSettingsItemShape(index, items.size),
             color = MaterialTheme.colorScheme.surfaceContainer,
-            modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp).animateItem(),
+            modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp),
         ) {
             Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                 Text(

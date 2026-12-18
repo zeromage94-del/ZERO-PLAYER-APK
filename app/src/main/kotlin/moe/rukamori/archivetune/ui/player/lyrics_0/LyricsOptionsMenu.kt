@@ -49,9 +49,16 @@ fun LyricsOptionsMenu(
     }
 
     val isTranslating = state.isAiTranslating || state.isStandardTranslating
+    var wasTranslating by remember { mutableStateOf(false) }
     LaunchedEffect(isTranslating) {
-        if (!isTranslating && state.aiTranslationError == null && currentScreen == LyricsMenuScreen.TRANSLATE) {
-            currentScreen = LyricsMenuScreen.MAIN
+        if (isTranslating) {
+            wasTranslating = true
+        } else if (wasTranslating) {
+            wasTranslating = false
+            if (state.aiTranslationError == null && currentScreen == LyricsMenuScreen.TRANSLATE) {
+                currentScreen = LyricsMenuScreen.MAIN
+                onDismiss()
+            }
         }
     }
 

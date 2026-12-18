@@ -10,10 +10,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.db.MusicDatabase
+import moe.rukamori.archivetune.db.entities.FormatEntity
 import moe.rukamori.archivetune.db.entities.Song
 import java.time.LocalDateTime
 import java.util.concurrent.ConcurrentHashMap
@@ -115,7 +117,21 @@ class QobuzDownloadLibrary internal constructor(
         combine(database.downloadedSongs(), downloadUtil.completedDownloadIds) { songs, youtubeIds ->
             songs.filter { it.song.id !in youtubeIds }
         }.distinctUntilChanged()
-            .mapLatest { songs -> songs.mapNotNull { resolve(it) } }
+            .mapLatest { songs ->
+                // Prioriza faixas sincronizadas sobre entradas content:// locais para evitar duplicatas
+                // apontando para o mesmo arquivo FLAC no disco.
+                val ordered = songs.sortedBy { if (it.song.isLocal) 1 else 0 }
+                val seenUris = HashSet<String>()
+                val seenTracks = HashSet<String>()
+                ordered.mapNotNull { song ->
+                    val resolved = resolve(song) ?: return@mapNotNull null
+                    val uriKey = resolved.fileUri?.toString()
+                    val trackKey = "${resolved.title.trim().lowercase()}|${resolved.artist.trim().lowercase()}"
+                    if (uriKey != null && !seenUris.add(uriKey)) return@mapNotNull null
+                    if (resolved.title.isNotBlank() && !seenTracks.add(trackKey)) return@mapNotNull null
+                    resolved
+                }
+            }
             .distinctUntilChanged()
             .flowOn(Dispatchers.IO)
 
@@ -125,7 +141,17 @@ class QobuzDownloadLibrary internal constructor(
         cache[key]?.let { (cachedStamp, item) -> if (cachedStamp == stamp) return item }
         val artist = song.artists.mapNotNull { it.name.takeIf(String::isNotBlank) }.joinToString(", ")
         val album = song.song.albumName.orEmpty()
-        val local = FlacDownloader.findHealthyLocalAudio(context, song.song.title, artist, album)
+        val local =
+            if (song.song.isLocal && song.song.id.startsWith("content://")) {
+                resolveDirectLocalUri(song)
+                    ?: FlacDownloader.findHealthyLocalAudio(context, song.song.title, artist, album)
+            } else {
+                FlacDownloader.findHealthyLocalAudio(context, song.song.title, artist, album)
+                    ?: resolveDirectLocalUri(song)
+            }
+        if (local != null) {
+            persistLocalFormatIfNeeded(song, local)
+        }
         val item = local?.let {
             QobuzDownloadedItem(
                 songId = key,
@@ -140,6 +166,69 @@ class QobuzDownloadLibrary internal constructor(
         }
         cache[key] = stamp to item
         return item
+    }
+
+    private fun resolveDirectLocalUri(song: Song): FlacDownloader.LocalAudioMatch? {
+        if (!song.song.isLocal || !song.song.id.startsWith("content://")) return null
+        val uri = runCatching { Uri.parse(song.song.id) }.getOrNull() ?: return null
+        val fmt = song.format ?: return null
+        val isFlac = fmt.mimeType.contains("flac", ignoreCase = true) || fmt.codecs.contains("flac", ignoreCase = true)
+        val isMp3 = fmt.mimeType.contains("mpeg", ignoreCase = true) || fmt.codecs.equals("mp3", ignoreCase = true)
+        if (!isFlac && !isMp3) return null
+        if (!FlacDownloader.uriExists(context, uri)) return null
+        return FlacDownloader.LocalAudioMatch(
+            uri = uri,
+            codec = if (isFlac) "flac" else "mp3",
+            bitsPerSample = fmt.bitsPerSample,
+            sampleRateHz = fmt.sampleRate ?: 44100,
+            sizeBytes = fmt.contentLength,
+        )
+    }
+
+    /**
+     * Garante que cada faixa FLAC/MP3 baixada tenha FormatEntity real no Room (sampleRate,
+     * bitsPerSample, mimeType) para que Playlists Inteligentes (Hi-Res / FLAC Offline) e badges
+     * reconheçam imediatamente todas as faixas.
+     */
+    private suspend fun persistLocalFormatIfNeeded(
+        song: Song,
+        local: FlacDownloader.LocalAudioMatch,
+    ) {
+        val targetMime = if (local.codec.equals("flac", ignoreCase = true)) "audio/flac" else "audio/mpeg"
+        val targetCodec = if (local.codec.equals("flac", ignoreCase = true)) "flac" else "mp3"
+        val existing = song.format ?: runCatching { database.format(song.song.id).first() }.getOrNull()
+        val localRate = local.sampleRateHz?.takeIf { it > 0 }
+        val needsUpdate =
+            existing == null ||
+                !existing.mimeType.equals(targetMime, ignoreCase = true) ||
+                (local.bitsPerSample != null && existing.bitsPerSample != local.bitsPerSample) ||
+                (localRate != null && existing.sampleRate != localRate)
+        if (!needsUpdate) return
+        val estimatedBitrate =
+            if (local.sizeBytes > 0L && song.song.duration > 0) {
+                ((local.sizeBytes * 8L) / song.song.duration).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+            } else {
+                existing?.bitrate ?: 0
+            }
+        runCatching {
+            database.withTransaction {
+                upsert(
+                    FormatEntity(
+                        id = song.song.id,
+                        itag = existing?.itag ?: -1,
+                        mimeType = targetMime,
+                        codecs = targetCodec,
+                        bitrate = estimatedBitrate,
+                        sampleRate = localRate ?: existing?.sampleRate,
+                        contentLength = local.sizeBytes.takeIf { it > 0L } ?: existing?.contentLength ?: 0L,
+                        loudnessDb = existing?.loudnessDb,
+                        perceptualLoudnessDb = existing?.perceptualLoudnessDb,
+                        playbackUrl = existing?.playbackUrl,
+                        bitsPerSample = local.bitsPerSample ?: existing?.bitsPerSample,
+                    ),
+                )
+            }
+        }
     }
 
     /**

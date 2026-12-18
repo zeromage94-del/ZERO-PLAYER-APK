@@ -344,7 +344,25 @@ class LyricsDelegate(
                 }
 
                 val translatedLyrics = if (useAi) {
-                    lyricsTranslationUseCase.translateAi(rawText, langCode)
+                    try {
+                        lyricsTranslationUseCase.translateAi(rawText, langCode)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (aiError: Exception) {
+                        // Se a chave foi recusada (401/403), informa erro claro; em lentidão,
+                        // limite grátis (429) ou resposta vazia da IA, faz fallback automático
+                        // para o tradutor padrão para a tradução não travar nem falhar.
+                        if ((aiError as? AiServiceException)?.isKeyRejected == true) {
+                            throw aiError
+                        }
+                        try {
+                            lyricsTranslationUseCase.translateStandard(rawText, langCode, trackId)
+                        } catch (cancel: CancellationException) {
+                            throw cancel
+                        } catch (_: Exception) {
+                            throw aiError
+                        }
+                    }
                 } else {
                     lyricsTranslationUseCase.translateStandard(rawText, langCode, trackId)
                 }

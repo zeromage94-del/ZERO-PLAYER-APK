@@ -80,7 +80,6 @@ fun LazyListScope.shortcutsSection(
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
                     iconColor = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f),
-                    transformKey = "playlist-downloaded",
                     onClick = onOpenDownloads,
                 )
             }

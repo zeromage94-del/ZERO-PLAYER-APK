@@ -133,13 +133,19 @@ internal fun PlayerInlineLyricsStrip(
         }
     }
 
-    val adjustedProgressMs = (smoothProgressMs + lyricsSyncOffset).coerceAtLeast(0L)
-    val activeIndex: Int = remember(hasValidLyrics, yumaLines, parsedLyrics.isSynced, progressMs, lyricsSyncOffset) {
+    val isWordSyncedInline = remember(yumaLines) { yumaLines.any { it.words.isNotEmpty() } }
+    val inlineLeadMs =
+        if (isWordSyncedInline) {
+            YumaLyricsTokens.Default.timing.richsyncOffsetMs
+        } else {
+            YumaLyricsTokens.Default.timing.lineOffsetMs
+        }
+    val adjustedProgressMs = (smoothProgressMs + lyricsSyncOffset + inlineLeadMs).coerceAtLeast(0L)
+    val activeIndex: Int = remember(hasValidLyrics, yumaLines, parsedLyrics.isSynced, adjustedProgressMs) {
         if (!hasValidLyrics || yumaLines.isEmpty()) {
             -1
         } else if (parsedLyrics.isSynced) {
-            val baseAdjusted = (progressMs + lyricsSyncOffset).coerceAtLeast(0L)
-            findActiveYumaLineIndex(yumaLines, baseAdjusted)
+            findActiveYumaLineIndex(yumaLines, adjustedProgressMs)
         } else {
             yumaLines.indexOfFirst { !it.isInstrumental && it.text.isNotBlank() }
         }

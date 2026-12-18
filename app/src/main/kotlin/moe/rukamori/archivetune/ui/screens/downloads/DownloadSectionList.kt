@@ -205,7 +205,7 @@ internal fun DownloadSections(
                     onResumeAll = { sections.forEach(onResumeSection) },
                     onRetryAllFailed = { onRetryAllFailed(failedSongIds) },
                     onCancelAll = onCancelAll,
-                    modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp).animateItem(),
+                    modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp),
                 )
             }
 
