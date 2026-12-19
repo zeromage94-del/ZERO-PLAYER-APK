@@ -90,4 +90,21 @@ class TrackQueryTest {
             soundtrack.searchTerms(),
         )
     }
+
+    @Test
+    fun `portuguese part credit from YouTube Music appends cleaned fallback term`() {
+        assertEquals(
+            listOf(
+                "Wiz Khalifa, Snoop Dogg Young, Wild & Free (part. Bruno Mars)",
+                "Wiz Khalifa Young, Wild & Free (part. Bruno Mars)",
+                "Wiz Khalifa Young, Wild & Free",
+            ),
+            TrackQuery(artist = "Wiz Khalifa, Snoop Dogg", title = "Young, Wild & Free (part. Bruno Mars)").searchTerms(),
+        )
+        // "Partita" não é crédito: o título fica como está.
+        assertEquals(
+            listOf("Bach Partita (Partita No. 2)"),
+            TrackQuery(artist = "Bach", title = "Partita (Partita No. 2)").searchTerms(),
+        )
+    }
 }

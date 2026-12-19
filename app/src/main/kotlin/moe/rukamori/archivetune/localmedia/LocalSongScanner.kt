@@ -652,7 +652,13 @@ class LocalSongScanner
         ) {
             val embeddedLyrics = track.embeddedLyrics
             if (embeddedLyrics != null) {
-                if (existingLyrics == null || existingLyrics.hasGenericSource()) {
+                // Letra sincronizada já salva não é trocada pela tag sem tempos do arquivo: com ela a
+                // tela acendia todas as linhas, como se a música inteira já tivesse sido lida.
+                val keepsSyncedSaved = existingLyrics != null &&
+                    existingLyrics.source != LyricsEntity.Source.EMBEDDED.value &&
+                    existingLyrics.lyrics != LyricsEntity.LYRICS_NOT_FOUND &&
+                    isTimedLyrics(existingLyrics.lyrics) && !isTimedLyrics(embeddedLyrics)
+                if (!keepsSyncedSaved && (existingLyrics == null || existingLyrics.hasGenericSource())) {
                     database.upsert(
                         LyricsEntity(
                             id = track.id,
@@ -668,6 +674,9 @@ class LocalSongScanner
                 database.delete(existingLyrics)
             }
         }
+
+        private fun isTimedLyrics(lyrics: String): Boolean =
+            LrcParser.isLineSyncedLrc(lyrics) || LrcParser.isTtml(lyrics)
 
         private fun pruneUnusedArtworkFiles(retainedArtworkFileNames: Set<String>) {
             val artworkDirectory = localArtworkDirectory()

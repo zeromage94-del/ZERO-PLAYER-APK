@@ -78,6 +78,7 @@ import moe.rukamori.archivetune.ui.component.YumaCollapsingScaffold
 import moe.rukamori.archivetune.ui.component.rememberCollapseProgress
 import moe.rukamori.archivetune.ui.haptics.rememberYumaHaptics
 import moe.rukamori.archivetune.ui.menu.SongMenu
+import moe.rukamori.archivetune.ui.screens.library.local.LocalDuplicatesAction
 import moe.rukamori.archivetune.ui.screens.library.local.LocalSongControlsCard
 import moe.rukamori.archivetune.ui.screens.library.local.LocalSongScanSheet
 import moe.rukamori.archivetune.ui.screens.library.local.LocalSongSortType
@@ -288,6 +289,9 @@ fun LocalSongScreen(
                         painter = painterResource(R.drawable.ic_search),
                         contentDescription = stringResource(R.string.search),
                     )
+                }
+                if (hasStoragePermission) {
+                    LocalDuplicatesAction(onFinished = { viewModel.scanDevice(scanConfig) })
                 }
                 IconButton(onClick = { showScanSheet = true }) {
                     Icon(

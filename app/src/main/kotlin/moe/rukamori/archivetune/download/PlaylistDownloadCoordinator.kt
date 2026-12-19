@@ -2,6 +2,7 @@ package moe.rukamori.archivetune.download
 
 import android.content.Context
 import android.os.SystemClock
+import android.widget.Toast
 import androidx.media3.exoplayer.offline.DownloadService
 import androidx.work.WorkManager
 import kotlinx.coroutines.CancellationException
@@ -15,8 +16,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import moe.rukamori.archivetune.BuildConfig
+import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.db.MusicDatabase
 import moe.rukamori.archivetune.playback.ExoDownloadService
 import moe.rukamori.archivetune.spotify.SpotifyPlaybackResolver
@@ -179,6 +182,20 @@ object PlaylistDownloadCoordinator {
                     map + (playlistId to job.copy(phase = PlaylistDownloadPhase.QUEUED, identifiedAtMs = now))
                 }
                 persistAsync(appContext)
+                // Tudo já estava baixado: sem nada para a fila, a tela não mudava e parecia que o toque não fez nada.
+                if (result.queued == 0 && result.alreadyQueued == 0 && result.alreadyDownloaded > 0) {
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(
+                            appContext,
+                            appContext.resources.getQuantityString(
+                                R.plurals.playlist_download_all_already_downloaded,
+                                result.alreadyDownloaded,
+                                result.alreadyDownloaded,
+                            ),
+                            Toast.LENGTH_LONG,
+                        ).show()
+                    }
+                }
                 val job = _jobs.value[playlistId]
                 val rt = Runtime.getRuntime()
                 val modeLabel = when {

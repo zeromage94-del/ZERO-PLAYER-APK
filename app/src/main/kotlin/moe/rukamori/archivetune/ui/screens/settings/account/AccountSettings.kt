@@ -12,7 +12,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -34,7 +33,6 @@ import moe.rukamori.archivetune.ui.state.UpdateState
 import moe.rukamori.archivetune.ui.theme.TestThemeWrapper
 import moe.rukamori.archivetune.ui.theme.ThemePreviews
 import moe.rukamori.archivetune.ui.utils.backToMain
-import moe.rukamori.archivetune.utils.Updater
 import moe.rukamori.archivetune.home.HomeViewModel
 
 @Composable
@@ -43,7 +41,6 @@ fun AccountSettings(
     updateState: UpdateState,
 ) {
     val context = LocalContext.current
-    val uriHandler = LocalUriHandler.current
 
     val accountLabel = stringResource(R.string.account)
     val loginLabel = stringResource(R.string.login)
@@ -129,7 +126,7 @@ fun AccountSettings(
             onNavigateHome = navController::backToMain,
             onOpenTokenEditor = modals.openTokenEditor,
             onOpenAccountMenu = modals.openAccountMenu,
-            onOpenUpdateDownload = { uriHandler.openUri(Updater.getLatestDownloadUrl()) },
+            onOpenUpdateDownload = { navController.navigate(SettingsRoutes.UPDATE) { launchSingleTop = true } },
             onAvatarPixelsReady = accountSettingsViewModel::processAvatarPixels,
             onPrimaryAction = {
                 if (session.isLoggedIn) navController.navigate("account") else modals.openLoginChoice()

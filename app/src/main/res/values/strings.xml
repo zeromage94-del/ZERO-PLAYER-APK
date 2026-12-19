@@ -1702,6 +1702,7 @@
     <string name="update_download_url_unavailable">Update download URL unavailable</string>
     <string name="update_error_title">Update error</string>
     <string name="update_allow_install">Allow this app to install updates in the Android settings, then tap Download APK again</string>
+    <string name="update_install_failed">Could not install the update: %1$s</string>
     <string name="import_preparing">Preparing import…</string>
     <string name="import_progress_status">Importing: %1$d/%2$d\nFailed: %3$d</string>
     <string name="cache_songs_queue_title">Cache Songs</string>
@@ -2251,6 +2252,10 @@
     <string name="playlist_download_identifying_progress">Identifying… %1$s</string>
     <string name="playlist_download_free_space">Free space: %1$s</string>
     <string name="playlist_download_summary">\"%1$s\" · %2$d songs%3$s. Tracks already downloaded or queued will be skipped.</string>
+    <plurals name="playlist_download_all_already_downloaded">
+        <item quantity="one">The song is already downloaded</item>
+        <item quantity="other">All %1$d songs are already downloaded</item>
+    </plurals>
     <string name="playlist_download_low_space">Warning: the estimated size (~%1$s) may exceed the free space (%2$s). Consider MP3 320 kbps or freeing up space.</string>
     <string name="playlist_format_flac_title">FLAC (Qobuz, best quality)</string>
     <string name="playlist_format_flac_desc">Original Qobuz lossless (CD / Hi-Res), no conversion · est. ~%1$s.</string>

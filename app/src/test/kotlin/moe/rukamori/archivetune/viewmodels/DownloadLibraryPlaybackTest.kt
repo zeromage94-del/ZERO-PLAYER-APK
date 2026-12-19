@@ -267,6 +267,7 @@ class DownloadLibraryPlaybackTest {
     fun fallbackUpgradeExcludesSongsAlreadyDownloadedInQobuzAndQueuesRemaining() = runBlocking {
         youtube(songs = listOf(song("fb1", "Fallback 1"), song("fb2", "Fallback 2"), song("normal", "Normal")), playlists = emptyList(), maps = emptyList())
         every { repository.observeFallbackBadgeIds() } returns flowOf(setOf("fb1", "fb2"))
+        every { repository.observeQobuzUnavailableIds() } returns flowOf(emptySet())
         coEvery { repository.upgradeFallbackToFlac(any()) } returns 1
         // fb1 já ganhou FLAC no Qobuz; só fb2 precisa de upgrade.
         val viewModel = openScreen(qobuz("fb1", "Fallback 1"))
@@ -278,5 +279,18 @@ class DownloadLibraryPlaybackTest {
         viewModel.upgradeFallbackToFlac()
 
         coVerify(timeout = 5_000, exactly = 1) { repository.upgradeFallbackToFlac(listOf("fb2")) }
+    }
+
+    @Test
+    fun fallbackUpgradeSkipsSongsTheQobuzCatalogDoesNotHave(): Unit = runBlocking {
+        youtube(songs = listOf(song("fb1", "Fallback 1"), song("fb2", "Fallback 2")), playlists = emptyList(), maps = emptyList())
+        every { repository.observeFallbackBadgeIds() } returns flowOf(setOf("fb1", "fb2"))
+        // fb1 já foi tentada e o Qobuz não tem: o botão só oferece fb2.
+        every { repository.observeQobuzUnavailableIds() } returns flowOf(setOf("fb1"))
+        val viewModel = openScreen()
+        screen.launch { viewModel.fallbackUpgradeIds.collect {} }
+        withTimeout(5_000) {
+            viewModel.fallbackUpgradeIds.first { it == listOf("fb2") }
+        }
     }
 }

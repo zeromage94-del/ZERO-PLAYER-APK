@@ -90,4 +90,58 @@ class DownloadCleanupPlannerTest {
     fun `titles made only of symbols are not mixed up`() {
         assertTrue(plan(flac("!!!"), flac("+++")).isEmpty())
     }
+
+    private fun local(
+        folder: String,
+        name: String,
+        title: String?,
+        artist: String?,
+        seconds: Double? = 210.0,
+        size: Long = 8_000_000L,
+        bits: Int? = null,
+        healthy: Boolean = true,
+    ) = CleanupFile(
+        folder, name, size, mockk(), seconds,
+        bits?.let { LibraryCheck.FlacInfo(44_100, it, 2, 44_100L * (seconds ?: 0.0).toLong()) },
+        healthy, title, artist,
+    )
+
+    private fun cross(vararg files: CleanupFile) = DownloadCleanupPlanner.crossFolderCopies(files.toList())
+
+    @Test
+    fun `copies in different folders collapse to the best one`() {
+        val hiRes = local("Music/ZeroPlayer/Wiz Khalifa/Album/", "Young, Wild & Free.flac", "Young, Wild & Free", "Wiz Khalifa", bits = 24)
+        val exported = local("Download/Zeroplayer/", "Young, Wild & Free.flac", "Young, Wild & Free (part. Bruno Mars)", "Wiz Khalifa, Snoop Dogg", bits = 16)
+        val mp3 = local("Download/MUSGA/", "wiz - young wild free.mp3", "Young, Wild & Free", "Wiz Khalifa feat. Snoop Dogg")
+
+        val groups = cross(mp3, exported, hiRes)
+
+        assertEquals(1, groups.size)
+        assertTrue(groups[0].keep === hiRes)
+        assertEquals(setOf(exported, mp3), groups[0].extras.toSet())
+    }
+
+    @Test
+    fun `different versions, lengths, artists or missing tags are never touched`() {
+        val studio = local("Music/A/", "Song.flac", "Song", "Band", bits = 16)
+        val live = local("Download/B/", "Song live.flac", "Song (Ao Vivo)", "Band", bits = 24)
+        val otherLength = local("Download/C/", "Song.mp3", "Song", "Band", seconds = 260.0)
+        val otherArtist = local("Download/D/", "Song.mp3", "Song", "Someone Else")
+        val noArtist = local("Download/E/", "Song.mp3", "Song", null)
+        val unknownLength = local("Download/F/", "Song.mp3", "Song", "Band", seconds = null)
+        val broken = local("Download/G/", "Song.mp3", "Song", "Band", healthy = false)
+
+        assertTrue(cross(studio, live, otherLength, otherArtist, noArtist, unknownLength, broken).isEmpty())
+    }
+
+    @Test
+    fun `between equal lossy copies the bigger file stays`() {
+        val small = local("Download/A/", "Track.mp3", "Track", "Artist", size = 3_000_000L)
+        val big = local("Download/B/", "Track.mp3", "Track", "Artist", size = 9_000_000L)
+
+        val groups = cross(small, big)
+
+        assertTrue(groups.single().keep === big)
+        assertEquals(listOf(small), groups.single().extras)
+    }
 }

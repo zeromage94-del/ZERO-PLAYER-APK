@@ -2,8 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- REQUEST_INSTALL_PACKAGES removida para reduzir bloqueios heurísticos do Google Play Protect:
-         atualizações abrem a página da Release no navegador. -->
+    <!-- REQUEST_INSTALL_PACKAGES voltou (manifest principal): pelo navegador o download da atualização
+         travava no fim; agora o app baixa e instala pelo PackageInstaller. -->
     <uses-permission
         android:name="android.permission.BLUETOOTH_SCAN"
         android:usesPermissionFlags="neverForLocation"

@@ -1749,6 +1749,7 @@
     <string name="update_download_url_unavailable">Endereço de download da atualização indisponível</string>
     <string name="update_error_title">Erro na atualização</string>
     <string name="update_allow_install">Permita que este app instale atualizações nas configurações do Android e toque em Baixar APK de novo</string>
+    <string name="update_install_failed">Não foi possível instalar a atualização: %1$s</string>
     <string name="import_preparing">Preparando importação…</string>
     <string name="import_progress_status">Importando: %1$d/%2$d\nFalharam: %3$d</string>
     <string name="cache_songs_queue_title">Músicas em cache</string>
@@ -2247,6 +2248,10 @@
     <string name="playlist_download_identifying_progress">Identificando… %1$s</string>
     <string name="playlist_download_free_space">Espaço livre: %1$s</string>
     <string name="playlist_download_summary">\"%1$s\" · %2$d músicas%3$s. Faixas já baixadas ou na fila serão puladas.</string>
+    <plurals name="playlist_download_all_already_downloaded">
+        <item quantity="one">A música já está baixada</item>
+        <item quantity="other">Todas as %1$d músicas já estão baixadas</item>
+    </plurals>
     <string name="playlist_download_low_space">Atenção: o tamanho estimado (~%1$s) pode superar o espaço livre (%2$s). Considere MP3 320 kbps ou liberar espaço.</string>
     <string name="playlist_format_flac_title">FLAC (Qobuz, melhor qualidade)</string>
     <string name="playlist_format_flac_desc">Lossless original do Qobuz (CD / Hi-Res), sem conversão · est. ~%1$s.</string>

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -84,45 +85,58 @@ internal fun SpotifyTrackSectionRow(
     onToggleLike: ((SpotifyTrack) -> Unit)? = null,
     onTrackLongClick: ((SpotifyTrack) -> Unit)? = null,
 ) {
-    LazyHorizontalGrid(
-        state = rememberLazyGridState(),
-        rows = GridCells.Fixed(2),
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        modifier = modifier
-            .fillMaxWidth()
-            .height(64.dp * 4)
-    ) {
-        items(
-            items = tracks,
-            key = { "spotify_track_${it.id}" },
-            contentType = { "spotify_track" }
-        ) { track ->
-            Box(
-                contentAlignment = Alignment.CenterStart,
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .width(horizontalItemWidth),
-            ) {
-                val isLiked = remember(track, likedKeys) { likedKeys.isTrackLiked(track) }
-                val openTrackMenu = onTrackLongClick?.let { cb -> { cb(track) } }
-                YumaTrackRow(
-                    title = track.name,
-                    subtitle = track.artists.joinToString { it.name },
-                    thumbnailUrl = SpotifyMapper.getTrackThumbnailMedium(track),
-                    durationMs = track.durationMs.toLong(),
-                    isExplicit = track.explicit,
-                    onClick = { onTrackClick(track) },
-                    onLongClick = openTrackMenu,
-                    onMenuClick = openTrackMenu,
-                    isLiked = isLiked,
-                    onToggleLike = onToggleLike?.let { toggle -> { toggle(track) } },
-                    showSongIconPlaceholder = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+    // Antes: células de 240 dp com coração e menu deixavam ~50 dp para o título ("do i …", "2:4") e
+    // linhas de 128 dp para itens de 70 dp (vãos enormes). Agora cada célula ocupa quase a largura da
+    // tela (a próxima coluna aparece na borda) e a altura segue a da linha.
+    val rows = tracks.size.coerceIn(1, SpotifyTrackRows)
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val itemWidth = maxOf(horizontalItemWidth, (maxWidth - 32.dp) * SpotifyTrackWidthFactor)
+        LazyHorizontalGrid(
+            state = rememberLazyGridState(),
+            rows = GridCells.Fixed(rows),
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(SpotifyTrackRowHeight * rows)
+        ) {
+            items(
+                items = tracks,
+                key = { "spotify_track_${it.id}" },
+                contentType = { "spotify_track" }
+            ) { track ->
+                Box(
+                    contentAlignment = Alignment.CenterStart,
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .width(itemWidth),
+                ) {
+                    val isLiked = remember(track, likedKeys) { likedKeys.isTrackLiked(track) }
+                    val openTrackMenu = onTrackLongClick?.let { cb -> { cb(track) } }
+                    YumaTrackRow(
+                        title = track.name,
+                        subtitle = track.artists.joinToString { it.name },
+                        thumbnailUrl = SpotifyMapper.getTrackThumbnailMedium(track),
+                        durationMs = track.durationMs.toLong(),
+                        isExplicit = track.explicit,
+                        onClick = { onTrackClick(track) },
+                        onLongClick = openTrackMenu,
+                        onMenuClick = openTrackMenu,
+                        isLiked = isLiked,
+                        onToggleLike = onToggleLike?.let { toggle -> { toggle(track) } },
+                        showSongIconPlaceholder = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
         }
     }
 }
+
+private const val SpotifyTrackRows = 4
+private const val SpotifyTrackWidthFactor = 0.9f
+
+/** Altura mínima do YumaTrackRow (70 dp). */
+private val SpotifyTrackRowHeight = 70.dp
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable

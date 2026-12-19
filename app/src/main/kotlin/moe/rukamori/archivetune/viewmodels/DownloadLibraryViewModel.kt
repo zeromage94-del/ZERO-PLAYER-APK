@@ -169,7 +169,8 @@ class DownloadLibraryViewModel
                 libraryResults,
                 qobuzLibrary.observe(),
                 manageDownloads.observeFallbackBadgeIds(),
-            ) { result, qobuzItems, badgeIds ->
+                manageDownloads.observeQobuzUnavailableIds(),
+            ) { result, qobuzItems, badgeIds, unavailableIds ->
                 if (badgeIds.isEmpty()) return@combine emptyList()
                 val qobuzIds = qobuzItems.mapTo(hashSetOf()) { it.songId }
                 val youtubeSongIds =
@@ -179,7 +180,8 @@ class DownloadLibraryViewModel
                         ?.firstOrNull { it.mediaType == DownloadMediaType.SONG }
                         ?.songIds
                         .orEmpty()
-                youtubeSongIds.filter { id -> id in badgeIds && id !in qobuzIds }
+                // Já tentadas e o Qobuz não tem a faixa: oferecer de novo só repetia a falha sem nada acontecer.
+                youtubeSongIds.filter { id -> id in badgeIds && id !in qobuzIds && id !in unavailableIds }
             }.distinctUntilChanged()
                 .flowOn(Dispatchers.Default)
                 .catch { emit(emptyList()) }

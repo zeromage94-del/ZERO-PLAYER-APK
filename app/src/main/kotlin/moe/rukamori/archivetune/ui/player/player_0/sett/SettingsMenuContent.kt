@@ -11,7 +11,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalUriHandler
+import android.content.Intent
+import androidx.compose.ui.platform.LocalContext
+import moe.rukamori.archivetune.MainActivity
+import moe.rukamori.archivetune.ui.navigation.SettingsRoutes
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -50,7 +53,7 @@ fun SettingsMenuContent(
     hasAlbumId: Boolean,
     onAction: (PlayerAction) -> Unit
 ) {
-    val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
 
     val (speedDialSongIds, onSpeedDialSongIdsChange) = rememberPreference(SpeedDialSongIdsKey, "")
     val speedDialPins = remember(speedDialSongIds) { parseSpeedDialPins(speedDialSongIds) }
@@ -100,7 +103,13 @@ fun SettingsMenuContent(
                     .fillMaxWidth()
                     .padding(bottom = 10.dp)
                     .yumaCombinedClickable {
-                        uriHandler.openUri(updateState.updateUrl)
+                        // Abre a tela de atualização do app (baixa e instala aqui, sem navegador).
+                        onDismissRequest()
+                        context.startActivity(
+                            Intent(context, MainActivity::class.java)
+                                .putExtra("navigate_to", SettingsRoutes.UPDATE)
+                                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                        )
                     }
                     .yumaGlassCard(
                         shape = RoundedCornerShape(SettingsDimensions.SegmentedCornerLarge),

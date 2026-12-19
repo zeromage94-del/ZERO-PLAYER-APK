@@ -59,7 +59,8 @@ data class TrackQuery(
 
     companion object {
         private val PAREN_BENIGN_REGEX = Regex(
-            """\s*\((?:feat\.?|ft\.?|featuring|with|from\b|remaster(?:ed)?|\d{4}\s+remaster(?:ed)?|single\s+version|album\s+version|radio\s+edit)[^)]*\)""",
+            // "part." e "com" são o "feat." do YouTube Music em português ("Young, Wild & Free (part. Bruno Mars)").
+            """\s*\((?:feat\.?|ft\.?|featuring|part\.|com\b|with|from\b|remaster(?:ed)?|\d{4}\s+remaster(?:ed)?|single\s+version|album\s+version|radio\s+edit)[^)]*\)""",
             RegexOption.IGNORE_CASE,
         )
         private val BRACKET_REGEX = Regex("""\s*\[[^\]]*]""")

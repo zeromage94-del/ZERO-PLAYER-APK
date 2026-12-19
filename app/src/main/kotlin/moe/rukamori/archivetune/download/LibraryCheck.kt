@@ -61,6 +61,23 @@ object LibraryCheck {
         return if (parts.isEmpty()) details else details + "parts ${parts.joinToString("-")}"
     }
 
+    private val ARTIST_SPLIT = Regex("""\s*(?:,|;|&|/|\bfeat\.?|\bft\.?|\bfeaturing\b)\s*""", RegexOption.IGNORE_CASE)
+
+    /** Artista principal sem acento: "Wiz Khalifa, Snoop Dogg" e "Wiz Khalifa feat. X" viram "wiz khalifa". */
+    fun primaryArtistKey(artist: String): String = wordsKey(artist.split(ARTIST_SPLIT).firstOrNull().orEmpty())
+
+    /**
+     * A mesma faixa em qualquer pasta: título (com versão e detalhes entre parênteses) + artista principal.
+     * null quando falta título ou artista: sem os dois não dá para afirmar que é a mesma música.
+     */
+    fun trackIdentity(title: String, artist: String): String? {
+        val titleKey = normalizedKey(title)
+        val artistKey = primaryArtistKey(artist)
+        if (titleKey.isEmpty() || artistKey.isEmpty()) return null
+        return artistKey + "|" + titleKey + "|" + versionTags(title).sorted().joinToString(",") +
+            "|" + detailKeys(title).sorted().joinToString(",")
+    }
+
     fun sameTrack(a: String, b: String): Boolean =
         normalizedKey(a).isNotEmpty() && normalizedKey(a) == normalizedKey(b) &&
             versionTags(a) == versionTags(b) && detailKeys(a) == detailKeys(b)

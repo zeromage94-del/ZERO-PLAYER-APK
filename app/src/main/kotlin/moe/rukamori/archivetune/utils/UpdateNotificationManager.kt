@@ -11,7 +11,6 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -194,19 +193,8 @@ object UpdateNotificationManager {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
 
-        val downloadUrl =
-            when (updateChannel) {
-                UpdateChannel.DAILY_NIGHTLY -> Updater.getLatestCanaryDownloadUrl()
-                else -> Updater.getLatestDownloadUrl()
-            }
-        val downloadIntent = Intent(Intent.ACTION_VIEW, Uri.parse(downloadUrl))
-        val downloadPendingIntent =
-            PendingIntent.getActivity(
-                context,
-                1,
-                downloadIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
+        // "Baixar" abre a tela de atualização do app, que baixa e instala sem passar pelo navegador.
+        val downloadPendingIntent = openAppPendingIntent
 
         val notification =
             NotificationCompat

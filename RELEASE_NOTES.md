@@ -1,0 +1,224 @@
+# Notas das versões do Zero Player
+
+Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
+`app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
+
+## 2.0.24
+- Atualização dentro do app: o botão de atualizar baixa o APK e chama o instalador do Android direto, sem abrir o navegador (o download pelo navegador travava no fim). O Android pede uma vez a permissão "Instalar apps desconhecidos".
+- Notas de versão certas: as Releases mostravam "Novidades desta versão (2.0.14)" desde a 2.0.15; agora cada versão mostra as próprias novidades.
+- Arquivos locais: novo botão "Excluir duplicatas inferiores", que procura a mesma música em todas as pastas do aparelho, mostra o que fica e o que sai e só apaga depois da confirmação.
+- Letras: a letra sem tempos salva (que aparecia toda "lida") é trocada pela versão sincronizada quando existe, e a varredura local não troca mais uma letra sincronizada pela letra sem tempos embutida no arquivo.
+- Downloads: busca no Qobuz entende "part." (feat. em português do YouTube Music); o botão "Tentar baixar faixas fallback em FLAC" não conta mais músicas que o Qobuz não tem; aviso quando todas as músicas de uma lista já estão baixadas.
+- Início: a grade "Músicas mais ouvidas" não corta mais título nem duração e não deixa vãos; títulos de seção e da retrospectiva usam até 2 linhas; títulos longos de telas diminuem a fonte em vez de cortar.
+- Android 17: o trecho de música da retrospectiva para quando o app sai da tela (o Android 17 silencia áudio tocado em segundo plano fora do serviço de música).
+
+## 2.0.23
+- Rolagem da Início mais suave: a imagem do cartão de retrospectiva não é mais decodificada na thread principal.
+- Letras: a tradução do provedor em outro idioma não aparece mais no lugar da letra original.
+- Menos notificações de download (no máximo uma atualização por segundo) e giro do vinil mais leve.
+- Tocando na Início, o app usa cerca de metade do processador de antes.
+
+## 2.0.22
+- Letras: a tradução por IA de uma letra de outra versão da música também é buscada de novo.
+- Downloads em blocos de 8 MB, limite maior de chamadas ao Qobuz e alternativas (uma conexão, FLAC 16 bits) quando o servidor recusa o arquivo.
+- Widget toca com o app fechado e o mini player não redesenha mais a cada quadro.
+
+## 2.0.21
+- Downloads: um FLAC saudável que já existe é aceito quando o Qobuz não tem nada melhor, e a música é procurada em qualquer pasta indexada.
+- Varredura local mais rápida (reaproveita capas já lidas) e tradução de letras por IA em lotes paralelos.
+- Retrospectiva: toques rápidos não empilham mais vários trechos tocando.
+- Aviso quando a tradução por IA caiu no tradutor padrão.
+- Curtidas do YouTube Music sincronizam por completo e o Spotify espera o tempo pedido após o erro 429.
+
+## 2.0.20
+- Letras sincronizadas mais precisas (relógio por quadro, deslocamento `[offset:]` do LRC).
+- Tradução mais rápida com troca automática para o tradutor padrão.
+- Arquivos locais: varredura automática na instalação e recuperação depois de reinstalar.
+- Playlists inteligentes reconhecem FLAC e Hi-Res; animações de Downloads mais suaves.
+
+## 2.0.19
+- Estabilidade e bateria (WakeLock), downloads pelo armazenamento do Android (Scoped Storage) e volta do 24 bits.
+- Links abertos com o app fechado funcionam e as credenciais do Qobuz vêm do play.qobuz.com.
+
+## 2.0.18
+- Corrigido o fechamento do app no popup de download.
+- Bibliotecas de interface atualizadas e 7 pontos de segurança reforçados.
+
+## 2.0.17
+- Corrigido o fechamento do app na Início.
+- Barra de download leva à fila certa e o seletor de 3 formatos aparece em todos os downloads.
+
+## 2.0.16
+- Selos de qualidade revisados, letra LRC junto com o FLAC e botão para testar o Qobuz.
+- Downloads de álbuns e Hi-Res, limpeza opcional de cópias do YouTube e sincronização só do que mudou na playlist.
+
+## 2.0.15
+- Filtros de Downloads fluidos em 120 Hz, retomada de downloads em paralelo e botão de trocar o fallback do YouTube por FLAC.
+- Selo de qualidade e credenciais do Qobuz atualizadas.
+
+## 2.0.14
+- Menos bloqueios e avisos do Google Play Protect: removida a permissão `REQUEST_INSTALL_PACKAGES` (o botão de atualização agora abre a página oficial da Release no navegador e o onboarding não pede mais "Instalar apps desconhecidos") e adicionada a flag `neverForLocation` em `BLUETOOTH_SCAN`.
+
+## 2.0.13
+- Fluidez em 120 Hz: troca de abas em Downloads muito mais rápida (filtragem/ordenação fora da thread principal e páginas mantidas em memória), redução de quedas de quadro nas letras sincronizadas (desfoque pausado durante rolagem e quantizado) e congelamento do fundo animado durante o arrasto do Full Player.
+- Letras sincronizadas mais legíveis: máscara de fade aplicada acima da barra de transporte inferior, impedindo que o texto desfocado vaze atrás do tempo da música e dos botões.
+- Clareza na fila e nos downloads: selo `YT · Fallback` para identificar faixas baixadas pelo YouTube Music via fallback automático do Qobuz, resumo de fallback e aviso de "Aguardando nova tentativa…" / "Aguardando conexão…" na fila do Qobuz.
+- Diálogo de download ajustado: mostra "Baixar álbum completo" ao baixar álbuns e estima o tamanho real conforme a qualidade FLAC escolhida (CD ~32 MB/faixa, Hi-Res ~85 MB/faixa, Max ~95 MB/faixa).
+- Motor de gravação FLAC/MP3 otimizado: buffers de 512 KB para menos chamadas ao armazenamento do Android e preservação segura de downloads parciais lineares em quedas de rede para retomada por Range.
+
+## 2.0.12
+- Fallback automático entre fontes no download: quando uma música falha no Qobuz (não encontrada no catálogo ou indisponível), o app baixa automaticamente pelo YouTube Music — e se falhar no YouTube Music com o Qobuz configurado, tenta pelo Qobuz, com proteção contra loop e contagem unificada no painel de download.
+- Downloads em lote do Qobuz mais confiáveis e rápidos: limite de espera ampliado para respeitar pausas de rate limit (180 s), segmentação paralela adaptativa para faixas grandes (até 4 segmentos em FLAC), download da capa em paralelo, buffers de escrita de 256 KB, busca com mais candidatos e cache de faixas ausentes sem penalizar a velocidade da fila.
+- Melhor reconhecimento de remixes e versões no Qobuz (como "Título - Remix" e "Album/Radio Mix") vindos do Spotify.
+- Downloads do YouTube Music mais rápidos e sem travamentos: mais conexões paralelas por host, interrupção imediata quando o YouTube exige login (sem tempestade de tentativas repetidas) e leitura correta de respostas `TVHTML5` sem título/autor.
+- Estabilidade geral: bloqueio de IDs `spotify:` antes de chamadas ao YouTube, correção de crash nas letras (LrcLib sem duração e YouTube sem painel de fila), priorização dos clients saudáveis do YouTube, metadados de FLAC preservados para faixas do Spotify e eliminação de alertas falsos de serviço em segundo plano e geometria do player.
+
+## 2.0.11
+- Novo em Configurações > Armazenamento: "Excluir duplicatas inferiores". Quando uma música tem mais de uma cópia no mesmo álbum (FLAC repetido ou MP3 ao lado do FLAC), fica a melhor e as outras são apagadas. A lista aparece antes, e não dá para desfazer.
+- Novo no mesmo lugar: "Apagar todas as músicas baixadas", que apaga os FLAC e MP3 de Music/ZeroPlayer e Music/YumaPlayer. As playlists ficam.
+- Corrigido: com uma cópia de 16 bits e outra de 24 na mesma pasta, o app continuava tocando a de 16. Agora toca a melhor.
+- Arquivos baixados antes de reinstalar o app só são apagados depois de uma confirmação do próprio Android.
+
+## 2.0.10
+- Corrigido: uma música já baixada era baixada de novo quando o nome do álbum vinha com outras maiúsculas ("Hurry up" e "Hurry Up").
+- Corrigido: com duas cópias da música na pasta, o app olhava só a primeira e podia baixar de novo em Hi-Res a que já existia. As cópias já criadas não são apagadas.
+
+## 2.0.9
+- Corrigido: o app fechava sozinho ao abrir o link de uma playlist com outra playlist na tela.
+- Corrigido: com a qualidade Hi-Res escolhida, músicas que só existem em 16 bits eram baixadas de novo a cada download da playlist. Depois de reinstalar o app, isso deixava cópias com "(1)" no nome. As cópias já criadas não são apagadas.
+- Quando o YouTube recusa o áudio (HTTP 403), o app tenta por outros caminhos antes de desistir.
+- Pular de música pelo fone ou pela notificação depois de um erro volta a tocar.
+- A busca dentro das playlists não falha mais quando sobra um espaço no fim do texto.
+- A tela de álbum do Spotify mostra a data no formato normal, e o Início não mostra mais "0 músicas".
+- O log do app guarda o motivo quando uma música não toca.
+
+## 2.0.8
+- Corrigido: músicas que não tocavam e mostravam "Nenhum stream disponível" (HTTP 403). O YouTube recusava o identificador de visitante usado pelo app; agora o app troca por outro sozinho.
+- Corrigido: o Início do Spotify e as playlists demoravam perto de um minuto para abrir quando o Spotify recusava uma consulta.
+- Corrigido: links e playlists do Spotify tocavam karaokê ou cover no lugar da gravação original, ou não achavam a música. Versões "Remaster" também são encontradas. Pares errados já guardados são refeitos quando a música tocar de novo.
+- Playlists e curtidas guardadas no aparelho não são mais apagadas quando a sincronização não consegue ler o Spotify.
+- O Início é carregado de novo depois de entrar na conta do YouTube.
+- Limite conhecido: a lista de faixas tocadas recentemente no Spotify pode não aparecer, porque o Spotify recusa essa consulta.
+
+## 2.0.7
+- Segurança: o backup feito com "Detalhes da conta" desligado ainda levava o token e o segredo do Qobuz, a chave do OpenRouter (cifrada) e as contas salvas do YouTube. Agora não leva mais. Não compartilhe arquivos de backup criados em versões anteriores.
+- Restaurar um backup reabre o app sozinho, em vez de só fechar.
+- Cada download que falha mostra o motivo. Falhas antigas, sem motivo guardado, avisam para tentar de novo.
+- Tema claro: mini player, topo do Início e fila ficam legíveis sobre capas claras. A hora e os ícones do Android também.
+- O player fecha por completo ao abrir um álbum ou artista, e os títulos longos só rolam com a música tocando.
+- Um widget recém-adicionado mostra a música atual, e os widgets estreitos não cortam mais o título.
+- Corrigido: "Pausar histórico de pesquisa" não pausava.
+- Corrigido: no canal Canary, o botão "Baixar APK" dava erro. O aviso de permissão para instalar atualizações agora está em português.
+- A sincronização por Wi-Fi mostra o erro na própria janela, e a verificação de integridade avisa que está em andamento.
+
+## 2.0.6
+- Música já baixada é reconhecida em playlists de outras pessoas, no Spotify e na busca. Ao tocar nela, o app usa o arquivo do aparelho em vez de baixar de novo pela internet.
+- FLAC e MP3 320 saem com etiquetas completas: capa, álbum, número da faixa, data, gênero e ISRC. Arquivos baixados antes só ganham as etiquetas se forem baixados de novo.
+- Corrigido: partes diferentes de uma música, como "(Pts. I-V)" e "(Pts. VI-IX)", eram tratadas como a mesma. Uma não baixava, e em FLAC uma podia apagar a outra.
+- Se você trocar de FLAC para MP3 320, ou o contrário, no meio de uma playlist, vale a última escolha.
+- Tela Downloads refeita: filtro por FLAC, MP3 e YouTube, tocar tudo, espaço ocupado, velocidade e botão para tentar de novo o que falhou.
+- Se a pasta escolhida perder a permissão, o download vai para Music/ZeroPlayer em vez de falhar.
+- Playlists longas do YouTube Music baixam mais rápido, e as telas travam menos durante os downloads.
+- Player mais fluido ao abrir, fechar e arrastar.
+- A IA agora usa só os modelos gratuitos do OpenRouter, no lugar da OpenAI. É preciso cadastrar a sua própria chave do OpenRouter nas configurações. A chave antiga da OpenAI é apagada.
+- A tradução de letras por IA não fica mais girando sem fim: cada tentativa tem limite de tempo e o app avisa quando a IA não responde.
+- Widgets redesenhados, que só atualizam quando algo muda e gastam menos bateria.
+- A troca para o fone Bluetooth não reinicia mais o áudio à toa.
+- Corrigido: com a música pausada, trocar de faixa pelo fone ou pela notificação mantinha na tela o tempo da música anterior.
+- Corrigido: a barra de navegação sumia no Início depois de rolar as Configurações.
+- Letras: menos pedidos com erro e menos espera quando um serviço não responde.
+
+## 2.0.5
+- Tocar numa música do Qobuz na tela Downloads agora reproduz o arquivo baixado, com a seção inteira na fila.
+- Músicas do Spotify já baixadas em FLAC ou MP3 tocam do arquivo, mesmo sem internet.
+- Cancelar na notificação do Qobuz encerra a fila inteira, e não só a faixa atual. "Cancelar tudo", em Downloads, encerra YouTube Music, Qobuz e playlists de uma vez.
+- A aba "Em andamento" mostra também a fila do Qobuz.
+- Cancelar uma playlist ou álbum em andamento mantém as músicas que já foram baixadas.
+- Menos notificações: as falhas do Qobuz aparecem num aviso só, e o aviso do YouTube Music some quando os downloads terminam.
+- Fechar o app pela lista de apps recentes para os downloads. Os pausados e os que falharam continuam na lista.
+- Downloads do YouTube Music: quando o YouTube recusa um pedido (erro 403), o app tenta de outra forma e faz pausas em vez de insistir.
+- Corrigida uma falha que podia misturar dois formatos de áudio na mesma música guardada em cache.
+- Sem login no Spotify, ou com a sessão vencida, o app volta para a tela inicial padrão. O botão para trocar para o YouTube Music agora funciona.
+- Abrir o login do Spotify não desconecta mais a conta do YouTube Music.
+- Backup, restauração e abertura do banco de dados mais seguros.
+- A tela de músicas do aparelho percebe quando você libera a permissão de áudio nas configurações do Android.
+
+## 2.0.4
+- Corrigido: o app fechava ao tocar ou preparar certas músicas do Spotify, às vezes logo ao abrir. O erro existia desde a 1.4.5. Basta atualizar: o app remove sozinho os registros defeituosos.
+
+## 2.0.3
+- A fila de reprodução é mantida ao atualizar da 2.0.0 ou de uma versão anterior. Quem já passou pela 2.0.1 ou 2.0.2 não recupera a fila antiga.
+- Downloads de playlists grandes atualizam a notificação no máximo uma vez por segundo, e o Android não descarta mais atualizações.
+- Atualização do banco de dados corrigida: a biblioteca migra direto, sem precisar do reparo automático.
+- APKs app-foss-*: quem usa a 2.0.1 ou a 2.0.0 precisa fazer backup, desinstalar e instalar esta versão, porque a assinatura mudou na 2.0.2. Desinstalar apaga os dados do app.
+
+## 2.0.2
+- Corrigida a assinatura dos APKs app-foss-*: agora usam a chave oficial do projeto, igual aos app-gms-*. Na 2.0.1 e na 2.0.0, o app-foss-mobile-universal-release.apk não instalava.
+- Se você usa o app-foss-mobile-arm64-release.apk de uma versão anterior, desinstale-o antes de instalar esta: a assinatura mudou. Desinstalar apaga os dados do app; faça um backup antes. Quem usa app-gms-* atualiza normalmente.
+
+## 2.0.1
+- Áudio Puro: FLAC 24-bit agora sai em 24-bit por padrão, sem ser reduzido para 16-bit. Com equalizador, efeitos, transições, pular silêncio ou mudança de velocidade ligados, o app usa 16-bit enquanto eles estiverem ativos.
+- FLAC decodificado por FFmpeg dentro do próprio app, sem depender do decodificador do aparelho.
+- A fila de reprodução é restaurada ao reabrir o app.
+- Baixar playlist mostra sempre as três opções: FLAC (Qobuz), MP3 320 (Qobuz) e YouTube Music (Opus/AAC). As do Qobuz exigem a sua própria conta.
+- Downloads do Qobuz são gravados em Music/ZeroPlayer no Android 10 ou mais novo, sem precisar escolher pasta.
+- IA somente com OpenAI. A chave fica protegida no Android Keystore e pode ser removida nas configurações.
+- Spotify: o app respeita o tempo de espera pedido pelo serviço quando há excesso de pedidos (erro 429).
+- Busca local ignora acentos e também encontra pelo nome do artista.
+- O app não pede mais permissão de microfone.
+- Removidos módulos e integrações que não eram mais usados.
+- Problema conhecido: em downloads de playlists grandes, o Android pode descartar parte das atualizações da notificação de progresso. Os downloads continuam normalmente.
+
+## 1.4.4
+- Som puro de verdade numa instalação nova: normalização de volume e economia de dados agora vêm desligadas por padrão (antes vinham ligadas, alterando o volume das faixas).
+- Removido o Monochrome (proxy de TIDAL sem conta) e a fonte de Canvas do TIDAL. Lossless agora vem só da sua própria conta Qobuz.
+- Nova Central de serviços (Configurações): mostra se YouTube Music, Spotify e Qobuz estão conectados e valida a conta Qobuz direto no Qobuz (plano, país e qualidade liberada). Nenhum token aparece na tela.
+- Cookie do YouTube Music fica mascarado nas configurações (só o tamanho e os 4 últimos caracteres).
+- Links do Spotify: colar ou compartilhar um link de playlist/álbum (open.spotify.com, com ou sem ?si=) abre a tela certa no app. Corrigido o fechamento do app ao abrir um link com o app fechado.
+- Descrições de playlists do Spotify sem HTML cru (links e códigos como &amp; apareciam na tela).
+- Campos do Qobuz removem espaços e quebras de linha coladas por engano.
+- FLAC pelo Qobuz corrigido: o App Secret aceita vários valores separados por vírgula e o app acha sozinho o que funciona (antes, um secret errado fazia todo FLAC falhar). A Central de serviços mostra se a assinatura foi aceita. Testado com conta real: 48 de 50 faixas de uma playlist baixadas em FLAC de verdade (16/44,1 até 24/96), conferidas no PC.
+- "Baixar playlist" baixa em FLAC quando a fonte FLAC e o Qobuz estão configurados; senão, no melhor formato do YouTube Music. Busca das faixas em paralelo (muito mais rápida) e sem baixar de novo o que já existe.
+- Qobuz não troca mais a música por outra versão: duração muito diferente (ex.: 4:05 contra 4:52) é recusada.
+- FLAC sem álbum conhecido não vai mais para a pasta "untitled".
+- Aviso de download mostra o progresso real (antes travava em "0 de 1 · 0%").
+- Exportar downloads para uma pasta (Downloads › ícone de pasta): copia os arquivos como foram baixados, sem conversão.
+- Importar playlist por link (Central de serviços): cole um link do Spotify ou do YouTube Music.
+- Mix diário mais rápido com IA configurada (validação em paralelo).
+- Secrets e tokens ficam mascarados também durante a edição. Rótulo de qualidade máxima do YouTube honesto (~160 kbps; 256 kbps só com Premium).
+- Qobuz não troca mais a música por remix, ao vivo, acústica, instrumental ou sped up (antes o texto entre parênteses era ignorado na comparação).
+- "Baixar playlist" continua rodando ao sair da tela da playlist (antes a identificação parava no meio), não enfileira de novo o que já está na fila e busca as faixas com limite adaptativo (4 a 6 ao mesmo tempo, recua sozinho se o serviço reclamar).
+- Baixar uma playlist inteira não mostra mais um aviso por faixa: o progresso fica na notificação.
+- Base pronta para MP3 320 kbps do próprio Qobuz (sem conversão); a escolha de formato na tela ainda não foi ligada.
+- O link assinado do FLAC não aparece mais nos logs.
+
+## 1.4.3
+- Som puro: novo interruptor em Configurações › Player, ligado por padrão. A música sai como a fonte envia, na qualidade máxima: sem equalizador, efeitos, normalização, pular silêncio, transições, mudança de velocidade ou economia de dados. Velocidade e tom voltam a 1x. Se você ligar algum efeito depois, o interruptor desliga sozinho para mostrar que o som deixou de ser puro.
+- Mini player sai da frente nas telas de configuração, conta e login (onde cobria campos e botões) e volta ao sair delas.
+- Botão "Baixar playlist" nas playlists do Spotify: coloca na fila de download as músicas encontradas no YouTube Music e avisa quantas não foram encontradas.
+- App todo em português do Brasil, incluindo a retrospectiva e os widgets.
+- Removidos: as funções TIDAL do Android (login, conversão e sincronização), o pedido de estrela, os links de doação e as notícias.
+
+## 1.4.2
+- Nova identidade ZERO como padrão: preto profundo, grafite e dourado. As suas escolhas de tema (dinâmico pela capa, paletas, claro, preto puro) continuam valendo, e a paleta "ZERO" fica em Aparência › Paleta de cores.
+- Player com fundo vivo pelas cores da capa, como nos players de referência. Ele só anima com o player aberto e tocando, para ao pausar ou com as animações desativadas, e pode ser desligado em Aparência.
+- Botão de play/pause com animação: o triângulo vira as duas barras, no player e no mini player.
+- Áudio aberto de fora do app ("Abrir com" / compartilhar) mostra título, artista, duração e capa gravados no arquivo, em vez de só o nome do arquivo.
+- Testado antes do release num emulador Android, com capturas das telas reais (onboarding, início, biblioteca, mini player e player).
+
+## 1.4.1
+- Notificação de download FLAC com barra de progresso, MB baixados, velocidade, quantas faixas faltam na fila e botão Cancelar.
+- Downloads que falharam ficam agrupados numa notificação só, com o botão "Tentar de novo" para todos.
+- Downloads retomam do ponto onde pararam quando a conexão cai (se o servidor permitir).
+- Login TIDAL mais fácil: botões Colar e Copiar, o Client ID é limpo sozinho ao colar (mesmo colando um link inteiro) e erros de login agora explicam o que fazer.
+- Botão Colar no login do Spotify.
+- Abertura do app e rolagem mais rápidas com perfil de inicialização pré-compilado (Baseline Profile).
+
+## 1.4.0
+- Downloads mais resistentes: mais tentativas automáticas quando a rede falha, tanto no download comum quanto nos downloads FLAC em segundo plano, que agora voltam a tentar sozinhos em caso de erro de rede.
+- Copiar playlist para Downloads: envia todas as faixas de uma playlist para a fila de download de uma vez.
+- Telas mais fluidas em celulares com tela de alta taxa de atualização (90/120 Hz): o app sugere a taxa mais alta ao sistema de forma respeitosa com a bateria (o Android ainda reduz a taxa em conteúdo estático). O áudio não depende da taxa de tela.
+
+Versões anteriores: procurar FLAC falso por espectro, downloads só no Wi-Fi / só carregando, ajuste de sincronia da letra por música, conferência de faixa já baixada antes de rebaixar, verificação de biblioteca, selo de origem no player, mixes diários sem IA, novo nome e ícone, conversão Spotify → TIDAL por ISRC.
+
+Se você tinha instalado um APK de teste (debug), desinstale-o antes: a assinatura é diferente.

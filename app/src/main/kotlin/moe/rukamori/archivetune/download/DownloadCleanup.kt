@@ -33,9 +33,13 @@ data class CleanupFile(
     /** Só preenchido na busca por cópias. */
     val info: LibraryCheck.FlacInfo? = null,
     val healthy: Boolean = false,
+    /** Título e artista das tags (MediaStore); só na busca de cópias entre pastas. */
+    val title: String? = null,
+    val artist: String? = null,
 ) {
     val stem: String get() = name.substringBeforeLast('.')
     val isFlac: Boolean get() = name.endsWith(".flac", ignoreCase = true)
+    val isLossless: Boolean get() = isFlac || name.endsWith(".wav", ignoreCase = true)
 }
 
 data class InferiorCopies(
@@ -62,6 +66,33 @@ object DownloadCleanupPlanner {
             if (extras.isEmpty()) null else InferiorCopies(best, extras)
         }
     }
+
+    /**
+     * Cópias da mesma faixa em QUALQUER pasta (Arquivos locais): mesmo título, versão e artista principal nas
+     * tags e a mesma duração. Fica a melhor: sem perdas antes de com perdas, mais bits, maior taxa, maior
+     * arquivo e, entre iguais, o nome mais curto. Sem tags, ilegível ou com duração diferente: não entra.
+     */
+    fun crossFolderCopies(files: List<CleanupFile>): List<InferiorCopies> =
+        files
+            .filter { it.healthy }
+            .groupBy { file -> LibraryCheck.trackIdentity(file.title ?: file.stem, file.artist.orEmpty()) }
+            .filterKeys { it != null }
+            .values
+            .filter { it.size > 1 }
+            .mapNotNull { group ->
+                val best = group.maxWithOrNull(CrossFolderQuality) ?: return@mapNotNull null
+                val extras = group.filter { it !== best && it.uri != best.uri && sameLength(best, it) }
+                if (extras.isEmpty()) null else InferiorCopies(best, extras)
+            }
+
+    private val CrossFolderQuality =
+        compareBy<CleanupFile>(
+            { it.isLossless },
+            { it.info?.bitsPerSample ?: 0 },
+            { it.info?.sampleRate ?: 0 },
+            { it.size },
+            { -it.name.length },
+        )
 
     private val Quality =
         compareBy<CleanupFile>(
@@ -101,20 +132,40 @@ class DownloadCleaner(
             )
         }
 
+    /** Cópias repetidas entre todas as pastas de música do aparelho (tela Arquivos locais). */
+    suspend fun localDuplicates(): List<InferiorCopies> =
+        withContext(Dispatchers.IO) {
+            val files = listAllMusic()
+            // Ler o cabeçalho custa: só de quem divide título e artista com outro arquivo.
+            val shared =
+                files
+                    .groupBy { LibraryCheck.trackIdentity(it.title ?: it.stem, it.artist.orEmpty()) }
+                    .filter { (key, group) -> key != null && group.size > 1 }
+                    .values
+                    .flatten()
+            DownloadCleanupPlanner.crossFolderCopies(shared.map(::withQuality))
+        }
+
     /** Apaga o que o Android deixa sem perguntar. Devolve os que continuam no aparelho. */
-    suspend fun delete(files: List<CleanupFile>): List<CleanupFile> =
+    suspend fun delete(
+        files: List<CleanupFile>,
+        allFolders: Boolean = false,
+    ): List<CleanupFile> =
         withContext(Dispatchers.IO) {
             files.forEach { file ->
                 // Arquivo de outra instalação do app: o Android recusa aqui e pede a confirmação do usuário depois.
                 runCatching { deleteNow(file) }
                     .onFailure { if (it !is SecurityException) Timber.tag(TAG).w(it, "Could not delete %s", file.name) }
             }
-            remaining(files)
+            remaining(files, allFolders)
         }
 
-    suspend fun remaining(files: List<CleanupFile>): List<CleanupFile> =
+    suspend fun remaining(
+        files: List<CleanupFile>,
+        allFolders: Boolean = false,
+    ): List<CleanupFile> =
         withContext(Dispatchers.IO) {
-            val present = list().mapTo(HashSet()) { it.uri.toString() }
+            val present = (if (allFolders) listAllMusic() else list()).mapTo(HashSet()) { it.uri.toString() }
             files.filter { it.uri.toString() in present }
         }
 
@@ -147,6 +198,54 @@ class DownloadCleaner(
         Roots
             .flatMap { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) listMediaStore(it) else listFiles(it) }
             .filter { file -> Extensions.any { file.name.endsWith(it, ignoreCase = true) } && REVIEW_FOLDER !in file.folder }
+
+    /** Todas as músicas que o Android indexou (qualquer pasta), com título e artista das tags. */
+    private fun listAllMusic(): List<CleanupFile> {
+        val collection =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            } else {
+                MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+            }
+        val out = ArrayList<CleanupFile>()
+        @Suppress("DEPRECATION")
+        val folderColumn =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) MediaStore.MediaColumns.RELATIVE_PATH else MediaStore.MediaColumns.DATA
+        app.contentResolver.query(
+            collection,
+            arrayOf(
+                MediaStore.MediaColumns._ID,
+                MediaStore.MediaColumns.DISPLAY_NAME,
+                MediaStore.MediaColumns.SIZE,
+                folderColumn,
+                MediaStore.Audio.AudioColumns.DURATION,
+                MediaStore.Audio.AudioColumns.TITLE,
+                MediaStore.Audio.AudioColumns.ARTIST,
+            ),
+            "${MediaStore.Audio.AudioColumns.IS_MUSIC} != 0",
+            null,
+            null,
+        )?.use { c ->
+            while (c.moveToNext()) {
+                val name = c.getString(1) ?: continue
+                val rawFolder = c.getString(3) ?: continue
+                val folder =
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) rawFolder else rawFolder.substringBeforeLast('/') + "/"
+                if (REVIEW_FOLDER in folder || LocalExtensions.none { name.endsWith(it, ignoreCase = true) }) continue
+                out +=
+                    CleanupFile(
+                        folder = folder,
+                        name = name,
+                        size = c.getLong(2),
+                        uri = ContentUris.withAppendedId(collection, c.getLong(0)),
+                        seconds = c.getLong(4).takeIf { it > 0 }?.let { it / 1000.0 },
+                        title = c.getString(5)?.takeIf { it.isNotBlank() },
+                        artist = c.getString(6)?.takeIf { it.isNotBlank() && it != MediaStore.UNKNOWN_STRING },
+                    )
+            }
+        }
+        return out
+    }
 
     @RequiresApi(Build.VERSION_CODES.Q)
     private fun listMediaStore(root: String): List<CleanupFile> {
@@ -201,5 +300,6 @@ class DownloadCleaner(
         const val REVIEW_FOLDER = "_Revisar (Zero Player)"
         val Roots = listOf(DownloadStorage.ROOT_DIR, DownloadStorage.LEGACY_ROOT_DIR)
         val Extensions = listOf(".flac", ".mp3")
+        val LocalExtensions = listOf(".flac", ".mp3", ".m4a", ".opus", ".ogg", ".wav", ".aac")
     }
 }

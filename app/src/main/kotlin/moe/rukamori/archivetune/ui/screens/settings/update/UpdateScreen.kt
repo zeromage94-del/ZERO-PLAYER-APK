@@ -67,9 +67,8 @@ fun UpdateScreen(
     var updateSheetError by remember { mutableStateOf<String?>(null) }
     var updateDownloadProgress by remember { mutableStateOf<Float?>(null) }
     var updateDownloadJob by remember { mutableStateOf<Job?>(null) }
-    // Instalador interno desativado (REQUEST_INSTALL_PACKAGES removida para reduzir alertas do Play Protect):
-    // tocar em baixar abre o link oficial da Release no navegador.
-    val useInAppUpdateInstaller = false
+    // Baixa e instala dentro do app (PackageInstaller). Pelo navegador o download travava no fim.
+    val useInAppUpdateInstaller = true
     val snackbarHostState = remember { SnackbarHostState() }
 
     var hasNotificationPermission by remember {

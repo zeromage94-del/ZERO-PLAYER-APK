@@ -3,6 +3,7 @@ package moe.rukamori.archivetune.downloads
 import android.content.Context
 import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.DownloadService
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -73,6 +74,9 @@ interface DownloadRepository {
 
     /** Reenfileira faixas de fallback no Qobuz (sem loop de fallback) para tentar upgrade em FLAC. */
     suspend fun upgradeFallbackToFlac(songIds: Collection<String>): Int = 0
+
+    /** Faixas cujo último download FLAC falhou porque o Qobuz não tem a faixa (fica até o WorkManager limpar). */
+    fun observeQobuzUnavailableIds(): Flow<Set<String>> = flowOf(emptySet())
 }
 
 @Singleton
@@ -202,6 +206,20 @@ class Media3DownloadRepository
         override fun observeFallbackBadgeIds(): Flow<Set<String>> =
             DownloadFallbackGuard.badgeVersion
                 .map { DownloadFallbackGuard.allFallbackBadgeIds(context) }
+                .distinctUntilChanged()
+                .flowOn(Dispatchers.IO)
+
+        override fun observeQobuzUnavailableIds(): Flow<Set<String>> =
+            WorkManager.getInstance(context).getWorkInfosByTagFlow(FlacDownloader.TAG)
+                .map { infos ->
+                    infos
+                        .filter { info ->
+                            info.state == WorkInfo.State.FAILED &&
+                                info.outputData.getString(FlacDownloader.OUT_FAILURE_REASON) ==
+                                FlacDownloader.FlacFailureReason.SOURCE_UNAVAILABLE.name
+                        }
+                        .mapNotNullTo(hashSetOf()) { info -> info.outputData.getString("songId") }
+                }
                 .distinctUntilChanged()
                 .flowOn(Dispatchers.IO)
 

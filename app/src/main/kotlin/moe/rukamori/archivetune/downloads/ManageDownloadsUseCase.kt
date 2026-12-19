@@ -148,6 +148,8 @@ class ManageDownloadsUseCase
 
         fun observeFallbackBadgeIds(): Flow<Set<String>> = repository.observeFallbackBadgeIds()
 
+        fun observeQobuzUnavailableIds(): Flow<Set<String>> = repository.observeQobuzUnavailableIds()
+
         suspend fun upgradeFallbackToFlac(songIds: Collection<String>): Int = repository.upgradeFallbackToFlac(songIds)
 
         private fun mapSnapshot(snapshot: DownloadRepositorySnapshot): DownloadLibraryUiModel {

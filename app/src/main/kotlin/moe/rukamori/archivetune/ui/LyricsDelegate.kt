@@ -249,6 +249,14 @@ class LyricsDelegate(
         ) {
             Timber.tag("LyricsDelegate").i("Letra salva é de outra versão (faixa %d s); buscando de novo", trackDurationSec)
             fetchLyrics(replacingOtherVersion = true)
+        } else if (!isSynced && cached.source in PLAIN_UPGRADE_SOURCES &&
+            plainUpgradeChecked.add(expectedMediaId)
+        ) {
+            // Letra salva sem tempos (tag do FLAC ou provedor só com texto): a tela mostra todas as linhas
+            // acesas, como se já tivessem sido lidas. Procura uma sincronizada uma vez por faixa; a sem
+            // tempos só é trocada se vier uma com tempos.
+            Timber.tag("LyricsDelegate").i("Letra salva sem tempos; procurando uma sincronizada")
+            fetchLyrics(replacingOtherVersion = true, onlySynced = true)
         }
     }
 
@@ -442,14 +450,21 @@ class LyricsDelegate(
     /** Faixas cuja letra salva era de outra versão e já foram rebuscadas nesta sessão (evita repetir). */
     private val otherVersionRechecked = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
+    /** Faixas com letra salva sem tempos que já procuraram uma sincronizada nesta sessão. */
+    private val plainUpgradeChecked = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
     private companion object {
         val OTHER_VERSION_CHECKED_SOURCES = setOf(
             LyricsEntity.Source.REMOTE.value,
             LyricsEntity.Source.AI_TRANSLATION.value,
         )
+        val PLAIN_UPGRADE_SOURCES = setOf(
+            LyricsEntity.Source.REMOTE.value,
+            LyricsEntity.Source.EMBEDDED.value,
+        )
     }
 
-    fun fetchLyrics(force: Boolean = false, replacingOtherVersion: Boolean = false) {
+    fun fetchLyrics(force: Boolean = false, replacingOtherVersion: Boolean = false, onlySynced: Boolean = false) {
         val currentState = uiState.value
         val trackUrl = currentState.trackUrl
         val title = currentState.title
@@ -482,7 +497,8 @@ class LyricsDelegate(
                     cached.source in OTHER_VERSION_CHECKED_SOURCES &&
                     cached.lyrics != LyricsEntity.LYRICS_NOT_FOUND &&
                     (replacingOtherVersion ||
-                        !LrcParser.matchesTrackDuration(cached.lyrics, (currentState.durationMs / 1000).toInt()))
+                        !LrcParser.matchesTrackDuration(cached.lyrics, (currentState.durationMs / 1000).toInt())) ||
+                    (onlySynced && cached != null && cached.lyrics != LyricsEntity.LYRICS_NOT_FOUND)
 
                 if (cached != null && !cachedOtherVersion) {
                     if (cached.lyrics == LyricsEntity.LYRICS_NOT_FOUND) {
@@ -521,7 +537,10 @@ class LyricsDelegate(
                 ensureActive()
                 if (generation != lyricsFetchGeneration.get() || uiState.value.trackUrl != trackUrl) return@launch
 
-                if (cachedOtherVersion && (rawLyrics.isNullOrBlank() || rawLyrics == LyricsEntity.LYRICS_NOT_FOUND)) {
+                val notSyncedUpgrade = onlySynced && !rawLyrics.isNullOrBlank() &&
+                    rawLyrics != LyricsEntity.LYRICS_NOT_FOUND &&
+                    !LrcParser.isLineSyncedLrc(rawLyrics) && !LrcParser.isTtml(rawLyrics)
+                if (cachedOtherVersion && (rawLyrics.isNullOrBlank() || rawLyrics == LyricsEntity.LYRICS_NOT_FOUND || notSyncedUpgrade)) {
                     // Nada melhor: a salva continua na tela (o finally só desliga o carregando).
                     return@launch
                 }

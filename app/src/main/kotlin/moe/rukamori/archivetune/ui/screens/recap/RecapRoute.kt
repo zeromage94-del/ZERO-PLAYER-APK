@@ -33,6 +33,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import kotlinx.coroutines.CancellationException
@@ -127,6 +129,9 @@ private fun RecapStoryLoader(
     DisposableEffect(snippet) {
         onDispose { snippet.release() }
     }
+    // O trecho toca fora do serviço de música: com o app em segundo plano o Android 17 silencia esse
+    // áudio ("AudioHardening ... level: partial"). Para quando a tela sai de vista.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { snippet.stop(fadeOutMs = 0L) }
 
     LaunchedEffect(db, range) {
         val loadedStats = RecapRepository.load(db, range)
