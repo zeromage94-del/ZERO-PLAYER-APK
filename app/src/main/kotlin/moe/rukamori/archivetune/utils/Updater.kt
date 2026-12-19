@@ -51,7 +51,8 @@ private data class ReleasesNetworkResult(
 )
 
 object Updater {
-    private val client = HttpClient()
+    // Criado no primeiro uso (rede, fora da thread principal), não ao carregar a classe.
+    private val client by lazy { HttpClient() }
     private const val ReleaseCacheCheckIntervalMs: Long = 6 * 60 * 60 * 1000L
     internal const val GITHUB_REPO = "zeromage94-del/ZERO-PLAYER-APK"
     internal const val StableReleaseBaseUrl = "https://github.com/$GITHUB_REPO/releases"

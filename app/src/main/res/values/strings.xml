@@ -1115,6 +1115,7 @@
     <string name="action_cancel">CANCEL</string>
     <string name="action_save">SAVE</string>
     <string name="error_with_message">Error: %1$s</string>
+    <string name="ai_translation_fallback_notice">The AI did not answer in time; lyrics were translated with the standard translator.</string>
     <string name="use_ai_translation">Use AI translation</string>
     <string name="target_language_label">Target Language:</string>
     <string name="select_language">Select Language</string>

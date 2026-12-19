@@ -13,7 +13,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
-import moe.rukamori.archivetune.spotify.Spotify.SpotifyException
+import moe.rukamori.archivetune.spotify.SpotifyException
 import moe.rukamori.archivetune.spotify.SpotifyGraphqlClient
 import moe.rukamori.archivetune.spotify.SpotifyParsers
 import moe.rukamori.archivetune.spotify.arr
@@ -201,12 +201,28 @@ object SpotifyLibraryQueryApi {
             SpotifyGraphqlClient.log("D", "removeFromLibrary: removed ${uris.size} items")
         }
 
-    suspend fun recentlyPlayed(limit: Int = 20): Result<SpotifyRecentlyPlayed> =
-        runCatching {
-            SpotifyGraphqlClient.authenticatedGet("me/player/recently-played", failFastOn429 = true) {
+    // Início e Biblioteca pedem os recentes juntos: depois de um 429, espera o Retry-After em vez de insistir.
+    @Volatile
+    private var recentlyPlayedBlockedUntilMs = 0L
+
+    suspend fun recentlyPlayed(limit: Int = 20): Result<SpotifyRecentlyPlayed> {
+        val now = System.currentTimeMillis()
+        if (now < recentlyPlayedBlockedUntilMs) {
+            val waitSec = (recentlyPlayedBlockedUntilMs - now + 999) / 1000
+            return Result.failure(SpotifyException(429, "Rate limited", retryAfterSec = waitSec))
+        }
+        return runCatching {
+            SpotifyGraphqlClient.authenticatedGet<SpotifyRecentlyPlayed>("me/player/recently-played", failFastOn429 = true) {
                 parameter("limit", limit)
             }
+        }.onFailure { error ->
+            val spotifyError = error as? SpotifyException
+            if (spotifyError?.statusCode == 429) {
+                val waitSec = spotifyError.retryAfterSec.takeIf { it > 0 } ?: 30L
+                recentlyPlayedBlockedUntilMs = System.currentTimeMillis() + waitSec * 1000L
+            }
         }
+    }
 
     suspend fun topTracks(
         timeRange: String = "medium_term",

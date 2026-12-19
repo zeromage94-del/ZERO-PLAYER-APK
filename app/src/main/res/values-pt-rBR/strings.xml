@@ -1634,6 +1634,7 @@
     <string name="action_cancel">CANCELAR</string>
     <string name="action_save">SALVAR</string>
     <string name="error_with_message">Erro: %1$s</string>
+    <string name="ai_translation_fallback_notice">A IA não respondeu a tempo; a letra foi traduzida pelo tradutor padrão.</string>
     <string name="use_ai_translation">Usar tradução por IA</string>
     <string name="target_language_label">Idioma de destino:</string>
     <string name="select_language">Escolher idioma</string>

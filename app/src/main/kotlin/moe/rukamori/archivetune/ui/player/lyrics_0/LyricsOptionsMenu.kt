@@ -22,6 +22,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.ui.component.YumaPopupSheet
 import moe.rukamori.archivetune.ui.player.lyrics_0.menu.LyricsMenuEdit
 import moe.rukamori.archivetune.ui.player.lyrics_0.menu.LyricsMenuMain
@@ -48,6 +50,7 @@ fun LyricsOptionsMenu(
         Log.d("SpotLyrics", "LyricsOptionsMenu: isVisible = $isVisible")
     }
 
+    val context = LocalContext.current
     val isTranslating = state.isAiTranslating || state.isStandardTranslating
     var wasTranslating by remember { mutableStateOf(false) }
     LaunchedEffect(isTranslating) {
@@ -55,6 +58,9 @@ fun LyricsOptionsMenu(
             wasTranslating = true
         } else if (wasTranslating) {
             wasTranslating = false
+            if (state.aiTranslationError == null && state.aiTranslationFellBack) {
+                android.widget.Toast.makeText(context, R.string.ai_translation_fallback_notice, android.widget.Toast.LENGTH_LONG).show()
+            }
             if (state.aiTranslationError == null && currentScreen == LyricsMenuScreen.TRANSLATE) {
                 currentScreen = LyricsMenuScreen.MAIN
                 onDismiss()

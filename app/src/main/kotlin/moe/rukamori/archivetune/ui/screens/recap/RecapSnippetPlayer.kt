@@ -65,6 +65,7 @@ internal class RecapSnippetPlayer(private val context: Context, private val scop
     private var fadeJob: Job? = null
     private var prewarmJob: Job? = null
     private var released = false
+    private var retiring: Pair<ExoPlayer, Job>? = null
     private val streamUriCache = ConcurrentHashMap<String, ResolvedSnippet>()
     private val pool = LinkedHashMap<String, PooledPlayer>(4, 0.75f, true)
     private val prebufferJobs = mutableMapOf<String, Job>()
@@ -213,13 +214,22 @@ internal class RecapSnippetPlayer(private val context: Context, private val scop
 
     // its own coroutine, so a play() right after can't cancel the fade and leak the player
     private fun retire(p: ExoPlayer, fadeOutMs: Long) {
-        scope.launch {
+        // Toques rápidos entre histórias: só um trecho sai em fade por vez. O anterior para na hora,
+        // senão 3 ou mais prévias tocavam juntas.
+        retiring?.let { (oldPlayer, oldJob) ->
+            oldJob.cancel()
+            runCatching { oldPlayer.volume = 0f }
+            runCatching { oldPlayer.release() }
+        }
+        val fadeOut = scope.launch {
             try {
                 fade(p, to = 0f, durationMs = fadeOutMs)
             } finally {
-                p.release()
+                runCatching { p.release() }
+                if (retiring?.first === p) retiring = null
             }
         }
+        retiring = p to fadeOut
     }
 
     fun release() {
@@ -231,6 +241,11 @@ internal class RecapSnippetPlayer(private val context: Context, private val scop
         fadeJob?.cancel()
         clearPool()
         streamUriCache.clear()
+        retiring?.let { (oldPlayer, oldJob) ->
+            oldJob.cancel()
+            runCatching { oldPlayer.release() }
+        }
+        retiring = null
         player?.release()
         player = null
     }

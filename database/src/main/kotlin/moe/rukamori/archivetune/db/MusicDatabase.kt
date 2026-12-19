@@ -548,6 +548,15 @@ abstract class InternalDatabase : RoomDatabase() {
          * Returns true if no backup is needed (fresh install or already at [CURRENT_VERSION])
          * or if the backup succeeded and was verified.
          */
+        private fun headerUserVersion(dbFile: java.io.File): Int? =
+            runCatching {
+                java.io.RandomAccessFile(dbFile, "r").use { file ->
+                    if (file.length() < 64L) return@use null
+                    file.seek(60L)
+                    file.readInt()
+                }
+            }.getOrNull()
+
         internal fun backupBeforeUpgrade(
             context: Context,
             force: Boolean = false,
@@ -555,6 +564,9 @@ abstract class InternalDatabase : RoomDatabase() {
             val dbFile = context.getDatabasePath(DB_NAME)
             if (!dbFile.exists()) return true
             return runCatching {
+                // Caminho rápido a cada abertura do app: o user_version fica no cabeçalho do arquivo
+                // (offset 60, big-endian). Igual ao atual, não precisa abrir o banco só para conferir.
+                if (!force && headerUserVersion(dbFile) == CURRENT_VERSION) return@runCatching true
                 if (!force) {
                     // Not OPEN_READONLY: closing the last connection of a WAL database takes a write lock, which the
                     // system refuses on a read-only descriptor ("POSIX Error : 9 SQLite Error : 3850" at every start).

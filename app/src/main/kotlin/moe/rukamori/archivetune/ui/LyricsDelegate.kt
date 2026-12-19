@@ -328,9 +328,9 @@ class LyricsDelegate(
                 if (generation != lyricsFetchGeneration.get() || uiState.value.trackUrl != trackId) return@withContext
                 updateUiState {
                     if (useAi) {
-                        it.copy(isAiTranslating = true, isStandardTranslating = false, aiTranslationError = null)
+                        it.copy(isAiTranslating = true, isStandardTranslating = false, aiTranslationError = null, aiTranslationFellBack = false)
                     } else {
-                        it.copy(isStandardTranslating = true, isAiTranslating = false, aiTranslationError = null)
+                        it.copy(isStandardTranslating = true, isAiTranslating = false, aiTranslationError = null, aiTranslationFellBack = false)
                     }
                 }
             }
@@ -344,6 +344,7 @@ class LyricsDelegate(
                     throw IllegalStateException("Lyrics are empty")
                 }
 
+                var fellBack = false
                 val translatedLyrics = if (useAi) {
                     try {
                         lyricsTranslationUseCase.translateAi(rawText, langCode)
@@ -358,7 +359,7 @@ class LyricsDelegate(
                         }
                         Timber.tag("LyricsTranslation").w(aiError, "AI translation failed; using the standard translator")
                         try {
-                            lyricsTranslationUseCase.translateStandard(rawText, langCode, trackId)
+                            lyricsTranslationUseCase.translateStandard(rawText, langCode, trackId).also { fellBack = true }
                         } catch (cancel: CancellationException) {
                             throw cancel
                         } catch (_: Exception) {
@@ -394,6 +395,7 @@ class LyricsDelegate(
                             isAiTranslating = false,
                             isStandardTranslating = false,
                             aiTranslationError = null,
+                            aiTranslationFellBack = fellBack,
                             lyricsList = parsedLines,
                             isSynced = parsedLines.any { line -> line.time > 0 },
                         )

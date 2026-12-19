@@ -67,6 +67,8 @@ data class PlayerUiState(
     val isAiTranslating: Boolean = false,
     val isStandardTranslating: Boolean = false,
     val aiTranslationError: String? = null,
+    /** A IA falhou e a letra foi traduzida pelo tradutor padrão. */
+    val aiTranslationFellBack: Boolean = false,
 
     val isImmersiveEnabled: Boolean = false,
     val showCodecInfo: Boolean = false,

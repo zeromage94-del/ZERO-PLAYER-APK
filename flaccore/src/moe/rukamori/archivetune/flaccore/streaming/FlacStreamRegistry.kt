@@ -56,6 +56,11 @@ class FlacStreamRegistry(
                 return result
             }
         }
+        // Sem exceção nem timeout: a faixa não foi encontrada no catálogo (ou o match foi recusado).
+        logger.w(
+            "no source served '${query.title}' (artist='${query.artist}', isrc=${query.isrc ?: "none"}, " +
+                "durationMs=${query.durationMs ?: "unknown"}): not in catalog or no confident match",
+        )
         return null
     }
 
