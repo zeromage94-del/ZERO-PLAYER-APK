@@ -40,12 +40,14 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import coil3.request.error
 import kotlin.math.hypot
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.ui.theme.yumaClickable
@@ -160,22 +162,24 @@ internal fun RecapHomeEntryCard(
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                 ) {
-                    if (imageModel != null) {
-                        AsyncImage(
-                            model = imageModel,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            error = painterResource(moe.rukamori.archivetune.designsystem.R.drawable.yuma_chill),
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    } else {
-                        Image(
-                            painter = painterResource(moe.rukamori.archivetune.designsystem.R.drawable.yuma_chill),
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
-                        )
+                    // O mascote é um webp de 1014x978: com painterResource ele era decodificado inteiro na
+                    // thread principal a cada vez que o card entrava na lista (travadas de ~26 ms ao rolar a
+                    // tela inicial, vistas no trace do aparelho). Pelo Coil sai da thread principal, já no
+                    // tamanho do avatar.
+                    val mascot = moe.rukamori.archivetune.designsystem.R.drawable.yuma_chill
+                    val context = LocalContext.current
+                    val request = remember(imageModel) {
+                        coil3.request.ImageRequest.Builder(context)
+                            .data(imageModel ?: mascot)
+                            .apply { if (imageModel != null) error(mascot) }
+                            .build()
                     }
+                    AsyncImage(
+                        model = request,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
                 }
 
                 Spacer(modifier = Modifier.width(12.dp))
