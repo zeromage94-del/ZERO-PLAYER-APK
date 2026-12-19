@@ -306,13 +306,28 @@ class FlacDownloadWorker(
 
     private class PreResolvedStream(val url: StreamUrl?, val resolvedAtMs: Long)
 
+    /** true quando esta tentativa trocou para FLAC 16-bit: o .part da qualidade antiga não serve. */
+    private var cdQualityFallback = false
+
     private suspend fun resolveStream(prepared: Preparation.Ready, wantsMp3: Boolean): StreamUrl? {
         val resolver = prepared.entryPoint.losslessStreamResolver()
-        return if (wantsMp3) {
-            resolver.resolveFormatForDownload(prepared.song, FlacDownloader.FORMAT_MP3_320)
-        } else {
-            resolver.resolveForDownload(prepared.song, prepared.quality)
+        if (wantsMp3) return resolver.resolveFormatForDownload(prepared.song, FlacDownloader.FORMAT_MP3_320)
+        // Visto no aparelho: o CDN do Qobuz manda 1 byte do arquivo 24-bit de uma faixa e fecha a
+        // conexão em toda tentativa (paralelo ou conexão única, URL nova a cada vez). O FLAC 16-bit é
+        // outro arquivo no CDN: nas últimas tentativas pede ele em vez de cair para o YouTube Music.
+        if (prepared.quality != FlacQuality.CD && runAttemptCount >= CD_FALLBACK_FROM_ATTEMPT) {
+            resolver.resolveForDownload(prepared.song, FlacQuality.CD)?.let {
+                cdQualityFallback = true
+                Timber.tag("FlacDownloadWorker").i(
+                    "Tentativa %d: usando FLAC 16-bit para '%s' (arquivo %s falhou no CDN)",
+                    runAttemptCount,
+                    prepared.song.song.title,
+                    prepared.quality.name,
+                )
+                return it
+            }
         }
+        return resolver.resolveForDownload(prepared.song, prepared.quality)
     }
 
     private fun AlbumFolder.key(): String = when (this) {
@@ -375,6 +390,7 @@ class FlacDownloadWorker(
             (prepared.target as? AlbumFolder.FileFolder)?.dir
                 ?: File(context.externalCacheDir ?: context.cacheDir, "flac_download").apply { mkdirs() }
         val tmp = File(tmpDir, ".${id}.part")
+        if (cdQualityFallback) ParallelRangeState.deleteTempAndMeta(tmp)
         // Se um .part (linear ou paralelo com .meta) sobreviveu a uma queda de Wi-Fi (< 30 min), reaproveita via HTTP Range.
         if (tmp.exists() && (System.currentTimeMillis() - tmp.lastModified() > PART_RESUME_MAX_AGE_MS || tmp.length() == 0L)) {
             ParallelRangeState.deleteTempAndMeta(tmp)
@@ -1310,6 +1326,9 @@ class FlacDownloadWorker(
         const val BATCH_SUMMARY_NOTIFICATION_ID = 0x5A_F1AE
         // Máximo de reagendamentos do worker (WorkManager) em erro de rede antes de desistir.
         const val MAX_NETWORK_ATTEMPTS = 5
+
+        /** A partir desta tentativa (0 = primeira), uma faixa Hi-Res tenta o FLAC 16-bit. */
+        private const val CD_FALLBACK_FROM_ATTEMPT = 2
         // Máximo de tentativas internas (com retomada por Range) dentro de um único download.
         const val MAX_INTERNAL_RETRIES = 4
         const val DOWNLOAD_USER_AGENT =
