@@ -242,7 +242,8 @@ class LyricsDelegate(
         val trackDurationSec = (durationMs / 1000).toInt().takeIf { it > 0 }
             ?: playerConnectionProvider()?.mediaMetadata?.value?.takeIf { it.id == expectedMediaId }?.duration
             ?: 0
-        if (cached.source == LyricsEntity.Source.REMOTE.value && trackDurationSec > 0 &&
+        // Tradução por IA herda os tempos da letra base: se a base era de outra versão, também está errada.
+        if (cached.source in OTHER_VERSION_CHECKED_SOURCES && trackDurationSec > 0 &&
             !LrcParser.matchesTrackDuration(raw, trackDurationSec) &&
             otherVersionRechecked.add(expectedMediaId)
         ) {
@@ -441,6 +442,13 @@ class LyricsDelegate(
     /** Faixas cuja letra salva era de outra versão e já foram rebuscadas nesta sessão (evita repetir). */
     private val otherVersionRechecked = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
+    private companion object {
+        val OTHER_VERSION_CHECKED_SOURCES = setOf(
+            LyricsEntity.Source.REMOTE.value,
+            LyricsEntity.Source.AI_TRANSLATION.value,
+        )
+    }
+
     fun fetchLyrics(force: Boolean = false, replacingOtherVersion: Boolean = false) {
         val currentState = uiState.value
         val trackUrl = currentState.trackUrl
@@ -471,7 +479,7 @@ class LyricsDelegate(
                 // Letra remota salva de OUTRA versão da faixa (duração não bate): busca de novo; se nada
                 // melhor aparecer, a salva continua na tela.
                 val cachedOtherVersion = cached != null &&
-                    cached.source == LyricsEntity.Source.REMOTE.value &&
+                    cached.source in OTHER_VERSION_CHECKED_SOURCES &&
                     cached.lyrics != LyricsEntity.LYRICS_NOT_FOUND &&
                     (replacingOtherVersion ||
                         !LrcParser.matchesTrackDuration(cached.lyrics, (currentState.durationMs / 1000).toInt()))
