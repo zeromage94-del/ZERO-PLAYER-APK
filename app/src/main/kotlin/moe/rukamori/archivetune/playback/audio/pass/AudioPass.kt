@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import moe.rukamori.archivetune.constants.AudioPassMode
+import moe.rukamori.archivetune.playback.audio.AudioDecoderPolicy
 import moe.rukamori.archivetune.playback.audio.AudioOutputs
 import moe.rukamori.archivetune.playback.audio.UsbDacReader
 import timber.log.Timber
@@ -112,7 +113,9 @@ class AudioPass(context: Context, private val outputs: AudioOutputs) {
         engaged &&
             (softwareDecoded || !isSamsungVendorFloatQuirk()) &&
             (takesLossy || isLossless(source)) &&
-            (source?.pcmEncoding?.let { PassPcm.sourceBits(it, it) > 16 } ?: true)
+            (AudioDecoderPolicy.sourceBitDepth(source)?.let { it > 16 }
+                ?: source?.pcmEncoding?.let { PassPcm.sourceBits(it, it) > 16 }
+                ?: true)
 
     @Synchronized
     internal fun canTake(format: Format, source: Format?, requester: Any): Boolean {
@@ -128,7 +131,7 @@ class AudioPass(context: Context, private val outputs: AudioOutputs) {
         if (format.sampleMimeType != MimeTypes.AUDIO_RAW || format.channelCount !in 1..2 || format.sampleRate <= 0) return Skip.Format
         if (format.pcmEncoding !in PassPcm.Encodings) return Skip.Format
         if (!takesLossy && !isLossless(source)) return Skip.Lossy
-        val bits = PassPcm.sourceBits(format.pcmEncoding, source?.pcmEncoding)
+        val bits = PassPcm.sourceBits(format.pcmEncoding, source)
         if (format.pcmEncoding == C.ENCODING_PCM_16BIT && bits > 16) return Skip.Decoded16
         if (key(format.sampleRate, format.channelCount, bits) in failed) return Skip.FellBefore
         val rate = format.sampleRate
@@ -168,7 +171,7 @@ class AudioPass(context: Context, private val outputs: AudioOutputs) {
         if (owner != null && owner !== requester) throw PassFailure("another player holds the output")
         val rate = format.sampleRate
         val channels = format.channelCount
-        val bits = PassPcm.sourceBits(format.pcmEncoding, source?.pcmEncoding)
+        val bits = PassPcm.sourceBits(format.pcmEncoding, source)
         val transport = when (mode) {
             AudioPassMode.SONG_RATE -> throw PassFailure("song's rate isn't exclusive")
             AudioPassMode.BIT_PERFECT -> {
@@ -205,7 +208,7 @@ class AudioPass(context: Context, private val outputs: AudioOutputs) {
 
     @Synchronized
     internal fun failed(format: Format, source: Format?, why: String) {
-        val bits = PassPcm.sourceBits(format.pcmEncoding, source?.pcmEncoding)
+        val bits = PassPcm.sourceBits(format.pcmEncoding, source)
         failed += key(format.sampleRate, format.channelCount, bits)
         Timber.tag("AudioPass").i("$mode fell back for ${format.sampleRate} Hz ${bits}-bit: $why")
         _status.value = Status.Fell(mode, format.sampleRate, bits)

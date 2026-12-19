@@ -295,7 +295,7 @@ class DownloadUtil
                     lastResolveFailures.remove(mediaId)
                     return dataSpec.withUri(it.url.toUri())
                 }
-            val playbackData = fetchDownloadStream(mediaId, youtubeId, requestedAudioQuality, lowDataModeActive).getOrThrow()
+            val playbackData = fetchDownloadStreamWithRetry(mediaId, youtubeId, requestedAudioQuality, lowDataModeActive)
             persistPlaybackMetadata(mediaId, playbackData)
 
             val streamUrl = playbackData.streamUrl
@@ -309,6 +309,28 @@ class DownloadUtil
             prepareDownloadFormat(downloadCache, playerCache, mediaId, streamUrl, playbackData.format.itag)
             lastResolveFailures.remove(mediaId)
             return dataSpec.withUri(streamUrl.toUri())
+        }
+
+        /**
+         * Falha passageira (rede, timeout) ao resolver o stream ganha mais tentativas com espera crescente.
+         * Bloqueio do YouTube (429/403) não é repetido aqui: o [pacer] já pausa o lote inteiro.
+         */
+        private suspend fun fetchDownloadStreamWithRetry(
+            mediaId: String,
+            youtubeId: String,
+            audioQuality: AudioQuality,
+            lowDataModeActive: Boolean,
+        ): YTPlayerUtils.PlaybackData {
+            for (attempt in 1..RESOLVE_MAX_ATTEMPTS) {
+                val result = fetchDownloadStream(mediaId, youtubeId, audioQuality, lowDataModeActive)
+                result.getOrNull()?.let { return it }
+                val error = result.exceptionOrNull() ?: error("Unreachable")
+                if (error is CancellationException) throw error
+                if (attempt == RESOLVE_MAX_ATTEMPTS || isThrottled(error)) throw error
+                Timber.tag(TAG).w(error, "Stream resolve failed for %s (attempt %d/%d), retrying", mediaId, attempt, RESOLVE_MAX_ATTEMPTS)
+                delay(RESOLVE_RETRY_BASE_DELAY_MS * attempt)
+            }
+            error("Unreachable")
         }
 
         private suspend fun fetchDownloadStream(
@@ -876,6 +898,8 @@ class DownloadUtil
             private const val DOWNLOAD_CONNECTION_KEEP_ALIVE_MINUTES = 5L
             private const val DOWNLOAD_WRITE_BUFFER_SIZE = 256 * 1024
             private const val DOWNLOAD_RESOLVE_TIMEOUT_SECONDS = 20L
+            private const val RESOLVE_MAX_ATTEMPTS = 3
+            private const val RESOLVE_RETRY_BASE_DELAY_MS = 750L
             private const val BATCH_SUMMARY_NOTIFICATION_ID = 2001
         }
     }

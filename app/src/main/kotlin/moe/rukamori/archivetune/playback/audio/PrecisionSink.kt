@@ -186,6 +186,15 @@ class PrecisionSink(
             return super.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount).also { inFlight = !it }
         }
 
+        // Um buffer novo chegou com sobra do anterior ainda não aceita pelo AudioTrack: entrega a sobra
+        // primeiro em vez de descartá-la (evita perder amostras e o crash de buffer do PrecisionSink).
+        val existingPending = pending
+        if (existingPending != null && existingPending.hasRemaining() && pendingSource !== buffer) {
+            if (!super.handleBuffer(existingPending, presentationTimeUs, encodedAccessUnitCount)) return false
+            pending = null
+            pendingSource = null
+        }
+
         if (pending == null || pendingSource !== buffer) {
             pending = rework(buffer, inputFormat!!)
             pendingSource = buffer
@@ -256,7 +265,7 @@ class PrecisionSink(
             ?: ByteBuffer.allocateDirect(bytes + bytes / 4).order(ByteOrder.LITTLE_ENDIAN).also { out = it }
         target.clear()
         if (outEncoding == C.ENCODING_PCM_FLOAT) {
-            for (i in 0 until count) for (c in 0 until channels) target.putFloat(data[c][i])
+            for (i in 0 until count) for (c in 0 until channels) target.putFloat(clampFloat(data[c][i]))
         } else {
             for (i in 0 until count) for (c in 0 until channels) target.putShort(ditherTo16(data[c][i]))
         }
@@ -293,6 +302,13 @@ class PrecisionSink(
                 planes[c][i] = input.getFloat(start + (i * channels + c) * 4)
             }
         }
+    }
+
+    private fun clampFloat(sample: Float): Float = when {
+        !sample.isFinite() -> 0f
+        sample > 1f -> 1f
+        sample < -1f -> -1f
+        else -> sample
     }
 
     private fun ditherTo16(sample: Float): Short {

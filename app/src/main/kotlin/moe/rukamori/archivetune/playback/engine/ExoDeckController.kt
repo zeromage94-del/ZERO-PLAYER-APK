@@ -9,6 +9,7 @@
 
 package moe.rukamori.archivetune.playback.engine
 
+import androidx.media3.common.C
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.exoplayer.ExoPlayer
 import moe.rukamori.archivetune.audiodsp.AutomixPlan
@@ -110,6 +111,17 @@ class ExoDeckController(
             secondaryPlayer.volume = 0f
             secondaryPlayer.playWhenReady = false
             secondaryPlayer.pauseAtEndOfMediaItems = true
+            val activeSessionId = activeDeck.player.audioSessionId
+            val previousSessionId = secondaryPlayer.audioSessionId
+            if (activeSessionId != C.AUDIO_SESSION_ID_UNSET && activeSessionId != 0 && previousSessionId != activeSessionId) {
+                secondaryPlayer.setAudioSessionId(activeSessionId)
+            }
+            Timber.tag(PlaybackConstants.TAG).d(
+                "Crossfade prepareNext audioSessionId: %d -> %d (result=%d)",
+                previousSessionId,
+                activeSessionId,
+                secondaryPlayer.audioSessionId,
+            )
             secondaryPlayer.prepare()
             true
         }.onFailure { error ->

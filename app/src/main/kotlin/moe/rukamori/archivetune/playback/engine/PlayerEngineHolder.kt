@@ -46,6 +46,7 @@ import moe.rukamori.archivetune.audiodsp.SpatialAudioProcessor
 import moe.rukamori.archivetune.extensions.setOffloadEnabled
 import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.playback.PlaybackConstants
+import moe.rukamori.archivetune.playback.audio.AudioDecoderPolicy
 import moe.rukamori.archivetune.playback.audio.AudioOutputs
 import moe.rukamori.archivetune.playback.audio.PrecisionSink
 import moe.rukamori.archivetune.playback.audio.StreamInspector
@@ -326,11 +327,26 @@ class PlayerEngineHolder {
                 // imune ao quirk c2.sec.* da Samsung). Se a lib nativa não carregar ou não tiver FLAC,
                 // o MediaCodec continua cuidando do FLAC como antes (fallback, sem falso sucesso).
                 val ffmpegFlac = FfmpegFlac.isUsable()
+                // FLAC/ALAC no MediaCodec (fallback sem FFmpeg, e ALAC sempre): prefere os decoders
+                // AOSP (c2.android.* / OMX.google.*) aos de fabricante (c2.sec, c2.mtk, c2.qti).
+                val audioCodecSelector = MediaCodecSelector { mimeType, requiresSecureDecoder, requiresTunnelingDecoder ->
+                    val decoders = mediaCodecSelector.getDecoderInfos(mimeType, requiresSecureDecoder, requiresTunnelingDecoder)
+                    val selected = AudioDecoderPolicy.selectDecoders(mimeType, decoders, hasFfmpegFallback = false)
+                    if (mimeType == MimeTypes.AUDIO_FLAC || mimeType == MimeTypes.AUDIO_ALAC) {
+                        timber.log.Timber.tag("AudioDecoder").i(
+                            "selectDecoders mime=%s available=%s selected=%s",
+                            mimeType,
+                            decoders.joinToString(",") { it.name },
+                            selected.joinToString(",") { it.name },
+                        )
+                    }
+                    selected
+                }
                 out.add(
                     object : MediaCodecAudioRenderer(
                         context,
                         codecAdapterFactory,
-                        mediaCodecSelector,
+                        audioCodecSelector,
                         enableDecoderFallback,
                         eventHandler,
                         eventListener,
