@@ -29,6 +29,7 @@ import moe.rukamori.archivetune.playback.queue.ReadOnlyTimelineDelegate
 import moe.rukamori.archivetune.playback.queue.buildPlayNextShuffleOrder
 import moe.rukamori.archivetune.playback.queues.Queue
 import moe.rukamori.archivetune.playback.queues.filterBlockedArtists
+import moe.rukamori.archivetune.utils.DislikeStore
 import moe.rukamori.archivetune.utils.SyncUtils
 
 @OptIn(UnstableApi::class)
@@ -40,6 +41,7 @@ internal class PlaybackQueueManager(
     private val dataStore: DataStore<Preferences>,
     private val database: MusicDatabase,
     private val syncUtils: SyncUtils,
+    private val dislikeStore: DislikeStore,
     private val delegate: Delegate,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
@@ -100,6 +102,7 @@ internal class PlaybackQueueManager(
         override fun removeMediaItem(index: Int) = delegate.removeMediaItem(index)
         override fun removeMediaItems(fromIndex: Int, toIndex: Int) = delegate.removeMediaItems(fromIndex, toIndex)
         override fun prepare() = delegate.prepare(); override fun play() = delegate.play(); override fun stop() = delegate.stop(); override fun seekToNext() = delegate.seekToNext()
+        override fun seekToDefaultPosition(index: Int) = delegate.seekToDefaultPosition(index)
         override fun clearMediaItems() = delegate.clearMediaItems()
         override fun setPlayWhenReady(playWhenReady: Boolean) = delegate.setPlayWhenReady(playWhenReady)
         override fun cancelRestoredQueueHydration() = delegate.cancelRestoredQueueHydration()
@@ -143,7 +146,7 @@ internal class PlaybackQueueManager(
         QueueAutomixController(scope, dataStore, queueDelegate, database, ioDispatcher)
 
     private val libraryToggles: QueueLibraryToggles = QueueLibraryToggles(
-        scope, ioScope, database, syncUtils, dataStore, queueDelegate, ioDispatcher
+        scope, ioScope, database, syncUtils, dislikeStore, dataStore, queueDelegate, ioDispatcher
     )
 
     private val queueMutationCommands: QueueMutationCommands =
@@ -220,5 +223,7 @@ internal class PlaybackQueueManager(
     fun playFromVoiceSearch(query: String) = libraryToggles.playFromVoiceSearch(query)
     fun toggleLibrary() = libraryToggles.toggleLibrary()
     fun toggleLike() = libraryToggles.toggleLike()
+    fun toggleDislike(songId: String) = libraryToggles.toggleDislike(songId)
+    fun setDislike(songId: String, disliked: Boolean) = libraryToggles.setDislike(songId, disliked)
     fun toggleStartRadio() = automixController.toggleStartRadio()
 }

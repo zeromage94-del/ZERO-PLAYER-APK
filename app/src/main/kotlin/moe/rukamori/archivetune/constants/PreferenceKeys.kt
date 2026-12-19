@@ -766,3 +766,4 @@ val SponsorBlockCategoriesKey = stringSetPreferencesKey("sponsorBlockCategories"
 val SponsorBlockApiUrlKey = stringPreferencesKey("sponsorBlockApiUrl")
 
 val DeviceAudioProfilesKey = stringPreferencesKey("deviceAudioProfiles")
+val DislikedSongIdsKey = stringSetPreferencesKey("dislikedSongIds")

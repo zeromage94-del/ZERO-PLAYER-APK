@@ -2,6 +2,7 @@ package moe.rukamori.archivetune.ui.main
 
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.staticCompositionLocalOf
 import moe.rukamori.archivetune.db.MusicDatabase
 import moe.rukamori.archivetune.download.DownloadUtil
@@ -20,3 +21,4 @@ val LocalDownloadUtil = staticCompositionLocalOf<DownloadUtil> { error("No Downl
 /** O que já está baixado, para o selo nas listas. É um [State] para só as linhas afetadas mudarem. */
 val LocalDownloadedTracks = staticCompositionLocalOf<State<DownloadedTracks?>> { mutableStateOf(null) }
 val LocalSyncUtils = staticCompositionLocalOf<SyncUtils> { error("No SyncUtils provided") }
+val LocalSnackbarHostState = staticCompositionLocalOf<SnackbarHostState?> { null }

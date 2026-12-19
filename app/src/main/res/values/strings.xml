@@ -2358,4 +2358,7 @@
     <string name="cleanup_done">%1$d file(s) deleted (%2$s).</string>
     <string name="cleanup_left">%1$d file(s) were not deleted.</string>
     <string name="cleanup_failed">Could not clean up the downloads</string>
+    <string name="dislike">Dislike</string>
+    <string name="remove_dislike">Remove dislike</string>
+    <string name="disliked_track">Track disliked</string>
 </resources>

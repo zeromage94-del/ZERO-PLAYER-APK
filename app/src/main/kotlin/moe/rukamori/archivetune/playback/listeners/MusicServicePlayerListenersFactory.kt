@@ -57,6 +57,7 @@ internal fun MusicService.createMusicServicePlayerListeners(): MusicServicePlaye
             }
             override suspend fun saveQueueToDisk() = service.saveQueueToDisk()
             override fun applyCurrentFirstShuffleOrder() = service.applyCurrentFirstShuffleOrder()
+            override fun isDisliked(songId: String): Boolean = service.dislikeStore.isDisliked(songId)
         }
     val historyDelegate =
         moe.rukamori.archivetune.playback.history.PlaybackHistoryTracker.createHistoryDelegate(service)

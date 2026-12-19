@@ -214,6 +214,9 @@ class MusicService :
     internal lateinit var downloadedTrackCatalog: dagger.Lazy<moe.rukamori.archivetune.download.DownloadedTrackCatalog>
 
     @Inject
+    lateinit var dislikeStore: moe.rukamori.archivetune.utils.DislikeStore
+
+    @Inject
     lateinit var mediaLibrarySessionCallback: MediaLibrarySessionCallback
 
     @Inject
@@ -1345,6 +1348,8 @@ class MusicService :
     fun playFromVoiceSearch(query: String) = playFromVoiceSearchInternal(query)
     internal fun toggleLibrary() = toggleLibraryInternal()
     fun toggleLike() = toggleLikeInternal()
+    fun toggleDislike(songId: String) = toggleDislikeInternal(songId)
+    fun setDislike(songId: String, disliked: Boolean) = setDislikeInternal(songId, disliked)
     fun toggleStartRadio() = toggleStartRadioInternal()
 
     internal fun decodeBandLevelsMb(raw: String?): List<Int> = audioPolicyHolder.decodeBandLevelsMb(raw)
