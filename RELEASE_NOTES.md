@@ -3,6 +3,18 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.25
+- Áudio sem perdas: FLAC e ALAC preferem os decodificadores do Android (AOSP) e só pedem saída float quando o arquivo é de fato maior que 16 bits; deve evitar som chiado/cortado em alguns Samsung. Amostras inválidas são limitadas e restos de buffer não se perdem mais na troca de faixa.
+- Qobuz: novo login por e-mail e senha da sua conta (Qualidade de áudio > Qobuz > Conta Qobuz). O token colado continua funcionando e tem prioridade; o login só entra quando não há token colado válido.
+- Google Cast de volta: transmita para Chromecast e TVs pelo menu do player; o Crossmix espera enquanto estiver transmitindo.
+- Não gostei: marque uma música como "Não gostei" (sincroniza com o YouTube Music), ela é pulada na fila e aparece apagada, com opção de desfazer.
+- Filtro de música feita por IA 2.0: listas abertas atualizadas (YouTube Music e Spotify), marcar artista como IA pelo player e pular automaticamente na fila.
+- Fila e aleatório: listas longas são expandidas ao ligar o aleatório, sem repetir páginas; correções de sincronização de curtidas (YouTube Music e Spotify) e de recuperação de reprodução.
+- Downloads: nova tentativa automática quando a resolução do link falha por instabilidade.
+- Artista: novo cabeçalho em páginas e seção "Sobre" separada.
+- Busca do Qobuz mais precisa (novo TrackMatcher) e mais traduções em 16 idiomas.
+- Aviso: depois de atualizar, os widgets da tela inicial precisam ser adicionados de novo, e a posição da música tocando volta ao início uma vez.
+
 ## 2.0.24
 - Atualização dentro do app: o botão de atualizar baixa o APK e chama o instalador do Android direto, sem abrir o navegador (o download pelo navegador travava no fim). O Android pede uma vez a permissão "Instalar apps desconhecidos".
 - Notas de versão certas: as Releases mostravam "Novidades desta versão (2.0.14)" desde a 2.0.15; agora cada versão mostra as próprias novidades.
