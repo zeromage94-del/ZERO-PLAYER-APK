@@ -30,6 +30,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.audiodsp.CrossfadeTarget
+import moe.rukamori.archivetune.aicontentfilter.AiContentFilterPolicy
 import moe.rukamori.archivetune.db.MusicDatabase
 import moe.rukamori.archivetune.models.MediaMetadata
 import moe.rukamori.archivetune.playback.listeners.PlayerEventFanout
@@ -69,6 +70,12 @@ internal class MusicServicePlayerListeners(
         suspend fun saveQueueToDisk()
         fun applyCurrentFirstShuffleOrder()
         fun isDisliked(songId: String): Boolean = false
+        fun isArtistMarkedAsAi(mediaItem: MediaItem?): Boolean = false
+        suspend fun loadAiContentFilterPolicy(): AiContentFilterPolicy = AiContentFilterPolicy.Disabled
+        fun filterAiMediaItems(
+            items: List<MediaItem>,
+            policy: AiContentFilterPolicy,
+        ): List<MediaItem> = items
     }
 
     interface HistoryDelegate {

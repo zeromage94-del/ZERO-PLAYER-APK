@@ -29,6 +29,9 @@ class YouTubeQueue(
     // lock both could read the same continuation and append it twice.
     private val pagingMutex = Mutex()
 
+    override val isAutomaticStream: Boolean
+        get() = followAutomixPreview || (endpoint.playlistId?.startsWith("RD") == true)
+
     override suspend fun getInitialStatus(): Queue.Status {
         val nextResult =
             withContext(IO) {

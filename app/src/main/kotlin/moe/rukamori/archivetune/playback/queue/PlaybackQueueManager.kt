@@ -26,6 +26,9 @@ import moe.rukamori.archivetune.models.MediaMetadata
 import moe.rukamori.archivetune.playback.queue.QueueAutomixController
 import moe.rukamori.archivetune.playback.queue.QueueLibraryToggles
 import moe.rukamori.archivetune.playback.queue.ReadOnlyTimelineDelegate
+import moe.rukamori.archivetune.aicontentfilter.AiMarkedArtistsStore
+import moe.rukamori.archivetune.aicontentfilter.FilterAiContentUseCase
+import moe.rukamori.archivetune.aicontentfilter.LoadAiContentFilterPolicyUseCase
 import moe.rukamori.archivetune.playback.queue.buildPlayNextShuffleOrder
 import moe.rukamori.archivetune.playback.queues.Queue
 import moe.rukamori.archivetune.playback.queues.filterBlockedArtists
@@ -44,6 +47,9 @@ internal class PlaybackQueueManager(
     private val dislikeStore: DislikeStore,
     private val delegate: Delegate,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val aiMarkedArtistsStore: AiMarkedArtistsStore? = null,
+    private val loadAiContentFilterPolicy: LoadAiContentFilterPolicyUseCase? = null,
+    private val filterAiContent: FilterAiContentUseCase? = null,
 ) {
     interface QueueHolder {
         var currentQueue: Queue
@@ -143,17 +149,25 @@ internal class PlaybackQueueManager(
     }
 
     private val automixController: QueueAutomixController =
-        QueueAutomixController(scope, dataStore, queueDelegate, database, ioDispatcher)
+        QueueAutomixController(
+            scope = scope,
+            dataStore = dataStore,
+            delegate = queueDelegate,
+            database = database,
+            ioDispatcher = ioDispatcher,
+            loadAiContentFilterPolicy = loadAiContentFilterPolicy,
+            filterAiContent = filterAiContent,
+        )
 
     private val libraryToggles: QueueLibraryToggles = QueueLibraryToggles(
-        scope, ioScope, database, syncUtils, dislikeStore, dataStore, queueDelegate, ioDispatcher
+        scope, ioScope, database, syncUtils, dislikeStore, dataStore, queueDelegate, ioDispatcher, aiMarkedArtistsStore
     )
 
     private val queueMutationCommands: QueueMutationCommands =
         QueueMutationCommands(delegate = queueDelegate)
 
     private val playOrchestrator: QueuePlayOrchestrator = QueuePlayOrchestrator(
-        queueHolder, scope, dataStore, queueDelegate, ioDispatcher, database
+        queueHolder, scope, dataStore, queueDelegate, ioDispatcher, database, loadAiContentFilterPolicy, filterAiContent
     )
 
     private val blockedArtistEvictor =
@@ -225,5 +239,7 @@ internal class PlaybackQueueManager(
     fun toggleLike() = libraryToggles.toggleLike()
     fun toggleDislike(songId: String) = libraryToggles.toggleDislike(songId)
     fun setDislike(songId: String, disliked: Boolean) = libraryToggles.setDislike(songId, disliked)
+    fun markArtistAsAi(artistId: String?, artistName: String) = libraryToggles.markArtistAsAi(artistId, artistName)
+    fun unmarkArtistAsAi(artistId: String?, artistName: String) = libraryToggles.unmarkArtistAsAi(artistId, artistName)
     fun toggleStartRadio() = automixController.toggleStartRadio()
 }

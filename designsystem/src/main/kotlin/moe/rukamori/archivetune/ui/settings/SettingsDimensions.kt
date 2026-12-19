@@ -21,6 +21,10 @@ import moe.rukamori.archivetune.LocalAnimationsDisabled
  * Consumers must read values from here instead of hardcoding them.
  */
 object SettingsDimensions {
+    // Tokens de espaçamento e raio usados pelas telas portadas do Yuma.
+    val SpaceS: Dp = 8.dp
+    val SpaceL: Dp = 16.dp
+    val RadiusL: Dp = 16.dp
 
     val SafeImmersiveMinBottom: Dp = 16.dp
     val FloatingBarBottomSpacing: Dp = 8.dp
