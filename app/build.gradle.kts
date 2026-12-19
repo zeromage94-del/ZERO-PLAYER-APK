@@ -315,6 +315,12 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-hls:${libs.versions.media3.get()}")
     implementation(libs.media3.session)
     implementation(libs.media3.okhttp)
+    // Google Cast só existe no flavor gms (o foss usa stubs).
+    add("gmsImplementation", libs.media3.cast)
+    add("gmsImplementation", libs.mediarouter)
+    // Servidor HTTP local que entrega arquivos baixados/locais ao Chromecast.
+    add("gmsImplementation", libs.ktor.server.core)
+    add("gmsImplementation", libs.ktor.server.cio)
     // FFmpeg software decoder (FLAC 24/32-bit bit-exact, independente do MediaCodec do fabricante)
     implementation(libs.nextlib.media3ext)
     implementation("androidx.media3:media3-ui:${libs.versions.media3.get()}")
