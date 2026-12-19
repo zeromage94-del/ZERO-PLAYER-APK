@@ -1394,7 +1394,9 @@ class FlacDownloadWorker(
         @Volatile private var lastQueueCountAtMs: Long = 0L
         @Volatile private var cachedQueueCount: Int = 0
         private const val FOREGROUND_PER_WORKER_INTERVAL_NS = 2_000_000_000L
-        private const val FOREGROUND_GLOBAL_INTERVAL_NS = 500_000_000L
+        // 1 s: com 0,5 s e vários downloads em paralelo o Android descartava notificações
+        // ("Package enqueue rate is 5-6/s. Shedding" no log do aparelho).
+        private const val FOREGROUND_GLOBAL_INTERVAL_NS = 1_000_000_000L
         private val lastForegroundNotifyNs = java.util.concurrent.atomic.AtomicLong(Long.MIN_VALUE)
     }
 }
@@ -1404,7 +1406,7 @@ internal fun shouldEmitForegroundUpdate(
     lastWorkerAtNs: Long,
     lastGlobalAtNs: Long,
     perWorkerIntervalNs: Long = 2_000_000_000L,
-    globalIntervalNs: Long = 500_000_000L,
+    globalIntervalNs: Long = 1_000_000_000L,
 ): Boolean {
     val workerElapsed = if (lastWorkerAtNs == Long.MIN_VALUE) perWorkerIntervalNs else nowNs - lastWorkerAtNs
     val globalElapsed = if (lastGlobalAtNs == Long.MIN_VALUE) globalIntervalNs else nowNs - lastGlobalAtNs

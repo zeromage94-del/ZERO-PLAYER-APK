@@ -201,8 +201,8 @@ internal fun rememberCoverMorphState(
 
     LaunchedEffect(isMiniSpinning) {
         if (isMiniSpinning) {
-            // Gira a ~30 fps em vez de a cada quadro da tela (120 Hz): o giro lento (24°/s) fica igual
-            // e o app deixa de redesenhar sem parar enquanto toca.
+            // Gira a ~20 fps em vez de a cada quadro da tela (120 Hz): no giro lento (24°/s) cada passo
+            // é de 1,2°, imperceptível no disco pequeno, e o app redesenha bem menos enquanto toca.
             var lastFrameNanos = withFrameNanos { it }
             while (true) {
                 delay(MiniSpinFrameMs)
@@ -427,5 +427,5 @@ internal fun CoverMorphLayer(
     }
 }
 
-private const val MiniSpinFrameMs = 33L
+private const val MiniSpinFrameMs = 50L
 private const val MiniSpinDegreesPerSecond = 360f / 15f

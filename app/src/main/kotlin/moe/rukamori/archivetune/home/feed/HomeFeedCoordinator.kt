@@ -266,6 +266,9 @@ class HomeFeedCoordinator
                     )
                     filtered
                 }.onFailure {
+                    // runCatching de YouTube.home() também pega o cancelamento da coroutine (troca de
+                    // chip, saída da tela): repassa em vez de registrar como falha.
+                    if (it is kotlinx.coroutines.CancellationException) throw it
                     Timber.tag("HomeDebug").e(it, "loadHome(params=%s) FAILED", chipParams)
                 }
             }

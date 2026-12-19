@@ -707,6 +707,9 @@ object Romanizer {
                         ?.let(::normalizeTranslation)
                 if (baseMatch != null) return baseMatch
             }
+            // As traduções do provedor têm idioma e nenhuma é a pedida: não mostra outra língua
+            // (visto no aparelho: espanhol sob a letra com o app em português).
+            return null
         }
 
         return normalizeTranslation(entry.providerTranslationText)

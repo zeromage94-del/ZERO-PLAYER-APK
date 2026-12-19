@@ -50,7 +50,7 @@ class FlacDownloadWorkerThrottleTest {
             shouldEmitForegroundUpdate(
                 nowNs = t0 + 2_000_000_000L,
                 lastWorkerAtNs = t0,
-                lastGlobalAtNs = t0 + 1_400_000_000L,
+                lastGlobalAtNs = t0 + 800_000_000L,
             ),
         )
     }
@@ -70,7 +70,7 @@ class FlacDownloadWorkerThrottleTest {
     @Test
     fun blocksBurstAcrossParallelWorkersWithinGlobalWindow() {
         val t0 = 10_000_000_000L
-        // Worker itself waited > 2s, but another worker notified 250ms ago (< 500ms global window).
+        // Worker itself waited > 2s, but another worker notified 250ms ago (< 1s global window).
         assertFalse(
             shouldEmitForegroundUpdate(
                 nowNs = t0 + 2_500_000_000L,
