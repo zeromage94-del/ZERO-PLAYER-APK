@@ -257,6 +257,14 @@ class LyricsDelegate(
             // tempos só é trocada se vier uma com tempos.
             Timber.tag("LyricsDelegate").i("Letra salva sem tempos; procurando uma sincronizada")
             fetchLyrics(replacingOtherVersion = true, onlySynced = true)
+        } else if (isSynced && cached.source == LyricsEntity.Source.EMBEDDED.value &&
+            !LrcParser.hasWordSyncedLyrics(raw) &&
+            wordUpgradeChecked.add(expectedMediaId)
+        ) {
+            // Letra do arquivo local só com tempos por linha: procura uma palavra por palavra (que
+            // acompanha a voz), uma vez por faixa. A do arquivo só é trocada se vier uma com tempos por palavra.
+            Timber.tag("LyricsDelegate").i("Letra do arquivo só por linha; procurando uma palavra por palavra")
+            fetchLyrics(replacingOtherVersion = true, onlyWordSynced = true)
         }
     }
 
@@ -453,6 +461,9 @@ class LyricsDelegate(
     /** Faixas com letra salva sem tempos que já procuraram uma sincronizada nesta sessão. */
     private val plainUpgradeChecked = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
+    /** Faixas com letra do arquivo só por linha que já procuraram uma palavra por palavra nesta sessão. */
+    private val wordUpgradeChecked = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
     private companion object {
         val OTHER_VERSION_CHECKED_SOURCES = setOf(
             LyricsEntity.Source.REMOTE.value,
@@ -464,7 +475,12 @@ class LyricsDelegate(
         )
     }
 
-    fun fetchLyrics(force: Boolean = false, replacingOtherVersion: Boolean = false, onlySynced: Boolean = false) {
+    fun fetchLyrics(
+        force: Boolean = false,
+        replacingOtherVersion: Boolean = false,
+        onlySynced: Boolean = false,
+        onlyWordSynced: Boolean = false,
+    ) {
         val currentState = uiState.value
         val trackUrl = currentState.trackUrl
         val title = currentState.title
@@ -498,7 +514,7 @@ class LyricsDelegate(
                     cached.lyrics != LyricsEntity.LYRICS_NOT_FOUND &&
                     (replacingOtherVersion ||
                         !LrcParser.matchesTrackDuration(cached.lyrics, (currentState.durationMs / 1000).toInt())) ||
-                    (onlySynced && cached != null && cached.lyrics != LyricsEntity.LYRICS_NOT_FOUND)
+                    ((onlySynced || onlyWordSynced) && cached != null && cached.lyrics != LyricsEntity.LYRICS_NOT_FOUND)
 
                 if (cached != null && !cachedOtherVersion) {
                     if (cached.lyrics == LyricsEntity.LYRICS_NOT_FOUND) {
@@ -540,7 +556,11 @@ class LyricsDelegate(
                 val notSyncedUpgrade = onlySynced && !rawLyrics.isNullOrBlank() &&
                     rawLyrics != LyricsEntity.LYRICS_NOT_FOUND &&
                     !LrcParser.isLineSyncedLrc(rawLyrics) && !LrcParser.isTtml(rawLyrics)
-                if (cachedOtherVersion && (rawLyrics.isNullOrBlank() || rawLyrics == LyricsEntity.LYRICS_NOT_FOUND || notSyncedUpgrade)) {
+                val notWordSyncedUpgrade = onlyWordSynced && !rawLyrics.isNullOrBlank() &&
+                    rawLyrics != LyricsEntity.LYRICS_NOT_FOUND && !LrcParser.hasWordSyncedLyrics(rawLyrics)
+                if (cachedOtherVersion &&
+                    (rawLyrics.isNullOrBlank() || rawLyrics == LyricsEntity.LYRICS_NOT_FOUND || notSyncedUpgrade || notWordSyncedUpgrade)
+                ) {
                     // Nada melhor: a salva continua na tela (o finally só desliga o carregando).
                     return@launch
                 }

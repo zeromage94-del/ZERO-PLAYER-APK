@@ -20,6 +20,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import re.muwmix.yuma.db.entities.LyricsEntity
+import re.muwmix.yuma.lyrics.parsing.LrcParser
 import re.muwmix.yuma.lyrics.LyricsHelper
 import re.muwmix.yuma.lyrics.language.LyricsTranslationUseCase
 import re.muwmix.yuma.lyrics.model.LyricsEntry
@@ -272,6 +273,65 @@ class LyricsDelegateTranslationAndOfflineTest {
         assertEquals(1, translationUseCase.aiCalls)
         assertEquals(0, translationUseCase.standardCalls)
         assertNotNull(uiStateFlow.value.aiTranslationError)
+    }
+
+    @Test
+    fun `line synced embedded lyrics are replaced by word synced lyrics`() = runTest(testDispatcher) {
+        val delegate = createDelegate(backgroundScope)
+        lyricsRepository.stored["track_1"] =
+            LyricsEntity(id = "track_1", lyrics = LINE_SYNCED_LRC, source = LyricsEntity.Source.EMBEDDED.value)
+        coEvery { lyricsHelper.getLyrics(any(), any(), any()) } returns WORD_SYNCED_TTML
+
+        delegate.fetchLyrics(replacingOtherVersion = true, onlyWordSynced = true)
+        runCurrent()
+        advanceUntilIdle()
+
+        assertEquals(WORD_SYNCED_TTML, lyricsRepository.stored["track_1"]?.lyrics)
+        assertEquals(LyricsEntity.Source.REMOTE.value, lyricsRepository.stored["track_1"]?.source)
+    }
+
+    @Test
+    fun `line synced embedded lyrics stay when only line synced lyrics are found`() = runTest(testDispatcher) {
+        val delegate = createDelegate(backgroundScope)
+        lyricsRepository.stored["track_1"] =
+            LyricsEntity(id = "track_1", lyrics = LINE_SYNCED_LRC, source = LyricsEntity.Source.EMBEDDED.value)
+        coEvery { lyricsHelper.getLyrics(any(), any(), any()) } returns "[00:01.00] Outra letra\n[00:03.00] So por linha"
+
+        delegate.fetchLyrics(replacingOtherVersion = true, onlyWordSynced = true)
+        runCurrent()
+        advanceUntilIdle()
+
+        assertTrue("Expected no DB writes, got ${lyricsRepository.saved}", lyricsRepository.saved.isEmpty())
+        assertEquals(LyricsEntity.Source.EMBEDDED.value, lyricsRepository.stored["track_1"]?.source)
+    }
+
+    @Test
+    fun `line synced embedded lyrics stay when providers find nothing`() = runTest(testDispatcher) {
+        val delegate = createDelegate(backgroundScope)
+        lyricsRepository.stored["track_1"] =
+            LyricsEntity(id = "track_1", lyrics = LINE_SYNCED_LRC, source = LyricsEntity.Source.EMBEDDED.value)
+        coEvery { lyricsHelper.getLyrics(any(), any(), any()) } returns LyricsEntity.LYRICS_NOT_FOUND
+
+        delegate.fetchLyrics(replacingOtherVersion = true, onlyWordSynced = true)
+        runCurrent()
+        advanceUntilIdle()
+
+        assertTrue("Expected no DB writes, got ${lyricsRepository.saved}", lyricsRepository.saved.isEmpty())
+        assertEquals(LINE_SYNCED_LRC, lyricsRepository.stored["track_1"]?.lyrics)
+    }
+
+    @Test
+    fun `word sync detection tells line synced lrc from word synced ttml`() {
+        assertFalse(LrcParser.hasWordSyncedLyrics(LINE_SYNCED_LRC))
+        assertTrue(LrcParser.hasWordSyncedLyrics(WORD_SYNCED_TTML))
+    }
+
+    private companion object {
+        const val LINE_SYNCED_LRC = "[00:01.00] Primeira linha\n[00:03.00] Segunda linha"
+        const val WORD_SYNCED_TTML =
+            "<tt xmlns=\"http://www.w3.org/ns/ttml\"><body><div>" +
+                "<p begin=\"1.000\" end=\"3.000\"><span begin=\"1.000\" end=\"2.000\">Primeira</span> " +
+                "<span begin=\"2.000\" end=\"3.000\">linha</span></p></div></body></tt>"
     }
 
     private class FakeLyricsRepository : LyricsRepository {

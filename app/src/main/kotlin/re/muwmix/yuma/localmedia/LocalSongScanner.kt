@@ -657,7 +657,11 @@ class LocalSongScanner
                 val keepsSyncedSaved = existingLyrics != null &&
                     existingLyrics.source != LyricsEntity.Source.EMBEDDED.value &&
                     existingLyrics.lyrics != LyricsEntity.LYRICS_NOT_FOUND &&
-                    isTimedLyrics(existingLyrics.lyrics) && !isTimedLyrics(embeddedLyrics)
+                    (
+                        (isTimedLyrics(existingLyrics.lyrics) && !isTimedLyrics(embeddedLyrics)) ||
+                            // Letra palavra por palavra já buscada não volta a ser a do arquivo só por linha.
+                            (LrcParser.hasWordSyncedLyrics(existingLyrics.lyrics) && !LrcParser.hasWordSyncedLyrics(embeddedLyrics))
+                        )
                 if (!keepsSyncedSaved && (existingLyrics == null || existingLyrics.hasGenericSource())) {
                     database.upsert(
                         LyricsEntity(
