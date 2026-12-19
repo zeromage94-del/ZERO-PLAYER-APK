@@ -11,6 +11,9 @@ package moe.rukamori.archivetune.playback.engine
 import moe.rukamori.archivetune.playback.engine.*
 
 import android.content.Context
+import android.media.AudioFormat
+import android.media.MediaFormat
+import android.os.Build
 import android.os.Handler
 import androidx.media3.common.C
 import androidx.media3.common.Format
@@ -18,6 +21,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.common.audio.SonicAudioProcessor
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
@@ -31,6 +35,8 @@ import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.audio.MediaCodecAudioRenderer
 import androidx.media3.exoplayer.audio.SilenceSkippingAudioProcessor
+import androidx.media3.exoplayer.mediacodec.MediaCodecAdapter
+import androidx.media3.exoplayer.mediacodec.MediaCodecInfo
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import moe.rukamori.archivetune.audiodsp.AudioDeck
 import moe.rukamori.archivetune.audiodsp.CrossfadeTarget
@@ -265,6 +271,7 @@ class PlayerEngineHolder {
     ) =
         object : DefaultRenderersFactory(context.applicationContext) {
             private var router: PassRouterSink? = null
+            private var precision: PrecisionSink? = null
 
             override fun buildAudioSink(
                 context: Context,
@@ -276,9 +283,9 @@ class PlayerEngineHolder {
                     // Float output habilitado para que PCM 24/32-bit chegue ao AudioTrack sem truncar
                     // (Media3 1.10: sem isso todo PCM != 16-bit é transcodificado para 16-bit).
                     // Proteções mantidas:
-                    // - PrecisionSink.getFormatSupport continua anunciando PCM_FLOAT como
-                    //   SUPPORTED_WITH_TRANSCODING, então o MediaCodecAudioRenderer NÃO pede
-                    //   KEY_PCM_ENCODING=FLOAT aos decoders de fabricante (ex.: Samsung c2.sec.*).
+                    // - PrecisionSink.getFormatSupport só anuncia PCM_FLOAT direto para origem >16-bit com
+                    //   Hi-Res liberado; FLAC/ALAC preferem os decoders AOSP (AudioDecoderPolicy) e o
+                    //   renderer pede 16-bit ao decoder quando o container não prova >16 bits.
                     // - O PrecisionSink só entrega hi-res ao delegate quando HiResOutputKey está ligado
                     //   e nenhum DSP 16-bit está ativo (AudioOutputs.floatAllowed); caso contrário
                     //   entrega 16-bit com dither e a cadeia de AudioProcessors roda normalmente.
@@ -299,8 +306,8 @@ class PlayerEngineHolder {
                     ).build()
 
                 val baseSink = if (audioOutputs != null && audioPass != null) {
-                    val precision = PrecisionSink(defaultAudioSink, audioOutputs, streamInspector)
-                    PassRouterSink(precision, PassSink(audioPass), audioPass).also { router = it }
+                    val prec = PrecisionSink(defaultAudioSink, audioOutputs, streamInspector).also { precision = it }
+                    PassRouterSink(prec, PassSink(audioPass), audioPass).also { router = it }
                 } else {
                     defaultAudioSink
                 }
@@ -323,6 +330,7 @@ class PlayerEngineHolder {
                 out: ArrayList<Renderer>,
             ) {
                 val songs = router
+                val prec = precision
                 // FLAC vai para o decoder FFmpeg (software, bit-exato 24/32-bit em qualquer aparelho,
                 // imune ao quirk c2.sec.* da Samsung). Se a lib nativa não carregar ou não tiver FLAC,
                 // o MediaCodec continua cuidando do FLAC como antes (fallback, sem falso sucesso).
@@ -359,9 +367,102 @@ class PlayerEngineHolder {
                             return super.supportsFormat(mediaCodecSelector, format)
                         }
 
+                        private var codecConfiguredFloat: Boolean? = null
+
+                        override fun onDisabled() {
+                            codecConfiguredFloat = null
+                            super.onDisabled()
+                        }
+
+                        override fun canReuseCodec(
+                            codecInfo: MediaCodecInfo,
+                            oldFormat: Format,
+                            newFormat: Format,
+                            isBypassing: Boolean,
+                        ): DecoderReuseEvaluation {
+                            songs?.sourceFormat = newFormat
+                            prec?.sourceFormat = newFormat
+                            val evaluation = super.canReuseCodec(codecInfo, oldFormat, newFormat, isBypassing)
+                            val wantFloat = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N &&
+                                codecInfo.codecMimeType != MimeTypes.AUDIO_RAW &&
+                                newFormat.channelCount > 0 &&
+                                newFormat.sampleRate > 0 &&
+                                AudioDecoderPolicy.shouldRequestFloatForMediaCodec(newFormat) &&
+                                audioSink.getFormatSupport(
+                                    Util.getPcmFormat(C.ENCODING_PCM_FLOAT, newFormat.channelCount, newFormat.sampleRate),
+                                ) == AudioSink.SINK_FORMAT_SUPPORTED_DIRECTLY
+                            if (codecConfiguredFloat != null && codecConfiguredFloat != wantFloat) {
+                                timber.log.Timber.tag("AudioDecoder").i(
+                                    "canReuseCodec=NO codec=%s oldBits=%s newBits=%s configuredFloat=%s wantFloat=%s",
+                                    codecInfo.name,
+                                    AudioDecoderPolicy.sourceBitDepth(oldFormat),
+                                    AudioDecoderPolicy.sourceBitDepth(newFormat),
+                                    codecConfiguredFloat,
+                                    wantFloat,
+                                )
+                                return DecoderReuseEvaluation(
+                                    codecInfo.name,
+                                    oldFormat,
+                                    newFormat,
+                                    DecoderReuseEvaluation.REUSE_RESULT_NO,
+                                    evaluation.discardReasons or DecoderReuseEvaluation.DISCARD_REASON_AUDIO_ENCODING_CHANGED,
+                                )
+                            }
+                            return evaluation
+                        }
+
+                        override fun getMediaFormat(
+                            format: Format,
+                            codecMimeType: String,
+                            codecMaxInputSize: Int,
+                            codecOperatingRate: Float,
+                        ): MediaFormat {
+                            songs?.sourceFormat = format
+                            prec?.sourceFormat = format
+                            val mediaFormat = super.getMediaFormat(format, codecMimeType, codecMaxInputSize, codecOperatingRate)
+                            val requestedPcmEncoding: Int
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && codecMimeType != MimeTypes.AUDIO_RAW) {
+                                val superRequestedFloat = mediaFormat.containsKey(MediaFormat.KEY_PCM_ENCODING) &&
+                                    mediaFormat.getInteger(MediaFormat.KEY_PCM_ENCODING) == AudioFormat.ENCODING_PCM_FLOAT
+                                val allowFloat = superRequestedFloat && AudioDecoderPolicy.shouldRequestFloatForMediaCodec(format)
+                                if (!allowFloat) {
+                                    mediaFormat.setInteger(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
+                                }
+                                requestedPcmEncoding = if (allowFloat) AudioFormat.ENCODING_PCM_FLOAT else AudioFormat.ENCODING_PCM_16BIT
+                                codecConfiguredFloat = allowFloat
+                            } else {
+                                requestedPcmEncoding = if (mediaFormat.containsKey(MediaFormat.KEY_PCM_ENCODING)) {
+                                    mediaFormat.getInteger(MediaFormat.KEY_PCM_ENCODING)
+                                } else {
+                                    AudioFormat.ENCODING_PCM_16BIT
+                                }
+                                codecConfiguredFloat = false
+                            }
+                            timber.log.Timber.tag("AudioDecoder").i(
+                                "getMediaFormat mime=%s sampleRate=%d channels=%d sourceBits=%s requestedPcmEncoding=%d",
+                                format.sampleMimeType,
+                                format.sampleRate,
+                                format.channelCount,
+                                AudioDecoderPolicy.sourceBitDepth(format),
+                                requestedPcmEncoding,
+                            )
+                            return mediaFormat
+                        }
+
+                        override fun onCodecInitialized(
+                            name: String,
+                            configuration: MediaCodecAdapter.Configuration,
+                            initializedTimestampMs: Long,
+                            initializationDurationMs: Long,
+                        ) {
+                            timber.log.Timber.tag("AudioDecoder").i("onCodecInitialized codec=%s durationMs=%d", name, initializationDurationMs)
+                            super.onCodecInitialized(name, configuration, initializedTimestampMs, initializationDurationMs)
+                        }
+
                         override fun onInputFormatChanged(formatHolder: FormatHolder): DecoderReuseEvaluation? {
                             val fmt = formatHolder.format
                             songs?.sourceFormat = fmt
+                            prec?.sourceFormat = fmt
                             streamInspector?.onSourceFormatChanged(fmt)
                             if (fmt != null) {
                                 timber.log.Timber.tag("AudioPipelineDiag").i(
@@ -415,6 +516,7 @@ class PlayerEngineHolder {
                             FfmpegAudioRenderer(eventHandler, eventListener, softwareSink),
                         ) { fmt ->
                             songs?.sourceFormat = fmt
+                            prec?.sourceFormat = fmt
                             streamInspector?.onSourceFormatChanged(fmt)
                             if (fmt != null) {
                                 timber.log.Timber.tag("AudioPipelineDiag").i(

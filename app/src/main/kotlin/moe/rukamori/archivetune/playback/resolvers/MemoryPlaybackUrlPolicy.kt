@@ -102,32 +102,44 @@ internal fun MusicService.buildResolvedFlacDataSpec(
     val metadataLength = resolveFlacKeyMetadataLength(targetKey, listOf(playerCache, downloadCache))
     val externalLength = inMemoryLength?.takeIf { it > 0L } ?: metadataLength
 
-    database.transaction {
-        val existing = getFormatById(flacFormatId)
-        val preservedLength = resolvePreservedFlacContentLength(
-            targetKey = targetKey,
-            existingLength = existing?.contentLength,
-            inMemoryLength = externalLength,
-        )
-        if (preservedLength > 0L) {
-            contentLengthCache[targetKey] = preservedLength
-        }
+    if (externalLength > 0L) {
+        contentLengthCache[targetKey] = externalLength
+    }
 
-        val flacFormat =
-            FormatEntity(
-                id = flacFormatId,
-                itag = 0,
-                mimeType = "audio/flac",
-                codecs = streamUrl.codec ?: "flac",
-                bitrate = (streamUrl.bitrateKbps ?: 0) * 1000,
-                sampleRate = streamUrl.sampleRateHz,
-                contentLength = preservedLength,
-                loudnessDb = existing?.loudnessDb,
-                perceptualLoudnessDb = existing?.perceptualLoudnessDb,
-                playbackUrl = streamUrl.url,
-                bitsPerSample = streamUrl.bitsPerSample ?: existing?.bitsPerSample,
-            )
-        upsert(flacFormat)
+    // A gravação do formato no banco não pode atrasar o início da reprodução: roda em segundo plano.
+    scope.launch(Dispatchers.IO) {
+        runCatching {
+            database.transaction {
+                val existing = getFormatById(flacFormatId)
+                val preservedLength = resolvePreservedFlacContentLength(
+                    targetKey = targetKey,
+                    existingLength = existing?.contentLength,
+                    inMemoryLength = externalLength,
+                )
+                if (preservedLength > 0L) {
+                    contentLengthCache[targetKey] = preservedLength
+                }
+
+                val flacFormat =
+                    FormatEntity(
+                        id = flacFormatId,
+                        itag = 0,
+                        mimeType = "audio/flac",
+                        codecs = streamUrl.codec ?: "flac",
+                        bitrate = (streamUrl.bitrateKbps ?: 0) * 1000,
+                        sampleRate = streamUrl.sampleRateHz,
+                        contentLength = preservedLength,
+                        loudnessDb = existing?.loudnessDb,
+                        perceptualLoudnessDb = existing?.perceptualLoudnessDb,
+                        playbackUrl = streamUrl.url,
+                        bitsPerSample = streamUrl.bitsPerSample ?: existing?.bitsPerSample,
+                    )
+                upsert(flacFormat)
+            }
+        }.onFailure { e ->
+            if (e is CancellationException) throw e
+            Timber.tag("FlacPipeline").w(e, "Failed to persist FLAC format for $mediaId")
+        }
     }
 
     return dataSpec.buildUpon()

@@ -33,6 +33,10 @@ class PrecisionSink(
     private val inspector: StreamInspector? = null,
 ) : ForwardingAudioSink(delegate) {
 
+    /** Formato do arquivo de origem (antes do decoder), para saber a profundidade real (FLAC STREAMINFO). */
+    @Volatile
+    var sourceFormat: Format? = null
+
     private var inputFormat: Format? = null
     private var bufferSize = 0
     private var outputChannels: IntArray? = null
@@ -88,11 +92,15 @@ class PrecisionSink(
     }
 
     override fun getFormatSupport(format: Format): Int {
-        // Never advertise SINK_FORMAT_SUPPORTED_DIRECTLY for ENCODING_PCM_FLOAT on the standard
-        // Android mixer path: doing so triggers MediaCodecAudioRenderer to request
-        // KEY_PCM_ENCODING=ENCODING_PCM_FLOAT (4) from vendor MediaCodec decoders (such as
-        // Samsung c2.sec.*), which can output 16-bit PCM while reporting float encoding.
-        if (format.pcmEncoding == C.ENCODING_PCM_FLOAT && MimeTypes.AUDIO_RAW == format.sampleMimeType) {
+        // Advertising SINK_FORMAT_SUPPORTED_DIRECTLY for ENCODING_PCM_FLOAT makes MediaCodecAudioRenderer
+        // request KEY_PCM_ENCODING=ENCODING_PCM_FLOAT from vendor decoders (such as Samsung c2.sec.*),
+        // which can output 16-bit PCM while reporting float. Only allow it for proven >16-bit sources.
+        // Float só é anunciado como direto quando o Hi-Res está liberado, a saída é estéreo e a origem
+        // comprovadamente tem mais de 16 bits; o renderer ainda pede 16-bit ao decoder quando o container
+        // não prova >16 bits (AudioDecoderPolicy.shouldRequestFloatForMediaCodec).
+        if (format.pcmEncoding == C.ENCODING_PCM_FLOAT && MimeTypes.AUDIO_RAW == format.sampleMimeType &&
+            (!hiResAllowed() || format.channelCount > 2 || !AudioDecoderPolicy.shouldRequestFloat(sourceFormat))
+        ) {
             return AudioSink.SINK_FORMAT_SUPPORTED_WITH_TRANSCODING
         }
         return super.getFormatSupport(format)
