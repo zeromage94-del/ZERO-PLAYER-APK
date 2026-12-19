@@ -255,6 +255,18 @@ class SpotifySearchScorerTest {
     }
 
     @Test
+    fun `a translated lyric video is not taken for the original`() {
+        assertEquals(
+            false,
+            scorer.isPlausibleMatch("Break My Heart", listOf("Dua Lipa"), 222, "Dua Lipa - Break My Heart (Traducida al Español)", listOf("Aureal"), 222),
+        )
+        assertEquals(
+            false,
+            scorer.isPlausibleMatch("Break My Heart", listOf("Dua Lipa"), 222, "Break My Heart - Dua Lipa (Tradução/Legendado)", emptyList(), 222),
+        )
+    }
+
+    @Test
     fun `the explicit release wins over the clean one`() {
         val query = TrackQuery(artist = "Artist", title = "Song", durationMs = 200_000L, explicit = true)
         val clean = SpotifyTrack(id = "clean", name = "Song", artists = listOf(SpotifySimpleArtist(name = "Artist")), durationMs = 200_000)

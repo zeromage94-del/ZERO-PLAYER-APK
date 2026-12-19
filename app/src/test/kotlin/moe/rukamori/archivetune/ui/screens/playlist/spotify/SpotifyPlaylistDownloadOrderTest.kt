@@ -78,7 +78,7 @@ class SpotifyPlaylistDownloadOrderTest {
 
     @Test
     fun qobuzDownloadIsQueuedAfterTheRowIsCommitted() {
-        coEvery { FlacDownloader.hasHealthyLocalFile(any(), any(), any(), any(), any(), any()) } returns false
+        coEvery { FlacDownloader.hasHealthyLocalFile(any(), any(), any(), any(), any(), any(), any(), any()) } returns false
 
         assertEquals(1, start(PlaylistDownloadFormat.FLAC).queued)
         assertEquals(listOf("begin", "commit", "enqueue"), steps)

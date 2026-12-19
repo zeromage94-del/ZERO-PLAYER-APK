@@ -34,7 +34,10 @@ class LyricsTranslationUseCaseImpl @Inject constructor(
     private val aiDiskCache by lazy { AiLyricsDiskCache(context.cacheDir) }
 
     override suspend fun translateAi(lyrics: String, targetLanguage: String): String = withContext(Dispatchers.IO) {
-        val resolvedTarget = targetLanguage.ifBlank { "ENGLISH" }
+        // Sem idioma escolhido, traduz para o idioma do aparelho (não para o inglês).
+        val resolvedTarget = targetLanguage.ifBlank {
+            context.resources.configuration.locales[0]?.getDisplayLanguage(java.util.Locale.ENGLISH).orEmpty().ifBlank { "ENGLISH" }
+        }
         aiDiskCache.get(lyrics, resolvedTarget)?.let { cached ->
             return@withContext cached
         }

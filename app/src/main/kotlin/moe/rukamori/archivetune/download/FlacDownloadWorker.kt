@@ -266,7 +266,9 @@ class FlacDownloadWorker(
             val flac = DownloadStorage.findHealthyFlac(entries, title)
             if (flac != null) {
                 val info = LibraryCheck.parseStreamInfo(flac.second)
-                if (LibraryCheck.existingIsAdequate(info, requestedBits, 44100)) {
+                if (LibraryCheck.existingIsAdequate(info, requestedBits, 44100) ||
+                    ExistingDownloadLookup.sourceKnownNoBetter(context, songId, info)
+                ) {
                     registerDownloaded(entryPoint, song, title, artist, album)
                     return Preparation.Done(Result.success(workDataOf(FlacDownloader.OUT_BYTES to flac.first.length, FlacDownloader.OUT_EXT to "flac")))
                 }
@@ -280,6 +282,20 @@ class FlacDownloadWorker(
                     return Preparation.Done(Result.success(workDataOf(FlacDownloader.OUT_BYTES to mp3.length, FlacDownloader.OUT_EXT to "mp3")))
                 }
             }
+        }
+        // 1c) A mesma música baixada em outro álbum, em outra raiz ou por uma versão anterior do app.
+        if (!wantsMp3 && lowerQuality == null) {
+            ExistingDownloadLookup
+                .findFlac(context, title, artist, song.song.duration.takeIf { it > 0 }, folderAlbum)
+                ?.let { found ->
+                    if (LibraryCheck.existingIsAdequate(found.info, requestedBits, 44100) ||
+                        ExistingDownloadLookup.sourceKnownNoBetter(context, songId, found.info)
+                    ) {
+                        FlacDownloader.markDownloaded(entryPoint.database(), song.song, null)
+                        return Preparation.Done(Result.success(workDataOf(FlacDownloader.OUT_BYTES to found.bytes, FlacDownloader.OUT_EXT to "flac")))
+                    }
+                    lowerQuality = ExistingFlac(found.bytes, found.info)
+                }
         }
         return Preparation.Ready(song, target, quality, entryPoint, lowerQuality)
     }
@@ -328,6 +344,7 @@ class FlacDownloadWorker(
         if (!wantsMp3 && existing != null &&
             LibraryCheck.sourceIsNoBetter(existing.info, streamUrl.bitsPerSample, streamUrl.sampleRateHz)
         ) {
+            ExistingDownloadLookup.rememberSourceQuality(context, song.song.id, streamUrl.bitsPerSample, streamUrl.sampleRateHz)
             registerDownloaded(entryPoint, song, title, artist, album)
             return NetworkOutcome.Done(
                 Result.success(workDataOf(FlacDownloader.OUT_BYTES to existing.bytes, FlacDownloader.OUT_EXT to "flac")),
@@ -368,6 +385,10 @@ class FlacDownloadWorker(
                         }
                     res to cover
                 }
+            if (dlResult == DlResult.OK && !wantsMp3) {
+                // Baixado o melhor que o Qobuz tem: a próxima vez não precisa perguntar de novo.
+                ExistingDownloadLookup.rememberSourceQuality(context, song.song.id, streamUrl.bitsPerSample, streamUrl.sampleRateHz)
+            }
             when (dlResult) {
                 DlResult.OK -> NetworkOutcome.ReadyToFinalize(
                     song = song,

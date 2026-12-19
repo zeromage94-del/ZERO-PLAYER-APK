@@ -9,8 +9,6 @@ package moe.rukamori.archivetune.ui.player.player_0
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -54,6 +53,7 @@ import androidx.compose.ui.util.lerp
 import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
+import kotlinx.coroutines.delay
 import kotlin.math.min
 import kotlin.math.roundToInt
 import moe.rukamori.archivetune.ui.state.PlayerUiState
@@ -201,13 +201,15 @@ internal fun rememberCoverMorphState(
 
     LaunchedEffect(isMiniSpinning) {
         if (isMiniSpinning) {
+            // Gira a ~30 fps em vez de a cada quadro da tela (120 Hz): o giro lento (24°/s) fica igual
+            // e o app deixa de redesenhar sem parar enquanto toca.
+            var lastFrameNanos = withFrameNanos { it }
             while (true) {
-                val currentDegree = vinylRotation.value % 360f
-                vinylRotation.snapTo(currentDegree)
-                vinylRotation.animateTo(
-                    targetValue = currentDegree + 360f,
-                    animationSpec = tween(durationMillis = 15000, easing = LinearEasing)
-                )
+                delay(MiniSpinFrameMs)
+                val now = withFrameNanos { it }
+                val elapsedSec = (now - lastFrameNanos) / 1_000_000_000f
+                lastFrameNanos = now
+                vinylRotation.snapTo((vinylRotation.value + elapsedSec * MiniSpinDegreesPerSecond) % 360f)
             }
         }
     }
@@ -424,3 +426,6 @@ internal fun CoverMorphLayer(
         }
     }
 }
+
+private const val MiniSpinFrameMs = 33L
+private const val MiniSpinDegreesPerSecond = 360f / 15f

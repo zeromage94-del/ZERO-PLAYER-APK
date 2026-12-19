@@ -1,5 +1,6 @@
 package moe.rukamori.archivetune.ui
 
+import timber.log.Timber
 import moe.rukamori.archivetune.ai.AiServiceException
 import androidx.compose.runtime.Immutable
 import androidx.media3.common.C
@@ -355,6 +356,7 @@ class LyricsDelegate(
                         if ((aiError as? AiServiceException)?.isKeyRejected == true) {
                             throw aiError
                         }
+                        Timber.tag("LyricsTranslation").w(aiError, "AI translation failed; using the standard translator")
                         try {
                             lyricsTranslationUseCase.translateStandard(rawText, langCode, trackId)
                         } catch (cancel: CancellationException) {

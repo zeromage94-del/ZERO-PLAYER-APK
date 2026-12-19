@@ -6,6 +6,14 @@
 
 package moe.rukamori.archivetune.ai
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import timber.log.Timber
+
 class AiLyricsTranslator {
     suspend fun translate(
         config: AiServiceConfig,
@@ -15,15 +23,37 @@ class AiLyricsTranslator {
         val document = AiLyricsDocumentParser.parse(lyrics)
         if (document.segments.isEmpty()) return lyrics
         val translated = mutableMapOf<Int, String>()
-        document.segments.chunkedByBudget().forEach { batch ->
-            val batchTranslations =
-                AiTextService.translateLines(
-                    config = config,
-                    targetLanguage = normalizeTargetLanguage(targetLanguage),
-                    lines = batch.associate { it.id to it.text },
-                    formatName = document.formatName,
-                )
-            // Merge parcial por ID: linha que a IA não devolveu mantém o texto original.
+        val batches = document.segments.chunkedByBudget()
+        // Lotes pequenos respondem rápido no modelo grátis; até [ParallelBatches] de cada vez.
+        val results =
+            coroutineScope {
+                val permits = Semaphore(ParallelBatches)
+                batches.map { batch ->
+                    async {
+                        permits.withPermit {
+                            runCatching {
+                                AiTextService.translateLines(
+                                    config = config,
+                                    targetLanguage = normalizeTargetLanguage(targetLanguage),
+                                    lines = batch.associate { it.id to it.text },
+                                    formatName = document.formatName,
+                                )
+                            }.onFailure { error ->
+                                if (error is CancellationException) throw error
+                                Timber.tag(LogTag).w(error, "AI lyrics batch failed (%d lines)", batch.size)
+                            }
+                        }
+                    }
+                }.awaitAll()
+            }
+        // Chave recusada ou nenhum lote traduzido: falha de verdade (o chamador decide o fallback).
+        results.firstNotNullOfOrNull { result ->
+            (result.exceptionOrNull() as? AiServiceException)?.takeIf { it.isKeyRejected }
+        }?.let { throw it }
+        if (results.none { it.isSuccess }) throw results.first().exceptionOrNull() ?: AiServiceException("AI translation failed")
+        batches.zip(results).forEach { (batch, result) ->
+            val batchTranslations = result.getOrNull().orEmpty()
+            // Merge parcial por ID: linha que a IA não devolveu (ou lote que falhou) mantém o texto original.
             batch.forEach { segment ->
                 translated[segment.id] = batchTranslations[segment.id] ?: segment.text
             }
@@ -57,7 +87,9 @@ class AiLyricsTranslator {
             .replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
 
     private companion object {
-        const val MaxItemsPerBatch = 60
-        const val MaxCharsPerBatch = 5000
+        const val MaxItemsPerBatch = 20
+        const val MaxCharsPerBatch = 1500
+        const val ParallelBatches = 2
+        const val LogTag = "AiLyricsTranslator"
     }
 }

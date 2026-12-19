@@ -280,6 +280,8 @@ object SpotifyPlaylistDownload {
                 album = albumStr,
                 wantsMp3 = wantsMp3,
                 safDirectoryManager = safManager,
+                songId = metadata.id,
+                durationSec = metadata.duration.takeIf { it > 0 },
             ) -> {
                 // Insert + dateDownload na mesma transação, já concluída quando seguimos adiante.
                 database.withTransaction {

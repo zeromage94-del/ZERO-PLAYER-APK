@@ -187,7 +187,8 @@ fun AudioLabScreen(
 
         val routeSnapshot = remember(signalPath, isPureAudioActive, isPlaying, realDevices, realMixer, bluetoothState) {
             val sr = signalPath.decoder.sampleRateHz.takeIf { it > 0 } ?: signalPath.source.sampleRateHz
-            val bits = signalPath.decoder.bitDepth.takeIf { it > 0 } ?: signalPath.source.bitsPerSample
+            // Profundidade do arquivo (16/24-bit), não a do formato interno do decodificador (float 32-bit).
+            val bits = signalPath.source.bitsPerSample.takeIf { it > 0 } ?: signalPath.decoder.bitDepth
             val outRate = signalPath.output.sampleRateHz.takeIf { it > 0 }
             val outName = signalPath.output.deviceName.ifBlank { signalPath.output.deviceKind.name }
             // Mapeamento pelo enum (nunca por .name: "USB_DAC" != "USB" fazia todo DAC virar alto-falante).

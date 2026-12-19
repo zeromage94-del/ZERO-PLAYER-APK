@@ -369,7 +369,7 @@ fun ConfirmRemoveCollectionDownloadsDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(androidx.compose.ui.res.stringResource(moe.rukamori.archivetune.R.string.remove_download)) },
-        text = { Text("Apagar os downloads das $trackCount faixas desta lista? Os arquivos baixados serão removidos do aparelho.") },
+        text = { Text(if (trackCount == 1) "Apagar o download da faixa desta lista? O arquivo baixado será removido do aparelho." else "Apagar os downloads das $trackCount faixas desta lista? Os arquivos baixados serão removidos do aparelho.") },
         confirmButton = {
             TextButton(onClick = onConfirm) {
                 Text(androidx.compose.ui.res.stringResource(moe.rukamori.archivetune.R.string.delete))

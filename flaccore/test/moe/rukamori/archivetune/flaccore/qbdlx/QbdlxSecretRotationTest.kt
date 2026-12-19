@@ -60,4 +60,19 @@ class QbdlxSecretRotationTest {
         val restarted = store("aaa,bbb,ccc", kv)
         assertEquals("ccc", restarted.signingFor("token").appSecret)
     }
+
+    @Test
+    fun `indice salvo no ultimo secret volta ao primeiro`() = runTest {
+        val kv = Kv()
+        val first = store("aaa,bbb,ccc", kv)
+        first.signingFor("token")
+        first.rotateSecretAfterRejection("app", "aaa")
+        first.rotateSecretAfterRejection("app", "bbb")
+        val restarted = store("aaa,bbb,ccc", kv)
+        assertEquals("ccc", restarted.signingFor("token").appSecret)
+        assertTrue(restarted.rotateSecretAfterRejection("app", "ccc"))
+        assertEquals("aaa", restarted.signingFor("token").appSecret)
+        assertTrue(restarted.rotateSecretAfterRejection("app", "aaa"))
+        assertFalse(restarted.rotateSecretAfterRejection("app", "bbb"))
+    }
 }

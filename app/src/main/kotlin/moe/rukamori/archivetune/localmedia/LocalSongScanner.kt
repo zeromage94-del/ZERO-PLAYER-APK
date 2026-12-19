@@ -105,6 +105,9 @@ class LocalSongScanner
         private val database: MusicDatabase,
     ) {
         private val scanMutex = Mutex()
+
+        @Volatile
+        private var lastAutoScanAt = 0L
         private val _isScanning = MutableStateFlow(false)
         val isScanning: StateFlow<Boolean> = _isScanning.asStateFlow()
 
@@ -124,6 +127,9 @@ class LocalSongScanner
          */
         suspend fun scanIfPermitted(configOverride: LocalSongScanConfig? = null): LocalSongScanSummary? {
             if (!hasAudioPermission() || _isScanning.value) return null
+            // Biblioteca, Downloads e sincronização disparam a varredura automática quase juntas: uma basta.
+            val sinceLastAutoScan = android.os.SystemClock.elapsedRealtime() - lastAutoScanAt
+            if (configOverride == null && lastAutoScanAt > 0L && sinceLastAutoScan < AutoScanCoalesceMs) return null
             val config =
                 configOverride ?: run {
                     val prefs = context.dataStore.data.first()
@@ -133,7 +139,9 @@ class LocalSongScanner
                         excludedFolders = prefs[LocalSongsExcludedFoldersKey].orEmpty(),
                     )
                 }
-            return scanDevice(config)
+            return scanDevice(config).also {
+                if (configOverride == null) lastAutoScanAt = android.os.SystemClock.elapsedRealtime()
+            }
         }
 
         suspend fun scanDevice(scanConfig: LocalSongScanConfig = LocalSongScanConfig()): LocalSongScanSummary =
@@ -581,12 +589,38 @@ class LocalSongScanner
             sizeBytes: Long,
             retainedArtworkFileNames: MutableSet<String>,
         ): String? {
+            // Arquivo sem mudança desde a última varredura: reaproveita a capa já extraída (ou o registro de
+            // que ele não tem capa) sem abrir o MediaMetadataRetriever de novo para cada uma das ~1.700 faixas.
+            val artworkKey = stableHash("$contentUri|$dateModifiedSeconds|$sizeBytes")
+            val cachedArtwork =
+                ArtworkExtensions.firstNotNullOfOrNull { ext ->
+                    File(localArtworkDirectory(), "$artworkKey.$ext").takeIf { it.isFile && it.length() > 0L }
+                }
+            if (cachedArtwork != null) {
+                retainedArtworkFileNames += cachedArtwork.name
+                return runCatching {
+                    FileProvider.getUriForFile(context, "${context.packageName}.FileProvider", cachedArtwork).toString()
+                }.getOrNull()
+            }
+            val noArtworkMarker = File(localArtworkDirectory(), "$artworkKey.$NoArtworkExtension")
+            if (noArtworkMarker.isFile) {
+                retainedArtworkFileNames += noArtworkMarker.name
+                return null
+            }
+            fun rememberNoArtwork(): String? {
+                retainedArtworkFileNames += noArtworkMarker.name
+                runCatching {
+                    localArtworkDirectory().mkdirs()
+                    noArtworkMarker.createNewFile()
+                }
+                return null
+            }
             val retriever = MediaMetadataRetriever()
             return try {
                 retriever.setDataSource(context, contentUri)
-                val artworkBytes = retriever.embeddedPicture ?: return null
-                val extension = artworkBytes.imageExtension() ?: return null
-                val fileName = "${stableHash("$contentUri|$dateModifiedSeconds|$sizeBytes")}.$extension"
+                val artworkBytes = retriever.embeddedPicture ?: return rememberNoArtwork()
+                val extension = artworkBytes.imageExtension() ?: return rememberNoArtwork()
+                val fileName = "$artworkKey.$extension"
                 val artworkDirectory = localArtworkDirectory()
                 val artworkFile = File(artworkDirectory, fileName)
                 retainedArtworkFileNames += fileName
@@ -605,7 +639,7 @@ class LocalSongScanner
             } catch (error: Throwable) {
                 if (error is CancellationException) throw error
                 Timber.tag(LogTag).w(error, "Failed to extract embedded artwork for %s", contentUri)
-                null
+                rememberNoArtwork()
             } finally {
                 runCatching { retriever.release() }
                     .onFailure { error -> Timber.tag(LogTag).w(error, "Failed to release artwork retriever") }
@@ -864,6 +898,9 @@ class LocalSongScanner
             val AlbumArtUri: Uri = Uri.parse("content://media/external/audio/albumart")
             val ArtistSeparators = Regex("[,;/&]")
             const val LocalArtworkDirectoryName = "local_music_artwork"
+            val ArtworkExtensions = listOf("jpg", "png", "webp")
+            const val NoArtworkExtension = "none"
+            const val AutoScanCoalesceMs = 60_000L
             const val LogTag = "LocalSongScanner"
             const val SqlBatchSize = 900
             val DefaultNoiseFolderSegments =

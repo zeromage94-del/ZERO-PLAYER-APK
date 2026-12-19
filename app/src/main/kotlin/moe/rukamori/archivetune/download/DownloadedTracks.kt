@@ -178,7 +178,10 @@ class DownloadedTrackCatalog
 
         private suspend fun files(): List<DownloadedTrack> =
             try {
-                queryFiles(listOf(DownloadStorage.ROOT_DIR, DownloadStorage.LEGACY_ROOT_DIR).map { "Music/$it/" } + listOfNotNull(chosenFolder()))
+                queryFiles(
+                    (listOf(DownloadStorage.ROOT_DIR, DownloadStorage.LEGACY_ROOT_DIR).map { "Music/$it/" } +
+                        LEGACY_DOWNLOAD_ROOTS + listOfNotNull(chosenFolder())).distinct(),
+                )
             } catch (error: SecurityException) {
                 Timber.tag(TAG).w(error, "Sem acesso aos arquivos baixados")
                 emptyList()
@@ -223,8 +226,8 @@ class DownloadedTrackCatalog
                     val name = cursor.getString(1) ?: continue
                     val path = cursor.getString(4) ?: continue
                     // <pasta>/<Artista>/<Álbum>/<Título>.<ext>: vale até para arquivos sem etiquetas.
-                    val root = roots.filter { if (modern) path.startsWith(it) else "/$it" in path }.maxByOrNull { it.length } ?: continue
-                    val folders = path.substringAfter(root).split('/')
+                    val root = roots.filter { if (modern) path.startsWith(it, ignoreCase = true) else "/$it" in path }.maxByOrNull { it.length } ?: continue
+                    val folders = (if (modern) path.substring(root.length) else path.substringAfter(root)).split('/')
                     val artist = folders.first().takeIf { folders.size > 1 }.orEmpty()
                     val codec = name.substringAfterLast('.', "").lowercase()
                     if (artist.isEmpty() || codec !in PLAYABLE_FILES) continue
@@ -248,6 +251,9 @@ class DownloadedTrackCatalog
             const val TAG = "DownloadedTracks"
             const val REFRESH_INTERVAL_MS = 2_000L
             val PLAYABLE_FILES = setOf("flac", "mp3")
+
+            // Pasta usada por versões anteriores (escolhida via SAF em Download/): só leitura, para não baixar de novo.
+            val LEGACY_DOWNLOAD_ROOTS = listOf("Download/Zeroplayer/")
         }
     }
 

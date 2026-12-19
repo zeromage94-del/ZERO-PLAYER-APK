@@ -436,7 +436,7 @@ class SpotifySearchScorer(private val matcher: TrackMatcher) {
 
         val KARAOKE_MARKERS =
             Regex(
-                """no guide melody|guide melody|off[ -]?vocal|backing track|originally (performed )?by|originally performed|made (popular|famous) by|\(famous by|in the style of|カラオケ|オフボーカル|オフ・ボーカル|インスト|原曲歌手|ガイドメロディ""",
+                """no guide melody|guide melody|off[ -]?vocal|backing track|originally (performed )?by|originally performed|made (popular|famous) by|\(famous by|in the style of|カラオケ|オフボーカル|オフ・ボーカル|インスト|原曲歌手|ガイドメロディ|traducida|traduzida|tradução|traducao|traducción|traduccion|traduction|translated|translation|sub(titulada|titulado)? (al )?(español|espanol)|legendad[ao]""",
                 RegexOption.IGNORE_CASE,
             )
 

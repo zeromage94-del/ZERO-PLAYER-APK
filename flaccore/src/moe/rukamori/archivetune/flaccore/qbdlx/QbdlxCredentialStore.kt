@@ -56,6 +56,9 @@ class QbdlxCredentialStore(
     @Volatile
     private var secretIndexLoaded = false
     private val secretRotationLock = Mutex()
+
+    /** Índice do primeiro secret recusado na rotação atual (-1 = nenhuma rotação em andamento). */
+    private var rotationStartIndex = -1
     private val secretIndexKey = "qobuz_secret_index"
 
     internal suspend fun primarySecretCandidates(): List<String> =
@@ -87,9 +90,15 @@ class QbdlxCredentialStore(
             when {
                 rejectedIndex < 0 -> true // o usuário trocou os secrets: tenta com o atual
                 secretIndex != rejectedIndex -> true // outro pedido já trocou de secret
-                rejectedIndex + 1 >= candidates.size -> false // nenhum secret combina com o App ID
+                // O índice salvo pode ser de uma lista antiga e apontar para o último secret: a rotação
+                // volta ao primeiro e só para quando der a volta completa desde a primeira recusa.
+                (rejectedIndex + 1) % candidates.size == (rotationStartIndex.takeIf { it >= 0 } ?: rejectedIndex) -> {
+                    rotationStartIndex = -1
+                    false // nenhum secret combina com o App ID
+                }
                 else -> {
-                    secretIndex = rejectedIndex + 1
+                    if (rotationStartIndex < 0) rotationStartIndex = rejectedIndex
+                    secretIndex = (rejectedIndex + 1) % candidates.size
                     primaryAppSecret = candidates[secretIndex]
                     kvStore.put(secretIndexKey, secretIndex.toString())
                     true
