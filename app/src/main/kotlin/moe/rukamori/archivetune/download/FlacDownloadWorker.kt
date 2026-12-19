@@ -1032,9 +1032,10 @@ class FlacDownloadWorker(
             null
         } catch (e: IOException) {
             val savedSoFar = downloaded.get()
-            if (resumedState != null && readThisRun.get() == 0L) {
-                // Retomada sem nenhum byte novo: o CDN recusa algum bloco desse arquivo (visto no
-                // aparelho: o mesmo bloco falhando em toda tentativa, com URL nova a cada vez). Em vez
+            if (resumedState != null && readThisRun.get() < RESUME_MIN_PROGRESS_BYTES) {
+                // Retomada sem progresso real: o CDN recusa algum bloco desse arquivo (visto no
+                // aparelho: o mesmo bloco falhando em toda tentativa, com URL nova a cada vez, às vezes
+                // depois de mandar 1 byte; sem isto a faixa acabava caindo para o YouTube Music). Em vez
                 // de repetir para sempre, descarta o parcial e baixa numa conexão só desde o início.
                 Timber.tag("FlacDownloadWorker").i(
                     "Range paralelo retomado sem progresso (%s); baixando em conexão única",
@@ -1322,6 +1323,9 @@ class FlacDownloadWorker(
         private const val COPY_BUFFER_BYTES = 512 * 1024
         private const val PART_RESUME_MAX_AGE_MS = 30L * 60L * 1000L
         private const val PARALLEL_CHECKPOINT_INTERVAL_NS = 1_500_000_000L
+
+        /** Abaixo disso, uma retomada do paralelo conta como "sem progresso". */
+        private const val RESUME_MIN_PROGRESS_BYTES = 256L * 1024L
 
         /** Tamanho de cada bloco da fila do download paralelo. */
         internal const val PARALLEL_CHUNK_BYTES = 8L * 1024L * 1024L
