@@ -3,6 +3,9 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.27
+- Letras: músicas de arquivos locais com letra marcada só por linha agora buscam a versão palavra por palavra (que acompanha a voz) e a usam quando existe; se não houver, a letra do arquivo continua. Uma nova varredura das pastas não volta mais para a letra só por linha.
+
 ## 2.0.26
 - Google Cast removido: o app não tem mais transmissão para Chromecast/TV nem as bibliotecas do Cast, o que deixa o APK menor.
 - Limpeza: 54 arquivos de código sem uso foram apagados (cerca de 8.700 linhas), sem mudança no que o app faz.
