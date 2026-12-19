@@ -2365,4 +2365,16 @@
     <string name="qobuz_login_invalid">E-mail ou senha incorretos</string>
     <string name="qobuz_login_free">É preciso uma assinatura paga do Qobuz</string>
     <string name="qobuz_login_error">Não foi possível entrar no Qobuz</string>
+    <string name="ai_content_filter_mark_artist">Marcar artista como IA</string>
+    <string name="ai_content_filter_unmark_artist">Desmarcar artista de IA</string>
+    <string name="ai_content_filter_artist_marked">%1$s marcado como IA</string>
+    <string name="ai_content_filter_marked_artists">Artistas marcados como IA manualmente</string>
+    <string name="ai_content_filter_marked_artists_count">%1$d marcados</string>
+    <string name="ai_content_filter_marked_artists_empty">Nenhum artista marcado como IA manualmente</string>
+    <string name="ai_content_filter_remove_mark">Remover marca de IA</string>
+    <string name="ai_content_filter_not_downloaded">Listas ainda não baixadas</string>
+    <string name="ai_content_filter_last_updated">Atualizado: %1$s</string>
+    <string name="dislike">Não gostei</string>
+    <string name="remove_dislike">Remover \"Não gostei\"</string>
+    <string name="disliked_track">Música marcada como \"Não gostei\"</string>
 </resources>

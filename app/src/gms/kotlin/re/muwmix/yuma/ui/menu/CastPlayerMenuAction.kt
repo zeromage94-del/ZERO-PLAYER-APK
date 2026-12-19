@@ -4,7 +4,7 @@
  * GPL-3.0 License | Contributors: see git history
  */
 
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 
 package re.muwmix.yuma.ui.menu
 
@@ -13,7 +13,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -33,7 +36,6 @@ import re.muwmix.yuma.cast.CastScreenState
 import re.muwmix.yuma.cast.CastUiState
 import re.muwmix.yuma.cast.CastViewModel
 import re.muwmix.yuma.ui.component.NewAction
-import re.muwmix.yuma.ui.component.YumaPopupSheet
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 
 @Composable
@@ -112,9 +114,10 @@ private fun CastRoutePickerBottomSheet(
         onDispose(onStopDiscovery)
     }
 
-    YumaPopupSheet(
-        visible = true,
-        onDismiss = onDismissRequest,
+    // ModalBottomSheet abre em janela própria: no Zero o YumaPopupSheet é desenhado no layout de quem
+    // chama, e aqui quem chama é o menu do player, onde o seletor ficava espremido.
+    ModalBottomSheet(
+        onDismissRequest = onDismissRequest,
         containerColor = MaterialTheme.colorScheme.surface,
     ) {
         Column(
@@ -122,6 +125,8 @@ private fun CastRoutePickerBottomSheet(
                 Modifier
                     .widthIn(max = 560.dp)
                     .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 24.dp)
                     .align(Alignment.CenterHorizontally),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
