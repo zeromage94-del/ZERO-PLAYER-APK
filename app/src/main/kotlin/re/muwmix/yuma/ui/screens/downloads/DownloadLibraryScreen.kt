@@ -200,6 +200,7 @@ private fun DownloadLibraryScreenContent(
         onBackLongClick = onBackToMain,
         progressProvider = { smoothCollapseProgress },
         actions = {
+            DownloadDuplicatesAction()
             IconButton(
                 onClick = { if (exportProgress == null) exportLauncher.launch(null) },
             ) {

@@ -114,13 +114,16 @@ class QobuzDownloadLibrary internal constructor(
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     fun observe(): Flow<List<QobuzDownloadedItem>> =
-        combine(database.downloadedSongs(), downloadUtil.completedDownloadIds) { songs, youtubeIds ->
-            songs.filter { it.song.id !in youtubeIds }
+        combine(database.downloadedSongs(), database.localSongs(), downloadUtil.completedDownloadIds) { songs, localSongs, youtubeIds ->
+            // Arquivos FLAC/MP3 do aparelho entram também, mesmo sem a marca de baixado (pastas de
+            // downloads antigos ou de outro app), para a seção listar tudo que Arquivos locais lista.
+            val downloadedIds = songs.mapTo(HashSet()) { it.song.id }
+            songs.filter { it.song.id !in youtubeIds } + localSongs.filter { it.song.id !in downloadedIds }
         }.distinctUntilChanged()
             .mapLatest { songs ->
-                // Prioriza faixas sincronizadas sobre entradas content:// locais para evitar duplicatas
-                // apontando para o mesmo arquivo FLAC no disco.
-                val ordered = songs.sortedBy { if (it.song.isLocal) 1 else 0 }
+                // Arquivos locais primeiro: a entrada sincronizada acha o arquivo por outro caminho (pasta,
+                // não content://), então o URI não a casa com o arquivo local e a faixa aparecia duas vezes.
+                val ordered = songs.sortedBy { if (it.song.isLocal) 0 else 1 }
                 val seenUris = HashSet<String>()
                 val seenTracks = HashSet<String>()
                 ordered.mapNotNull { song ->
@@ -128,7 +131,14 @@ class QobuzDownloadLibrary internal constructor(
                     val uriKey = resolved.fileUri?.toString()
                     val trackKey = "${resolved.title.trim().lowercase()}|${resolved.artist.trim().lowercase()}"
                     if (uriKey != null && !seenUris.add(uriKey)) return@mapNotNull null
-                    if (resolved.title.isNotBlank() && !seenTracks.add(trackKey)) return@mapNotNull null
+                    // Cópias locais da mesma faixa em pastas diferentes continuam visíveis: são arquivos
+                    // distintos e o botão de duplicatas é quem decide qual apagar. A entrada sincronizada
+                    // some quando já há um arquivo local com o mesmo título e artista.
+                    if (song.song.isLocal) {
+                        seenTracks.add(trackKey)
+                    } else if (resolved.title.isNotBlank() && !seenTracks.add(trackKey)) {
+                        return@mapNotNull null
+                    }
                     resolved
                 }
             }
@@ -142,7 +152,10 @@ class QobuzDownloadLibrary internal constructor(
         val artist = song.artists.mapNotNull { it.name.takeIf(String::isNotBlank) }.joinToString(", ")
         val album = song.song.albumName.orEmpty()
         val local =
-            if (song.song.isLocal && song.song.id.startsWith("content://")) {
+            if (song.song.isLocal && song.song.dateDownload == null) {
+                // Arquivo do aparelho sem marca de baixado: só o próprio URI, sem busca por título.
+                resolveDirectLocalUri(song)
+            } else if (song.song.isLocal && song.song.id.startsWith("content://")) {
                 resolveDirectLocalUri(song)
                     ?: FlacDownloader.findHealthyLocalAudio(context, song.song.title, artist, album)
             } else {

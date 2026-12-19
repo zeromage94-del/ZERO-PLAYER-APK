@@ -30,6 +30,7 @@ import re.muwmix.yuma.ui.state.PlayerUiState
 import re.muwmix.yuma.ui.theme.LocalArchiveTuneFontFamily
 import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.utils.TimeUtils
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 
 internal object PlayerSeekBarDefaults {
@@ -111,11 +112,24 @@ fun PlayerSeekBar(
     val markerMs = resolveTransitionMarkerMs(state.transitionMarker, state.trackUrl, durationMs)
 
     val shouldSnap = isDragging || baseProgress <= 500f
-    val animatedProgress by animateFloatAsState(
-        targetValue = baseProgress.coerceIn(0f, maxRange),
-        animationSpec = if (shouldSnap) snap() else tween(durationMillis = 250, easing = LinearEasing),
-        label = "SliderLineFluidAnimation"
-    )
+    val progressTarget = baseProgress.coerceIn(0f, maxRange)
+    // A posição chega a cada 250 ms e a barra deslizava 250 ms até ela: a animação nunca parava e a tela
+    // inteira redesenhava a 120 Hz só para a barra andar alguns pixels. O mesmo deslize, a ~30 fps.
+    var animatedProgress by remember { mutableFloatStateOf(progressTarget) }
+    LaunchedEffect(progressTarget, shouldSnap) {
+        if (shouldSnap || abs(progressTarget - animatedProgress) > 2_000f) {
+            animatedProgress = progressTarget
+            return@LaunchedEffect
+        }
+        val from = animatedProgress
+        val startNanos = System.nanoTime()
+        while (true) {
+            delay(ProgressFrameMs)
+            val t = ((System.nanoTime() - startNanos) / 1_000_000f / ProgressGlideMs).coerceIn(0f, 1f)
+            animatedProgress = from + (progressTarget - from) * t
+            if (t >= 1f) break
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -283,3 +297,9 @@ fun PlayerSeekBar(
         }
     }
 }
+
+/** ~30 fps: a barra anda menos de um pixel por quadro, mais quadros não se veem. */
+private const val ProgressFrameMs = 33L
+
+/** Igual ao intervalo de posição do player, para a barra chegar quando a próxima posição chega. */
+private const val ProgressGlideMs = 250f

@@ -15,8 +15,9 @@ import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
 import android.util.Log
-import android.view.Choreographer
 import android.view.Display
+import android.view.FrameMetrics
+import android.view.Window
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -135,6 +136,25 @@ internal class FrameStats {
         lastFrameNs = frameTimeNs
     }
 
+    /**
+     * Um quadro que o app desenhou de fato (FrameMetrics). Lento é o que levou mais que um vsync para ficar
+     * pronto; o intervalo até o quadro anterior só conta para o FPS, pois a tela parada não desenha.
+     */
+    @Synchronized
+    fun onRenderedFrame(
+        vsyncNs: Long,
+        durationNs: Long,
+    ) {
+        val delta = vsyncNs - lastFrameNs
+        if (lastFrameNs > 0L && delta in 1_000_000L..1_000_000_000L) {
+            frames++
+            totalNs += delta
+            if (durationNs > jankThresholdNs(refreshRateHz)) janks++
+            if (durationNs > maxNs) maxNs = durationNs
+        }
+        lastFrameNs = vsyncNs
+    }
+
     /** Depois de uma pausa, o intervalo até o próximo quadro não é um quadro lento. */
     @Synchronized
     fun pause() {
@@ -179,33 +199,32 @@ object PerformanceTelemetry {
     private val _latest = MutableStateFlow<PerformanceSnapshot?>(null)
     val latest: StateFlow<PerformanceSnapshot?> = _latest.asStateFlow()
 
-    // Métricas leves de frames via Choreographer (GPU/render). Só rodam com o app em primeiro plano.
+    // Métricas de frames via FrameMetrics: chegam só quando o app desenha um quadro. O callback do Choreographer
+    // de antes se reagendava a cada vsync, acordando o app 120 vezes por segundo com a tela parada e impedindo
+    // a tela de baixar a taxa de atualização (bateria). Só rodam com o app em primeiro plano.
     private val frameStats = FrameStats()
     private var startedActivities = 0
-    private var framesRunning = false
+    private val frameMetricsHandler by lazy { Handler(Looper.getMainLooper()) }
 
-    private val frameCallback = object : Choreographer.FrameCallback {
-        override fun doFrame(frameTimeNanos: Long) {
-            if (!framesRunning) return
-            frameStats.onFrame(frameTimeNanos)
-            Choreographer.getInstance().postFrameCallback(this)
+    private val frameMetricsListener =
+        Window.OnFrameMetricsAvailableListener { _, metrics, _ ->
+            frameStats.onRenderedFrame(
+                vsyncNs = metrics.getMetric(FrameMetrics.VSYNC_TIMESTAMP),
+                durationNs = metrics.getMetric(FrameMetrics.TOTAL_DURATION),
+            )
         }
-    }
 
     private val lifecycleCallbacks = object : Application.ActivityLifecycleCallbacks {
         override fun onActivityStarted(activity: Activity) {
             startedActivities++
             updateRefreshRate(activity)
-            if (framesRunning) return
-            framesRunning = true
-            Choreographer.getInstance().postFrameCallback(frameCallback)
+            runCatching { activity.window.addOnFrameMetricsAvailableListener(frameMetricsListener, frameMetricsHandler) }
         }
 
         override fun onActivityStopped(activity: Activity) {
             startedActivities = (startedActivities - 1).coerceAtLeast(0)
+            runCatching { activity.window.removeOnFrameMetricsAvailableListener(frameMetricsListener) }
             if (startedActivities > 0) return
-            framesRunning = false
-            Choreographer.getInstance().removeFrameCallback(frameCallback)
             frameStats.pause()
         }
 

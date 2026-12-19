@@ -58,8 +58,16 @@ fun PlayingIndicator(
         delay(300)
         animatables.forEach { animatable ->
             launch {
+                // Barras decorativas: um passo a cada 33 ms (~30 fps) em vez de uma mola a cada quadro
+                // da tela (120 Hz), que deixava a tela toda redesenhando enquanto a música tocava.
                 while (true) {
-                    animatable.animateTo(Random.nextFloat() * 0.9f + 0.1f)
+                    val from = animatable.value
+                    val to = Random.nextFloat() * 0.9f + 0.1f
+                    for (step in 1..IndicatorSteps) {
+                        delay(IndicatorFrameMs)
+                        val t = step.toFloat() / IndicatorSteps
+                        animatable.snapTo(from + (to - from) * (1f - (1f - t) * (1f - t)))
+                    }
                     delay(50)
                 }
             }
@@ -121,3 +129,8 @@ fun PlayingIndicatorBox(
         }
     }
 }
+
+private const val IndicatorFrameMs = 33L
+
+/** ~230 ms por subida/descida, perto da mola padrão de antes. */
+private const val IndicatorSteps = 7
