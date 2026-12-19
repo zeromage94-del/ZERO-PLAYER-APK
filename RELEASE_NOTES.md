@@ -3,6 +3,10 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.26
+- Google Cast removido: o app não tem mais transmissão para Chromecast/TV nem as bibliotecas do Cast, o que deixa o APK menor.
+- Limpeza: 54 arquivos de código sem uso foram apagados (cerca de 8.700 linhas), sem mudança no que o app faz.
+
 ## 2.0.25
 - Áudio sem perdas: FLAC e ALAC preferem os decodificadores do Android (AOSP) e só pedem saída float quando o arquivo é de fato maior que 16 bits; deve evitar som chiado/cortado em alguns Samsung. Amostras inválidas são limitadas e restos de buffer não se perdem mais na troca de faixa.
 - Qobuz: novo login por e-mail e senha da sua conta (Qualidade de áudio > Qobuz > Conta Qobuz). O token colado continua funcionando e tem prioridade; o login só entra quando não há token colado válido.
