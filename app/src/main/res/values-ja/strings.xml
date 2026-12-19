@@ -1519,4 +1519,7 @@
     <string name="about_content_desc_website">ウェブサイト</string>
     <string name="about_content_desc_telegram">Telegram</string>
     <string name="about_content_desc_donate">寄付</string>
+    <string name="low_data_mode_description">従量制ネットワークで低品質ストリームを使い、再生キャッシュ、Canvas、バックグラウンド歌詞プリロードを無効化してモバイルデータ使用量を減らす</string>
+    <string name="account_integrations_summary">Discord、Last.fm、Libre.fm、ListenBrainz</string>
+    <string name="backup_category_account_desc">YouTube、Spotify、Last.fm、Libre.fm、Discord、プロキシ認証情報</string>
 </resources>

@@ -1554,4 +1554,7 @@
     <string name="copy_new_youtube">Nueva lista de reproducción de YouTube</string>
     <string name="copy_reading">Leyendo lista de reproducción…</string>
     <string name="copy_writing">Guardando lista de reproducción…</string>
+    <string name="low_data_mode_description">Reduce el consumo de datos móviles utilizando transmisiones de baja calidad y desactivando la caché de reproducción, el elemento «canvas» y la precarga de letras en segundo plano en redes con tarifa de datos limitada</string>
+    <string name="account_integrations_summary">Discord, Last.fm, Libre.fm, ListenBrainz</string>
+    <string name="backup_category_account_desc">YouTube, Spotify, Last.fm, Libre.fm, Discord y credenciales de proxy</string>
 </resources>

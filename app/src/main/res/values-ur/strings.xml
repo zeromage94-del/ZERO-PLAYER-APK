@@ -598,4 +598,6 @@
     <string name="logging_in">داخل ہو رہا ہے</string>
     <string name="duration_seconds_short">%1$d</string>
     <string name="percent_format">%1$d%%</string>
+    <string name="low_data_mode_description">میٹرڈ نیٹورکس پر نشر کیش، تصویر، اور بول کو پس منظر میں لادنے سے منسوخ کرکے اور نشر کے معیار کو کم کرکے موبائل ڈیٹا کے استعمال کو کم کرتا ہے</string>
+    <string name="account_integrations_summary">ڈسکورڈ، Last.fm، Libre.fm،ListenBrainz</string>
 </resources>

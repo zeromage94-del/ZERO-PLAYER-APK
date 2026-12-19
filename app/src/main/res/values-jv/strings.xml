@@ -1020,4 +1020,6 @@
     <string name="playback_error_code">Kode</string>
     <string name="playback_error_http">HTTP</string>
     <string name="playback_error_message">Pesen</string>
+    <string name="low_data_mode_description">Mengurangi penggunaan data seluler dengan menggunakan streaming berkualitas rendah dan menonaktifkan cache pemutaran, kanvas, serta pramuat lirik latar belakang pada jaringan terukur</string>
+    <string name="backup_category_account_desc">Kredensial YouTube, Spotify, Last.fm, Discord &amp; proxy</string>
 </resources>

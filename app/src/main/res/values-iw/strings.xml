@@ -1106,4 +1106,6 @@
     <string name="android_auto_sort_playlist">מיון פלייליסט</string>
     <string name="android_auto_sort_option_format">%1$s - %2$s</string>
     <string name="empty_album">אלבום ריק</string>
+    <string name="low_data_mode_description">מפחית את השימוש בנתונים ניידים על ידי שימוש בסטרימינג באיכות נמוכה והשבתת טעינה מוקדמת של מטמון השמעה, קנבס ומילות רקע ברשתות מדודות</string>
+    <string name="account_integrations_summary">דיסקורד, Last.fm, Libre.fm, ListenBrainz</string>
 </resources>

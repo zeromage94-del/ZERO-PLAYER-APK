@@ -1320,4 +1320,7 @@
     <string name="unblock_artist">Débloquer l\'artiste</string>
     <string name="player_stream_client_archivetune_extractor">Extracteur Yuma</string>
     <string name="player_stream_client_archivetune_extractor_desc">Utilise l\'extracteur Yuma pour les flux de lecture. Privilégie l\'audio haute qualité automatique.</string>
+    <string name="low_data_mode_description">Réduit la consommation de données mobiles en utilisant des flux de faible qualité et en désactivant le cache de lecture, le canvas et le préchargement des paroles en arrière-plan sur les réseaux à volume limité</string>
+    <string name="account_integrations_summary">Discord, Last.fm, Libre.fm, ListenBrainz</string>
+    <string name="backup_category_account_desc">YouTube, Spotify, Last.fm, Libre.fm, Discord et identifiants de proxy</string>
 </resources>

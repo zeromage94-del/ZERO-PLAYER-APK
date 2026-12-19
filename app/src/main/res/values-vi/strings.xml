@@ -1265,4 +1265,7 @@
     <string name="player_stream_client_archivetune_extractor_desc">Sử dụng trình trích xuất phụ trợ của Yuma cho các luồng phát lại. Ưu tiên Âm thanh Chất lượng Cao Tự động.</string>
     <string name="top_albums">Album hàng đầu</string>
     <string name="about_position_developers">Nhà phát triển | Nhóm</string>
+    <string name="low_data_mode_description">Giảm sử dụng dữ liệu di động bằng cách sử dụng luồng chất lượng thấp và tắt bộ nhớ đệm phát lại, canvas và tải trước lời bài hát nền trên mạng có đồng hồ</string>
+    <string name="account_integrations_summary">Discord, Last.fm, ListenBrainz</string>
+    <string name="backup_category_account_desc">Thông tin đăng nhập YouTube, Spotify, Last.fm, Discord và proxy</string>
 </resources>

@@ -1150,4 +1150,6 @@
     <string name="ai_api_connected">API verbunden</string>
     <string name="ai_api_test_failed">API-Test fehlgeschlagen</string>
     <string name="ai_translation_menu">KI-Übersetzung</string>
+    <string name="low_data_mode_description">Reduziert den mobilen Datenverbrauch, indem in Netzwerken mit Datenvolumenbegrenzung Streams in niedriger Qualität verwendet und die Wiedergabecache-Funktion, Canvas sowie das Vorladen von Songtexten im Hintergrund deaktiviert werden</string>
+    <string name="backup_category_account_desc">YouTube, Spotify, Last.fm, Discord &amp; Proxy-Anmeldedaten</string>
 </resources>

@@ -1712,4 +1712,15 @@
     <string name="dislike">Не нравится</string>
     <string name="remove_dislike">Убрать дизлайк</string>
     <string name="disliked_track">Трек добавлен в дизлайки</string>
+    <string name="qobuz_email">Email</string>
+    <string name="qobuz_password">Пароль</string>
+    <string name="qobuz_connect">Войти</string>
+    <string name="qobuz_disconnect">Отключить</string>
+    <string name="qobuz_connected_as">Подключено: %1$s</string>
+    <string name="qobuz_login_invalid">Неверный email или пароль</string>
+    <string name="qobuz_login_free">Требуется платная подписка Qobuz</string>
+    <string name="qobuz_login_error">Не удалось войти в Qobuz</string>
+    <string name="low_data_mode_description">Снижает расход мобильного трафика: низкокачественные потоки и отключение кеша воспроизведения, canvas и фоновой предзагрузки текстов в лимитных сетях.</string>
+    <string name="account_integrations_summary">Discord, Last.fm, Libre.fm, ListenBrainz</string>
+    <string name="restore_options_title">Что восстановить?</string>
 </resources>
