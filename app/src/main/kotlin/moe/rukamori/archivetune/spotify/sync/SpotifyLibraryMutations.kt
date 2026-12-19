@@ -30,6 +30,8 @@ import timber.log.Timber
 
 object SpotifyLibraryMutations {
     private const val TAG = "SpotifyLibraryMutations"
+
+    private fun isValidSpotifyId(id: String): Boolean = id.length == 22 && id.all(Char::isLetterOrDigit)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     data class ResolvedSpotifyMatch(
@@ -143,12 +145,28 @@ object SpotifyLibraryMutations {
                 }
 
                 val resolvedTracks = songsWithLikes.mapNotNull { song ->
-                    val spotifyId = when {
-                        song.id.startsWith("spotify:track:") -> song.id.removePrefix("spotify:track:")
-                        song.id.length == 22 && song.id.all { it.isLetterOrDigit() } -> song.id
-                        else -> matches[song.id]?.spotifyId
+                    val cleanSongId = LikeSourceResolver.extractCleanSpotifyId(song.id)
+                    val spotifyId = if (cleanSongId != null && isValidSpotifyId(cleanSongId)) {
+                        cleanSongId
+                    } else {
+                        val match = matches[song.id]
+                        if (match != null) {
+                            val cleanMatchId = LikeSourceResolver.extractCleanSpotifyId(match.spotifyId)
+                            if (cleanMatchId != null && isValidSpotifyId(cleanMatchId)) {
+                                cleanMatchId
+                            } else {
+                                Timber.tag(TAG).w(
+                                    "Invalid stored SpotifyMatchEntity spotifyId=%s for song=%s - skipping in batch sync",
+                                    match.spotifyId,
+                                    song.id,
+                                )
+                                return@mapNotNull null
+                            }
+                        } else {
+                            null
+                        }
                     }
-                    if (!spotifyId.isNullOrBlank()) "spotify:track:$spotifyId" to song.likedSpotify else null
+                    if (spotifyId != null) "spotify:track:$spotifyId" to song.likedSpotify else null
                 }
 
                 if (resolvedTracks.isEmpty()) return@launch
@@ -215,8 +233,8 @@ object SpotifyLibraryMutations {
         if (query.isBlank() || !SpotifyTokenManager.ensureToken(App.instance)) return null
 
         val foundTrack = Spotify.search(query, types = listOf("track"), limit = 1).getOrNull()?.tracks?.items?.firstOrNull() ?: return null
-        val spotifyId = foundTrack.id
-        if (spotifyId.isNotBlank()) {
+        val spotifyId = LikeSourceResolver.extractCleanSpotifyId(foundTrack.id)
+        if (spotifyId != null && isValidSpotifyId(spotifyId)) {
             val existingMatch = database.getSpotifyMatch(spotifyId)
             return ResolvedSpotifyMatch(
                 spotifyId = spotifyId,
@@ -229,6 +247,12 @@ object SpotifyLibraryMutations {
                 ),
             )
         }
+        Timber.tag(TAG).w(
+            "Fallback Spotify.search returned invalid track id=%s for song=%s query=%s",
+            foundTrack.id,
+            song.id,
+            query,
+        )
         return null
     }
 

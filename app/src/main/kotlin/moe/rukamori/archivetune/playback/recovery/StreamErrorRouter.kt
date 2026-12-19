@@ -84,7 +84,9 @@ class StreamErrorRouter(
                 scope.launch(Dispatchers.IO) {
                     cacheOps.playerCache.removeResource(moe.rukamori.archivetune.playback.engine.ytStreamCacheKey(streamMediaId))
                 }
-                if (networkStallReviver.forceRevivePlayback()) return RecoveryDecision.Retry
+                if (playerActions.registerRetryAttempt(currentMediaId) && networkStallReviver.forceRevivePlayback()) {
+                    return RecoveryDecision.Retry
+                }
             }
         }
 

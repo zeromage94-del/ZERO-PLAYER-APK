@@ -6,6 +6,7 @@
 
 package moe.rukamori.archivetune.utils
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -77,6 +78,8 @@ class YtmSync
                             syncAutoSyncPlaylists()
                         }
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Timber.e(e, "Error during full sync")
                 } finally {
@@ -159,6 +162,25 @@ class YtmSync
         suspend fun syncLikedSongs(
             authoritative: Boolean = false,
             onFirstPageCommitted: (() -> Unit)? = null,
+        ) {
+            if (!authoritative) {
+                if (!state.likedSyncMutex.tryLock()) {
+                    Timber.d("syncLikedSongs: already in progress, skipping")
+                    return
+                }
+            } else {
+                state.likedSyncMutex.lock()
+            }
+            try {
+                syncLikedSongsInternal(authoritative, onFirstPageCommitted)
+            } finally {
+                state.likedSyncMutex.unlock()
+            }
+        }
+
+        private suspend fun syncLikedSongsInternal(
+            authoritative: Boolean,
+            onFirstPageCommitted: (() -> Unit)?,
         ) =
             coroutineScope {
                 if (!state.isLoggedIn()) {
@@ -912,6 +934,7 @@ class YtmSync
                     .orEmpty()
                     .filter { song -> song.setVideoId?.isNotBlank() == true }
                     .map(SongItem::toMediaMetadata)
+                    .filter { it.id.isNotBlank() }
             Timber.d("syncPlaylist: Fetched ${songs.size} songs from remote")
 
             if (songs.isEmpty()) {
@@ -927,7 +950,7 @@ class YtmSync
                 return@coroutineScope
             }
 
-            val remoteIds = songs.mapNotNull { it.id }
+            val remoteIds = songs.map { it.id }
             if (remoteIds.isEmpty()) {
                 Timber.w("syncPlaylist: No valid song IDs found, skipping sync")
                 return@coroutineScope
@@ -955,10 +978,14 @@ class YtmSync
 
             try {
                 onProgress(0, remoteIds.size)
-                val existingSongIds = state.database.getSongsByIds(remoteIds).map { it.id }.toHashSet()
                 state.dbWriteSemaphore.withPermit {
                     state.database.withTransaction {
                         if (!state.isSyncStillEnabled(gen)) return@withTransaction
+                        if (state.database.getPlaylistByIdBlocking(playlistId) == null) {
+                            Timber.w("syncPlaylist: Playlist $playlistId no longer exists, skipping update")
+                            return@withTransaction
+                        }
+                        val existingSongIds = state.database.getSongsByIds(remoteIds).map { it.id }.toHashSet()
                         state.database.clearPlaylist(playlistId)
                         var completedSongs = 0
                         songs.forEachIndexed { idx, song ->

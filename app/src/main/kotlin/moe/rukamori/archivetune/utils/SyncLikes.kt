@@ -58,6 +58,31 @@ constructor(
                         }
                     }
                     LikeSource.YTM -> {
+                        val isSpotifyLikesSyncEnabled =
+                            state.context.dataStore.data
+                                .map { it[SpotifySyncLikesKey] ?: false }
+                                .first()
+                        if (isSpotifyLikesSyncEnabled) {
+                            // Curtida feita no YTM: espelha no Spotify quando a faixa já tem match salvo.
+                            val explicitClean = LikeSourceResolver.extractCleanSpotifyId(explicitSpotifyId)
+                                ?.takeIf { it.length == 22 && it.all(Char::isLetterOrDigit) }
+                            val storedMatch = state.database.getSpotifyMatchByYouTubeId(s.id)
+                            val storedClean = LikeSourceResolver.extractCleanSpotifyId(storedMatch?.spotifyId)
+                                ?.takeIf { it.length == 22 && it.all(Char::isLetterOrDigit) }
+                            val targetSpotifyId = explicitClean ?: storedClean
+                            if (targetSpotifyId != null) {
+                                Timber.d("Mirroring YTM like to Spotify for %s -> %s (liked=%s)", s.id, targetSpotifyId, s.likedYtm)
+                                SpotifySync.syncLikeForSong(
+                                    state.context,
+                                    state.database,
+                                    s,
+                                    s.likedYtm,
+                                    targetSpotifyId,
+                                )
+                            } else if (storedMatch != null) {
+                                Timber.w("Skipping Spotify mirror for YTM song %s - invalid stored spotifyId=%s", s.id, storedMatch.spotifyId)
+                            }
+                        }
                         if (!state.isLoggedIn() || !state.isYtmSyncEnabled()) {
                             Timber.w("Skipping likeSong - user not logged in or YTM sync disabled")
                             return@launch

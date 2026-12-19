@@ -79,6 +79,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -1304,8 +1305,26 @@ class MusicService :
         )
     }
 
-    internal suspend fun recoverSong(mediaId: String, playbackData: YTPlayerUtils.PlaybackData? = null) =
-        playbackRecoveryEngine.recoverSong(mediaId, playbackData)
+    private val activeRecoveryJobs = ConcurrentHashMap<String, Job>()
+
+    internal suspend fun recoverSong(mediaId: String, playbackData: YTPlayerUtils.PlaybackData? = null) {
+        val currentJob = currentCoroutineContext()[Job]
+        if (currentJob == null) {
+            playbackRecoveryEngine.recoverSong(mediaId, playbackData)
+            return
+        }
+        while (true) {
+            val existing = activeRecoveryJobs.putIfAbsent(mediaId, currentJob)
+            if (existing == null) break
+            if (existing.isActive) return
+            activeRecoveryJobs.remove(mediaId, existing)
+        }
+        try {
+            playbackRecoveryEngine.recoverSong(mediaId, playbackData)
+        } finally {
+            activeRecoveryJobs.remove(mediaId, currentJob)
+        }
+    }
 
     fun playQueue(queue: Queue, playWhenReady: Boolean = true) = playQueueInternal(queue, playWhenReady)
     fun startRadioSeamlessly() = startRadioSeamlesslyInternal()
