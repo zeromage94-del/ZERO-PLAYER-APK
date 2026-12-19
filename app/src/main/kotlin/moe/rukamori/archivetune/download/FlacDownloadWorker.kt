@@ -849,7 +849,11 @@ class FlacDownloadWorker(
             return null
         }
 
-        val segments = parallelSegmentsFor(totalBytes)
+        // Blocos pequenos numa fila em vez de 4 fatias fixas: quando 3 fatias acabavam, a última
+        // terminava sozinha numa conexão (o fim de cada faixa caía para 2-3 MB/s). Agora cada
+        // conexão pega o próximo bloco livre e, no fim, só o último bloco (<= 8 MB) fica sozinho.
+        val workers = parallelSegmentsFor(totalBytes)
+        val segments = parallelChunksFor(totalBytes)
         val resumedState =
             ParallelRangeState.loadValid(
                 metaFile = metaFile,
@@ -864,7 +868,7 @@ class FlacDownloadWorker(
             for (idx in 0 until segments) writtenCounters.set(idx, resumedState.written[idx])
             initialDone = resumedState.totalWritten()
             Timber.tag("FlacDownloadWorker").i(
-                "Retomando Range paralelo (%d/%d bytes, %d segs) para '%s'",
+                "Retomando Range paralelo (%d/%d bytes, %d blocos) para '%s'",
                 initialDone,
                 totalBytes,
                 segments,
@@ -901,13 +905,14 @@ class FlacDownloadWorker(
             val lastSpeedBytes = java.util.concurrent.atomic.AtomicLong(initialDone)
             val lastFgNs = java.util.concurrent.atomic.AtomicLong(System.nanoTime())
 
+            val nextChunk = java.util.concurrent.atomic.AtomicInteger(0)
             coroutineScope {
-                val jobs = (0 until segments).mapNotNull { idx ->
+                suspend fun downloadChunk(idx: Int) {
                     val rangeStart = ParallelRangeState.segmentStart(idx, totalBytes, segments)
-                    if (rangeStart >= totalBytes) return@mapNotNull null
+                    if (rangeStart >= totalBytes) return
                     val rangeEnd = ParallelRangeState.segmentEnd(idx, totalBytes, segments)
                     val segmentTotal = ParallelRangeState.segmentTotal(idx, totalBytes, segments)
-                    async(FlacDownloadDispatcher) {
+                    run {
                         var segAttempt = 0
                         var segWritten = writtenCounters.get(idx)
                         while (segWritten < segmentTotal) {
@@ -985,6 +990,16 @@ class FlacDownloadWorker(
                                 if (++segAttempt > 2) throw e
                                 backoff(segAttempt)
                             }
+                        }
+                    }
+                }
+                val jobs = (0 until minOf(workers, segments)).map {
+                    async(FlacDownloadDispatcher) {
+                        while (true) {
+                            currentCoroutineContext().ensureActive()
+                            val idx = nextChunk.getAndIncrement()
+                            if (idx >= segments) break
+                            downloadChunk(idx)
                         }
                     }
                 }
@@ -1296,6 +1311,16 @@ class FlacDownloadWorker(
         private const val PART_RESUME_MAX_AGE_MS = 30L * 60L * 1000L
         private const val PARALLEL_CHECKPOINT_INTERVAL_NS = 1_500_000_000L
 
+        /** Tamanho de cada bloco da fila do download paralelo. */
+        internal const val PARALLEL_CHUNK_BYTES = 8L * 1024L * 1024L
+
+        /** Quantos blocos (unidades da fila e do .part.meta): nunca menos que as conexões. */
+        internal fun parallelChunksFor(totalBytes: Long): Int {
+            val byChunk = ((totalBytes + PARALLEL_CHUNK_BYTES - 1L) / PARALLEL_CHUNK_BYTES).coerceAtMost(4096L).toInt()
+            return maxOf(parallelSegmentsFor(totalBytes), byChunk)
+        }
+
+        /** Conexões simultâneas por arquivo. */
         internal fun parallelSegmentsFor(totalBytes: Long): Int =
             when {
                 totalBytes >= PARALLEL_HIRES_MIN_BYTES -> 4
