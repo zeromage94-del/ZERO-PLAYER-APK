@@ -706,10 +706,6 @@
     <string name="check_again">Проверить снова</string>
     <string name="download_apk">Скачать APK</string>
     <string name="all_releases_github">Все релизы на GitHub</string>
-    <string name="cast_no_play_services">Сервисы Google Play недоступны</string>
-    <string name="cast_no_play_services_desc">Для поиска устройств Cast требуются сервисы Google Play.</string>
-    <string name="cast_no_network">Нет подключения к сети</string>
-    <string name="cast_no_network_desc">Подключитесь к Wi-Fi для поиска устройств Cast в локальной сети.</string>
     <string name="voice_search">Голосовой поиск</string>
     <string name="automix_ready">Готов</string>
     <string name="automix_analyzing">Анализ…</string>
@@ -745,7 +741,6 @@
     <string name="home_screen_provider">Главный экран</string>
     <string name="app_icon_identifier">ID %1$s</string>
     <string name="app_icon_community_notice">Значки сообщества создаются пользователями и могут со временем меняться.</string>
-    <string name="cast_disconnect">Отключиться</string>
     <string name="app_icon_builtin">Встроенные</string>
     <string name="ip_rotation_loading">Загрузка списка прокси</string>
     <string name="hidden_playlists_description">Здесь появятся плейлисты, скрытые из библиотеки</string>
@@ -763,11 +758,9 @@
     <string name="on_device">На устройстве</string>
     <string name="unhide_playlist">Показать плейлист</string>
     <string name="random_home_background_on_startup">Случайный фон при запуске</string>
-    <string name="stream_to_chromecast">Транслировать на Chromecast</string>
     <string name="library_top_mixes_configure_ai">Настроить ИИ</string>
     <string name="onboarding_permission_allowed_by_install">Разрешено при установке</string>
     <string name="visit_website">Открыть сайт</string>
-    <string name="cast_devices">Устройства трансляции</string>
     <string name="album_art_large">Большая обложка альбома</string>
     <string name="home_background_snow">Снег</string>
     <string name="play_pause">Воспроизведение / пауза</string>
@@ -777,7 +770,6 @@
     <string name="home_switch_to_yt">Открыть YouTube Music</string>
     <string name="shortest_duration">Сначала короткие</string>
     <string name="good_evening">Добрый вечер</string>
-    <string name="cast_available_device">Доступное устройство</string>
     <string name="good_afternoon">Добрый день</string>
     <string name="home_background_none">Нет</string>
     <string name="spotify_discover">Обзор</string>
@@ -792,7 +784,6 @@
     <string name="codec_info_desc">Показывать аудиоформат и частоту дискретизации над полосой перемотки</string>
     <string name="show_inline_lyrics">Строка текста в плеере</string>
     <string name="show_inline_lyrics_desc">Показывать текущую строку текста над полосой перемотки</string>
-    <string name="cast_route_picker_unavailable">Трансляция сейчас недоступна.</string>
     <string name="lossless_integration">Lossless / FLAC</string>
     <string name="library_top_mixes_failed">Не удалось создать топ-миксы</string>
     <string name="channel_canary_soon">Canary (скоро)</string>
@@ -824,7 +815,6 @@
     <string name="tap_to_delete_offline_cache">Нажмите, чтобы удалить оффлайн-кеш</string>
     <string name="import_failed_items_title">Элементы с ошибками:</string>
     <string name="library_top_mixes_loading">Готовим ИИ-миксы…</string>
-    <string name="cast_available_device_count">Найдено устройств: %1$d</string>
     <string name="onboarding_empty_subtitle">Продолжить в Zero Player.</string>
     <string name="haptics">Вибрация</string>
     <string name="unsaved_account_dialog_no_thanks">Нет, спасибо</string>
@@ -856,7 +846,6 @@
     <string name="app_icon_empty">Значки приложения недоступны</string>
     <string name="updates_daily_channel_confirmation">Переключитесь на канал Daily, чтобы получать обновления из репозитория daily-nightly.\n\nЕжедневные сборки публикуются автоматически каждый день из последней ветки разработки.\nОбратите внимание: загрузка напрямую с GitHub обходит дополнительную проверку магазина, из которого вы, возможно, изначально устанавливали приложение.</string>
     <string name="widget_listening_time_empty">Времени прослушивания пока нет</string>
-    <string name="cast_connected_to">Подключено к %1$s</string>
     <string name="onboarding_permission_playback_service_title">Фоновое воспроизведение</string>
     <string name="ip_rotation_refresh">Обновить IP</string>
     <string name="hide_ytm_liked_songs">Скрыть любимые треки YTM</string>
@@ -957,7 +946,6 @@
     <string name="playback_error_cause">Причина</string>
     <string name="featured_album_badge">ИЗБРАННЫЙ АЛЬБОМ</string>
     <string name="interface_and_visuals_desc">Размытие, свечение и стили фона</string>
-    <string name="cast_available_devices">Доступные устройства</string>
     <string name="recently_played_artists">Недавно прослушанные исполнители</string>
     <string name="collapse">Свернуть</string>
     <string name="widget_insights_title">Статистика прослушивания</string>
@@ -979,8 +967,6 @@
     <string name="live_background_desc">Мягкий переливающийся градиент обложки</string>
     <string name="onboarding_community_subtitle">Следите за разработкой, сообщайте о проблемах или поддерживайте Zero Player.</string>
     <string name="app_icon_default">По умолчанию</string>
-    <string name="cast_no_devices_desc">Убедитесь, что устройство в той же сети Wi-Fi.</string>
-    <string name="cast_no_devices">Устройства трансляции не найдены</string>
     <string name="no_playlists_yet">Плейлистов пока нет</string>
     <string name="onboarding_community_github_desc">Поставьте звезду репозиторию и следите за релизами.</string>
     <string name="onboarding_welcome_title">Добро пожаловать в Zero Player</string>
@@ -995,7 +981,6 @@
     <string name="saved_accounts">Сохранённые аккаунты</string>
     <string name="no_hidden_playlists">Скрытых плейлистов нет</string>
     <string name="prev">Пред.</string>
-    <string name="cast_sheet_subtitle">Выберите, где играет Zero Player</string>
     <string name="onboarding_permissions_subtitle">Выдайте только то, что хотите сейчас. Можно продолжить и разрешить позже.</string>
     <string name="memory_cache_toggle">Кеш в памяти</string>
     <string name="lyrics_search_plain_badge">Простой</string>
@@ -1082,7 +1067,6 @@
     <string name="stats_axis_6am">06:00</string>
     <string name="ip_rotation_refreshing">Обновление IP</string>
     <string name="home_background_grid">Сетка</string>
-    <string name="cast_searching_devices">Поиск устройств</string>
     <string name="max_supported_refresh_rate">Максимум: %1$d Гц</string>
     <string name="longest_duration">Сначала длинные</string>
     <string name="stats_axis_6pm">18:00</string>
@@ -1107,7 +1091,6 @@
         <item quantity="many">%d значков</item>
         <item quantity="other">%d значков</item>
     </plurals>
-    <string name="cast">Трансляция</string>
     <string name="onboarding_permission_unavailable">Недоступно</string>
     <string name="your_artists">Ваши исполнители</string>
     <string name="app_icon_load_failed">Не удалось загрузить значки приложения</string>

@@ -40,7 +40,6 @@ internal fun PlayerMenuActionGrid(
     @Suppress("UNUSED_PARAMETER") isQueueTrigger: Boolean?,
     songPin: SpeedDialPin,
     speedDialPins: List<SpeedDialPin>,
-    castPlayerMenuAction: NewAction?,
     playerConnection: PlayerConnection,
     @Suppress("UNUSED_PARAMETER") navController: NavController,
     @Suppress("UNUSED_PARAMETER") playerBottomSheetState: BottomSheetState,
@@ -53,7 +52,6 @@ internal fun PlayerMenuActionGrid(
         NewActionGrid(
             actions =
                 buildList {
-                    castPlayerMenuAction?.let(::add)
                     if (!isLocalMedia) {
                         add(
                             NewAction(

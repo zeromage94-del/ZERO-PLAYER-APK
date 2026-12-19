@@ -128,18 +128,6 @@
     <string name="change_playlist_cover">Alterar capa da playlist</string>
     <string name="retry">Tentar novamente</string>
     <string name="radio">Rádio</string>
-    <string name="cast">Transmitir</string>
-    <string name="cast_devices">Dispositivos Cast</string>
-    <string name="cast_sheet_subtitle">Escolha onde o Zero Player toca</string>
-    <string name="cast_available_devices">Dispositivos disponíveis</string>
-    <string name="cast_searching_devices">Procurando dispositivos</string>
-    <string name="cast_no_devices">Nenhum dispositivo Cast encontrado</string>
-    <string name="cast_no_devices_desc">Verifique se o dispositivo está na mesma rede Wi-Fi.</string>
-    <string name="cast_connected_to">Conectado a %1$s</string>
-    <string name="cast_disconnect">Desconectar</string>
-    <string name="cast_available_device">Dispositivo disponível</string>
-    <string name="cast_available_device_count">Dispositivos encontrados: %1$d</string>
-    <string name="cast_route_picker_unavailable">Cast não está disponível no momento.</string>
     <string name="shuffle">Aleatório</string>
     <string name="reset">Redefinir</string>
     <string name="details">Detalhes</string>
@@ -848,10 +836,6 @@
     <string name="flac_quality_cd">CD (16-bit/44.1 kHz)</string>
     <string name="flac_quality_hi_res">Hi-Res (24-bit/96 kHz)</string>
     <string name="folder_persist_failed">Falha de permissão ao salvar na pasta</string>
-    <string name="cast_no_play_services">Google Play Services não disponível</string>
-    <string name="cast_no_play_services_desc">Transmitir necessita do Google Play Services para encontrar e conectar dispositivos.</string>
-    <string name="cast_no_network">Sem Wi-Fi ou conexão local</string>
-    <string name="cast_no_network_desc">Conecte ao Wi-Fi para encontrar dispositivos para transmitir na sua rede local.</string>
     <string name="flac_download_saved">Salvo: %1$s</string>
     <string name="flac_download_deleted">Deletado: %1$s</string>
     <string name="app_icon_description">Escolha o ícone do launcher</string>
@@ -1574,7 +1558,6 @@
     <string name="start_radio_desc">Rádio a partir da faixa atual</string>
     <string name="add_to_playlist_title">Adicionar à playlist</string>
     <string name="add_to_playlist_desc">Adicionar a uma playlist sua</string>
-    <string name="stream_to_chromecast">Transmitir para Chromecast</string>
     <string name="save_track_offline">Salvar faixa offline</string>
     <string name="track_details">Detalhes da faixa</string>
     <string name="track_details_desc">Codec, bitrate e arquivo</string>

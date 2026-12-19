@@ -103,10 +103,6 @@ import re.muwmix.yuma.audiodsp.CrossfadeTarget
 import re.muwmix.yuma.audiodsp.DeckController
 import re.muwmix.yuma.audiodsp.DjFilterAudioProcessor
 import re.muwmix.yuma.audiodsp.DualForwardingPlayer
-import re.muwmix.yuma.cast.CastMediaItemResolver
-import re.muwmix.yuma.cast.CastPlaybackRepository
-import re.muwmix.yuma.cast.CastPlaybackRepositoryLocator
-import re.muwmix.yuma.cast.CastScreenState
 import re.muwmix.yuma.constants.AudioOffload
 import re.muwmix.yuma.constants.AudioPassFixedVolumeKey
 import re.muwmix.yuma.constants.AudioPassMode
@@ -641,7 +637,6 @@ class MusicService :
     internal fun isCrossmixLogicallyBlocked(): Boolean =
         !isPlayerInitialized() ||
             player.repeatMode == Player.REPEAT_MODE_ONE ||
-            (castPlaybackRepository.screenState.value as? CastScreenState.Success)?.uiState?.isConnected == true ||
             sleepTimer.pauseWhenSongEnd.value
 
     fun testCrossmix() {
@@ -722,7 +717,6 @@ class MusicService :
     internal fun transferAudioEffects(to: ExoPlayer) {
         playerEngineHolder.transferAudioEffects(to, audioEffectPlayerListener)
     }
-    private lateinit var castPlaybackRepository: CastPlaybackRepository
     internal val mediaSession: MediaLibrarySession get() = serviceSessionHolder.mediaSession
 
     internal var isAudioEffectSessionOpened: Boolean get() = audioPolicyHolder.isAudioEffectSessionOpened; set(v) { audioPolicyHolder.isAudioEffectSessionOpened = v }
@@ -809,15 +803,7 @@ class MusicService :
         if (re.muwmix.yuma.BuildConfig.DEBUG) {
             PlaybackTiming.log("PLAYER_CREATED", startNanos = timingStartNanos)
         }
-        castPlaybackRepository = CastPlaybackRepositoryLocator.get(this)
-        val basePlayer =
-            castPlaybackRepository
-                .createPlayer(
-                    context = this,
-                    localPlayer = localPlayer,
-                    mediaItemResolver = CastMediaItemResolver(::resolveMediaItemForCast),
-                )
-        val initialDualForwardingPlayer = DualForwardingPlayer(basePlayer)
+        val initialDualForwardingPlayer = DualForwardingPlayer(localPlayer)
         val initialDeck = ExoDeck(player = localPlayer, djFilter = localDjFilter)
         controller =
             ExoDeckController(
@@ -1802,7 +1788,6 @@ class MusicService :
             transitionMode != TransitionMode.CROSSMIX -> "Crossfade is set to ${transitionMode.name.lowercase()}, not Crossmix"
             isCrossfading -> "A plain crossfade is running"
             player.repeatMode == Player.REPEAT_MODE_ONE -> "Repeat one plays the song straight round"
-            (castPlaybackRepository.screenState.value as? CastScreenState.Success)?.uiState?.isConnected == true -> "Casting: Crossmix waits until you're back"
             sleepTimer.pauseWhenSongEnd.value -> "The sleep timer stops after this song"
             else -> null
         }

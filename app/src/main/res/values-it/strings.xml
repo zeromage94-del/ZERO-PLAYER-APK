@@ -574,17 +574,6 @@
     <string name="year_sort">Anno</string>
     <string name="duration_sort">Durata</string>
     <string name="featured_album_badge">ALBUM IN EVIDENZA</string>
-    <string name="cast_devices">Dispositivi Cast</string>
-    <string name="cast_sheet_subtitle">Scegli dove riprodurre Zero Player</string>
-    <string name="cast_available_devices">Dispositivi disponibili</string>
-    <string name="cast_searching_devices">Ricerca dispositivi</string>
-    <string name="cast_no_devices">Dispositivi Cast non trovati</string>
-    <string name="cast_no_devices_desc">Assicurati che il dispositivo sia connesso allo stesso Wi-Fi.</string>
-    <string name="cast_connected_to">Connesso a %1$s</string>
-    <string name="cast_disconnect">Disconnetti</string>
-    <string name="cast_available_device">Dispositivo disponibile</string>
-    <string name="cast_available_device_count">Dispositivi trovati: %1$d</string>
-    <string name="cast_route_picker_unavailable">Cast al momento non disponibile.</string>
     <string name="widget_pause">Pausa</string>
     <string name="widget_previous">Precedente</string>
     <string name="widget_tap_to_open">Premi per aprire Zero Player</string>
@@ -650,7 +639,6 @@
     <string name="library_top_mixes_refresh">Aggiorna mix</string>
     <string name="sort_a_to_z">A → Z</string>
     <string name="sort_z_to_a">Z → A</string>
-    <string name="cast">Cast</string>
     <plurals name="widget_total_plays">
         <item quantity="one">1 riproduzione</item>
         <item quantity="many">%d riproduzioni</item>
@@ -954,7 +942,6 @@
     <string name="start_radio_desc">Radio da brano corrente</string>
     <string name="add_to_playlist_title">Aggiungi a una Playlist</string>
     <string name="add_to_playlist_desc">Aggiungi a una Playlist personalizzata</string>
-    <string name="stream_to_chromecast">Stream to Chromecast</string>
     <string name="save_track_offline">Salva brano offline</string>
     <string name="track_details">Dettagli del Brano</string>
     <string name="track_details_desc">Codec, velocità in bit, info del file</string>
@@ -1011,10 +998,6 @@
     <string name="downloading_flac_ellipsis">In download FLAC...</string>
     <string name="flac_downloaded">FLAC scaricato</string>
     <string name="flac_downloaded_desc">Premi per eliminare il file .flac</string>
-    <string name="cast_no_play_services">Google Play Services non disponibile</string>
-    <string name="cast_no_play_services_desc">Per castare è necessario che Google Play Services possa connettersi ai dispositivi.</string>
-    <string name="cast_no_network">Connessione non trovata</string>
-    <string name="cast_no_network_desc">Connetti al Wi-Fi per castare sulla tua rete locale.</string>
     <string name="blur_nav_bar">Sfocatura interfaccia</string>
     <string name="blur_nav_bar_desc">Applica sfocatura dietro alla barra di navigazione, ricerca e pannelli</string>
     <string name="blur_radius">Intensità sfocatura</string>

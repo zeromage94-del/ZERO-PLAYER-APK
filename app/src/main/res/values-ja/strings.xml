@@ -126,18 +126,6 @@
     <string name="change_playlist_cover">プレイリストのカバーを変更</string>
     <string name="retry">再試行</string>
     <string name="radio">ラジオ</string>
-    <string name="cast">キャスト</string>
-    <string name="cast_devices">キャスト端末</string>
-    <string name="cast_sheet_subtitle">Zero Playerを再生する場所を選ぶ</string>
-    <string name="cast_available_devices">利用可能な端末</string>
-    <string name="cast_searching_devices">端末を検索中</string>
-    <string name="cast_no_devices">キャスト端末が見つからない</string>
-    <string name="cast_no_devices_desc">端末が同じWi‑Fiネットワークにあるか確認してね。</string>
-    <string name="cast_connected_to">%1$sに接続済み</string>
-    <string name="cast_disconnect">切断</string>
-    <string name="cast_available_device">利用可能な端末</string>
-    <string name="cast_available_device_count">見つかった端末: %1$d</string>
-    <string name="cast_route_picker_unavailable">今はキャストを使えない。</string>
     <string name="shuffle">シャッフル</string>
     <string name="reset">リセット</string>
     <string name="details">詳細</string>
@@ -862,10 +850,6 @@
     <string name="flac_streaming_quality">FLACクオリティ（ストリーミング）</string>
     <string name="flac_download_quality">FLACクオリティ（ダウンロード）</string>
     <string name="folder_persist_failed">フォルダのアクセス権の保存に失敗しました</string>
-    <string name="cast_no_play_services">Google Play サービスは利用できません</string>
-    <string name="cast_no_play_services_desc">Castはデバイスを検出して接続するためにGoogle Play開発者サービスが必要です</string>
-    <string name="cast_no_network">Wi-Fiまたはローカルネットワークがありません</string>
-    <string name="cast_no_network_desc">Wi-Fiに接続してローカルネットワーク上のCastデバイスを検索してください</string>
     <string name="download_flac">FLACをダウンロード</string>
     <string name="flac_download_saved">セーブ: %1$s</string>
     <string name="flac_download_deleted">削除: %1$s</string>
@@ -951,7 +935,6 @@
     <string name="start_radio_desc">現在のトラックからのラジオ</string>
     <string name="add_to_playlist_title">プレイリストに追加</string>
     <string name="add_to_playlist_desc">カスタムプレイリストに追加</string>
-    <string name="stream_to_chromecast">Chromecastへのストリーム</string>
     <string name="save_track_offline">オフラインでトラックを保存</string>
     <string name="track_details">トラックの詳細</string>
     <string name="track_details_desc">Codec、ビットレート、ファイル情報</string>

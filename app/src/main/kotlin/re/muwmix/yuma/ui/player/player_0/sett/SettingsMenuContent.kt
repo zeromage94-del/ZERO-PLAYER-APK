@@ -30,7 +30,6 @@ import re.muwmix.yuma.R
 import re.muwmix.yuma.constants.SpeedDialSongIdsKey
 import re.muwmix.yuma.ui.main.LocalPlayerConnection
 import re.muwmix.yuma.ui.main.LocalSnackbarHostState
-import re.muwmix.yuma.ui.menu.rememberCastPlayerMenuAction
 import re.muwmix.yuma.ui.player.player_0.buttons.PlayerAction
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.state.PlayerUiState
@@ -214,9 +213,7 @@ fun SettingsMenuContent(
             }
         }
 
-        val castAction = rememberCastPlayerMenuAction()
         val totalRowCount = 8 +
-            (if (castAction != null) 1 else 0) +
             (if (hasArtistId) 1 else 0) +
             (if (hasAlbumId) 1 else 0) +
             (if (hasMarkAiAction) 1 else 0)
@@ -384,19 +381,6 @@ fun SettingsMenuContent(
                         )
                     }
                 },
-                index = currentRow++,
-                count = totalRowCount,
-            )
-        }
-
-        if (castAction != null) {
-            Spacer(modifier = Modifier.height(SettingsDimensions.SegmentedItemGap))
-            CompactMenuRow(
-                title = castAction.text,
-                subtitle = "",
-                leadingContent = castAction.icon,
-                onClick = castAction.onClick,
-                showArrow = true,
                 index = currentRow++,
                 count = totalRowCount,
             )

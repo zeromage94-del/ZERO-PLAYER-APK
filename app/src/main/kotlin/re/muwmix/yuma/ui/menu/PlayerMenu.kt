@@ -94,7 +94,6 @@ fun PlayerMenu(
     val (externalDownloaderPackage) = rememberPreference(ExternalDownloaderPackageKey, defaultValue = "")
     val (speedDialSongIds, onSpeedDialSongIdsChange) = rememberPreference(SpeedDialSongIdsKey, "")
     val speedDialPins = remember(speedDialSongIds) { parseSpeedDialPins(speedDialSongIds) }
-    val castPlayerMenuAction = rememberCastPlayerMenuAction()
     val songPin = remember(mediaMetadata.id) { SpeedDialPin(type = SpeedDialPinType.SONG, id = mediaMetadata.id) }
     val isInSpeedDial =
         remember(speedDialPins, songPin) {
@@ -185,7 +184,6 @@ fun PlayerMenu(
                     isQueueTrigger = isQueueTrigger,
                     songPin = songPin,
                     speedDialPins = speedDialPins,
-                    castPlayerMenuAction = castPlayerMenuAction,
                     splitArtists = splitArtists,
                     download = download,
                     externalDownloaderEnabled = externalDownloaderEnabled,
