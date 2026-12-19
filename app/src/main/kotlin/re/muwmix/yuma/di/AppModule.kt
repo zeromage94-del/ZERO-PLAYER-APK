@@ -236,6 +236,38 @@ object AppModule {
 
     @Singleton
     @Provides
+    fun provideQobuzWebCredentials(
+        baseOkHttpClient: okhttp3.OkHttpClient,
+    ): re.muwmix.yuma.flaccore.qbdlx.QobuzWebCredentials =
+        re.muwmix.yuma.flaccore.qbdlx.QobuzWebCredentialsClient(
+            baseOkHttpClient.newBuilder()
+                .connectTimeout(12, java.util.concurrent.TimeUnit.SECONDS)
+                .readTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+                .build(),
+        )
+
+    @Singleton
+    @Provides
+    fun provideQobuzAccountConnector(
+        baseOkHttpClient: okhttp3.OkHttpClient,
+        webCredentials: re.muwmix.yuma.flaccore.qbdlx.QobuzWebCredentials,
+        credentialStore: re.muwmix.yuma.flaccore.qbdlx.QbdlxCredentialStore,
+    ): re.muwmix.yuma.flaccore.qbdlx.QobuzAccountConnector {
+        val loginClient = re.muwmix.yuma.flaccore.qbdlx.QobuzLoginClient(
+            sharedClient = baseOkHttpClient.newBuilder()
+                .connectTimeout(12, java.util.concurrent.TimeUnit.SECONDS)
+                .readTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+                .build(),
+            webCredentials = webCredentials,
+        )
+        return re.muwmix.yuma.flaccore.qbdlx.QobuzAccountConnector(
+            loginClient = loginClient,
+            credentialStore = credentialStore,
+        )
+    }
+
+    @Singleton
+    @Provides
     fun provideQbdlxApiClient(
         baseOkHttpClient: okhttp3.OkHttpClient,
         config: re.muwmix.yuma.flaccore.FlacConfig,

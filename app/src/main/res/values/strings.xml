@@ -2370,4 +2370,15 @@
     <string name="dislike">Dislike</string>
     <string name="remove_dislike">Remove dislike</string>
     <string name="disliked_track">Track disliked</string>
+    <string name="qobuz_login_title">Qobuz account (email)</string>
+    <string name="qobuz_email">Email</string>
+    <string name="qobuz_password">Password</string>
+    <string name="qobuz_connect">Connect</string>
+    <string name="qobuz_disconnect">Disconnect</string>
+    <string name="qobuz_connected_as">Connected as %1$s</string>
+    <string name="qobuz_login_desc">Sign in with your own Qobuz account. Only the token Qobuz returns is stored; a pasted token keeps priority.</string>
+    <string name="qobuz_login_connecting">Connecting…</string>
+    <string name="qobuz_login_invalid">Invalid email or password</string>
+    <string name="qobuz_login_free">A paid Qobuz subscription is required</string>
+    <string name="qobuz_login_error">Could not sign in to Qobuz</string>
 </resources>

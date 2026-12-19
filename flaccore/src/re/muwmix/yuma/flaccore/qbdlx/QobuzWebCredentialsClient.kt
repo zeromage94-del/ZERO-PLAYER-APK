@@ -7,6 +7,11 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.Base64
 
+/** Fonte das credenciais públicas do player web (testes injetam uma fixa). */
+fun interface QobuzWebCredentials {
+    suspend fun fetch(): QobuzWebCreds?
+}
+
 data class QobuzWebCreds(
     val appId: String,
     val appSecrets: List<String>,
@@ -29,10 +34,10 @@ class QobuzWebCredentialsClient(
     private val client: OkHttpClient,
     internal var openOrigin: String = OPEN_ORIGIN,
     internal var playOrigin: String = PLAY_ORIGIN,
-) {
+) : QobuzWebCredentials {
     private val logger = FlacLogger(TAG)
 
-    suspend fun fetch(): QobuzWebCreds? =
+    override suspend fun fetch(): QobuzWebCreds? =
         withContext(Dispatchers.IO) {
             runCatching {
                 fetchFromPlayQobuz() ?: fetchFromOpenQobuz()

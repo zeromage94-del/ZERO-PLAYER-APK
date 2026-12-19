@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -19,6 +22,7 @@ import re.muwmix.yuma.ui.component.PreferenceGroup
 import re.muwmix.yuma.ui.component.SwitchPreference
 import re.muwmix.yuma.ui.screens.settings.player.FlacTokenInputs
 import re.muwmix.yuma.ui.settings.SettingsDimensions
+import re.muwmix.yuma.viewmodels.QobuzAccountViewModel
 
 @Composable
 internal fun QobuzConfigSheet(
@@ -32,6 +36,8 @@ internal fun QobuzConfigSheet(
     onUserAuthTokenChange: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val accountViewModel: QobuzAccountViewModel = hiltViewModel()
+    val accountState by accountViewModel.uiState.collectAsState()
     QualityConfigSheetShell(
         title = stringResource(R.string.qobuz_config_title),
         subtitle = stringResource(R.string.qobuz_config_subtitle),
@@ -53,6 +59,14 @@ internal fun QobuzConfigSheet(
                 onQobuzAppSecretChange = onAppSecretChange,
                 qobuzUserAuthToken = userAuthToken,
                 onQobuzUserAuthTokenChange = onUserAuthTokenChange,
+            )
+        }
+        Spacer(Modifier.height(SettingsDimensions.SegmentGap))
+        PreferenceGroup(title = stringResource(R.string.qobuz_login_title), horizontalPadding = 0.dp) {
+            QobuzEmailLoginInputs(
+                state = accountState,
+                onConnect = accountViewModel::connect,
+                onDisconnect = accountViewModel::disconnect,
             )
         }
         Spacer(Modifier.height(SettingsDimensions.SegmentGap))

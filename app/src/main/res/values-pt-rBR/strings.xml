@@ -2354,4 +2354,15 @@
     <string name="cleanup_done">%1$d arquivo(s) apagado(s) (%2$s).</string>
     <string name="cleanup_left">%1$d arquivo(s) não foram apagados.</string>
     <string name="cleanup_failed">Não foi possível limpar os downloads</string>
+    <string name="qobuz_login_title">Conta Qobuz (e-mail)</string>
+    <string name="qobuz_email">E-mail</string>
+    <string name="qobuz_password">Senha</string>
+    <string name="qobuz_connect">Conectar</string>
+    <string name="qobuz_disconnect">Desconectar</string>
+    <string name="qobuz_connected_as">Conectado como %1$s</string>
+    <string name="qobuz_login_desc">Entre com a sua própria conta Qobuz. Só o token devolvido pelo Qobuz é guardado; um token colado continua com prioridade.</string>
+    <string name="qobuz_login_connecting">Conectando…</string>
+    <string name="qobuz_login_invalid">E-mail ou senha incorretos</string>
+    <string name="qobuz_login_free">É preciso uma assinatura paga do Qobuz</string>
+    <string name="qobuz_login_error">Não foi possível entrar no Qobuz</string>
 </resources>

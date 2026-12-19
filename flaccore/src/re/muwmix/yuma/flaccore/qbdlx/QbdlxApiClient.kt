@@ -55,7 +55,7 @@ class QbdlxApiClient(
     /** Search the Qobuz catalog. Throws [QbdlxAuthException] on 401, [QbdlxApiException] otherwise. */
     suspend fun search(query: String, token: String, limit: Int = 15): List<QbdlxTrack> =
         withContext(Dispatchers.IO) {
-            appId = config.qbdlxAppId().ifEmpty { appId }
+            appId = signingResolver.signingFor(token).appId.ifEmpty { config.qbdlxAppId().ifEmpty { appId } }
             val url = "$baseUrl/api.json/0.2/catalog/search".toHttpUrl().newBuilder()
                 .addQueryParameter("query", query)
                 .addQueryParameter("type", "tracks")
@@ -107,7 +107,7 @@ class QbdlxApiClient(
 
     private suspend fun getFileUrlOnce(trackId: Long, formatId: Int, token: String): QbdlxResolveResult =
         withContext(Dispatchers.IO) {
-            appId = config.qbdlxAppId().ifEmpty { appId }
+            appId = signingResolver.signingFor(token).appId.ifEmpty { config.qbdlxAppId().ifEmpty { appId } }
             // Sign with THIS token's own (app_id, app_secret): the pool spans more
             // than one app_id and a connected account carries its own pair. Sign
             // with the wrong secret and Qobuz returns a 30-second preview, not FLAC.
@@ -150,7 +150,7 @@ class QbdlxApiClient(
      */
     suspend fun account(token: String): QbdlxAccountInfo =
         withContext(Dispatchers.IO) {
-            appId = config.qbdlxAppId().ifEmpty { appId }
+            appId = signingResolver.signingFor(token).appId.ifEmpty { config.qbdlxAppId().ifEmpty { appId } }
             val url = "$baseUrl/api.json/0.2/user/get".toHttpUrl().newBuilder()
                 .addQueryParameter("app_id", appId)
                 .build()

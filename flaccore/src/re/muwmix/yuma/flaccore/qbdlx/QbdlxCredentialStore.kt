@@ -11,6 +11,16 @@ import re.muwmix.yuma.flaccore.FlacLogger
 private data class PoolEntry(val token: String, val country: String, val appId: String)
 
 /**
+ * Conta Qobuz conectada por e-mail/senha: o token vem com o App ID do player web em que foi gerado
+ * e os App Secrets candidatos desse player (só um combina; ver [QbdlxCredentialStore.rotateSecretAfterRejection]).
+ */
+data class QbdlxLoginCredential(
+    val token: String,
+    val appId: String,
+    val appSecrets: List<String>,
+)
+
+/**
  * Manages the qbdlx Qobuz token pool: a bundled set of `user_auth_token:country`
  * pairs plus an optional user-pasted token that takes priority.
  *
@@ -41,6 +51,18 @@ class QbdlxCredentialStore(
 ) : QbdlxSigningResolver {
     private val pastedTokenKey = "pasted_token"
     private val pinnedTokenKey = "pinned_token"
+
+    // Conta conectada por e-mail/senha. Fica separada do token colado, que continua com prioridade.
+    private val loginTokenKey = "login_token"
+    private val loginAppIdKey = "login_app_id"
+    private val loginAppSecretKey = "login_app_secret"
+    private val loginEmailKey = "login_email"
+    private val loginSecretIndexKey = "login_secret_index"
+
+    /** Índice do App Secret da conta conectada que o Qobuz aceitou (-1 = ainda não lido). */
+    @Volatile
+    private var loginSecretIndex = -1
+    private var loginRotationStartIndex = -1
 
     // ── Signing credentials (app_id → app_secret) ───────────────────────────
     internal var primaryAppId: String = ""
@@ -84,6 +106,12 @@ class QbdlxCredentialStore(
     override suspend fun rotateSecretAfterRejection(appId: String, rejectedSecret: String): Boolean =
         secretRotationLock.withLock {
             ensureConfigLoaded()
+            val login = loginCredential()
+            if (login != null && appId == login.appId && rejectedSecret in login.appSecrets &&
+                (appId != primaryAppId || rejectedSecret !in primarySecretCandidates())
+            ) {
+                return@withLock rotateLoginSecret(login, rejectedSecret)
+            }
             if (appId != primaryAppId) return@withLock false
             val candidates = primarySecretCandidates()
             val rejectedIndex = candidates.indexOf(rejectedSecret)
@@ -135,6 +163,9 @@ class QbdlxCredentialStore(
      */
     override suspend fun signingFor(token: String): QbdlxSigning {
         ensureConfigLoaded()
+        loginCredential()?.let { cred ->
+            if (cred.token == token) return QbdlxSigning(cred.appId, cred.appSecrets[currentLoginSecretIndex(cred)])
+        }
         val appId = poolAppId(token) ?: primaryAppId
         // Use the tag's app_id only if we actually have its secret; otherwise fall
         // back to the full primary PAIR (never a tagged-app_id / primary-secret mix,
@@ -264,7 +295,9 @@ class QbdlxCredentialStore(
         val next = pool().map { it.token }
             .filter { !isDead(it) }
             .sortedWith(compareBy({ lastFailedAt[it] ?: 0L }, { it.hashCode() }, { it }))
-            .firstOrNull() ?: return null
+            .firstOrNull()
+            // Sem token colado vivo, usa a conta conectada por e-mail.
+            ?: return loginCredential()?.token?.takeIf { !isDead(it) }
         activePrimary = next
         return next
     }
@@ -280,7 +313,8 @@ class QbdlxCredentialStore(
         } else {
             live.sortedByDescending { it.country.equals(country, ignoreCase = true) }
         }
-        return sorted.map { it.token }.take(MAX_REGION_TRIES)
+        val login = loginCredential()?.token?.takeIf { !isDead(it) }
+        return (sorted.map { it.token } + listOfNotNull(login)).distinct().take(MAX_REGION_TRIES)
     }
 
     /** Mark [token] dead for the cooldown window (auth failure). Auto-retried after. */
@@ -319,16 +353,96 @@ class QbdlxCredentialStore(
     suspend fun allDead(): Boolean {
         val pasted = pastedToken()
         val poolTokens = pool().map { it.token }
-        if (poolTokens.isEmpty() && pasted == null) return true // no credentials at all
+        val login = loginCredential()
+        if (login != null && !isDead(login.token)) return false
+        if (poolTokens.isEmpty() && pasted == null && login == null) return true // no credentials at all
         pasted?.let { if (!isDead(it)) return false }
         return poolTokens.all { isDead(it) }
     }
 
-    /** Test-only: wipe persisted pasted state + in-memory dead flags. */
+    /** Test-only: wipe persisted pasted/login state + in-memory dead flags. */
     internal suspend fun clearPersistedForTest() {
         deadUntil.clear()
         kvStore.put(pastedTokenKey, null)
         kvStore.put(pinnedTokenKey, null)
+        clearUserCredential()
+    }
+
+    // ── Conta conectada por e-mail/senha ────────────────────────────────────
+
+    suspend fun loginCredential(): QbdlxLoginCredential? {
+        val token = kvStore.get(loginTokenKey)?.takeIf { it.isNotBlank() } ?: return null
+        val appId = kvStore.get(loginAppIdKey)?.takeIf { it.isNotBlank() } ?: return null
+        val secrets = QobuzSecrets.parse(kvStore.get(loginAppSecretKey).orEmpty())
+        if (secrets.isEmpty()) return null
+        return QbdlxLoginCredential(token = token, appId = appId, appSecrets = secrets)
+    }
+
+    suspend fun connectedEmail(): String? =
+        kvStore.get(loginEmailKey)?.takeIf { it.isNotBlank() }
+
+    /** Guarda a conta conectada. [appSecret] aceita vários secrets separados por vírgula. */
+    suspend fun setUserCredential(
+        token: String,
+        appId: String,
+        appSecret: String,
+        email: String? = null,
+    ) {
+        val t = token.trim()
+        val id = appId.trim()
+        val secrets = QobuzSecrets.normalize(appSecret)
+        if (t.isEmpty() || id.isEmpty() || secrets.isEmpty()) return
+        recordAlive(t)
+        kvStore.put(loginTokenKey, t)
+        kvStore.put(loginAppIdKey, id)
+        kvStore.put(loginAppSecretKey, secrets)
+        kvStore.put(loginEmailKey, email?.trim()?.takeIf { it.isNotEmpty() })
+        kvStore.put(loginSecretIndexKey, null)
+        loginSecretIndex = 0
+        loginRotationStartIndex = -1
+    }
+
+    /** Desconecta a conta de e-mail. O token colado nas configurações não é tocado. */
+    suspend fun clearUserCredential() {
+        val oldToken = kvStore.get(loginTokenKey)?.takeIf { it.isNotBlank() }
+        if (oldToken != null) {
+            deadUntil.remove(oldToken)
+            lastFailedAt.remove(oldToken)
+            if (activePrimary == oldToken) activePrimary = null
+        }
+        kvStore.put(loginTokenKey, null)
+        kvStore.put(loginAppIdKey, null)
+        kvStore.put(loginAppSecretKey, null)
+        kvStore.put(loginEmailKey, null)
+        kvStore.put(loginSecretIndexKey, null)
+        loginSecretIndex = -1
+        loginRotationStartIndex = -1
+    }
+
+    private suspend fun currentLoginSecretIndex(cred: QbdlxLoginCredential): Int {
+        if (loginSecretIndex < 0) loginSecretIndex = kvStore.get(loginSecretIndexKey)?.toIntOrNull() ?: 0
+        if (loginSecretIndex !in cred.appSecrets.indices) loginSecretIndex = 0
+        return loginSecretIndex
+    }
+
+    /** Mesma rotação de [rotateSecretAfterRejection], para os secrets da conta conectada. */
+    private suspend fun rotateLoginSecret(cred: QbdlxLoginCredential, rejectedSecret: String): Boolean {
+        val current = currentLoginSecretIndex(cred)
+        val rejectedIndex = cred.appSecrets.indexOf(rejectedSecret)
+        val size = cred.appSecrets.size
+        return when {
+            current != rejectedIndex -> true
+            (rejectedIndex + 1) % size == (loginRotationStartIndex.takeIf { it >= 0 } ?: rejectedIndex) -> {
+                loginRotationStartIndex = -1
+                false
+            }
+            else -> {
+                if (loginRotationStartIndex < 0) loginRotationStartIndex = rejectedIndex
+                loginSecretIndex = (rejectedIndex + 1) % size
+                kvStore.put(loginSecretIndexKey, loginSecretIndex.toString())
+                true
+            }
+        }
     }
 
     companion object {
