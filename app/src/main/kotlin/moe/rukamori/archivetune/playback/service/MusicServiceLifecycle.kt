@@ -741,8 +741,23 @@ class MusicServiceLifecycle(
         }
 
         ensureStartedAsForeground()
+        val widgetAction = intent?.action?.takeIf { it.startsWith("moe.rukamori.archivetune.WIDGET_") }
+        if (widgetAction != null && !delegate.queueRestoreCompleted.value) {
+            // App fechado: o widget acorda o serviço antes da fila salva voltar; tocar agora não faria nada.
+            scope.launch {
+                delegate.queueRestoreCompleted.first { it }
+                handleWidgetAction(widgetAction)
+            }
+        } else if (widgetAction != null) {
+            handleWidgetAction(widgetAction)
+        }
+        callSuper()
+        return Service.START_NOT_STICKY
+    }
+
+    private fun handleWidgetAction(action: String) {
         val player = delegate.player
-        when (intent?.action) {
+        when (action) {
             "moe.rukamori.archivetune.WIDGET_PLAY_PAUSE" -> {
                 if (player.isPlaying) player.pause() else player.play()
             }
@@ -763,8 +778,6 @@ class MusicServiceLifecycle(
                 }
             }
         }
-        callSuper()
-        return Service.START_NOT_STICKY
     }
 
     fun onUpdateNotification(

@@ -19,7 +19,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.WavyProgressIndicatorDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -77,7 +76,6 @@ internal fun MiniPlayerContentInternal(
     }
 
     val coverMorphState = LocalCoverMorphState.current
-    val isAudible = state.isPlaying && state.isReady
 
     Row(
         modifier = modifier
@@ -109,7 +107,9 @@ internal fun MiniPlayerContentInternal(
                 },
                 modifier = Modifier.fillMaxSize(),
                 trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
-                waveSpeed = if (isAudible && isVisible) WavyProgressIndicatorDefaults.CircularWavelength else 0.dp,
+                // Onda parada: em movimento ela redesenhava a tela a 120 fps em qualquer tela enquanto tocava
+                // (medido: ~60% de um núcleo só para isso). O progresso continua atualizando.
+                waveSpeed = 0.dp,
             )
 
             Box(

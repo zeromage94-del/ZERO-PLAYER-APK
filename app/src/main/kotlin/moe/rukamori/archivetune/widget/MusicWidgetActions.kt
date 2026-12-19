@@ -9,6 +9,7 @@ package moe.rukamori.archivetune.widget
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import androidx.core.content.ContextCompat
 import androidx.glance.GlanceId
 import androidx.glance.action.ActionParameters
 import androidx.glance.appwidget.action.ActionCallback
@@ -54,8 +55,11 @@ private fun sendWidgetAction(
     action: String,
 ) {
     val intent = Intent(action).setClass(context, MusicService::class.java)
+    // Com o app fechado, startService a partir do widget é bloqueado (BackgroundServiceStartNotAllowedException)
+    // e o botão não faz nada. O toque no widget libera iniciar o serviço em primeiro plano, e o
+    // MusicService chama startForeground logo no onStartCommand.
     runCatching {
-        context.startService(intent)
+        ContextCompat.startForegroundService(context, intent)
     }.onFailure { error ->
         Log.e(TAG, "Failed to send widget action: $action", error)
     }

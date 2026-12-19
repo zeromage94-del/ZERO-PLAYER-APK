@@ -122,10 +122,13 @@ internal fun PlayerInlineLyricsStrip(
         if (!isPlaying || !hasValidLyrics) return@LaunchedEffect
         val anchorMs = progressMs
         val anchorNanos = System.nanoTime()
-        while (true) {
+        // Interpola só até 1 s; depois espera o próximo progressMs (que reinicia este efeito)
+        // em vez de continuar pedindo quadros sem mudar nada.
+        var elapsedMs = 0L
+        while (elapsedMs <= 1000L) {
             withFrameNanos { frameNanos ->
                 animFrameNanos = frameNanos
-                val elapsedMs = (frameNanos - anchorNanos) / 1_000_000L
+                elapsedMs = (frameNanos - anchorNanos) / 1_000_000L
                 if (elapsedMs in 0..1000L) {
                     smoothProgressMs = anchorMs + elapsedMs
                 }

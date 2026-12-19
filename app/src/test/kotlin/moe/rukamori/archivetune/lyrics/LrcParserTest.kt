@@ -3,6 +3,7 @@ package moe.rukamori.archivetune.lyrics
 import moe.rukamori.archivetune.lyrics.model.LyricsEntry
 import moe.rukamori.archivetune.lyrics.parsing.LrcParser
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -105,5 +106,45 @@ class LrcParserTest {
         assertEquals(1, negative.size)
         assertEquals(2300L, negative[0].time)
         assertEquals("Delayed line", negative[0].text)
+    }
+
+    private fun ttml(bodyDur: String?, lastEnd: String) =
+        """<?xml version="1.0" encoding="UTF-8"?><tt xmlns="http://www.w3.org/ns/ttml" itunes:timing="Line">""" +
+            """<body${bodyDur?.let { " dur=\"$it\"" }.orEmpty()}><div><p begin="00:01.000" end="00:04.000">One</p>""" +
+            """<p begin="00:10.000" end="$lastEnd">Two</p></div></body></tt>"""
+
+    @Test
+    fun `matchesTrackDuration rejects TTML from a longer version`() {
+        // Can't Stop: letra de 5:04 numa faixa de 4:29 (atrasa ~35 s).
+        assertFalse(LrcParser.matchesTrackDuration(ttml("05:03.996", "05:00.000"), 269))
+    }
+
+    @Test
+    fun `matchesTrackDuration rejects TTML from a shorter version`() {
+        // Till I Collapse: letra de 3:44 numa faixa de 4:58 (termina antes, aparece toda lida).
+        assertFalse(LrcParser.matchesTrackDuration(ttml("03:44.000", "03:40.000"), 298))
+    }
+
+    @Test
+    fun `matchesTrackDuration accepts TTML within tolerance or without declared duration`() {
+        assertTrue(LrcParser.matchesTrackDuration(ttml("04:31.500", "04:20.000"), 269))
+        assertTrue(LrcParser.matchesTrackDuration(ttml(null, "04:20.000"), 269))
+        assertTrue(LrcParser.matchesTrackDuration(ttml("05:03.996", "05:00.000"), 0))
+    }
+
+    @Test
+    fun `matchesTrackDuration rejects LRC whose lines run past the track end`() {
+        val lrc = "[00:10.00] a\n[03:30.50] b"
+        assertTrue(LrcParser.matchesTrackDuration(lrc, 215))
+        assertFalse(LrcParser.matchesTrackDuration(lrc, 180))
+    }
+
+    @Test
+    fun `parseTtmlClockMs handles clock and offset forms`() {
+        assertEquals(303_996L, LrcParser.parseTtmlClockMs("05:03.996"))
+        assertEquals(3_723_500L, LrcParser.parseTtmlClockMs("1:02:03.5"))
+        assertEquals(303_900L, LrcParser.parseTtmlClockMs("303.9s"))
+        assertEquals(1_500L, LrcParser.parseTtmlClockMs("1500ms"))
+        assertEquals(null, LrcParser.parseTtmlClockMs("abc"))
     }
 }

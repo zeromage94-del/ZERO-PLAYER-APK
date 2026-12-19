@@ -227,6 +227,7 @@ class LyricsHelper
                             LrcParser.lyricsOrNotFound(result.result.lyrics)
                         }
                         if (normalized == LYRICS_NOT_FOUND) continue
+                        if (!LrcParser.matchesTrackDuration(normalized, duration)) continue
                         val entry = result.copy(result = result.result.copy(lyrics = normalized))
                         if (results.any { it.result == entry.result }) continue
                         results += entry
@@ -335,7 +336,9 @@ class LyricsHelper
                         onSuccess = { lyrics ->
                             onProviderAnswered()
                             withContext(Dispatchers.Default) {
-                                LrcParser.lyricsOrNotFound(lyrics).takeIf { it != LYRICS_NOT_FOUND }
+                                LrcParser.lyricsOrNotFound(lyrics)
+                                    .takeIf { it != LYRICS_NOT_FOUND }
+                                    ?.takeIf { acceptsTrackDuration(provider, it, request.duration) }
                             }
                         },
                         onFailure = {
@@ -352,6 +355,13 @@ class LyricsHelper
                 logFailure(provider, e)
                 null
             }
+
+        /** Letra de outra versão (duração diferente) dessincroniza do início ao fim: tenta o próximo provedor. */
+        private fun acceptsTrackDuration(provider: LyricsProvider, lyrics: String, durationSec: Int): Boolean {
+            val ok = LrcParser.matchesTrackDuration(lyrics, durationSec)
+            if (!ok) GlobalLog.append(Log.INFO, "LyricsHelper", "${provider.name}: letra de outra versão (duração não bate com ${durationSec}s)")
+            return ok
+        }
 
         private fun lyricsQuality(lyrics: String): Int = when {
             LrcParser.hasWordSyncedLyrics(lyrics) -> WORD_SYNCED_QUALITY

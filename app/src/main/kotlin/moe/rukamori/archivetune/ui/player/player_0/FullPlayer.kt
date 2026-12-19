@@ -70,6 +70,11 @@ fun FullPlayer(
     val localDensity = LocalDensity.current
     val capsuleHeaderHeightPx = with(localDensity) { CapsuleDefaults.totalHeaderHeight().roundToPx().toFloat() }
     val (showInlineLyrics) = rememberPreference(ShowInlineLyricsKey, defaultValue = true)
+    // O FullPlayer fica montado (fora da tela) com o player recolhido: sem isto a faixa de letra
+    // inline pedia um quadro a cada vsync enquanto tocava, ~120 fps e CPU alta em qualquer tela.
+    val isPlayerExpanded by remember(slideOffset) {
+        derivedStateOf { slideOffset() > 0.005f }
+    }
     val isInlineLyricsInteractive by remember {
         derivedStateOf { queueFractionProvider() < 0.30f }
     }
@@ -170,7 +175,7 @@ fun FullPlayer(
                             playbackProgress = playbackProgress,
                             isPlaying = state.isPlaying,
                             lyricsSyncOffset = state.lyricsSyncOffset,
-                            visible = showInlineLyrics,
+                            visible = showInlineLyrics && isPlayerExpanded,
                             enabled = isInlineLyricsInteractive,
                             onOpenLyrics = { onAction(PlayerAction.Lyrics) },
                         )

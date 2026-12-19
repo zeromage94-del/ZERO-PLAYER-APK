@@ -235,6 +235,20 @@ class LyricsDelegate(
                 currentLineIndex = targetIndex,
             )
         }
+
+        // Letra remota salva de OUTRA versão (ex.: 3:44 numa faixa de 4:58 termina antes e aparece
+        // "toda lida"): busca uma que bata com a duração, uma vez por faixa, mantendo esta na tela.
+        // Na troca de faixa o player ainda não sabe a duração: usa a dos metadados da faixa.
+        val trackDurationSec = (durationMs / 1000).toInt().takeIf { it > 0 }
+            ?: playerConnectionProvider()?.mediaMetadata?.value?.takeIf { it.id == expectedMediaId }?.duration
+            ?: 0
+        if (cached.source == LyricsEntity.Source.REMOTE.value && trackDurationSec > 0 &&
+            !LrcParser.matchesTrackDuration(raw, trackDurationSec) &&
+            otherVersionRechecked.add(expectedMediaId)
+        ) {
+            Timber.tag("LyricsDelegate").i("Letra salva é de outra versão (faixa %d s); buscando de novo", trackDurationSec)
+            fetchLyrics(replacingOtherVersion = true)
+        }
     }
 
     fun prepareLyricsEditText() {
@@ -424,7 +438,10 @@ class LyricsDelegate(
         }
     }
 
-    fun fetchLyrics(force: Boolean = false) {
+    /** Faixas cuja letra salva era de outra versão e já foram rebuscadas nesta sessão (evita repetir). */
+    private val otherVersionRechecked = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    fun fetchLyrics(force: Boolean = false, replacingOtherVersion: Boolean = false) {
         val currentState = uiState.value
         val trackUrl = currentState.trackUrl
         val title = currentState.title
@@ -440,7 +457,9 @@ class LyricsDelegate(
         lyricsJob?.cancel()
         romanizationJob?.cancel()
 
-        updateUiState { it.copy(isLoadingLyrics = true, lyricsError = null) }
+        if (!replacingOtherVersion) {
+            updateUiState { it.copy(isLoadingLyrics = true, lyricsError = null) }
+        }
 
         lyricsJob = coroutineScope.launch(ioDispatcher) {
             var success = false
@@ -449,7 +468,15 @@ class LyricsDelegate(
 
                 if (generation != lyricsFetchGeneration.get() || uiState.value.trackUrl != trackUrl) return@launch
 
-                if (cached != null) {
+                // Letra remota salva de OUTRA versão da faixa (duração não bate): busca de novo; se nada
+                // melhor aparecer, a salva continua na tela.
+                val cachedOtherVersion = cached != null &&
+                    cached.source == LyricsEntity.Source.REMOTE.value &&
+                    cached.lyrics != LyricsEntity.LYRICS_NOT_FOUND &&
+                    (replacingOtherVersion ||
+                        !LrcParser.matchesTrackDuration(cached.lyrics, (currentState.durationMs / 1000).toInt()))
+
+                if (cached != null && !cachedOtherVersion) {
                     if (cached.lyrics == LyricsEntity.LYRICS_NOT_FOUND) {
                         withContext(Dispatchers.Main) {
                             if (generation != lyricsFetchGeneration.get() || uiState.value.trackUrl != trackUrl) return@withContext
@@ -473,7 +500,9 @@ class LyricsDelegate(
                     id = trackUrl,
                     title = title,
                     artists = listOf(MediaMetadata.Artist(id = null, name = artist)),
-                    duration = (currentState.durationMs / 1000).toInt(),
+                    duration = (currentState.durationMs / 1000).toInt().takeIf { it > 0 }
+                        ?: currentMetadata?.takeIf { it.id == trackUrl }?.duration
+                        ?: 0,
                     album = currentMetadata?.album
                 )
 
@@ -483,6 +512,11 @@ class LyricsDelegate(
 
                 ensureActive()
                 if (generation != lyricsFetchGeneration.get() || uiState.value.trackUrl != trackUrl) return@launch
+
+                if (cachedOtherVersion && (rawLyrics.isNullOrBlank() || rawLyrics == LyricsEntity.LYRICS_NOT_FOUND)) {
+                    // Nada melhor: a salva continua na tela (o finally só desliga o carregando).
+                    return@launch
+                }
 
                 if (!rawLyrics.isNullOrBlank() && rawLyrics != LyricsEntity.LYRICS_NOT_FOUND) {
                     lyricsRepository.replaceLyrics(

@@ -444,6 +444,48 @@ object LrcParser {
             .replace(WHITESPACE_REGEX, " ")
             .trim { it.isWhitespace() || it == NBSP }
 
+    private val TTML_BODY_DUR_REGEX = Regex("""<body\b[^>]*\bdur\s*=\s*"([^"]+)"""", RegexOption.IGNORE_CASE)
+    private val TTML_P_END_REGEX = Regex("""<p\b[^>]*\bend\s*=\s*"([^"]+)"""", RegexOption.IGNORE_CASE)
+    private val LRC_LINE_TIME_REGEX = Regex("""\[(\d{1,3}):(\d{1,2}(?:[.:]\d{1,3})?)]""")
+
+    /**
+     * Letra sincronizada de OUTRA versão da faixa (radio edit, clipe com intro, ao vivo) corre
+     * adiantada ou atrasada o tempo todo; se for mais curta, termina antes e aparece "toda lida".
+     * Rejeita quando a duração declarada no TTML difere da faixa em mais de max(8 s, 4%), ou
+     * quando a última linha começa/termina depois do fim da faixa. Sem duração conhecida: aceita.
+     */
+    fun matchesTrackDuration(lyrics: String, trackDurationSec: Int): Boolean {
+        if (trackDurationSec <= 0) return true
+        val trackMs = trackDurationSec * 1000L
+        val toleranceMs = maxOf(8_000L, trackMs * 4 / 100)
+        return if (isTtml(lyrics)) {
+            val declared = TTML_BODY_DUR_REGEX.find(lyrics)?.groupValues?.get(1)?.let(::parseTtmlClockMs)
+            if (declared != null && declared > 0L && kotlin.math.abs(declared - trackMs) > toleranceMs) return false
+            val lastEnd = TTML_P_END_REGEX.findAll(lyrics).mapNotNull { parseTtmlClockMs(it.groupValues[1]) }.maxOrNull()
+            lastEnd == null || lastEnd <= trackMs + 5_000L
+        } else {
+            val last = LRC_LINE_TIME_REGEX.findAll(lyrics).mapNotNull { m ->
+                val min = m.groupValues[1].toLongOrNull() ?: return@mapNotNull null
+                val sec = m.groupValues[2].replace(':', '.').toDoubleOrNull() ?: return@mapNotNull null
+                min * 60_000L + (sec * 1000).toLong()
+            }.maxOrNull()
+            last == null || last <= trackMs + 5_000L
+        }
+    }
+
+    /** "05:03.996", "1:02:03.5", "303.9s", "1500ms" -> ms; null se inválido. */
+    internal fun parseTtmlClockMs(value: String): Long? {
+        val v = value.trim()
+        if (v.endsWith("ms")) return v.removeSuffix("ms").toDoubleOrNull()?.toLong()
+        val parts = v.removeSuffix("s").split(':')
+        if (parts.isEmpty() || parts.size > 3) return null
+        var seconds = 0.0
+        for (part in parts) {
+            seconds = seconds * 60 + (part.toDoubleOrNull() ?: return null)
+        }
+        return (seconds * 1000).toLong()
+    }
+
     fun findCurrentLineIndex(
         lines: List<LyricsEntry>,
         position: Long,

@@ -45,6 +45,7 @@ import moe.rukamori.archivetune.extensions.toEnum
 import moe.rukamori.archivetune.flaccore.streaming.FlacTrackInfo
 import moe.rukamori.archivetune.playback.ExoDownloadService
 import moe.rukamori.archivetune.playback.resolvers.LocalAudioIndex
+import moe.rukamori.archivetune.playback.resolvers.StreamUrl
 import moe.rukamori.archivetune.spotify.AdaptiveLimiter
 import moe.rukamori.archivetune.spotify.MatchPriority
 import moe.rukamori.archivetune.spotify.SpotifyPlaceholders
@@ -139,6 +140,9 @@ class FlacDownloadWorker(
         // Assim que os bytes chegam no .part, o slot de rede é liberado imediatamente para a próxima faixa
         // enquanto a gravação de tags/capa roda no diskWriteSemaphore.
         val lowBattery = isLowBatteryUnplugged()
+        // Resolve a URL ANTES de esperar o slot de rede (ainda pelo rate limiter do Qobuz): quando um
+        // slot libera, a próxima faixa já começa a baixar em vez de deixar a banda parada na busca.
+        val preResolved = PreResolvedStream(resolveStream(prepared, wantsMp3), android.os.SystemClock.elapsedRealtime())
         val runNetwork: suspend () -> NetworkOutcome = {
             downloadLimiter.withPermit {
                 currentCoroutineContext().ensureActive()
@@ -148,7 +152,7 @@ class FlacDownloadWorker(
                 setProgress(workDataOf("active" to true, "done" to 0L, "total" to -1L, "speed" to 0L))
                 runCatching { setForeground(createForegroundInfo(title)) }
                 lastForegroundNotifyNs.set(System.nanoTime())
-                downloadPhaseWithPermit(prepared, title, artist, album, wantsMp3, allowFallback)
+                downloadPhaseWithPermit(prepared, title, artist, album, wantsMp3, allowFallback, preResolved)
             }
         }
         val netOutcome = if (lowBattery) {
@@ -300,6 +304,17 @@ class FlacDownloadWorker(
         return Preparation.Ready(song, target, quality, entryPoint, lowerQuality)
     }
 
+    private class PreResolvedStream(val url: StreamUrl?, val resolvedAtMs: Long)
+
+    private suspend fun resolveStream(prepared: Preparation.Ready, wantsMp3: Boolean): StreamUrl? {
+        val resolver = prepared.entryPoint.losslessStreamResolver()
+        return if (wantsMp3) {
+            resolver.resolveFormatForDownload(prepared.song, FlacDownloader.FORMAT_MP3_320)
+        } else {
+            resolver.resolveForDownload(prepared.song, prepared.quality)
+        }
+    }
+
     private fun AlbumFolder.key(): String = when (this) {
         is AlbumFolder.Saf -> "saf:${dir.uri}"
         is AlbumFolder.MediaStoreFolder -> "ms:$relativePath"
@@ -313,6 +328,7 @@ class FlacDownloadWorker(
         album: String,
         wantsMp3: Boolean,
         allowFallback: Boolean,
+        preResolved: PreResolvedStream,
     ): NetworkOutcome {
         val song = prepared.song
         val entryPoint = prepared.entryPoint
@@ -325,12 +341,14 @@ class FlacDownloadWorker(
                 NetworkOutcome.Done(failWithReason(reason, title, detail))
             }
 
-        // 2) Só agora consulta a fonte: já estamos dentro do slot ativo do downloadLimiter.
+        // 2) URL resolvida antes do slot; se a espera passou da validade segura, resolve de novo.
         // Caminho de download: SEMPRE pelo rate limiter do Qobuz (nunca bypass em lote).
-        val resolver = entryPoint.losslessStreamResolver()
         val streamUrl =
-            if (wantsMp3) resolver.resolveFormatForDownload(song, FlacDownloader.FORMAT_MP3_320)
-            else resolver.resolveForDownload(song, prepared.quality)
+            if (android.os.SystemClock.elapsedRealtime() - preResolved.resolvedAtMs <= PRE_RESOLVED_MAX_AGE_MS) {
+                preResolved.url
+            } else {
+                resolveStream(prepared, wantsMp3)
+            }
         if (streamUrl == null) {
             // Faixa ausente no catálogo do Qobuz não é sobrecarga de CDN: não derruba a concorrência dos outros downloads.
             val detail = "no stream url (not found, rate limited or token invalid)"
@@ -1307,6 +1325,9 @@ class FlacDownloadWorker(
         private val downloadLimiter = AdaptiveLimiter(min = 2, max = 4, initial = 4)
         // Redução suave para 2 slots quando a bateria está <= 20% fora do carregador.
         private val lowBatterySemaphore = Semaphore(2)
+
+        /** URLs assinadas do Qobuz valem ~1 h; acima disso a URL pré-resolvida é descartada. */
+        private const val PRE_RESOLVED_MAX_AGE_MS = 40 * 60_000L
         // Pool de disco separado (3 slots) para reescrever tags FLAC sem travar os slots de rede.
         private val diskWriteSemaphore = Semaphore(3)
 

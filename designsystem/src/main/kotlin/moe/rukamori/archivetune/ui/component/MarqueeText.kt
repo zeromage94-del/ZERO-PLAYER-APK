@@ -83,7 +83,9 @@ fun MarqueeText(
                 }
             }
             .basicMarquee(
-                iterations = Int.MAX_VALUE,
+                // Infinito redesenhava a tela a 120 fps enquanto o texto estivesse visível (CPU/bateria);
+                // 3 voltas, como o marquee padrão do Android, e o título para no início.
+                iterations = 3,
                 initialDelayMillis = 2000,
                 spacing = MarqueeSpacing(32.dp),
                 velocity = 30.dp
