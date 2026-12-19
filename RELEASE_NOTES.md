@@ -3,6 +3,11 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.28
+- Downloads: a tela agora lista todas as músicas FLAC/MP3 do aparelho, não só as marcadas como baixadas, e mostra cada cópia em pastas diferentes.
+- Downloads: botão "Excluir duplicatas inferiores" também nesta tela (mostra o que fica e o que sai antes de apagar).
+- Desempenho: o app não pede mais um quadro a cada atualização da tela quando nada se mexe, e a barra de progresso do player e as barrinhas de "tocando" redesenham a ~30 fps em vez de 120. Menos CPU e bateria, mesma aparência.
+
 ## 2.0.27
 - Letras: músicas de arquivos locais com letra marcada só por linha agora buscam a versão palavra por palavra (que acompanha a voz) e a usam quando existe; se não houver, a letra do arquivo continua. Uma nova varredura das pastas não volta mais para a letra só por linha.
 
