@@ -893,6 +893,7 @@ class FlacDownloadWorker(
         }
 
         val downloaded = java.util.concurrent.atomic.AtomicLong(initialDone)
+        val readThisRun = java.util.concurrent.atomic.AtomicLong(0L)
         return try {
             if (resumedState == null) {
                 // Persiste .part.meta ANTES de alocar o arquivo esparso para que um kill abrupto
@@ -952,6 +953,7 @@ class FlacDownloadWorker(
                                                 segWritten += n
                                                 writtenCounters.set(idx, segWritten)
                                                 val doneTotal = downloaded.addAndGet(n.toLong())
+                                                readThisRun.addAndGet(n.toLong())
                                                 val now = System.nanoTime()
                                                 val prevCp = lastCheckpointNs.get()
                                                 if (now - prevCp >= PARALLEL_CHECKPOINT_INTERVAL_NS &&
@@ -1030,7 +1032,17 @@ class FlacDownloadWorker(
             null
         } catch (e: IOException) {
             val savedSoFar = downloaded.get()
-            if (savedSoFar > 0L) {
+            if (resumedState != null && readThisRun.get() == 0L) {
+                // Retomada sem nenhum byte novo: o CDN recusa algum bloco desse arquivo (visto no
+                // aparelho: o mesmo bloco falhando em toda tentativa, com URL nova a cada vez). Em vez
+                // de repetir para sempre, descarta o parcial e baixa numa conexão só desde o início.
+                Timber.tag("FlacDownloadWorker").i(
+                    "Range paralelo retomado sem progresso (%s); baixando em conexão única",
+                    e.message.orEmpty(),
+                )
+                ParallelRangeState.deleteTempAndMeta(tmp)
+                null
+            } else if (savedSoFar > 0L) {
                 persistCheckpoint()
                 Timber.tag("FlacDownloadWorker").i(
                     "Range paralelo pausado com %d/%d bytes salvos (%s); retomará por segmento",

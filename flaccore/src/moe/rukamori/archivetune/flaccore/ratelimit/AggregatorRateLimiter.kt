@@ -92,14 +92,17 @@ class AggregatorRateLimiter {
     init {
         // qbdlx (direct www.qobuz.com on shared real accounts + rotating token
         // pool). Slowest of the lossless sources: it hits Qobuz directly with
-        // signed requests on accounts whose abuse heuristics we must not trip,
-        // so 1 token / 3s, burst 2. CRITICAL: a Qobuz 429 = "slow down", NOT a
+        // signed requests on accounts whose abuse heuristics we must not trip.
+        // Was 1 token / 3s, burst 2: each track costs 2 calls (search + file URL),
+        // so a batch left the link idle 4-12 s between tracks. Raised on the
+        // user's request to 1 token / s, burst 4; the 1-min 429 backoff below
+        // still slows everything down if Qobuz pushes back. CRITICAL: a Qobuz 429 = "slow down", NOT a
         // health failure, so `rateLimitTripsBreaker = false` (a 429 applies the
         // 1-min backoff but must not trip the breaker). Genuine failures
         // (5xx/network via reportFailure) still cool the source for 10 min.
         configs["qbdlx_qobuz"] = Config(
-            tokensPerSecond = 1.0 / 3.0,   // slow — direct-to-Qobuz on shared real accounts
-            burstCapacity = 2.0,
+            tokensPerSecond = 1.0,         // direct-to-Qobuz on shared real accounts
+            burstCapacity = 4.0,
             backoff429Ms = 60_000L,
             circuitBreakAfter = 5,
             circuitBreakDurationMs = 10 * 60_000L,
