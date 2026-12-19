@@ -2,36 +2,36 @@
 # Compiled into the APK via androidx.profileinstaller for faster cold start & lower initial jank.
 
 # Startup & DI
-HSPLmoe/rukamori/archivetune/App;->onCreate()V
-HSPLmoe/rukamori/archivetune/App;->newImageLoader(Lcoil3/PlatformContext;)Lcoil3/ImageLoader;
-HSPLmoe/rukamori/archivetune/MainActivity;->onCreate(Landroid/os/Bundle;)V
-Lmoe/rukamori/archivetune/App;
-Lmoe/rukamori/archivetune/MainActivity;
+HSPLre/muwmix/yuma/App;->onCreate()V
+HSPLre/muwmix/yuma/App;->newImageLoader(Lcoil3/PlatformContext;)Lcoil3/ImageLoader;
+HSPLre/muwmix/yuma/MainActivity;->onCreate(Landroid/os/Bundle;)V
+Lre/muwmix/yuma/App;
+Lre/muwmix/yuma/MainActivity;
 
 # Core UI screens & navigation hot path
-Lmoe/rukamori/archivetune/ui/screens/HomeScreenKt;
-Lmoe/rukamori/archivetune/ui/screens/library/LibraryScreenKt;
-Lmoe/rukamori/archivetune/ui/screens/downloads/DownloadLibraryScreenKt;
-Lmoe/rukamori/archivetune/ui/screens/downloads/DownloadSectionListKt;
-Lmoe/rukamori/archivetune/ui/screens/downloads/DownloadEntryRowKt;
-Lmoe/rukamori/archivetune/ui/component/YumaCollapsingScaffoldKt;
-Lmoe/rukamori/archivetune/ui/component/YumaTrackRowKt;
-Lmoe/rukamori/archivetune/ui/component/YumaChipKt;
+Lre/muwmix/yuma/ui/screens/HomeScreenKt;
+Lre/muwmix/yuma/ui/screens/library/LibraryScreenKt;
+Lre/muwmix/yuma/ui/screens/downloads/DownloadLibraryScreenKt;
+Lre/muwmix/yuma/ui/screens/downloads/DownloadSectionListKt;
+Lre/muwmix/yuma/ui/screens/downloads/DownloadEntryRowKt;
+Lre/muwmix/yuma/ui/component/YumaCollapsingScaffoldKt;
+Lre/muwmix/yuma/ui/component/YumaTrackRowKt;
+Lre/muwmix/yuma/ui/component/YumaChipKt;
 
 # Playback & Audio engine
-Lmoe/rukamori/archivetune/playback/MusicService;
-Lmoe/rukamori/archivetune/playback/PlayerConnection;
-Lmoe/rukamori/archivetune/playback/audio/AudioOutputs;
-Lmoe/rukamori/archivetune/playback/audio/BluetoothCodecWatcher;
-Lmoe/rukamori/archivetune/playback/audio/PrecisionSink;
+Lre/muwmix/yuma/playback/MusicService;
+Lre/muwmix/yuma/playback/PlayerConnection;
+Lre/muwmix/yuma/playback/audio/AudioOutputs;
+Lre/muwmix/yuma/playback/audio/BluetoothCodecWatcher;
+Lre/muwmix/yuma/playback/audio/PrecisionSink;
 
 # Downloads & Database
-Lmoe/rukamori/archivetune/download/FlacDownloader;
-Lmoe/rukamori/archivetune/download/FlacDownloadWorker;
-Lmoe/rukamori/archivetune/download/LibraryCheck;
-Lmoe/rukamori/archivetune/db/MusicDatabase;
-Lmoe/rukamori/archivetune/db/InternalDatabase_Impl;
-Lmoe/rukamori/archivetune/db/SongDao_Impl;
+Lre/muwmix/yuma/download/FlacDownloader;
+Lre/muwmix/yuma/download/FlacDownloadWorker;
+Lre/muwmix/yuma/download/LibraryCheck;
+Lre/muwmix/yuma/db/MusicDatabase;
+Lre/muwmix/yuma/db/InternalDatabase_Impl;
+Lre/muwmix/yuma/db/SongDao_Impl;
 
 # Compose Runtime & Material3 hot classes
 Landroidx/compose/runtime/ComposerImpl;

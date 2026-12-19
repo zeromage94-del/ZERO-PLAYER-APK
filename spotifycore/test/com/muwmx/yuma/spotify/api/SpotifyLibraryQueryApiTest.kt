@@ -3,12 +3,12 @@
  * GPL-3.0 License | Contributors: see git history
  */
 
-package moe.rukamori.archivetune.spotify.api
+package re.muwmix.yuma.spotify.api
 
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
-import moe.rukamori.archivetune.spotify.Spotify
+import re.muwmix.yuma.spotify.Spotify
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test

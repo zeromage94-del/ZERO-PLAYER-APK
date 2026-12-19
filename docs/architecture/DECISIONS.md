@@ -165,7 +165,7 @@ Each record captures the context, decision, rationale, and consequences of a key
 
 - **Status:** Accepted
 - **Context:** The Room persistence layer (`MusicDatabase`, entity files under `db/entities/`, universal migration machinery) lived inside `:app` next to UI and playback code, coupling the user library to the composition root's build and lifecycle.
-- **Decision:** Extract persistence into a dedicated `:database` Android library module (`namespace moe.rukamori.archivetune.database`, KSP schema snapshots under `database/schemas/`; current `CURRENT_VERSION = 39` in `MusicDatabase.kt`). `:app` consumes it as a library dependency; entities and migrations evolve behind the module boundary.
+- **Decision:** Extract persistence into a dedicated `:database` Android library module (`namespace re.muwmix.yuma.database`, KSP schema snapshots under `database/schemas/`; current `CURRENT_VERSION = 39` in `MusicDatabase.kt`). `:app` consumes it as a library dependency; entities and migrations evolve behind the module boundary.
 - **Consequences:**
   - *Positive:* Library storage builds and versions independently of UI/playback; schema snapshots are pinned per Room version via KSP.
   - *Negative:* `fallbackToDestructiveMigration` and `UniversalMigration` reconciliation now span a module boundary, so schema mistakes surface as cross-module migration failures (see `LEGACY_WARNING.md` §B2).

@@ -195,7 +195,7 @@ Dropdowns, context dialogs, and single-choice selectors follow **YDS 2.2 segment
 
 ### 6.2 Navigation Transitions
 
-- **Centralized Helper:** Screen transition specifications and route matching are centralized in `NavigationTransitions` (`moe.rukamori.archivetune.ui.navigation`) to keep `NavigationHost` concise and declarative.
+- **Centralized Helper:** Screen transition specifications and route matching are centralized in `NavigationTransitions` (`re.muwmix.yuma.ui.navigation`) to keep `NavigationHost` concise and declarative.
 - **Stacked Transitions:** Standard stacked navigation uses 350ms duration with `CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)` (no delays) without alpha fading across stacked layers:
   - **Stack Enter:** `slideInHorizontally { it / 3 }` (350ms, cubic bezier; no fade-in).
   - **Stack Exit:** `slideOutHorizontally { -it / 3 } + scaleOut(targetScale = 0.92f)` (both 350ms, cubic bezier; no fade-out).

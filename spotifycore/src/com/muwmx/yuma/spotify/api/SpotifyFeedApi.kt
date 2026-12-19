@@ -4,7 +4,7 @@
  * GPL-3.0 License | Contributors: see git history
  */
 
-package moe.rukamori.archivetune.spotify.api
+package re.muwmix.yuma.spotify.api
 
 import io.ktor.client.request.parameter
 import kotlinx.serialization.json.add
@@ -12,18 +12,18 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
-import moe.rukamori.archivetune.spotify.NewReleasesResponse
-import moe.rukamori.archivetune.spotify.Spotify.SpotifyException
-import moe.rukamori.archivetune.spotify.SpotifyGraphqlClient
-import moe.rukamori.archivetune.spotify.SpotifyParsers
-import moe.rukamori.archivetune.spotify.arr
-import moe.rukamori.archivetune.spotify.int
-import moe.rukamori.archivetune.spotify.models.SpotifyAlbum
-import moe.rukamori.archivetune.spotify.models.SpotifyHomeFeed
-import moe.rukamori.archivetune.spotify.models.SpotifyPaging
-import moe.rukamori.archivetune.spotify.models.SpotifyRecommendations
-import moe.rukamori.archivetune.spotify.obj
-import moe.rukamori.archivetune.spotify.str
+import re.muwmix.yuma.spotify.NewReleasesResponse
+import re.muwmix.yuma.spotify.Spotify.SpotifyException
+import re.muwmix.yuma.spotify.SpotifyGraphqlClient
+import re.muwmix.yuma.spotify.SpotifyParsers
+import re.muwmix.yuma.spotify.arr
+import re.muwmix.yuma.spotify.int
+import re.muwmix.yuma.spotify.models.SpotifyAlbum
+import re.muwmix.yuma.spotify.models.SpotifyHomeFeed
+import re.muwmix.yuma.spotify.models.SpotifyPaging
+import re.muwmix.yuma.spotify.models.SpotifyRecommendations
+import re.muwmix.yuma.spotify.obj
+import re.muwmix.yuma.spotify.str
 
 object SpotifyFeedApi {
     suspend fun recommendations(

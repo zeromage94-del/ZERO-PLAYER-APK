@@ -2,7 +2,7 @@
 
 ## KuGou
 
-**File:** `kugou/src/main/kotlin/moe/rukamori/archivetune/kugou/KuGou.kt`
+**File:** `kugou/src/main/kotlin/re/muwmix/yuma/kugou/KuGou.kt`
 **Object:** `KuGou`
 
 ### Methods
@@ -29,7 +29,7 @@ Lower-level: returns the best `Candidate` without downloading. Useful for inspec
 
 ## LRC Lib
 
-**File:** `lrclib/src/main/kotlin/moe/rukamori/archivetune/lrclib/LrcLib.kt`
+**File:** `lrclib/src/main/kotlin/re/muwmix/yuma/lrclib/LrcLib.kt`
 **Object:** `LrcLib`
 
 ### Methods
@@ -57,7 +57,7 @@ Quick lookup — returns raw `List<Track>` from the API without ranking.
 
 ## SimpMusic
 
-**File:** `simpmusic/src/main/kotlin/moe/rukamori/archivetune/simpmusic/SimpMusicLyrics.kt`
+**File:** `simpmusic/src/main/kotlin/re/muwmix/yuma/simpmusic/SimpMusicLyrics.kt`
 **Object:** `SimpMusicLyrics`
 
 ### Methods
@@ -79,7 +79,7 @@ Batch variant — calls callback with each available variant.
 
 ## BetterLyrics
 
-**File:** `betterlyrics/src/main/kotlin/moe/rukamori/archivetune/betterlyrics/BetterLyrics.kt`
+**File:** `betterlyrics/src/main/kotlin/re/muwmix/yuma/betterlyrics/BetterLyrics.kt`
 **Object:** `BetterLyrics`
 
 ### Methods
@@ -110,7 +110,7 @@ Parses TTML XML into word-by-word timed entries. Handles CJK characters, transli
 
 ## Unison
 
-**File:** `unison/src/main/kotlin/moe/rukamori/archivetune/unison/Unison.kt`
+**File:** `unison/src/main/kotlin/re/muwmix/yuma/unison/Unison.kt`
 **Object:** `Unison`
 
 ### Methods

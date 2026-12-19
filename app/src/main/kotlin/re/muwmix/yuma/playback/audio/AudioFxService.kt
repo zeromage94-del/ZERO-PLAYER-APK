@@ -1,0 +1,33 @@
+/*
+ * YumaPlayer (2026) | Modified work by MuwMix
+ * Mochy-Music (2026) | Original work by © Mochy
+ * GPL-3.0 License | Contributors: see git history
+ */
+
+package re.muwmix.yuma.playback.audio
+
+import re.muwmix.yuma.audiodsp.AudioFxConfigProvider
+import re.muwmix.yuma.audiodsp.EightDParams
+import re.muwmix.yuma.audiodsp.LoudnessParams
+import re.muwmix.yuma.audiodsp.ReverbParams
+import re.muwmix.yuma.audiodsp.SpatialParams
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class AudioFxService @Inject constructor() : AudioFxConfigProvider {
+    @Volatile
+    override var reverb: ReverbParams = ReverbParams()
+
+    @Volatile
+    override var loudness: LoudnessParams = LoudnessParams()
+
+    @Volatile
+    override var spatial: SpatialParams = SpatialParams()
+
+    @Volatile
+    override var eightD: EightDParams = EightDParams()
+
+    @Volatile
+    override var loudnessReductionDb: Float = 0f
+}

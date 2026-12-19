@@ -100,14 +100,14 @@
 
 ## Queue Persistence Rules
 # Keep queue-related classes to prevent serialization issues in release builds
--keep class moe.rukamori.archivetune.models.PersistQueue { *; }
+-keep class re.muwmix.yuma.models.PersistQueue { *; }
 # MediaMetadata (module :database) is nested in the legacy queue.bin payload; keep it so the
 # one-time migration to queue_v2.json can still deserialize queues saved by older Release builds.
--keep class moe.rukamori.archivetune.models.MediaMetadata** { *; }
--keep class moe.rukamori.archivetune.models.PersistPlayerState { *; }
--keep class moe.rukamori.archivetune.models.QueueData { *; }
--keep class moe.rukamori.archivetune.models.QueueType { *; }
--keep class moe.rukamori.archivetune.playback.queues.** { *; }
+-keep class re.muwmix.yuma.models.MediaMetadata** { *; }
+-keep class re.muwmix.yuma.models.PersistPlayerState { *; }
+-keep class re.muwmix.yuma.models.QueueData { *; }
+-keep class re.muwmix.yuma.models.QueueType { *; }
+-keep class re.muwmix.yuma.playback.queues.** { *; }
 
 # Keep serialization methods for queue persistence
 -keepclassmembers class * implements java.io.Serializable {
@@ -158,7 +158,7 @@
 -keep class io.ktor.serialization.kotlinx.** { *; }
 -keep class io.ktor.util.reflect.** { *; }
 -dontwarn io.ktor.**
--keep class moe.rukamori.archivetune.moriextractor.BackendExtractorResponse { *; }
+-keep class re.muwmix.yuma.moriextractor.BackendExtractorResponse { *; }
 
 # engine HTTP Android/OkHttp Ktor
 -dontwarn kotlinx.coroutines.**

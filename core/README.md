@@ -116,7 +116,7 @@ flowchart TB
 ## Package Structure
 
 ```
-core/innertube/src/main/kotlin/moe/rukamori/archivetune/innertube/
+core/innertube/src/main/kotlin/re/muwmix/yuma/innertube/
 ├── YouTube.kt                — High-level facade (main entry point)
 ├── AuthSessionStore.kt       — Centralized auth state, tokens & proxy configuration
 ├── SearchClient.kt           — Search suggestions and query execution

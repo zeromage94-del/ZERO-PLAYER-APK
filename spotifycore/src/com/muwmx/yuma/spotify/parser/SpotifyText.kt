@@ -1,4 +1,4 @@
-package moe.rukamori.archivetune.spotify.parser
+package re.muwmix.yuma.spotify.parser
 
 /**
  * Spotify devolve a descrição das playlists com HTML (links `<a href=spotify:playlist:...>`) e

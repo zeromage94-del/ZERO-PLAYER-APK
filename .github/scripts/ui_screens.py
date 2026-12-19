@@ -104,7 +104,7 @@ adb('shell', 'am', 'force-stop', 'com.google.android.apps.nexuslauncher')
 adb('install', '-r', '-g', apk, check=True)
 for perm in ('android.permission.READ_MEDIA_AUDIO', 'android.permission.POST_NOTIFICATIONS'):
     adb('shell', 'pm', 'grant', PKG, perm)
-adb('shell', 'am', 'start', '-n', f'{PKG}/moe.rukamori.archivetune.MainActivity')
+adb('shell', 'am', 'start', '-n', f'{PKG}/re.muwmix.yuma.MainActivity')
 time.sleep(30)
 settle(2)
 
@@ -129,7 +129,7 @@ for name, pats in TABS:
 # áudio local de teste: mini player e player expandido
 adb('push', sys.argv[3], '/sdcard/Music/zp-test.flac')
 adb('shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-t', 'audio/flac',
-    '-d', 'file:///sdcard/Music/zp-test.flac', '-n', f'{PKG}/moe.rukamori.archivetune.MainActivity')
+    '-d', 'file:///sdcard/Music/zp-test.flac', '-n', f'{PKG}/re.muwmix.yuma.MainActivity')
 settle(6)
 xml = shot('after-open-audio')
 for pat in ([r'.*zp-test.*', r'faixa de teste'], [r'mini album art'],):

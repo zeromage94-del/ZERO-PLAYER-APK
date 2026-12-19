@@ -1,0 +1,770 @@
+/*
+ * YumaPlayer (2026) | Modified work by MuwMix
+ * ArchiveTune (2026) | Original work by © Rukamori
+ * GPL-3.0 License | Contributors: see git history
+ */
+
+package re.muwmix.yuma.constants
+
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import java.time.LocalDateTime
+import java.time.ZoneOffset
+
+val ShowCodecInfoKey = booleanPreferencesKey("showCodecInfo")
+val ShowInlineLyricsKey = booleanPreferencesKey("showInlineLyrics")
+val AlbumCoverGlowKey = booleanPreferencesKey("albumCoverGlow")
+
+val LastVibrantColorKey = intPreferencesKey("lastVibrantColor")
+val LastDarkMutedColorKey = intPreferencesKey("lastDarkMutedColor")
+val LastGradientColorKey = intPreferencesKey("lastGradientColor")
+
+val DynamicThemeKey = booleanPreferencesKey("dynamicTheme")
+val CustomThemeColorKey = stringPreferencesKey("customThemeColor")
+val RandomThemeOnStartupKey = booleanPreferencesKey("randomThemeOnStartup")
+val DarkModeKey = stringPreferencesKey("darkMode")
+val PureBlackKey = booleanPreferencesKey("pureBlack")
+
+// Padrões da identidade ZERO (preto + grafite + dourado). Só valem enquanto o usuário não escolheu
+// outra coisa em Aparência: o que já foi salvo continua valendo.
+const val DefaultDynamicTheme = false
+const val DefaultCustomThemeColor = "zero"
+val DisableAnimationsKey = booleanPreferencesKey("disableAnimations")
+val DetectCopiedLinksKey = booleanPreferencesKey("detectCopiedLinks")
+val DisablePlayerCoverAnimationsKey = booleanPreferencesKey("disablePlayerCoverAnimations")
+val MarqueeEnabledKey = booleanPreferencesKey("marqueeEnabled")
+val SplashOverlayEnabledKey = booleanPreferencesKey("splashOverlayEnabled")
+val SplashShapePreferenceKey = stringPreferencesKey("splashShapePreference")
+
+enum class SplashShapePreference {
+    LOGO,
+    BOLT,
+    RANDOM,
+}
+val ForceHighRefreshRateKey = booleanPreferencesKey("forceHighRefreshRate")
+val ScreenOrientationKey = stringPreferencesKey("screenOrientation")
+
+enum class ScreenOrientation {
+    AUTO,
+    PORTRAIT,
+    LANDSCAPE,
+}
+val EnableHapticFeedbackKey = booleanPreferencesKey("enableHapticFeedback")
+val UseSystemFontKey = booleanPreferencesKey("useSystemFont")
+val FontPreferenceKey = stringPreferencesKey("fontPreference")
+val CustomFontUriKey = stringPreferencesKey("customFontUri")
+val CustomFontNameKey = stringPreferencesKey("customFontName")
+val DefaultOpenTabKey = stringPreferencesKey("defaultOpenTab")
+val GridItemsSizeKey = stringPreferencesKey("gridItemSize")
+val SliderStyleKey = stringPreferencesKey("sliderStyle")
+val SwipeToSongKey = booleanPreferencesKey("SwipeToSong")
+val PlayerDesignStyleKey = stringPreferencesKey("playerDesignStyle")
+val HidePlayerThumbnailKey = booleanPreferencesKey("hidePlayerThumbnail")
+val CropThumbnailToSquareKey = booleanPreferencesKey("cropThumbnailToSquare")
+
+val SeekExtraSeconds = booleanPreferencesKey("seekExtraSeconds")
+val DisableBlurKey = booleanPreferencesKey("disableBlur")
+val BlurRadiusKey = floatPreferencesKey("blurRadius")
+val BlurNavBarKey = booleanPreferencesKey("blurNavBar")
+val GlassAlphaKey = floatPreferencesKey("glassAlpha")
+
+// Backdrop blur for detail pages
+val BackdropEnabledKey = booleanPreferencesKey("backdropEnabled")
+val BackdropBlurAmountKey = intPreferencesKey("backdropBlurAmount")
+val MiniPlayerLastAnchorKey = intPreferencesKey("miniPlayerLastAnchor")
+val MiniPlayerBackgroundStyleKey = stringPreferencesKey("miniPlayerBackgroundStyle")
+val HomeBackgroundStyleKey = stringPreferencesKey("homeBackgroundStyle")
+
+val RandomHomeBackgroundOnStartupKey = booleanPreferencesKey("randomHomeBackgroundOnStartup")
+val HomeBackgroundParallaxEnabledKey = booleanPreferencesKey("homeBackgroundParallaxEnabled")
+val HomeBackgroundParallaxStrengthKey = floatPreferencesKey("homeBackgroundParallaxStrength")
+val HomeBackgroundBrightnessKey = floatPreferencesKey("homeBackgroundBrightness")
+val GraphicsPresetAppliedKey = booleanPreferencesKey("graphicsPresetApplied")
+val RecapDismissedYearKey = intPreferencesKey("recapDismissedYear")
+
+enum class SliderStyle {
+    Standard,
+    Wavy,
+    Thick,
+    Circular,
+    Simple,
+}
+
+const val SYSTEM_DEFAULT = "SYSTEM_DEFAULT"
+
+enum class PlaylistSuggestionSource {
+    PLAYLIST_TITLE,
+    PLAYLIST_CONTENT,
+    BOTH,
+}
+
+val AppLanguageKey = stringPreferencesKey("appLanguage")
+val ContentLanguageKey = stringPreferencesKey("contentLanguage")
+val ContentCountryKey = stringPreferencesKey("contentCountry")
+val PlaylistSuggestionSourceKey = stringPreferencesKey("playlistSuggestionSource")
+val EnableLrcLibKey = booleanPreferencesKey("enableLrclib")
+val EnableYouLyPlusLyricsKey = booleanPreferencesKey("enableYouLyPlusLyrics")
+val EnableUnisonLyricsKey = booleanPreferencesKey("enableUnisonLyrics")
+val HideExplicitKey = booleanPreferencesKey("hideExplicit")
+val HideVideoKey = booleanPreferencesKey("hideVideo")
+val AiContentFilterEnabledKey = booleanPreferencesKey("aiContentFilterEnabled")
+val AiContentFilterIncludeModerateKey = booleanPreferencesKey("aiContentFilterIncludeModerate")
+val AiContentFilterLastUpdatedKey = longPreferencesKey("aiContentFilterLastUpdated")
+val AiMarkedArtistEntriesKey = stringSetPreferencesKey("aiMarkedArtistEntries")
+val ProxyEnabledKey = booleanPreferencesKey("proxyEnabled")
+val ProxyHostKey = stringPreferencesKey("proxyHost")
+val ProxyPortKey = intPreferencesKey("proxyPort")
+val ProxyUsernameKey = stringPreferencesKey("proxyUsername")
+val ProxyPasswordKey = stringPreferencesKey("proxyPassword")
+val ProxyTypeKey = stringPreferencesKey("proxyType")
+val EnableDnsOverHttpsKey = booleanPreferencesKey("enableDnsOverHttps")
+val DnsOverHttpsProviderKey = stringPreferencesKey("dnsOverHttpsProvider")
+val StreamBypassProxyKey = booleanPreferencesKey("streamBypassProxy")
+val IpRotationEnabledKey = booleanPreferencesKey("ipRotationEnabled")
+val YtmSyncKey = booleanPreferencesKey("ytmSync")
+val ForceSyncOnAccountSwitchKey = booleanPreferencesKey("forceSyncOnAccountSwitch")
+val SelectedYtmPlaylistsKey = stringPreferencesKey("ytm_selected_playlists")
+val LocalSongsMinDurationSecondsKey = intPreferencesKey("local_songs_min_duration_seconds")
+val LocalSongsIncludedFoldersKey = stringSetPreferencesKey("local_songs_included_folders")
+val LocalSongsExcludedFoldersKey = stringSetPreferencesKey("local_songs_excluded_folders")
+val LocalSongsSortTypeKey = stringPreferencesKey("local_songs_sort_type")
+val LocalSongsSortDescendingKey = booleanPreferencesKey("local_songs_sort_descending")
+
+/** Chave da API OpenRouter cifrada (Keystore AES-GCM, Base64 de IV+ciphertext). */
+val OpenRouterApiKeyEncryptedKey = stringPreferencesKey("openrouter_api_key_enc")
+val AiApiValidationStatusKey = stringPreferencesKey("ai_api_validation_status")
+val AiSelectedModelKey = stringPreferencesKey("ai_selected_model")
+
+enum class AiApiValidationStatus {
+    UNKNOWN,
+    SUCCESS,
+    FAILED,
+}
+
+val PlaybackSourceKey = stringPreferencesKey("playbackSource")
+val FlacStreamingQualityKey = stringPreferencesKey("flacStreamingQuality")
+val FlacDownloadQualityKey = stringPreferencesKey("flacDownloadQuality")
+val PlaylistDownloadFormatKey = stringPreferencesKey("playlistDownloadFormat")
+val FlacDownloadWifiOnlyKey = booleanPreferencesKey("flacDownloadWifiOnly")
+val FlacDownloadChargingOnlyKey = booleanPreferencesKey("flacDownloadChargingOnly")
+val AutoDownloadLyricsWithFlacKey = booleanPreferencesKey("autoDownloadLyricsWithFlac")
+val RemoveYoutubeCopyAfterFlacUpgradeKey = booleanPreferencesKey("removeYoutubeCopyAfterFlacUpgrade")
+val AudioQualityKey = stringPreferencesKey("audioQuality")
+
+val NetworkMeteredKey = booleanPreferencesKey("networkMetered")
+val LowDataModeKey = NetworkMeteredKey
+
+enum class AudioQuality {
+    AUTO,
+    HIGH,
+    HIGHEST,
+    LOW,
+}
+
+val PlayerStreamClientKey = stringPreferencesKey("playerStreamClient")
+
+enum class PlayerStreamClient {
+    ANDROID_VR,
+    WEB_REMIX,
+    ARCHIVETUNE_EXTRACTOR,
+    HI_RES_LOSSLESS,
+    IOS,
+    TVHTML5,
+    ANDROID_MUSIC,
+}
+
+val PersistentQueueKey = booleanPreferencesKey("persistentQueue")
+val PermanentShuffleKey = booleanPreferencesKey("permanentShuffle")
+val SkipSilenceKey = booleanPreferencesKey("skipSilence")
+val AudioNormalizationKey = booleanPreferencesKey("audioNormalization")
+val AudioOffload = booleanPreferencesKey("audioOffload")
+val CrossfadeEnabledKey = booleanPreferencesKey("crossfadeEnabled")
+val CrossfadeDurationKey = floatPreferencesKey("crossfadeDuration")
+val CrossfadeGaplessKey = booleanPreferencesKey("crossfadeGapless")
+val AutomixEnabledKey = booleanPreferencesKey("automixEnabled")
+val AutomixTransitionDurationKey = stringPreferencesKey("automixTransitionDuration")
+
+enum class AutomixTransitionDuration(val value: String) {
+    AUTO("auto"),
+    S4("4"),
+    S8("8"),
+    S12("12"),
+    S16("16"),
+    S20("20"),
+}
+
+enum class TransitionMode {
+    OFF,
+    CROSSFADE,
+    AUTOMIX,
+    CROSSMIX,
+}
+
+val TransitionModeKey = stringPreferencesKey("transitionMode")
+val CrossmixLengthKey = stringPreferencesKey("crossmixLength")
+val CrossmixTempoKey = stringPreferencesKey("crossmixTempo")
+val CrossmixStyleKey = stringPreferencesKey("crossmixStyle")
+val CrossmixStuntsKey = booleanPreferencesKey("crossmixStunts")
+val CrossmixAlwaysMixKey = booleanPreferencesKey("crossmixAlwaysMix")
+val SkipBlendKey = booleanPreferencesKey("skipBlend")
+val SkipBlendAheadKey = intPreferencesKey("skipBlendAhead")
+
+const val CrossmixStyleAuto = "AUTO"
+const val SkipBlendAheadMax = 4
+
+enum class CrossmixLength(val scale: Float) {
+    SHORT(0.6f),
+    MEDIUM(1f),
+    LONG(1.5f),
+}
+
+enum class CrossmixTempoMatch(val maxSpeedUp: Float) {
+    OFF(0.006f),
+    GENTLE(0.04f),
+    FULL(0.10f),
+}
+
+enum class TransportEffect(val label: String) {
+    OFF("None"),
+    ECHO("Echo"),
+    REWIND("Rewind"),
+    TAPE_STOP("Tape stop"),
+    FAR_AWAY("Fade to far"),
+    REVERB("Reverb wash"),
+    FILTER("Filter sweep"),
+}
+val AutoLoadMoreKey = booleanPreferencesKey("autoLoadMore")
+val AutoDownloadOnLikeKey = booleanPreferencesKey("autoDownloadOnLike")
+val AutoSkipNextOnErrorKey = booleanPreferencesKey("autoSkipNextOnError")
+val PauseOnDeviceMuteKey = booleanPreferencesKey("pauseOnDeviceMute")
+val DeviceMutePlaybackRecoveryVolumeKey = intPreferencesKey("deviceMutePlaybackRecoveryVolume")
+val AutoStartOnBluetoothKey = booleanPreferencesKey("autoStartOnBluetooth")
+val StopMusicOnTaskClearKey = booleanPreferencesKey("stopMusicOnTaskClear")
+val WakelockKey = booleanPreferencesKey("wakelock")
+val ArtistSeparatorsKey = stringPreferencesKey("artistSeparators")
+val ExternalDownloaderEnabledKey = booleanPreferencesKey("externalDownloaderEnabled")
+val ExternalDownloaderPackageKey = stringPreferencesKey("externalDownloaderPackage")
+val PlaylistTagsFilterKey = stringPreferencesKey("playlistTagsFilter")
+val ShowHomeCategoryChipsKey = booleanPreferencesKey("showHomeCategoryChips")
+val ShowTagsInLibraryKey = booleanPreferencesKey("showTagsInLibrary")
+
+val EqualizerEnabledKey = booleanPreferencesKey("equalizerEnabled")
+val EqualizerBandLevelsMbKey = stringPreferencesKey("equalizerBandLevelsMb")
+val EqualizerOutputGainEnabledKey = booleanPreferencesKey("equalizerOutputGainEnabled")
+val EqualizerOutputGainMbKey = intPreferencesKey("equalizerOutputGainMb")
+val EqualizerBassBoostEnabledKey = booleanPreferencesKey("equalizerBassBoostEnabled")
+val EqualizerBassBoostStrengthKey = intPreferencesKey("equalizerBassBoostStrength")
+val EqualizerVirtualizerEnabledKey = booleanPreferencesKey("equalizerVirtualizerEnabled")
+val EqualizerVirtualizerStrengthKey = intPreferencesKey("equalizerVirtualizerStrength")
+val EqualizerSelectedProfileIdKey = stringPreferencesKey("equalizerSelectedProfileId")
+val EqualizerCustomProfilesJsonKey = stringPreferencesKey("equalizerCustomProfilesJson")
+val AudioLabStateJsonKey = stringPreferencesKey("audioLabStateJson")
+
+val PreferUsbDacKey = booleanPreferencesKey("preferUsbDac")
+val UsbPassthroughKey = booleanPreferencesKey("usbDacPassthrough")
+val HiResOutputKey = booleanPreferencesKey("hiResFloatOutput")
+
+/** Ligado por padrão: sem efeitos, o FLAC 24-bit sai em 24-bit (float), sem truncar para 16-bit. */
+const val DefaultHiResOutput = true
+val HiFiResamplerKey = booleanPreferencesKey("hiFiResampler")
+val AudioPassModeKey = stringPreferencesKey("audioPassMode")
+val AudioPassFixedVolumeKey = booleanPreferencesKey("audioPassFixedVolume")
+val AudioPassRestoreKey = stringPreferencesKey("audioPassRestore")
+
+/** "Som puro": sem efeitos, normalização, transições ou mudança de velocidade; qualidade máxima. */
+val PureSoundKey = booleanPreferencesKey("pureSound")
+const val DefaultPureSound = true
+
+/** Marca que o "Som puro" já foi aplicado uma vez nesta instalação (migração da 1.4.3). */
+val PureSoundAppliedKey = booleanPreferencesKey("pureSoundApplied")
+
+enum class AudioPassMode(val minSdk: Int) {
+    SONG_RATE(34),
+    BIT_PERFECT(34),
+    DIRECT_USB(24),
+    EXCLUSIVE_USB(27),
+    EXCLUSIVE_DAC(27),
+    ;
+
+    val exclusive: Boolean get() = this != SONG_RATE
+
+    companion object {
+        val Default: AudioPassMode
+            get() = if (android.os.Build.VERSION.SDK_INT >= 34) SONG_RATE else DIRECT_USB
+    }
+}
+
+val MaxImageCacheSizeKey = intPreferencesKey("maxImageCacheSize")
+val SmartTrimmerKey = booleanPreferencesKey("smartTrimmer")
+val MaxSongCacheSizeKey = intPreferencesKey("maxSongCacheSize")
+val StorageFolderIdKey = stringPreferencesKey("storageFolderId")
+val StorageFolderTreeUriKey = stringPreferencesKey("storageFolderTreeUri")
+val StorageFolderPathKey = stringPreferencesKey("storageFolderPath")
+val StorageFolderDisplayNameKey = stringPreferencesKey("storageFolderDisplayName")
+
+val PauseListenHistoryKey = booleanPreferencesKey("pauseListenHistory")
+val PauseSearchHistoryKey = booleanPreferencesKey("pauseSearchHistory")
+val DisableScreenshotKey = booleanPreferencesKey("disableScreenshot")
+
+val ChipSortTypeKey = stringPreferencesKey("chipSortType")
+val SongSortTypeKey = stringPreferencesKey("songSortType")
+val SongSortDescendingKey = booleanPreferencesKey("songSortDescending")
+val PlaylistSongSortTypeKey = stringPreferencesKey("playlistSongSortType")
+val PlaylistSongSortDescendingKey = booleanPreferencesKey("playlistSongSortDescending")
+val AutoPlaylistSongSortTypeKey = stringPreferencesKey("autoPlaylistSongSortType")
+val AutoPlaylistSongSortDescendingKey = booleanPreferencesKey("autoPlaylistSongSortDescending")
+val ArtistSortTypeKey = stringPreferencesKey("artistSortType")
+val ArtistSortDescendingKey = booleanPreferencesKey("artistSortDescending")
+val AlbumSortTypeKey = stringPreferencesKey("albumSortType")
+val AlbumSortDescendingKey = booleanPreferencesKey("albumSortDescending")
+val PlaylistSortTypeKey = stringPreferencesKey("playlistSortType")
+val PlaylistSortDescendingKey = booleanPreferencesKey("playlistSortDescending")
+val ArtistSongSortTypeKey = stringPreferencesKey("artistSongSortType")
+val ArtistSongSortDescendingKey = booleanPreferencesKey("artistSongSortDescending")
+val MixSortTypeKey = stringPreferencesKey("mixSortType")
+val MixSortDescendingKey = booleanPreferencesKey("albumSortDescending")
+
+val SongFilterKey = stringPreferencesKey("songFilter")
+val ArtistFilterKey = stringPreferencesKey("artistFilter")
+val AlbumFilterKey = stringPreferencesKey("albumFilter")
+
+val LastLikeSongSyncKey = longPreferencesKey("last_like_song_sync")
+val LastLibSongSyncKey = longPreferencesKey("last_library_song_sync")
+val LastAlbumSyncKey = longPreferencesKey("last_album_sync")
+val LastArtistSyncKey = longPreferencesKey("last_artist_sync")
+val LastPlaylistSyncKey = longPreferencesKey("last_playlist_sync")
+val LastSpotifySyncKey = longPreferencesKey("lastSpotifySync")
+
+val ArtistViewTypeKey = stringPreferencesKey("artistViewType")
+val AlbumViewTypeKey = stringPreferencesKey("albumViewType")
+
+val QuickPicksKey = stringPreferencesKey("discover")
+
+val NewsLastReadTimestampKey = longPreferencesKey("news_last_read_timestamp")
+val SpeedDialSongIdsKey = stringPreferencesKey("speedDialSongIds")
+val PreferredLyricsProviderKey = stringPreferencesKey("lyricsProvider")
+val LyricsProviderOrderKey = stringPreferencesKey("lyricsProviderOrder")
+
+enum class LibraryViewType {
+    LIST,
+    GRID,
+    ;
+
+    fun toggle() =
+        when (this) {
+            LIST -> GRID
+            GRID -> LIST
+        }
+}
+
+enum class QuickPicksDisplayMode {
+    HERO,
+    CARD,
+    LIST,
+}
+
+val QuickPicksDisplayModeKey = stringPreferencesKey("quickPicksDisplayMode")
+
+enum class SongFilter {
+    LIBRARY,
+    LIKED,
+    DOWNLOADED,
+}
+
+enum class ArtistFilter {
+    LIBRARY,
+    LIKED,
+}
+
+enum class AlbumFilter {
+    LIBRARY,
+    LIKED,
+    DOWNLOADED,
+    DOWNLOADED_FULL,
+}
+
+enum class AutoPlaylistSongSortType {
+    CREATE_DATE,
+    NAME,
+    ARTIST,
+    PLAY_TIME,
+}
+
+enum class MixSortType {
+    CREATE_DATE,
+    NAME,
+    LAST_UPDATED,
+}
+
+enum class GridItemSize {
+    BIG,
+    SMALL,
+}
+
+enum class MyTopFilter {
+    ALL_TIME,
+    DAY,
+    WEEK,
+    MONTH,
+    YEAR,
+    ;
+
+    fun toTimeMillis(): Long =
+        when (this) {
+            DAY -> {
+                LocalDateTime
+                    .now()
+                    .minusDays(1)
+                    .toInstant(ZoneOffset.UTC)
+                    .toEpochMilli()
+            }
+
+            WEEK -> {
+                LocalDateTime
+                    .now()
+                    .minusWeeks(1)
+                    .toInstant(ZoneOffset.UTC)
+                    .toEpochMilli()
+            }
+
+            MONTH -> {
+                LocalDateTime
+                    .now()
+                    .minusMonths(1)
+                    .toInstant(ZoneOffset.UTC)
+                    .toEpochMilli()
+            }
+
+            YEAR -> {
+                LocalDateTime
+                    .now()
+                    .minusMonths(12)
+                    .toInstant(ZoneOffset.UTC)
+                    .toEpochMilli()
+            }
+
+            ALL_TIME -> {
+                0
+            }
+        }
+}
+
+enum class QuickPicks {
+    QUICK_PICKS,
+    LAST_LISTEN,
+    DONT_SHOW,
+}
+
+enum class PreferredLyricsProvider {
+    YOULY_PLUS,
+    UNISON,
+    LRCLIB,
+}
+
+val DefaultLyricsProviderOrder =
+    listOf(
+        PreferredLyricsProvider.YOULY_PLUS,
+        PreferredLyricsProvider.UNISON,
+        PreferredLyricsProvider.LRCLIB,
+    )
+
+fun deserializeLyricsProviderOrder(orderStr: String?): List<PreferredLyricsProvider> {
+    if (orderStr.isNullOrBlank()) return DefaultLyricsProviderOrder
+
+    val parsed =
+        orderStr
+            .split(",")
+            .mapNotNull { name ->
+                PreferredLyricsProvider.entries.find { it.name == name.trim() }
+            }.distinct()
+
+    val missing = DefaultLyricsProviderOrder.filterNot { it in parsed }
+    return parsed + missing
+}
+
+enum class PlayerButtonsStyle {
+    DEFAULT,
+    SECONDARY,
+}
+
+enum class PlayerDesignStyle {
+    V1,
+    V2,
+    V3,
+    V4,
+    V5,
+    V6,
+    V7,
+    V8,
+    V9,
+}
+
+enum class PlayerBackgroundStyle {
+    DEFAULT,
+    GRADIENT,
+    CUSTOM,
+    BLUR,
+    COLORING,
+    BLUR_GRADIENT,
+    GLOW,
+    GLOW_ANIMATED,
+}
+
+enum class MiniPlayerBackgroundStyle {
+    THEME,
+    GRADIENT,
+    GLOW,
+}
+
+enum class HomeBackgroundStyle {
+    OFF,
+    TONAL,
+    MESH,
+}
+
+// Keys for customized background
+val PlayerCustomImageUriKey = stringPreferencesKey("playerCustomImageUri")
+val PlayerCustomBlurKey = floatPreferencesKey("playerCustomBlur")
+val PlayerCustomContrastKey = floatPreferencesKey("playerCustomContrast")
+val PlayerCustomBrightnessKey = floatPreferencesKey("playerCustomBrightness")
+
+val LyricsAnimationStyleKey = stringPreferencesKey("lyricsAnimationStyle")
+
+enum class LyricsAnimationStyle {
+    NONE,
+    FADE,
+    GLOW,
+    SLIDE,
+    KARAOKE,
+    APPLE,
+}
+
+val LyricsTextSizeKey = floatPreferencesKey("lyricsTextSize")
+val LyricsLineSpacingKey = floatPreferencesKey("lyricsLineSpacing")
+val LyricsLineBlurKey = booleanPreferencesKey("lyricsLineBlur")
+
+val TopSize = stringPreferencesKey("topSize")
+
+val HISTORY_DURATION_LEGACY_FLOAT_KEY = floatPreferencesKey("historyDuration")
+val HistoryDuration = intPreferencesKey("historyDuration")
+
+val PlayerButtonsStyleKey = stringPreferencesKey("player_buttons_style")
+val PlayerBackgroundStyleKey = stringPreferencesKey("playerBackgroundStyle")
+val ShowLyricsKey = booleanPreferencesKey("showLyrics")
+val ShowLyricsPlayerControlsKey = booleanPreferencesKey("showLyricsPlayerControls")
+val ShowLyricsRomanizationKey = booleanPreferencesKey("showLyricsRomanization")
+val ShowLyricsTranslationKey = booleanPreferencesKey("showLyricsTranslation")
+val LyricsTextPositionKey = stringPreferencesKey("lyricsTextPosition")
+val LyricsClickKey = booleanPreferencesKey("lyricsClick")
+val LyricsScrollKey = booleanPreferencesKey("lyricsScrollKey")
+val LyricsRomanizeJapaneseKey = booleanPreferencesKey("lyricsRomanizeJapanese")
+val LyricsRomanizeKoreanKey = booleanPreferencesKey("lyricsRomanizeKorean")
+val LyricsRomanizeChineseKey = booleanPreferencesKey("lyricsRomanizeChinese")
+val LyricsRomanizeHindiKey = booleanPreferencesKey("lyricsRomanizeHindi")
+val LyricsRomanizeOtherLanguagesKey = booleanPreferencesKey("lyricsRomanizeOtherLanguages")
+
+// Queue lyrics pre-load settings
+val PreloadQueueLyricsEnabledKey = booleanPreferencesKey("preload_queue_lyrics_enabled")
+val QueueLyricsPreloadCountKey = intPreferencesKey("queue_lyrics_preload_count")
+
+val PlayerVolumeKey = floatPreferencesKey("playerVolume")
+val RepeatModeKey = intPreferencesKey("repeatMode")
+
+val SearchSourceKey = stringPreferencesKey("searchSource")
+val SwipeThumbnailKey = booleanPreferencesKey("swipeThumbnail")
+val SwipeSensitivityKey = floatPreferencesKey("swipeSensitivity")
+
+enum class SearchSource {
+    LOCAL,
+    ONLINE,
+    ;
+
+    fun toggle() =
+        when (this) {
+            LOCAL -> ONLINE
+            ONLINE -> LOCAL
+        }
+}
+
+val VisitorDataKey = stringPreferencesKey("visitorData")
+val DataSyncIdKey = stringPreferencesKey("dataSyncId")
+val InnerTubeCookieKey = stringPreferencesKey("innerTubeCookie")
+val PoTokenKey = stringPreferencesKey("poToken")
+val AccountNameKey = stringPreferencesKey("accountName")
+val AccountEmailKey = stringPreferencesKey("accountEmail")
+val AccountChannelHandleKey = stringPreferencesKey("accountChannelHandle")
+val SavedAccountsKey = stringPreferencesKey("savedAccounts")
+val UseLoginForBrowse = booleanPreferencesKey("useLoginForBrowse")
+val SpotifySpDcKey = stringPreferencesKey("spotify_sp_dc")
+val SpotifySpKeyKey = stringPreferencesKey("spotify_sp_key")
+val SpotifyAccessTokenKey = stringPreferencesKey("spotify_access_token")
+val SpotifyAccessTokenExpiresAtKey = longPreferencesKey("spotify_access_token_expires_at")
+val SpotifyAccountNameKey = stringPreferencesKey("spotify_account_name")
+val SpotifyAccountAvatarUrlKey = stringPreferencesKey("spotify_account_avatar_url")
+val ShowSpotifyPlaylistsKey = booleanPreferencesKey("show_spotify_playlists")
+val EnableSpotifyKey = ShowSpotifyPlaylistsKey
+val UseSpotifyHomeKey = booleanPreferencesKey("use_spotify_home")
+val SpotifyLibraryPlaylistsCacheKey = stringPreferencesKey("spotify_library_playlists_cache")
+val SpotifyLikedSongsCacheKey = stringPreferencesKey("spotify_liked_songs_cache")
+val SpotifyProfileRecentItemsKey = stringPreferencesKey("spotify_profile_recent_items_json")
+val SpotifyProfileTopTracksKey = stringPreferencesKey("spotify_profile_top_tracks_json")
+val SpotifyProfileArtistsKey = stringPreferencesKey("spotify_profile_artists_json")
+val SpotifyProfileSectionsKey = stringPreferencesKey("spotify_profile_sections_json")
+val SpotifyProfileCacheTsKey = longPreferencesKey("spotify_profile_cache_ts")
+val UseSpotifySearchKey = booleanPreferencesKey("use_spotify_search")
+val SpotifySyncLikesKey = booleanPreferencesKey("spotify_sync_likes")
+val HideYtmLikedSongsKey = booleanPreferencesKey("hide_ytm_liked_songs")
+val EnableLosslessKey = booleanPreferencesKey("enable_lossless")
+val EnableQobuzKey = booleanPreferencesKey("enable_qobuz")
+val LosslessProviderOrderKey = stringPreferencesKey("lossless_provider_order")
+val MemoryCacheToggleKey = booleanPreferencesKey("memory_cache_toggle")
+val DownloadLocationUriKey = stringPreferencesKey("download_location_uri")
+val QobuzAppIdKey = stringPreferencesKey("qobuz_app_id")
+val QobuzAppSecretKey = stringPreferencesKey("qobuz_app_secret")
+val QobuzUserAuthTokenKey = stringPreferencesKey("qobuz_user_auth_token")
+
+val WebClientPoTokenEnabledKey = booleanPreferencesKey("webClientPoTokenEnabled")
+val PoTokenGvsKey = stringPreferencesKey("poTokenGvs")
+val PoTokenPlayerKey = stringPreferencesKey("poTokenPlayer")
+val UseVisitorDataKey = booleanPreferencesKey("useVisitorData")
+val PoTokenSourceUrlKey = stringPreferencesKey("poTokenSourceUrl")
+
+val LanguageCodeToName =
+    mapOf(
+        "en" to "English (US)",
+        "en-GB" to "English (UK)",
+        "en-NG" to "English (Nigeria)",
+        "ja" to "日本語",
+        "ko" to "한국어",
+        "vi" to "Tiếng Việt",
+        "zh" to "中文",
+        "zh-CN" to "简体中文",
+        "zh-TW" to "繁體中文",
+        "fr" to "Français",
+        "de" to "Deutsch",
+        "es" to "Español",
+        "pt" to "Português",
+        "pt-BR" to "Português (Brasil)",
+        "ru" to "Русский",
+        "it" to "Italiano",
+        "nl" to "Nederlands",
+        "pl" to "Polski",
+        "tr" to "Türkçe",
+        "ar" to "العربية",
+        "hi" to "हिन्दी",
+        "th" to "ไทย",
+        "id" to "Bahasa Indonesia",
+        "ms" to "Bahasa Melayu",
+        "uk" to "Українська",
+        "cs" to "Čeština",
+        "el" to "Ελληνικά",
+        "he" to "עברית",
+        "hu" to "Magyar",
+        "ro" to "Română",
+        "fi" to "Suomi",
+        "da" to "Dansk",
+        "no" to "Norsk",
+        "sv" to "Svenska",
+        "sk" to "Slovenčina",
+        "bg" to "Български",
+        "hr" to "Hrvatski",
+        "sr" to "Српски",
+        "lt" to "Lietuvių",
+        "lv" to "Latviešu",
+        "et" to "Eesti",
+    )
+
+// Languages that ship a values-*/strings.xml in app/src/main/res. The in-app UI language
+// picker is limited to these; LanguageCodeToName stays complete for YouTube content locale.
+val LanguageCodesWithUiResources =
+    setOf(
+        "en", "en-GB", "en-NG",
+        "ja", "ko", "vi",
+        "zh", "zh-CN", "zh-TW",
+        "fr", "de", "es",
+        "pt", "pt-BR", "ru",
+        "it", "nl", "pl",
+        "tr", "ar", "hi", "th",
+        "id", "ms", "uk",
+        "he", "ro", "sk", "et",
+    )
+
+val CountryCodeToName =
+    mapOf(
+        "JP" to "Japan",
+        "KR" to "South Korea",
+        "US" to "United States",
+        "GB" to "United Kingdom",
+        "CN" to "China",
+        "TW" to "Taiwan",
+        "HK" to "Hong Kong",
+        "FR" to "France",
+        "DE" to "Germany",
+        "ES" to "Spain",
+        "MX" to "Mexico",
+        "BR" to "Brazil",
+        "RU" to "Russia",
+        "IT" to "Italy",
+        "NL" to "Netherlands",
+        "PL" to "Poland",
+        "TR" to "Turkey",
+        "AU" to "Australia",
+        "CA" to "Canada",
+        "IN" to "India",
+        "ID" to "Indonesia",
+        "TH" to "Thailand",
+        "VN" to "Vietnam",
+        "NG" to "Nigeria",
+        "PH" to "Philippines",
+        "MY" to "Malaysia",
+        "SG" to "Singapore",
+        "AR" to "Argentina",
+        "CL" to "Chile",
+        "CO" to "Colombia",
+        "PE" to "Peru",
+        "ZA" to "South Africa",
+        "EG" to "Egypt",
+        "SA" to "Saudi Arabia",
+        "AE" to "United Arab Emirates",
+    )
+
+// App rating / star prompt preferences
+val LaunchCountKey = intPreferencesKey("launch_count")
+val OnboardingCompletedKey = booleanPreferencesKey("onboarding_completed")
+val HasPressedStarKey = booleanPreferencesKey("has_pressed_star")
+val RemindAfterKey = intPreferencesKey("remind_after")
+
+// Update settings
+val EnableUpdateNotificationKey = booleanPreferencesKey("enableUpdateNotification")
+val UpdateChannelKey = stringPreferencesKey("updateChannel")
+val LastUpdateCheckKey = longPreferencesKey("lastUpdateCheck")
+val LastNotifiedVersionKey = stringPreferencesKey("lastNotifiedVersion")
+
+val GitHubContributorsEtagKey = stringPreferencesKey("github_contributors_etag")
+val GitHubContributorsJsonKey = stringPreferencesKey("github_contributors_json")
+val GitHubContributorsLastCheckedAtKey = longPreferencesKey("github_contributors_last_checked_at")
+val GitHubTranslationContributorsJsonKey = stringPreferencesKey("github_translation_contributors_json")
+val GitHubTranslationContributorsLastCheckedAtKey = longPreferencesKey("github_translation_contributors_last_checked_at")
+
+val GitHubReleasesEtagKey = stringPreferencesKey("github_releases_etag")
+val GitHubReleasesJsonKey = stringPreferencesKey("github_releases_json")
+val GitHubReleasesLastCheckedAtKey = longPreferencesKey("github_releases_last_checked_at")
+val GitHubReleasesFingerprintKey = stringPreferencesKey("github_releases_fingerprint")
+val DismissedUpdateVersionKey = stringPreferencesKey("dismissed_update_version")
+
+enum class UpdateChannel {
+    STABLE,
+    NIGHTLY,
+    DAILY_NIGHTLY,
+}
+
+val SponsorBlockEnabledKey = booleanPreferencesKey("sponsorBlockEnabled")
+val SponsorBlockCategoriesKey = stringSetPreferencesKey("sponsorBlockCategories")
+val SponsorBlockApiUrlKey = stringPreferencesKey("sponsorBlockApiUrl")
+
+val DeviceAudioProfilesKey = stringPreferencesKey("deviceAudioProfiles")
+val DislikedSongIdsKey = stringSetPreferencesKey("dislikedSongIds")

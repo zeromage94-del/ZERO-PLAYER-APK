@@ -1,0 +1,144 @@
+package re.muwmix.yuma.ui.screens.playlist
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.navigation.NavController
+import re.muwmix.yuma.extensions.toMediaItem
+import re.muwmix.yuma.library.SmartPlaylistEngine
+import re.muwmix.yuma.library.SmartPlaylistPreset
+import re.muwmix.yuma.playback.queues.ListQueue
+import re.muwmix.yuma.ui.component.EmptyPlaceholder
+import re.muwmix.yuma.ui.component.YumaCollapsingScaffold
+import re.muwmix.yuma.ui.component.YumaTrackRow
+import re.muwmix.yuma.ui.component.rememberCollapseProgress
+import re.muwmix.yuma.ui.main.LocalDatabase
+import re.muwmix.yuma.ui.main.LocalPlayerConnection
+import re.muwmix.yuma.ui.utils.backToMain
+import re.muwmix.yuma.R
+
+@Composable
+fun SmartPlaylistScreen(
+    navController: NavController,
+    presetId: String,
+) {
+    val preset = remember(presetId) { SmartPlaylistPreset.fromId(presetId) }
+    val database = LocalDatabase.current
+    val playerConnection = LocalPlayerConnection.current
+    val allSongs by database.allSongs().collectAsStateWithLifecycle(initialValue = emptyList())
+    val allFormats by database.allFormats().collectAsStateWithLifecycle(initialValue = emptyList())
+    val formatsMap = remember(allFormats) { allFormats.associateBy { it.id } }
+
+    val songs = remember(preset, allSongs, formatsMap) {
+        SmartPlaylistEngine.evaluate(preset, allSongs, formatsMap)
+    }
+
+    val listState = rememberLazyListState()
+    val collapseProgress = rememberCollapseProgress(listState)
+
+    YumaCollapsingScaffold(
+        title = preset.title,
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+        onBack = navController::navigateUp,
+        onBackLongClick = navController::backToMain,
+        progressProvider = { collapseProgress.value },
+    ) { innerPadding ->
+        if (songs.isEmpty()) {
+            EmptyPlaceholder(
+                icon = R.drawable.music_note,
+                text = "Nenhuma faixa corresponde a \"${preset.title}\" ainda.",
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+            )
+        } else {
+            LazyColumn(
+                state = listState,
+                contentPadding = PaddingValues(
+                    top = innerPadding.calculateTopPadding() + 8.dp,
+                    bottom = innerPadding.calculateBottomPadding() + 120.dp,
+                    start = 16.dp,
+                    end = 16.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                item(key = "smart_header") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "${preset.subtitle} · ${songs.size} faixa(s)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Button(
+                                onClick = {
+                                    playerConnection?.playQueue(
+                                        ListQueue(
+                                            title = preset.title,
+                                            items = songs.map { it.toMediaItem() },
+                                        ),
+                                    )
+                                },
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text("Tocar")
+                            }
+                            FilledTonalButton(
+                                onClick = {
+                                    playerConnection?.playQueue(
+                                        ListQueue(
+                                            title = preset.title,
+                                            items = songs.shuffled().map { it.toMediaItem() },
+                                        ),
+                                    )
+                                },
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text("Aleatório")
+                            }
+                        }
+                    }
+                }
+
+                itemsIndexed(songs, key = { _, item -> item.id }) { index, song ->
+                    YumaTrackRow(
+                        song = song,
+                        onClick = {
+                            playerConnection?.playQueue(
+                                ListQueue(
+                                    title = preset.title,
+                                    items = songs.map { it.toMediaItem() },
+                                    startIndex = index,
+                                ),
+                            )
+                        },
+                    )
+                }
+            }
+        }
+    }
+}

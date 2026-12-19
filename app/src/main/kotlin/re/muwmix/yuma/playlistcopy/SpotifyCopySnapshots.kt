@@ -1,0 +1,80 @@
+/*
+ * YumaPlayer (2026) | Modified work by MuwMix
+ * ArchiveTune (2026) | Original work by © Rukamori
+ * GPL-3.0 License | Contributors: see git history
+ */
+
+package re.muwmix.yuma.playlistcopy
+
+import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
+import timber.log.Timber
+import java.io.File
+import java.io.IOException
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class SpotifyCopySnapshots
+    @Inject
+    constructor(
+        @ApplicationContext private val context: Context,
+    ) {
+        private val dir: File
+            get() = File(context.filesDir, DIR_NAME)
+
+        /** Músicas da última cópia sincronizada e o snapshot_id do Spotify naquele momento (se conhecido). */
+        data class Snapshot(
+            val songIds: Set<String>,
+            val snapshotId: String?,
+        )
+
+        fun read(spotifyId: String): Snapshot? {
+            val file = fileFor(spotifyId)
+            if (!file.exists()) return null
+            return try {
+                val lines = file.readLines()
+                val snapshotId =
+                    lines
+                        .firstOrNull()
+                        ?.takeIf { it.startsWith(SNAPSHOT_PREFIX) }
+                        ?.removePrefix(SNAPSHOT_PREFIX)
+                        ?.takeIf { it.isNotBlank() }
+                Snapshot(
+                    songIds = lines.filterTo(HashSet()) { it.isNotBlank() && !it.startsWith(SNAPSHOT_PREFIX) },
+                    snapshotId = snapshotId,
+                )
+            } catch (e: IOException) {
+                Timber.tag(TAG).w(e, "Could not read the copy snapshot of %s", spotifyId)
+                null
+            }
+        }
+
+        fun write(
+            spotifyId: String,
+            songIds: Collection<String>,
+            snapshotId: String?,
+        ) {
+            try {
+                dir.mkdirs()
+                val file = fileFor(spotifyId)
+                val temp = File(dir, "${file.name}.tmp")
+                val header = snapshotId?.takeIf { it.isNotBlank() }?.let { listOf(SNAPSHOT_PREFIX + it) }.orEmpty()
+                temp.writeText((header + songIds).joinToString("\n"))
+                if (!temp.renameTo(file)) {
+                    file.delete()
+                    temp.renameTo(file)
+                }
+            } catch (e: IOException) {
+                Timber.tag(TAG).w(e, "Could not write the copy snapshot of %s", spotifyId)
+            }
+        }
+
+        private fun fileFor(spotifyId: String) = File(dir, spotifyId.filter { it.isLetterOrDigit() } + ".txt")
+
+        private companion object {
+            const val TAG = "SpotifyCopySnapshots"
+            const val DIR_NAME = "spotify_copy_tracks"
+            const val SNAPSHOT_PREFIX = "#snapshot:"
+        }
+    }

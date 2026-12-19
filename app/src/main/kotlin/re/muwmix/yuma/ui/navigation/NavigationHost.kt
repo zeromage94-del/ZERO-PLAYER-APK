@@ -1,0 +1,211 @@
+package re.muwmix.yuma.ui.navigation
+
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.TopAppBarScrollBehavior
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.util.fastAny
+import androidx.compose.ui.util.fastFirstOrNull
+import androidx.navigation.NavHostController
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.navArgument
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
+import re.muwmix.yuma.BuildConfig
+import re.muwmix.yuma.constants.UpdateChannel
+import re.muwmix.yuma.defaultUpdateChannel
+import re.muwmix.yuma.ui.component.HighFrameRateWhile
+import re.muwmix.yuma.ui.navigation.navigationEnterTransition
+import re.muwmix.yuma.ui.navigation.navigationExitTransition
+import re.muwmix.yuma.ui.navigation.navigationPopEnterTransition
+import re.muwmix.yuma.ui.navigation.navigationPopExitTransition
+import re.muwmix.yuma.ui.screens.Screens
+import re.muwmix.yuma.ui.screens.settings.NavigationTab
+import re.muwmix.yuma.ui.screens.settings.SettingsScreen
+import re.muwmix.yuma.ui.screens.settings.UpdateScreen
+import re.muwmix.yuma.ui.state.UpdateState
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
+@Composable
+fun NavigationHost(
+    navController: NavHostController,
+    topAppBarScrollBehavior: TopAppBarScrollBehavior,
+    hazeState: HazeState? = null,
+    updateState: UpdateState,
+    modifier: Modifier = Modifier,
+    homeScrollConnection: NestedScrollConnection? = null,
+    searchScrollConnection: NestedScrollConnection? = null,
+    onClearUpdateBadge: () -> Unit = {},
+    disableAnimations: Boolean = false,
+    isTvDevice: Boolean = false,
+    contentAreaFocusRequester: FocusRequester = remember { FocusRequester() },
+    tabOpenedFromShortcut: NavigationTab? = null,
+    defaultOpenTab: NavigationTab = NavigationTab.HOME,
+    navigationItems: List<Screens> = remember(isTvDevice) {
+        if (isTvDevice) Screens.TvMainScreens else Screens.MainScreens
+    },
+    @Suppress("UNUSED_PARAMETER") updateChannel: UpdateChannel = defaultUpdateChannel,
+) {
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val (previousTab) = rememberSaveable { mutableStateOf("home") }
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE", "UNUSED_VARIABLE")
+    var transitionDirection = AnimatedContentTransitionScope.SlideDirection.Left
+
+    if (navigationItems.fastAny { it.route == navBackStackEntry?.destination?.route }) {
+        if (navigationItems.fastAny { it.route == previousTab }) {
+            val curIndex =
+                navigationItems.indexOf(
+                    navigationItems.fastFirstOrNull {
+                        it.route == navBackStackEntry?.destination?.route
+                    },
+                )
+
+            val prevIndex =
+                navigationItems.indexOf(
+                    navigationItems.fastFirstOrNull {
+                        it.route == previousTab
+                    },
+                )
+
+            if (prevIndex > curIndex) {
+                AnimatedContentTransitionScope.SlideDirection.Right.also {
+                    transitionDirection = it
+                }
+            }
+        }
+    }
+
+    val topLevelScreens = remember(navigationItems) {
+        navigationItems.map(Screens::route)
+    }
+
+    // Two screens are on display only while one replaces the other.
+    val visibleEntries by navController.visibleEntries.collectAsStateWithLifecycle()
+    HighFrameRateWhile(inMotion = { visibleEntries.size > 1 }) {
+        // Keep the single Modifier.hazeSource() OUTSIDE SharedTransitionLayout so sharedBounds
+        // overlay RenderNodes stay strictly nested below the Haze capture layer (acyclic tree).
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (hazeState != null) Modifier.hazeSource(hazeState) else Modifier),
+        ) {
+            SharedTransitionLayout {
+                CompositionLocalProvider(LocalSharedTransitionScope provides this) {
+                    NavHost(
+                        navController = navController,
+                        startDestination =
+                            when (tabOpenedFromShortcut ?: defaultOpenTab) {
+                                NavigationTab.HOME -> Screens.Home.route
+                                NavigationTab.LIBRARY -> Screens.Library.route
+                                else -> Screens.Home.route
+                            },
+                        enterTransition = {
+                            navigationEnterTransition(
+                                disableAnimations = disableAnimations,
+                                topLevelScreens = topLevelScreens,
+                            )
+                        },
+                        exitTransition = {
+                            navigationExitTransition(
+                                disableAnimations = disableAnimations,
+                                topLevelScreens = topLevelScreens,
+                            )
+                        },
+                        popEnterTransition = {
+                            navigationPopEnterTransition(
+                                disableAnimations = disableAnimations,
+                                topLevelScreens = topLevelScreens,
+                            )
+                        },
+                        popExitTransition = {
+                            navigationPopExitTransition(
+                                disableAnimations = disableAnimations,
+                                topLevelScreens = topLevelScreens,
+                            )
+                        },
+                        modifier =
+                            modifier
+                                .then(
+                                    if (isTvDevice) {
+                                        Modifier
+                                            .focusRequester(contentAreaFocusRequester)
+                                            .focusGroup()
+                                            .focusable()
+                                    } else {
+                                        Modifier
+                                    },
+                                ).nestedScroll(
+                                    topAppBarScrollBehavior.nestedScrollConnection,
+                                ),
+                    ) {
+                        if (BuildConfig.UPDATER_AVAILABLE) {
+                            yumaComposable(
+                                route = SettingsRoutes.UPDATE_PATTERN,
+                                arguments =
+                                    listOf(
+                                        navArgument("autostart") {
+                                            type = NavType.StringType
+                                            nullable = true
+                                            defaultValue = null
+                                        },
+                                        navArgument("download") {
+                                            type = NavType.StringType
+                                            nullable = true
+                                            defaultValue = null
+                                        },
+                                    ),
+                            ) { backStackEntry ->
+                                val autostart = backStackEntry.arguments?.let { args ->
+                                    val raw = args.getString("autostart") ?: args.getString("download")
+                                    raw == "1" || raw.equals("true", ignoreCase = true)
+                                } ?: false
+
+                                UpdateScreen(
+                                    navController = navController,
+                                    onUpToDate = onClearUpdateBadge,
+                                    autostart = autostart,
+                                )
+                            }
+                        }
+
+                        yumaComposable(SettingsRoutes.ROOT) {
+                            SettingsScreen(
+                                navController = navController,
+                                updateState = updateState,
+                                onClearUpdateBadge = onClearUpdateBadge,
+                            )
+                        }
+
+                        navigationBuilder(
+                            navController,
+                            topAppBarScrollBehavior,
+                            updateState,
+                            disableAnimations,
+                            homeScrollConnection = homeScrollConnection,
+                            searchScrollConnection = searchScrollConnection,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

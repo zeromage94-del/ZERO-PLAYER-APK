@@ -3,12 +3,12 @@
  * GPL-3.0 License | Contributors: see git history
  */
 
-package moe.rukamori.archivetune.spotify.api
+package re.muwmix.yuma.spotify.api
 
 import io.ktor.client.request.parameter
 import kotlinx.serialization.Serializable
-import moe.rukamori.archivetune.spotify.SpotifyGraphqlClient
-import moe.rukamori.archivetune.spotify.models.SpotifyTrack
+import re.muwmix.yuma.spotify.SpotifyGraphqlClient
+import re.muwmix.yuma.spotify.models.SpotifyTrack
 
 @Serializable
 internal data class SpotifySeveralTracksResponse(

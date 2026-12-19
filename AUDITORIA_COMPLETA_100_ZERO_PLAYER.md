@@ -1,6 +1,6 @@
 # AUDITORIA COMPLETA 100% — ZERO PLAYER (`v2.0.0` / `versionCode 29`)
 
-- **Aplicativo:** Zero Player (`applicationId`: `com.zeromage.zeroplayer`, namespace interno: `moe.rukamori.archivetune`)
+- **Aplicativo:** Zero Player (`applicationId`: `com.zeromage.zeroplayer`, namespace interno: `re.muwmix.yuma`)
 - **Commit auditado:** `HEAD 7df2ea9` (repositório `https://github.com/zeromage94-del/ZERO-PLAYER-APK`)
 - **Escopo:** Auditoria consolidada **100%** (Lote 1 + Lote 2 + Manifest + Banco Room + Pipeline Audiófilo/DAC + Downloads Qobuz/YouTube + Spotify/YouTube Playlists + UI/Shaders + IA OpenAI + Código Morto)
 - **Missão do Produto (Invariantes Obrigatórias):**
@@ -61,12 +61,12 @@
   6. Garantir `upsert` do `SongEntity` (em vez de `update` em linha inexistente) ao marcar `dateDownload`.
 
 ### [P0-3] Persistência da fila quebrada pelo R8 (`InvalidClassException: zv6` em `queue.bin`) *(Lote 1 + confirmado no Lote 2 em `database/.../MediaMetadata.kt`)*
-- **Arquivos/Linhas:** `app/proguard-rules.pro:105-109`, `database/src/main/kotlin/moe/rukamori/archivetune/models/MediaMetadata.kt:20-59`, persistência de `PersistQueue` (`queue.bin`).
-- **Causa raiz:** `proguard-rules.pro` mantém `PersistQueue`, mas não mantém `moe.rukamori.archivetune.models.MediaMetadata**` (que implementa `java.io.Serializable` no módulo `:database`). Em build Release (R8), `MediaMetadata` é ofuscada para `zv6`, quebrando a desserialização entre compilações.
+- **Arquivos/Linhas:** `app/proguard-rules.pro:105-109`, `database/src/main/kotlin/re/muwmix/yuma/models/MediaMetadata.kt:20-59`, persistência de `PersistQueue` (`queue.bin`).
+- **Causa raiz:** `proguard-rules.pro` mantém `PersistQueue`, mas não mantém `re.muwmix.yuma.models.MediaMetadata**` (que implementa `java.io.Serializable` no módulo `:database`). Em build Release (R8), `MediaMetadata` é ofuscada para `zv6`, quebrando a desserialização entre compilações.
 - **Correção exata:**
   1. Substituir `ObjectInputStream`/`ObjectOutputStream` (`queue.bin`) por JSON versionado (`queue_v2.json` via `kotlinx.serialization`, escrita atômica `.tmp` + `renameTo`).
   2. Na inicialização, se `queue_v2.json` não existir, tentar ler `queue.bin` legado dentro de `runCatching` (e apagá-lo se corrompido/incompatível).
-  3. Adicionar regra defensiva em `app/proguard-rules.pro`: `-keep class moe.rukamori.archivetune.models.MediaMetadata** { *; }`.
+  3. Adicionar regra defensiva em `app/proguard-rules.pro`: `-keep class re.muwmix.yuma.models.MediaMetadata** { *; }`.
 
 ### [P0-4] Fluxo de permissões ausente/quebrado na inicialização (Android 10–15+) *(Lote 1)*
 - **Arquivos/Linhas:** `PermissionsPage`, `OnboardingRepository.kt:39`, `SettingsScreen.kt:80-90`.
@@ -94,7 +94,7 @@
   3. Marcar `appId` e estado de secret ativo com `@Volatile` ou `AtomicReference`.
 
 ### [P0-7] Migração Room `v39 → v40` sobrescrita por `UniversalMigration` + `SchemaTools` incompatível com FTS4 (`song_fts`) → Perda/Corrupção de Banco *(NOVO — Lote 2)*
-- **Arquivos/Linhas:** `database/src/main/kotlin/moe/rukamori/archivetune/db/MusicDatabase.kt:288-303, 379-482, 661-682`.
+- **Arquivos/Linhas:** `database/src/main/kotlin/re/muwmix/yuma/db/MusicDatabase.kt:288-303, 379-482, 661-682`.
 - **Causa raiz:**
   1. Em `MusicDatabase.kt:289-292`, `universalMigrations` gera `UniversalMigration(from, 40)` filtrando apenas `it !in 33..35 && it != 38` — **NÃO exclui `39`**!
   2. Em `MusicDatabase.kt:295-303`, `*universalMigrations` é passado **DEPOIS** de `MIGRATION_39_40`. No `MigrationContainer` do Room, a segunda migração com o mesmo `(39, 40)` **sobrescreve** a primeira → **`MIGRATION_39_40` NUNCA É EXECUTADA**!
@@ -452,7 +452,7 @@ Execute as fases **estritamente nesta ordem**, fazendo commits pequenos e verifi
 ### FASE 1 — Bloqueadores P0 de Crash, Banco, Segurança e Persistência
 1. **[P0-1]** Corrigir rotas em `IntegrationScreen.kt` (`"settings/ai_integration"` e `"settings/services"`) via constantes compartilhadas e auditar 100% das chamadas `navController.navigate(...)` contra o NavGraph.
 2. **[P0-7]** Corrigir `MusicDatabase.kt`: excluir `39` de `universalMigrations`, ensinar `SchemaTools` a ignorar shadow tables `song_fts_*` e executar `INSERT INTO song_fts(song_fts) VALUES('rebuild')`. Criar migração limpa `v40 → v41` adicionando índices `song(isrc)`, `song(liked)`, `song(inLibrary)` e `event(timestamp)` ([P1-18]). Corrigir leaks de `DatabaseCallback.onOpen`, `blockedArtist*Cache` e entidades [P1-17]. Atualizar `PlaylistSourceMigrationTest.kt`.
-3. **[P0-3]** Migrar persistência de fila (`queue.bin`) para JSON versionado (`queue_v2.json` com `kotlinx.serialization`, escrita atômica) com fallback seguro e limpeza de `.bin` legado + `-keep class moe.rukamori.archivetune.models.MediaMetadata** { *; }` em `proguard-rules.pro`.
+3. **[P0-3]** Migrar persistência de fila (`queue.bin`) para JSON versionado (`queue_v2.json` com `kotlinx.serialization`, escrita atômica) com fallback seguro e limpeza de `.bin` legado + `-keep class re.muwmix.yuma.models.MediaMetadata** { *; }` em `proguard-rules.pro`.
 4. **[P0-10 & P0-4]** Endurecer `AndroidManifest.xml` (`DebugActivity exported="false"`, remover `FOREGROUND_SERVICE_MICROPHONE`, confirmar grep de `Visualizer` e remover `RECORD_AUDIO` + `OnboardingRepository.kt:39`, adicionar `WRITE_EXTERNAL_STORAGE maxSdkVersion="28"`, `uses-feature usb.host required="false"`, deep link Spotify `/track/`, remover `org.apache.http.legacy`, implementar `onTimeout` em `ExoDownloadService`). Corrigir fluxo de permissões + `ON_RESUME` em `SettingsScreen` + `ACTION_APPLICATION_DETAILS_SETTINGS`.
 
 ### FASE 2 — Downloads FLAC (Qobuz) + Playlists Spotify & YouTube Music (FLAC / MP3 320 / YouTube Opus)

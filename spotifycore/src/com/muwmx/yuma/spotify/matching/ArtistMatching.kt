@@ -1,4 +1,4 @@
-package moe.rukamori.archivetune.spotify.matching
+package re.muwmix.yuma.spotify.matching
 
 /**
  * Shared artist-matching primitives extracted from [MatchScorer] so a future

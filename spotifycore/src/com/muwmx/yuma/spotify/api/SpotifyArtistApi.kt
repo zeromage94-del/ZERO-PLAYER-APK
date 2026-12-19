@@ -4,21 +4,21 @@
  * GPL-3.0 License | Contributors: see git history
  */
 
-package moe.rukamori.archivetune.spotify.api
+package re.muwmix.yuma.spotify.api
 
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
-import moe.rukamori.archivetune.spotify.ArtistTopTracksResponse
-import moe.rukamori.archivetune.spotify.RelatedArtistsResponse
-import moe.rukamori.archivetune.spotify.Spotify.SpotifyException
-import moe.rukamori.archivetune.spotify.SpotifyGraphqlClient
-import moe.rukamori.archivetune.spotify.SpotifyParsers
-import moe.rukamori.archivetune.spotify.arr
-import moe.rukamori.archivetune.spotify.models.SpotifyArtist
-import moe.rukamori.archivetune.spotify.obj
-import moe.rukamori.archivetune.spotify.str
+import re.muwmix.yuma.spotify.ArtistTopTracksResponse
+import re.muwmix.yuma.spotify.RelatedArtistsResponse
+import re.muwmix.yuma.spotify.Spotify.SpotifyException
+import re.muwmix.yuma.spotify.SpotifyGraphqlClient
+import re.muwmix.yuma.spotify.SpotifyParsers
+import re.muwmix.yuma.spotify.arr
+import re.muwmix.yuma.spotify.models.SpotifyArtist
+import re.muwmix.yuma.spotify.obj
+import re.muwmix.yuma.spotify.str
 
 object SpotifyArtistApi {
     suspend fun artist(artistId: String): Result<SpotifyArtist> =

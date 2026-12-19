@@ -1,0 +1,116 @@
+package re.muwmix.yuma.spotify
+
+import android.content.Context
+import androidx.datastore.preferences.core.edit
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+import re.muwmix.yuma.constants.SpotifyProfileArtistsKey
+import re.muwmix.yuma.constants.SpotifyProfileCacheTsKey
+import re.muwmix.yuma.constants.SpotifyProfileRecentItemsKey
+import re.muwmix.yuma.constants.SpotifyProfileSectionsKey
+import re.muwmix.yuma.constants.SpotifyProfileTopTracksKey
+import re.muwmix.yuma.models.SpotifyRecentItem
+import re.muwmix.yuma.spotify.models.SpotifyArtist
+import re.muwmix.yuma.spotify.models.SpotifyTrack
+import re.muwmix.yuma.utils.dataStore
+import javax.inject.Inject
+import javax.inject.Singleton
+
+data class SpotifyProfileCachedData(
+    val recentItems: List<SpotifyRecentItem> = emptyList(),
+    val topTracks: List<SpotifyTrack> = emptyList(),
+    val frequentArtists: List<SpotifyArtist> = emptyList(),
+    val sections: List<SpotifyHomeSection> = emptyList(),
+    val timestamp: Long = 0L,
+)
+
+@Singleton
+class SpotifyProfileCache @Inject constructor(
+    @ApplicationContext private val context: Context,
+) {
+    private val json = Json { ignoreUnknownKeys = true; isLenient = true; encodeDefaults = true }
+
+    suspend fun restoreFromDataStore(): SpotifyProfileCachedData {
+        val prefs = context.dataStore.data.firstOrNull() ?: return SpotifyProfileCachedData()
+        val ts = prefs[SpotifyProfileCacheTsKey] ?: 0L
+        val recentItemsJson = prefs[SpotifyProfileRecentItemsKey]
+        val topTracksJson = prefs[SpotifyProfileTopTracksKey]
+        val artistsJson = prefs[SpotifyProfileArtistsKey]
+        val sectionsJson = prefs[SpotifyProfileSectionsKey]
+
+        val recentItems = recentItemsJson?.let {
+            runCatching { json.decodeFromString(ListSerializer(SpotifyRecentItem.serializer()), it) }.getOrNull()
+        }.orEmpty()
+
+        val topTracks = topTracksJson?.let {
+            runCatching { json.decodeFromString(ListSerializer(SpotifyTrack.serializer()), it) }.getOrNull()
+        }.orEmpty()
+
+        val artists = artistsJson?.let {
+            runCatching { json.decodeFromString(ListSerializer(SpotifyArtist.serializer()), it) }.getOrNull()
+        }.orEmpty()
+
+        val sections = sectionsJson?.let {
+            runCatching { json.decodeFromString(ListSerializer(SpotifyHomeSection.serializer()), it) }.getOrNull()
+        }.orEmpty()
+
+        return SpotifyProfileCachedData(
+            recentItems = recentItems,
+            topTracks = topTracks,
+            frequentArtists = artists,
+            sections = sections,
+            timestamp = ts,
+        )
+    }
+
+    suspend fun persistToDataStore(
+        recentItems: List<SpotifyRecentItem>,
+        topTracks: List<SpotifyTrack>,
+        frequentArtists: List<SpotifyArtist>,
+        sections: List<SpotifyHomeSection> = emptyList(),
+    ) {
+        val compactSections =
+            sections
+                .take(MAX_CACHED_SECTIONS)
+                .map { section ->
+                    section.copy(
+                        tracks = section.tracks.take(MAX_ITEMS_PER_SECTION),
+                        artists = section.artists.take(MAX_ITEMS_PER_SECTION),
+                        albums = section.albums.take(MAX_ITEMS_PER_SECTION),
+                        playlists = section.playlists.take(MAX_ITEMS_PER_SECTION),
+                    )
+                }
+        context.dataStore.edit { prefs ->
+            prefs[SpotifyProfileCacheTsKey] = System.currentTimeMillis()
+            if (recentItems.isNotEmpty()) {
+                runCatching { prefs[SpotifyProfileRecentItemsKey] = json.encodeToString(ListSerializer(SpotifyRecentItem.serializer()), recentItems) }
+            }
+            if (topTracks.isNotEmpty()) {
+                runCatching { prefs[SpotifyProfileTopTracksKey] = json.encodeToString(ListSerializer(SpotifyTrack.serializer()), topTracks) }
+            }
+            if (frequentArtists.isNotEmpty()) {
+                runCatching { prefs[SpotifyProfileArtistsKey] = json.encodeToString(ListSerializer(SpotifyArtist.serializer()), frequentArtists) }
+            }
+            if (compactSections.isNotEmpty()) {
+                runCatching { prefs[SpotifyProfileSectionsKey] = json.encodeToString(ListSerializer(SpotifyHomeSection.serializer()), compactSections) }
+            }
+        }
+    }
+
+    suspend fun clearCache() {
+        context.dataStore.edit { prefs ->
+            prefs.remove(SpotifyProfileRecentItemsKey)
+            prefs.remove(SpotifyProfileTopTracksKey)
+            prefs.remove(SpotifyProfileArtistsKey)
+            prefs.remove(SpotifyProfileSectionsKey)
+            prefs.remove(SpotifyProfileCacheTsKey)
+        }
+    }
+
+    private companion object {
+        const val MAX_CACHED_SECTIONS = 6
+        const val MAX_ITEMS_PER_SECTION = 10
+    }
+}

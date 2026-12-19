@@ -4,27 +4,27 @@
  * GPL-3.0 License | Contributors: see git history
  */
 
-package moe.rukamori.archivetune.spotify.api
+package re.muwmix.yuma.spotify.api
 
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
-import moe.rukamori.archivetune.spotify.Spotify
-import moe.rukamori.archivetune.spotify.Spotify.SpotifyException
-import moe.rukamori.archivetune.spotify.SpotifyGraphqlClient
-import moe.rukamori.archivetune.spotify.SpotifyParsers
-import moe.rukamori.archivetune.spotify.arr
-import moe.rukamori.archivetune.spotify.int
-import moe.rukamori.archivetune.spotify.obj
-import moe.rukamori.archivetune.spotify.str
-import moe.rukamori.archivetune.spotify.models.SpotifyLibraryItem
-import moe.rukamori.archivetune.spotify.models.SpotifyPaging
-import moe.rukamori.archivetune.spotify.models.SpotifyPlaylist
-import moe.rukamori.archivetune.spotify.models.SpotifyPlaylistOwner
-import moe.rukamori.archivetune.spotify.models.SpotifyPlaylistTrack
-import moe.rukamori.archivetune.spotify.models.SpotifyPlaylistTracksRef
+import re.muwmix.yuma.spotify.Spotify
+import re.muwmix.yuma.spotify.Spotify.SpotifyException
+import re.muwmix.yuma.spotify.SpotifyGraphqlClient
+import re.muwmix.yuma.spotify.SpotifyParsers
+import re.muwmix.yuma.spotify.arr
+import re.muwmix.yuma.spotify.int
+import re.muwmix.yuma.spotify.obj
+import re.muwmix.yuma.spotify.str
+import re.muwmix.yuma.spotify.models.SpotifyLibraryItem
+import re.muwmix.yuma.spotify.models.SpotifyPaging
+import re.muwmix.yuma.spotify.models.SpotifyPlaylist
+import re.muwmix.yuma.spotify.models.SpotifyPlaylistOwner
+import re.muwmix.yuma.spotify.models.SpotifyPlaylistTrack
+import re.muwmix.yuma.spotify.models.SpotifyPlaylistTracksRef
 
 object SpotifyPlaylistQueryApi {
     suspend fun myPlaylists(
@@ -178,7 +178,7 @@ object SpotifyPlaylistQueryApi {
             SpotifyPlaylist(
                 id = playlistId,
                 name = playlist.str("name") ?: "",
-                description = moe.rukamori.archivetune.spotify.parser.SpotifyText.plain(playlist.str("description")),
+                description = re.muwmix.yuma.spotify.parser.SpotifyText.plain(playlist.str("description")),
                 images = images,
                 owner =
                     SpotifyPlaylistOwner(
