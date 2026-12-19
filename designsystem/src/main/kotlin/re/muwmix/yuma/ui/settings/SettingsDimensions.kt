@@ -23,6 +23,7 @@ import re.muwmix.yuma.LocalAnimationsDisabled
 object SettingsDimensions {
     // Tokens de espaçamento e raio usados pelas telas portadas do Yuma.
     val SpaceS: Dp = 8.dp
+    val SpaceM: Dp = 12.dp
     val SpaceL: Dp = 16.dp
     val RadiusL: Dp = 16.dp
 

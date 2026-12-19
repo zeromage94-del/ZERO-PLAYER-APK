@@ -129,43 +129,7 @@ fun ArtistHeroContent(
             modifier = Modifier.padding(horizontal = 24.dp),
         )
 
-        // Artist Description (expandable)
-        val description = artistPage?.description
-        if (!description.isNullOrBlank()) {
-            var isExpanded by rememberSaveable { mutableStateOf(false) }
-            val maxLines = if (isExpanded) Int.MAX_VALUE else 4
-
-            Column(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 8.dp)
-                        .combinedClickable(
-                            onClick = { isExpanded = !isExpanded },
-                            onLongClick = {},
-                        ),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    maxLines = maxLines,
-                    overflow = TextOverflow.Ellipsis,
-                )
-
-                if (!isExpanded) {
-                    Text(
-                        text = stringResource(R.string.more),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                }
-            }
-        }
+        // A biografia fica na seção "Sobre" (ArtistAboutSection), abaixo das seções do artista.
 
         val songsLabel = stringResource(R.string.songs)
         val albumsLabel = stringResource(R.string.albums)
