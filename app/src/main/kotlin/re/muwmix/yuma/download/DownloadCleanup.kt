@@ -51,21 +51,34 @@ data class InferiorCopies(
 object DownloadCleanupPlanner {
     private const val LENGTH_TOLERANCE_SECONDS = 2.0
 
+    /** Pastas do app, a atual primeiro. Download/Zeroplayer: a pasta escolhida pelas versões antigas. */
+    val AppRoots = listOf("Music/ZeroPlayer/", "Music/YumaPlayer/", "Download/Zeroplayer/")
+
     /**
-     * Cópias da mesma faixa na mesma pasta de álbum. Fica a melhor: FLAC antes de MP3, mais bits, maior taxa e,
-     * entre iguais, o nome mais curto (sem o "(1)"). Na dúvida (arquivo ilegível, duração desconhecida ou
-     * diferente) o arquivo não entra na lista.
+     * Pasta do álbum sem a raiz do app: "Music/ZeroPlayer/America/America/" e
+     * "Download/Zeroplayer/America/America/" são o mesmo álbum baixado duas vezes.
      */
-    fun inferiorCopies(files: List<CleanupFile>): List<InferiorCopies> {
-        val byPath = files.filter { it.healthy }.associateBy { it.folder + it.name }
-        return LibraryCheck.duplicateGroups(byPath.keys).mapNotNull { paths ->
-            val group = paths.mapNotNull(byPath::get)
+    fun albumPath(folder: String): String =
+        AppRoots.firstOrNull { folder.startsWith(it, ignoreCase = true) }?.let { folder.substring(it.length) } ?: folder
+
+    private fun isInCurrentRoot(file: CleanupFile): Boolean = file.folder.startsWith(AppRoots.first(), ignoreCase = true)
+
+    /** Chave de cópia: a mesma faixa no mesmo álbum, em qualquer uma das pastas do app. */
+    fun copyKey(file: CleanupFile): String = LibraryCheck.duplicateKey(albumPath(file.folder) + file.name)
+
+    /**
+     * Cópias da mesma faixa na mesma pasta de álbum, também entre as pastas do app (a mesma faixa em
+     * Music/ZeroPlayer e em Download/Zeroplayer). Fica a melhor: FLAC antes de MP3, mais bits, maior taxa,
+     * entre iguais a da pasta atual e depois o nome mais curto (sem o "(1)"). Na dúvida (arquivo ilegível,
+     * duração desconhecida ou diferente) o arquivo não entra na lista.
+     */
+    fun inferiorCopies(files: List<CleanupFile>): List<InferiorCopies> =
+        files.filter { it.healthy }.groupBy(::copyKey).values.filter { it.size > 1 }.mapNotNull { group ->
             val best = group.maxWithOrNull(Quality) ?: return@mapNotNull null
             val extras =
                 group.filter { it !== best && LibraryCheck.sameTrack(best.stem, it.stem) && sameLength(best, it) }
             if (extras.isEmpty()) null else InferiorCopies(best, extras)
         }
-    }
 
     /**
      * Cópias da mesma faixa em QUALQUER pasta (Arquivos locais): mesmo título, versão e artista principal nas
@@ -99,6 +112,7 @@ object DownloadCleanupPlanner {
             { it.isFlac },
             { it.info?.bitsPerSample ?: 0 },
             { it.info?.sampleRate ?: 0 },
+            { isInCurrentRoot(it) },
             { -it.name.length },
         )
 
@@ -126,10 +140,9 @@ class DownloadCleaner(
         withContext(Dispatchers.IO) {
             val files = list()
             // Ler o cabeçalho custa: só de quem divide o nome com outro arquivo da pasta.
-            val shared = LibraryCheck.duplicateGroups(files.map { it.folder + it.name }).flatten().toSet()
-            DownloadCleanupPlanner.inferiorCopies(
-                files.filter { it.folder + it.name in shared }.map(::withQuality),
-            )
+            val shared =
+                files.groupBy(DownloadCleanupPlanner::copyKey).values.filter { it.size > 1 }.flatten()
+            DownloadCleanupPlanner.inferiorCopies(shared.map(::withQuality))
         }
 
     /** Cópias repetidas entre todas as pastas de música do aparelho (tela Arquivos locais). */
@@ -261,7 +274,7 @@ class DownloadCleaner(
                 MediaStore.MediaColumns.DURATION,
             ),
             "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?",
-            arrayOf("${Environment.DIRECTORY_MUSIC}/$root/%"),
+            arrayOf("$root%"),
             null,
         )?.use { c ->
             while (c.moveToNext()) {
@@ -280,10 +293,10 @@ class DownloadCleaner(
 
     @Suppress("DEPRECATION")
     private fun listFiles(root: String): List<CleanupFile> {
-        val music = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
-        return File(music, root).walkTopDown().filter { it.isFile }.map { file ->
+        val storage = Environment.getExternalStorageDirectory()
+        return File(storage, root).walkTopDown().filter { it.isFile }.map { file ->
             CleanupFile(
-                folder = file.parentFile?.relativeTo(music)?.invariantSeparatorsPath.orEmpty() + "/",
+                folder = file.parentFile?.relativeTo(storage)?.invariantSeparatorsPath.orEmpty() + "/",
                 name = file.name,
                 size = file.length(),
                 uri = Uri.fromFile(file),
@@ -298,7 +311,7 @@ class DownloadCleaner(
         /** Teto do Android por pedido; o que passar disso fica para o próximo toque. */
         const val MAX_PER_REQUEST = 2_000
         const val REVIEW_FOLDER = "_Revisar (Zero Player)"
-        val Roots = listOf(DownloadStorage.ROOT_DIR, DownloadStorage.LEGACY_ROOT_DIR)
+        val Roots = DownloadCleanupPlanner.AppRoots
         val Extensions = listOf(".flac", ".mp3")
         val LocalExtensions = listOf(".flac", ".mp3", ".m4a", ".opus", ".ogg", ".wav", ".aac")
     }

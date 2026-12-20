@@ -134,12 +134,15 @@ object LibraryCheck {
 
     /** Agrupa nomes (com caminho) que representam a mesma faixa: duplicatas. */
     fun duplicateGroups(paths: Collection<String>): List<List<String>> =
-        paths.groupBy { p ->
-            val stem = p.substringAfterLast('/').substringBeforeLast('.')
-            val dir = p.substringBeforeLast('/', "")
-            dir.lowercase() + "|" + normalizedKey(stem) + "|" + versionTags(stem).sorted().joinToString(",") +
-                "|" + detailKeys(stem).sorted().joinToString(",")
-        }.values.filter { it.size > 1 }
+        paths.groupBy(::duplicateKey).values.filter { it.size > 1 }
+
+    /** Mesma chave = mesma faixa na mesma pasta (nome com variação mínima: "(1)", acento, caixa). */
+    fun duplicateKey(path: String): String {
+        val stem = path.substringAfterLast('/').substringBeforeLast('.')
+        val dir = path.substringBeforeLast('/', "")
+        return dir.lowercase() + "|" + normalizedKey(stem) + "|" + versionTags(stem).sorted().joinToString(",") +
+            "|" + detailKeys(stem).sorted().joinToString(",")
+    }
 
     /**
      * Qualidade pedida já atendida? Evita baixar de novo quando o arquivo existente é igual

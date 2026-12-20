@@ -3,6 +3,9 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.33
+- Downloads: "Excluir duplicatas inferiores" agora também acha a mesma faixa repetida entre a pasta atual (Music/ZeroPlayer) e a pasta das versões antigas (Download/Zeroplayer). Fica a cópia de maior qualidade; entre iguais, a da pasta atual. Faixas com duração diferente não são apagadas.
+
 ## 2.0.32
 - Downloads: ao baixar músicas selecionadas, a escolha de formato diz "Baixar músicas selecionadas" e mostra só a quantidade, em vez de "Baixar playlist completa" com o nome repetido.
 

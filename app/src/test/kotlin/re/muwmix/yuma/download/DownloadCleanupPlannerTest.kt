@@ -46,6 +46,36 @@ class DownloadCleanupPlannerTest {
     }
 
     @Test
+    fun `the same track in the old Download folder is a copy and the current folder keeps it`() {
+        val current = flac("A Horse with No Name", bits = 24, rate = 192_000, folder = "Music/ZeroPlayer/America, George Martin/America/")
+        val legacy = flac("A Horse with No Name", bits = 24, rate = 192_000, folder = "Download/Zeroplayer/America, George Martin/America/")
+
+        val group = plan(legacy, current).single()
+
+        assertEquals(current, group.keep)
+        assertEquals(listOf(legacy), group.extras)
+    }
+
+    @Test
+    fun `a better copy in the old folder wins over a worse one in the current folder`() {
+        val current = flac("Ventura Highway", folder = "Music/ZeroPlayer/America/Homecoming/")
+        val legacy = flac("Ventura Highway", bits = 24, rate = 96_000, folder = "Download/Zeroplayer/America/Homecoming/")
+
+        val group = plan(current, legacy).single()
+
+        assertEquals(legacy, group.keep)
+        assertEquals(listOf(current), group.extras)
+    }
+
+    @Test
+    fun `the same name in different albums is not a copy`() {
+        val one = flac("Intro", folder = "Music/ZeroPlayer/A/One/")
+        val other = flac("Intro", folder = "Download/Zeroplayer/A/Two/")
+
+        assertTrue(plan(one, other).isEmpty())
+    }
+
+    @Test
     fun `between equal copies the name without a number stays`() {
         val first = flac("Reunion")
         val again = flac("Reunion (1)")
