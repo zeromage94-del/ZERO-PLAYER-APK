@@ -106,9 +106,25 @@ class DownloadCleanupPlannerTest {
     }
 
     @Test
-    fun `a file with another or unknown length is kept`() {
-        assertTrue(plan(flac("Intro", seconds = 60), flac("Intro (2)", seconds = 95)).isEmpty())
-        assertTrue(plan(flac("Song"), mp3("Song", null)).isEmpty())
+    fun `with different lengths only the longest copy stays`() {
+        val cut = flac("Intro", bits = 24, rate = 96_000, seconds = 60)
+        val full = flac("Intro (2)", seconds = 95)
+
+        val group = plan(cut, full).single()
+
+        assertEquals(full, group.keep)
+        assertEquals(listOf(cut), group.extras)
+    }
+
+    @Test
+    fun `a copy of unknown length loses to one with a known length`() {
+        val known = flac("Song")
+        val unknown = mp3("Song", null)
+
+        val group = plan(unknown, known).single()
+
+        assertEquals(known, group.keep)
+        assertEquals(listOf(unknown), group.extras)
     }
 
     @Test

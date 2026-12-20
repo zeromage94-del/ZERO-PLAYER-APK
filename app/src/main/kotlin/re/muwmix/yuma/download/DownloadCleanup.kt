@@ -68,15 +68,15 @@ object DownloadCleanupPlanner {
 
     /**
      * Cópias da mesma faixa na mesma pasta de álbum, também entre as pastas do app (a mesma faixa em
-     * Music/ZeroPlayer e em Download/Zeroplayer). Fica a melhor: FLAC antes de MP3, mais bits, maior taxa,
-     * entre iguais a da pasta atual e depois o nome mais curto (sem o "(1)"). Na dúvida (arquivo ilegível,
-     * duração desconhecida ou diferente) o arquivo não entra na lista.
+     * Music/ZeroPlayer e em Download/Zeroplayer). Fica UMA: a mais longa (download cortado perde; até 2 s de
+     * diferença conta como a mesma duração), depois FLAC antes de MP3, mais bits, maior taxa, entre iguais a
+     * da pasta atual e por fim o nome mais curto (sem o "(1)"). Arquivo ilegível não entra na lista.
      */
     fun inferiorCopies(files: List<CleanupFile>): List<InferiorCopies> =
         files.filter { it.healthy }.groupBy(::copyKey).values.filter { it.size > 1 }.mapNotNull { group ->
-            val best = group.maxWithOrNull(Quality) ?: return@mapNotNull null
+            val best = group.maxWithOrNull(LongestThenQuality) ?: return@mapNotNull null
             val extras =
-                group.filter { it !== best && LibraryCheck.sameTrack(best.stem, it.stem) && sameLength(best, it) }
+                group.filter { it !== best && LibraryCheck.sameTrack(best.stem, it.stem) }
             if (extras.isEmpty()) null else InferiorCopies(best, extras)
         }
 
@@ -106,6 +106,14 @@ object DownloadCleanupPlanner {
             { it.size },
             { -it.name.length },
         )
+
+    /** Duração primeiro (com tolerância), depois [Quality]. Duração desconhecida conta como a menor. */
+    private val LongestThenQuality =
+        Comparator<CleanupFile> { a, b ->
+            val first = a.length() ?: 0.0
+            val second = b.length() ?: 0.0
+            if (abs(first - second) > LENGTH_TOLERANCE_SECONDS) first.compareTo(second) else Quality.compare(a, b)
+        }
 
     private val Quality =
         compareBy<CleanupFile>(
