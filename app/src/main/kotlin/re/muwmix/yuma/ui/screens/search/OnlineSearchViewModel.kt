@@ -161,8 +161,10 @@ class OnlineSearchViewModel
             isSummaryLoading = true
             summaryLoadFailed = false
             try {
+                // Sem a conta: o card de topo personalizado pelo histórico tirava a faixa buscada do 1º lugar.
+                // Anônimo, o YouTube devolve a mesma ordem que mostra para quem busca deslogado.
                 YouTube
-                    .searchSummary(query)
+                    .searchSummary(query, useAccountContext = false)
                     .onSuccess {
                         val aiContentFilterPolicy = loadAiContentFilterPolicy()
                         val (hideExplicit, hideVideo) = readFilterPrefs()
@@ -176,14 +178,7 @@ class OnlineSearchViewModel
                                     contentFilteredPage.summaries.mapNotNull { summary ->
                                         val filteredItems = filterAiContent(summary.items, aiContentFilterPolicy)
                                         summary
-                                            .copy(
-                                                items =
-                                                    if (summary.isTopResults) {
-                                                        SearchRelevance.rank(query, filteredItems)
-                                                    } else {
-                                                        filteredItems
-                                                    },
-                                            )
+                                            .copy(items = filteredItems)
                                             .takeIf { filteredSummary -> filteredSummary.items.isNotEmpty() }
                                     },
                             )
@@ -210,7 +205,7 @@ class OnlineSearchViewModel
             filterLoadFailed[filterKey] = false
             try {
                 YouTube
-                    .search(query, filter)
+                    .search(query, filter, useAccountContext = false)
                     .onSuccess { result ->
                         val aiContentFilterPolicy = loadAiContentFilterPolicy()
                         val (hideExplicit, hideVideo) = readFilterPrefs()
@@ -224,11 +219,7 @@ class OnlineSearchViewModel
                             )
                         viewStateMap[filterKey] =
                             ItemsPage(
-                                if (filter == FILTER_SONG || filter == FILTER_VIDEO) {
-                                    SearchRelevance.rank(query, filteredItems)
-                                } else {
-                                    filteredItems
-                                },
+                                filteredItems,
                                 result.continuation,
                             )
                     }.onFailure {
@@ -267,7 +258,7 @@ class OnlineSearchViewModel
                 val continuation = viewState.continuation
                 if (continuation != null) {
                     val searchResult =
-                        YouTube.searchContinuation(continuation).getOrNull() ?: return
+                        YouTube.searchContinuation(continuation, useAccountContext = false).getOrNull() ?: return
                     val aiContentFilterPolicy = loadAiContentFilterPolicy()
                     val (hideExplicit, hideVideo) = readFilterPrefs()
                     val continuedItems =

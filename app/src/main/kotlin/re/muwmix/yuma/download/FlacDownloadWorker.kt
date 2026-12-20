@@ -383,7 +383,7 @@ class FlacDownloadWorker(
         ) {
             // Com o FLAC 16-bit de recurso, o stream não diz o que a fonte tem de melhor: lembrar disso
             // faria pedidos Hi-Res futuros aceitarem o 16-bit para sempre.
-            if (!cdQualityFallback) {
+            if (!cdQualityFallback && prepared.quality != FlacQuality.CD) {
                 ExistingDownloadLookup.rememberSourceQuality(context, song.song.id, streamUrl.bitsPerSample, streamUrl.sampleRateHz)
             }
             registerDownloaded(entryPoint, song, title, artist, album)
@@ -427,7 +427,8 @@ class FlacDownloadWorker(
                         }
                     res to cover
                 }
-            if (dlResult == DlResult.OK && !wantsMp3 && !cdQualityFallback) {
+            // Pedido em qualidade CD também não diz nada sobre o Hi-Res da fonte.
+            if (dlResult == DlResult.OK && !wantsMp3 && !cdQualityFallback && prepared.quality != FlacQuality.CD) {
                 // Baixado o melhor que o Qobuz tem: a próxima vez não precisa perguntar de novo.
                 // O FLAC 16-bit de recurso (CDN falhando no arquivo Hi-Res) não conta: um próximo
                 // pedido Hi-Res deve tentar o 24-bit de novo.
