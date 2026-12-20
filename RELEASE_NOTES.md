@@ -3,6 +3,9 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.30
+- Downloads: faixas baixadas em qualidade CD em versões anteriores não ficam mais presas em 16-bit; pedir de novo em Máxima/Hi-Res baixa a versão 24-bit quando o Qobuz tem.
+
 ## 2.0.29
 - Busca: os resultados seguem a ordem do próprio YouTube, sem a personalização da conta, então a música buscada volta a aparecer em primeiro. As abas Músicas/Vídeos não misturam mais itens de outro tipo, e a ordenação por visualizações entende "350 mil" e "1,2 mi".
 - Downloads: pedir MP3 de uma faixa que já existe em FLAC não apaga mais o FLAC. Ao trocar um FLAC por uma versão melhor, o antigo só sai depois que o novo está gravado.

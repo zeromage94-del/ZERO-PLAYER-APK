@@ -12,7 +12,9 @@ import kotlinx.coroutines.withTimeoutOrNull
  * exigia 24-bit no modo Hi-Res: todo FLAC 16-bit (a maior parte do catálogo) voltava para a fila.
  */
 internal object ExistingDownloadLookup {
-    private const val PREFS = "flac_source_quality"
+    // v2: até a 2.0.28 um pedido em CD gravava 16-bit como o máximo da fonte e travava o Hi-Res
+    // dessas faixas para sempre; os registros antigos não são confiáveis e ficam para trás.
+    private const val PREFS = "flac_source_quality_v2"
     private const val CATALOG_WAIT_MS = 3_000L
 
     data class Found(val bytes: Long, val info: LibraryCheck.FlacInfo)
