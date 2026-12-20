@@ -168,16 +168,45 @@ class DownloadCleanupPlannerTest {
     }
 
     @Test
-    fun `different versions, lengths, artists or missing tags are never touched`() {
+    fun `different versions, artists or missing tags are never copies`() {
         val studio = local("Music/A/", "Song.flac", "Song", "Band", bits = 16)
         val live = local("Download/B/", "Song live.flac", "Song (Ao Vivo)", "Band", bits = 24)
-        val otherLength = local("Download/C/", "Song.mp3", "Song", "Band", seconds = 260.0)
         val otherArtist = local("Download/D/", "Song.mp3", "Song", "Someone Else")
         val noArtist = local("Download/E/", "Song.mp3", "Song", null)
-        val unknownLength = local("Download/F/", "Song.mp3", "Song", "Band", seconds = null)
         val broken = local("Download/G/", "Song.mp3", "Song", "Band", healthy = false)
 
-        assertTrue(cross(studio, live, otherLength, otherArtist, noArtist, unknownLength, broken).isEmpty())
+        assertTrue(cross(studio, live, otherArtist, noArtist, broken).isEmpty())
+    }
+
+    @Test
+    fun `across folders only the longest copy stays`() {
+        val cut = local("Music/A/", "Song.flac", "Song", "Band", bits = 24, seconds = 120.0)
+        val full = local("Download/C/", "Song.mp3", "Song", "Band", seconds = 260.0)
+        val unknown = local("Download/F/", "Song.mp3", "Song", "Band", seconds = null)
+
+        val group = cross(cut, full, unknown).single()
+
+        assertTrue(group.keep === full)
+        assertEquals(setOf(cut, unknown), group.extras.toSet())
+    }
+
+    @Test
+    fun `live and acoustic recordings in the app folders are listed, studio songs are not`() {
+        val liveTitle = flac("Hotel California (Live)", folder = "Music/ZeroPlayer/Eagles/Hell Freezes Over/")
+        val aoVivo = flac("Tempo Perdido - Ao Vivo", folder = "Music/ZeroPlayer/Legião Urbana/Como É Que Se Diz Eu Te Amo/")
+        val liveAlbum = flac("Echoes", folder = "Download/Zeroplayer/Pink Floyd/Live at Pompeii/")
+        val unplugged = flac("About A Girl", folder = "Music/ZeroPlayer/Nirvana/MTV Unplugged In New York/")
+        val acustico = flac("Pais e Filhos", folder = "Music/ZeroPlayer/Legião Urbana/Acústico MTV/")
+        val studioLive = flac("Live Forever", folder = "Music/ZeroPlayer/Oasis/Definitely Maybe/")
+        val studioAlbum = flac("Violet", folder = "Music/ZeroPlayer/Hole/Live Through This/")
+        val alive = flac("Alive", folder = "Music/ZeroPlayer/Pearl Jam/Ten/")
+
+        val found =
+            DownloadCleanupPlanner.liveOrAcousticVersions(
+                listOf(liveTitle, aoVivo, liveAlbum, unplugged, acustico, studioLive, studioAlbum, alive),
+            )
+
+        assertEquals(setOf(liveTitle, aoVivo, liveAlbum, unplugged, acustico), found.toSet())
     }
 
     @Test

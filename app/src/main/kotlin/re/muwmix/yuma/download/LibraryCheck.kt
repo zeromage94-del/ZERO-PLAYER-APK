@@ -47,6 +47,23 @@ object LibraryCheck {
     /** Só letras e números, sem acento, com tudo o que está entre parênteses. */
     fun wordsKey(text: String): String = NON_WORD.replace(fold(text), " ").trim()
 
+    private const val LIVE_WORDS = """live|ao vivo|en vivo|acoustic|ac[uú]stic[oa]?|unplugged"""
+
+    /** "(Live)", "[Ao Vivo]", "- Acoustic Version": a marca vem entre parênteses ou depois de " - ". */
+    private val LIVE_IN_TITLE =
+        Regex("""[\(\[][^\)\]]*\b($LIVE_WORDS)\b[^\)\]]*[\)\]]|\s[-–]\s.*\b($LIVE_WORDS)\b""", RegexOption.IGNORE_CASE)
+
+    /** Álbum ao vivo/acústico: "Live at Wembley", "MTV Unplugged", "Acústico MTV", "Ao Vivo no Rio". */
+    private val LIVE_ALBUM =
+        Regex("""\blive (at|in|from|on|em|no|na)\b|\b(ao vivo|en vivo|unplugged|ac[uú]stico|acoustic)\b""", RegexOption.IGNORE_CASE)
+
+    /**
+     * Gravação ao vivo ou acústica, não a original de estúdio. Só a marca explícita conta: "Live Forever" e
+     * o álbum "Live Through This" são músicas e álbuns de estúdio.
+     */
+    fun isLiveOrAcoustic(title: String, album: String = ""): Boolean =
+        LIVE_IN_TITLE.containsMatchIn(title) || LIVE_IN_TITLE.containsMatchIn(album) || LIVE_ALBUM.containsMatchIn(album)
+
     fun versionTags(title: String): Set<String> =
         VERSION_TAGS.filterValues { it.containsMatchIn(title) }.keys
 

@@ -82,8 +82,9 @@ object DownloadCleanupPlanner {
 
     /**
      * Cópias da mesma faixa em QUALQUER pasta (Arquivos locais): mesmo título, versão e artista principal nas
-     * tags e a mesma duração. Fica a melhor: sem perdas antes de com perdas, mais bits, maior taxa, maior
-     * arquivo e, entre iguais, o nome mais curto. Sem tags, ilegível ou com duração diferente: não entra.
+     * tags. Fica UMA: a mais longa (até 2 s de diferença conta como igual), depois sem perdas antes de com
+     * perdas, mais bits, maior taxa, maior arquivo e, entre iguais, o nome mais curto. Sem tags ou ilegível:
+     * não entra.
      */
     fun crossFolderCopies(files: List<CleanupFile>): List<InferiorCopies> =
         files
@@ -93,8 +94,8 @@ object DownloadCleanupPlanner {
             .values
             .filter { it.size > 1 }
             .mapNotNull { group ->
-                val best = group.maxWithOrNull(CrossFolderQuality) ?: return@mapNotNull null
-                val extras = group.filter { it !== best && it.uri != best.uri && sameLength(best, it) }
+                val best = group.maxWithOrNull(longestThen(CrossFolderQuality)) ?: return@mapNotNull null
+                val extras = group.filter { it !== best && it.uri != best.uri }
                 if (extras.isEmpty()) null else InferiorCopies(best, extras)
             }
 
@@ -107,12 +108,23 @@ object DownloadCleanupPlanner {
             { -it.name.length },
         )
 
-    /** Duração primeiro (com tolerância), depois [Quality]. Duração desconhecida conta como a menor. */
-    private val LongestThenQuality =
+    /** Duração primeiro (com tolerância), depois [quality]. Duração desconhecida conta como a menor. */
+    private fun longestThen(quality: Comparator<CleanupFile>) =
         Comparator<CleanupFile> { a, b ->
             val first = a.length() ?: 0.0
             val second = b.length() ?: 0.0
-            if (abs(first - second) > LENGTH_TOLERANCE_SECONDS) first.compareTo(second) else Quality.compare(a, b)
+            if (abs(first - second) > LENGTH_TOLERANCE_SECONDS) first.compareTo(second) else quality.compare(a, b)
+        }
+
+    private val LongestThenQuality by lazy { longestThen(Quality) }
+
+    /**
+     * Gravações ao vivo/acústicas nas pastas do app: o usuário quer só a original de estúdio. Sai mesmo
+     * sem a original baixada. Arquivo ilegível também sai (não toca de qualquer jeito).
+     */
+    fun liveOrAcousticVersions(files: List<CleanupFile>): List<CleanupFile> =
+        files.filter { file ->
+            LibraryCheck.isLiveOrAcoustic(file.stem, albumPath(file.folder).trimEnd('/').substringAfterLast('/'))
         }
 
     private val Quality =
@@ -123,15 +135,6 @@ object DownloadCleanupPlanner {
             { isInCurrentRoot(it) },
             { -it.name.length },
         )
-
-    private fun sameLength(
-        a: CleanupFile,
-        b: CleanupFile,
-    ): Boolean {
-        val first = a.length() ?: return false
-        val second = b.length() ?: return false
-        return abs(first - second) <= LENGTH_TOLERANCE_SECONDS
-    }
 
     private fun CleanupFile.length(): Double? = (info?.seconds ?: seconds)?.takeIf { it > 0 }
 }
@@ -152,6 +155,10 @@ class DownloadCleaner(
                 files.groupBy(DownloadCleanupPlanner::copyKey).values.filter { it.size > 1 }.flatten()
             DownloadCleanupPlanner.inferiorCopies(shared.map(::withQuality))
         }
+
+    /** Faixas ao vivo/acústicas das pastas do app (não olha música de fora do app). */
+    suspend fun liveOrAcousticVersions(): List<CleanupFile> =
+        withContext(Dispatchers.IO) { DownloadCleanupPlanner.liveOrAcousticVersions(list()) }
 
     /** Cópias repetidas entre todas as pastas de música do aparelho (tela Arquivos locais). */
     suspend fun localDuplicates(): List<InferiorCopies> =

@@ -2330,6 +2330,7 @@
     <string name="cleanup_copies_none">Nenhuma duplicata encontrada</string>
     <string name="cleanup_copies_confirm">Apagar %1$d arquivo(s) (%2$s)? Não dá para desfazer.</string>
     <string name="cleanup_keep">Manter: %1$s</string>
+    <string name="cleanup_live_versions">Gravações ao vivo e acústicas (fica só a original): %1$d</string>
     <string name="cleanup_delete">Apagar: %1$s</string>
     <string name="cleanup_more">…e mais %1$d músicas</string>
     <string name="cleanup_all">Apagar todas as músicas baixadas</string>

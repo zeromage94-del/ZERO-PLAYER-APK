@@ -3,6 +3,10 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.35
+- Downloads: "Excluir duplicatas inferiores" também apaga as gravações ao vivo e acústicas das pastas do app ("(Live)", "Ao Vivo", "Acoustic", álbuns "Live at…", "MTV Unplugged", "Acústico"), para ficar só a música original. Músicas de estúdio com "Live" no nome, como "Live Forever", não entram. Tudo aparece na lista antes de apagar.
+- Arquivos locais e Downloads: entre cópias da mesma música em pastas diferentes, fica uma só: a mais longa e, com a mesma duração, a de maior qualidade.
+
 ## 2.0.34
 - Downloads: "Excluir duplicatas inferiores" deixa só uma cópia de cada faixa, mesmo quando as durações são diferentes: fica a mais longa (uma cópia cortada sai) e, com a mesma duração, a de maior qualidade.
 

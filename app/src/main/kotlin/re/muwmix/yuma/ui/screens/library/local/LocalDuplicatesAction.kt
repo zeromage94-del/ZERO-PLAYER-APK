@@ -54,6 +54,7 @@ fun LocalDuplicatesAction(onFinished: () -> Unit) {
     val cleaner = remember(context) { DownloadCleaner(context) }
     var busy by remember { mutableStateOf(false) }
     var copies by remember { mutableStateOf<List<InferiorCopies>?>(null) }
+    var versions by remember { mutableStateOf<List<CleanupFile>>(emptyList()) }
     var deleting by remember { mutableStateOf<List<CleanupFile>>(emptyList()) }
 
     fun work(block: suspend () -> Unit) {
@@ -97,10 +98,14 @@ fun LocalDuplicatesAction(onFinished: () -> Unit) {
         onClick = {
             work {
                 val found = cleaner.localDuplicates()
+                // Ao vivo/acústicas das pastas do app saem também: fica só a gravação original.
+                val inGroups = found.flatMap { it.extras }.mapTo(HashSet()) { it.uri }
+                val live = cleaner.liveOrAcousticVersions().filter { it.uri !in inGroups }
                 busy = false
-                if (found.isEmpty()) {
+                if (found.isEmpty() && live.isEmpty()) {
                     Toast.makeText(context, R.string.cleanup_copies_none, Toast.LENGTH_SHORT).show()
                 } else {
+                    versions = live
                     copies = found
                 }
             }
@@ -117,15 +122,18 @@ fun LocalDuplicatesAction(onFinished: () -> Unit) {
     }
 
     copies?.let { groups ->
+        val live = versions
         InferiorCopiesConfirmDialog(
             groups = groups,
             showFolder = true,
+            versions = live,
             onDismiss = { copies = null },
             onConfirm = {
                 copies = null
-                // Antes de apagar: a música continua achando o arquivo que fica.
-                LocalAudioIndex.redirect(context, redirectsFor(groups))
-                val extras = groups.flatMap { it.extras }
+                // Antes de apagar: a música continua achando o arquivo que fica (se ele mesmo não sair).
+                val liveUris = live.mapTo(HashSet()) { it.uri }
+                LocalAudioIndex.redirect(context, redirectsFor(groups.filter { it.keep.uri !in liveUris }))
+                val extras = groups.flatMap { it.extras } + live
                 work {
                     deleting = extras
                     val request = cleaner.systemRequest(cleaner.delete(extras, allFolders = true))

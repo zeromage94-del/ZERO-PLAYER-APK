@@ -2343,6 +2343,7 @@
     <string name="cleanup_copies_none">No duplicates found</string>
     <string name="cleanup_copies_confirm">Delete %1$d file(s) (%2$s)? This cannot be undone.</string>
     <string name="cleanup_keep">Keep: %1$s</string>
+    <string name="cleanup_live_versions">Live and acoustic recordings (only the original stays): %1$d</string>
     <string name="cleanup_delete">Delete: %1$s</string>
     <string name="cleanup_more">…and %1$d more songs</string>
     <string name="cleanup_all">Delete all downloaded songs</string>

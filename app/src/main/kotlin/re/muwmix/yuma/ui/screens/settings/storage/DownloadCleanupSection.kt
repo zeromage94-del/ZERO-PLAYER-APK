@@ -181,8 +181,10 @@ internal fun InferiorCopiesConfirmDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
     showFolder: Boolean = false,
+    /** Gravações ao vivo/acústicas que saem sem cópia que fique no lugar. */
+    versions: List<CleanupFile> = emptyList(),
 ) {
-    val extras = groups.flatMap { it.extras }
+    val extras = groups.flatMap { it.extras } + versions
     ActionPromptDialog(
         title = stringResource(R.string.cleanup_copies),
         onDismiss = onDismiss,
@@ -206,6 +208,19 @@ internal fun InferiorCopiesConfirmDialog(
                 }
                 if (groups.size > ListedGroups) {
                     Text(stringResource(R.string.cleanup_more, groups.size - ListedGroups), style = MaterialTheme.typography.bodySmall)
+                }
+                if (versions.isNotEmpty()) {
+                    Text(
+                        stringResource(R.string.cleanup_live_versions, versions.size),
+                        modifier = Modifier.heightIn(min = 32.dp),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    versions.take(ListedGroups).forEach {
+                        Text(stringResource(R.string.cleanup_delete, describe(it, showFolder)), style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (versions.size > ListedGroups) {
+                        Text(stringResource(R.string.cleanup_more, versions.size - ListedGroups), style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
         },
