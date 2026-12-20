@@ -83,6 +83,8 @@ internal fun PlaylistDownloadFormatDialog(
     onConfirm: (PlaylistDownloadFormat) -> Unit,
     isAlbum: Boolean = false,
     isSingleTrack: Boolean = false,
+    /** Músicas avulsas escolhidas na seleção: não há playlist com nome para citar. */
+    isSelection: Boolean = false,
 ) {
     val safeInitial = PlaylistDownloadFormatOptions.initialSelection(initialFormat, canDownloadQobuz)
     var selected by remember(safeInitial) { mutableStateOf(safeInitial) }
@@ -117,6 +119,7 @@ internal fun PlaylistDownloadFormatDialog(
                     when {
                         isSingleTrack -> stringResource(R.string.action_download)
                         isAlbum -> stringResource(R.string.album_download_title)
+                        isSelection -> stringResource(R.string.selection_download_title)
                         else -> stringResource(R.string.playlist_download_title)
                     },
                 style = MaterialTheme.typography.titleLarge,
@@ -129,7 +132,12 @@ internal fun PlaylistDownloadFormatDialog(
                     " · " + stringResource(R.string.playlist_download_free_space, PlaylistDownloadProgressCalculator.formatBytes(it))
                 }.orEmpty()
                 Text(
-                    text = stringResource(R.string.playlist_download_summary, playlistName, trackCount, freeLabel),
+                    text =
+                        if (isSelection) {
+                            stringResource(R.string.selection_download_summary, trackCount, freeLabel)
+                        } else {
+                            stringResource(R.string.playlist_download_summary, playlistName, trackCount, freeLabel)
+                        },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

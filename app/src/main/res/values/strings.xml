@@ -2241,6 +2241,8 @@
     <string name="autoeq_invalid_file">Invalid AutoEQ file (expected ParametricEQ .txt format)</string>
     <string name="playlist_download_title">Download full playlist</string>
     <string name="album_download_title">Download full album</string>
+    <string name="selection_download_title">Download selected songs</string>
+    <string name="selection_download_summary">%1$d songs%2$s. Tracks already downloaded or queued will be skipped.</string>
     <string name="playlist_download_identifying_progress">Identifying… %1$s</string>
     <string name="playlist_download_free_space">Free space: %1$s</string>
     <string name="playlist_download_summary">\"%1$s\" · %2$d songs%3$s. Tracks already downloaded or queued will be skipped.</string>

@@ -153,6 +153,7 @@ fun PlaylistDownloadLauncherDialogs(
         canDownloadQobuz = canDownloadQobuz,
         initialFormat = PlaylistDownloadFormatOptions.fromSavedName(savedFormatName, canDownloadQobuz),
         isAlbum = request.jobId.startsWith("album:") || request.jobId.startsWith("spotify_album:"),
+        isSelection = request.jobId.startsWith("selection:"),
         onDismiss = state::clear,
         onConfirm = { format ->
             state.clear()

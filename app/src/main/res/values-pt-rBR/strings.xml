@@ -2228,6 +2228,8 @@
     <string name="autoeq_invalid_file">Arquivo AutoEQ inválido (esperado formato ParametricEQ .txt)</string>
     <string name="playlist_download_title">Baixar playlist completa</string>
     <string name="album_download_title">Baixar álbum completo</string>
+    <string name="selection_download_title">Baixar músicas selecionadas</string>
+    <string name="selection_download_summary">%1$d músicas%2$s. Faixas já baixadas ou na fila serão puladas.</string>
     <string name="playlist_download_identifying_progress">Identificando… %1$s</string>
     <string name="playlist_download_free_space">Espaço livre: %1$s</string>
     <string name="playlist_download_summary">\"%1$s\" · %2$d músicas%3$s. Faixas já baixadas ou na fila serão puladas.</string>
