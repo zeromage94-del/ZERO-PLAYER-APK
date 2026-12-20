@@ -216,24 +216,29 @@ private fun List<List<Run>>.viewCountText(): String? =
 
 private fun List<List<Run>>.viewCount(): Long? = viewCountText()?.let(::parseViewCount)
 
-private fun parseViewCount(text: String): Long? {
+/**
+ * "1.2M views", "350K views", "1,2 mi de visualizações", "350 mil visualizações", "Tocou 43 mi vezes".
+ * O sufixo precisa ser uma palavra inteira: antes, o "m" de "mil" contava como milhão (350 mil virava
+ * 350 milhões). Sem nenhuma palavra depois do número não é contagem ("Maroon 5", "Blink-182").
+ */
+internal fun parseViewCount(text: String): Long? {
     val match = ViewCountRegex.find(text) ?: return null
-    val numberText = match.groupValues[1]
-    val suffix = match.groupValues[2].uppercase()
+    if (match.groupValues[3].isEmpty()) return null
+    val numberText = match.groupValues[1].trimEnd('.', ',')
+    val multiplier =
+        when (match.groupValues[2].lowercase()) {
+            "k", "mil" -> 1_000.0
+            "m", "mi" -> 1_000_000.0
+            "b", "bi" -> 1_000_000_000.0
+            else -> null
+        }
     val value =
-        if (suffix.isNotEmpty()) {
-            numberText.replace(',', '.').toDoubleOrNull()
+        if (multiplier != null) {
+            numberText.replace(',', '.').toDoubleOrNull()?.times(multiplier)
         } else {
             numberText.filter(Char::isDigit).toDoubleOrNull()
         } ?: return null
-    val multiplier =
-        when (suffix) {
-            "K" -> 1_000.0
-            "M" -> 1_000_000.0
-            "B" -> 1_000_000_000.0
-            else -> 1.0
-        }
-    return (value * multiplier).toLong()
+    return value.toLong()
 }
 
 private fun List<List<Run>>.playlistAuthor(): Artist? {
@@ -253,4 +258,5 @@ private fun List<List<Run>>.lastText(): String? =
         ?.joinToString(separator = "") { it.text }
         ?.takeIf { it.isNotBlank() }
 
-private val ViewCountRegex = Regex("""([\d.,]+)\s*([KMB]?)""", RegexOption.IGNORE_CASE)
+private val ViewCountRegex =
+    Regex("""(?<![\p{L}\d])(\d[\d.,]*)\s*(mil|mi|bi|k|m|b)?(?!\p{L})\s*(\p{L}.*)?""", RegexOption.IGNORE_CASE)

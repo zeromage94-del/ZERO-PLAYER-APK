@@ -8,6 +8,7 @@ import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import androidx.annotation.RequiresApi
 import androidx.documentfile.provider.DocumentFile
@@ -46,6 +47,9 @@ sealed class AlbumFolder {
 
     abstract fun delete(entry: AudioEntry): Boolean
 
+    /** Renomeia [entry] dentro desta pasta. null quando o provedor recusa. */
+    abstract fun rename(entry: AudioEntry, newName: String): AudioEntry?
+
     /** Grava `$baseName.$ext`. Em falha apaga o que ficou pela metade e relança a exceção. */
     abstract fun write(baseName: String, ext: String, mime: String, writer: (OutputStream) -> Unit): SavedAudio
 
@@ -62,6 +66,12 @@ sealed class AlbumFolder {
 
         override fun delete(entry: AudioEntry): Boolean =
             runCatching { DocumentFile.fromSingleUri(context, entry.uri)?.delete() == true }.getOrDefault(false)
+
+        override fun rename(entry: AudioEntry, newName: String): AudioEntry? =
+            runCatching { DocumentsContract.renameDocument(context.contentResolver, entry.uri, newName) }
+                .onFailure { Timber.tag(TAG).w(it, "SAF recusou renomear '%s'", entry.name) }
+                .getOrNull()
+                ?.let { uri -> AudioEntry(newName, entry.length, uri) { context.contentResolver.openInputStream(uri) } }
 
         override fun write(baseName: String, ext: String, mime: String, writer: (OutputStream) -> Unit): SavedAudio {
             // Só o nome-base: o provedor pode acrescentar a extensão do MIME; o nome final é conferido abaixo.
@@ -121,6 +131,15 @@ sealed class AlbumFolder {
             // Só apaga arquivos do próprio app; de outro app o Android recusa (sem diálogo aqui).
             runCatching { context.contentResolver.delete(entry.uri, null, null) > 0 }.getOrDefault(false)
 
+        override fun rename(entry: AudioEntry, newName: String): AudioEntry? {
+            val values = ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME, newName) }
+            val updated =
+                runCatching { context.contentResolver.update(entry.uri, values, null, null) > 0 }
+                    .onFailure { Timber.tag(TAG).w(it, "MediaStore recusou renomear '%s'", entry.name) }
+                    .getOrDefault(false)
+            return if (updated) entry.copy(name = newName) else null
+        }
+
         override fun write(baseName: String, ext: String, mime: String, writer: (OutputStream) -> Unit): SavedAudio {
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, "$baseName.$ext")
@@ -153,6 +172,12 @@ sealed class AlbumFolder {
 
         override fun delete(entry: AudioEntry): Boolean = File(dir, entry.name).delete()
 
+        override fun rename(entry: AudioEntry, newName: String): AudioEntry? {
+            val to = File(dir, newName)
+            if (to.exists() || !File(dir, entry.name).renameTo(to)) return null
+            return AudioEntry(newName, to.length(), Uri.fromFile(to)) { to.inputStream() }
+        }
+
         override fun write(baseName: String, ext: String, mime: String, writer: (OutputStream) -> Unit): SavedAudio {
             val file = File(dir, "$baseName.$ext")
             try {
@@ -180,6 +205,16 @@ sealed class AlbumFolder {
 }
 
 private const val TAG = "DownloadStorage"
+
+/** Nome provisório do FLAC antigo enquanto o novo é gravado (mesma extensão, para o MIME não mudar). */
+internal object FlacReplacement {
+    private const val MARKER = ".zp-old"
+
+    fun setAsideName(fileName: String): String {
+        val dot = fileName.lastIndexOf('.')
+        return if (dot <= 0) "$fileName$MARKER" else fileName.substring(0, dot) + MARKER + fileName.substring(dot)
+    }
+}
 
 private class CountingOutputStream(private val delegate: OutputStream) : OutputStream() {
     var count = 0L

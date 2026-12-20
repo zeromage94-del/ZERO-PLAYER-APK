@@ -218,8 +218,9 @@ object SpotifyPlaylistQueryApi {
                 response.obj("data")?.obj("playlistV2")?.obj("content")
                     ?: throw SpotifyException(500, "No content in fetchPlaylist response")
 
+            val rawItems = content.arr("items")
             val tracks =
-                content.arr("items")?.mapNotNull { elem ->
+                rawItems?.mapNotNull { elem ->
                     val itemWrapper = elem.jsonObject.obj("itemV2") ?: return@mapNotNull null
                     val itemData = itemWrapper.obj("data") ?: return@mapNotNull null
                     val wrapperUri = itemWrapper.str("_uri") ?: itemWrapper.str("uri")
@@ -235,6 +236,7 @@ object SpotifyPlaylistQueryApi {
                 total = content.int("totalCount") ?: 0,
                 limit = limit,
                 offset = offset,
+                rawItemCount = rawItems?.size ?: 0,
             )
         }
 }

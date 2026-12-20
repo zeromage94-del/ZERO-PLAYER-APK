@@ -17,4 +17,10 @@ data class SpotifyPaging<T>(
     val next: String? = null,
     val previous: String? = null,
     val href: String? = null,
+    /**
+     * Itens que a página trouxe antes de descartar os ilegíveis (faixa removida/indisponível). É
+     * quanto o offset deve andar: usar `items.size` pula ou repete faixas e encerra a leitura cedo.
+     * null quando a fonte não descarta nada.
+     */
+    val rawItemCount: Int? = null,
 )

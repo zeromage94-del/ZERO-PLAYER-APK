@@ -20,6 +20,7 @@ import androidx.media3.exoplayer.offline.DownloadService
 import androidx.work.CoroutineWorker
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import kotlinx.coroutines.guava.await
 import androidx.work.workDataOf
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
@@ -270,7 +271,10 @@ class FlacDownloadWorker(
             val flac = DownloadStorage.findHealthyFlac(entries, title)
             if (flac != null) {
                 val info = LibraryCheck.parseStreamInfo(flac.second)
-                if (LibraryCheck.existingIsAdequate(info, requestedBits, 44100) ||
+                // MP3 320 pedido: qualquer FLAC íntegro (mesmo 16-bit) já é melhor que ele. Seguir adiante
+                // baixaria o MP3 e apagaria o FLAC do usuário na finalização.
+                if (wantsMp3 ||
+                    LibraryCheck.existingIsAdequate(info, requestedBits, 44100) ||
                     ExistingDownloadLookup.sourceKnownNoBetter(context, songId, info)
                 ) {
                     registerDownloaded(entryPoint, song, title, artist, album)
@@ -377,7 +381,11 @@ class FlacDownloadWorker(
         if (!wantsMp3 && existing != null &&
             LibraryCheck.sourceIsNoBetter(existing.info, streamUrl.bitsPerSample, streamUrl.sampleRateHz)
         ) {
-            ExistingDownloadLookup.rememberSourceQuality(context, song.song.id, streamUrl.bitsPerSample, streamUrl.sampleRateHz)
+            // Com o FLAC 16-bit de recurso, o stream não diz o que a fonte tem de melhor: lembrar disso
+            // faria pedidos Hi-Res futuros aceitarem o 16-bit para sempre.
+            if (!cdQualityFallback) {
+                ExistingDownloadLookup.rememberSourceQuality(context, song.song.id, streamUrl.bitsPerSample, streamUrl.sampleRateHz)
+            }
             registerDownloaded(entryPoint, song, title, artist, album)
             return NetworkOutcome.Done(
                 Result.success(workDataOf(FlacDownloader.OUT_BYTES to existing.bytes, FlacDownloader.OUT_EXT to "flac")),
@@ -419,8 +427,10 @@ class FlacDownloadWorker(
                         }
                     res to cover
                 }
-            if (dlResult == DlResult.OK && !wantsMp3) {
+            if (dlResult == DlResult.OK && !wantsMp3 && !cdQualityFallback) {
                 // Baixado o melhor que o Qobuz tem: a próxima vez não precisa perguntar de novo.
+                // O FLAC 16-bit de recurso (CDN falhando no arquivo Hi-Res) não conta: um próximo
+                // pedido Hi-Res deve tentar o 24-bit de novo.
                 ExistingDownloadLookup.rememberSourceQuality(context, song.song.id, streamUrl.bitsPerSample, streamUrl.sampleRateHz)
             }
             when (dlResult) {
@@ -476,7 +486,8 @@ class FlacDownloadWorker(
         } catch (e: CancellationException) {
             // Se o cancelamento veio de restrição do WorkManager (ex.: queda de Wi-Fi), mantém .part/.part.meta
             // para retomar via Range na próxima tentativa; cancelamento explícito do usuário descarta tudo.
-            if (!isStopped) ParallelRangeState.deleteTempAndMeta(tmp)
+            // isStopped é true nos dois casos: o que separa é o estado CANCELLED, gravado antes da parada.
+            if (!isStopped || wasCancelledByUser()) ParallelRangeState.deleteTempAndMeta(tmp)
             throw e
         } catch (e: Exception) {
             ParallelRangeState.deleteTempAndMeta(tmp)
@@ -484,6 +495,14 @@ class FlacDownloadWorker(
             NetworkOutcome.Done(failWithReason(FlacDownloader.FlacFailureReason.UNKNOWN, title, e.javaClass.simpleName))
         }
     }
+
+    /** true quando este trabalho foi cancelado (pelo usuário/app), e não parado por uma restrição. */
+    private suspend fun wasCancelledByUser(): Boolean =
+        withContext(kotlinx.coroutines.NonCancellable) {
+            runCatching {
+                WorkManager.getInstance(context).getWorkInfoById(id).await()?.state == WorkInfo.State.CANCELLED
+            }.getOrDefault(false)
+        }
 
     /**
      * Quando o Qobuz falha (faixa ausente no catálogo, bloqueio regional ou erro de rede após
@@ -643,12 +662,23 @@ class FlacDownloadWorker(
                 discNumber = inputData.getInt(FlacDownloader.KEY_DISC_NUMBER, 0).takeIf { it > 0 }?.toString(),
             ).completedWith(ready.trackInfo)
 
-            // Só substitui um arquivo existente (quebrado ou de qualidade menor) depois que o novo está pronto.
-            val existing = target.entries()
-            LibraryCheck.findExisting(title, existing.map { it.name })
-                ?.let { name -> existing.firstOrNull { it.name == name } }
-                ?.let { target.delete(it) }
-            val saved =
+            // Só substitui um FLAC existente (quebrado ou de qualidade menor) por outro FLAC, e só apaga o
+            // antigo depois que o novo foi gravado: até lá ele fica com outro nome, para o novo não virar
+            // "Nome (1).flac", e volta ao nome original se a gravação falhar.
+            val replaced =
+                if (container == "flac") {
+                    val existing = target.entries()
+                    LibraryCheck.findExisting(title, existing.map { it.name })
+                        ?.let { name -> existing.firstOrNull { it.name == name } }
+                } else {
+                    null
+                }
+            val setAside = replaced?.let { target.rename(it, FlacReplacement.setAsideName(it.name)) }
+            if (replaced != null && setAside == null) {
+                Timber.tag("FlacDownloadWorker").w("Não deu para renomear '%s'; apagando antes de gravar o novo", replaced.name)
+                target.delete(replaced)
+            }
+            val saved = try {
                 (target as? AlbumFolder.FileFolder)
                     ?.takeIf { !taggable }
                     ?.moveInto(tmp, baseName, ext, mime)
@@ -661,6 +691,13 @@ class FlacDownloadWorker(
                         ext = ext,
                         mime = mime,
                     ) { o -> writeFinal(tmp, o, container, tags, cover) }
+            } catch (e: Exception) {
+                if (replaced != null && setAside != null && target.rename(setAside, replaced.name) == null) {
+                    Timber.tag("FlacDownloadWorker").w("Não deu para restaurar '%s' (ficou como '%s')", replaced.name, setAside.name)
+                }
+                throw e
+            }
+            setAside?.let { target.delete(it) }
 
             registerDownloaded(entryPoint, song, title, artist, album, tags)
             if (ext == "flac") {

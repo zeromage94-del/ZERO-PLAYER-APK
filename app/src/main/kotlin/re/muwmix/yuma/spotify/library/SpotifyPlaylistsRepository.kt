@@ -18,6 +18,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import re.muwmix.yuma.spotify.Spotify
+import re.muwmix.yuma.spotify.SpotifyPlaylistPaging
 import re.muwmix.yuma.spotify.models.SpotifyPaging
 import re.muwmix.yuma.spotify.models.SpotifyPlaylist
 import re.muwmix.yuma.spotify.models.SpotifyPlaylistTrack
@@ -109,9 +110,10 @@ class SpotifyPlaylistsRepository
         ): List<SpotifyPlaylistTrack>? {
             val first = page(0, TRACK_PAGE_SIZE)
             val total = first.total
-            if (first.items.isEmpty() || first.items.size >= total) return first.items.takeIf { it.size == total }
+            val firstCount = first.rawItemCount ?: first.items.size
+            if (firstCount == 0 || firstCount >= total) return first.items.takeIf { firstCount == total }
 
-            val pageSize = first.items.size
+            val pageSize = first.rawItemCount ?: first.items.size
             val permits = Semaphore(TRACK_PAGE_PARALLELISM)
             val laterPages =
                 coroutineScope {
@@ -123,7 +125,7 @@ class SpotifyPlaylistsRepository
             val items = ArrayList<SpotifyPlaylistTrack>(total)
             items += first.items
             for ((offset, later) in laterPages) {
-                if (later.total != total || later.items.size != minOf(pageSize, total - offset)) return null
+                if (later.total != total || (later.rawItemCount ?: later.items.size) != minOf(pageSize, total - offset)) return null
                 items += later.items
             }
             return items
@@ -132,14 +134,7 @@ class SpotifyPlaylistsRepository
         private suspend fun readInSequence(
             page: suspend (offset: Int, limit: Int) -> SpotifyPaging<SpotifyPlaylistTrack>,
         ): List<SpotifyPlaylistTrack> {
-            val items = ArrayList<SpotifyPlaylistTrack>()
-            while (true) {
-                val next = page(items.size, SEQUENTIAL_PAGE_SIZE)
-                if (next.items.isEmpty()) break
-                items += next.items
-                if (items.size >= next.total) break
-            }
-            return items
+            return SpotifyPlaylistPaging.readAll(pageSize = SEQUENTIAL_PAGE_SIZE, retryDelayMs = 0L, page = page)
         }
 
         suspend fun playlistsWithoutCounts(): List<SpotifyPlaylist> =

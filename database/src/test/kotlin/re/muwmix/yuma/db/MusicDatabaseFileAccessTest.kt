@@ -36,7 +36,10 @@ class MusicDatabaseFileAccessTest {
     @After
     fun clean() {
         context.deleteDatabase(InternalDatabase.DB_NAME)
-        listOf("", "-wal", "-shm").forEach { side(it + InternalDatabase.UPGRADE_BACKUP_SUFFIX).delete() }
+        listOf("", "-wal", "-shm").forEach {
+            side(it + InternalDatabase.UPGRADE_BACKUP_SUFFIX).delete()
+            side(it + InternalDatabase.RESET_BACKUP_SUFFIX).delete()
+        }
     }
 
     /** The state left on disk when Android kills the app: the last writes exist only in `-wal`. */
@@ -76,6 +79,21 @@ class MusicDatabaseFileAccessTest {
         assertFalse("pending WAL left behind", side("-wal").length() > 0)
         assertFalse(side(InternalDatabase.UPGRADE_BACKUP_SUFFIX).exists())
         assertEquals(listOf("last write"), songsIn(dbFile))
+    }
+
+    /**
+     * At the current version the upgrade check copies nothing. The reset path used to take that as a
+     * verified backup and delete the database with no copy at all.
+     */
+    @Test
+    fun resetBackupCopiesADatabaseAlreadyAtTheCurrentVersion() {
+        databaseOfAKilledApp(version = CURRENT)
+        side(InternalDatabase.UPGRADE_BACKUP_SUFFIX).writeText("pre-upgrade backup")
+
+        assertTrue(InternalDatabase.backupBeforeUpgrade(context, force = true, suffix = InternalDatabase.RESET_BACKUP_SUFFIX))
+
+        assertEquals(listOf("last write"), songsIn(side(InternalDatabase.RESET_BACKUP_SUFFIX)))
+        assertEquals("pre-upgrade backup", side(InternalDatabase.UPGRADE_BACKUP_SUFFIX).readText())
     }
 
     @Test

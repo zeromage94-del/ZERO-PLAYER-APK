@@ -343,9 +343,16 @@ object FlacDownloader {
     ): DeleteFlacOutcome =
         withContext(Dispatchers.IO) {
             runCatching {
-                val workManager = WorkManager.getInstance(context)
-                workManager.cancelUniqueWork("flac_download_$songId")
-                workManager.pruneWork()
+                // REPLACE cancela o download em andamento e troca só o registro desta faixa; pruneWork()
+                // apagava o de todas (painéis de playlist voltavam a mostrar faixas como pendentes e a
+                // lista "Tentar erros novamente" ficava vazia).
+                WorkManager
+                    .getInstance(context)
+                    .enqueueUniqueWork(
+                        "flac_download_$songId",
+                        androidx.work.ExistingWorkPolicy.REPLACE,
+                        androidx.work.OneTimeWorkRequestBuilder<FlacDownloadClearedWorker>().build(),
+                    )
             }
 
             val libraryAlbum = runCatching {
