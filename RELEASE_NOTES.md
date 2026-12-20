@@ -3,6 +3,13 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.29
+- Busca: os resultados seguem a ordem do próprio YouTube, sem a personalização da conta, então a música buscada volta a aparecer em primeiro. As abas Músicas/Vídeos não misturam mais itens de outro tipo, e a ordenação por visualizações entende "350 mil" e "1,2 mi".
+- Downloads: pedir MP3 de uma faixa que já existe em FLAC não apaga mais o FLAC. Ao trocar um FLAC por uma versão melhor, o antigo só sai depois que o novo está gravado.
+- Downloads: apagar um FLAC não limpa mais o histórico e a lista de falhas; cancelar um download remove o arquivo temporário; baixar em qualidade CD não marca mais a faixa como "sem Hi-Res".
+- Spotify: playlists grandes são lidas por inteiro (com nova tentativa nas páginas que falham) em vez de entrar pela metade na fila; Curtidas vazias param de carregar.
+- Banco de dados: sempre faz um backup antes de recriar o banco.
+
 ## 2.0.28
 - Downloads: a tela agora lista todas as músicas FLAC/MP3 do aparelho, não só as marcadas como baixadas, e mostra cada cópia em pastas diferentes.
 - Downloads: botão "Excluir duplicatas inferiores" também nesta tela (mostra o que fica e o que sai antes de apagar).
