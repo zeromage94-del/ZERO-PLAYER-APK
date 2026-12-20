@@ -9,6 +9,10 @@ package re.muwmix.yuma.innertube
 import io.ktor.client.call.body
 import re.muwmix.yuma.innertube.models.MusicShelfRenderer
 import re.muwmix.yuma.innertube.models.SearchSuggestions
+import re.muwmix.yuma.innertube.models.AlbumItem
+import re.muwmix.yuma.innertube.models.ArtistItem
+import re.muwmix.yuma.innertube.models.PlaylistItem
+import re.muwmix.yuma.innertube.models.SongItem
 import re.muwmix.yuma.innertube.models.YTItem
 import re.muwmix.yuma.innertube.models.YouTubeClient.Companion.WEB_REMIX
 import re.muwmix.yuma.innertube.models.YouTubeLocale
@@ -178,7 +182,14 @@ object SearchClient : YouTubeSearchFacade {
                     .plus(inlineItems)
                     .mapNotNull { SearchPage.toYTItem(it) }
             SearchResult(
-                items = (topCardItems + shelfItems).distinctBy { it.id },
+                // Numa aba filtrada o card de topo pode ser de outro tipo (artista na aba Músicas):
+                // fica só se for do tipo da aba, e depois dos resultados dela.
+                items =
+                    if (filter == null) {
+                        topCardItems + shelfItems
+                    } else {
+                        shelfItems + topCardItems.filter { filter.accepts(it) }
+                    }.distinctBy { it.id },
                 continuation =
                     shelves
                         .asSequence()
@@ -223,6 +234,15 @@ object SearchClient : YouTubeSearchFacade {
                                 ?.token
                     },
             )
+        }
+
+    private fun SearchFilter.accepts(item: YTItem): Boolean =
+        when (this) {
+            SearchFilter.FILTER_SONG, SearchFilter.FILTER_VIDEO -> item is SongItem
+            SearchFilter.FILTER_ALBUM -> item is AlbumItem
+            SearchFilter.FILTER_ARTIST -> item is ArtistItem
+            SearchFilter.FILTER_COMMUNITY_PLAYLIST, SearchFilter.FILTER_FEATURED_PLAYLIST -> item is PlaylistItem
+            else -> true
         }
 
     private fun MusicShelfRenderer.toSearchSummary(): SearchSummary? {

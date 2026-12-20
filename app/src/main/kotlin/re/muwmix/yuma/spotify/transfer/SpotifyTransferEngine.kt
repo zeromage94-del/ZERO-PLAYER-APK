@@ -25,6 +25,7 @@ import re.muwmix.yuma.models.toMediaMetadata
 import re.muwmix.yuma.spotify.Spotify
 import re.muwmix.yuma.spotify.SpotifyAuth
 import re.muwmix.yuma.spotify.SpotifyLibraryRepository
+import re.muwmix.yuma.spotify.SpotifyPlaylistPaging
 import re.muwmix.yuma.spotify.mapping.SpotifyQueryBuilder
 import re.muwmix.yuma.spotify.matching.SpotifySearchScorer
 import re.muwmix.yuma.spotify.matching.TrackMatcher
@@ -74,15 +75,20 @@ class SpotifyTransferEngine
                 }
 
                 anonTokenMutex.withLock {
-                    val stillMissing = Spotify.accessToken.isNullOrBlank()
-                    if (stillMissing) {
-                        val anonToken = SpotifyAuth.fetchAnonymousAccessToken().getOrThrow()
-                        Spotify.accessToken = anonToken.accessToken
-                    }
+                    val anonAccessToken =
+                        if (Spotify.accessToken.isNullOrBlank()) {
+                            SpotifyAuth.fetchAnonymousAccessToken().getOrThrow().accessToken.also {
+                                Spotify.accessToken = it
+                            }
+                        } else {
+                            null
+                        }
                     try {
                         fetchPlaylistById(playlistId)
                     } finally {
-                        if (stillMissing) {
+                        // Só desfaz o token anônimo: se o login do usuário gravou o token dele nesse meio
+                        // tempo, zerar aqui derrubava as outras chamadas do Spotify até a próxima renovação.
+                        if (anonAccessToken != null && Spotify.accessToken == anonAccessToken) {
                             Spotify.accessToken = null
                         }
                     }
@@ -91,20 +97,11 @@ class SpotifyTransferEngine
 
         private suspend fun fetchPlaylistById(playlistId: String): LoadedSource {
             val playlist = Spotify.playlist(playlistId).getOrThrow()
-            val tracks = mutableListOf<SpotifyTrack>()
-            var offset = 0
-            while (currentCoroutineContext().isActive) {
-                val page = Spotify.playlistTracks(playlistId, limit = PLAYLIST_PAGE_SIZE, offset = offset).getOrThrow()
-                if (page.items.isEmpty()) break
-                page.items.forEach { item ->
-                    val track = item.track
-                    if (track != null && !track.isLocal) {
-                        tracks += track
-                    }
-                }
-                offset += page.items.size
-                if (offset >= page.total || page.items.size < PLAYLIST_PAGE_SIZE) break
-            }
+            val tracks =
+                SpotifyPlaylistPaging
+                    .readAll(pageSize = PLAYLIST_PAGE_SIZE) { offset, limit ->
+                        Spotify.playlistTracks(playlistId, limit = limit, offset = offset).getOrThrow()
+                    }.mapNotNull { item -> item.track?.takeUnless { it.isLocal } }
             return LoadedSource(
                 name = playlist.name.ifBlank { playlistId },
                 tracks = tracks,

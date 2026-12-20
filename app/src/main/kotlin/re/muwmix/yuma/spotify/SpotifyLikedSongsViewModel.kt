@@ -71,14 +71,14 @@ class SpotifyLikedSongsViewModel
                     repository.refreshLikedSongsTotal()
                     if (repository.likedSongs.value.isEmpty()) {
                         repository.refreshLikedSongs()
-                    } else {
-                        _isLoading.value = false
                     }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Throwable) {
                     reportException(e)
                     _error.value = e.message
+                } finally {
+                    // Conta sem curtidas: a lista continua vazia e o coletor nunca encerrava o carregamento.
                     _isLoading.value = false
                 }
             }

@@ -485,7 +485,7 @@ abstract class InternalDatabase : RoomDatabase() {
 
         fun newInstance(context: Context): MusicDatabase {
             val migrations = allMigrations(context)
-            val backupVerified = backupBeforeUpgrade(context)
+            backupBeforeUpgrade(context)
 
             fun build(): InternalDatabase =
                 Room
@@ -524,7 +524,10 @@ abstract class InternalDatabase : RoomDatabase() {
 
                 db = build()
                 runCatching { db.openHelper.writableDatabase }.getOrElse { openError ->
-                    val hasSafeBackup = backupVerified || backupBeforeUpgrade(context, force = true)
+                    // backupVerified também é true quando nada foi copiado (banco já na versão atual, o
+                    // caso de toda abertura). Antes de apagar, sempre copia o arquivo atual, em nome
+                    // próprio para não sobrescrever o backup de antes da migração.
+                    val hasSafeBackup = backupBeforeUpgrade(context, force = true, suffix = RESET_BACKUP_SUFFIX)
                     if (!hasSafeBackup) {
                         Log.e(TAG, "Refusing destructive reset without verified backup (repair=$repaired)", openError)
                         throw openError
@@ -541,6 +544,9 @@ abstract class InternalDatabase : RoomDatabase() {
         }
 
         const val UPGRADE_BACKUP_SUFFIX = ".pre-upgrade.bak"
+
+        /** Cópia feita logo antes de recriar um banco que não abre nem depois do reparo. */
+        const val RESET_BACKUP_SUFFIX = ".pre-reset.bak"
 
         /**
          * Copies the on-disk database (and its WAL/SHM side files) before a schema change
@@ -560,6 +566,7 @@ abstract class InternalDatabase : RoomDatabase() {
         internal fun backupBeforeUpgrade(
             context: Context,
             force: Boolean = false,
+            suffix: String = UPGRADE_BACKUP_SUFFIX,
         ): Boolean {
             val dbFile = context.getDatabasePath(DB_NAME)
             if (!dbFile.exists()) return true
@@ -577,13 +584,21 @@ abstract class InternalDatabase : RoomDatabase() {
                     val version = SQLiteDatabase.openDatabase(dbFile.path, null, flags).use { it.version }
                     if (version <= 0 || version == CURRENT_VERSION) return@runCatching true
                     Log.i(TAG, "Backing up database v$version before migration to v$CURRENT_VERSION")
+                } else {
+                    // Sem abrir o banco as últimas gravações ficam só no -wal, que a cópia guarda com outro
+                    // nome (SQLite não o lê junto do backup). Tenta trazê-las para o arquivo principal antes.
+                    runCatching {
+                        SQLiteDatabase
+                            .openDatabase(dbFile.path, null, SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING)
+                            .use { db -> db.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { it.moveToFirst() } }
+                    }.onFailure { Log.w(TAG, "WAL checkpoint before forced backup failed", it) }
                 }
-                listOf("", "-wal", "-shm").forEach { suffix ->
-                    val source = java.io.File(dbFile.path + suffix)
-                    val target = java.io.File(dbFile.path + suffix + UPGRADE_BACKUP_SUFFIX)
+                listOf("", "-wal", "-shm").forEach { side ->
+                    val source = java.io.File(dbFile.path + side)
+                    val target = java.io.File(dbFile.path + side + suffix)
                     if (source.exists()) source.copyTo(target, overwrite = true) else target.delete()
                 }
-                val mainBackup = java.io.File(dbFile.path + UPGRADE_BACKUP_SUFFIX)
+                val mainBackup = java.io.File(dbFile.path + suffix)
                 val verified = mainBackup.exists() && mainBackup.length() > 0L
                 if (verified) {
                     Log.i(TAG, "Verified database backup (${mainBackup.length()} bytes)")

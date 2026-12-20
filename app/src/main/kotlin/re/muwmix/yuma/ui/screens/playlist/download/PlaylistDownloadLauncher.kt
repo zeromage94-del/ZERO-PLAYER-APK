@@ -194,18 +194,13 @@ fun spotifyArtistTopTracksDownloadJobId(artistId: String): String = "spotify_art
 /** Carrega TODAS as páginas de uma playlist do Spotify para download completo. */
 suspend fun loadFullSpotifyPlaylistSeeds(playlistId: String): List<DownloadTrackSeed> =
     withContext(Dispatchers.IO) {
-        val collected = mutableListOf<SpotifyTrack>()
-        var offset = 0
-        val pageSize = 100
-        while (true) {
-            val page = Spotify.playlistTracks(playlistId = playlistId, limit = pageSize, offset = offset).getOrNull()
-                ?: break
-            val pageTracks = page.items.mapNotNull { it.track }
-            collected += pageTracks
-            offset += page.items.size
-            if (page.items.isEmpty() || offset >= page.total || page.items.size < pageSize) break
-        }
-        collected.distinctBy { it.id }.map(DownloadTrackSeed::of)
+        // Falha de página sobe como exceção (o chamador avisa): antes uma página com erro ou com uma
+        // faixa removida encerrava a leitura e a playlist ia para a fila pela metade, sem aviso.
+        re.muwmix.yuma.spotify.SpotifyPlaylistPaging
+            .readAll { offset, limit -> Spotify.playlistTracks(playlistId = playlistId, limit = limit, offset = offset).getOrThrow() }
+            .mapNotNull { it.track }
+            .distinctBy { it.id }
+            .map(DownloadTrackSeed::of)
     }
 
 /** Converte [SpotifyAlbum] completo em [SpotifySimpleAlbum] para preservar capa/nome em faixas de álbum. */

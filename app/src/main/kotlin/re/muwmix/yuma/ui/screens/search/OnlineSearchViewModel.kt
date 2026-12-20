@@ -174,8 +174,16 @@ class OnlineSearchViewModel
                             contentFilteredPage.copy(
                                 summaries =
                                     contentFilteredPage.summaries.mapNotNull { summary ->
+                                        val filteredItems = filterAiContent(summary.items, aiContentFilterPolicy)
                                         summary
-                                            .copy(items = filterAiContent(summary.items, aiContentFilterPolicy))
+                                            .copy(
+                                                items =
+                                                    if (summary.isTopResults) {
+                                                        SearchRelevance.rank(query, filteredItems)
+                                                    } else {
+                                                        filteredItems
+                                                    },
+                                            )
                                             .takeIf { filteredSummary -> filteredSummary.items.isNotEmpty() }
                                     },
                             )
@@ -206,15 +214,21 @@ class OnlineSearchViewModel
                     .onSuccess { result ->
                         val aiContentFilterPolicy = loadAiContentFilterPolicy()
                         val (hideExplicit, hideVideo) = readFilterPrefs()
+                        val filteredItems =
+                            filterAiContent(
+                                result.items
+                                    .distinctBy { it.id }
+                                    .filterExplicit(hideExplicit)
+                                    .filterVideo(hideVideo),
+                                aiContentFilterPolicy,
+                            )
                         viewStateMap[filterKey] =
                             ItemsPage(
-                                filterAiContent(
-                                    result.items
-                                        .distinctBy { it.id }
-                                        .filterExplicit(hideExplicit)
-                                        .filterVideo(hideVideo),
-                                    aiContentFilterPolicy,
-                                ),
+                                if (filter == FILTER_SONG || filter == FILTER_VIDEO) {
+                                    SearchRelevance.rank(query, filteredItems)
+                                } else {
+                                    filteredItems
+                                },
                                 result.continuation,
                             )
                     }.onFailure {
@@ -232,15 +246,28 @@ class OnlineSearchViewModel
             }
         }
 
+        /** Filtros com uma continuação em andamento: a rolagem pede de novo antes da primeira responder. */
+        private val loadingMoreKeys = mutableSetOf<String>()
+
         fun loadMore() {
-            val filter = filter.value?.value
+            val filter = filter.value?.value ?: return
+            if (!loadingMoreKeys.add(filter)) return
             viewModelScope.launch {
-                if (filter == null) return@launch
-                val viewState = viewStateMap[filter] ?: return@launch
+                try {
+                    loadMoreFor(filter)
+                } finally {
+                    loadingMoreKeys.remove(filter)
+                }
+            }
+        }
+
+        private suspend fun loadMoreFor(filter: String) {
+            run {
+                val viewState = viewStateMap[filter] ?: return
                 val continuation = viewState.continuation
                 if (continuation != null) {
                     val searchResult =
-                        YouTube.searchContinuation(continuation).getOrNull() ?: return@launch
+                        YouTube.searchContinuation(continuation).getOrNull() ?: return
                     val aiContentFilterPolicy = loadAiContentFilterPolicy()
                     val (hideExplicit, hideVideo) = readFilterPrefs()
                     val continuedItems =
