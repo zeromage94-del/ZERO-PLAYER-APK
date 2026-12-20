@@ -47,8 +47,10 @@ import re.muwmix.yuma.ui.menu.selection.SelectionMediaMetadataPrimaryMenuItems
 import re.muwmix.yuma.ui.menu.selection.SelectionMenuActionGrid
 import re.muwmix.yuma.ui.menu.selection.SelectionMenuDownloadSection
 import re.muwmix.yuma.ui.menu.selection.SelectionMenuRemoveDownloadDialog
-import re.muwmix.yuma.ui.utils.HeaderDownloadItem
-import re.muwmix.yuma.ui.utils.sendAddMissingDownloads
+import re.muwmix.yuma.download.DownloadTrackSeed
+import re.muwmix.yuma.ui.screens.playlist.download.PlaylistDownloadLauncherDialogs
+import re.muwmix.yuma.ui.screens.playlist.download.rememberPlaylistDownloadLauncher
+import androidx.compose.ui.res.pluralStringResource
 
 @SuppressLint("MutableCollectionMutableState")
 @Composable
@@ -65,6 +67,9 @@ fun SelectionMediaMetadataMenu(
     val database = LocalDatabase.current
     val downloadUtil = LocalDownloadUtil.current
     val coroutineScope = rememberCoroutineScope()
+    val downloadLauncher = rememberPlaylistDownloadLauncher()
+    PlaylistDownloadLauncherDialogs(downloadLauncher, onStarted = onDismiss)
+    val selectionName = pluralStringResource(R.plurals.n_song, songSelection.size, songSelection.size)
     val playerConnection = LocalPlayerConnection.current ?: return
     val syncUtils = LocalSyncUtils.current
 
@@ -218,16 +223,14 @@ fun SelectionMediaMetadataMenu(
                 downloadState = downloadState,
                 onShowRemoveDownloadDialog = { showRemoveDownloadDialog = true },
                 onDownload = {
-                    sendAddMissingDownloads(
-                        context = context,
-                        songs =
-                            songSelection.map { song ->
-                                HeaderDownloadItem(
-                                    id = song.id,
-                                    title = song.title,
-                                )
-                            },
-                        downloads = downloadUtil.downloads.value,
+                // Mesmo seletor das playlists (FLAC Qobuz, MP3 320 ou YouTube Music): antes a seleção
+                // baixava direto o áudio do YouTube, sem perguntar o formato.
+                    val snapshot = songSelection
+                    downloadLauncher.open(
+                        scope = coroutineScope,
+                        jobId = "selection:${snapshot.map { it.id }.hashCode()}",
+                        name = selectionName,
+                        loadSeeds = { snapshot.map { metadata -> DownloadTrackSeed.Resolved(metadata) } },
                     )
                 },
             )

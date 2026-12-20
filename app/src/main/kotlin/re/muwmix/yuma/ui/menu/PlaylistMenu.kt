@@ -8,6 +8,9 @@
 
 package re.muwmix.yuma.ui.menu
 
+import re.muwmix.yuma.ui.screens.playlist.download.rememberPlaylistDownloadLauncher
+import re.muwmix.yuma.ui.screens.playlist.download.PlaylistDownloadLauncherDialogs
+import re.muwmix.yuma.download.DownloadTrackSeed
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -91,6 +94,8 @@ fun PlaylistMenu(
     }
 
     var downloadState by remember { mutableIntStateOf(Download.STATE_STOPPED) }
+    val downloadLauncher = rememberPlaylistDownloadLauncher()
+    PlaylistDownloadLauncherDialogs(downloadLauncher, onStarted = onDismiss)
     var syncProgress by remember { mutableStateOf<PlaylistSyncProgressUi?>(null) }
     var syncJob by remember { mutableStateOf<Job?>(null) }
     val editable: Boolean = playlist.playlist.isEditable == true
@@ -206,6 +211,16 @@ fun PlaylistMenu(
         onShowEditDialog = { showEditDialog = true },
         onShowAssignTagsDialog = { showAssignTagsDialog = true },
         onShowRemoveDownloadDialog = { showRemoveDownloadDialog = true },
+        onDownload = {
+            val jobId = if (autoPlaylist == true) "auto_playlist:${playlist.id}" else "local_playlist:${playlist.id}"
+            val snapshot = songs
+            downloadLauncher.open(
+                scope = coroutineScope,
+                jobId = jobId,
+                name = playlist.playlist.name,
+                loadSeeds = { snapshot.mapIndexed { idx, song -> DownloadTrackSeed.of(song, trackNumber = idx + 1) } },
+            )
+        },
         onCopyPlaylist = { showCopyDialog = true },
         onCopyToDownloads = if (autoPlaylist == true) null else ({ showDownloadCopyDialog = true }),
         onSyncPlaylist = {

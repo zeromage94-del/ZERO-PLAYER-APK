@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import re.muwmix.yuma.download.DownloadBatchSummary
+import re.muwmix.yuma.download.DownloadDestination
 import re.muwmix.yuma.download.DownloadDestinationTracker
 import re.muwmix.yuma.download.DownloadLibraryTabBus
 import re.muwmix.yuma.download.DownloadPopupClickAction
@@ -173,6 +174,41 @@ fun BoxScope.GlobalDialogsHost(
         }
     val hasAnyActiveWork = activeDownloadIds.isNotEmpty() || activeQobuzIds.isNotEmpty() || identifyingJobs.isNotEmpty()
 
+    // O destino registrado é o do último pedido com nome; downloads que não registram nada (fila do
+    // player, por exemplo) herdavam o título e o formato dele: "Baixando FLAC · Boléro" numa playlist
+    // inteira do YouTube. Só vale enquanto a faixa ou a playlist registrada está de fato na fila.
+    val activeQobuzSongIds =
+        remember(qobuzWorkInfos) {
+            qobuzWorkInfos
+                .asSequence()
+                .filter { !it.state.isFinished }
+                .flatMap { info -> info.tags.asSequence() }
+                .filter { it.startsWith(FlacDownloader.SONG_TAG_PREFIX) }
+                .map { it.removePrefix(FlacDownloader.SONG_TAG_PREFIX) }
+                .toSet()
+        }
+    var shownDestination by remember { mutableStateOf<DownloadDestination?>(null) }
+    LaunchedEffect(downloadDestination, activeDownloadIds, activeQobuzSongIds, coordinatorJobs, hasAnyActiveWork) {
+        val destination = downloadDestination
+        val isCurrent =
+            when (destination) {
+                is DownloadDestination.SingleTrack ->
+                    destination.songId in activeDownloadIds || destination.songId in activeQobuzSongIds
+                is DownloadDestination.Collection ->
+                    coordinatorJobs[destination.jobId]?.let { job ->
+                        job.phase == PlaylistDownloadPhase.IDENTIFYING ||
+                            job.trackedIds.any { it in activeDownloadIds || it in activeQobuzSongIds }
+                    } == true
+                null -> false
+            }
+        when {
+            isCurrent -> shownDestination = destination
+            // Fila ativa de outra origem: sem título em vez do título de outro pedido.
+            hasAnyActiveWork -> shownDestination = null
+            // Lote terminou: mantém o último destino válido para o resumo e o "Abrir".
+        }
+    }
+
     LaunchedEffect(activeDownloadIds) {
         if (activeDownloadIds.isEmpty()) {
             // Playlists entram na fila uma faixa por vez: espera um pouco antes de zerar o lote,
@@ -242,11 +278,11 @@ fun BoxScope.GlobalDialogsHost(
             identifyingJobs,
             activeSessionDismissed,
             effectiveSummary,
-            downloadDestination,
+            shownDestination,
         ) {
-            val contextLabel = downloadDestination?.title?.takeIf(String::isNotBlank)
+            val contextLabel = shownDestination?.title?.takeIf(String::isNotBlank)
             val formatLabel =
-                downloadDestination?.formatLabel?.takeIf(String::isNotBlank)
+                shownDestination?.formatLabel?.takeIf(String::isNotBlank)
                     ?: when {
                         activeQobuzIds.isNotEmpty() -> "FLAC"
                         activeDownloadIds.isNotEmpty() -> "YouTube"
@@ -562,7 +598,7 @@ fun BoxScope.GlobalDialogsHost(
                 resolveDownloadPopupAction(
                     isActive = currentState is DownloadPopupState.Active,
                     hasFailures = currentState is DownloadPopupState.Summary && currentState.summary.failed > 0,
-                    destination = downloadDestination,
+                    destination = shownDestination,
                 )
             when (action) {
                 is DownloadPopupClickAction.Navigate -> {

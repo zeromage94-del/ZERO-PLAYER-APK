@@ -52,8 +52,10 @@ import re.muwmix.yuma.ui.menu.album.AlbumErrorPlaylistAddDialog
 import re.muwmix.yuma.ui.menu.album.AlbumMenuContent
 import re.muwmix.yuma.ui.menu.album.AlbumMenuHeader
 import re.muwmix.yuma.ui.menu.album.rememberSplitArtists
-import re.muwmix.yuma.ui.utils.HeaderDownloadItem
-import re.muwmix.yuma.ui.utils.sendAddMissingDownloads
+import re.muwmix.yuma.download.DownloadTrackSeed
+import re.muwmix.yuma.ui.screens.playlist.download.PlaylistDownloadLauncherDialogs
+import re.muwmix.yuma.ui.screens.playlist.download.albumDownloadJobId
+import re.muwmix.yuma.ui.screens.playlist.download.rememberPlaylistDownloadLauncher
 import re.muwmix.yuma.utils.SpeedDialPin
 import re.muwmix.yuma.utils.SpeedDialPinType
 import re.muwmix.yuma.utils.parseSpeedDialPins
@@ -73,6 +75,8 @@ fun AlbumMenu(
     val downloadUtil = LocalDownloadUtil.current
     val playerConnection = LocalPlayerConnection.current ?: return
     val scope = rememberCoroutineScope()
+    val downloadLauncher = rememberPlaylistDownloadLauncher()
+    PlaylistDownloadLauncherDialogs(downloadLauncher, onStarted = onDismiss)
     val libraryAlbum by database.album(originalAlbum.id).collectAsStateWithLifecycle(initialValue = originalAlbum)
     val album = libraryAlbum ?: originalAlbum
     var songs by remember {
@@ -197,16 +201,14 @@ fun AlbumMenu(
             }
         },
         onDownload = {
-            sendAddMissingDownloads(
-                context = context,
-                songs =
-                    songs.map { song ->
-                        HeaderDownloadItem(
-                            id = song.id,
-                            title = song.song.title,
-                        )
-                    },
-                downloads = downloadUtil.downloads.value,
+            // Mesmo seletor da tela do álbum (FLAC Qobuz, MP3 320 ou YouTube Music): antes o menu
+            // baixava direto o áudio do YouTube, sem perguntar o formato.
+            val snapshot = songs
+            downloadLauncher.open(
+                scope = scope,
+                jobId = albumDownloadJobId(album.id),
+                name = album.album.title,
+                loadSeeds = { snapshot.mapIndexed { idx, song -> DownloadTrackSeed.of(song, trackNumber = idx + 1) } },
             )
         },
         onViewArtist = {

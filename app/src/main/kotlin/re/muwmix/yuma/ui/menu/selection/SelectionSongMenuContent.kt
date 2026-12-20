@@ -34,8 +34,10 @@ import re.muwmix.yuma.utils.SyncUtils
 import re.muwmix.yuma.playback.queues.ListQueue
 import re.muwmix.yuma.ui.component.MenuSurfaceSection
 import re.muwmix.yuma.ui.component.NewMenuItem
-import re.muwmix.yuma.ui.utils.HeaderDownloadItem
-import re.muwmix.yuma.ui.utils.sendAddMissingDownloads
+import re.muwmix.yuma.download.DownloadTrackSeed
+import re.muwmix.yuma.ui.screens.playlist.download.PlaylistDownloadLauncherDialogs
+import re.muwmix.yuma.ui.screens.playlist.download.rememberPlaylistDownloadLauncher
+import androidx.compose.ui.res.pluralStringResource
 
 @Composable
 internal fun SelectionSongMenuContent(
@@ -58,6 +60,9 @@ internal fun SelectionSongMenuContent(
     onShowRemoveDownloadDialog: () -> Unit,
     onRemoveFromCache: ((List<Song>) -> Unit)?,
 ) {
+    val downloadLauncher = rememberPlaylistDownloadLauncher()
+    PlaylistDownloadLauncherDialogs(downloadLauncher, onStarted = onDismiss)
+    val selectionName = pluralStringResource(R.plurals.n_song, songSelection.size, songSelection.size)
     LazyColumn(
         userScrollEnabled = true,
         contentPadding =
@@ -127,16 +132,14 @@ internal fun SelectionSongMenuContent(
                 downloadState = downloadState,
                 onShowRemoveDownloadDialog = onShowRemoveDownloadDialog,
                 onDownload = {
-                    sendAddMissingDownloads(
-                        context = context,
-                        songs =
-                            songSelection.map { song ->
-                                HeaderDownloadItem(
-                                    id = song.id,
-                                    title = song.song.title,
-                                )
-                            },
-                        downloads = downloads,
+                // Mesmo seletor das playlists (FLAC Qobuz, MP3 320 ou YouTube Music): antes a seleção
+                // baixava direto o áudio do YouTube, sem perguntar o formato.
+                    val snapshot = songSelection
+                    downloadLauncher.open(
+                        scope = coroutineScope,
+                        jobId = "selection:${snapshot.map { it.id }.hashCode()}",
+                        name = selectionName,
+                        loadSeeds = { snapshot.map { song -> DownloadTrackSeed.of(song) } },
                     )
                 },
             )

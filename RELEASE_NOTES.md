@@ -3,6 +3,10 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.31
+- Downloads: "Baixar" no menu de playlist da Biblioteca, no menu de álbum e na seleção de músicas agora abre a escolha de formato (FLAC Qobuz, MP3 320 ou YouTube Music), como a tela da playlist. Antes baixava direto o áudio do YouTube.
+- Downloads: a barra de progresso não mostra mais o nome e o formato de um download anterior (ex.: "Baixando FLAC · Boléro" enquanto baixava uma playlist).
+
 ## 2.0.30
 - Downloads: faixas baixadas em qualidade CD em versões anteriores não ficam mais presas em 16-bit; pedir de novo em Máxima/Hi-Res baixa a versão 24-bit quando o Qobuz tem.
 

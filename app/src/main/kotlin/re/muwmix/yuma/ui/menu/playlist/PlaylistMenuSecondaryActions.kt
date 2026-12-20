@@ -20,14 +20,11 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.media3.exoplayer.offline.Download
-import re.muwmix.yuma.ui.main.LocalDownloadUtil
 import re.muwmix.yuma.R
 import re.muwmix.yuma.db.entities.Playlist
 import re.muwmix.yuma.db.entities.Song
 import re.muwmix.yuma.ui.component.MenuSurfaceSection
 import re.muwmix.yuma.ui.component.NewMenuItem
-import re.muwmix.yuma.ui.utils.HeaderDownloadItem
-import re.muwmix.yuma.ui.utils.sendAddMissingDownloads
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -36,8 +33,8 @@ internal fun PlaylistMenuDownloadSection(
     songs: List<Song>,
     context: Context,
     onShowRemoveDownloadDialog: () -> Unit,
+    onDownload: () -> Unit,
 ) {
-    val downloadUtil = LocalDownloadUtil.current
     MenuSurfaceSection {
         when (downloadState) {
             Download.STATE_COMPLETED -> {
@@ -84,19 +81,9 @@ internal fun PlaylistMenuDownloadSection(
                             contentDescription = null,
                         )
                     },
-                    onClick = {
-                        sendAddMissingDownloads(
-                            context = context,
-                            songs =
-                                songs.map { song ->
-                                    HeaderDownloadItem(
-                                        id = song.id,
-                                        title = song.song.title,
-                                    )
-                                },
-                            downloads = downloadUtil.downloads.value,
-                        )
-                    },
+                    // Mesmo seletor da tela da playlist (FLAC Qobuz, MP3 320 ou YouTube Music): antes o menu
+                    // baixava direto o áudio do YouTube, sem perguntar o formato.
+                    onClick = onDownload,
                     index = 0,
                     count = 1,
                 )

@@ -44,6 +44,7 @@ internal fun PlaylistMenuContent(
     onShowEditDialog: () -> Unit,
     onShowAssignTagsDialog: () -> Unit,
     onShowRemoveDownloadDialog: () -> Unit,
+    onDownload: () -> Unit,
     onSyncPlaylist: () -> Unit,
     onCopyPlaylist: () -> Unit,
     onCopyToDownloads: (() -> Unit)? = null,
@@ -110,6 +111,7 @@ internal fun PlaylistMenuContent(
                     songs = songs,
                     context = context,
                     onShowRemoveDownloadDialog = onShowRemoveDownloadDialog,
+                    onDownload = onDownload,
                 )
             }
         }
