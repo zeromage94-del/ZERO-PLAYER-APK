@@ -477,7 +477,7 @@ object Updater {
         getLatestReleaseInfo(forceRefresh = forceRefresh).map { it.body }
 
     suspend fun getLatestReleaseInfo(forceRefresh: Boolean = false): Result<ReleaseInfo> =
-        runCatching {
+        runCatchingCancellable {
             if (!isUpdaterDistribution) {
                 throw IllegalStateException("Updater is not available for this distribution")
             }
@@ -504,7 +504,7 @@ object Updater {
         perPage: Int = 10,
         forceRefresh: Boolean = false,
     ): Result<List<ReleaseInfo>> =
-        runCatching {
+        runCatchingCancellable {
             if (!isUpdaterDistribution) {
                 return Result.success(emptyList())
             }
@@ -529,11 +529,11 @@ object Updater {
 
             if (!shouldCheckNetwork) {
                 lastCheckTime = now
-                return@runCatching cachedReleases
+                return@runCatchingCancellable cachedReleases
             }
 
             val networkResult =
-                runCatching {
+                runCatchingCancellable {
                     fetchReleasesNetwork(
                         perPage = perPage,
                         cachedEtag = cachedEtag,
@@ -543,7 +543,7 @@ object Updater {
 
             if (networkResult == null) {
                 lastCheckTime = now
-                return@runCatching cachedReleases ?: emptyList()
+                return@runCatchingCancellable cachedReleases ?: emptyList()
             }
 
             when {
@@ -555,9 +555,9 @@ object Updater {
                             networkResult.etag?.let { settings[GitHubCanaryReleasesEtagKey] = it }
                         }
                         lastCheckTime = now
-                        return@runCatching fallback
+                        return@runCatchingCancellable fallback
                     }
-                    return@runCatching emptyList()
+                    return@runCatchingCancellable emptyList()
                 }
 
                 networkResult.status.value in 200..299 && !networkResult.body.isNullOrBlank() -> {
@@ -594,7 +594,7 @@ object Updater {
         }
 
     suspend fun getLatestCanaryReleaseInfo(forceRefresh: Boolean = false): Result<ReleaseInfo> =
-        runCatching {
+        runCatchingCancellable {
             if (!isUpdaterDistribution) {
                 throw IllegalStateException("Updater is not available for this distribution")
             }
@@ -612,7 +612,7 @@ object Updater {
         count: Int = 30,
         branch: String = "",
     ): Result<List<GitCommit>> =
-        runCatching {
+        runCatchingCancellable {
             val url = if (branch.isNotBlank()) {
                 "https://api.github.com/repos/$GITHUB_REPO/commits?sha=$branch&per_page=$count"
             } else {
@@ -692,7 +692,7 @@ object Updater {
             return Result.success(emptyList())
         }
 
-        return runCatching {
+        return runCatchingCancellable {
             val now = System.currentTimeMillis()
             val cachedJson = App.instance.dataStore.getAsync(GitHubReleasesJsonKey)
             val cachedEtag = App.instance.dataStore.getAsync(GitHubReleasesEtagKey)
@@ -709,11 +709,11 @@ object Updater {
 
             if (!shouldCheckNetwork) {
                 lastCheckTime = now
-                return@runCatching cachedReleases
+                return@runCatchingCancellable cachedReleases
             }
 
             val networkResult =
-                runCatching {
+                runCatchingCancellable {
                     fetchReleasesNetwork(
                         perPage = perPage,
                         cachedEtag = cachedEtag,
@@ -723,7 +723,7 @@ object Updater {
             if (networkResult == null) {
                 // no-cache-on-failure: preserve previous cache without overwriting stored state
                 lastCheckTime = now
-                return@runCatching cachedReleases ?: emptyList()
+                return@runCatchingCancellable cachedReleases ?: emptyList()
             }
 
             when {
@@ -735,9 +735,9 @@ object Updater {
                             networkResult.etag?.let { settings[GitHubReleasesEtagKey] = it }
                         }
                         lastCheckTime = now
-                        return@runCatching fallback
+                        return@runCatchingCancellable fallback
                     }
-                    return@runCatching emptyList()
+                    return@runCatchingCancellable emptyList()
                 }
 
                 networkResult.status.value in 200..299 && !networkResult.body.isNullOrBlank() -> {

@@ -9,6 +9,7 @@ import io.ktor.client.request.parameter
 import kotlinx.serialization.Serializable
 import re.muwmix.yuma.spotify.SpotifyGraphqlClient
 import re.muwmix.yuma.spotify.models.SpotifyTrack
+import re.muwmix.yuma.spotify.runCatchingCancellable
 
 @Serializable
 internal data class SpotifySeveralTracksResponse(
@@ -24,7 +25,7 @@ object SpotifyTrackIsrcApi {
 
     /** Faixas completas (com external_ids) por id. */
     suspend fun tracks(trackIds: List<String>): Result<List<SpotifyTrack>> =
-        runCatching {
+        runCatchingCancellable {
             val out = mutableListOf<SpotifyTrack>()
             trackIds
                 .filter { it.isNotBlank() }

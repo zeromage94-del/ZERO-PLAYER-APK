@@ -19,6 +19,7 @@ import re.muwmix.yuma.spotify.SpotifyGraphqlClient
 import re.muwmix.yuma.spotify.arr
 import re.muwmix.yuma.spotify.int
 import re.muwmix.yuma.spotify.obj
+import re.muwmix.yuma.spotify.runCatchingCancellable
 import re.muwmix.yuma.spotify.str
 import re.muwmix.yuma.spotify.models.SpotifyPlaylist
 
@@ -28,7 +29,7 @@ object SpotifyPlaylistMutationApi {
         description: String? = null,
         isPublic: Boolean = false,
     ): Result<SpotifyPlaylist> =
-        runCatching {
+        runCatchingCancellable {
             val body =
                 buildJsonObject {
                     put("name", name)
@@ -42,7 +43,7 @@ object SpotifyPlaylistMutationApi {
         playlistId: String,
         trackUris: List<String>,
     ): Result<Unit> =
-        runCatching {
+        runCatchingCancellable {
             val vars =
                 buildJsonObject {
                     put("playlistUri", "spotify:playlist:$playlistId")
@@ -68,7 +69,7 @@ object SpotifyPlaylistMutationApi {
         playlistId: String,
         items: List<PlaylistItemRef>,
     ): Result<Unit> =
-        runCatching {
+        runCatchingCancellable {
             val vars =
                 buildJsonObject {
                     put("playlistUri", "spotify:playlist:$playlistId")
@@ -88,7 +89,7 @@ object SpotifyPlaylistMutationApi {
         uids: List<String>,
         beforeUid: String?,
     ): Result<Unit> =
-        runCatching {
+        runCatchingCancellable {
             val vars =
                 buildJsonObject {
                     put("playlistUri", "spotify:playlist:$playlistId")
@@ -117,7 +118,7 @@ object SpotifyPlaylistMutationApi {
         newName: String? = null,
         newDescription: String? = null,
     ): Result<Unit> =
-        runCatching {
+        runCatchingCancellable {
             val vars =
                 buildJsonObject {
                     put("playlistUri", "spotify:playlist:$playlistId")

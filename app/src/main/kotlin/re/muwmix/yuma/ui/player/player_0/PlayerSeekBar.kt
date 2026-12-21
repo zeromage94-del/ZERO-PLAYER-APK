@@ -220,6 +220,11 @@ fun PlayerSeekBar(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         val isBadgeVisible = state.isMixing || (showCodecInfo && codecInfo.isNotEmpty())
+                        // Enquanto o selo some, o texto fica como estava em vez de trocar no meio do fade.
+                        var badgeMixing by remember { mutableStateOf(state.isMixing) }
+                        if (isBadgeVisible) badgeMixing = state.isMixing
+                        var badgeCodecInfo by remember { mutableStateOf(codecInfo) }
+                        if (codecInfo.isNotEmpty()) badgeCodecInfo = codecInfo
                         AnimatedVisibility(
                             visible = isBadgeVisible,
                             enter = fadeIn(tween(300)),
@@ -234,7 +239,7 @@ fun PlayerSeekBar(
                                 contentAlignment = Alignment.Center
                             ) {
                                 AnimatedContent(
-                                    targetState = state.isMixing || !showCodecInfo || codecInfo.isEmpty(),
+                                    targetState = badgeMixing,
                                     transitionSpec = {
                                         fadeIn(tween(240)) togetherWith fadeOut(tween(240))
                                     },
@@ -260,7 +265,7 @@ fun PlayerSeekBar(
                                         )
                                     } else {
                                         Text(
-                                            text = codecInfo,
+                                            text = badgeCodecInfo,
                                             color = Color(0xCCFFFFFF),
                                             fontFamily = LocalArchiveTuneFontFamily.current,
                                             fontSize = 10.sp,

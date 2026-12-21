@@ -122,14 +122,22 @@ fun PlayerBackgroundLayers(
         label = "VibrantGradientColor"
     )
 
-    val glowTransition by animateFloatAsState(
+    val glowTransition = animateFloatAsState(
         targetValue = if (state.isAlbumCoverGlowEnabled) 1f else 0f,
         animationSpec = tween(durationMillis = 500, easing = FastOutSlowInEasing),
         label = "GlowInvertedBackgroundTransition"
     )
 
+    val isGlowVisible by remember { derivedStateOf { glowTransition.value > 0.01f } }
+
+    val shouldRenderHeavyBackground by remember {
+        derivedStateOf { currentExpansionProvider() > 0.05f }
+    }
+
     val ambientColors = rememberAmbientColors()
-    FollowPicture(colors = ambientColors, url = targetUrl.takeIf { state.isLiveBackgroundEnabled })
+    if (shouldRenderHeavyBackground) {
+        FollowPicture(colors = ambientColors, url = targetUrl.takeIf { state.isLiveBackgroundEnabled })
+    }
 
     var backgroundRootCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
@@ -143,7 +151,7 @@ fun PlayerBackgroundLayers(
             PlayerGradientBackdrop(
                 carousel = carousel,
                 animatedBgColor = animatedBgColor,
-                glowTransition = glowTransition
+                glowTransition = glowTransition.value
             )
         }
 
@@ -151,36 +159,31 @@ fun PlayerBackgroundLayers(
             derivedStateOf { currentExpansionProvider() >= 0.99f }
         }
 
-        if (state.isLiveBackgroundEnabled) {
+        if (state.isLiveBackgroundEnabled && shouldRenderHeavyBackground) {
             AmbientBackdrop(
                 colors = ambientColors,
                 modifier = Modifier.fillMaxSize(),
                 // Só anima com o player totalmente aberto e tocando; congela durante o arrasto para manter 120 Hz.
                 running = isLayerOnScreen && isSheetSettled && state.isPlaying && !animationsDisabled,
             )
-            if (glowTransition > 0.01f) {
+            if (isGlowVisible) {
                 Spacer(
                     modifier = Modifier
                         .fillMaxSize()
                         .drawWithCache {
-                            val currentGlow = glowTransition
                             val glowScrim = Brush.verticalGradient(
-                                0.0f to Color(0xFF080808).copy(alpha = 0.85f * currentGlow),
-                                0.45f to Color(0xFF080808).copy(alpha = 0.65f * currentGlow),
+                                0.0f to Color(0xFF080808).copy(alpha = 0.85f),
+                                0.45f to Color(0xFF080808).copy(alpha = 0.65f),
                                 0.85f to Color.Transparent,
                                 startY = 0f,
                                 endY = size.height,
                             )
                             onDrawBehind {
-                                drawRect(brush = glowScrim)
+                                drawRect(brush = glowScrim, alpha = glowTransition.value)
                             }
                         }
                 )
             }
-        }
-
-        val shouldRenderHeavyBackground by remember {
-            derivedStateOf { currentExpansionProvider() > 0.05f }
         }
 
         if (!shouldRenderHeavyBackground) {

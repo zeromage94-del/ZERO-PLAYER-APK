@@ -137,6 +137,19 @@ class ExoDownloadService : DownloadService(FOREGROUND_NOTIFICATION_ID_NONE) {
         return super.onStartCommand(intent, flags, startId)
     }
 
+    /**
+     * Android 15+ gives a `dataSync` service 6 hours a day, then calls this and crashes the app if the service is
+     * still in the foreground a few seconds later. Unfinished downloads stay in the index and resume on the next start.
+     */
+    override fun onTimeout(
+        startId: Int,
+        fgsType: Int,
+    ) {
+        notifications.clear() // leaves the foreground
+        // a newer start command would keep the service alive, and with it the crash
+        if (!stopSelfResult(startId)) stopSelf()
+    }
+
     /** The app was closed from the recent apps. */
     override fun onTaskRemoved(rootIntent: Intent) {
         super.onTaskRemoved(rootIntent)

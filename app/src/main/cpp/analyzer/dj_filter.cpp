@@ -14,6 +14,7 @@
 #include <jni.h>
 #include <cstdint>
 #include <cmath>
+#include <cstring>
 #include <algorithm>
 
 namespace yuma::dsp {
@@ -98,15 +99,33 @@ Java_re_muwmix_yuma_audiodsp_DjFilterAudioProcessor_processDirectBufferNative(
         jdouble gain,
         jdoubleArray filter_state_array
 ) {
+    // 2: C.ENCODING_PCM_16BIT, 4: C.ENCODING_PCM_FLOAT
+    if (!input_buf || !output_buf || frames <= 0 || channels <= 0 || (encoding != 2 && encoding != 4)) {
+        return;
+    }
     auto* raw_in = env->GetDirectBufferAddress(input_buf);
     auto* raw_out = env->GetDirectBufferAddress(output_buf);
-    if (!raw_in || !raw_out || frames <= 0 || channels <= 0) {
+    if (!raw_in || !raw_out) {
+        return;
+    }
+    const jlong byte_count = static_cast<jlong>(frames) * channels * (encoding == 4 ? 4 : 2);
+    if (input_pos < 0 || output_pos < 0 ||
+        byte_count > env->GetDirectBufferCapacity(input_buf) - input_pos ||
+        byte_count > env->GetDirectBufferCapacity(output_buf) - output_pos) {
         return;
     }
     auto* in_bytes = static_cast<const uint8_t*>(raw_in) + input_pos;
     auto* out_bytes = static_cast<uint8_t*>(raw_out) + output_pos;
 
-    jdouble* state_ptr = env->GetDoubleArrayElements(filter_state_array, nullptr);
+    // The filters clamp their corner to [30 Hz, 0.45 * rate], which needs a rate where that range exists.
+    // Without one, or without room for the state, the audio goes through unfiltered instead of turning into NaN.
+    const bool usable = sample_rate * 0.45 > 30.0 && filter_state_array != nullptr &&
+                        env->GetArrayLength(filter_state_array) >= static_cast<jlong>(channels) * 12;
+    jdouble* state_ptr = usable ? env->GetDoubleArrayElements(filter_state_array, nullptr) : nullptr;
+    if (!state_ptr) {
+        std::memcpy(out_bytes, in_bytes, static_cast<size_t>(byte_count));
+        return;
+    }
 
     double lp_coeff[5], hp_coeff[5], shelf_coeff[5];
     const bool filtering = cutoff_hz < 20000.0;
@@ -118,7 +137,6 @@ Java_re_muwmix_yuma_audiodsp_DjFilterAudioProcessor_processDirectBufferNative(
     if (high_passing) yuma::dsp::ComputeHighPass(hp_coeff, high_pass_hz, sample_rate);
     if (shelving) yuma::dsp::ComputeLowShelf(shelf_coeff, bass_db, sample_rate);
 
-    // 2: C.ENCODING_PCM_16BIT, 4: C.ENCODING_PCM_FLOAT
     if (encoding == 2) {
         auto* in_s16 = reinterpret_cast<const int16_t*>(in_bytes);
         auto* out_s16 = reinterpret_cast<int16_t*>(out_bytes);

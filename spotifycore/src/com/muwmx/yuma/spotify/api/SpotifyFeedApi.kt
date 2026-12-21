@@ -23,6 +23,7 @@ import re.muwmix.yuma.spotify.models.SpotifyHomeFeed
 import re.muwmix.yuma.spotify.models.SpotifyPaging
 import re.muwmix.yuma.spotify.models.SpotifyRecommendations
 import re.muwmix.yuma.spotify.obj
+import re.muwmix.yuma.spotify.runCatchingCancellable
 import re.muwmix.yuma.spotify.str
 
 object SpotifyFeedApi {
@@ -32,7 +33,7 @@ object SpotifyFeedApi {
         seedGenres: List<String> = emptyList(),
         limit: Int = 50,
     ): Result<SpotifyRecommendations> =
-        runCatching {
+        runCatchingCancellable {
             SpotifyGraphqlClient.authenticatedGet("recommendations") {
                 if (seedTrackIds.isNotEmpty()) parameter("seed_tracks", seedTrackIds.joinToString(","))
                 if (seedArtistIds.isNotEmpty()) parameter("seed_artists", seedArtistIds.joinToString(","))
@@ -45,7 +46,7 @@ object SpotifyFeedApi {
         limit: Int = 20,
         offset: Int = 0,
     ): Result<NewReleasesResponse> =
-        runCatching {
+        runCatchingCancellable {
             val vars =
                 buildJsonObject {
                     put("offset", offset)
@@ -106,7 +107,7 @@ object SpotifyFeedApi {
                 .getDefault()
                 .id,
     ): Result<SpotifyHomeFeed> =
-        runCatching {
+        runCatchingCancellable {
             SpotifyGraphqlClient.log("D", "spotifyHome: GQL home() request — timeZone=$timeZone limit=$sectionItemsLimit")
             val vars =
                 buildJsonObject {
@@ -141,7 +142,7 @@ object SpotifyFeedApi {
                     ?.arr("items")
                     ?: run {
                         SpotifyGraphqlClient.log("W", "spotifyHome: no sectionContainer.sections.items in response")
-                        return@runCatching SpotifyHomeFeed(
+                        return@runCatchingCancellable SpotifyHomeFeed(
                             greeting = greeting,
                             sections = emptyList(),
                         )

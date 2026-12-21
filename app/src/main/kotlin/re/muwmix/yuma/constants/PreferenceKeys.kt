@@ -202,6 +202,7 @@ val CrossmixTempoKey = stringPreferencesKey("crossmixTempo")
 val CrossmixStyleKey = stringPreferencesKey("crossmixStyle")
 val CrossmixStuntsKey = booleanPreferencesKey("crossmixStunts")
 val CrossmixAlwaysMixKey = booleanPreferencesKey("crossmixAlwaysMix")
+val CrossmixStartLatencyMsKey = longPreferencesKey("crossmixStartLatencyMs")
 
 const val CrossmixStyleAuto = "AUTO"
 const val SkipBlendAheadMax = 4

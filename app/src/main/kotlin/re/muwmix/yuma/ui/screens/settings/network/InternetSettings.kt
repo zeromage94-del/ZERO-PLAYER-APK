@@ -40,6 +40,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.WindowInsets
+import kotlinx.coroutines.CancellationException
 import re.muwmix.yuma.ui.navigation.SettingsRoutes
 import re.muwmix.yuma.ui.screens.settings.components.YumaSettingsScaffold
 import androidx.compose.runtime.Composable
@@ -383,6 +384,9 @@ fun InternetSettings(navController: NavController) {
                                     loadingIpRotation = true
                                     try {
                                         YouTube.enableIpRotation()
+                                    } catch (e: CancellationException) {
+                                        // Sair da tela não é falha: a opção fica como a pessoa deixou.
+                                        throw e
                                     } catch (_: Exception) {
                                         onIpRotationEnabledChange(false)
                                     } finally {

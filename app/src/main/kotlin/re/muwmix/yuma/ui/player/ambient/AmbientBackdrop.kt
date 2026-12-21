@@ -18,6 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.TransformOrigin
@@ -88,27 +90,21 @@ fun AmbientBackdrop(
                     }
                 } else {
                     Modifier.drawWithCache {
-                        val deep = colors.tone(ToneDeep)
                         val radius = (size.maxDimension * 0.55f).coerceAtLeast(1f)
-                        val seamLeft = colors.tone(ToneSeamLeft)
-                        val seamRight = colors.tone(ToneSeamRight)
-                        val accent = colors.tone(ToneAccent)
-                        // Gradientes criados uma vez por tamanho/cores; por quadro só a posição muda.
-                        val radialLeft = Brush.radialGradient(listOf(seamLeft, seamLeft.copy(alpha = 0f)), Offset.Zero, radius)
-                        val radialRight = Brush.radialGradient(listOf(seamRight, seamRight.copy(alpha = 0f)), Offset.Zero, radius)
-                        val radialAccent = Brush.radialGradient(listOf(accent, accent.copy(alpha = 0f)), Offset.Zero, radius)
+                        // Um só gradiente branco por tamanho; por quadro mudam a posição e a cor (tint).
+                        val radial = Brush.radialGradient(listOf(Color.White, Color.White.copy(alpha = 0f)), Offset.Zero, radius)
                         onDrawBehind {
                             if (size.width < 1f || size.height < 1f) return@onDrawBehind
-                            drawRect(deep)
+                            drawRect(colors.tone(ToneDeep))
                             val t = currentTime() * (2f * PI.toFloat() / LoopSeconds)
                             translate(size.width * (0.24f + 0.18f * sin(t * 2.0f + 0.4f)), size.height * (0.58f + 0.12f * cos(t * 4.0f))) {
-                                drawCircle(radialLeft, radius = radius, center = Offset.Zero)
+                                drawCircle(radial, radius, Offset.Zero, colorFilter = ColorFilter.tint(colors.tone(ToneSeamLeft)))
                             }
                             translate(size.width * (0.76f + 0.18f * cos(t * 2.0f + 1.3f)), size.height * (0.60f + 0.12f * sin(t * 4.0f + 0.7f))) {
-                                drawCircle(radialRight, radius = radius, center = Offset.Zero)
+                                drawCircle(radial, radius, Offset.Zero, colorFilter = ColorFilter.tint(colors.tone(ToneSeamRight)))
                             }
                             translate(size.width * (0.54f + 0.24f * sin(t * 2.0f + 3.4f)), size.height * (0.42f + 0.18f * cos(t * 4.0f + 0.4f))) {
-                                drawCircle(radialAccent, radius = radius, center = Offset.Zero)
+                                drawCircle(radial, radius, Offset.Zero, colorFilter = ColorFilter.tint(colors.tone(ToneAccent)))
                             }
                         }
                     }

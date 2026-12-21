@@ -22,6 +22,7 @@ import androidx.media3.common.Player.REPEAT_MODE_OFF
 import androidx.media3.common.Player.STATE_ENDED
 import androidx.media3.common.Timeline
 import androidx.media3.common.Tracks
+import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaController
 import androidx.media3.common.C
 import kotlinx.coroutines.CoroutineScope
@@ -65,7 +66,9 @@ class PlayerConnection(
 ) : Player.Listener {
     val service = binder.service
     val player = service.player
-    val localPlayer = service.localPlayer
+
+    // cada troca de deck (Crossmix/Crossfade) muda o player: guardar a referência apontaria para um já liberado
+    val localPlayer: ExoPlayer get() = service.localPlayer
 
     private val appContext = context.applicationContext
     private val mainExecutor = ContextCompat.getMainExecutor(appContext)

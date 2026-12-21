@@ -100,7 +100,10 @@ class CrossmixDirector(
     private var activeReplanSignal: Channel<Unit>? = null
 
     // how long play() takes to be heard, learnt from each transition's first beat-lock reading and kept across launches
-    private var startLatencyMs = host.learnedStartLatencyMs() ?: DefaultStartLatencyMs
+    // the stored value may still be loading when the director is built, so it is asked for on each use
+    private var learnedLatencyMs: Double? = null
+    private val startLatencyMs: Double
+        get() = learnedLatencyMs ?: host.learnedStartLatencyMs() ?: DefaultStartLatencyMs
 
     /** the outgoing song brought up to a faster next song's tempo, and the speed it goes back to if the mix is called off */
     private class SpeedRamp(val player: ExoPlayer, val base: PlaybackParameters) {
@@ -108,6 +111,9 @@ class CrossmixDirector(
     }
 
     private var speedRamp: SpeedRamp? = null
+
+    // outgoing players of mixes called off, on their way out: silenced, released a moment later
+    private val fading = LinkedHashSet<ExoPlayer>()
 
     val isTransitioning: Boolean get() = running != null
 
@@ -228,9 +234,14 @@ class CrossmixDirector(
         schedule()
     }
 
-    fun release() {
+    /** [immediate]: the scope is about to be cancelled, so nothing may be left for a coroutine to release */
+    fun release(immediate: Boolean = false) {
         cancelPending()
-        running?.let { abortRunning("service released") }
+        running?.let { abortRunning("service released", immediate) }
+        if (immediate) {
+            fading.toList().forEach(host::release)
+            fading.clear()
+        }
         resetPlanState()
     }
 
@@ -784,8 +795,9 @@ class CrossmixDirector(
                     if (abs(median) < 600.0) {
                         if (firstCorrection) {
                             // a positive error means it was heard early: next time, start it later
-                            startLatencyMs = (startLatencyMs - median * 0.5).coerceIn(20.0, 250.0)
-                            host.onStartLatencyLearned(startLatencyMs)
+                            val learned = (startLatencyMs - median * 0.5).coerceIn(20.0, 250.0)
+                            learnedLatencyMs = learned
+                            host.onStartLatencyLearned(learned)
                             firstCorrection = false
                         }
                         if (abs(median) > 2.0) {
@@ -886,7 +898,7 @@ class CrossmixDirector(
         schedule()
     }
 
-    private fun abortRunning(reason: String) {
+    private fun abortRunning(reason: String, immediate: Boolean = false) {
         val session = running ?: return
         report("Mix stopped early ($reason)")
         running = null
@@ -898,15 +910,20 @@ class CrossmixDirector(
         if (!session.released) {
             session.outProcessor.fadeOutNow()
             session.released = true
-            scope.launch {
-                delay(90)
+            if (immediate) {
                 host.release(session.outgoing)
+            } else {
+                fading += session.outgoing
+                scope.launch {
+                    delay(90)
+                    if (fading.remove(session.outgoing)) host.release(session.outgoing)
+                }
             }
         }
         // whatever plays next plays at the listener's own tempo
         val current = session.incoming.playbackParameters
         if (current.speed != session.base.speed) applyPlaybackParameters(session.incoming, session.base)
-        scope.launch { delay(150); schedule() }
+        if (!immediate) scope.launch { delay(150); schedule() }
     }
 
     private fun script(plan: CrossmixPlan, role: CrossmixRole, calibrationMs: Double, calibrationNanos: Long) =

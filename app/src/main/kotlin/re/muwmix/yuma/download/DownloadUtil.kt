@@ -194,6 +194,11 @@ class DownloadUtil
         /** Só muda quando um download muda de estado; o percentual sai em [downloadProgress]. */
         val downloads: StateFlow<Map<String, Download>> = _downloads.asStateFlow()
         val completedDownloadIds = MutableStateFlow<Set<String>>(emptySet())
+
+        // Removidos enquanto o índice ainda era lido: a leitura inicial não pode trazê-los de volta.
+        private val removedBeforeMerge: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+        @Volatile private var indexMerged = false
         private val _failureReasons = MutableStateFlow<Map<String, DownloadFailureReason>>(emptyMap())
         val failureReasons: StateFlow<Map<String, DownloadFailureReason>> = _failureReasons.asStateFlow()
 
@@ -559,6 +564,7 @@ class DownloadUtil
                             download: Download,
                         ) {
                             val downloadId = download.request.id
+                            if (!indexMerged) removedBeforeMerge.add(downloadId)
                             _downloads.update { map -> map - downloadId }
                             runningDownloads.update { map -> map - downloadId }
                             completedDownloadIds.update { it - downloadId }
@@ -576,17 +582,19 @@ class DownloadUtil
         init {
             downloadScope.launch {
                 val result = mutableMapOf<String, Download>()
-                val completed = mutableSetOf<String>()
                 downloadManager.downloadIndex.forEachDownload {
                     val download = it.toProgressSnapshot()
                     result[download.request.id] = download
-                    if (download.state == Download.STATE_COMPLETED) {
-                        completed.add(download.request.id)
-                    }
                 }
                 _failureReasons.update { savedFailureReasons(failureReasonPrefs.all) + it }
-                _downloads.value = result
-                completedDownloadIds.value = completed
+                // O listener já emite eventos enquanto o índice é lido: o que ele publicou é mais novo.
+                _downloads.update { current -> mergeIndexSnapshot(result, current, removedBeforeMerge) }
+                completedDownloadIds.update { current ->
+                    val live = _downloads.value
+                    current + result.keys.filter { live[it]?.state == Download.STATE_COMPLETED }
+                }
+                indexMerged = true
+                removedBeforeMerge.clear()
                 updateNextDownloadPreload(downloadManager)
             }
             // Cada download que começa ou termina reinicia a leitura; sem nenhum baixando, ela para.
@@ -904,3 +912,10 @@ class DownloadUtil
             private const val BATCH_SUMMARY_NOTIFICATION_ID = 2001
         }
     }
+
+/** Junta a leitura inicial do índice com o que o listener já publicou: o evento mais novo vence e o removido não volta. */
+internal fun <T> mergeIndexSnapshot(
+    index: Map<String, T>,
+    live: Map<String, T>,
+    removed: Set<String>,
+): Map<String, T> = index.filterKeys { it !in removed } + live

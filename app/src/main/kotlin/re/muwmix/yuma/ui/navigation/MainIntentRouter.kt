@@ -35,7 +35,8 @@ class MainIntentRouter(
     private val activity: MainActivity,
     private val serviceBinding: MusicServiceBinding,
 ) {
-    var pendingIntent: Intent? = null
+    /** Intent recebido e ainda não tratado; é estado para a tela reagir a cada novo onNewIntent. */
+    var pendingIntent by mutableStateOf<Intent?>(null)
     var pendingDeepLinkQueue: Queue? = null
         private set
     var pendingVoiceSearchQuery: String? = null

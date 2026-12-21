@@ -45,6 +45,7 @@ internal fun isArtworkDetailRoute(route: String?): Boolean {
     val cleanRoute = route.substringBefore('?')
     return ArtworkDetailPrefixes.any { cleanRoute.startsWith(it) } ||
             cleanRoute in setOf(
+        "spotify_liked_songs",
         "album/{albumId}",
         "artist/{artistId}",
         "spotify_album/{albumId}",

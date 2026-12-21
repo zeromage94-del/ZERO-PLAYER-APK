@@ -36,6 +36,7 @@ import re.muwmix.yuma.ui.navigation.SettingsRoutes
 import re.muwmix.yuma.ui.theme.TestThemeWrapper
 import re.muwmix.yuma.ui.theme.ThemePreviews
 import re.muwmix.yuma.utils.*
+import re.muwmix.yuma.utils.runCatchingCancellable
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -124,7 +125,7 @@ fun UpdateScreen(
         if (!isCheckingForUpdate && BuildConfig.UPDATER_AVAILABLE) {
             coroutineScope.launch {
                 isCheckingForUpdate = true; updateSheetLoading = true; updateSheetVersion = null; updateSheetNotes = null; updateSheetError = null
-                runCatching {
+                runCatchingCancellable {
                     checkReleaseUpdate(
                         updateChannel = updateChannel,
                         onAvailable = { v, notes -> updateSheetVersion = v; latestVersion = v; updateSheetNotes = notes; updateSheetLoading = false; updateSheetState.show(updateSheetContent) },

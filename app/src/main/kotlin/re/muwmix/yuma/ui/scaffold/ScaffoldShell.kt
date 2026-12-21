@@ -202,8 +202,11 @@ fun ScaffoldShell(
             LocalAppContentObscured provides isAppContentObscuredState,
         ) {
             ScreenBackground(
-                isVisible = LocalGlobalVisibility.current && contentVisible && !LocalAppContentObscured.current.value,
-                modifier = Modifier.fillMaxSize(),
+                isVisible = LocalGlobalVisibility.current && contentVisible,
+                // Montado com o player por cima (só pausa a animação), mas fora do desenho quando ele cobre tudo.
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = if (playerExpansionFraction() >= 1f) 0f else 1f },
             )
             if (contentMounted || !splashEnabled) {
                 Row(

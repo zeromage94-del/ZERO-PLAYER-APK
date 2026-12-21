@@ -31,6 +31,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
 
 private const val FadeMs = 1_200
@@ -97,9 +98,17 @@ class AmbientColors internal constructor(private val scope: CoroutineScope) {
         return Color((a.red + b.red) / 2f, (a.green + b.green) / 2f, (a.blue + b.blue) / 2f)
     }
 
-    fun picture(colors: List<Color>) {
+    fun picture(colors: List<Color>, animate: Boolean = true) {
         picture = colors
-        if (!isLive) ease(colors)
+        if (isLive) return
+        if (animate) ease(colors) else show(colors)
+    }
+
+    private fun show(next: List<Color>) {
+        if (next.size < ToneCount) return
+        fade?.cancel()
+        target = next
+        shownTones = next
     }
 
     fun live(colors: List<Color>) {
@@ -154,11 +163,13 @@ fun rememberAmbientColors(): AmbientColors {
 @Composable
 fun FollowPicture(colors: AmbientColors, url: String?) {
     val context = LocalContext.current
+    // Montado com uma capa já escolhida (o player abrindo): as cores dela entram direto, sem passar pelas da faixa anterior.
+    val opensWithPicture = remember { AtomicBoolean(!url.isNullOrBlank()) }
     LaunchedEffect(colors, url) {
         colors.forgetLive()
         if (url.isNullOrBlank()) return@LaunchedEffect
         val tones = pictureTones(context, url) ?: return@LaunchedEffect
-        colors.picture(tones)
+        colors.picture(tones, animate = !opensWithPicture.getAndSet(false))
     }
 }
 

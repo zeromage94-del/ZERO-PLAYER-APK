@@ -71,13 +71,49 @@ fun MediaMetadata.toPlaceholderSpotifyTrack(): SpotifyTrack =
         explicit = explicit,
     )
 
+/**
+ * Keeps the entries used most recently, up to [minCapacity]. A single batch larger than half of that raises the
+ * limit to twice its size: a track of a long queue without its metadata could no longer be matched, nor played.
+ */
+internal class RecentEntries<V : Any>(
+    minCapacity: Int,
+) {
+    private var capacity = minCapacity
+    private val entries = LinkedHashMap<String, V>(16, 0.75f, true)
+
+    @Synchronized
+    operator fun get(key: String): V? = entries[key]
+
+    @Synchronized
+    operator fun set(key: String, value: V) {
+        entries[key] = value
+        trim()
+    }
+
+    @Synchronized
+    fun putAll(batch: Map<String, V>) {
+        capacity = maxOf(capacity, batch.size * 2)
+        entries.putAll(batch)
+        trim()
+    }
+
+    private fun trim() {
+        val oldest = entries.keys.iterator()
+        while (entries.size > capacity && oldest.hasNext()) {
+            oldest.next()
+            oldest.remove()
+        }
+    }
+}
+
 object SpotifyPlaceholders {
     private const val RESOLVE_TIMEOUT_MS = 15_000L
     private const val UNMATCHED_TTL_MS = 10 * 60 * 1000L
 
     private val resolveScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val metadataById = ConcurrentHashMap<String, MediaMetadata>()
-    private val resolvedIds = ConcurrentHashMap<String, String>()
+    private const val MAX_REMEMBERED = 2_000
+    private val metadataById = RecentEntries<MediaMetadata>(MAX_REMEMBERED)
+    private val resolvedIds = RecentEntries<String>(MAX_REMEMBERED)
 
     private val inFlight =
         MatchPriority.entries.associateWith { ConcurrentHashMap<String, CompletableDeferred<MediaMetadata?>>() }
@@ -93,9 +129,7 @@ object SpotifyPlaceholders {
             !id.startsWith("spotify:track:")
 
     fun register(items: Iterable<MediaMetadata>) {
-        items.forEach { metadata ->
-            if (isPlaceholder(metadata.id)) metadataById[metadata.id] = metadata
-        }
+        metadataById.putAll(items.filter { isPlaceholder(it.id) }.associateBy { it.id })
     }
 
     /** Nomes do Spotify desta faixa enquanto a fila ou a playlist estiver em memória. */

@@ -3,15 +3,23 @@ package re.muwmix.yuma.home.effects
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RadialGradientShader
+import androidx.compose.ui.graphics.Shader
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -35,6 +43,7 @@ fun MeshBackground(
     val parallaxState = rememberParallaxState(
         enableParallax = parallaxEnabled && !disableAnimations,
         sensitivity = parallaxSensitivity,
+        isVisible = isVisible,
         context = context
     )
     val time = rememberAnimatedTime(
@@ -63,105 +72,155 @@ fun MeshBackground(
     // Generate mesh grid - random offsets and Z amplitudes per node
     val meshNodes = remember { generateMeshGrid() }
 
-    val reusablePath = remember { Path() }
+    // Reused on every frame: the projected x, y of each node and one path per colour.
+    val projected = remember { FloatArray(meshNodes.size * 2) }
+    val cellPaths = remember { List(MESH_COLORS) { Path() } }
+    // The two triangles of a cell share this edge, so it is blended twice.
+    val diagonalPaths = remember { List(MESH_COLORS) { Path() } }
 
-    Canvas(modifier = modifier.fillMaxSize()) {
-        val width  = size.width
-        val height = size.height
-        val tiltX  = parallaxState.tiltX.value
-        val tiltY  = parallaxState.tiltY.value
-        val unit   = minOf(width, height)
+    Spacer(
+        modifier = modifier.fillMaxSize().drawWithCache {
+            val stroke = Stroke(width = 2.dp.toPx())
+            val brushes = listOf(animatedPrimaryColor, animatedSecondaryColor, animatedTertiaryColor)
+                .map { meshBrush(it, alphaScale) }
 
-        val rows = 12
-        val cols = 12
+            onDrawBehind {
+                // Map accumulated time to [0, PI] with a 20 000 ms period and smooth reverse.
+                val t = (time.value % 40000f).let { raw ->
+                    if (raw < 20000f) raw * PI.toFloat() / 20000f          // forward
+                    else (40000f - raw) * PI.toFloat() / 20000f            // reverse
+                }
+                // The clock alone asks for frames; the tilt spring would redraw at the display rate.
+                val (tiltX, tiltY) = Snapshot.withoutReadObservation {
+                    parallaxState.tiltX.value to parallaxState.tiltY.value
+                }
+                projectMesh(meshNodes, t, size, tiltX, tiltY, projected)
+                buildMeshPaths(projected, cellPaths, diagonalPaths)
 
-        // 3D projection parameters
-        val cameraZ  = 1.6f
-        val gridTilt = 10f
-
-        // Map accumulated time → [0, PI] with a 20 000 ms period and smooth reverse.
-        val t = (time.value % 40000f).let { raw ->
-            if (raw < 20000f) raw * PI.toFloat() / 20000f          // forward
-            else (40000f - raw) * PI.toFloat() / 20000f            // reverse
-        }
-
-        fun projectNode(node: MeshNode): Offset {
-            // Unique frequencies and phases for each node - creates chaotic, non-repeating motion
-            val xFreq  = 1.0f + node.baseX * 0.5f
-            val yFreq  = 1.2f + node.baseY * 0.6f
-            val zFreq  = 0.8f + (node.baseX + node.baseY) * 0.4f
-            val xPhase = node.baseX * 2f * PI.toFloat()
-            val yPhase = node.baseY * 3f * PI.toFloat()
-            val zPhase = (node.baseX + node.baseY) * 1.5f * PI.toFloat()
-
-            // Calculate position with sine/cosine for smooth looping
-            val x = node.baseX + node.offsetX * sin(t * xFreq + xPhase)
-            val y = node.baseY + node.offsetY * cos(t * yFreq + yPhase)
-
-            val z = node.zAmplitude * sin(t * zFreq + zPhase)
-
-            // Normalize coordinates
-            val normalizedX = (x - 0.5f) * 3.8f
-            val normalizedY = (y - 0.5f) * 2.8f
-
-            // Apply tilt rotation
-            val tiltRad  = Math.toRadians(gridTilt.toDouble())
-            val rotatedY = normalizedY * cos(tiltRad).toFloat() - z * sin(tiltRad).toFloat()
-            val rotatedZ = normalizedY * sin(tiltRad).toFloat() + z * cos(tiltRad).toFloat()
-
-            // Parallax effect
-            val parallaxStrength = node.baseDepth * unit * 0.1f
-
-            // Perspective projection
-            val perspective = cameraZ / (cameraZ - rotatedZ)
-
-            // Convert to screen coordinates
-            return Offset(
-                normalizedX * perspective * width  * 0.48f + width  * 0.5f + tiltX * parallaxStrength,
-                rotatedY    * perspective * height * 0.48f + height * 0.5f + tiltY * parallaxStrength
-            )
-        }
-
-        // Draw triangular polygons
-        meshNodes.forEachIndexed { index, node ->
-            val row = index / cols
-            val col = index % cols
-
-            if (row >= rows - 1 || col >= cols - 1) return@forEachIndexed
-
-            val p1 = projectNode(meshNodes[index])
-            val p2 = projectNode(meshNodes[index + 1])
-            val p3 = projectNode(meshNodes[index + cols])
-            val p4 = projectNode(meshNodes[index + cols + 1])
-
-            // Select color based on grid position
-            val color = when ((row + col) % 3) {
-                0    -> animatedPrimaryColor
-                1    -> animatedSecondaryColor
-                else -> animatedTertiaryColor
+                for (color in 0 until MESH_COLORS) {
+                    drawPath(cellPaths[color], brushes[color], style = stroke)
+                    drawPath(diagonalPaths[color], brushes[color], style = stroke)
+                }
             }
+        },
+    )
+}
 
-            val alpha = (0.14f + node.baseDepth * 0.05f) * alphaScale
+private const val MESH_SIZE = 12
+private const val MESH_COLORS = 3
+private const val CAMERA_Z = 1.6f
+private const val GRID_SCALE_X = 3.8f
+private const val GRID_SCALE_Y = 2.8f
+private const val SCREEN_SCALE = 0.48f
+private val GridTiltSin = sin(Math.toRadians(10.0)).toFloat()
+private val GridTiltCos = cos(Math.toRadians(10.0)).toFloat()
 
-            reusablePath.reset()
-            reusablePath.moveTo(p1.x, p1.y)
-            reusablePath.lineTo(p2.x, p2.y)
-            reusablePath.lineTo(p3.x, p3.y)
-            reusablePath.close()
-            drawPath(
-                reusablePath,
-                color.copy(alpha = alpha), style = Stroke(width = 2.dp.toPx())
-            )
+/** Lines get stronger away from the centre: 0.14 in the middle, 0.19 in the corners of the grid. */
+private fun meshBrush(
+    color: Color,
+    alphaScale: Float,
+): Brush =
+    object : ShaderBrush() {
+        override fun createShader(size: Size): Shader =
+            RadialGradientShader(
+                center = Offset.Zero,
+                radius = 1f,
+                colors = listOf(
+                    color.copy(alpha = (0.14f * alphaScale).coerceIn(0f, 1f)),
+                    color.copy(alpha = (0.19f * alphaScale).coerceIn(0f, 1f)),
+                ),
+            ).apply {
+                // The unit circle covers the resting grid, which is wider and taller than the screen.
+                setLocalMatrix(
+                    android.graphics.Matrix().apply {
+                        setScale(
+                            size.width * SCREEN_SCALE * GRID_SCALE_X * 0.5f * sqrt(2f),
+                            size.height * SCREEN_SCALE * GRID_SCALE_Y * 0.5f * sqrt(2f),
+                        )
+                        postTranslate(size.width * 0.5f, size.height * 0.5f)
+                    },
+                )
+            }
+    }
 
-            reusablePath.reset()
-            reusablePath.moveTo(p2.x, p2.y)
-            reusablePath.lineTo(p4.x, p4.y)
-            reusablePath.lineTo(p3.x, p3.y)
-            reusablePath.close()
-            drawPath(
-                reusablePath,
-                color.copy(alpha = alpha), style = Stroke(width = 2.dp.toPx())
-            )
+/** Projects every node once, writing x and y to [out]. */
+private fun projectMesh(
+    nodes: List<MeshNode>,
+    t: Float,
+    size: Size,
+    tiltX: Float,
+    tiltY: Float,
+    out: FloatArray,
+) {
+    val width = size.width
+    val height = size.height
+    val unit = minOf(width, height)
+    val pi = PI.toFloat()
+
+    for (index in nodes.indices) {
+        val node = nodes[index]
+        // Unique frequencies and phases for each node - creates chaotic, non-repeating motion
+        val xFreq  = 1.0f + node.baseX * 0.5f
+        val yFreq  = 1.2f + node.baseY * 0.6f
+        val zFreq  = 0.8f + (node.baseX + node.baseY) * 0.4f
+        val xPhase = node.baseX * 2f * pi
+        val yPhase = node.baseY * 3f * pi
+        val zPhase = (node.baseX + node.baseY) * 1.5f * pi
+
+        // Calculate position with sine/cosine for smooth looping
+        val x = node.baseX + node.offsetX * sin(t * xFreq + xPhase)
+        val y = node.baseY + node.offsetY * cos(t * yFreq + yPhase)
+        val z = node.zAmplitude * sin(t * zFreq + zPhase)
+
+        // Normalize coordinates
+        val normalizedX = (x - 0.5f) * GRID_SCALE_X
+        val normalizedY = (y - 0.5f) * GRID_SCALE_Y
+
+        // Apply tilt rotation
+        val rotatedY = normalizedY * GridTiltCos - z * GridTiltSin
+        val rotatedZ = normalizedY * GridTiltSin + z * GridTiltCos
+
+        // Parallax effect
+        val parallaxStrength = node.baseDepth * unit * 0.1f
+
+        // Perspective projection
+        val perspective = CAMERA_Z / (CAMERA_Z - rotatedZ)
+
+        // Convert to screen coordinates
+        out[index * 2] = normalizedX * perspective * width * SCREEN_SCALE + width * 0.5f + tiltX * parallaxStrength
+        out[index * 2 + 1] = rotatedY * perspective * height * SCREEN_SCALE + height * 0.5f + tiltY * parallaxStrength
+    }
+}
+
+/** Two triangles per cell, grouped by the colour of the cell. */
+private fun buildMeshPaths(
+    points: FloatArray,
+    cells: List<Path>,
+    diagonals: List<Path>,
+) {
+    cells.forEach(Path::reset)
+    diagonals.forEach(Path::reset)
+    for (row in 0 until MESH_SIZE - 1) {
+        for (col in 0 until MESH_SIZE - 1) {
+            val p1 = (row * MESH_SIZE + col) * 2
+            val p2 = p1 + 2
+            val p3 = p1 + MESH_SIZE * 2
+            val p4 = p3 + 2
+            val color = (row + col) % MESH_COLORS
+            with(cells[color]) {
+                moveTo(points[p1], points[p1 + 1])
+                lineTo(points[p2], points[p2 + 1])
+                lineTo(points[p3], points[p3 + 1])
+                close()
+                moveTo(points[p2], points[p2 + 1])
+                lineTo(points[p4], points[p4 + 1])
+                lineTo(points[p3], points[p3 + 1])
+                close()
+            }
+            with(diagonals[color]) {
+                moveTo(points[p2], points[p2 + 1])
+                lineTo(points[p3], points[p3 + 1])
+            }
         }
     }
 }
@@ -171,8 +230,8 @@ fun MeshBackground(
  * Random offsets and Z amplitudes create unique motion per node.
  */
 private fun generateMeshGrid(): List<MeshNode> {
-    val rows = 12
-    val cols = 12
+    val rows = MESH_SIZE
+    val cols = MESH_SIZE
     val nodes = mutableListOf<MeshNode>()
 
     for (row in 0 until rows) {

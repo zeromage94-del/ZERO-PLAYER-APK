@@ -51,17 +51,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import re.muwmix.yuma.app.init.SplashGate
-import re.muwmix.yuma.audiodsp.CrossfadeConfig
-import re.muwmix.yuma.audiodsp.CrossfadeConstants
-import re.muwmix.yuma.audiodsp.shouldUseLegacyPath
 import re.muwmix.yuma.constants.AudioNormalizationKey
-import re.muwmix.yuma.constants.AudioOffload
 import re.muwmix.yuma.constants.AutoStartOnBluetoothKey
-import re.muwmix.yuma.constants.AutomixEnabledKey
-import re.muwmix.yuma.constants.AutomixTransitionDurationKey
-import re.muwmix.yuma.constants.CrossfadeDurationKey
-import re.muwmix.yuma.constants.CrossfadeEnabledKey
-import re.muwmix.yuma.constants.CrossfadeGaplessKey
 import re.muwmix.yuma.constants.DeviceMutePlaybackRecoveryVolumeKey
 import re.muwmix.yuma.constants.LowDataModeKey
 import re.muwmix.yuma.constants.MaxSongCacheSizeKey
@@ -69,8 +60,6 @@ import re.muwmix.yuma.constants.PauseOnDeviceMuteKey
 import re.muwmix.yuma.constants.PersistentQueueKey
 import re.muwmix.yuma.constants.PlaybackSource
 import re.muwmix.yuma.constants.PlaybackSourceKey
-import re.muwmix.yuma.constants.TransitionMode
-import re.muwmix.yuma.constants.TransitionModeKey
 import re.muwmix.yuma.constants.PlayerVolumeKey
 import re.muwmix.yuma.constants.RepeatModeKey
 import re.muwmix.yuma.constants.ShowInlineLyricsKey
@@ -88,9 +77,9 @@ import re.muwmix.yuma.extensions.currentMetadata
 import re.muwmix.yuma.extensions.toEnum
 import re.muwmix.yuma.lyrics.LyricsHelper
 import re.muwmix.yuma.models.MediaMetadata
+import re.muwmix.yuma.playback.crossmix.effectiveAudioOffload
 import re.muwmix.yuma.utils.NetworkConnectivityObserver
 import timber.log.Timber
-import kotlin.math.roundToLong
 import kotlin.time.Duration.Companion.seconds
 
 @OptIn(FlowPreview::class)
@@ -141,13 +130,6 @@ class MusicServiceLifecycle(
         fun onDeviceMuteChanged()
         fun removeMuteRecoveryObserver()
 
-        var crossfadeConfig: CrossfadeConfig
-        var crossfadeEnabled: Boolean
-        var crossfadeDurationMs: Long
-        var crossfadeGapless: Boolean
-        var automixEnabled: Boolean
-        var automixTransitionPreset: String
-        fun schedulePlayerCrossfade()
         fun cancelPlayerCrossfade(resetVolume: Boolean, resetPauseAtEnd: Boolean)
 
         val downloadCache: Cache
@@ -370,12 +352,11 @@ class MusicServiceLifecycle(
             val prefs = delegate.dataStore.data.first()
             val repeatMode = prefs[RepeatModeKey] ?: REPEAT_MODE_OFF
             val volume = (prefs[PlayerVolumeKey] ?: 1f).coerceIn(0f, 1f)
-            val offload = prefs[AudioOffload] ?: false
-            val crossfadePrefEnabled = prefs[CrossfadeEnabledKey] ?: false
+            val offload = prefs.effectiveAudioOffload()
             withContext(Dispatchers.Main) {
                 delegate.player.repeatMode = repeatMode
                 delegate.playerVolume.value = volume
-                delegate.updateAudioOffload(offload && !crossfadePrefEnabled)
+                delegate.updateAudioOffload(offload)
             }
         }
 
@@ -389,14 +370,11 @@ class MusicServiceLifecycle(
 
         scope.launch {
             delegate.dataStore.data
-                .map { it[PlaybackSourceKey]?.toEnum(PlaybackSource.YT_MUSIC) ?: PlaybackSource.YT_MUSIC }
-                .collect { delegate.currentPlaybackSource = it }
-        }
-
-        scope.launch {
-            delegate.dataStore.data
-                .map { it[LowDataModeKey] ?: false }
-                .collect { delegate.isLowDataEnabled = it }
+                .map { (it[PlaybackSourceKey]?.toEnum(PlaybackSource.YT_MUSIC) ?: PlaybackSource.YT_MUSIC) to (it[LowDataModeKey] ?: false) }
+                .collect { (source, lowData) ->
+                    delegate.currentPlaybackSource = source
+                    delegate.isLowDataEnabled = lowData
+                }
         }
 
         combine(delegate.playerVolume, delegate.normalizeFactor, delegate.audioFocusVolumeFactor) { playerVolume, normalizeFactor, audioFocusVolumeFactor ->
@@ -477,53 +455,10 @@ class MusicServiceLifecycle(
                 }
             }
 
-        combine(
-            delegate.dataStore.data.map { it[AudioOffload] ?: false },
-            delegate.dataStore.data.map { it[CrossfadeEnabledKey] ?: false },
-            delegate.dataStore.data.map { it[SkipSilenceKey] ?: false },
-        ) { offloadEnabled, crossfadeEnabled, skipSilenceEnabled ->
-            Triple(offloadEnabled, crossfadeEnabled, skipSilenceEnabled)
-        }.distinctUntilChanged()
-            .collectLatest(scope) { (offloadEnabled, crossfadeEnabled, skipSilenceEnabled) ->
-                val effectiveOffload = offloadEnabled && !crossfadeEnabled && !skipSilenceEnabled
-                delegate.updateAudioOffload(effectiveOffload)
-            }
-
         delegate.dataStore.data
-            .map { prefs ->
-                val transitionMode = prefs[TransitionModeKey]?.let { runCatching { TransitionMode.valueOf(it) }.getOrNull() }
-                val enabled = when (transitionMode) {
-                    TransitionMode.CROSSFADE, TransitionMode.AUTOMIX -> true
-                    TransitionMode.CROSSMIX, TransitionMode.OFF -> false
-                    null -> prefs[CrossfadeEnabledKey] ?: false
-                }
-                val durationSeconds = prefs[CrossfadeDurationKey] ?: 5f
-                val gapless = prefs[CrossfadeGaplessKey] ?: true
-                val automix = transitionMode == TransitionMode.AUTOMIX || (transitionMode == null && (prefs[AutomixEnabledKey] ?: false))
-                val automixTransitionPreset = prefs[AutomixTransitionDurationKey] ?: "auto"
-                val durationMs = (durationSeconds * 1000f).roundToLong()
-                    .coerceIn(0L, CrossfadeConstants.CLAMP_MAX_MS)
-                CrossfadeConfig(
-                    durationMs = durationMs,
-                    automixEnabled = automix,
-                    preset = automixTransitionPreset,
-                    gapless = gapless,
-                    enabled = enabled,
-                )
-            }.distinctUntilChanged()
-            .collectLatest(scope) { config ->
-                delegate.crossfadeConfig = config
-                delegate.crossfadeEnabled = config.enabled
-                delegate.crossfadeDurationMs = config.durationMs
-                delegate.crossfadeGapless = config.gapless
-                delegate.automixEnabled = config.automixEnabled
-                delegate.automixTransitionPreset = config.preset
-                if (delegate.crossfadeEnabled && !shouldUseLegacyPath(delegate.crossfadeDurationMs)) {
-                    delegate.schedulePlayerCrossfade()
-                } else {
-                    delegate.cancelPlayerCrossfade(resetVolume = true, resetPauseAtEnd = true)
-                }
-            }
+            .map { it.effectiveAudioOffload() }
+            .distinctUntilChanged()
+            .collectLatest(scope) { delegate.updateAudioOffload(it) }
 
         delegate.dataStore.data
             .map { (it[PersistentQueueKey] ?: true) to (it[StopMusicOnTaskClearKey] ?: false) }

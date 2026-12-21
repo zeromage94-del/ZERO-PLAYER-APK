@@ -9,12 +9,15 @@
 package re.muwmix.yuma.playback
 
 import re.muwmix.yuma.App
+import re.muwmix.yuma.constants.CrossmixStartLatencyMsKey
 import re.muwmix.yuma.playback.audio.PreferredDeviceGate
 import re.muwmix.yuma.audiodsp.CustomEqualizerAudioProcessor
 import re.muwmix.yuma.audiodsp.EightDAudioProcessor
 import re.muwmix.yuma.audiodsp.LoudnessAudioProcessor
 import re.muwmix.yuma.audiodsp.ReverbAudioProcessor
 import re.muwmix.yuma.audiodsp.SpatialAudioProcessor
+import re.muwmix.yuma.playback.crossmix.startLatencyFromStore
+import re.muwmix.yuma.playback.crossmix.startLatencyToStore
 import re.muwmix.yuma.playback.engine.ExoDeck
 import re.muwmix.yuma.playback.engine.ExoDeckController
 import re.muwmix.yuma.playback.engine.SafeTrackSelectionFactory
@@ -71,6 +74,7 @@ import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import dagger.hilt.android.AndroidEntryPoint
+import re.muwmix.yuma.utils.PreferenceStore
 import timber.log.Timber
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
@@ -100,25 +104,18 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import re.muwmix.yuma.audiodsp.AudioDeck
 import re.muwmix.yuma.audiodsp.AutomixPlan
-import re.muwmix.yuma.audiodsp.CrossfadeConfig
+import re.muwmix.yuma.audiodsp.shouldUseLegacyPath
+import re.muwmix.yuma.playback.crossmix.TransitionSettings
+import re.muwmix.yuma.playback.crossmix.transitionSettings
 import re.muwmix.yuma.audiodsp.CrossfadeTarget
 import re.muwmix.yuma.audiodsp.DeckController
 import re.muwmix.yuma.audiodsp.DjFilterAudioProcessor
 import re.muwmix.yuma.audiodsp.DualForwardingPlayer
-import re.muwmix.yuma.constants.AudioOffload
 import re.muwmix.yuma.constants.AudioPassFixedVolumeKey
 import re.muwmix.yuma.constants.AudioPassMode
 import re.muwmix.yuma.constants.AudioPassModeKey
 import re.muwmix.yuma.constants.AudioPassRestoreKey
 import re.muwmix.yuma.constants.AudioQuality
-import re.muwmix.yuma.constants.CrossmixAlwaysMixKey
-import re.muwmix.yuma.constants.CrossmixLength
-import re.muwmix.yuma.constants.CrossmixLengthKey
-import re.muwmix.yuma.constants.CrossmixStuntsKey
-import re.muwmix.yuma.constants.CrossmixStyleAuto
-import re.muwmix.yuma.constants.CrossmixStyleKey
-import re.muwmix.yuma.constants.CrossmixTempoKey
-import re.muwmix.yuma.constants.CrossmixTempoMatch
 import re.muwmix.yuma.constants.HiFiResamplerKey
 import re.muwmix.yuma.constants.HiResOutputKey
 import re.muwmix.yuma.constants.PlaybackSource
@@ -169,7 +166,6 @@ import re.muwmix.yuma.playback.crossfade.registerCacheListenerForKey
 import re.muwmix.yuma.playback.crossfade.unregisterAllCacheListeners
 import re.muwmix.yuma.playback.crossmix.CrossmixDirector
 import re.muwmix.yuma.playback.crossmix.CrossmixSettings
-import re.muwmix.yuma.playback.crossmix.CrossmixStyle
 import re.muwmix.yuma.playback.crossmix.CrossmixTransitionAudioProcessor
 import re.muwmix.yuma.playback.engine.PlayerEngineHolder
 import re.muwmix.yuma.playback.history.PlaybackHistoryStore
@@ -483,12 +479,12 @@ class MusicService :
     override var playerVolume: MutableStateFlow<Float> get() = audioPolicyHolder.playerVolume; set(v) { audioPolicyHolder.playerVolume = v }
     override val audioFocusVolumeFactor: MutableStateFlow<Float> get() = audioPolicyHolder.audioFocusVolumeFactor
     internal var effectiveVolumeRampJob: Job? get() = audioPolicyHolder.effectiveVolumeRampJob; set(v) { audioPolicyHolder.effectiveVolumeRampJob = v }
-    override var crossfadeEnabled = false
-    override var automixEnabled = false
-    override var automixTransitionPreset = "auto"
+    internal var crossfadeEnabled = false
+    internal var automixEnabled = false
+    internal var automixTransitionPreset = "auto"
     internal var activeAutomixPlan: AutomixPlan? = null
-    override var crossfadeDurationMs = 0L
-    override var crossfadeGapless = false
+    internal var crossfadeDurationMs = 0L
+    internal var crossfadeGapless = false
     internal var crossfadeTriggerJob: Job? = null
     internal var upcomingAnalysisDebounceJob: Job? = null
     internal var activeCrossfadeScheduledKey: Pair<String, CrossfadeTarget>? = null
@@ -497,7 +493,6 @@ class MusicService :
     val isControllerInitialized: Boolean get() = playerEngineHolder.isControllerInitialized
     val activeDeck: AudioDeck get() = playerEngineHolder.activeDeck
     val transitionDeck: AudioDeck? get() = playerEngineHolder.transitionDeck
-    override var crossfadeConfig: CrossfadeConfig = CrossfadeConfig()
 
     override val secondaryCrossfadePlayer: ExoPlayer? get() = playerEngineHolder.secondaryCrossfadePlayer
     internal var secondaryCrossfadeTarget: CrossfadeTarget? get() = playerEngineHolder.secondaryCrossfadeTarget; set(v) { playerEngineHolder.secondaryCrossfadeTarget = v }
@@ -562,6 +557,9 @@ class MusicService :
         @Volatile
         var snapshot = PlayerStreamTelemetry()
 
+        /** o equalizador deste deck, registrado no [equalizerService] até o deck ser liberado */
+        var equalizer: CustomEqualizerAudioProcessor? = null
+
         override fun onSourceFormatChanged(format: Format?) {
             snapshot = snapshot.copy(sourceFormat = format)
             if (isPlayerInitialized() && owner === localPlayer) {
@@ -610,8 +608,12 @@ class MusicService :
         streamInspectorsByPlayer[player] = inspector
     }
 
+    /** O deck vai ser liberado: solta tudo o que foi registrado para ele. */
     internal fun unregisterStreamInspector(player: ExoPlayer) {
-        streamInspectorsByPlayer.remove(player)?.owner = null
+        val inspector = streamInspectorsByPlayer.remove(player) ?: return
+        inspector.owner = null
+        inspector.equalizer?.let(equalizerService::removeAudioProcessor)
+        inspector.equalizer = null
     }
 
     internal fun publishStreamTelemetry(player: ExoPlayer) {
@@ -885,7 +887,8 @@ class MusicService :
                 actualPlaybackSources.value[mediaId] ?: currentPlaybackSource
             },
             isTransitionActive = {
-                isCrossfading || crossfadeHandoffInProgress || (isControllerInitialized && controller.transitionDeck != null)
+                isCrossfading || crossfadeHandoffInProgress || crossmixDirector.isTransitioning ||
+                    (isControllerInitialized && controller.transitionDeck != null)
             },
         )
 
@@ -1010,25 +1013,18 @@ class MusicService :
             )
         }.distinctUntilChanged().collect(scope) {
             audioPass.update(it.enabled, it.mode, it.blocked, it.fixedVolume)
-            updateAudioOffload(dataStore.get(AudioOffload, false))
+            refreshAudioOffload()
             applyEqSettings(desiredEqSettings.value)
         }
 
-        scope.launch {
-            dataStore.data.map { it[PreferUsbDacKey] ?: false }.distinctUntilChanged().collect {
-                audioOutputs.preferUsb = it
+        dataStore.data
+            .map { Triple(it[PreferUsbDacKey] ?: false, it[UsbPassthroughKey] ?: false, it[HiFiResamplerKey] ?: false) }
+            .distinctUntilChanged()
+            .collect(scope) { (preferUsb, passthrough, resampler) ->
+                audioOutputs.preferUsb = preferUsb
+                audioOutputs.passthrough = passthrough
+                audioOutputs.resampler = resampler
             }
-        }
-        scope.launch {
-            dataStore.data.map { it[UsbPassthroughKey] ?: false }.distinctUntilChanged().collect {
-                audioOutputs.passthrough = it
-            }
-        }
-        scope.launch {
-            dataStore.data.map { it[HiFiResamplerKey] ?: false }.distinctUntilChanged().collect {
-                audioOutputs.resampler = it
-            }
-        }
     }
 
     private fun observeAudioSignalPath() {
@@ -1428,9 +1424,20 @@ class MusicService :
         }
     }
 
+    private var audioOffloadWanted = false
+
     override fun updateAudioOffload(enabled: Boolean) {
-        val passEngaged = audioPass.engaged
-        playerEngineHolder.updateAudioOffload(enabled, crossfadeEnabled, passEngaged)
+        audioOffloadWanted = enabled
+        refreshAudioOffload()
+    }
+
+    /** O pass-through ou o modo de transição mudou: o que foi pedido nas preferências é reavaliado. */
+    private fun refreshAudioOffload() {
+        playerEngineHolder.updateAudioOffload(
+            enabled = audioOffloadWanted,
+            transitionsEnabled = transitionMode != TransitionMode.OFF,
+            passEngaged = audioPass.engaged,
+        )
     }
 
     internal fun updateWakeLock(renew: Boolean = false) = serviceLifecycle.updateWakeLock(renew)
@@ -1457,6 +1464,7 @@ class MusicService :
         val eq = CustomEqualizerAudioProcessor()
         if (::equalizerService.isInitialized) {
             equalizerService.addAudioProcessor(eq)
+            (streamInspector as? DeckStreamInspector)?.equalizer = eq
         }
         val spatial = if (::audioFxService.isInitialized) SpatialAudioProcessor(audioFxService) else null
         val reverb = if (::audioFxService.isInitialized) ReverbAudioProcessor(audioFxService) else null
@@ -1496,7 +1504,7 @@ class MusicService :
             mediaLibrarySessionCallback.release()
         }
         if (::crossmixDirector.isInitialized) {
-            crossmixDirector.release()
+            crossmixDirector.release(immediate = true)
         }
         audioOutputs.release()
         audioPass.release()
@@ -1579,7 +1587,6 @@ class MusicService :
     override fun applyEqSettings(settings: EqSettings) = this.applyEqSettingsToEffects(settings)
     override fun onDeviceMuteChanged() = this.handleDeviceMuteStateChanged(playbackRequestedWhileMuted = false)
     override fun removeMuteRecoveryObserver() = this.unregisterMuteRecoveryObserver()
-    override fun schedulePlayerCrossfade() = this.scheduleCrossfade()
     override fun cancelPlayerCrossfade(resetVolume: Boolean, resetPauseAtEnd: Boolean) = this.cancelCrossfade(resetVolume = resetVolume, resetPauseAtEnd = resetPauseAtEnd)
     override fun registerCacheListener(key: String) = this.registerCacheListenerForKey(key)
     override suspend fun performTrimPlayerCache(limitBytes: Long) = playbackRecoveryEngine.trimPlayerCacheToBytes(limitBytes)
@@ -1624,47 +1631,62 @@ class MusicService :
         player.removeListener(sleepTimer)
     }
 
-    override fun releasePlayer() = playerEngineHolder.releasePlayer()
+    override fun releasePlayer() {
+        val lastDeck = localPlayer
+        try {
+            playerEngineHolder.releasePlayer()
+        } finally {
+            unregisterStreamInspector(lastDeck)
+            crossmixProcessorByPlayer.remove(lastDeck)
+        }
+    }
+
     override fun releaseAllCacheListeners() = this.unregisterAllCacheListeners()
     override fun cancelScopeJob() = scopeJob.cancel()
     override fun stopAndClearPlaybackSession(clearPersistentState: Boolean) = this.stopAndClearPlayback(clearPersistentState)
 
     // ── Widget Support ────────────────────────────────────────────────────────────
 
+    /** Única fonte do modo de transição e das opções de Crossfade, Automix e Crossmix. */
     private fun observeTransitionSettings() {
-        dataStore.data.map { prefs ->
-            val mode = prefs[TransitionModeKey]?.let { runCatching { TransitionMode.valueOf(it) }.getOrNull() } ?: TransitionMode.OFF
-            val length = prefs[CrossmixLengthKey]?.let { runCatching { CrossmixLength.valueOf(it) }.getOrNull() } ?: CrossmixLength.MEDIUM
-            val tempo = prefs[CrossmixTempoKey]?.let { runCatching { CrossmixTempoMatch.valueOf(it) }.getOrNull() } ?: CrossmixTempoMatch.FULL
-            val styleRaw = prefs[CrossmixStyleKey]
-            val style = if (styleRaw == null || styleRaw == CrossmixStyleAuto) null else runCatching { CrossmixStyle.valueOf(styleRaw) }.getOrNull()
-            val stunts = prefs[CrossmixStuntsKey] ?: true
-            val alwaysMix = prefs[CrossmixAlwaysMixKey] ?: true
-            mode to CrossmixSettings(length, tempo, style, stunts, alwaysMix)
-        }.distinctUntilChanged()
-            .collect(scope) { (mode, settings) ->
-                transitionMode = mode
-                crossmixSettings = settings
-                updateTransitionMarker(null)
-                when (mode) {
+        var applied: TransitionSettings? = null
+        dataStore.data
+            .map { it.transitionSettings() }
+            .distinctUntilChanged()
+            .collect(scope) { settings ->
+                val previous = applied
+                applied = settings
+                transitionMode = settings.mode
+                crossmixSettings = settings.crossmix
+                crossfadeEnabled = settings.crossfade.enabled
+                automixEnabled = settings.crossfade.automixEnabled
+                crossfadeDurationMs = settings.crossfade.durationMs
+                crossfadeGapless = settings.crossfade.gapless
+                automixTransitionPreset = settings.crossfade.preset
+                refreshAudioOffload()
+
+                when (settings.mode) {
                     TransitionMode.CROSSMIX -> {
-                        crossfadeEnabled = false
-                        automixEnabled = false
+                        // duração e gapless do crossfade são lidos na hora de planejar: não refazem um plano em andamento
+                        if (previous?.mode == settings.mode && previous.crossmix == settings.crossmix) return@collect
+                        updateTransitionMarker(null)
                         cancelPlayerCrossfade(resetVolume = true, resetPauseAtEnd = true)
                         crossmixDirector.onSettingsChanged()
                     }
                     TransitionMode.CROSSFADE, TransitionMode.AUTOMIX -> {
+                        updateTransitionMarker(null)
                         crossmixDirector.release()
                         _crossmixStatus.value = null
-                        crossfadeEnabled = true
-                        automixEnabled = (mode == TransitionMode.AUTOMIX)
-                        scheduleCrossfade()
+                        if (shouldUseLegacyPath(crossfadeDurationMs)) {
+                            cancelPlayerCrossfade(resetVolume = true, resetPauseAtEnd = true)
+                        } else {
+                            scheduleCrossfade()
+                        }
                     }
                     TransitionMode.OFF -> {
+                        updateTransitionMarker(null)
                         crossmixDirector.release()
                         _crossmixStatus.value = null
-                        crossfadeEnabled = false
-                        automixEnabled = false
                         cancelPlayerCrossfade(resetVolume = true, resetPauseAtEnd = true)
                     }
                 }
@@ -1673,6 +1695,13 @@ class MusicService :
 
     private inner class CrossmixHost : CrossmixDirector.Host {
         override val currentPlayer: ExoPlayer get() = localPlayer
+
+        /** quem pausa e retoma cada deck que está saindo junto com o que entrou no lugar dele */
+        private val followedOutgoing = HashMap<ExoPlayer, Follower>()
+
+        private fun stopFollowing(outgoing: ExoPlayer) {
+            followedOutgoing.remove(outgoing)?.let { it.incoming.removeListener(it.listener) }
+        }
 
         override fun processorFor(player: Player): CrossmixTransitionAudioProcessor? =
             playerEngineHolder.crossmixProcessorFor(player)
@@ -1750,10 +1779,12 @@ class MusicService :
 
             applyEffectiveVolumeImmediately()
 
-            incoming.addListener(object : Player.Listener {
+            val follow = object : Player.Listener {
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    // depois de release() o deck antigo não pode mais ser tocado, mesmo com a mixagem ainda assentando o andamento
+                    if (followedOutgoing[outgoing]?.listener !== this) return
                     if (!crossmixDirector.isTransitioning) {
-                        incoming.removeListener(this)
+                        stopFollowing(outgoing)
                         return
                     }
                     if (isPlaying) {
@@ -1764,7 +1795,10 @@ class MusicService :
                         if (outgoing.playWhenReady) outgoing.pause()
                     }
                 }
-            })
+            }
+            stopFollowing(outgoing)
+            followedOutgoing[outgoing] = Follower(incoming, follow)
+            incoming.addListener(follow)
 
             currentMediaMetadata.value = incoming.currentMetadata
             if (transitionMode == TransitionMode.CROSSMIX) {
@@ -1774,6 +1808,7 @@ class MusicService :
         }
 
         override fun release(outgoing: ExoPlayer) {
+            stopFollowing(outgoing)
             unregisterStreamInspector(outgoing)
             runCatching {
                 outgoing.stop()
@@ -1785,6 +1820,7 @@ class MusicService :
         }
 
         override fun discard(incoming: ExoPlayer) {
+            unregisterStreamInspector(incoming)
             runCatching {
                 incoming.stop()
                 incoming.clearMediaItems()
@@ -1832,9 +1868,14 @@ class MusicService :
 
         override fun settings(): CrossmixSettings = crossmixSettings
 
-        override fun learnedStartLatencyMs(): Double? = null
+        // PreferenceStore.get reads the copy in memory: no I/O here, nor in launchEdit's caller
+        override fun learnedStartLatencyMs(): Double? =
+            startLatencyFromStore(PreferenceStore.get(CrossmixStartLatencyMsKey))
 
-        override fun onStartLatencyLearned(ms: Double) {}
+        override fun onStartLatencyLearned(ms: Double) {
+            val stored = startLatencyToStore(ms) ?: return
+            PreferenceStore.launchEdit(dataStore) { this[CrossmixStartLatencyMsKey] = stored }
+        }
 
         override fun kickOffAnalysis(item: MediaItem) {
             this@MusicService.kickOffTrackAnalysis(item)
@@ -1855,5 +1896,6 @@ class MusicService :
     }
 }
 
+private class Follower(val incoming: ExoPlayer, val listener: Player.Listener)
 private data class PassSettings(val enabled: Boolean, val mode: AudioPassMode, val blocked: Boolean, val fixedVolume: Boolean)
 private val passJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }

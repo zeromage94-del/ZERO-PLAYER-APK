@@ -17,9 +17,9 @@
 #include <algorithm>
 #include <atomic>
 #include <mutex>
-#include <string>
-#include <vector>
 #include <android/log.h>
+
+#include "spsc_ring.h"
 
 #define TAG "ExclusivePass"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
@@ -108,32 +108,20 @@ constexpr aaudio_format_t kI32 = 4;
 struct Exclusive {
     AAudioStream *stream = nullptr;
     size_t frameBytes = 4;
-    std::mutex lock;
-    std::vector<uint8_t> ring;
-    size_t ringStart = 0, ringSize = 0;
-    uint64_t played = 0;
-    bool playing = false;
+    pass::SpscRing ring;
+    // keeps kotlin's threads apart from each other; the audio callback never touches it
+    std::mutex writer;
+    std::atomic<bool> playing{false};
     std::atomic<bool> lost{false};
 };
 
 aaudio_data_callback_result_t onData(AAudioStream *, void *user, void *audio, int32_t frames) {
+    if (frames <= 0) return AAUDIO_CALLBACK_RESULT_CONTINUE;
     auto *e = static_cast<Exclusive *>(user);
     size_t want = static_cast<size_t>(frames) * e->frameBytes;
-    size_t got = 0;
     auto *out = static_cast<uint8_t *>(audio);
-    // the audio thread never waits: if kotlin holds the queue this instant, this one buffer is silence
-    if (e->lock.try_lock()) {
-        if (e->playing) {
-            got = std::min(want, e->ringSize) / e->frameBytes * e->frameBytes;
-            size_t first = std::min(got, e->ring.size() - e->ringStart);
-            memcpy(out, e->ring.data() + e->ringStart, first);
-            memcpy(out + first, e->ring.data(), got - first);
-            e->ringStart = (e->ringStart + got) % e->ring.size();
-            e->ringSize -= got;
-            e->played += got / e->frameBytes;
-        }
-        e->lock.unlock();
-    }
+    size_t got = e->ring.read(out, want, e->playing.load(std::memory_order_acquire));
+    // a short queue or a pause goes out as silence
     memset(out + got, 0, want - got);
     return AAUDIO_CALLBACK_RESULT_CONTINUE;
 }
@@ -146,6 +134,8 @@ void throwState(JNIEnv *env, const char *message) {
     env->ThrowNew(env->FindClass("java/lang/IllegalStateException"), message);
 }
 
+constexpr const char *kClosed = "the output is closed";
+
 Exclusive *exclusiveOf(jlong handle) { return reinterpret_cast<Exclusive *>(handle); }
 
 }  // namespace
@@ -157,6 +147,10 @@ Java_re_muwmix_yuma_playback_audio_pass_PassNative_exclusiveOpen(JNIEnv *env, jo
     AAudioApi &a = api();
     if (!a.ready) {
         throwState(env, "aaudio isn't on this phone");
+        return 0;
+    }
+    if (rate <= 0 || channels <= 0 || (bits != 16 && bits != 24 && bits != 32)) {
+        throwState(env, "no such output format");
         return 0;
     }
     aaudio_format_t format = bits == 16 ? AAUDIO_FORMAT_PCM_I16 : bits == 24 ? kI24 : kI32;
@@ -201,7 +195,7 @@ Java_re_muwmix_yuma_playback_audio_pass_PassNative_exclusiveOpen(JNIEnv *env, jo
         return 0;
     }
     // a second waits here, so the player can sleep through a slow background wake-up; pause and flush don't wait on it
-    e->ring.resize(std::max<size_t>(static_cast<size_t>(rate), 4096) * e->frameBytes);
+    e->ring.allocate(std::max<size_t>(static_cast<size_t>(rate), 4096) * e->frameBytes, e->frameBytes);
     if (a.start(e->stream) != AAUDIO_OK) {
         a.close(e->stream);
         delete e;
@@ -214,72 +208,83 @@ Java_re_muwmix_yuma_playback_audio_pass_PassNative_exclusiveOpen(JNIEnv *env, jo
 JNIEXPORT jint JNICALL
 Java_re_muwmix_yuma_playback_audio_pass_PassNative_exclusiveDevice(JNIEnv *, jobject, jlong handle) {
     AAudioApi &a = api();
-    return a.deviceId ? a.deviceId(exclusiveOf(handle)->stream) : 0;
+    return handle && a.deviceId ? a.deviceId(exclusiveOf(handle)->stream) : 0;
 }
 
 JNIEXPORT jint JNICALL
 Java_re_muwmix_yuma_playback_audio_pass_PassNative_exclusiveCapacity(JNIEnv *, jobject, jlong handle) {
+    if (!handle) return 0;
     Exclusive *e = exclusiveOf(handle);
-    return static_cast<jint>(e->ring.size() / e->frameBytes);
+    return static_cast<jint>(e->ring.capacity() / e->frameBytes);
 }
 
 JNIEXPORT jint JNICALL
 Java_re_muwmix_yuma_playback_audio_pass_PassNative_exclusiveWrite(JNIEnv *env, jobject, jlong handle, jobject buffer, jint offset, jint length) {
+    if (!handle) {
+        throwState(env, kClosed);
+        return 0;
+    }
     Exclusive *e = exclusiveOf(handle);
     if (e->lost) {
         throwState(env, "the output went away");
         return 0;
     }
-    auto *data = static_cast<uint8_t *>(env->GetDirectBufferAddress(buffer));
+    auto *data = buffer ? static_cast<uint8_t *>(env->GetDirectBufferAddress(buffer)) : nullptr;
     if (!data) {
         throwState(env, "not a direct buffer");
         return 0;
     }
-    std::lock_guard<std::mutex> guard(e->lock);
-    size_t take = std::min(static_cast<size_t>(length), e->ring.size() - e->ringSize) / e->frameBytes * e->frameBytes;
-    size_t end = (e->ringStart + e->ringSize) % e->ring.size();
-    size_t first = std::min(take, e->ring.size() - end);
-    memcpy(e->ring.data() + end, data + offset, first);
-    memcpy(e->ring.data(), data + offset + first, take - first);
-    e->ringSize += take;
-    return static_cast<jint>(take);
+    if (offset < 0 || length < 0 || static_cast<jlong>(offset) + length > env->GetDirectBufferCapacity(buffer)) {
+        throwState(env, "write outside the buffer");
+        return 0;
+    }
+    std::lock_guard<std::mutex> guard(e->writer);
+    return static_cast<jint>(e->ring.write(data + offset, static_cast<size_t>(length)));
 }
 
 JNIEXPORT void JNICALL
 Java_re_muwmix_yuma_playback_audio_pass_PassNative_exclusivePlay(JNIEnv *env, jobject, jlong handle, jboolean playing) {
+    if (!handle) {
+        throwState(env, kClosed);
+        return;
+    }
     Exclusive *e = exclusiveOf(handle);
     if (e->lost) {
         throwState(env, "the output went away");
         return;
     }
     // the stream itself keeps running: while paused it plays silence, so resuming has no start-up click
-    std::lock_guard<std::mutex> guard(e->lock);
-    e->playing = playing;
+    std::lock_guard<std::mutex> guard(e->writer);
+    e->playing.store(playing, std::memory_order_release);
 }
 
 JNIEXPORT void JNICALL
 Java_re_muwmix_yuma_playback_audio_pass_PassNative_exclusiveFlush(JNIEnv *, jobject, jlong handle) {
+    if (!handle) return;
     Exclusive *e = exclusiveOf(handle);
-    std::lock_guard<std::mutex> guard(e->lock);
-    e->playing = false;
-    e->ringStart = 0;
-    e->ringSize = 0;
-    e->played = 0;
+    std::lock_guard<std::mutex> guard(e->writer);
+    e->playing.store(false, std::memory_order_release);
+    e->ring.flush();
 }
 
 JNIEXPORT jlong JNICALL
 Java_re_muwmix_yuma_playback_audio_pass_PassNative_exclusivePlayed(JNIEnv *env, jobject, jlong handle) {
+    if (!handle) {
+        throwState(env, kClosed);
+        return 0;
+    }
     Exclusive *e = exclusiveOf(handle);
     if (e->lost) {
         throwState(env, "the output went away");
         return 0;
     }
-    std::lock_guard<std::mutex> guard(e->lock);
-    return static_cast<jlong>(e->played);
+    std::lock_guard<std::mutex> guard(e->writer);
+    return static_cast<jlong>(e->ring.played());
 }
 
 JNIEXPORT void JNICALL
 Java_re_muwmix_yuma_playback_audio_pass_PassNative_exclusiveClose(JNIEnv *, jobject, jlong handle) {
+    if (!handle) return;
     Exclusive *e = exclusiveOf(handle);
     AAudioApi &a = api();
     a.stop(e->stream);

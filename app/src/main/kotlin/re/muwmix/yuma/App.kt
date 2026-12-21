@@ -222,10 +222,8 @@ class App :
 
         internal fun resolveTrimMemoryAction(level: Int): TrimMemoryAction =
             when {
-                level >= ComponentCallbacks2.TRIM_MEMORY_COMPLETE ||
-                    level >= ComponentCallbacks2.TRIM_MEMORY_MODERATE ||
-                    level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND -> TrimMemoryAction.CLEAR_ALL
-                level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN -> TrimMemoryAction.TRIM_QUARTER
+                level >= ComponentCallbacks2.TRIM_MEMORY_COMPLETE -> TrimMemoryAction.CLEAR_ALL
+                level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN -> TrimMemoryAction.TRIM_HALF
                 level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL -> TrimMemoryAction.CLEAR_ALL
                 level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW -> TrimMemoryAction.TRIM_HALF
                 else -> TrimMemoryAction.NONE
@@ -242,10 +240,6 @@ class App :
             when (action) {
                 TrimMemoryAction.CLEAR_ALL -> {
                     clearCache()
-                    clearCoverCache()
-                }
-                TrimMemoryAction.TRIM_QUARTER -> {
-                    if (maxCacheSize > 0L) trimCacheToSize(maxCacheSize / 4)
                     clearCoverCache()
                 }
                 TrimMemoryAction.TRIM_HALF -> {
@@ -312,6 +306,5 @@ class App :
 internal enum class TrimMemoryAction {
     NONE,
     TRIM_HALF,
-    TRIM_QUARTER,
     CLEAR_ALL,
 }

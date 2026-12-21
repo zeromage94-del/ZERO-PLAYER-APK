@@ -25,11 +25,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,8 +44,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.roundToLong
 import re.muwmix.yuma.R
 import re.muwmix.yuma.constants.AppLanguageKey
@@ -74,6 +79,7 @@ internal fun PlayerInlineLyricsStrip(
     lyricsSyncOffset: Int,
     visible: Boolean,
     enabled: Boolean = true,
+    running: Boolean = true,
     onOpenLyrics: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -113,29 +119,6 @@ internal fun PlayerInlineLyricsStrip(
         }
     }
 
-    val progressMs by playbackProgress.collectAsStateWithLifecycle()
-    var smoothProgressMs by remember(trackId) { mutableLongStateOf(progressMs) }
-    var animFrameNanos by remember(trackId) { mutableLongStateOf(0L) }
-
-    LaunchedEffect(progressMs, isPlaying, hasValidLyrics) {
-        smoothProgressMs = progressMs
-        if (!isPlaying || !hasValidLyrics) return@LaunchedEffect
-        val anchorMs = progressMs
-        val anchorNanos = System.nanoTime()
-        // Interpola só até 1 s; depois espera o próximo progressMs (que reinicia este efeito)
-        // em vez de continuar pedindo quadros sem mudar nada.
-        var elapsedMs = 0L
-        while (elapsedMs <= 1000L) {
-            withFrameNanos { frameNanos ->
-                animFrameNanos = frameNanos
-                elapsedMs = (frameNanos - anchorNanos) / 1_000_000L
-                if (elapsedMs in 0..1000L) {
-                    smoothProgressMs = anchorMs + elapsedMs
-                }
-            }
-        }
-    }
-
     val isWordSyncedInline = remember(yumaLines) { yumaLines.any { it.words.isNotEmpty() } }
     val inlineLeadMs =
         if (isWordSyncedInline) {
@@ -143,14 +126,52 @@ internal fun PlayerInlineLyricsStrip(
         } else {
             YumaLyricsTokens.Default.timing.lineOffsetMs
         }
-    val adjustedProgressMs = (smoothProgressMs + lyricsSyncOffset + inlineLeadMs).coerceAtLeast(0L)
-    val activeIndex: Int = remember(hasValidLyrics, yumaLines, parsedLyrics.isSynced, adjustedProgressMs) {
-        if (!hasValidLyrics || yumaLines.isEmpty()) {
-            -1
-        } else if (parsedLyrics.isSynced) {
-            findActiveYumaLineIndex(yumaLines, adjustedProgressMs)
-        } else {
-            yumaLines.indexOfFirst { !it.isInstrumental && it.text.isNotBlank() }
+    val currentOffsetMs by rememberUpdatedState(lyricsSyncOffset + inlineLeadMs)
+
+    // Lidos só no desenho e no derivedStateOf abaixo: a composição não acompanha a posição.
+    val progress = playbackProgress.collectAsStateWithLifecycle()
+    val smoothProgressMs = remember(trackId) { mutableLongStateOf(progress.value) }
+    val animFrameNanos = remember(trackId) { mutableLongStateOf(0L) }
+    val positionMs: () -> Long = remember(smoothProgressMs) {
+        { (smoothProgressMs.longValue + currentOffsetMs).coerceAtLeast(0L) }
+    }
+
+    val isTicking = running && isPlaying && hasValidLyrics && parsedLyrics.isSynced
+    LaunchedEffect(progress, smoothProgressMs, isTicking, yumaLines) {
+        snapshotFlow { progress.value }.collectLatest { anchorMs ->
+            smoothProgressMs.longValue = anchorMs
+            if (!isTicking) return@collectLatest
+            val anchorNanos = System.nanoTime()
+            // Interpola só até 1 s; depois espera a próxima posição (que reinicia este bloco)
+            // em vez de continuar pedindo quadros sem mudar nada.
+            var elapsedMs = 0L
+            while (elapsedMs <= 1000L) {
+                val idleMs = if (isWordSyncedInline) 0L else inlineIdleMs(yumaLines, positionMs())
+                if (idleMs > 0L) {
+                    delay(minOf(idleMs, 1001L - elapsedMs))
+                    elapsedMs = (System.nanoTime() - anchorNanos) / 1_000_000L
+                } else {
+                    withFrameNanos { frameNanos ->
+                        animFrameNanos.longValue = frameNanos
+                        elapsedMs = (frameNanos - anchorNanos) / 1_000_000L
+                    }
+                }
+                if (elapsedMs in 0..1000L) {
+                    smoothProgressMs.longValue = anchorMs + elapsedMs
+                }
+            }
+        }
+    }
+
+    val activeIndex by remember(hasValidLyrics, yumaLines, parsedLyrics.isSynced, positionMs) {
+        derivedStateOf {
+            if (!hasValidLyrics || yumaLines.isEmpty()) {
+                -1
+            } else if (parsedLyrics.isSynced) {
+                findActiveYumaLineIndex(yumaLines, positionMs())
+            } else {
+                yumaLines.indexOfFirst { !it.isInstrumental && it.text.isNotBlank() }
+            }
         }
     }
     val activeLine: YumaLyricsLine? = yumaLines.getOrNull(activeIndex)
@@ -223,10 +244,10 @@ internal fun PlayerInlineLyricsStrip(
                         line = yumaLine,
                         nextLineStartSec = nextStartSec,
                         positionMsProvider = {
-                            if (parsedLyrics.isSynced) adjustedProgressMs else 1000L
+                            if (parsedLyrics.isSynced) positionMs() else 1000L
                         },
                         style = inlineLyricsStyle,
-                        animFrameProvider = { animFrameNanos },
+                        animFrameProvider = { animFrameNanos.longValue },
                         maxLines = 2,
                     )
                 }
@@ -319,6 +340,21 @@ private fun List<LyricsEntry>.toInlineYumaLines(
     } else {
         withBreaks
     }
+}
+
+/** Entrada de uma linha sem tempo por palavra (fade, brilho e balanço): só nela a posição muda o desenho. */
+private const val LINE_ENTRY_MS = 2_500L
+
+/** Quanto falta para a letra por linha precisar de quadros de novo; 0 enquanto algo se move. */
+internal fun inlineIdleMs(
+    lines: List<YumaLyricsLine>,
+    positionMs: Long,
+): Long {
+    val index = findActiveYumaLineIndex(lines, positionMs)
+    val active = lines.getOrNull(index)
+    if (active != null && (active.isInstrumental || positionMs - active.timeMs < LINE_ENTRY_MS)) return 0L
+    val next = lines.getOrNull(index + 1) ?: return Long.MAX_VALUE
+    return (next.timeMs - positionMs).coerceAtLeast(0L)
 }
 
 private fun findActiveYumaLineIndex(

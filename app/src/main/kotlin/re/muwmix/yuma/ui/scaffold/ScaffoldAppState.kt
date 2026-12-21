@@ -9,8 +9,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
@@ -155,8 +158,12 @@ fun rememberScaffoldAppState(
     }
     val shouldShowTopBar = !searchState.active && currentRoute in topLevelScreens && currentRoute != "settings"
 
-    val allLocalItems by homeViewModel.allLocalItems.collectAsStateWithLifecycle()
-    val allYtItems by homeViewModel.allYtItems.collectAsStateWithLifecycle()
+    val hasLocalItems by remember(homeViewModel) {
+        homeViewModel.allLocalItems.map { it.isNotEmpty() }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = homeViewModel.allLocalItems.value.isNotEmpty())
+    val hasYtItems by remember(homeViewModel) {
+        homeViewModel.allYtItems.map { it.isNotEmpty() }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = homeViewModel.allYtItems.value.isNotEmpty())
     // Home do Spotify: o "Aleatório" sorteia uma playlist da conta; na do YouTube Music, os itens da Home.
     val spotifyHomeShuffleSource = re.muwmix.yuma.home.rememberSpotifyHomeShuffleSource()
     val shouldShowHomeShuffleButton =
@@ -164,7 +171,7 @@ fun rememberScaffoldAppState(
             if (spotifyHomeShuffleSource != null) {
                 spotifyHomeShuffleSource.isNotEmpty()
             } else {
-                allLocalItems.isNotEmpty() || allYtItems.isNotEmpty()
+                hasLocalItems || hasYtItems
             }
 
     val floatingToolbarBottomPadding = YdsInsets.floatingToolbarBottomPadding()
@@ -217,13 +224,18 @@ fun rememberScaffoldAppState(
         }
     }
 
+    // O intent que abriu a tela vale uma vez só: a rotação recria a Activity com o mesmo intent.
+    var launchIntentHandled by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        if (pendingIntent != null) {
-            onHandleIntent(pendingIntent, navController)
-            onClearPendingIntent()
-        } else {
-            onHandleIntent(activity.intent, navController)
-        }
+        if (launchIntentHandled) return@LaunchedEffect
+        launchIntentHandled = true
+        // com um pendente, activity.intent é ele mesmo (setIntent em onNewIntent): fica para o efeito abaixo
+        if (pendingIntent == null) onHandleIntent(activity.intent, navController)
+    }
+    LaunchedEffect(pendingIntent) {
+        if (pendingIntent == null) return@LaunchedEffect
+        onHandleIntent(pendingIntent, navController)
+        onClearPendingIntent()
     }
 
     val haptic = LocalHapticFeedback.current
@@ -271,6 +283,7 @@ private val COLLAPSE_PLAYER_ROUTE_PREFIXES =
         "spotify_album/",
         "spotify_playlist/",
         "spotify_artist/",
+        "spotify_liked_songs",
         "online_playlist/",
         "local_playlist/",
         "auto_playlist/",

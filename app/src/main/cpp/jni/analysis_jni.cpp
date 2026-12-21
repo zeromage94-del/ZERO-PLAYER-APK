@@ -34,6 +34,7 @@
 
 #include <jni.h>
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -124,7 +125,7 @@ Java_re_muwmix_yuma_playback_smart_TrackFeatures_nativeAnalyze(
     jfloatArray samples,
     jdouble sample_rate,
     jdouble duration) {
-  const jsize count = env->GetArrayLength(samples);
+  const jsize count = samples != nullptr ? std::max<jsize>(env->GetArrayLength(samples), 0) : 0;
   std::vector<float> input(static_cast<size_t>(count));
   if (count > 0) {
     env->GetFloatArrayRegion(samples, 0, count, input.data());
@@ -184,7 +185,7 @@ Java_re_muwmix_yuma_playback_smart_TrackFeatures_nativeEnergyCliff(
     jfloatArray samples,
     jdouble sample_rate,
     jdouble duration) {
-  const jsize count = env->GetArrayLength(samples);
+  const jsize count = samples != nullptr ? std::max<jsize>(env->GetArrayLength(samples), 0) : 0;
   std::vector<float> input(static_cast<size_t>(count));
   if (count > 0) {
     env->GetFloatArrayRegion(samples, 0, count, input.data());
@@ -210,7 +211,7 @@ Java_re_muwmix_yuma_playback_smart_TrackFeatures_nativeResample(
     jfloatArray samples,
     jdouble input_rate,
     jdouble output_rate) {
-  const jsize count = env->GetArrayLength(samples);
+  const jsize count = samples != nullptr ? std::max<jsize>(env->GetArrayLength(samples), 0) : 0;
   std::vector<float> input(static_cast<size_t>(count));
   if (count > 0) {
     env->GetFloatArrayRegion(samples, 0, count, input.data());

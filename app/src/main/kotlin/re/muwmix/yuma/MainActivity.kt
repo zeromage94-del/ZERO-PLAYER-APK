@@ -104,11 +104,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (::navController.isInitialized) {
-            handleIntent(intent, navController)
-        } else {
-            pendingIntent = intent
-        }
+        pendingIntent = intent
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

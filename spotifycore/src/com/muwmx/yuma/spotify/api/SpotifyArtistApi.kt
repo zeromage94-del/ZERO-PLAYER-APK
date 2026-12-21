@@ -18,11 +18,12 @@ import re.muwmix.yuma.spotify.SpotifyParsers
 import re.muwmix.yuma.spotify.arr
 import re.muwmix.yuma.spotify.models.SpotifyArtist
 import re.muwmix.yuma.spotify.obj
+import re.muwmix.yuma.spotify.runCatchingCancellable
 import re.muwmix.yuma.spotify.str
 
 object SpotifyArtistApi {
     suspend fun artist(artistId: String): Result<SpotifyArtist> =
-        runCatching {
+        runCatchingCancellable {
             val vars =
                 buildJsonObject {
                     put("uri", "spotify:artist:$artistId")
@@ -51,7 +52,7 @@ object SpotifyArtistApi {
         artistId: String,
         market: String = "US",
     ): Result<ArtistTopTracksResponse> =
-        runCatching {
+        runCatchingCancellable {
             val vars =
                 buildJsonObject {
                     put("uri", "spotify:artist:$artistId")
@@ -84,7 +85,7 @@ object SpotifyArtistApi {
         }
 
     suspend fun artistRelatedArtists(artistId: String): Result<List<SpotifyArtist>> =
-        runCatching {
+        runCatchingCancellable {
             val vars =
                 buildJsonObject {
                     put("uri", "spotify:artist:$artistId")
@@ -124,7 +125,7 @@ object SpotifyArtistApi {
         }
 
     suspend fun relatedArtists(artistId: String): Result<RelatedArtistsResponse> =
-        runCatching {
+        runCatchingCancellable {
             SpotifyGraphqlClient.authenticatedGet("artists/$artistId/related-artists")
         }
 }

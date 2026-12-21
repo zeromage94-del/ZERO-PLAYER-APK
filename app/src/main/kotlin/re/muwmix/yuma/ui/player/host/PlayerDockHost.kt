@@ -1,13 +1,12 @@
 package re.muwmix.yuma.ui.player.host
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -29,7 +28,7 @@ import re.muwmix.yuma.ui.theme.YdsInsets
 @Composable
 internal fun BoxScope.PlayerDockHost(
     playerViewModel: PlayerViewModel,
-    playerExpansionAnimatable: Animatable<Float, AnimationVector1D>,
+    playerExpansion: FloatState,
     isPlayerExpandedForZIndex: Boolean,
     bottomNavigationBarHeight: Dp,
     useRail: Boolean,
@@ -64,7 +63,7 @@ internal fun BoxScope.PlayerDockHost(
         navSlideDistance = navSlideDistance,
         bottomNavigationBarHeight = bottomNavigationBarHeight,
         navVisibleHeight = navVisibleHeight,
-        playerExpansionAnimatable = playerExpansionAnimatable,
+        playerExpansion = playerExpansion,
     )
 
     val isMiniPlayerActive by remember(playerViewModel) {
@@ -97,7 +96,7 @@ internal fun BoxScope.PlayerDockHost(
                     blurNavBar = blurNavBar,
                     blurRadius = blurRadius,
                     isMiniPlayerActive = isMiniPlayerActive,
-                    playerExpansionAnimatable = playerExpansionAnimatable,
+                    playerExpansion = playerExpansion,
                     bottomNavigationBarHeight = bottomNavigationBarHeight,
                     navVisibleHeight = navVisibleHeight,
                     scrollVisibilityFactor = scrollVisibilityFactor,

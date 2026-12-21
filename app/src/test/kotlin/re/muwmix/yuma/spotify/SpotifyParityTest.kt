@@ -103,6 +103,7 @@ class SpotifyParityTest {
     fun `detail routes of every source collapse the expanded player`() {
         listOf(
             "artist/x", "album/x", "spotify_album/x", "spotify_playlist/x", "spotify_artist/x",
+            "spotify_liked_songs",
             "online_playlist/x", "local_playlist/x", "auto_playlist/liked", "top_playlist/50", "smart_playlist/p",
         ).forEach { assertTrue(it, it.shouldCollapsePlayerOnEnter()) }
         assertFalse("library".shouldCollapsePlayerOnEnter())

@@ -15,6 +15,7 @@
 #include <sys/resource.h>
 #include <unistd.h>
 #include <poll.h>
+#include <algorithm>
 #include <cerrno>
 #include <cmath>
 #include <cstdint>
@@ -103,7 +104,9 @@ public:
 
     std::vector<Slot *> slots;
     Slot *feedbackSlot = nullptr;
+    // pace and remainder belong to the worker once it runs; a flush only asks for them to start over
     double nominal = 0, pace = 0, remainder = 0;
+    std::atomic<bool> flushRequested{false};
     std::thread worker;
 
     explicit Stream(int fd) : fd(fd) {}
@@ -177,7 +180,11 @@ public:
     }
 
     bool configure(const Plan &p) {
+        // descriptors come from the dac itself, so nothing in them is trusted: bInterval is 1..16 by the usb spec, and a zero here would divide by zero later
+        if (p.interval < 1 || p.interval > 16) return false;
+        if (p.rate <= 0 || p.channels <= 0 || p.subslot <= 0 || p.maxPacket <= 0) return false;
         uint32_t period = (highSpeed ? 125u : 1000u) << (p.interval - 1);
+        if (period == 0) return false;
         double perPacket = static_cast<double>(p.rate) * period / 1e6;
         size_t bytes = static_cast<size_t>(p.channels) * p.subslot;
         // room for one frame more than nominal, which is as far as a dac's feedback ever asks
@@ -227,6 +234,10 @@ public:
 
     void fill(Slot *slot) {
         usbdevfs_urb *urb = slot->urb;
+        if (flushRequested.exchange(false, std::memory_order_acq_rel)) {
+            pace = nominal;
+            remainder = 0;
+        }
         size_t total = 0;
         size_t lengths[kMaxPackets];
         for (int i = 0; i < packetsPerUrb; ++i) {
@@ -368,6 +379,8 @@ void throwState(JNIEnv *env, const char *message) {
     env->ThrowNew(env->FindClass("java/lang/IllegalStateException"), message);
 }
 
+constexpr const char *kClosed = "the dac is closed";
+
 Stream *streamOf(jlong handle) { return reinterpret_cast<Stream *>(handle); }
 
 }  // namespace
@@ -376,7 +389,7 @@ extern "C" {
 
 JNIEXPORT jlong JNICALL
 Java_re_muwmix_yuma_playback_audio_pass_PassNative_usbOpen(JNIEnv *env, jobject, jint fd, jintArray plans, jint bcdUsb) {
-    jsize count = env->GetArrayLength(plans);
+    jsize count = plans ? env->GetArrayLength(plans) : 0;
     if (count <= 0 || count % kPlanInts != 0) {
         throwState(env, "no way to stream to this dac");
         return 0;
@@ -409,21 +422,30 @@ Java_re_muwmix_yuma_playback_audio_pass_PassNative_usbOpen(JNIEnv *env, jobject,
 
 JNIEXPORT jint JNICALL
 Java_re_muwmix_yuma_playback_audio_pass_PassNative_usbChosen(JNIEnv *, jobject, jlong handle) {
-    return streamOf(handle)->chosen;
+    return handle ? streamOf(handle)->chosen : -1;
 }
 
 JNIEXPORT jint JNICALL
 Java_re_muwmix_yuma_playback_audio_pass_PassNative_usbCapacity(JNIEnv *, jobject, jlong handle) {
+    if (!handle) return 0;
     Stream *s = streamOf(handle);
     return static_cast<jint>(s->ring.size() / s->frameBytes);
 }
 
 JNIEXPORT jint JNICALL
 Java_re_muwmix_yuma_playback_audio_pass_PassNative_usbWrite(JNIEnv *env, jobject, jlong handle, jobject buffer, jint offset, jint length) {
+    if (!handle) {
+        throwState(env, kClosed);
+        return 0;
+    }
     Stream *s = streamOf(handle);
-    auto *data = static_cast<uint8_t *>(env->GetDirectBufferAddress(buffer));
+    auto *data = buffer ? static_cast<uint8_t *>(env->GetDirectBufferAddress(buffer)) : nullptr;
     if (!data) {
         throwState(env, "not a direct buffer");
+        return 0;
+    }
+    if (offset < 0 || length < 0 || static_cast<jlong>(offset) + length > env->GetDirectBufferCapacity(buffer)) {
+        throwState(env, "write outside the buffer");
         return 0;
     }
     std::lock_guard<std::mutex> guard(s->lock);
@@ -443,6 +465,10 @@ Java_re_muwmix_yuma_playback_audio_pass_PassNative_usbWrite(JNIEnv *env, jobject
 
 JNIEXPORT void JNICALL
 Java_re_muwmix_yuma_playback_audio_pass_PassNative_usbPlay(JNIEnv *env, jobject, jlong handle, jboolean playing) {
+    if (!handle) {
+        throwState(env, kClosed);
+        return;
+    }
     Stream *s = streamOf(handle);
     std::lock_guard<std::mutex> guard(s->lock);
     if (!s->error.empty()) {
@@ -454,20 +480,24 @@ Java_re_muwmix_yuma_playback_audio_pass_PassNative_usbPlay(JNIEnv *env, jobject,
 
 JNIEXPORT void JNICALL
 Java_re_muwmix_yuma_playback_audio_pass_PassNative_usbFlush(JNIEnv *, jobject, jlong handle) {
+    if (!handle) return;
     Stream *s = streamOf(handle);
     std::lock_guard<std::mutex> guard(s->lock);
     s->playing = false;
     s->ringStart = 0;
     s->ringSize = 0;
     s->played = 0;
-    s->pace = s->nominal;
-    s->remainder = 0;
+    s->flushRequested.store(true, std::memory_order_release);
     // packets already with the dac finish, but no longer count towards the new start
     s->generation++;
 }
 
 JNIEXPORT jlong JNICALL
 Java_re_muwmix_yuma_playback_audio_pass_PassNative_usbPlayed(JNIEnv *env, jobject, jlong handle) {
+    if (!handle) {
+        throwState(env, kClosed);
+        return 0;
+    }
     Stream *s = streamOf(handle);
     std::lock_guard<std::mutex> guard(s->lock);
     if (!s->error.empty()) {
@@ -479,18 +509,22 @@ Java_re_muwmix_yuma_playback_audio_pass_PassNative_usbPlayed(JNIEnv *env, jobjec
 
 JNIEXPORT jint JNICALL
 Java_re_muwmix_yuma_playback_audio_pass_PassNative_usbControl(JNIEnv *env, jobject, jlong handle, jint type, jint request, jint value, jint index, jbyteArray data) {
+    if (!handle || !data) return -EINVAL;
     Stream *s = streamOf(handle);
     jsize length = env->GetArrayLength(data);
+    // wLength is 16 bits on the wire
+    if (length < 0 || length > UINT16_MAX) return -EINVAL;
     std::vector<uint8_t> bytes(static_cast<size_t>(length));
     env->GetByteArrayRegion(data, 0, length, reinterpret_cast<jbyte *>(bytes.data()));
     int result = control(s->fd, static_cast<uint8_t>(type), static_cast<uint8_t>(request), static_cast<uint16_t>(value),
                          static_cast<uint16_t>(index), bytes.data(), static_cast<uint16_t>(length));
-    if (result > 0 && (type & 0x80)) env->SetByteArrayRegion(data, 0, result, reinterpret_cast<const jbyte *>(bytes.data()));
+    if (result > 0 && (type & 0x80)) env->SetByteArrayRegion(data, 0, std::min<jint>(result, length), reinterpret_cast<const jbyte *>(bytes.data()));
     return result;
 }
 
 JNIEXPORT void JNICALL
 Java_re_muwmix_yuma_playback_audio_pass_PassNative_usbClose(JNIEnv *, jobject, jlong handle) {
+    if (!handle) return;
     Stream *s = streamOf(handle);
     s->close();
     delete s;

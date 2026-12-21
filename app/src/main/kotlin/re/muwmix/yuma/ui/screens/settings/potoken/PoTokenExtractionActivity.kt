@@ -57,6 +57,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import re.muwmix.yuma.R
 import re.muwmix.yuma.ui.component.IconButton
@@ -196,6 +197,8 @@ class PoTokenExtractionActivity : ComponentActivity() {
                 val playerToken =
                     try {
                         BotGuardTokenGenerator.mintToken("player", visitorData)?.playerToken ?: ""
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         ""
                     }
@@ -252,6 +255,8 @@ class PoTokenExtractionActivity : ComponentActivity() {
                         val sessionToken =
                             try {
                                 BotGuardTokenGenerator.mintToken("player", visitor)?.sessionToken ?: ""
+                            } catch (e: CancellationException) {
+                                throw e
                             } catch (e: Exception) {
                                 ""
                             }

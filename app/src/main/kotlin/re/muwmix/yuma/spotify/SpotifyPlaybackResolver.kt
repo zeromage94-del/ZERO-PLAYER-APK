@@ -8,8 +8,6 @@ package re.muwmix.yuma.spotify
 
 import androidx.media3.common.MediaItem
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
@@ -388,16 +386,6 @@ object SpotifyPlaybackResolver {
             suspend fun searchOneByOne() =
                 attempts.firstNotNullOfOrNull { (searchText, mode) ->
                     search(searchText, mode)?.takeIf { it.accepted != null }
-                }
-
-            suspend fun searchAllAtOnce() =
-                coroutineScope {
-                    val searches = attempts.map { (searchText, mode) -> async { search(searchText, mode) } }
-                    try {
-                        searches.firstNotNullOfOrNull { it.await()?.takeIf { decision -> decision.accepted != null } }
-                    } finally {
-                        searches.forEach { it.cancel() }
-                    }
                 }
 
             val decision =

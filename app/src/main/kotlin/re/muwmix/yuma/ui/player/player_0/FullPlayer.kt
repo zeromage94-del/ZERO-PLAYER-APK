@@ -78,6 +78,10 @@ fun FullPlayer(
     val isInlineLyricsInteractive by remember {
         derivedStateOf { queueFractionProvider() < 0.30f }
     }
+    // Com a fila ou a letra cheia por cima, a faixa fica transparente: a posição não precisa correr.
+    val isInlineLyricsUncovered by remember(lyricsFractionProvider, queueFractionProvider) {
+        derivedStateOf { queueFractionProvider() < 0.30f && lyricsFractionProvider() < 1f }
+    }
 
     var rootCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var rootHeightPx by remember { mutableFloatStateOf(0f) }
@@ -177,6 +181,7 @@ fun FullPlayer(
                             lyricsSyncOffset = state.lyricsSyncOffset,
                             visible = showInlineLyrics && isPlayerExpanded,
                             enabled = isInlineLyricsInteractive,
+                            running = isInlineLyricsUncovered,
                             onOpenLyrics = { onAction(PlayerAction.Lyrics) },
                         )
                     }

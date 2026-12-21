@@ -1,12 +1,11 @@
 package re.muwmix.yuma.ui.player.host
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -35,7 +34,7 @@ internal fun BoxScope.NavigationToolbarBridge(
     blurNavBar: Boolean,
     blurRadius: Float,
     isMiniPlayerActive: Boolean,
-    playerExpansionAnimatable: Animatable<Float, AnimationVector1D>,
+    playerExpansion: FloatState,
     bottomNavigationBarHeight: Dp,
     navVisibleHeight: Dp,
     scrollVisibilityFactor: Float,
@@ -48,12 +47,12 @@ internal fun BoxScope.NavigationToolbarBridge(
     onSearchItemDoubleClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val isPlayerOpen by remember(playerExpansionAnimatable) {
-        derivedStateOf { playerExpansionAnimatable.value >= SettingsDimensions.FullyExpandedThreshold }
+    val isPlayerOpen by remember(playerExpansion) {
+        derivedStateOf { playerExpansion.floatValue >= SettingsDimensions.FullyExpandedThreshold }
     }
     // Turning the blur on costs whole frames: never while the player covers the bar or comes off it.
-    val isPlayerAtRest by remember(playerExpansionAnimatable) {
-        derivedStateOf { playerExpansionAnimatable.value < PLAYER_AT_REST_FRACTION }
+    val isPlayerAtRest by remember(playerExpansion) {
+        derivedStateOf { playerExpansion.floatValue < PLAYER_AT_REST_FRACTION }
     }
 
     FloatingNavigationToolbar(
@@ -66,7 +65,7 @@ internal fun BoxScope.NavigationToolbarBridge(
         showBorder = !isMiniPlayerActive || isPlayerOpen,
         blurEnabled = bottomNavigationBarHeight != 0.dp && isPlayerAtRest,
         visibilityFactor = scrollVisibilityFactor,
-        coveredFraction = { playerExpansionAnimatable.value },
+        coveredFraction = { playerExpansion.floatValue },
         modifier =
             modifier
                 .fillMaxWidth()

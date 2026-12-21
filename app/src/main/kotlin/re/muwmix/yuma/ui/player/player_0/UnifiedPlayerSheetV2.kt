@@ -29,8 +29,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import re.muwmix.yuma.constants.BlurNavBarKey
 import re.muwmix.yuma.constants.DisableBlurKey
@@ -76,7 +78,7 @@ fun UnifiedPlayerSheetV2(
     onOpenQueue: () -> Unit = {},
     onCloseQueueClick: () -> Unit = {},
     dropState: MiniPlayerDropState = MiniPlayerDropState.Default,
-    audioSignalPath: AudioSignalPathState = AudioSignalPathState(),
+    audioSignalPath: StateFlow<AudioSignalPathState>,
 ) {
     val density = LocalDensity.current
     val view = LocalView.current
@@ -273,9 +275,13 @@ fun UnifiedPlayerSheetV2(
             onDismissSettingsMenu = { showSettingsMenu = false }
         )
 
+        // Só acompanha o caminho do sinal com o painel aberto; ao fechar, o último valor fica até ele sumir.
+        val signalPath by remember(audioSignalPath, showSignalPathOverlay) {
+            if (showSignalPathOverlay) audioSignalPath else MutableStateFlow(audioSignalPath.value)
+        }.collectAsStateWithLifecycle()
         AudioSignalPathOverlay(
             visible = showSignalPathOverlay,
-            signalPath = audioSignalPath,
+            signalPath = signalPath,
             accentColor = Color(state.vibrantColor),
             hazeState = overlayHazeState,
             blurEnabled = blurNavBar && !disableBlur,

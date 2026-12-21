@@ -7,7 +7,9 @@
 package re.muwmix.yuma.spotify.auth
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -75,6 +77,7 @@ object SpotifyTotpGenerator {
                     try {
                         httpGet(NUANCE_URL, emptyMap())
                     } catch (e: Exception) {
+                        currentCoroutineContext().ensureActive()
                         if (cached != null) {
                             return@withContext null
                         }
@@ -107,6 +110,7 @@ object SpotifyTotpGenerator {
                 try {
                     httpGet(SERVER_TIME_URL, emptyMap())
                 } catch (e: Exception) {
+                    currentCoroutineContext().ensureActive()
                     throw Spotify.SpotifyException(
                         503,
                         "Failed to fetch Spotify server time: ${e.message}",

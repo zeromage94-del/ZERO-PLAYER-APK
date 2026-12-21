@@ -13,13 +13,15 @@ import java.nio.ByteBuffer
 
 internal class UsbPass private constructor(
     private val connection: UsbDeviceConnection,
-    private var handle: Long,
+    handle: Long,
     val usbDeviceId: Int,
     override val deviceName: String,
     plan: UsbAudioDescriptors.Plan,
     unit: UsbAudioDescriptors.VolumeUnit?,
     rememberedDb: Double?,
 ) : PassTransport {
+
+    private val native = NativeHandle(handle)
 
     override val sampleRate = plan.rate
     override val channels = plan.channels
@@ -28,7 +30,7 @@ internal class UsbPass private constructor(
     override val capacityFrames: Long = PassNative.usbCapacity(handle).toLong()
 
     private val transfer = UsbTransfer { type, request, value, index, data ->
-        if (handle == 0L) -1 else PassNative.usbControl(handle, type, request, value, index, data)
+        native.use(closed = { -1 }) { live -> PassNative.usbControl(live, type, request, value, index, data) }
     }
 
     val volume: UsbDacVolume? = unit?.let { runCatching { UsbDacVolume.open(transfer, it) }.getOrNull() }?.also { v ->
@@ -45,33 +47,33 @@ internal class UsbPass private constructor(
     }
 
     override fun write(buffer: ByteBuffer): Int {
-        val taken = call { PassNative.usbWrite(handle, buffer, buffer.position(), buffer.remaining()) }
+        val taken = call { handle -> PassNative.usbWrite(handle, buffer, buffer.position(), buffer.remaining()) }
         buffer.position(buffer.position() + taken)
         return taken
     }
 
-    override fun play() = call { PassNative.usbPlay(handle, true) }
+    override fun play() = call { handle -> PassNative.usbPlay(handle, true) }
 
-    override fun pause() = call { PassNative.usbPlay(handle, false) }
+    override fun pause() = call { handle -> PassNative.usbPlay(handle, false) }
 
-    override fun flush() = call { PassNative.usbFlush(handle) }
+    override fun flush() = call { handle -> PassNative.usbFlush(handle) }
 
-    override fun playedFrames(): Long = call { PassNative.usbPlayed(handle) }
+    override fun playedFrames(): Long = call { handle -> PassNative.usbPlayed(handle) }
 
     @Synchronized
     override fun release() {
-        if (handle == 0L) return
+        // the dac's own volume goes back while the pointer is still live; after a first release the transfer is a no-op
         if (!unplugged) runCatching { volume?.restore(transfer) }
+        val handle = native.take()
+        if (handle == 0L) return
         PassNative.usbClose(handle)
-        handle = 0L
         runCatching { connection.close() }
     }
 
-    private inline fun <T> call(block: () -> T): T {
+    private inline fun <T> call(block: (Long) -> T): T = native.use(closed = { throw PassFailure("the dac is closed") }) { handle ->
         if (unplugged) throw PassFailure("the dac was unplugged")
-        if (handle == 0L) throw PassFailure("the dac is closed")
-        return try {
-            block()
+        try {
+            block(handle)
         } catch (error: IllegalStateException) {
             throw PassFailure(error.message ?: "the dac stopped", error)
         }

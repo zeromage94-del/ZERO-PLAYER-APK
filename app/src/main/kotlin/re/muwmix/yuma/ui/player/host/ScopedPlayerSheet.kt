@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import dev.chrisbanes.haze.HazeState
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import re.muwmix.yuma.R
 import re.muwmix.yuma.playback.PlayerConnection
@@ -40,8 +41,8 @@ internal fun ScopedPlayerSheet(
 ) {
     val uiState by playerViewModel.uiState.collectAsStateWithLifecycle()
     val queueState by playerViewModel.queueState.collectAsStateWithLifecycle()
-    val audioSignalPath by playerConnection?.audioSignalPath?.collectAsStateWithLifecycle()
-        ?: remember { mutableStateOf(AudioSignalPathState()) }
+    val audioSignalPath = playerConnection?.audioSignalPath
+        ?: remember { MutableStateFlow(AudioSignalPathState()) }
 
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current

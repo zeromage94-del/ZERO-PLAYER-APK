@@ -31,6 +31,7 @@ import re.muwmix.yuma.utils.reportException
 import re.muwmix.yuma.utils.toPlaybackAuthState
 import okhttp3.Dns
 import timber.log.Timber
+import java.io.File
 import java.io.PrintWriter
 import java.io.StringWriter
 import java.net.Proxy
@@ -204,38 +205,42 @@ internal fun App.initializeDeferredAsync() {
     }
 
     try {
-        Thread.setDefaultUncaughtExceptionHandler { _, throwable ->
-            try {
-                val sw = StringWriter()
-                val pw = PrintWriter(sw)
-                throwable.printStackTrace(pw)
-                val rawStack = sw.toString()
-
-                val maxPayloadChars = 65_536
-                val safeStack = if (rawStack.length > maxPayloadChars) {
-                    rawStack.take(maxPayloadChars) + "\n\n... [TRUNCATED DUE TO BINDER IPC LIMIT]"
-                } else {
-                    rawStack
-                }
-
-                val intent =
-                    Intent(this@initializeDeferredAsync, DebugActivity::class.java).apply {
-                        putExtra(DebugActivity.EXTRA_STACK_TRACE, safeStack)
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                    }
-                startActivity(intent)
-                try {
-                    Thread.sleep(100)
-                } catch (_: InterruptedException) {
-                }
-            } catch (e: Exception) {
-                reportException(e)
-            } finally {
-                android.os.Process.killProcess(android.os.Process.myPid())
-                exitProcess(2)
-            }
-        }
+        Thread.setDefaultUncaughtExceptionHandler(
+            CrashHandler(
+                previous = Thread.getDefaultUncaughtExceptionHandler(),
+                lastCrash = CrashHandler.fileStore(File(noBackupFilesDir, "last_crash")),
+                showCrash = { throwable -> showDebugActivity(throwable) },
+                killProcess = {
+                    android.os.Process.killProcess(android.os.Process.myPid())
+                    exitProcess(2)
+                },
+            ),
+        )
     } catch (e: Exception) {
         reportException(e)
+    }
+}
+
+private fun App.showDebugActivity(throwable: Throwable) {
+    val sw = StringWriter()
+    throwable.printStackTrace(PrintWriter(sw))
+    val rawStack = sw.toString()
+
+    val maxPayloadChars = 65_536
+    val safeStack = if (rawStack.length > maxPayloadChars) {
+        rawStack.take(maxPayloadChars) + "\n\n... [TRUNCATED DUE TO BINDER IPC LIMIT]"
+    } else {
+        rawStack
+    }
+
+    startActivity(
+        Intent(this, DebugActivity::class.java).apply {
+            putExtra(DebugActivity.EXTRA_STACK_TRACE, safeStack)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        },
+    )
+    try {
+        Thread.sleep(100)
+    } catch (_: InterruptedException) {
     }
 }

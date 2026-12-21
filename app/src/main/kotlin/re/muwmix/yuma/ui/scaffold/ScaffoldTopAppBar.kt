@@ -153,6 +153,7 @@ fun ScaffoldTopAppBar(
                 blurRadius = blurRadius,
                 alwaysShowFallback = true,
                 statusBarScrim = false,
+                blurAllowed = isTopBlurActive,
                 modifier = Modifier.offset {
                     if (isLibraryRoute) IntOffset(0, 0) else {
                         val raw = currentScrollBehavior.state.heightOffset

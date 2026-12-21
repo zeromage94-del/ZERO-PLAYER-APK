@@ -13,6 +13,7 @@ import re.muwmix.yuma.innertube.models.YouTubeClient.Companion.WEB_REMIX
 import re.muwmix.yuma.utils.BotDetectionPlaybackException
 import re.muwmix.yuma.utils.StreamUrlCache
 import re.muwmix.yuma.utils.reportException
+import re.muwmix.yuma.utils.runCatchingCancellable
 import timber.log.Timber
 
 object PlaybackAuthCoordinator {
@@ -148,7 +149,7 @@ object PlaybackAuthCoordinator {
         if (failure == null) return false
         if (YouTube.ipRotationActiveCount.value <= 0) return false
 
-        return runCatching {
+        return runCatchingCancellable {
             Timber.tag(logTag).w(
                 failure,
                 "Refreshing IP rotation after YouTube bot detection blocked playback for %s",

@@ -19,11 +19,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private const val TILT_TARGET_THRESHOLD = 0.02f
-internal const val BACKGROUND_STEP_INTERVAL_MS = 16f
+internal const val BACKGROUND_STEP_INTERVAL_MS = 33f
 private const val ANIMATED_TIME_WRAP_MS = 3_600_000f
 
 /**
- * Time accumulator that respects a [speedMultiplier] and steps once per 16ms.
+ * Time accumulator that respects a [speedMultiplier] and steps about 30 times per second.
  * Preserves compatibility with all Yuma backgrounds.
  */
 @Composable
@@ -93,7 +93,8 @@ data class ParallaxState(
 fun rememberParallaxState(
     enableParallax: Boolean,
     sensitivity: Float = 0.3f,
-    context: Context
+    context: Context,
+    isVisible: Boolean = true,
 ): ParallaxState {
     val smoothTiltX = remember { Animatable(0f) }
     val smoothTiltY = remember { Animatable(0f) }
@@ -134,8 +135,9 @@ fun rememberParallaxState(
         }
     }
 
-    DisposableEffect(enableParallax, lifecycleOwner) {
-        if (!enableParallax) {
+    // Coberto pelo player: solta o sensor e mantém a inclinação onde está.
+    DisposableEffect(enableParallax, isVisible, lifecycleOwner) {
+        if (!enableParallax || !isVisible) {
             return@DisposableEffect onDispose { }
         }
 

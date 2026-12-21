@@ -22,7 +22,7 @@ object SpotifySearchApi {
         limit: Int = 20,
         offset: Int = 0,
     ): Result<SpotifySearchResult> =
-        runCatching {
+        runCatchingCancellable {
             val vars =
                 buildJsonObject {
                     put("searchTerm", query)

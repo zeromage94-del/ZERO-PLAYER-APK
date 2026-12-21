@@ -1,8 +1,7 @@
 package re.muwmix.yuma.ui.player.host
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
@@ -17,10 +16,10 @@ internal fun rememberNavigationSlideOffset(
     navSlideDistance: Dp,
     bottomNavigationBarHeight: Dp,
     navVisibleHeight: Dp,
-    playerExpansionAnimatable: Animatable<Float, AnimationVector1D>,
+    playerExpansion: FloatState,
 ): State<IntOffset> {
     val density = LocalDensity.current
-    return remember(density, navSlideDistance, bottomNavigationBarHeight, navVisibleHeight, playerExpansionAnimatable) {
+    return remember(density, navSlideDistance, bottomNavigationBarHeight, navVisibleHeight, playerExpansion) {
         derivedStateOf {
             with(density) {
                 if (bottomNavigationBarHeight == 0.dp) {
@@ -31,7 +30,7 @@ internal fun rememberNavigationSlideOffset(
                 } else {
                     val slideOffset =
                         navSlideDistance.toPx() *
-                            playerExpansionAnimatable.value.coerceIn(
+                            playerExpansion.floatValue.coerceIn(
                                 0f,
                                 1f,
                             )

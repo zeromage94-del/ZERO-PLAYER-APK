@@ -18,11 +18,12 @@ import re.muwmix.yuma.spotify.models.SpotifyAlbum
 import re.muwmix.yuma.spotify.models.SpotifyPaging
 import re.muwmix.yuma.spotify.models.SpotifySimpleAlbum
 import re.muwmix.yuma.spotify.obj
+import re.muwmix.yuma.spotify.runCatchingCancellable
 import re.muwmix.yuma.spotify.str
 
 object SpotifyAlbumApi {
     suspend fun album(albumId: String): Result<SpotifyAlbum> =
-        runCatching {
+        runCatchingCancellable {
             val vars =
                 buildJsonObject {
                     put("uri", "spotify:album:$albumId")

@@ -18,6 +18,7 @@ import re.muwmix.yuma.spotify.SpotifyParsers
 import re.muwmix.yuma.spotify.arr
 import re.muwmix.yuma.spotify.int
 import re.muwmix.yuma.spotify.obj
+import re.muwmix.yuma.spotify.runCatchingCancellable
 import re.muwmix.yuma.spotify.str
 import re.muwmix.yuma.spotify.models.SpotifyLibraryItem
 import re.muwmix.yuma.spotify.models.SpotifyPaging
@@ -31,7 +32,7 @@ object SpotifyPlaylistQueryApi {
         limit: Int = 50,
         offset: Int = 0,
     ): Result<SpotifyPaging<SpotifyPlaylist>> =
-        runCatching {
+        runCatchingCancellable {
             val vars =
                 buildJsonObject {
                     putJsonArray("filters") { add("Playlists") }
@@ -81,7 +82,7 @@ object SpotifyPlaylistQueryApi {
         limit: Int = 50,
         offset: Int = 0,
     ): Result<SpotifyPaging<SpotifyLibraryItem>> =
-        runCatching {
+        runCatchingCancellable {
             val vars =
                 buildJsonObject {
                     putJsonArray("filters") { add("Playlists") }
@@ -151,7 +152,7 @@ object SpotifyPlaylistQueryApi {
         }
 
     suspend fun playlist(playlistId: String): Result<SpotifyPlaylist> =
-        runCatching {
+        runCatchingCancellable {
             val vars =
                 buildJsonObject {
                     put("uri", "spotify:playlist:$playlistId")
@@ -199,7 +200,7 @@ object SpotifyPlaylistQueryApi {
         limit: Int = 100,
         offset: Int = 0,
     ): Result<SpotifyPaging<SpotifyPlaylistTrack>> =
-        runCatching {
+        runCatchingCancellable {
             val vars =
                 buildJsonObject {
                     put("uri", "spotify:playlist:$playlistId")

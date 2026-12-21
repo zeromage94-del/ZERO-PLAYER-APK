@@ -10,13 +10,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import re.muwmix.yuma.R
 import re.muwmix.yuma.ui.component.PreferenceGroup
 import re.muwmix.yuma.ui.component.SwitchPreference
@@ -37,7 +37,7 @@ internal fun QobuzConfigSheet(
     onDismiss: () -> Unit,
 ) {
     val accountViewModel: QobuzAccountViewModel = hiltViewModel()
-    val accountState by accountViewModel.uiState.collectAsState()
+    val accountState by accountViewModel.uiState.collectAsStateWithLifecycle()
     QualityConfigSheetShell(
         title = stringResource(R.string.qobuz_config_title),
         subtitle = stringResource(R.string.qobuz_config_subtitle),

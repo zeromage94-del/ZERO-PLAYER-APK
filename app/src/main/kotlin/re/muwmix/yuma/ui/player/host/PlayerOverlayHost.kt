@@ -1,7 +1,6 @@
 package re.muwmix.yuma.ui.player.host
 
 import android.view.Window
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -13,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -24,7 +24,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import dev.chrisbanes.haze.HazeState
-import kotlinx.coroutines.launch
 import re.muwmix.yuma.constants.FloatingToolbarHeight
 import re.muwmix.yuma.constants.NavigationBarAnimationSpec
 import re.muwmix.yuma.db.MusicDatabase
@@ -79,9 +78,9 @@ fun PlayerOverlayHost(
     onExpansionFraction: (() -> Float) -> Unit = {},
     scrollVisibilityFactor: Float = 1f,
 ) {
-    val playerExpansionAnimatable = remember { Animatable(0f) }
-    val expansionFraction: () -> Float = remember { { playerExpansionAnimatable.value } }
-    val isPlayerExpandedForZIndex by remember { derivedStateOf { playerExpansionAnimatable.value > 0.001f } }
+    val playerExpansion = remember { mutableFloatStateOf(0f) }
+    val expansionFraction: () -> Float = remember { { playerExpansion.floatValue } }
+    val isPlayerExpandedForZIndex by remember { derivedStateOf { playerExpansion.floatValue > 0.001f } }
 
     SideEffect {
         onExpansionFraction(expansionFraction)
@@ -121,7 +120,7 @@ fun PlayerOverlayHost(
         playerConnection = playerConnection,
         navController = navController,
         sheetState = sheetState,
-        playerExpansionAnimatable = playerExpansionAnimatable,
+        playerExpansion = playerExpansion,
         window = window,
         systemBarController = systemBarController,
         useDarkTheme = useDarkTheme,
@@ -174,17 +173,13 @@ fun PlayerOverlayHost(
                 pureBlack = pureBlack,
                 blurRadius = blurRadius,
                 useRail = useRail,
-                onExpansionFractionChanged = { fraction ->
-                    coroutineScope.launch {
-                        playerExpansionAnimatable.snapTo(fraction)
-                    }
-                },
+                onExpansionFractionChanged = { fraction -> playerExpansion.floatValue = fraction },
             )
         }
 
         PlayerDockHost(
             playerViewModel = playerViewModel,
-            playerExpansionAnimatable = playerExpansionAnimatable,
+            playerExpansion = playerExpansion,
             isPlayerExpandedForZIndex = isPlayerExpandedForZIndex,
             bottomNavigationBarHeight = bottomNavigationBarHeight,
             useRail = useRail,

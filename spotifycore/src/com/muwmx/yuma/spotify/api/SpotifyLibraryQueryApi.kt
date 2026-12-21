@@ -7,6 +7,8 @@
 package re.muwmix.yuma.spotify.api
 
 import io.ktor.client.request.parameter
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
@@ -25,11 +27,12 @@ import re.muwmix.yuma.spotify.models.SpotifySavedTrack
 import re.muwmix.yuma.spotify.models.SpotifyTrack
 import re.muwmix.yuma.spotify.models.SpotifyUser
 import re.muwmix.yuma.spotify.obj
+import re.muwmix.yuma.spotify.runCatchingCancellable
 import re.muwmix.yuma.spotify.str
 
 object SpotifyLibraryQueryApi {
     suspend fun me(): Result<SpotifyUser> =
-        runCatching {
+        runCatchingCancellable {
             try {
                 val response = SpotifyGraphqlClient.graphqlPost(operationName = "profileAttributes")
                 val profile =
@@ -43,6 +46,7 @@ object SpotifyLibraryQueryApi {
                     images = SpotifyParsers.parseGqlImages(profile.obj("avatar")?.arr("sources")),
                 )
             } catch (e: Exception) {
+                currentCoroutineContext().ensureActive()
                 SpotifyGraphqlClient.log("W", "GQL me() failed, falling back to REST: ${e.message}")
                 SpotifyGraphqlClient.authenticatedGet<SpotifyUser>("me")
             }
@@ -52,7 +56,7 @@ object SpotifyLibraryQueryApi {
         limit: Int = 50,
         offset: Int = 0,
     ): Result<SpotifyPaging<SpotifyArtist>> =
-        runCatching {
+        runCatchingCancellable {
             val vars =
                 buildJsonObject {
                     putJsonArray("filters") { add("Artists") }
@@ -127,7 +131,7 @@ object SpotifyLibraryQueryApi {
         limit: Int = 50,
         offset: Int = 0,
     ): Result<SpotifyPaging<SpotifySavedTrack>> =
-        runCatching {
+        runCatchingCancellable {
             val vars =
                 buildJsonObject {
                     put("offset", offset)
@@ -172,7 +176,7 @@ object SpotifyLibraryQueryApi {
         }
 
     suspend fun addToLibrary(uris: List<String>): Result<Unit> =
-        runCatching {
+        runCatchingCancellable {
             val vars =
                 buildJsonObject {
                     putJsonArray("libraryItemUris") {
@@ -187,7 +191,7 @@ object SpotifyLibraryQueryApi {
         }
 
     suspend fun removeFromLibrary(uris: List<String>): Result<Unit> =
-        runCatching {
+        runCatchingCancellable {
             val vars =
                 buildJsonObject {
                     putJsonArray("libraryItemUris") {
@@ -211,7 +215,7 @@ object SpotifyLibraryQueryApi {
             val waitSec = (recentlyPlayedBlockedUntilMs - now + 999) / 1000
             return Result.failure(SpotifyException(429, "Rate limited", retryAfterSec = waitSec))
         }
-        return runCatching {
+        return runCatchingCancellable {
             SpotifyGraphqlClient.authenticatedGet<SpotifyRecentlyPlayed>("me/player/recently-played", failFastOn429 = true) {
                 parameter("limit", limit)
             }
@@ -229,7 +233,7 @@ object SpotifyLibraryQueryApi {
         limit: Int = 50,
         offset: Int = 0,
     ): Result<SpotifyPaging<SpotifyTrack>> =
-        runCatching {
+        runCatchingCancellable {
             parseTopTracks(topContent(timeRange, limit, offset, artists = false), limit, offset)
         }
 
@@ -238,7 +242,7 @@ object SpotifyLibraryQueryApi {
         limit: Int = 50,
         offset: Int = 0,
     ): Result<SpotifyPaging<SpotifyArtist>> =
-        runCatching {
+        runCatchingCancellable {
             parseTopArtists(topContent(timeRange, limit, offset, artists = true), limit, offset)
         }
 
@@ -311,7 +315,7 @@ object SpotifyLibraryQueryApi {
             ?: throw SpotifyException(500, "Invalid userTopContent response")
 
     suspend fun track(trackId: String): Result<SpotifyTrack> =
-        runCatching {
+        runCatchingCancellable {
             parseTrackUnion(
                 SpotifyGraphqlClient.graphqlPost(
                     operationName = "getTrack",

@@ -40,6 +40,7 @@ import re.muwmix.yuma.constants.FlacDownloadChargingOnlyKey
 import re.muwmix.yuma.constants.FlacDownloadWifiOnlyKey
 import re.muwmix.yuma.constants.RemoveYoutubeCopyAfterFlacUpgradeKey
 import re.muwmix.yuma.utils.rememberPreference
+import re.muwmix.yuma.utils.runCatchingCancellable
 
 /** "Verificar biblioteca": duplicatas, arquivos quebrados e resumo de qualidade dos FLAC baixados. */
 @Composable
@@ -122,7 +123,7 @@ fun LibraryCheckSection() {
                 onClick = {
                     running = true
                     scope.launch {
-                        report = runCatching { scanner.scan() }.getOrNull()
+                        report = runCatchingCancellable { scanner.scan() }.getOrNull()
                         running = false
                         if (report == null) {
                             Toast.makeText(context, "Não foi possível ler a pasta de downloads", Toast.LENGTH_SHORT).show()
@@ -147,7 +148,7 @@ fun LibraryCheckSection() {
                             ).database()
                         }.getOrNull()
                         auditReport = if (db != null) {
-                            runCatching {
+                            runCatchingCancellable {
                                 OfflineConsistencyAuditor.auditAndRepair(
                                     context = context.applicationContext,
                                     database = db,

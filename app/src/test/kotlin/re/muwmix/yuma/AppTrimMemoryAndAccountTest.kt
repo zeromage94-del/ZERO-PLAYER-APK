@@ -57,33 +57,13 @@ class AppTrimMemoryAndAccountTest {
     }
 
     @Test
-    fun `onTrimMemory trims to quarter on UI_HIDDEN`() {
-        var trimmedTo: Long? = null
-        var cleared = false
-        var coverCleared = false
-
-        val action =
-            App.applyTrimMemory(
-                level = ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN,
-                maxCacheSize = 1000L,
-                trimCacheToSize = { trimmedTo = it },
-                clearCache = { cleared = true },
-                clearCoverCache = { coverCleared = true },
-            )
-
-        assertEquals(TrimMemoryAction.TRIM_QUARTER, action)
-        assertEquals(250L, trimmedTo)
-        assertFalse(cleared)
-        assertTrue(coverCleared)
-    }
-
-    @Test
-    fun `onTrimMemory clears all on MODERATE and COMPLETE`() {
+    fun `onTrimMemory trims half on UI_HIDDEN BACKGROUND and MODERATE`() {
         for (level in listOf(
+            ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN,
             ComponentCallbacks2.TRIM_MEMORY_BACKGROUND,
             ComponentCallbacks2.TRIM_MEMORY_MODERATE,
-            ComponentCallbacks2.TRIM_MEMORY_COMPLETE,
         )) {
+            var trimmedTo: Long? = null
             var cleared = false
             var coverCleared = false
 
@@ -91,15 +71,35 @@ class AppTrimMemoryAndAccountTest {
                 App.applyTrimMemory(
                     level = level,
                     maxCacheSize = 1000L,
-                    trimCacheToSize = {},
+                    trimCacheToSize = { trimmedTo = it },
                     clearCache = { cleared = true },
                     clearCoverCache = { coverCleared = true },
                 )
 
-            assertEquals("Expected CLEAR_ALL for level=$level", TrimMemoryAction.CLEAR_ALL, action)
-            assertTrue("Expected cache clear for level=$level", cleared)
-            assertTrue("Expected cover cache clear for level=$level", coverCleared)
+            assertEquals("Expected TRIM_HALF for level=$level", TrimMemoryAction.TRIM_HALF, action)
+            assertEquals(500L, trimmedTo)
+            assertFalse(cleared)
+            assertTrue(coverCleared)
         }
+    }
+
+    @Test
+    fun `onTrimMemory clears all on COMPLETE`() {
+        var cleared = false
+        var coverCleared = false
+
+        val action =
+            App.applyTrimMemory(
+                level = ComponentCallbacks2.TRIM_MEMORY_COMPLETE,
+                maxCacheSize = 1000L,
+                trimCacheToSize = {},
+                clearCache = { cleared = true },
+                clearCoverCache = { coverCleared = true },
+            )
+
+        assertEquals(TrimMemoryAction.CLEAR_ALL, action)
+        assertTrue(cleared)
+        assertTrue(coverCleared)
     }
 
     @Test

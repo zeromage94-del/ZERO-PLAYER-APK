@@ -72,17 +72,16 @@ fun HeaderHazeBackdrop(
     alwaysShowFallback: Boolean = false,
     surfaceColor: Color = MaterialTheme.colorScheme.surface,
     statusBarScrim: Boolean = hasCollapsibleHeader,
+    blurAllowed: Boolean? = null,
 ) {
-    val (disableBlur) = rememberPreference(DisableBlurKey, false)
-    val (blurNavBar) = rememberPreference(BlurNavBarKey, true)
     val animationsDisabled = LocalAnimationsDisabled.current
-    val (pureBlackPref) = rememberPreference(PureBlackKey, false)
-    val (blurRadiusPref) = rememberPreference(BlurRadiusKey, SettingsDimensions.BlurRadiusDefault)
+    // Cada preferência só é observada quando quem chama não passou o valor.
+    val effectivePureBlack = pureBlack ?: rememberPreference(PureBlackKey, false).value
+    val effectiveBlurRadius = blurRadius ?: rememberPreference(BlurRadiusKey, SettingsDimensions.BlurRadiusDefault).value
+    val isBlurAllowed = blurAllowed
+        ?: (rememberPreference(BlurNavBarKey, true).value && !rememberPreference(DisableBlurKey, false).value)
 
-    val effectivePureBlack = pureBlack ?: pureBlackPref
-    val effectiveBlurRadius = blurRadius ?: blurRadiusPref
-
-    val isBlurActive = blurNavBar && !disableBlur &&
+    val isBlurActive = isBlurAllowed &&
         !animationsDisabled &&
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
         hazeState != null
@@ -119,11 +118,14 @@ fun HeaderHazeBackdrop(
         null
     }
 
+    val hiddenHazeStyle = remember(hazeStyle) { hazeStyle?.then { alpha(0f) } }
+
     // Alpha do fundo a partir do progresso do scroll; lido em graphicsLayer (sem recompor por frame).
     val alphaFor: (Float) -> Float = { p ->
         if (hasCollapsibleHeader) smoothstep(0.70f, 0.95f, p) else p
     }
-    // O blur na GPU só existe quando o fundo aparece: com alpha 0 ele rodava em todo frame à toa.
+    // O modifier fica sempre montado, para o primeiro pixel de scroll não pagar a criação dele. Com o fundo
+    // invisível o estilo tem alpha 0, e o Haze não prepara nem executa o blur.
     // derivedStateOf recompõe só ao cruzar o limiar, não a cada pixel de scroll.
     val blurVisible by remember(hasCollapsibleHeader, progress) {
         derivedStateOf { alphaFor(progress()) > BLUR_VISIBLE_ALPHA }
@@ -166,19 +168,13 @@ fun HeaderHazeBackdrop(
                 },
             )
             .then(
-                if (isBlurActive && hazeStyle != null) {
+                if (isBlurActive && hazeStyle != null && hiddenHazeStyle != null) {
                     Modifier
                         .graphicsLayer { alpha = alphaFor(progress()) }
-                        .then(
-                            if (blurVisible) {
-                                Modifier.hazeBlur(
-                                    input = HazeInput.Sources(hazeState),
-                                    style = hazeStyle,
-                                    performanceMode = HazePerformanceMode.Fixed(SettingsDimensions.HazeQualityFraction),
-                                )
-                            } else {
-                                Modifier
-                            },
+                        .hazeBlur(
+                            input = HazeInput.Sources(hazeState),
+                            style = if (blurVisible) hazeStyle else hiddenHazeStyle,
+                            performanceMode = HazePerformanceMode.Fixed(SettingsDimensions.HazeQualityFraction),
                         )
                         .background(blurGradient)
                 } else {

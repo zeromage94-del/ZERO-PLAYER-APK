@@ -598,12 +598,10 @@ class PlayerViewModel @Inject constructor(
     }
 
     private fun shareTrack() {
-        val trackId = _uiState.value.trackUrl
-        if (trackId.isEmpty()) return
-
-        val shareUrl = "https://music.youtube.com/watch?v=$trackId"
+        val state = _uiState.value
+        val shareText = trackShareText(state.trackUrl, state.title, state.artist) ?: return
         viewModelScope.launch {
-            _event.send(PlayerEvent.ShareTrack(shareUrl))
+            _event.send(PlayerEvent.ShareTrack(shareText))
         }
     }
 

@@ -1,5 +1,6 @@
 package re.muwmix.yuma.flaccore.qbdlx
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import re.muwmix.yuma.flaccore.FlacConfig
@@ -122,8 +123,17 @@ class QobuzConnectionTester(
 
         return try {
             val account = api.account(cleanToken)
-            val signingValid = runCatching { api.checkSigning(cleanToken) }.getOrDefault(false)
+            val signingValid =
+                try {
+                    api.checkSigning(cleanToken)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    false
+                }
             QobuzConnectionResult.Connected(account = account, signingValid = signingValid)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: QbdlxAuthException) {
             QobuzConnectionResult.InvalidToken
         } catch (e: QbdlxApiException) {

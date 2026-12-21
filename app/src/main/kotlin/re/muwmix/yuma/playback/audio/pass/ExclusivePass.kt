@@ -11,38 +11,39 @@ import android.os.Build
 import java.nio.ByteBuffer
 
 internal class ExclusivePass private constructor(
-    private var handle: Long,
+    handle: Long,
     override val sampleRate: Int,
     override val channels: Int,
     override val bits: Int,
     override val deviceName: String,
 ) : PassTransport {
 
+    private val native = NativeHandle(handle)
+
     override val capacityFrames: Long = PassNative.exclusiveCapacity(handle).toLong()
 
     override fun write(buffer: ByteBuffer): Int {
-        val taken = call { PassNative.exclusiveWrite(handle, buffer, buffer.position(), buffer.remaining()) }
+        val taken = call { handle -> PassNative.exclusiveWrite(handle, buffer, buffer.position(), buffer.remaining()) }
         buffer.position(buffer.position() + taken)
         return taken
     }
 
-    override fun play() = call { PassNative.exclusivePlay(handle, true) }
+    override fun play() = call { handle -> PassNative.exclusivePlay(handle, true) }
 
-    override fun pause() = call { PassNative.exclusivePlay(handle, false) }
+    override fun pause() = call { handle -> PassNative.exclusivePlay(handle, false) }
 
-    override fun flush() = call { PassNative.exclusiveFlush(handle) }
+    override fun flush() = call { handle -> PassNative.exclusiveFlush(handle) }
 
-    override fun playedFrames(): Long = call { PassNative.exclusivePlayed(handle) }
+    override fun playedFrames(): Long = call { handle -> PassNative.exclusivePlayed(handle) }
 
     override fun release() {
+        val handle = native.take()
         if (handle != 0L) PassNative.exclusiveClose(handle)
-        handle = 0L
     }
 
-    private inline fun <T> call(block: () -> T): T {
-        if (handle == 0L) throw PassFailure("the output is closed")
-        return try {
-            block()
+    private inline fun <T> call(block: (Long) -> T): T = native.use(closed = { throw PassFailure("the output is closed") }) { handle ->
+        try {
+            block(handle)
         } catch (error: IllegalStateException) {
             throw PassFailure(error.message ?: "the output went away", error)
         }
