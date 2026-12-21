@@ -3,6 +3,15 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.39
+- Visual: a logo do Zero Player substitui o mascote anime em todo o app: aviso de atualização, listas vazias, card de retrospectiva, tela Gráficos, logs e capa das faixas sem imagem. O app também ficou menor.
+- Crossmix e Crossfade: o modo de transição escolhido vale do mesmo jeito em todo o app, o ajuste de tempo aprendido não se perde mais ao fechar, e trocar de faixa não deixa mais equalizadores e players antigos na memória.
+- DAC USB e modo exclusivo: mais segurança ao desconectar o DAC ou fechar a saída enquanto uma música toca.
+- Downloads: a lista não perde mais mudanças feitas enquanto o app abre, e o serviço encerra corretamente ao atingir o limite de tempo do Android 15.
+- Desempenho: fundo animado, letras, cabeçalho e abertura do player fazem menos trabalho por quadro, e o que não está visível para de animar.
+- Compartilhar: faixas do Spotify usam o link do Spotify, e arquivos locais compartilham o nome em vez de um link quebrado.
+- Estabilidade: sair de uma tela não é mais tratado como erro, e um erro repetido ao abrir não prende mais o app em um ciclo de reinícios.
+
 ## 2.0.38
 - Biblioteca: quando uma playlist do Spotify tem cópia editável no app ("Pessoal"), as abas Playlists e Biblioteca mostram só a cópia, sem a versão sincronizada do Spotify ao lado.
 - Biblioteca: no filtro "Spotify" da aba Playlists, as playlists que têm cópia no app voltam a aparecer.

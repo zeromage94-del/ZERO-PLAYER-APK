@@ -24,7 +24,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -71,6 +70,7 @@ import re.muwmix.yuma.ui.component.GlassDefaults
 import re.muwmix.yuma.ui.component.YumaChip
 import re.muwmix.yuma.ui.component.YumaDropdownMenu
 import re.muwmix.yuma.ui.component.YumaDropdownMenuItem
+import re.muwmix.yuma.ui.component.ZeroLogo
 import re.muwmix.yuma.ui.screens.settings.components.YumaSettingsScaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -763,11 +763,7 @@ private fun EmptyLogPlaceholder() {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Image(
-                painter = painterResource(R.drawable.yuma_shrug),
-                contentDescription = null,
-                modifier = Modifier.size(120.dp),
-            )
+            ZeroLogo(modifier = Modifier.size(120.dp))
             Spacer(modifier = Modifier.height(16.dp))
             Text(
                 text = stringResource(R.string.no_logs),

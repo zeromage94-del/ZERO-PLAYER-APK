@@ -28,7 +28,6 @@ import androidx.compose.ui.unit.dp
 fun YumaEmptyState(
     title: String,
     modifier: Modifier = Modifier,
-    mood: YumaMood = YumaMood.Shrug,
     subtitle: String? = null,
     action: (@Composable () -> Unit)? = null,
 ) {
@@ -43,8 +42,7 @@ fun YumaEmptyState(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            YumaMascot(
-                mood = mood,
+            ZeroLogo(
                 modifier = Modifier
                     .fillMaxWidth(0.42f)
                     .widthIn(min = 130.dp, max = 180.dp)

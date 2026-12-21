@@ -111,7 +111,6 @@ import re.muwmix.yuma.ui.component.YumaSortHeader
 import re.muwmix.yuma.ui.component.YumaBackButton
 import re.muwmix.yuma.ui.component.YumaEmptyState
 import re.muwmix.yuma.ui.component.YumaImmersiveArtworkHeader
-import re.muwmix.yuma.ui.component.YumaMood
 import re.muwmix.yuma.ui.component.YumaTopBarTitle
 import re.muwmix.yuma.ui.component.artworkBackground
 import re.muwmix.yuma.ui.component.rememberArtworkBackground
@@ -272,7 +271,6 @@ fun CachePlaylistScreen(
                 item(key = "empty") {
                     YumaEmptyState(
                         title = stringResource(R.string.playlist_is_empty),
-                        mood = YumaMood.Shrug,
                     )
                 }
             }
@@ -281,7 +279,6 @@ fun CachePlaylistScreen(
                 item(key = "empty_search") {
                     YumaEmptyState(
                         title = stringResource(R.string.no_results_found),
-                        mood = YumaMood.Shrug,
                     )
                 }
             } else {

@@ -55,7 +55,7 @@ data class PlayerUiState(
 
     val sleepTimerRemainingSeconds: Int? = null,
 
-    val placeholderResId: Int = re.muwmix.yuma.designsystem.R.drawable.yuma_chill,
+    val placeholderResId: Int = re.muwmix.yuma.designsystem.R.drawable.zero_logo,
 
     val isLoading: Boolean = false,
     val isConnectActive: Boolean = false,

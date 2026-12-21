@@ -1,6 +1,5 @@
 package re.muwmix.yuma.ui.component
 
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -8,25 +7,16 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import re.muwmix.yuma.designsystem.R
 
-enum class YumaMood(@DrawableRes val drawableRes: Int) {
-    Chill(R.drawable.yuma_chill),
-    Alert(R.drawable.yuma_alert),
-    Stress(R.drawable.yuma_stress),
-    Panic(R.drawable.yuma_panic),
-    Shrug(R.drawable.yuma_shrug)
-}
-
+/** The Zero Player logo: a dark disc with its own background, so it reads the same on light and dark themes. */
 @Composable
-fun YumaMascot(
-    mood: YumaMood,
+fun ZeroLogo(
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
-    contentScale: ContentScale = ContentScale.Fit,
 ) {
     Image(
-        painter = painterResource(mood.drawableRes),
+        painter = painterResource(R.drawable.zero_logo),
         contentDescription = contentDescription,
         modifier = modifier,
-        contentScale = contentScale,
+        contentScale = ContentScale.Fit,
     )
 }

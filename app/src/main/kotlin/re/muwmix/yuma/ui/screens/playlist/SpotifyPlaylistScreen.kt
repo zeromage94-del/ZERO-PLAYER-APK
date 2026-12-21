@@ -101,7 +101,6 @@ import re.muwmix.yuma.ui.component.ImmersiveArtworkTokens
 import re.muwmix.yuma.ui.component.LocalMenuState
 import re.muwmix.yuma.ui.component.ProvideArtworkSurface
 import re.muwmix.yuma.ui.component.YumaEmptyState
-import re.muwmix.yuma.ui.component.YumaMood
 import re.muwmix.yuma.ui.component.artworkBackground
 import re.muwmix.yuma.ui.component.rememberArtworkBackground
 import re.muwmix.yuma.ui.haptics.rememberYumaHaptics
@@ -423,7 +422,6 @@ fun SpotifyPlaylistScreen(
                                     R.string.no_results_found
                                 },
                             ),
-                        mood = YumaMood.Shrug,
                     )
                 }
             }

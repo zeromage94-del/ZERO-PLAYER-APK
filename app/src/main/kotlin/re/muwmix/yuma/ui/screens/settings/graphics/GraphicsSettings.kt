@@ -5,12 +5,8 @@
 
 package re.muwmix.yuma.ui.screens.settings.graphics
 
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,7 +30,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -58,6 +53,7 @@ import re.muwmix.yuma.constants.HomeBackgroundStyleKey
 import re.muwmix.yuma.constants.RandomHomeBackgroundOnStartupKey
 import re.muwmix.yuma.ui.component.PreferenceGroup
 import re.muwmix.yuma.ui.component.SwitchPreference
+import re.muwmix.yuma.ui.component.ZeroLogo
 import re.muwmix.yuma.ui.screens.settings.BlurRadiusSliderItem
 import re.muwmix.yuma.ui.screens.settings.HomeBackgroundSelector
 import re.muwmix.yuma.ui.screens.settings.HomeBackgroundSliderItem
@@ -300,10 +296,6 @@ internal fun DeviceLoadHudCard(
         label = "DeviceLoadFraction",
     )
 
-    val tier = remember(fraction) {
-        GpuLoadTier.fromFraction(fraction)
-    }
-
     val targetColor = remember(animatedFraction) {
         if (animatedFraction <= 0.5f) {
             val t = (animatedFraction / 0.5f).coerceIn(0f, 1f)
@@ -363,18 +355,7 @@ internal fun DeviceLoadHudCard(
                     .clip(RoundedCornerShape(16.dp)),
                 contentAlignment = Alignment.Center,
             ) {
-                Crossfade(
-                    targetState = tier,
-                    animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
-                    label = "YumaMascotCrossfade",
-                ) { currentTier ->
-                    Image(
-                        painter = painterResource(currentTier.drawableRes),
-                        contentDescription = null,
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Fit,
-                    )
-                }
+                ZeroLogo(modifier = Modifier.fillMaxSize())
             }
         }
     }

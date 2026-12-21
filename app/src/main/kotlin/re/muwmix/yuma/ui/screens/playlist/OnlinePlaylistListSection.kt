@@ -61,7 +61,6 @@ import re.muwmix.yuma.ui.component.YumaEmptyState
 import re.muwmix.yuma.ui.component.YumaTrackRow
 import re.muwmix.yuma.utils.joinByBullet
 import re.muwmix.yuma.utils.rememberPreference
-import re.muwmix.yuma.ui.component.YumaMood
 import re.muwmix.yuma.ui.component.shimmer.ButtonPlaceholder
 import re.muwmix.yuma.ui.component.shimmer.ListItemPlaceHolder
 import re.muwmix.yuma.ui.component.shimmer.ShimmerHost
@@ -186,7 +185,6 @@ fun LazyListScope.onlinePlaylistEmptyItem() {
         YumaEmptyState(
             title = stringResource(R.string.empty_playlist),
             subtitle = stringResource(R.string.empty_playlist_desc),
-            mood = YumaMood.Shrug,
         )
     }
 }

@@ -110,8 +110,7 @@ import re.muwmix.yuma.ui.component.LocalMenuState
 import re.muwmix.yuma.ui.component.MarkdownText
 import re.muwmix.yuma.ui.component.NetworkStatusBanner
 import re.muwmix.yuma.ui.component.SineWaveLine
-import re.muwmix.yuma.ui.component.YumaMascot
-import re.muwmix.yuma.ui.component.YumaMood
+import re.muwmix.yuma.ui.component.ZeroLogo
 import re.muwmix.yuma.ui.main.LocalDownloadUtil
 import re.muwmix.yuma.ui.main.LocalPlayerConnection
 import re.muwmix.yuma.ui.menu.YouTubeSongMenu
@@ -394,8 +393,7 @@ fun BoxScope.GlobalDialogsHost(
             modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            YumaMascot(
-                mood = YumaMood.Chill,
+            ZeroLogo(
                 modifier = Modifier
                     .fillMaxWidth(0.44f)
                     .widthIn(min = 130.dp, max = 180.dp)

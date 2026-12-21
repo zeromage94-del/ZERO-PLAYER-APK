@@ -41,7 +41,6 @@ import re.muwmix.yuma.playback.PlayerConnection
 import re.muwmix.yuma.ui.component.DraggableScrollbar
 import re.muwmix.yuma.ui.component.MenuState
 import re.muwmix.yuma.ui.component.YumaEmptyState
-import re.muwmix.yuma.ui.component.YumaMood
 import re.muwmix.yuma.ui.component.YumaTrackRow
 import re.muwmix.yuma.ui.haptics.YumaHaptics
 import re.muwmix.yuma.ui.menu.SongMenu
@@ -89,7 +88,6 @@ internal fun LazyListScope.autoPlaylistEmptyState() {
     ) {
         YumaEmptyState(
             title = stringResource(R.string.playlist_is_empty),
-            mood = YumaMood.Shrug,
         )
     }
 }

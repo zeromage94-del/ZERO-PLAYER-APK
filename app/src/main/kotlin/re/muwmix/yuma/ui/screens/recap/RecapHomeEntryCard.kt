@@ -162,16 +162,15 @@ internal fun RecapHomeEntryCard(
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                 ) {
-                    // O mascote é um webp de 1014x978: com painterResource ele era decodificado inteiro na
-                    // thread principal a cada vez que o card entrava na lista (travadas de ~26 ms ao rolar a
-                    // tela inicial, vistas no trace do aparelho). Pelo Coil sai da thread principal, já no
-                    // tamanho do avatar.
-                    val mascot = re.muwmix.yuma.designsystem.R.drawable.yuma_chill
+                    // Pelo Coil a imagem é decodificada fora da thread principal e já no tamanho do avatar. Com
+                    // painterResource ela era decodificada inteira na thread principal a cada vez que o card
+                    // entrava na lista, e a tela inicial travava ao rolar.
+                    val logo = re.muwmix.yuma.designsystem.R.drawable.zero_logo
                     val context = LocalContext.current
                     val request = remember(imageModel) {
                         coil3.request.ImageRequest.Builder(context)
-                            .data(imageModel ?: mascot)
-                            .apply { if (imageModel != null) error(mascot) }
+                            .data(imageModel ?: logo)
+                            .apply { if (imageModel != null) error(logo) }
                             .build()
                     }
                     AsyncImage(

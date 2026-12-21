@@ -114,7 +114,6 @@ import re.muwmix.yuma.ui.component.YumaTrackRow
 import re.muwmix.yuma.ui.component.YumaSortHeader
 import re.muwmix.yuma.ui.component.YumaEmptyState
 import re.muwmix.yuma.ui.component.YumaImmersiveArtworkHeader
-import re.muwmix.yuma.ui.component.YumaMood
 import re.muwmix.yuma.ui.component.artworkBackground
 import re.muwmix.yuma.ui.component.rememberArtworkBackground
 import re.muwmix.yuma.ui.haptics.rememberYumaHaptics
@@ -330,7 +329,6 @@ fun TopPlaylistScreen(
                     item(key = "empty") {
                         YumaEmptyState(
                             title = stringResource(R.string.playlist_is_empty),
-                            mood = YumaMood.Shrug,
                         )
                     }
                 } else {

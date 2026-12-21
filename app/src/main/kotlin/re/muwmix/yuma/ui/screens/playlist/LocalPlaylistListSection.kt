@@ -49,7 +49,6 @@ import re.muwmix.yuma.ui.component.IconButton
 import re.muwmix.yuma.ui.component.MenuState
 import re.muwmix.yuma.ui.component.YumaSortHeader
 import re.muwmix.yuma.ui.component.YumaEmptyState
-import re.muwmix.yuma.ui.component.YumaMood
 import re.muwmix.yuma.ui.component.YumaTrackRow
 import re.muwmix.yuma.ui.menu.SongMenu
 import re.muwmix.yuma.ui.utils.formatCompactCount
@@ -128,7 +127,6 @@ fun LazyListScope.localPlaylistEmptyItem() {
     item(key = LOCAL_PLAYLIST_KEY_EMPTY, contentType = CONTENT_TYPE_LOCAL_PLAYLIST_EMPTY) {
         YumaEmptyState(
             title = stringResource(R.string.playlist_is_empty),
-            mood = YumaMood.Shrug,
         )
     }
 }
