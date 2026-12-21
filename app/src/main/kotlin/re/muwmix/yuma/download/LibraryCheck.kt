@@ -95,6 +95,32 @@ object LibraryCheck {
             "|" + detailKeys(title).sorted().joinToString(",")
     }
 
+    private val MEDIA_STORE_ITEM = Regex("""^content://media/([^/]+)/(audio|file|video|images)/(?:media/)?(\d+)(?:[/?#].*)?$""", RegexOption.IGNORE_CASE)
+
+    /**
+     * Chave única de um arquivo do MediaStore: `content://media/external/audio/media/42` e
+     * `content://media/external_primary/audio/media/42` são o MESMO arquivo (o `_ID` é único entre os
+     * volumes externos). Outros URIs (SAF, file://) voltam como estão.
+     */
+    fun canonicalMediaKey(uri: String): String {
+        val match = MEDIA_STORE_ITEM.matchEntire(uri.trim()) ?: return uri.trim()
+        return "media:" + match.groupValues[3]
+    }
+
+    /** Qualidade do arquivo para escolher a cópia que fica: FLAC 24-bit > FLAC 16-bit > MP3 320 > resto. */
+    fun qualityRank(codec: String, bitsPerSample: Int?): Int =
+        when {
+            codec.equals("flac", ignoreCase = true) -> 2_000 + (bitsPerSample ?: 16).coerceIn(0, 64)
+            codec.equals("mp3", ignoreCase = true) -> 1_000
+            else -> 0
+        }
+
+    /** Mesma faixa só quando as durações conhecidas não divergem além de [toleranceSec] (0 = desconhecida). */
+    fun durationsMatch(aSec: Int, bSec: Int, toleranceSec: Int = DURATION_TOLERANCE_SEC): Boolean =
+        aSec <= 0 || bSec <= 0 || kotlin.math.abs(aSec - bSec) <= toleranceSec
+
+    const val DURATION_TOLERANCE_SEC = 3
+
     fun sameTrack(a: String, b: String): Boolean =
         normalizedKey(a).isNotEmpty() && normalizedKey(a) == normalizedKey(b) &&
             versionTags(a) == versionTags(b) && detailKeys(a) == detailKeys(b)

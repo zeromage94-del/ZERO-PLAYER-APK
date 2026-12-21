@@ -37,6 +37,7 @@ private val ArtworkDetailPrefixes = listOf(
     "auto_playlist/",
     "cache_playlist/",
     "top_playlist/",
+    "smart_playlist/",
 )
 
 internal fun isArtworkDetailRoute(route: String?): Boolean {
@@ -53,6 +54,7 @@ internal fun isArtworkDetailRoute(route: String?): Boolean {
         "auto_playlist/{playlist}",
         "cache_playlist/{playlist}",
         "top_playlist/{top}",
+        "smart_playlist/{presetId}",
     )
 }
 

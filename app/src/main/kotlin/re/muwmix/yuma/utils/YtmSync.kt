@@ -44,23 +44,33 @@ class YtmSync
     constructor(
         private val state: SyncState,
     ) {
+        @Volatile
+        private var lastFullSyncAt = 0L
+
         suspend fun performFullSync(authoritative: Boolean = false) =
             withContext(Dispatchers.IO) {
                 if (authoritative) {
                     state.syncGeneration.incrementAndGet()
                     state.syncMutex.lock()
                 } else if (!state.syncMutex.tryLock()) {
-                    Timber.d("Sync already in progress, skipping")
+                    Timber.tag(TAG).d("Sync already in progress, skipping")
                     return@withContext
                 }
 
                 try {
+                    // Início do app, volta ao primeiro plano e a tela Biblioteca pediam o mesmo sync com
+                    // segundos de diferença: rodadas automáticas dentro de [AUTO_SYNC_COOLDOWN_MS] são ignoradas.
+                    val sinceLast = android.os.SystemClock.elapsedRealtime() - lastFullSyncAt
+                    if (!authoritative && lastFullSyncAt > 0L && sinceLast < AUTO_SYNC_COOLDOWN_MS) {
+                        Timber.tag(TAG).d("Full sync ran %d ms ago, skipping", sinceLast)
+                        return@withContext
+                    }
                     if (!state.isLoggedIn()) {
-                        Timber.w("Skipping full sync - user not logged in")
+                        Timber.tag(TAG).w("Skipping full sync - user not logged in")
                         return@withContext
                     }
                     if (!state.isYtmSyncEnabled()) {
-                        Timber.w("Skipping full sync - sync disabled")
+                        Timber.tag(TAG).w("Skipping full sync - sync disabled")
                         return@withContext
                     }
 
@@ -78,10 +88,11 @@ class YtmSync
                             syncAutoSyncPlaylists()
                         }
                     }
+                    lastFullSyncAt = android.os.SystemClock.elapsedRealtime()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    Timber.e(e, "Error during full sync")
+                    Timber.tag(TAG).e(e, "Error during full sync")
                 } finally {
                     state.syncMutex.unlock()
                 }
@@ -98,20 +109,22 @@ class YtmSync
 
                     for ((browseId, playlists) in browseIdGroups) {
                         if (playlists.size > 1) {
-                            Timber.w("Found ${playlists.size} duplicate playlists for browseId: $browseId")
+                            Timber.tag(TAG).w("Found ${playlists.size} duplicate playlists for browseId: $browseId")
                             val toKeep =
                                 playlists.maxByOrNull { it.songCount }
                                     ?: playlists.first()
 
                             playlists.filter { it.id != toKeep.id }.forEach { duplicate ->
-                                Timber.d("Removing duplicate playlist: ${duplicate.playlist.name} (${duplicate.id})")
+                                Timber.tag(TAG).d("Removing duplicate playlist: ${duplicate.playlist.name} (${duplicate.id})")
                                 state.database.clearPlaylist(duplicate.id)
                                 state.database.delete(duplicate.playlist)
                             }
                         }
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
-                    Timber.e(e, "Error cleaning up duplicate playlists")
+                    Timber.tag(TAG).e(e, "Error cleaning up duplicate playlists")
                 }
             }
 
@@ -165,7 +178,7 @@ class YtmSync
         ) {
             if (!authoritative) {
                 if (!state.likedSyncMutex.tryLock()) {
-                    Timber.d("syncLikedSongs: already in progress, skipping")
+                    Timber.tag(TAG).d("syncLikedSongs: already in progress, skipping")
                     return
                 }
             } else {
@@ -184,18 +197,18 @@ class YtmSync
         ) =
             coroutineScope {
                 if (!state.isLoggedIn()) {
-                    Timber.w("Skipping syncLikedSongs - user not logged in")
+                    Timber.tag(TAG).w("Skipping syncLikedSongs - user not logged in")
                     return@coroutineScope
                 }
                 if (!state.isYtmSyncEnabled()) {
-                    Timber.w("Skipping syncLikedSongs - sync disabled")
+                    Timber.tag(TAG).w("Skipping syncLikedSongs - sync disabled")
                     return@coroutineScope
                 }
                 val gen = state.syncGeneration.get()
                 val firstPage =
                     YouTube
                         .playlist("LM")
-                        .onFailure { e -> Timber.e(e, "syncLikedSongs: Failed to sync liked songs") }
+                        .onFailure { e -> Timber.tag(TAG).e(e, "syncLikedSongs: Failed to sync liked songs") }
                         .getOrNull()
                         ?: return@coroutineScope
                 if (!state.isSyncStillEnabled(gen)) return@coroutineScope
@@ -206,7 +219,7 @@ class YtmSync
                         ?: firstPage.continuation?.takeIf { it.isNotBlank() }
 
                 if (firstPageSongs.isEmpty() && initialContinuation == null && !authoritative) {
-                    Timber.w("syncLikedSongs: Remote playlist is empty")
+                    Timber.tag(TAG).w("syncLikedSongs: Remote playlist is empty")
                     onFirstPageCommitted?.invoke()
                     return@coroutineScope
                 }
@@ -267,7 +280,7 @@ class YtmSync
                         YouTube
                             .playlistContinuation(continuation, firstPage.playlist.id)
                             .onFailure { e ->
-                                Timber.e(e, "syncLikedSongs: Failed to fetch continuation page")
+                                Timber.tag(TAG).e(e, "syncLikedSongs: Failed to fetch continuation page")
                             }.getOrNull()
                     if (continuationPage == null) {
                         paginationComplete = false
@@ -294,7 +307,7 @@ class YtmSync
 
                 val remoteSongs = allRemoteSongs.distinctBy { it.id }
                 if (remoteSongs.isEmpty() && !authoritative) {
-                    Timber.w("syncLikedSongs: Remote playlist is empty")
+                    Timber.tag(TAG).w("syncLikedSongs: Remote playlist is empty")
                     return@coroutineScope
                 }
 
@@ -310,7 +323,7 @@ class YtmSync
                         (paginationComplete && remoteSongs.size * 10 >= advertisedCount * 9)
                 val isComplete = paginationComplete && matchesAdvertisedCount
                 if (!isComplete) {
-                    Timber.w(
+                    Timber.tag(TAG).w(
                         "syncLikedSongs: Incomplete pagination (fetched=%d, advertised=%s, paginationComplete=%s); preserving local liked songs",
                         remoteSongs.size,
                         advertisedCount?.toString() ?: "unknown",
@@ -343,7 +356,7 @@ class YtmSync
                     }
 
                 if (isLikedOrderAndMembershipSynced(remoteSongs, localLikedById, staleLikedSongs.size)) {
-                    Timber.d("syncLikedSongs: Membership and order match, skipping database writes")
+                    Timber.tag(TAG).d("syncLikedSongs: Membership and order match, skipping database writes")
                     return@coroutineScope
                 }
 
@@ -457,11 +470,11 @@ class YtmSync
         suspend fun syncLibrarySongs(authoritative: Boolean = false) =
             coroutineScope {
                 if (!state.isLoggedIn()) {
-                    Timber.w("Skipping syncLibrarySongs - user not logged in")
+                    Timber.tag(TAG).w("Skipping syncLibrarySongs - user not logged in")
                     return@coroutineScope
                 }
                 if (!state.isYtmSyncEnabled()) {
-                    Timber.w("Skipping syncLibrarySongs - sync disabled")
+                    Timber.tag(TAG).w("Skipping syncLibrarySongs - sync disabled")
                     return@coroutineScope
                 }
                 val gen = state.syncGeneration.get()
@@ -472,7 +485,7 @@ class YtmSync
                         if (!state.isSyncStillEnabled(gen)) return@onSuccess
                         val remoteSongs = page.items.filterIsInstance<SongItem>().reversed()
                         if (remoteSongs.isEmpty() && !authoritative) {
-                            Timber.w("syncLibrarySongs: Remote library is empty")
+                            Timber.tag(TAG).w("syncLibrarySongs: Remote library is empty")
                             return@onSuccess
                         }
                         val remoteIds = remoteSongs.map { it.id }.toSet()
@@ -488,7 +501,7 @@ class YtmSync
                                     .map { it.song.copy(inLibrary = null) }
                                     .toList()
                             } else {
-                                Timber.w("syncLibrarySongs: Incomplete pagination (fetched=%d); skipping inLibrary=null cleanup", remoteSongs.size)
+                                Timber.tag(TAG).w("syncLibrarySongs: Incomplete pagination (fetched=%d); skipping inLibrary=null cleanup", remoteSongs.size)
                                 emptyList()
                             }
                         if (staleLibrarySongs.isNotEmpty()) {
@@ -521,18 +534,18 @@ class YtmSync
                             }
                         }
                     }.onFailure { e ->
-                        Timber.e(e, "syncLibrarySongs: Failed to sync library songs")
+                        Timber.tag(TAG).e(e, "syncLibrarySongs: Failed to sync library songs")
                     }
             }
 
         suspend fun syncLikedAlbums(authoritative: Boolean = false) =
             coroutineScope {
                 if (!state.isLoggedIn()) {
-                    Timber.w("Skipping syncLikedAlbums - user not logged in")
+                    Timber.tag(TAG).w("Skipping syncLikedAlbums - user not logged in")
                     return@coroutineScope
                 }
                 if (!state.isYtmSyncEnabled()) {
-                    Timber.w("Skipping syncLikedAlbums - sync disabled")
+                    Timber.tag(TAG).w("Skipping syncLikedAlbums - sync disabled")
                     return@coroutineScope
                 }
                 val gen = state.syncGeneration.get()
@@ -543,7 +556,7 @@ class YtmSync
                         if (!state.isSyncStillEnabled(gen)) return@onSuccess
                         val remoteAlbums = page.items.filterIsInstance<AlbumItem>().reversed()
                         if (remoteAlbums.isEmpty() && !authoritative) {
-                            Timber.w("syncLikedAlbums: No liked albums found")
+                            Timber.tag(TAG).w("syncLikedAlbums: No liked albums found")
                             return@onSuccess
                         }
                         val remoteIds = remoteAlbums.map { it.id }.toSet()
@@ -581,12 +594,14 @@ class YtmSync
                                                     state.database.album(album.id).firstOrNull()?.let { newDbAlbum ->
                                                         state.database.update(newDbAlbum.album.localToggleLike())
                                                     }
+                                                } catch (e: CancellationException) {
+                                                    throw e
                                                 } catch (e: Exception) {
-                                                    Timber.w("syncLikedAlbums: Failed to insert album ${album.id}", e)
+                                                    Timber.tag(TAG).w("syncLikedAlbums: Failed to insert album ${album.id}", e)
                                                 }
                                             }
                                         }.onFailure { e ->
-                                            Timber.w("syncLikedAlbums: Failed to fetch album ${album.id}", e)
+                                            Timber.tag(TAG).w("syncLikedAlbums: Failed to fetch album ${album.id}", e)
                                         }
                                 } else if (dbAlbum.album.bookmarkedAt == null) {
                                     state.dbWriteSemaphore.withPermit {
@@ -597,18 +612,18 @@ class YtmSync
                             }
                         }
                     }.onFailure { e ->
-                        Timber.e(e, "syncLikedAlbums: Failed to sync liked albums")
+                        Timber.tag(TAG).e(e, "syncLikedAlbums: Failed to sync liked albums")
                     }
             }
 
         suspend fun syncArtistsSubscriptions(authoritative: Boolean = false) =
             coroutineScope {
                 if (!state.isLoggedIn()) {
-                    Timber.w("Skipping syncArtistsSubscriptions - user not logged in")
+                    Timber.tag(TAG).w("Skipping syncArtistsSubscriptions - user not logged in")
                     return@coroutineScope
                 }
                 if (!state.isYtmSyncEnabled()) {
-                    Timber.w("Skipping syncArtistsSubscriptions - sync disabled")
+                    Timber.tag(TAG).w("Skipping syncArtistsSubscriptions - sync disabled")
                     return@coroutineScope
                 }
                 val gen = state.syncGeneration.get()
@@ -619,7 +634,7 @@ class YtmSync
                         if (!state.isSyncStillEnabled(gen)) return@onSuccess
                         val remoteArtists = page.items.filterIsInstance<ArtistItem>().distinctBy { it.id }
                         if (remoteArtists.isEmpty() && !authoritative) {
-                            Timber.w("syncArtistsSubscriptions: No artist subscriptions found")
+                            Timber.tag(TAG).w("syncArtistsSubscriptions: No artist subscriptions found")
                             return@onSuccess
                         }
                         val now = LocalDateTime.now()
@@ -688,7 +703,7 @@ class YtmSync
                             }
                         }
                     }.onFailure { e ->
-                        Timber.e(e, "syncArtistsSubscriptions: Failed to sync artist subscriptions")
+                        Timber.tag(TAG).e(e, "syncArtistsSubscriptions: Failed to sync artist subscriptions")
                     }
             }
 
@@ -696,11 +711,11 @@ class YtmSync
             state.ytmPlaylistSyncMutex.withLock {
                 try {
                     if (!state.isLoggedIn()) {
-                        Timber.w("Skipping syncSavedPlaylists - user not logged in")
+                        Timber.tag(TAG).w("Skipping syncSavedPlaylists - user not logged in")
                         return@withLock
                     }
                     if (!state.isYtmSyncEnabled()) {
-                        Timber.w("Skipping syncSavedPlaylists - sync disabled")
+                        Timber.tag(TAG).w("Skipping syncSavedPlaylists - sync disabled")
                         return@withLock
                     }
 
@@ -720,7 +735,7 @@ class YtmSync
                                     .reversed()
 
                             if (remotePlaylists.isEmpty() && !authoritative) {
-                                Timber.w("syncSavedPlaylists: No playlists found")
+                                Timber.tag(TAG).w("syncSavedPlaylists: No playlists found")
                                 return@onSuccess
                             }
 
@@ -781,7 +796,7 @@ class YtmSync
                                             state.database.insert(playlistEntity)
                                         }
                                         localPlaylistIdByBrowseId[playlist.id] = playlistEntity.id
-                                        Timber.d("syncSavedPlaylists: Created new playlist ${playlist.title} (${playlist.id})")
+                                        Timber.tag(TAG).d("syncSavedPlaylists: Created new playlist ${playlist.title} (${playlist.id})")
                                     } else {
                                         val baseEntity = existingPlaylist.playlist
                                         val likedEntity =
@@ -794,17 +809,19 @@ class YtmSync
                                             state.database.update(likedEntity, playlist)
                                         }
                                         localPlaylistIdByBrowseId[playlist.id] = likedEntity.id
-                                        Timber.d("syncSavedPlaylists: Updated existing playlist ${playlist.title} (${playlist.id})")
+                                        Timber.tag(TAG).d("syncSavedPlaylists: Updated existing playlist ${playlist.title} (${playlist.id})")
                                     }
+                                } catch (e: CancellationException) {
+                                    throw e
                                 } catch (e: Exception) {
-                                    Timber.e(e, "syncSavedPlaylists: Failed to upsert playlist ${playlist.title}")
+                                    Timber.tag(TAG).e(e, "syncSavedPlaylists: Failed to upsert playlist ${playlist.title}")
                                 }
                             }
 
                             val playlistsToSync =
                                 if (selectedIds.isNotEmpty()) remotePlaylists.filter { it.id in selectedIds } else remotePlaylists
                             if (selectedIds.isNotEmpty() && playlistsToSync.isEmpty()) {
-                                Timber.w(
+                                Timber.tag(TAG).w(
                                     "syncSavedPlaylists: Selected playlists not found in remote library; skipping song sync (selected=${selectedIds.size}, remote=${remotePlaylists.size})",
                                 )
                             }
@@ -825,12 +842,14 @@ class YtmSync
                                         playlistId = playlistId,
                                         authoritative = authoritative,
                                     )
+                                } catch (e: CancellationException) {
+                                    throw e
                                 } catch (e: Exception) {
-                                    Timber.e(e, "Failed to sync playlist ${playlist.title}")
+                                    Timber.tag(TAG).e(e, "Failed to sync playlist ${playlist.title}")
                                 }
                             }
                         }.onFailure { e ->
-                            Timber.e(e, "syncSavedPlaylists: Failed to fetch playlists from YouTube")
+                            Timber.tag(TAG).e(e, "syncSavedPlaylists: Failed to fetch playlists from YouTube")
                         }
                 } finally {
                 }
@@ -839,11 +858,11 @@ class YtmSync
         suspend fun syncAutoSyncPlaylists() =
             coroutineScope {
                 if (!state.isLoggedIn()) {
-                    Timber.w("Skipping syncAutoSyncPlaylists - user not logged in")
+                    Timber.tag(TAG).w("Skipping syncAutoSyncPlaylists - user not logged in")
                     return@coroutineScope
                 }
                 if (!state.isYtmSyncEnabled()) {
-                    Timber.w("Skipping syncAutoSyncPlaylists - sync disabled")
+                    Timber.tag(TAG).w("Skipping syncAutoSyncPlaylists - sync disabled")
                     return@coroutineScope
                 }
 
@@ -858,12 +877,14 @@ class YtmSync
                                 .first()
                                 .filter { it.playlist.isAutoSync && it.playlist.browseId != null },
                         )
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
-                        Timber.e(e, "syncAutoSyncPlaylists: Failed to fetch auto-sync playlists")
+                        Timber.tag(TAG).e(e, "syncAutoSyncPlaylists: Failed to fetch auto-sync playlists")
                         return@coroutineScope
                     }
 
-                Timber.d("syncAutoSyncPlaylists: Found ${autoSyncPlaylists.size} playlists to sync")
+                Timber.tag(TAG).d("syncAutoSyncPlaylists: Found ${autoSyncPlaylists.size} playlists to sync")
 
                 autoSyncPlaylists.forEach { playlist ->
                     launch {
@@ -871,12 +892,14 @@ class YtmSync
                         try {
                             val browseId =
                                 playlist.playlist.browseId ?: run {
-                                    Timber.w("syncAutoSyncPlaylists: browseId is null for playlist ${playlist.playlist.name}")
+                                    Timber.tag(TAG).w("syncAutoSyncPlaylists: browseId is null for playlist ${playlist.playlist.name}")
                                     return@launch
                                 }
                             syncPlaylist(browseId, playlist.playlist.id)
+                        } catch (e: CancellationException) {
+                            throw e
                         } catch (e: Exception) {
-                            Timber.e(e, "Failed to sync playlist ${playlist.playlist.name}")
+                            Timber.tag(TAG).e(e, "Failed to sync playlist ${playlist.playlist.name}")
                         }
                     }
                 }
@@ -904,17 +927,17 @@ class YtmSync
             onProgress: (completedSongs: Int, totalSongs: Int) -> Unit = { _, _ -> },
         ) = coroutineScope {
             if (!state.isYtmSyncEnabled()) {
-                Timber.w("syncPlaylist: Skipping - sync disabled")
+                Timber.tag(TAG).w("syncPlaylist: Skipping - sync disabled")
                 return@coroutineScope
             }
             val gen = state.syncGeneration.get()
             if (!state.isSyncStillEnabled(gen)) return@coroutineScope
-            Timber.d("syncPlaylist: Starting sync for browseId=$browseId, playlistId=$playlistId")
+            Timber.tag(TAG).d("syncPlaylist: Starting sync for browseId=$browseId, playlistId=$playlistId")
 
             val cleanBrowseId = if (browseId.startsWith("VL")) browseId else "VL$browseId"
             val page =
                 YouTube.playlist(cleanBrowseId).completed().getOrElse { e ->
-                    Timber.e(e, "syncPlaylist: Failed to fetch playlist from YouTube")
+                    Timber.tag(TAG).e(e, "syncPlaylist: Failed to fetch playlist from YouTube")
                     if (propagateFailures) {
                         throw e
                     }
@@ -922,7 +945,7 @@ class YtmSync
                 }
             if (!state.isSyncStillEnabled(gen)) return@coroutineScope
             if (!page.isComplete) {
-                Timber.w(
+                Timber.tag(TAG).w(
                     "syncPlaylist: Incomplete pagination for browseId=%s (fetched=%d); skipping playlist overwrite",
                     browseId,
                     page.songs.size,
@@ -935,7 +958,7 @@ class YtmSync
                     .filter { song -> song.setVideoId?.isNotBlank() == true }
                     .map(SongItem::toMediaMetadata)
                     .filter { it.id.isNotBlank() }
-            Timber.d("syncPlaylist: Fetched ${songs.size} songs from remote")
+            Timber.tag(TAG).d("syncPlaylist: Fetched ${songs.size} songs from remote")
 
             if (songs.isEmpty()) {
                 if (authoritative) {
@@ -946,13 +969,13 @@ class YtmSync
                         }
                     }
                 }
-                Timber.w("syncPlaylist: Remote playlist is empty, skipping sync")
+                Timber.tag(TAG).w("syncPlaylist: Remote playlist is empty, skipping sync")
                 return@coroutineScope
             }
 
             val remoteIds = songs.map { it.id }
             if (remoteIds.isEmpty()) {
-                Timber.w("syncPlaylist: No valid song IDs found, skipping sync")
+                Timber.tag(TAG).w("syncPlaylist: No valid song IDs found, skipping sync")
                 return@coroutineScope
             }
 
@@ -963,18 +986,20 @@ class YtmSync
                         .first()
                         .sortedBy { it.map.position }
                         .map { it.song.id }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
-                    Timber.w("syncPlaylist: Failed to fetch local songs", e)
+                    Timber.tag(TAG).w("syncPlaylist: Failed to fetch local songs", e)
                     emptyList()
                 }
 
             if (remoteIds == localIds) {
-                Timber.d("syncPlaylist: Local and remote are in sync, no changes needed")
+                Timber.tag(TAG).d("syncPlaylist: Local and remote are in sync, no changes needed")
                 onProgress(remoteIds.size, remoteIds.size)
                 return@coroutineScope
             }
 
-            Timber.d("syncPlaylist: Updating local playlist (remote: ${remoteIds.size}, local: ${localIds.size})")
+            Timber.tag(TAG).d("syncPlaylist: Updating local playlist (remote: ${remoteIds.size}, local: ${localIds.size})")
 
             try {
                 onProgress(0, remoteIds.size)
@@ -982,7 +1007,7 @@ class YtmSync
                     state.database.withTransaction {
                         if (!state.isSyncStillEnabled(gen)) return@withTransaction
                         if (state.database.getPlaylistByIdBlocking(playlistId) == null) {
-                            Timber.w("syncPlaylist: Playlist $playlistId no longer exists, skipping update")
+                            Timber.tag(TAG).w("syncPlaylist: Playlist $playlistId no longer exists, skipping update")
                             return@withTransaction
                         }
                         val existingSongIds = state.database.getSongsByIds(remoteIds).map { it.id }.toHashSet()
@@ -1007,13 +1032,22 @@ class YtmSync
                         }
                     }
                 }
-                Timber.d("syncPlaylist: Successfully synced playlist")
+                Timber.tag(TAG).d("syncPlaylist: Successfully synced playlist")
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                Timber.e(e, "syncPlaylist: Error during database transaction")
+                Timber.tag(TAG).e(e, "syncPlaylist: Error during database transaction")
                 if (propagateFailures) {
                     throw e
                 }
             }
+        }
+
+        private companion object {
+            // Tag explícita: sem ela, uma Timber.tag() pendente de outro módulo na mesma thread
+            // (SpotifyMatching, StreamPrefetcher) era usada nestes logs.
+            const val TAG = "SyncUtils"
+            const val AUTO_SYNC_COOLDOWN_MS = 60_000L
         }
     }
 

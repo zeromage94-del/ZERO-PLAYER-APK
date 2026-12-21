@@ -20,6 +20,7 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -201,6 +202,10 @@ class BackupRestoreViewModel
         private val _backupRestoreProgress = MutableStateFlow<BackupRestoreProgressUi?>(null)
         val backupRestoreProgress: StateFlow<BackupRestoreProgressUi?> = _backupRestoreProgress.asStateFlow()
 
+        /** Resultado da última restauração, para a tela de restauração sair do carregamento. */
+        private val _restoreOutcome = MutableStateFlow<RestoreOutcome?>(null)
+        val restoreOutcome: StateFlow<RestoreOutcome?> = _restoreOutcome.asStateFlow()
+
         private val _backupEvent = MutableSharedFlow<String>(extraBufferCapacity = 1)
         val backupEvent: SharedFlow<String> = _backupEvent.asSharedFlow()
 
@@ -342,6 +347,7 @@ class BackupRestoreViewModel
             uri: Uri,
             categories: Set<BackupCategory>,
         ) {
+            _restoreOutcome.value = null
             viewModelScope.launch(Dispatchers.IO) {
                 val title = context.getString(R.string.restore_in_progress)
                 try {
@@ -480,11 +486,16 @@ class BackupRestoreViewModel
                     }
 
                     _backupRestoreProgress.value = null
+                    _restoreOutcome.value = RestoreOutcome.Success
                     context.restartApp()
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     reportException(e)
+                    val message = e.message ?: context.getString(R.string.restore_failed)
+                    _restoreOutcome.value = RestoreOutcome.Failed(message)
                     withContext(Dispatchers.Main) {
-                        Toast.makeText(context, e.message ?: context.getString(R.string.restore_failed), Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                     }
                 } finally {
                     _backupRestoreProgress.value = null
@@ -1051,3 +1062,9 @@ class BackupRestoreViewModel
                 )
         }
     }
+
+sealed interface RestoreOutcome {
+    data object Success : RestoreOutcome
+
+    data class Failed(val message: String) : RestoreOutcome
+}

@@ -71,6 +71,7 @@ import re.muwmix.yuma.extensions.togglePlayPause
 import re.muwmix.yuma.localmedia.LocalSongScanConfig
 import re.muwmix.yuma.localmedia.SupportedLocalAudio
 import re.muwmix.yuma.playback.queues.ListQueue
+import re.muwmix.yuma.ui.component.longListItemAnimation
 import re.muwmix.yuma.ui.component.LibraryEmptyState
 import re.muwmix.yuma.ui.component.LocalMenuState
 import re.muwmix.yuma.ui.component.YumaTrackRow
@@ -172,6 +173,7 @@ fun LocalSongScreen(
     LifecycleResumeEffect(storagePermission) {
         hasStoragePermission =
             ContextCompat.checkSelfPermission(context, storagePermission) == PackageManager.PERMISSION_GRANTED
+        if (hasStoragePermission) viewModel.reconcileFiles()
         onPauseOrDispose { }
     }
 
@@ -515,7 +517,7 @@ fun LocalSongScreen(
                             Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = SettingsDimensions.ScreenHorizontalPadding)
-                                .animateItem(),
+                                .then(longListItemAnimation()),
                     )
                 }
             }

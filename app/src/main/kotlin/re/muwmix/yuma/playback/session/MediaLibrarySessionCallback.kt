@@ -66,6 +66,13 @@ class MediaLibrarySessionCallback
                 homeBrowseResolver = homeBrowseResolver,
             )
 
+        /** Chamado no onDestroy do MusicService: encerra as coroutines dos resolvedores. */
+        fun release() {
+            browseTreeResolver.release()
+            playbackItemResolver.release()
+            searchController.release()
+        }
+
         var toggleLike: () -> Unit = {}
         var toggleStartRadio: () -> Unit = {}
         var toggleLibrary: () -> Unit = {}

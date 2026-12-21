@@ -150,10 +150,10 @@ fun OnlinePlaylistTopBar(
                                 songSelection =
                                     searchState.wrappedSongs
                                         .filter { it.isSelected }
-                                        .map {
+                                        .mapNotNull {
                                             it.item.second
                                                 .toMediaItem()
-                                                .metadata!!
+                                                .metadata
                                         },
                                 onDismiss = menuState::dismiss,
                                 clearAction = { searchState.selection = false },

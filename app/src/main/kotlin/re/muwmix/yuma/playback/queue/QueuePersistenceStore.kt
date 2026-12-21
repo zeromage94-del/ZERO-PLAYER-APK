@@ -15,6 +15,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -55,7 +56,30 @@ internal data class QueueSaveSnapshot(
     val shuffleModeEnabled: Boolean,
     val volume: Float,
     val playbackState: Int,
-)
+) {
+    /**
+     * Assinatura do que vai para o disco: igual à última gravada = nada mudou (player parado), e o loop
+     * periódico não regrava a fila. A fila em si entra por identidade: trocar de fila muda a assinatura.
+     */
+    fun persistFingerprint(): Long {
+        var hash = 1125899906842597L
+        fun mix(value: Long) {
+            hash = 31 * hash + value
+        }
+        mix(System.identityHashCode(currentQueue).toLong())
+        mix(queueTitle.hashCode().toLong())
+        mix(mediaItems.size.toLong())
+        mediaItems.forEach { mix(it.mediaId.hashCode().toLong()) }
+        mix(currentMediaItemIndex.toLong())
+        mix(currentPosition)
+        mix(if (playWhenReady) 1L else 0L)
+        mix(repeatMode.toLong())
+        mix(if (shuffleModeEnabled) 1L else 0L)
+        mix(volume.toRawBits().toLong())
+        mix(playbackState.toLong())
+        return hash
+    }
+}
 
 internal class QueuePersistenceStore(
     private val filesDir: File,
@@ -88,6 +112,9 @@ internal class QueuePersistenceStore(
     private var isHydratingRestoredQueue = false
     private var restoredQueueBackfillJob: Job? = null
     private var saveJob: Job? = null
+    /** [QueueSaveSnapshot.persistFingerprint] do último estado gravado; null = gravar na próxima vez. */
+    @Volatile
+    private var lastSavedFingerprint: Long? = null
     @Volatile
     internal var isRestoringPersistentState = false
 
@@ -142,6 +169,7 @@ internal class QueuePersistenceStore(
         saveJob?.cancel()
         saveJob = null
         persistentSaveGeneration.incrementAndGet()
+        lastSavedFingerprint = null
         queueFile.delete()
         synchronized(persistentStateLock) {
             listOf(PERSISTENT_PLAYER_STATE_FILE, PERSISTENT_AUTOMIX_FILE).forEach { fileName ->
@@ -183,46 +211,74 @@ internal class QueuePersistenceStore(
         job.join()
     }
 
+    private class CapturedQueue(
+        val generation: Long,
+        val queue: PersistQueue,
+        val playerState: PersistPlayerState,
+        val fingerprint: Long,
+    )
+
     private suspend fun performSaveQueueToDisk() {
         val saveGeneration = persistentSaveGeneration.get()
-        val snapshot = withContext(Dispatchers.Main.immediate) {
-            if (
-                saveGeneration != persistentSaveGeneration.get() ||
-                isRestoringPersistentState ||
-                delegate.isRestoringPersistentState() ||
-                isHydratingRestoredQueue
-            ) {
-                return@withContext null
-            }
+        val captured = withContext(Dispatchers.Main.immediate) { captureQueue(saveGeneration) } ?: return
+        withContext(ioDispatcher) { writeCaptured(captured) }
+    }
 
-            val queueSnapshot = delegate.getSaveSnapshot() ?: return@withContext null
-            val mediaItemsSnapshot = queueSnapshot.mediaItems.mapNotNull { toPersistableMetadata(it) }
-            if (mediaItemsSnapshot.isEmpty()) return@withContext null
+    /** Lê o estado do player: só na thread principal. null = nada a gravar (ou nada mudou). */
+    private fun captureQueue(saveGeneration: Long): CapturedQueue? {
+        if (
+            saveGeneration != persistentSaveGeneration.get() ||
+            isRestoringPersistentState ||
+            delegate.isRestoringPersistentState() ||
+            isHydratingRestoredQueue
+        ) {
+            return null
+        }
 
-            val persistQueue = queueSnapshot.currentQueue.toPersistQueue(
-                title = queueSnapshot.queueTitle,
-                items = mediaItemsSnapshot,
-                mediaItemIndex = queueSnapshot.currentMediaItemIndex,
-                position = queueSnapshot.currentPosition,
-            )
-            val persistPlayerState = PersistPlayerState(
-                playWhenReady = queueSnapshot.playWhenReady,
-                repeatMode = queueSnapshot.repeatMode,
-                shuffleModeEnabled = queueSnapshot.shuffleModeEnabled,
-                volume = queueSnapshot.volume,
-                currentPosition = queueSnapshot.currentPosition,
-                currentMediaItemIndex = queueSnapshot.currentMediaItemIndex,
-                playbackState = queueSnapshot.playbackState,
-            )
+        val queueSnapshot = delegate.getSaveSnapshot() ?: return null
+        val fingerprint = queueSnapshot.persistFingerprint()
+        if (fingerprint == lastSavedFingerprint) return null
+        val mediaItemsSnapshot = queueSnapshot.mediaItems.mapNotNull { toPersistableMetadata(it) }
+        if (mediaItemsSnapshot.isEmpty()) return null
 
-            persistQueue to persistPlayerState
-        } ?: return
+        val persistQueue = queueSnapshot.currentQueue.toPersistQueue(
+            title = queueSnapshot.queueTitle,
+            items = mediaItemsSnapshot,
+            mediaItemIndex = queueSnapshot.currentMediaItemIndex,
+            position = queueSnapshot.currentPosition,
+        )
+        val persistPlayerState = PersistPlayerState(
+            playWhenReady = queueSnapshot.playWhenReady,
+            repeatMode = queueSnapshot.repeatMode,
+            shuffleModeEnabled = queueSnapshot.shuffleModeEnabled,
+            volume = queueSnapshot.volume,
+            currentPosition = queueSnapshot.currentPosition,
+            currentMediaItemIndex = queueSnapshot.currentMediaItemIndex,
+            playbackState = queueSnapshot.playbackState,
+        )
 
-        withContext(ioDispatcher) {
-            if (saveGeneration != persistentSaveGeneration.get()) return@withContext
-            queueFile.write(snapshot.first).onFailure { reportException(it) }
-            if (saveGeneration != persistentSaveGeneration.get()) return@withContext
-            writePersistentObject(PERSISTENT_PLAYER_STATE_FILE, snapshot.second)
+        return CapturedQueue(saveGeneration, persistQueue, persistPlayerState, fingerprint)
+    }
+
+    private fun writeCaptured(captured: CapturedQueue) {
+        if (captured.generation != persistentSaveGeneration.get()) return
+        val queueWritten = queueFile.write(captured.queue).onFailure { reportException(it) }.isSuccess
+        if (captured.generation != persistentSaveGeneration.get()) return
+        writePersistentObject(PERSISTENT_PLAYER_STATE_FILE, captured.playerState)
+        if (queueWritten) lastSavedFingerprint = captured.fingerprint
+    }
+
+    /**
+     * Gravação final (onDestroy/onTaskRemoved) sem travar a thread principal: o estado é lido agora,
+     * antes de o player ser liberado, e o disco é escrito em [writeScope], fora do escopo do serviço
+     * (que é cancelado logo em seguida). Chamar na thread principal.
+     */
+    fun saveFinalQueueDetached(writeScope: CoroutineScope): Job? {
+        saveJob?.cancel()
+        saveJob = null
+        val captured = captureQueue(persistentSaveGeneration.get()) ?: return null
+        return writeScope.launch(ioDispatcher + NonCancellable) {
+            runCatching { writeCaptured(captured) }.onFailure { reportException(it) }
         }
     }
 

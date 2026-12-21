@@ -6,6 +6,7 @@
 
 package re.muwmix.yuma.ui.screens.library
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,6 +49,8 @@ internal fun SpotifyPlaylistCompactCard(
     playlist: SpotifyPlaylist,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onPlay: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val thumbnailUrl = remember(playlist) { SpotifyMapper.getPlaylistThumbnail(playlist) }
 
@@ -62,6 +65,7 @@ internal fun SpotifyPlaylistCompactCard(
                 )
                 .yumaClickable(
                     pressedScale = SettingsAnimations.PressScale,
+                    onLongClick = onLongClick,
                     onClick = onClick,
                 )
                 .yumaGlassCard(
@@ -82,22 +86,43 @@ internal fun SpotifyPlaylistCompactCard(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
+            // Selo do Spotify no canto de cima; tocar no canto de baixo, como nas playlists do YouTube Music.
             Box(
                 modifier =
                     Modifier
-                        .align(Alignment.BottomEnd)
+                        .align(Alignment.TopStart)
                         .padding(6.dp)
-                        .size(28.dp)
+                        .size(22.dp)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary),
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     painter = painterResource(id = R.drawable.spotify_icon),
                     contentDescription = stringResource(R.string.spotify_account),
-                    tint = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.size(14.dp),
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(12.dp),
                 )
+            }
+            if (onPlay != null) {
+                Box(
+                    modifier =
+                        Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(6.dp)
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary)
+                            .clickable(onClick = onPlay),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.play),
+                        contentDescription = stringResource(R.string.play),
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
             }
         }
         Spacer(modifier = Modifier.height(8.dp))

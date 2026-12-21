@@ -95,10 +95,11 @@ fun OnlinePlaylistHeroSection(
                                         color = MaterialTheme.colorScheme.primary,
                                     ).toSpanStyle(),
                         ) {
-                            if (artist.id != null) {
+                            val artistId = artist.id
+                                if (artistId != null) {
                                 val link =
-                                    LinkAnnotation.Clickable(artist.id!!) {
-                                        actions.onArtistClick(artist.id!!)
+                                    LinkAnnotation.Clickable(artistId) {
+                                        actions.onArtistClick(artistId)
                                     }
                                 withLink(link) { append(artist.name) }
                             } else {

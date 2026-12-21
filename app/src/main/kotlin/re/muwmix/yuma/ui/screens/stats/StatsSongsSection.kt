@@ -39,6 +39,9 @@ import re.muwmix.yuma.innertube.models.WatchEndpoint
 import re.muwmix.yuma.models.toMediaMetadata
 import re.muwmix.yuma.playback.PlayerConnection
 import re.muwmix.yuma.playback.queues.YouTubeQueue
+import re.muwmix.yuma.extensions.toMediaItem
+import re.muwmix.yuma.playback.queues.Queue
+import re.muwmix.yuma.playback.queues.ListQueue
 import re.muwmix.yuma.ui.component.ItemThumbnail
 import re.muwmix.yuma.ui.component.ListItem
 import re.muwmix.yuma.ui.component.MenuState
@@ -134,12 +137,7 @@ internal fun LazyListScope.statsSongsSection(
                             if (song.id == mediaMetadata?.id) {
                                 playerConnection.player.togglePlayPause()
                             } else {
-                                playerConnection.playQueue(
-                                    YouTubeQueue(
-                                        endpoint = WatchEndpoint(song.id),
-                                        preloadItem = songEntity?.toMediaMetadata(),
-                                    ),
-                                )
+                                playerConnection.playQueue(mostPlayedQueue(mostPlayedSongsStats, mostPlayedSongs, song.id))
                             }
                         },
                         onLongClick = {
@@ -156,4 +154,26 @@ internal fun LazyListScope.statsSongsSection(
                     ).animateItem(),
         )
     }
+}
+
+/**
+ * The ranked list as the queue, starting at [clickedId]: local files and Spotify songs have no
+ * YouTube watch page, so a YouTube radio for them played nothing.
+ */
+internal fun mostPlayedQueue(
+    stats: List<SongWithStats>,
+    songs: List<Song>,
+    clickedId: String,
+): Queue {
+    val byId = songs.associateBy { it.id }
+    val ranked = stats.mapNotNull { byId[it.id] }
+    val startIndex = ranked.indexOfFirst { it.id == clickedId }
+    if (startIndex < 0) {
+        return YouTubeQueue(endpoint = WatchEndpoint(clickedId), preloadItem = byId[clickedId]?.toMediaMetadata())
+    }
+    return ListQueue(
+        title = null,
+        items = ranked.map { it.toMediaItem() },
+        startIndex = startIndex,
+    )
 }

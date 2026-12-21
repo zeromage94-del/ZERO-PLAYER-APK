@@ -2065,6 +2065,8 @@
     <string name="download_batch_match_failed_suffix">%1$d not found on YouTube</string>
     <string name="download_failed_match">Not found on YouTube</string>
     <string name="download_failed_timeout">Timed out</string>
+    <string name="ytm_session_expired">Your YouTube Music session expired. Sign in again to keep playing.</string>
+    <string name="ytm_session_expired_action">Sign in</string>
     <string name="download_failed_login">YouTube asks for sign-in or account confirmation for this track</string>
     <string name="download_failed_access_denied">YouTube refused access (error 403)</string>
     <string name="download_failed_rate_limited">YouTube is limiting requests (error 429 or bot check). Try again later</string>
@@ -2367,4 +2369,15 @@
     <string name="qobuz_login_invalid">Invalid email or password</string>
     <string name="qobuz_login_free">A paid Qobuz subscription is required</string>
     <string name="qobuz_login_error">Could not sign in to Qobuz</string>
+    <string name="export_m3u8">Export .m3u8</string>
+    <string name="m3u8_exported">Exported %1$s (%2$d/%3$d tracks offline)</string>
+    <string name="m3u8_no_offline_tracks">No offline tracks to export to .m3u8</string>
+    <string name="m3u8_export_failed">Could not write the .m3u8 playlist</string>
+    <string name="saved_to_spotify_library">Saved to your Spotify library</string>
+    <string name="collection_load_failed">Could not load the tracks</string>
+    <string name="save_to_spotify_failed">Could not save to Spotify (check the session and like sync)</string>
+    <string name="follow_on_spotify">Follow on Spotify</string>
+    <string name="save_on_spotify">Save on Spotify</string>
+    <string name="search_playlists">Search playlists</string>
+    <string name="playlists_filter_app">In the app</string>
 </resources>

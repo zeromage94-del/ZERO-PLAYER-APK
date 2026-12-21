@@ -17,7 +17,8 @@ internal fun findTabForRoute(route: String?): Screens? {
             route.startsWith("cache_playlist") ||
             route.startsWith("local_playlist") ||
             route.startsWith("auto_playlist") ||
-            route.startsWith("top_playlist") -> Screens.Library
+            route.startsWith("top_playlist") ||
+            route.startsWith("smart_playlist") -> Screens.Library
 
         // Search sub-routes
         route == Screens.MoodAndGenres.route ||

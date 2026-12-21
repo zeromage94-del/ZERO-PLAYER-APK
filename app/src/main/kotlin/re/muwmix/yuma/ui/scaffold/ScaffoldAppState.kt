@@ -157,7 +157,15 @@ fun rememberScaffoldAppState(
 
     val allLocalItems by homeViewModel.allLocalItems.collectAsStateWithLifecycle()
     val allYtItems by homeViewModel.allYtItems.collectAsStateWithLifecycle()
-    val shouldShowHomeShuffleButton = currentRoute == Screens.Home.route && (allLocalItems.isNotEmpty() || allYtItems.isNotEmpty())
+    // Home do Spotify: o "Aleatório" sorteia uma playlist da conta; na do YouTube Music, os itens da Home.
+    val spotifyHomeShuffleSource = re.muwmix.yuma.home.rememberSpotifyHomeShuffleSource()
+    val shouldShowHomeShuffleButton =
+        currentRoute == Screens.Home.route &&
+            if (spotifyHomeShuffleSource != null) {
+                spotifyHomeShuffleSource.isNotEmpty()
+            } else {
+                allLocalItems.isNotEmpty() || allYtItems.isNotEmpty()
+            }
 
     val floatingToolbarBottomPadding = YdsInsets.floatingToolbarBottomPadding()
     val navVisibleHeight = FloatingToolbarHeight
@@ -204,7 +212,7 @@ fun rememberScaffoldAppState(
 
     LaunchedEffect(navBackStackEntry) {
         val route = navBackStackEntry?.destination?.route
-        if ((route?.startsWith("artist/") == true || route?.startsWith("album/") == true) && playerBottomSheetState.isExpanded) {
+        if (route.shouldCollapsePlayerOnEnter() && playerBottomSheetState.isExpanded) {
             playerBottomSheetState.collapseSoft()
         }
     }
@@ -254,3 +262,21 @@ fun rememberScaffoldAppState(
         )
     }
 }
+
+/** Abrir uma página de detalhe recolhe o player expandido, em todas as fontes (YouTube Music, Spotify, local). */
+private val COLLAPSE_PLAYER_ROUTE_PREFIXES =
+    listOf(
+        "artist/",
+        "album/",
+        "spotify_album/",
+        "spotify_playlist/",
+        "spotify_artist/",
+        "online_playlist/",
+        "local_playlist/",
+        "auto_playlist/",
+        "top_playlist/",
+        "smart_playlist/",
+    )
+
+internal fun String?.shouldCollapsePlayerOnEnter(): Boolean =
+    this != null && COLLAPSE_PLAYER_ROUTE_PREFIXES.any { startsWith(it) }

@@ -7,6 +7,7 @@
 package re.muwmix.yuma.utils
 
 import androidx.datastore.preferences.core.edit
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -48,7 +49,7 @@ class SpotifySyncOps
 
         fun trySpotifyAutoSync(authoritative: Boolean = false) {
             if (!isAutoSyncInFlight.compareAndSet(false, true)) {
-                Timber.d("Spotify auto-sync already in flight, skipping")
+                Timber.tag("SyncUtils").d("Spotify auto-sync already in flight, skipping")
                 return
             }
             state.syncScope.launch {
@@ -59,21 +60,25 @@ class SpotifySyncOps
                     val lastSync = state.context.dataStore.data.map { it[LastSpotifySyncKey] ?: 0L }.first()
                     val currentTime = System.currentTimeMillis()
                     if (!authoritative && lastSync > 0 && (currentTime - lastSync) < SPOTIFY_SYNC_COOLDOWN_MS) {
-                        Timber.d("Skipping Spotify auto-sync - cooldown active")
+                        Timber.tag("SyncUtils").d("Skipping Spotify auto-sync - cooldown active")
                         return@launch
                     }
 
                     syncSpotifyPlaylists(authoritative = authoritative)
                     syncSpotifyLikedSongs(authoritative = authoritative)
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
-                    Timber.e(e, "Failed trySpotifyAutoSync")
+                    Timber.tag("SyncUtils").e(e, "Failed trySpotifyAutoSync")
                 } finally {
                     try {
                         state.context.dataStore.edit { prefs ->
                             prefs[LastSpotifySyncKey] = System.currentTimeMillis()
                         }
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
-                        Timber.w(e, "Failed to update LastSpotifySyncKey")
+                        Timber.tag("SyncUtils").w(e, "Failed to update LastSpotifySyncKey")
                     } finally {
                         isAutoSyncInFlight.set(false)
                     }

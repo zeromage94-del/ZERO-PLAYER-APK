@@ -22,6 +22,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.guava.future
 import re.muwmix.yuma.R
@@ -50,6 +51,11 @@ internal class MediaLibraryBrowseTreeResolver
         private val homeBrowseResolver: MediaLibraryHomeBrowseResolver,
     ) {
         private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+
+        /** Cancela o trabalho pendente quando o MusicService é destruído (o escopo não sobrevive a ele). */
+        fun release() {
+            scope.cancel()
+        }
 
         fun onGetLibraryRoot(
             session: MediaLibrarySession,

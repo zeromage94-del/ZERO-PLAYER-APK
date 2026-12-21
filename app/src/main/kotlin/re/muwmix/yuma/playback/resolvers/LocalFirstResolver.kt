@@ -72,6 +72,16 @@ internal fun MusicService.rejectLocalFirstFile(mediaId: String) {
     runCatching { localFirstIds(mediaId) }.getOrDefault(listOf(mediaId)).forEach(LocalAudioIndex::reject)
 }
 
+/**
+ * O arquivo local desta faixa não existe mais (`ENOENT`, apagado fora do app): sai do índice em
+ * memória e em disco, para a próxima tentativa ir direto ao streaming sem travar a fila.
+ */
+internal fun MusicService.forgetMissingLocalFirstFile(mediaId: String) {
+    val ids = runCatching { localFirstIds(mediaId) }.getOrDefault(listOf(mediaId))
+    ids.forEach { LocalAudioIndex.forget(this, it) }
+    ids.forEach(LocalAudioIndex::reject)
+}
+
 /** [mediaId] primeiro, depois o outro ID da mesma faixa (Spotify -> YouTube ou YouTube -> Spotify). */
 private fun MusicService.localFirstIds(mediaId: String): List<String> {
     val counterparts =

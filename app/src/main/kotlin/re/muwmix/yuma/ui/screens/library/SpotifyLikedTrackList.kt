@@ -54,6 +54,9 @@ fun LazyListScope.spotifyLikedTrackList(
     likedKeys: Set<String> = emptySet(),
     onToggleLike: ((SpotifyTrack) -> Unit)? = null,
     onTrackLongClick: ((SpotifyTrack) -> Unit)? = null,
+    isSelecting: Boolean = false,
+    selectedIds: Set<String> = emptySet(),
+    onToggleSelect: ((SpotifyTrack) -> Unit)? = null,
     onTrackClick: (track: SpotifyTrack, index: Int, isResolved: Boolean) -> Unit,
 ) {
     if (isLoading && tracksIsEmpty) {
@@ -112,7 +115,9 @@ fun LazyListScope.spotifyLikedTrackList(
             if (likedKeys.isEmpty()) true else likedKeys.isTrackLiked(track)
         }
         val swipeEnabled by rememberPreference(SwipeToSongKey, defaultValue = false)
-        val openTrackMenu = onTrackLongClick?.let { cb -> { cb(track) } }
+        // Na seleção múltipla, tocar e segurar marcam/desmarcam a faixa, como nas listas do YouTube Music.
+        val toggleSelect = onToggleSelect?.takeIf { isSelecting }?.let { cb -> { cb(track) } }
+        val openTrackMenu = toggleSelect ?: onTrackLongClick?.let { cb -> { cb(track) } }
 
         @Composable
         fun trackItem() {
@@ -123,10 +128,11 @@ fun LazyListScope.spotifyLikedTrackList(
                 durationMs = track.durationMs.toLong(),
                 isExplicit = track.explicit,
                 onClick = {
-                    onTrackClick(track, index, trackIsActive)
+                    if (toggleSelect != null) toggleSelect() else onTrackClick(track, index, trackIsActive)
                 },
                 onLongClick = openTrackMenu,
-                onMenuClick = openTrackMenu,
+                onMenuClick = if (isSelecting) null else openTrackMenu,
+                isSelected = isSelecting && track.id in selectedIds,
                 isLiked = isLiked,
                 onToggleLike = onToggleLike?.let { toggle -> { toggle(track) } },
                 isActive = trackIsActive || trackIsResolving,

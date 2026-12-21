@@ -50,6 +50,14 @@ import re.muwmix.yuma.ui.component.ExpressivePullToRefreshBox
 import re.muwmix.yuma.ui.navigation.SettingsRoutes
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.utils.rememberPreference
+import androidx.navigation.compose.currentBackStackEntryAsState
+import re.muwmix.yuma.constants.HideYtmLikedSongsKey
+import re.muwmix.yuma.ui.component.LocalMenuState
+import re.muwmix.yuma.ui.haptics.rememberYumaHaptics
+import re.muwmix.yuma.ui.menu.SpotifyCollectionAction
+import re.muwmix.yuma.ui.menu.SpotifyPlaylistMenu
+import re.muwmix.yuma.ui.menu.loadSpotifyPlaylistTracks
+import re.muwmix.yuma.ui.menu.runSpotifyCollectionAction
 
 @Composable
 fun LibraryMixScreen(
@@ -66,7 +74,27 @@ fun LibraryMixScreen(
     val coroutineScope = rememberCoroutineScope()
     val database = LocalDatabase.current
 
-    val likedSongsCount by database.likedSongsCount(LikeSource.YTM).collectAsStateWithLifecycle(initialValue = 0)
+    // Mesma fonte da lista "Curtidas" que o atalho abre (YouTube Music, ou Spotify com as do YTM ocultas):
+    // antes o número contava só as do YouTube Music mesmo quando a lista mostrava as do Spotify.
+    val hideYtmLikedSongs by rememberPreference(HideYtmLikedSongsKey, defaultValue = false)
+    val likedSongsCount by remember(hideYtmLikedSongs) {
+        database.likedSongsCount(if (hideYtmLikedSongs) LikeSource.SPOTIFY else LikeSource.YTM)
+    }.collectAsStateWithLifecycle(initialValue = 0)
+    val menuState = LocalMenuState.current
+    val haptics = rememberYumaHaptics()
+    val lazyListState = rememberLazyListState()
+    // Tocar de novo na aba Biblioteca volta ao topo, como nas outras abas.
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val scrollToTop by (
+        backStackEntry?.savedStateHandle?.getStateFlow("scrollToTop", false)
+            ?: kotlinx.coroutines.flow.MutableStateFlow(false)
+    ).collectAsStateWithLifecycle()
+    LaunchedEffect(scrollToTop) {
+        if (scrollToTop) {
+            lazyListState.animateScrollToItem(0)
+            backStackEntry?.savedStateHandle?.set("scrollToTop", false)
+        }
+    }
 
     val artists by viewModel.artists.collectAsStateWithLifecycle()
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
@@ -115,7 +143,7 @@ fun LibraryMixScreen(
         modifier = Modifier.fillMaxSize(),
     ) {
         LazyColumn(
-            state = rememberLazyListState(),
+            state = lazyListState,
             verticalArrangement = Arrangement.spacedBy(SettingsDimensions.SectionSpacing),
             contentPadding = LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Bottom).asPaddingValues(),
             modifier = Modifier.fillMaxSize(),
@@ -218,6 +246,28 @@ fun LibraryMixScreen(
                 },
                 onSeeAll = { onTabSelected(LibraryFilter.PLAYLISTS) },
                 onOpenSpotifyLiked = { navController.navigate("spotify_liked_songs") },
+                onPlaySpotifyPlaylist = { playlist ->
+                    runSpotifyCollectionAction(
+                        scope = coroutineScope,
+                        context = context,
+                        playerConnection = playerConnection,
+                        title = playlist.name,
+                        action = SpotifyCollectionAction.PLAY,
+                        loadTracks = { loadSpotifyPlaylistTracks(playlist.id) },
+                        onDone = {},
+                    )
+                },
+                onSpotifyPlaylistLongClick = { playlist ->
+                    haptics.longPress()
+                    menuState.show {
+                        SpotifyPlaylistMenu(
+                            playlist = playlist,
+                            navController = navController,
+                            onOpen = { navController.navigate("spotify_playlist/${playlist.id}") },
+                            onDismiss = menuState::dismiss,
+                        )
+                    }
+                },
             )
 
             artistsRowSection(

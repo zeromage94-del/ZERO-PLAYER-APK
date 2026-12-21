@@ -2087,6 +2087,8 @@
     <string name="download_batch_match_failed_suffix">%1$d não encontradas no YouTube</string>
     <string name="download_failed_match">Não encontrada no YouTube</string>
     <string name="download_failed_timeout">Tempo esgotado</string>
+    <string name="ytm_session_expired">Sua sessão do YouTube Music expirou. Entre de novo para continuar tocando.</string>
+    <string name="ytm_session_expired_action">Entrar</string>
     <string name="download_failed_login">O YouTube pede login ou confirmação da conta para esta faixa</string>
     <string name="download_failed_access_denied">O YouTube recusou o acesso (erro 403)</string>
     <string name="download_failed_rate_limited">O YouTube está limitando os pedidos (erro 429 ou bloqueio de robô). Tente mais tarde</string>
@@ -2363,4 +2365,15 @@
     <string name="dislike">Não gostei</string>
     <string name="remove_dislike">Remover \"Não gostei\"</string>
     <string name="disliked_track">Música marcada como \"Não gostei\"</string>
+    <string name="export_m3u8">Exportar .m3u8</string>
+    <string name="m3u8_exported">Exportado %1$s (%2$d/%3$d faixas offline)</string>
+    <string name="m3u8_no_offline_tracks">Nenhuma faixa offline encontrada para exportar em .m3u8</string>
+    <string name="m3u8_export_failed">Falha ao gravar a playlist .m3u8</string>
+    <string name="saved_to_spotify_library">Salvo na sua biblioteca do Spotify</string>
+    <string name="collection_load_failed">Não foi possível carregar as faixas</string>
+    <string name="save_to_spotify_failed">Não foi possível salvar no Spotify (confira a sessão e a sincronização de curtidas)</string>
+    <string name="follow_on_spotify">Seguir no Spotify</string>
+    <string name="save_on_spotify">Salvar no Spotify</string>
+    <string name="search_playlists">Buscar playlists</string>
+    <string name="playlists_filter_app">No app</string>
 </resources>

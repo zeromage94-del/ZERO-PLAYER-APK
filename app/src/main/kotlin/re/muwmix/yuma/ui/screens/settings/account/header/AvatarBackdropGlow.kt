@@ -240,7 +240,8 @@ private fun AgslBackdropGlow(
     }
 
     // Compilação AGSL pode falhar em drivers específicos: cai no gradiente sem crash.
-    val shader = remember { runCatching { RuntimeShader(AVATAR_WARP_SHADER) }.getOrNull() }
+    // Falha lembrada no processo: não recompila um código que o Android já recusou.
+    val shader = remember { re.muwmix.yuma.ui.player.ambient.createAgslShaderOrNull(AVATAR_WARP_SHADER) as? RuntimeShader }
     if (shader == null) {
         FallbackBackdropGlow(accentColor = accentColor, modifier = modifier)
         return

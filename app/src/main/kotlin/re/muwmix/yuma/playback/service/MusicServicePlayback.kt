@@ -45,6 +45,7 @@ import re.muwmix.yuma.playback.resolvers.getOrResolveContentLength
 import re.muwmix.yuma.playback.resolvers.isKeyFullyCached
 import re.muwmix.yuma.playback.resolvers.persistPlaybackFormat
 import re.muwmix.yuma.playback.resolvers.probeDiskCacheShortCircuit
+import re.muwmix.yuma.playback.resolvers.forgetMissingLocalFirstFile
 import re.muwmix.yuma.playback.resolvers.rejectLocalFirstFile
 import re.muwmix.yuma.playback.resolvers.resolveArchiveTuneExtractorDataSpec
 import re.muwmix.yuma.playback.resolvers.resolveFlacPlaybackDataSpec
@@ -317,6 +318,7 @@ internal fun MusicService.createPlaybackRecoveryEngine(): PlaybackRecoveryEngine
                     }
                 }
             }
+            override fun onLocalFileMissing(mediaId: String) = forgetMissingLocalFirstFile(mediaId)
             override fun handleCacheCorruptionRecovery(mediaId: String) {
                 handleStreamFailureRecovery(mediaId)
                 // O download permanente não é apagado aqui; com rede, a nova tentativa toca por streaming.

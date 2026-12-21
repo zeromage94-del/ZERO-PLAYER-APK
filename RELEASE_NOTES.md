@@ -3,6 +3,18 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.36
+- Spotify: o menu de uma faixa ganhou "Adicionar à playlist", fixar no Speed Dial, adicionar/remover da biblioteca, escolha do artista quando há vários, estado real do download com "Remover download", e o coração funciona mesmo sem o player aberto.
+- Spotify: menus de álbum, playlist e artista agora têm Tocar, Aleatório, Tocar a seguir, Adicionar à fila, Salvar/Seguir no Spotify, Copiar link e Exportar .m3u8, como os do YouTube Music.
+- Spotify: a tela do álbum atualiza ao puxar sem apagar a lista, tem busca, menu, selo de download e artistas clicáveis, e começa a tocar na hora (sem esperar resolver a primeira faixa).
+- Spotify: Curtidas com ordenação (data, nome, artista, álbum), seleção múltipla, menu na barra superior e exportação .m3u8; ordenar, baixar e exportar usam todas as curtidas, não só as que já apareceram na tela.
+- Biblioteca: a aba Playlists mostra as playlists do Spotify junto com as do app, com busca por nome e filtro Todas / No app / Spotify; as já copiadas para o app aparecem uma vez só. Na aba Biblioteca, as playlists do Spotify tocam pelo botão e abrem o menu ao segurar, e tocar de novo na aba volta ao topo.
+- Biblioteca: o número de "Músicas curtidas" segue a mesma fonte da lista que o atalho abre.
+- Home: o botão Aleatório também aparece na Home do Spotify (sorteia uma playlist da conta). Abrir álbum, playlist ou artista de qualquer fonte recolhe o player expandido.
+- Downloads: a mesma faixa pedida ao mesmo tempo por duas playlists/álbuns é baixada uma vez só; MP3 320 reaproveita um FLAC ou MP3 que já existe em outro álbum; a mesma música não aparece duas vezes em Downloads (cópia do Qobuz e do YouTube, ou o mesmo arquivo visto por dois volumes).
+- Desempenho: menos trabalho por quadro na rolagem (desfoque do cabeçalho só quando visível, camada extra só ao arrastar playlists, selos de codec sem consulta por item), animação de saída unificada e fila salva só quando muda, sem travar a thread principal ao fechar.
+- Estabilidade: falhas em tarefas de fundo passam a ir para o log em vez de sumir, cancelamentos não são mais engolidos, e restaurar backup por arquivo mostra o erro em vez de fechar calado.
+
 ## 2.0.35
 - Downloads: "Excluir duplicatas inferiores" também apaga as gravações ao vivo e acústicas das pastas do app ("(Live)", "Ao Vivo", "Acoustic", álbuns "Live at…", "MTV Unplugged", "Acústico"), para ficar só a música original. Músicas de estúdio com "Live" no nome, como "Live Forever", não entram. Tudo aparece na lista antes de apagar.
 - Arquivos locais e Downloads: entre cópias da mesma música em pastas diferentes, fica uma só: a mais longa e, com a mesma duração, a de maior qualidade.

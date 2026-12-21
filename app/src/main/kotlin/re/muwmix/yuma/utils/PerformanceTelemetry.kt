@@ -181,6 +181,7 @@ internal class FrameStats {
 object PerformanceTelemetry {
     const val TAG = "PerfTelemetry"
     private const val SAMPLE_INTERVAL_MS = 30_000L
+    private const val BACKGROUND_SAMPLE_INTERVAL_MS = 5 * 60_000L
     private const val HISTORY_SIZE = 200
 
     /** Uma janela menor do que esta daria CPU e FPS sem sentido: vale a amostra anterior. */
@@ -271,7 +272,8 @@ object PerformanceTelemetry {
             while (isActive) {
                 runCatching { sampleNow(appContext) }
                     .onFailure { Log.w(TAG, "Performance sample failed: ${it.javaClass.simpleName}") }
-                delay(SAMPLE_INTERVAL_MS)
+                // Sem tela visível não há FPS a medir: a amostra de 30 s só acordava o processo e alocava.
+                delay(if (startedActivities > 0) SAMPLE_INTERVAL_MS else BACKGROUND_SAMPLE_INTERVAL_MS)
             }
         }
     }

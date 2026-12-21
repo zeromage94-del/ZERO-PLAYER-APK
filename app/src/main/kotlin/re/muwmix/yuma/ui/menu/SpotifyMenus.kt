@@ -27,6 +27,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,10 +44,27 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.media3.exoplayer.offline.Download
+import androidx.media3.exoplayer.offline.DownloadService
 import re.muwmix.yuma.R
+import re.muwmix.yuma.constants.SpeedDialSongIdsKey
+import re.muwmix.yuma.download.FlacDownloader
+import re.muwmix.yuma.playback.ExoDownloadService
+import re.muwmix.yuma.spotify.toPlaceholderMetadata
+import re.muwmix.yuma.ui.main.LocalDownloadUtil
+import re.muwmix.yuma.ui.main.LocalSyncUtils
+import re.muwmix.yuma.utils.LikeSourceResolver
+import re.muwmix.yuma.utils.SpeedDialPin
+import re.muwmix.yuma.utils.SpeedDialPinType
+import re.muwmix.yuma.utils.parseSpeedDialPins
+import re.muwmix.yuma.utils.rememberPreference
+import re.muwmix.yuma.utils.serializeSpeedDialPins
+import re.muwmix.yuma.utils.toggleSpeedDialPin
+import java.time.LocalDateTime
 import re.muwmix.yuma.constants.ListThumbnailSize
 import re.muwmix.yuma.constants.ThumbnailCornerRadius
 import re.muwmix.yuma.db.MusicDatabase
@@ -115,8 +134,60 @@ fun SpotifyTrackMenu(
     val menuState = LocalMenuState.current
     val playerConnection = LocalPlayerConnection.current
     val database = playerConnection?.service?.database ?: LocalDatabase.current
-    val syncUtils = playerConnection?.service?.syncUtils
+    // Curtir não depende do serviço de reprodução: sem ele a curtida vai para o Room e sincroniza depois.
+    val syncUtils = playerConnection?.service?.syncUtils ?: LocalSyncUtils.current
+    val downloadUtil = LocalDownloadUtil.current
     val scope = rememberCoroutineScope()
+
+    // A mesma faixa no Room: o placeholder do Spotify e, se já casada, a versão do YouTube Music.
+    val placeholderMeta = remember(track) { track.toPlaceholderMetadata() }
+    var matchedYoutubeId by remember(track) { mutableStateOf<String?>(null) }
+    LaunchedEffect(track) {
+        val ids = listOfNotNull(LikeSourceResolver.extractCleanSpotifyId(track.id), track.id.takeIf(String::isNotBlank)).distinct()
+        if (ids.isNotEmpty()) {
+            matchedYoutubeId =
+                withContext(Dispatchers.IO) { database.getSpotifyMatches(ids).firstOrNull()?.youtubeId }
+        }
+    }
+    val placeholderSong by remember(placeholderMeta?.id) {
+        placeholderMeta?.id?.let(database::song) ?: flowOf(null)
+    }.collectAsStateWithLifecycle(initialValue = null)
+    val matchedSong by remember(matchedYoutubeId) {
+        matchedYoutubeId?.let(database::song) ?: flowOf(null)
+    }.collectAsStateWithLifecycle(initialValue = null)
+    val youtubeDownload by remember(matchedYoutubeId) {
+        matchedYoutubeId?.let(downloadUtil::getDownload) ?: flowOf(null)
+    }.collectAsStateWithLifecycle(initialValue = null)
+    val downloadedSong = listOfNotNull(matchedSong, placeholderSong).firstOrNull { it.song.dateDownload != null }
+    val youtubeDownloaded = youtubeDownload?.state == Download.STATE_COMPLETED
+    val librarySong = placeholderSong ?: matchedSong
+    val inLibrary = librarySong?.song?.inLibrary != null
+
+    val (speedDialSongIds, onSpeedDialSongIdsChange) = rememberPreference(SpeedDialSongIdsKey, "")
+    val speedDialPins = remember(speedDialSongIds) { parseSpeedDialPins(speedDialSongIds) }
+    val pinId = matchedYoutubeId ?: placeholderMeta?.id
+    val isInSpeedDial = pinId != null && speedDialPins.any { it.type == SpeedDialPinType.SONG && it.id == pinId }
+    var showAddToPlaylist by rememberSaveable { mutableStateOf(false) }
+    var showArtistPicker by rememberSaveable { mutableStateOf(false) }
+
+    AddToPlaylistDialog(
+        isVisible = showAddToPlaylist,
+        onGetSong = {
+            val meta = placeholderMeta ?: return@AddToPlaylistDialog emptyList()
+            database.withTransaction { insert(meta) }
+            listOf(meta.id)
+        },
+        onDismiss = { showAddToPlaylist = false },
+        onAddComplete = { _, playlistNames ->
+            val message =
+                if (playlistNames.size == 1) {
+                    context.getString(R.string.added_to_playlist, playlistNames.first())
+                } else {
+                    context.getString(R.string.added_to_n_playlists, playlistNames.size)
+                }
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        },
+    )
 
     val likedKeys by remember(database) {
         database.likedSpotifyTrackKeys().map { it.toSet() }
@@ -155,20 +226,18 @@ fun SpotifyTrackMenu(
         thumbnailUrl = thumbnailUrl,
         placeholderIconRes = R.drawable.music_note,
         trailingContent = {
-            if (syncUtils != null) {
-                IconButton(
-                    onClick = {
-                        scope.launch(Dispatchers.IO) {
-                            SpotifyLibraryMutations.toggleTrackLike(track, database, syncUtils)
-                        }
-                    },
-                ) {
-                    Icon(
-                        painter = painterResource(if (isLiked) R.drawable.favorite else R.drawable.favorite_border),
-                        tint = if (isLiked) MaterialTheme.colorScheme.error else LocalContentColor.current,
-                        contentDescription = null,
-                    )
-                }
+            IconButton(
+                onClick = {
+                    scope.launch(Dispatchers.IO) {
+                        SpotifyLibraryMutations.toggleTrackLike(track, database, syncUtils)
+                    }
+                },
+            ) {
+                Icon(
+                    painter = painterResource(if (isLiked) R.drawable.favorite else R.drawable.favorite_border),
+                    tint = if (isLiked) MaterialTheme.colorScheme.error else LocalContentColor.current,
+                    contentDescription = null,
+                )
             }
         },
     )
@@ -252,13 +321,49 @@ fun SpotifyTrackMenu(
                             ),
                         )
                     }
-                    add(
-                        NewAction(
-                            icon = { MenuActionIcon(R.drawable.download) },
-                            text = stringResource(R.string.action_download),
-                            onClick = { showDownloadFormatDialog = true },
-                        ),
-                    )
+                    if (downloadedSong != null || youtubeDownloaded) {
+                        // Mesmo estado das músicas do YouTube Music/Local: baixada aparece como baixada e
+                        // pode ser removida (FLAC/MP3 do Qobuz e/ou cópia do YouTube Music).
+                        add(
+                            NewAction(
+                                icon = { MenuActionIcon(R.drawable.offline) },
+                                text = stringResource(R.string.remove_download),
+                                onClick = {
+                                    onDismiss()
+                                    val youtubeId = matchedYoutubeId
+                                    if (youtubeDownloaded && youtubeId != null) {
+                                        DownloadService.sendRemoveDownload(context, ExoDownloadService::class.java, youtubeId, false)
+                                    }
+                                    downloadedSong?.let { song ->
+                                        FlacDownloader.deleteFlac(
+                                            context,
+                                            song.id,
+                                            song.song.title,
+                                            song.artists.mapNotNull { it.name.takeIf(String::isNotBlank) }.joinToString(", "),
+                                            song.song.albumName.orEmpty(),
+                                        )
+                                    }
+                                },
+                            ),
+                        )
+                    } else {
+                        add(
+                            NewAction(
+                                icon = { MenuActionIcon(R.drawable.download) },
+                                text = stringResource(R.string.action_download),
+                                onClick = { showDownloadFormatDialog = true },
+                            ),
+                        )
+                    }
+                    if (placeholderMeta != null) {
+                        add(
+                            NewAction(
+                                icon = { MenuActionIcon(R.drawable.playlist_add) },
+                                text = stringResource(R.string.add_to_playlist),
+                                onClick = { showAddToPlaylist = true },
+                            ),
+                        )
+                    }
                     if (track.id.isNotBlank()) {
                         add(
                             NewAction(
@@ -299,6 +404,66 @@ fun SpotifyTrackMenu(
             )
         }
 
+        if (placeholderMeta != null) {
+            item {
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+            item {
+                MenuSurfaceSection {
+                    NewMenuItem(
+                        headlineContent = {
+                            Text(text = stringResource(if (inLibrary) R.string.remove_from_library else R.string.add_to_library))
+                        },
+                        leadingContent = {
+                            Icon(
+                                painter = painterResource(if (inLibrary) R.drawable.library_add_check else R.drawable.library_add),
+                                contentDescription = null,
+                            )
+                        },
+                        onClick = {
+                            scope.launch(Dispatchers.IO) {
+                                val now = LocalDateTime.now()
+                                database.withTransaction {
+                                    val current = librarySong?.song ?: run {
+                                        insert(placeholderMeta)
+                                        getSongById(placeholderMeta.id)?.song
+                                    } ?: return@withTransaction
+                                    update(current.copy(inLibrary = if (inLibrary) null else now))
+                                }
+                            }
+                        },
+                        index = 0,
+                        count = 2,
+                    )
+                    NewMenuItem(
+                        headlineContent = {
+                            Text(text = stringResource(if (isInSpeedDial) R.string.remove_from_speed_dial else R.string.pin_to_speed_dial))
+                        },
+                        leadingContent = {
+                            Icon(
+                                painter = painterResource(if (isInSpeedDial) R.drawable.bookmark_filled else R.drawable.bookmark),
+                                contentDescription = null,
+                            )
+                        },
+                        onClick = {
+                            val id = pinId ?: return@NewMenuItem
+                            scope.launch {
+                                if (!isInSpeedDial && id == placeholderMeta.id) {
+                                    withContext(Dispatchers.IO) { database.withTransaction { insert(placeholderMeta) } }
+                                }
+                                onSpeedDialSongIdsChange(
+                                    serializeSpeedDialPins(toggleSpeedDialPin(speedDialPins, SpeedDialPin(type = SpeedDialPinType.SONG, id = id))),
+                                )
+                                onDismiss()
+                            }
+                        },
+                        index = 1,
+                        count = 2,
+                    )
+                }
+            }
+        }
+
         val albumId = track.album?.id?.takeIf { it.isNotBlank() }
         val primaryArtist = track.artists.firstOrNull()
         val navCount = (if (albumId != null) 1 else 0) + (if (primaryArtist != null) 1 else 0)
@@ -337,19 +502,11 @@ fun SpotifyTrackMenu(
                                 )
                             },
                             onClick = {
-                                scope.launch {
-                                    val ytId = SpotifyPageTargets.artistId(
-                                        songId = track.toPlaceholderId() ?: track.id,
-                                        artistId = primaryArtist.id.orEmpty(),
-                                        artistName = primaryArtist.name,
-                                        database = database,
-                                    )
-                                    if (ytId != null) {
-                                        onDismiss()
-                                        navController.navigate("artist/$ytId")
-                                    } else {
-                                        Toast.makeText(context, R.string.page_not_found_on_youtube, Toast.LENGTH_SHORT).show()
-                                    }
+                                // Faixa com vários artistas: escolher qual abrir, como nos menus do YouTube Music.
+                                if (track.artists.size > 1) {
+                                    showArtistPicker = !showArtistPicker
+                                } else {
+                                    openSpotifyArtist(scope, track, primaryArtist, database, navController, context, onDismiss)
                                 }
                             },
                             index = idx,
@@ -358,6 +515,54 @@ fun SpotifyTrackMenu(
                     }
                 }
             }
+            if (showArtistPicker && track.artists.size > 1) {
+                item {
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+                item {
+                    MenuSurfaceSection {
+                        track.artists.forEachIndexed { index, artist ->
+                            NewMenuItem(
+                                headlineContent = { Text(text = artist.name) },
+                                leadingContent = {
+                                    Icon(
+                                        painter = painterResource(R.drawable.artist),
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = { openSpotifyArtist(scope, track, artist, database, navController, context, onDismiss) },
+                                index = index,
+                                count = track.artists.size,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun openSpotifyArtist(
+    scope: CoroutineScope,
+    track: SpotifyTrack,
+    artist: re.muwmix.yuma.spotify.models.SpotifySimpleArtist,
+    database: MusicDatabase,
+    navController: NavController,
+    context: Context,
+    onDismiss: () -> Unit,
+) {
+    scope.launch {
+        val ytId = SpotifyPageTargets.artistId(
+            songId = track.toPlaceholderId() ?: track.id,
+            artistId = artist.id.orEmpty(),
+            artistName = artist.name,
+            database = database,
+        )
+        if (ytId != null) {
+            onDismiss()
+            navController.navigate("artist/$ytId")
+        } else {
+            Toast.makeText(context, R.string.page_not_found_on_youtube, Toast.LENGTH_SHORT).show()
         }
     }
 }
@@ -376,6 +581,19 @@ fun SpotifyAlbumMenu(
     val artistsText = remember(album) { album.artists.joinToString { it.name } }
     val downloadLauncher = rememberPlaylistDownloadLauncher()
     PlaylistDownloadLauncherDialogs(downloadLauncher, onStarted = onDismiss)
+    val collectionActions =
+        if (album.id.isBlank()) {
+            emptyList()
+        } else {
+            rememberSpotifyCollectionActions(
+                title = album.name,
+                webUrl = "https://open.spotify.com/album/${album.id}",
+                libraryUri = "spotify:album:${album.id}",
+                saveLabelRes = R.string.save_on_spotify,
+                loadTracks = { loadSpotifyAlbumTracks(album.id) },
+                onDismiss = onDismiss,
+            )
+        }
 
     SpotifyMenuHeader(
         title = album.name,
@@ -435,6 +653,7 @@ fun SpotifyAlbumMenu(
                             ),
                         )
                     }
+                    addAll(collectionActions)
                 },
             )
         }
@@ -492,6 +711,19 @@ fun SpotifyPlaylistMenu(
     val downloadLauncher = rememberPlaylistDownloadLauncher()
     PlaylistDownloadLauncherDialogs(downloadLauncher, onStarted = onDismiss)
     val thumbnailUrl = remember(playlist) { SpotifyMapper.getPlaylistThumbnail(playlist) }
+    val collectionActions =
+        if (playlist.id.isBlank()) {
+            emptyList()
+        } else {
+            rememberSpotifyCollectionActions(
+                title = playlist.name,
+                webUrl = "https://open.spotify.com/playlist/${playlist.id}",
+                libraryUri = "spotify:playlist:${playlist.id}",
+                saveLabelRes = R.string.save_on_spotify,
+                loadTracks = { loadSpotifyPlaylistTracks(playlist.id) },
+                onDismiss = onDismiss,
+            )
+        }
     val trackCount = playlist.tracks?.total ?: 0
     val countText = if (trackCount > 0) pluralStringResource(R.plurals.n_track, trackCount, trackCount) else null
     val subtitle = joinByBullet(playlist.owner?.displayName, countText).ifBlank { null }
@@ -554,6 +786,7 @@ fun SpotifyPlaylistMenu(
                             ),
                         )
                     }
+                    addAll(collectionActions)
                 },
             )
         }
@@ -572,6 +805,19 @@ fun SpotifyArtistMenu(
     val downloadLauncher = rememberPlaylistDownloadLauncher()
     PlaylistDownloadLauncherDialogs(downloadLauncher, onStarted = onDismiss)
     val thumbnailUrl = remember(artist) { SpotifyMapper.getArtistThumbnail(artist) }
+    val collectionActions =
+        if (artist.id.isBlank()) {
+            emptyList()
+        } else {
+            rememberSpotifyCollectionActions(
+                title = artist.name,
+                webUrl = "https://open.spotify.com/artist/${artist.id}",
+                libraryUri = "spotify:artist:${artist.id}",
+                saveLabelRes = R.string.follow_on_spotify,
+                loadTracks = { loadSpotifyArtistTopTracks(artist.id) },
+                onDismiss = onDismiss,
+            )
+        }
 
     SpotifyMenuHeader(
         title = artist.name,
@@ -632,6 +878,7 @@ fun SpotifyArtistMenu(
                             ),
                         )
                     }
+                    addAll(collectionActions)
                 },
             )
         }

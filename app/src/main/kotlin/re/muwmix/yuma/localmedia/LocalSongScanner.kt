@@ -125,11 +125,15 @@ class LocalSongScanner
          * Executa varredura usando as preferências salvas caso a permissão de áudio já esteja concedida.
          * Usado na recuperação automática pós-reinstalação e no pull-to-refresh da Biblioteca.
          */
-        suspend fun scanIfPermitted(configOverride: LocalSongScanConfig? = null): LocalSongScanSummary? {
+        suspend fun scanIfPermitted(
+            configOverride: LocalSongScanConfig? = null,
+            force: Boolean = false,
+        ): LocalSongScanSummary? {
             if (!hasAudioPermission() || _isScanning.value) return null
             // Biblioteca, Downloads e sincronização disparam a varredura automática quase juntas: uma basta.
+            // O pull-to-refresh ([force]) sempre varre: o usuário pode ter acabado de apagar arquivos.
             val sinceLastAutoScan = android.os.SystemClock.elapsedRealtime() - lastAutoScanAt
-            if (configOverride == null && lastAutoScanAt > 0L && sinceLastAutoScan < AutoScanCoalesceMs) return null
+            if (!force && configOverride == null && lastAutoScanAt > 0L && sinceLastAutoScan < AutoScanCoalesceMs) return null
             val config =
                 configOverride ?: run {
                     val prefs = context.dataStore.data.first()

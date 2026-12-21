@@ -20,8 +20,11 @@ class FlacStreamRegistry(
 ) {
     private val logger = FlacLogger(TAG)
     var timeoutMs = 35_000L
-    /** Downloads passam pelo rate limiter (1 req/3s + pausa de 429 até 150s): precisam de teto maior que o streaming interativo. */
-    var downloadTimeoutMs = 180_000L
+    /**
+     * Teto de uma consulta de download. O app serializa as consultas antes de chegar aqui (a espera na
+     * fila não conta), então 30 s bastam; os 180 s antigos escondiam a fila de dezenas de workers.
+     */
+    var downloadTimeoutMs = 30_000L
 
     suspend fun resolve(query: TrackQuery, requestedQuality: Int, forDownload: Boolean = false): FlacStreamUrl? {
         val dynamic = dynamicResolvers()

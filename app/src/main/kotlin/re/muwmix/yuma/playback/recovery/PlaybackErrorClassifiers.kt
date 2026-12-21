@@ -33,6 +33,15 @@ object PlaybackErrorClassifiers {
         return null
     }
 
+    /** A local file that no longer exists: `FileNotFoundException` or `ENOENT` anywhere in the cause chain. */
+    fun isMissingFile(error: Throwable): Boolean =
+        generateSequence(error as Throwable?) { it.cause }
+            .take(8)
+            .any { cause ->
+                cause is java.io.FileNotFoundException ||
+                    cause.message?.contains("ENOENT") == true
+            }
+
     fun isStreamEofOrTruncated(error: PlaybackException): Boolean {
         if (error.errorCode != PlaybackException.ERROR_CODE_IO_UNSPECIFIED &&
             error.errorCode != PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED

@@ -230,7 +230,9 @@ object CrossmixPlanner {
                     style, ctx.out, ctx.inc, exit.swapMs, swap, period, tempo, locked,
                     ctx.outVoice, ctx.inVoice, ctx.latestLanding,
                 ) ?: continue
-                val match = if (locked) beatMatch(ctx.inc!!, landing.timeMs, tempo!!, period, maxSpeedUp) else null
+                val incoming = ctx.inc
+                val match =
+                    if (locked && incoming != null && tempo != null) beatMatch(incoming, landing.timeMs, tempo, period, maxSpeedUp) else null
                 if (!picked && style.needsBeatMatch && match == null) continue
                 val inBeat = match?.inBeatMs ?: period
                 // heard from the start of a blend, or from the hand-over for a drop; up to a bar of silent run-up before that, so the beat is locked before anyone hears it
@@ -361,6 +363,7 @@ object CrossmixPlanner {
     /** beat length at the landing from the locally fitted beats (the song-wide tempo drifts a long blend), and the speeds that lay it on the outgoing beat: the slower song is sped up, nothing is slowed */
     private fun beatMatch(inc: CrossmixTrackAnalysis, landingMs: Long, tempo: Tempo, outBeatMs: Double, maxSpeedUp: Float): Match? {
         val local = inc.localGrid(landingMs)?.periodMs ?: return null
+        if (local <= 0.0 || outBeatMs <= 0.0 || tempo.factor <= 0f) return null
         // the grid counts the song's own beats; half or double time counts them in pairs or halves
         val inBeat = local / tempo.factor
         // incoming media per outgoing media: above 1 the next song is the slower one

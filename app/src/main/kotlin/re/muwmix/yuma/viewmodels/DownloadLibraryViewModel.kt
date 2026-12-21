@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -51,7 +52,16 @@ class DownloadLibraryViewModel
         val exportManager: re.muwmix.yuma.download.DownloadExportManager,
         private val qobuzLibrary: re.muwmix.yuma.download.QobuzDownloadLibrary,
         private val database: MusicDatabase,
+        private val downloadedTrackCatalog: re.muwmix.yuma.download.DownloadedTrackCatalog,
     ) : ViewModel() {
+        init {
+            // Arquivos apagados no gerenciador de arquivos: ao abrir Downloads, relê pastas e corrige o banco.
+            downloadedTrackCatalog.reconcile()
+        }
+
+        /** Pull-to-refresh / volta ao primeiro plano: relê as pastas e reconcilia na hora. */
+        fun reconcileFiles(force: Boolean = true) = downloadedTrackCatalog.reconcile(force)
+
         private val selectedTab =
             MutableStateFlow(
                 if (savedStateHandle.get<String>("tab") == PROGRESS_TAB_ARGUMENT) {
@@ -69,9 +79,13 @@ class DownloadLibraryViewModel
         private val selectedQobuzGroupMode = MutableStateFlow(QobuzGroupMode.TRACKS)
         val qobuzGroupMode = selectedQobuzGroupMode.asStateFlow()
 
+        /** Uma leitura dos arquivos Qobuz para a lista, o aviso de upgrade e a deduplicação com o YouTube. */
+        private val qobuzItemsShared =
+            qobuzLibrary.observe().shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), replay = 1)
+
         /** Seção "FLAC/MP3 (Qobuz)": arquivos reais no aparelho, filtrados pela busca e pelo formato. */
         val qobuzDownloads =
-            combine(qobuzLibrary.observe(), query, selectedFormat) { items, q, format ->
+            combine(qobuzItemsShared, query, selectedFormat) { items, q, format ->
                 items.filter { it.matches(format, q) }
             }.distinctUntilChanged()
                 .flowOn(Dispatchers.Default)
@@ -122,6 +136,8 @@ class DownloadLibraryViewModel
                     } else if (result.failedIds.isNotEmpty()) {
                         eventChannel.send(DownloadLibraryEvent.Message(R.string.download_action_failed))
                     }
+                    // Todas as abas e badges leem o catálogo: relê já, sem esperar o MediaStore avisar.
+                    downloadedTrackCatalog.refresh()
                 } catch (cancel: kotlinx.coroutines.CancellationException) {
                     throw cancel
                 } catch (error: Exception) {
@@ -140,6 +156,7 @@ class DownloadLibraryViewModel
                     if (confirmed && cleared.size < pending.size) {
                         eventChannel.send(DownloadLibraryEvent.Message(R.string.download_action_failed))
                     }
+                    downloadedTrackCatalog.refresh()
                 } catch (cancel: kotlinx.coroutines.CancellationException) {
                     throw cancel
                 } catch (error: Exception) {
@@ -155,6 +172,29 @@ class DownloadLibraryViewModel
                 .catch { emit(DownloadLibraryResult.Failure) }
                 .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), replay = 1)
 
+        /** Codec de cada download do YouTube Music (id -> OPUS/AAC), numa consulta em lote ao Room. */
+        @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+        val youtubeCodecLabels =
+            libraryResults
+                .map { result ->
+                    (result as? DownloadLibraryResult.Data)
+                        ?.library
+                        ?.downloadedSections
+                        ?.flatMapTo(HashSet()) { it.songIds }
+                        .orEmpty()
+                }.distinctUntilChanged()
+                .mapLatest { ids ->
+                    ids
+                        .chunked(FORMAT_QUERY_CHUNK)
+                        .flatMap { chunk -> database.formatsByIds(chunk) }
+                        .mapNotNull { format ->
+                            re.muwmix.yuma.ui.screens.downloads.youtubeCodecLabel(format.mimeType, format.codecs)
+                                ?.let { label -> format.id to label }
+                        }.toMap()
+                }.flowOn(Dispatchers.IO)
+                .catch { emit(emptyMap()) }
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
         /** Quanto do lote atual (YouTube Music + Qobuz) já terminou. */
         val batch =
             combine(libraryResults, qobuzQueue) { result, queue ->
@@ -167,7 +207,7 @@ class DownloadLibraryViewModel
         val fallbackUpgradeIds =
             combine(
                 libraryResults,
-                qobuzLibrary.observe(),
+                qobuzItemsShared,
                 manageDownloads.observeFallbackBadgeIds(),
                 manageDownloads.observeQobuzUnavailableIds(),
             ) { result, qobuzItems, badgeIds, unavailableIds ->
@@ -223,7 +263,8 @@ class DownloadLibraryViewModel
                 query,
                 selectedFormat,
                 sort,
-            ) { result, currentQuery, format, currentSort ->
+                qobuzItemsShared,
+            ) { result, currentQuery, format, currentSort, qobuzItems ->
                 when (result) {
                     is DownloadLibraryResult.Data -> {
                         if (result.library.isEmpty) {
@@ -231,7 +272,12 @@ class DownloadLibraryViewModel
                         } else {
                             FilteredLibraryData(
                                 rawEmpty = false,
-                                library = result.library.filteredBy(currentQuery).filteredBy(format).sortedBy(currentSort),
+                                library =
+                                    result.library
+                                        .withoutQobuzCopies(qobuzItems)
+                                        .filteredBy(currentQuery)
+                                        .filteredBy(format)
+                                        .sortedBy(currentSort),
                             )
                         }
                     }
@@ -530,6 +576,8 @@ class DownloadLibraryViewModel
         }
 
         private companion object {
+            /** Abaixo do limite de parâmetros do SQLite em qualquer versão do Android. */
+            const val FORMAT_QUERY_CHUNK = 900
             const val PROGRESS_TAB_ARGUMENT = "progress"
             const val SONG_QUERY_CHUNK = 500
         }

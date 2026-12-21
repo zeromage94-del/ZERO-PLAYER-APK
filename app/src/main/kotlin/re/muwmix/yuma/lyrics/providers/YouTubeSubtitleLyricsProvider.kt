@@ -16,13 +16,16 @@ object YouTubeSubtitleLyricsProvider : LyricsProvider {
 
     override fun isEnabled(context: Context) = true
 
+    /** Vídeos sem legenda (HTTP 400): não pergunta de novo nesta sessão do app. */
+    private val unavailable: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
     override suspend fun getLyrics(
         id: String,
         title: String,
         artist: String,
         album: String?,
         duration: Int,
-    ): Result<String> = YouTube.transcript(id)
+    ): Result<String> = transcript(id)
 
     override suspend fun getAllLyrics(
         id: String,
@@ -32,6 +35,18 @@ object YouTubeSubtitleLyricsProvider : LyricsProvider {
         duration: Int,
         callback: (String) -> Unit,
     ) {
-        YouTube.transcript(id).onSuccess(callback)
+        transcript(id).onSuccess(callback)
     }
+
+    private suspend fun transcript(id: String): Result<String> {
+        if (id in unavailable) return Result.failure(IllegalStateException("Transcript unavailable (cached)"))
+        return YouTube.transcript(id).onFailure { error ->
+            if (isHttp400(error)) unavailable += id
+        }
+    }
+
+    private fun isHttp400(error: Throwable): Boolean =
+        generateSequence(error) { it.cause }.take(6).any { cause ->
+            (cause as? re.muwmix.yuma.innertube.playback.TranscriptUnavailableException)?.status == 400
+        }
 }

@@ -7,6 +7,7 @@
 package re.muwmix.yuma.playback.queue
 
 import androidx.annotation.OptIn
+import kotlin.coroutines.cancellation.CancellationException
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.media3.common.MediaItem
@@ -265,6 +266,8 @@ internal class QueueLibraryToggles(
                 if (!song.isLocal && dataStore.get(AutoDownloadOnLikeKey, false) && song.liked) {
                     delegate.downloadSong(song)
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Timber.tag("MediaNotification").e(e, "toggleLike() failed for mediaId=${mediaMetadata.id}")
                 reportException(e)

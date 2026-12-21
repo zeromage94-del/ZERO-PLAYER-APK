@@ -7,7 +7,6 @@ package re.muwmix.yuma.app.init
 
 import android.content.Intent
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -17,6 +16,7 @@ import kotlinx.coroutines.launch
 import re.muwmix.yuma.App
 import re.muwmix.yuma.DebugActivity
 import re.muwmix.yuma.constants.*
+import re.muwmix.yuma.constants.CustomDnsUrlKey
 import re.muwmix.yuma.extensions.toEnum
 import re.muwmix.yuma.innertube.YouTube
 import re.muwmix.yuma.lyrics.SharedLyricsEngine
@@ -132,7 +132,7 @@ internal fun App.initializeDeferredAsync() {
                 Triple(
                     it[EnableDnsOverHttpsKey] ?: false,
                     it[DnsOverHttpsProviderKey] ?: "Cloudflare",
-                    it[stringPreferencesKey("customDnsUrl")] ?: "https://",
+                    it[CustomDnsUrlKey] ?: "https://",
                 )
             }.distinctUntilChanged()
             .collect { (enabled, provider, customUrl) ->

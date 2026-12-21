@@ -103,6 +103,7 @@ import re.muwmix.yuma.db.entities.Song
 import re.muwmix.yuma.extensions.toMediaItem
 import re.muwmix.yuma.extensions.togglePlayPause
 import re.muwmix.yuma.playback.queues.ListQueue
+import re.muwmix.yuma.ui.component.longListItemAnimation
 import re.muwmix.yuma.ui.component.DefaultDialog
 import re.muwmix.yuma.ui.component.DraggableScrollbar
 import re.muwmix.yuma.ui.component.IconButton
@@ -165,6 +166,7 @@ fun TopPlaylistScreen(
     }.collectAsStateWithLifecycle(initialValue = null)
 
     val songs by viewModel.topSongs.collectAsStateWithLifecycle(null)
+    val currentSongs = songs.orEmpty()
     val mutableSongs = remember { mutableStateListOf<Song>() }
 
     val likeLength =
@@ -324,7 +326,7 @@ fun TopPlaylistScreen(
             modifier = Modifier.fillMaxSize().hazeSource(hazeState),
         ) {
             if (songs != null) {
-                if (songs!!.isEmpty()) {
+                if (currentSongs.isEmpty()) {
                     item(key = "empty") {
                         YumaEmptyState(
                             title = stringResource(R.string.playlist_is_empty),
@@ -335,9 +337,9 @@ fun TopPlaylistScreen(
                     if (!isSearching) {
                         item(key = "header") {
                             TopPlaylistHeroSection(
-                                thumbnailUrl = songs!!.firstOrNull()?.song?.thumbnailUrl,
+                                thumbnailUrl = currentSongs.firstOrNull()?.song?.thumbnailUrl,
                                 name = name,
-                                songsCount = songs!!.size,
+                                songsCount = currentSongs.size,
                                 likeLength = likeLength,
                                 downloadState = downloadState,
                                 systemBarsTopPadding = systemBarsTopPadding,
@@ -392,7 +394,7 @@ fun TopPlaylistScreen(
                                     playerConnection.playQueue(
                                         ListQueue(
                                             title = name,
-                                            items = songs!!.map { it.toMediaItem() },
+                                            items = currentSongs.map { it.toMediaItem() },
                                         ),
                                     )
                                 },
@@ -400,13 +402,13 @@ fun TopPlaylistScreen(
                                     playerConnection.playQueue(
                                         ListQueue(
                                             title = name,
-                                            items = songs!!.shuffled().map { it.toMediaItem() },
+                                            items = currentSongs.shuffled().map { it.toMediaItem() },
                                         ),
                                     )
                                 },
                                 onAddToQueue = {
                                     playerConnection.addToQueue(
-                                        items = songs!!.map { it.toMediaItem() },
+                                        items = currentSongs.map { it.toMediaItem() },
                                     )
                                 },
                             )
@@ -476,13 +478,18 @@ fun TopPlaylistScreen(
                                     if (songWrapper.item.song.id == mediaMetadata?.id) {
                                         playerConnection.player.togglePlayPause()
                                     } else {
-                                        playerConnection.playQueue(
-                                            ListQueue(
-                                                title = name,
-                                                items = songs!!.map { it.toMediaItem() },
-                                                startIndex = songs!!.indexOfFirst { it.id == songWrapper.item.id },
-                                            ),
-                                        )
+                                        // The queue is the list on screen (search filter included), so the
+                                        // clicked row's index is the start index; no lookup that can give -1.
+                                        val visibleSongs = filteredSongs.map { it.item }
+                                        if (visibleSongs.isNotEmpty()) {
+                                            playerConnection.playQueue(
+                                                ListQueue(
+                                                    title = name,
+                                                    items = visibleSongs.map { it.toMediaItem() },
+                                                    startIndex = index.coerceIn(visibleSongs.indices),
+                                                ),
+                                            )
+                                        }
                                     }
                                 } else {
                                     songWrapper.isSelected = !songWrapper.isSelected
@@ -513,7 +520,7 @@ fun TopPlaylistScreen(
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
-                                    .animateItem(),
+                                    .then(longListItemAnimation()),
                         )
                     }
                 }

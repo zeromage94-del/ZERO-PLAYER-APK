@@ -7,6 +7,7 @@
 package re.muwmix.yuma.playback.queues
 
 import androidx.media3.common.MediaItem
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -15,12 +16,21 @@ import re.muwmix.yuma.extensions.toMediaItem
 import re.muwmix.yuma.innertube.YouTube
 import re.muwmix.yuma.innertube.models.WatchEndpoint
 import re.muwmix.yuma.models.MediaMetadata
+import timber.log.Timber
 
+/**
+ * [fallbackItems] are the songs the screen already shows (an online playlist, a charts section).
+ * When `YouTube.next()` fails (expired session, `LOGIN_REQUIRED`, bad params) or brings back only
+ * the clicked song, the queue plays them instead, so Next/Previous still work.
+ */
 class YouTubeQueue(
     internal var endpoint: WatchEndpoint,
     override val preloadItem: MediaMetadata? = null,
     internal val followAutomixPreview: Boolean = false,
     private val expandToFullQueueWhenAutoLoadMoreDisabled: Boolean = false,
+    private val fallbackItems: List<MediaItem> = emptyList(),
+    private val fallbackStartIndex: Int = 0,
+    private val fallbackTitle: String? = null,
 ) : Queue {
     private var continuation: String? = null
 
@@ -34,20 +44,44 @@ class YouTubeQueue(
 
     override suspend fun getInitialStatus(): Queue.Status {
         val nextResult =
-            withContext(IO) {
-                YouTube
-                    .next(
-                        endpoint = endpoint,
-                        continuation = continuation,
-                        followAutomixPreview = followAutomixPreview,
-                    ).getOrThrow()
+            try {
+                withContext(IO) {
+                    YouTube
+                        .next(
+                            endpoint = endpoint,
+                            continuation = continuation,
+                            followAutomixPreview = followAutomixPreview,
+                        ).getOrThrow()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (fallbackItems.size <= 1) throw e
+                Timber.tag(TAG).w(e, "YouTube.next failed; playing the %d songs already on screen", fallbackItems.size)
+                return fallbackStatus()
             }
+        val items = nextResult.items.map { it.toMediaItem() }
+        if (items.size <= 1 && fallbackItems.size > 1) {
+            Timber.tag(TAG).w("YouTube.next returned %d item(s); playing the %d songs already on screen", items.size, fallbackItems.size)
+            return fallbackStatus()
+        }
         endpoint = nextResult.endpoint
         continuation = nextResult.continuation
         return Queue.Status(
             title = nextResult.title,
-            items = nextResult.items.map { it.toMediaItem() },
+            items = items,
             mediaItemIndex = nextResult.currentIndex ?: 0,
+            originRoute = endpoint.playlistId?.let { "online_playlist/$it" },
+        )
+    }
+
+    private fun fallbackStatus(): Queue.Status {
+        // The on-screen list is the whole queue: no continuation to page from.
+        continuation = null
+        return Queue.Status(
+            title = fallbackTitle,
+            items = fallbackItems,
+            mediaItemIndex = fallbackStartIndex.coerceIn(fallbackItems.indices),
             originRoute = endpoint.playlistId?.let { "online_playlist/$it" },
         )
     }
@@ -73,13 +107,21 @@ class YouTubeQueue(
         }
 
     companion object {
+        private const val TAG = "YouTubeQueue"
+
         fun playlist(
             endpoint: WatchEndpoint,
             preloadItem: MediaMetadata? = null,
+            fallbackItems: List<MediaItem> = emptyList(),
+            fallbackStartIndex: Int = 0,
+            fallbackTitle: String? = null,
         ) = YouTubeQueue(
             endpoint = endpoint,
             preloadItem = preloadItem,
             expandToFullQueueWhenAutoLoadMoreDisabled = true,
+            fallbackItems = fallbackItems,
+            fallbackStartIndex = fallbackStartIndex,
+            fallbackTitle = fallbackTitle,
         )
 
         fun radio(song: MediaMetadata) =

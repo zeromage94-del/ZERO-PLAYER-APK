@@ -75,7 +75,11 @@ class FlacDownloadWorker(
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
-        val result = doDownload()
+        val trackKey =
+            LibraryCheck.trackIdentity(inputData.getString("title").orEmpty(), inputData.getString("artist").orEmpty())
+        val result = InFlightDownloads.shared.withTrack(trackKey) {
+            doDownload().also { if (it is Result.Success) onTrackFinished(trackKey, it) }
+        }
         // Falha devolve os dados de entrada + motivo específico: a ação "Tentar de novo" e a fila usam isso.
         return if (result is Result.Failure) {
             val merged =
@@ -96,6 +100,18 @@ class FlacDownloadWorker(
                     .build(),
             )
         }
+    }
+
+    /** Registra o arquivo concluído para o próximo worker da mesma faixa e relê o catálogo de downloads já. */
+    private suspend fun onTrackFinished(trackKey: String?, result: Result.Success) {
+        val ext = result.outputData.getString(FlacDownloader.OUT_EXT).orEmpty()
+        val bytes = result.outputData.getLong(FlacDownloader.OUT_BYTES, 0L)
+        val songId = inputData.getString("songId")
+        val app = context.applicationContext
+        val entryPoint = EntryPointAccessors.fromApplication(app, FlacDownloaderEntryPoint::class.java)
+        val duration = songId?.let { id -> entryPoint.database().song(id).first()?.song?.duration } ?: 0
+        InFlightDownloads.shared.markFinished(trackKey, bytes, ext, duration)
+        EntryPointAccessors.fromApplication(app, DownloadedTrackCatalogEntryPoint::class.java).downloadedTrackCatalog().refresh()
     }
 
     private fun failWithReason(
@@ -141,9 +157,6 @@ class FlacDownloadWorker(
         // Assim que os bytes chegam no .part, o slot de rede é liberado imediatamente para a próxima faixa
         // enquanto a gravação de tags/capa roda no diskWriteSemaphore.
         val lowBattery = isLowBatteryUnplugged()
-        // Resolve a URL ANTES de esperar o slot de rede (ainda pelo rate limiter do Qobuz): quando um
-        // slot libera, a próxima faixa já começa a baixar em vez de deixar a banda parada na busca.
-        val preResolved = PreResolvedStream(resolveStream(prepared, wantsMp3), android.os.SystemClock.elapsedRealtime())
         val runNetwork: suspend () -> NetworkOutcome = {
             downloadLimiter.withPermit {
                 currentCoroutineContext().ensureActive()
@@ -151,8 +164,14 @@ class FlacDownloadWorker(
                 queuedOthers = countQueuedOthers()
                 currentTitle = title
                 setProgress(workDataOf("active" to true, "done" to 0L, "total" to -1L, "speed" to 0L))
+                // Mesmo intervalo global das atualizações de progresso: várias faixas começando juntas
+                // faziam o Android descartar notificações ("Package enqueue rate ... Shedding").
+                awaitNotificationSlot()
                 runCatching { setForeground(createForegroundInfo(title)) }
-                lastForegroundNotifyNs.set(System.nanoTime())
+                // A busca no Qobuz roda DENTRO do slot de download e pelo portão serializado: antes
+                // dezenas de workers buscavam ao mesmo tempo e a fila estourava o teto de 180 s.
+                val resolved = qobuzGate.run { resolveStream(prepared, wantsMp3) }
+                val preResolved = PreResolvedStream(resolved, android.os.SystemClock.elapsedRealtime())
                 downloadPhaseWithPermit(prepared, title, artist, album, wantsMp3, allowFallback, preResolved)
             }
         }
@@ -242,12 +261,24 @@ class FlacDownloadWorker(
             EntryPointAccessors.fromApplication(context.applicationContext, FlacDownloaderEntryPoint::class.java)
         val saf = entryPoint.safDirectoryManager()
 
+        val storedSong = entryPoint.database().song(songId).first()
         val song =
-            entryPoint.database().song(songId).first()
-                ?: Song(
+            withKnownIsrc(
+                entryPoint,
+                storedSong ?: Song(
                     song = SongEntity(id = songId, title = title, albumName = album),
                     artists = listOf(ArtistEntity(id = artist, name = artist)),
-                )
+                ),
+                persist = storedSong != null,
+            )
+
+        // Outro worker acabou de baixar esta mesma faixa (outra playlist/álbum na fila): usa o arquivo dele.
+        InFlightDownloads.shared
+            .reusable(LibraryCheck.trackIdentity(title, artist), song.song.duration, wantsMp3)
+            ?.let { done ->
+                FlacDownloader.markDownloaded(entryPoint.database(), song.song, null)
+                return Preparation.Done(Result.success(workDataOf(FlacDownloader.OUT_BYTES to done.bytes, FlacDownloader.OUT_EXT to done.ext)))
+            }
 
         val folderAlbum = FlacDownloader.folderAlbumName(album, song.song.albumName)
         val quality =
@@ -305,10 +336,47 @@ class FlacDownloadWorker(
                     lowerQuality = ExistingFlac(found.bytes, found.info)
                 }
         }
+        if (wantsMp3) {
+            ExistingDownloadLookup
+                .findForMp3(context, title, artist, song.song.duration.takeIf { it > 0 }, folderAlbum)
+                ?.let { (bytes, ext) ->
+                    FlacDownloader.markDownloaded(entryPoint.database(), song.song, null)
+                    return Preparation.Done(Result.success(workDataOf(FlacDownloader.OUT_BYTES to bytes, FlacDownloader.OUT_EXT to ext)))
+                }
+        }
         return Preparation.Ready(song, target, quality, entryPoint, lowerQuality)
     }
 
-    private class PreResolvedStream(val url: StreamUrl?, val resolvedAtMs: Long)
+    /**
+     * O Qobuz busca primeiro por ISRC. A linha do banco costuma existir sem ele (o insert do lote é
+     * IGNORE quando a música já estava salva): vem do pedido ou da correspondência Spotify -> YouTube.
+     */
+    private fun withKnownIsrc(
+        entryPoint: FlacDownloaderEntryPoint,
+        song: Song,
+        persist: Boolean,
+    ): Song {
+        if (!song.song.isrc.isNullOrBlank()) return song
+        val database = entryPoint.database()
+        val isrc =
+            inputData.getString(FlacDownloader.KEY_ISRC)?.trim()?.takeIf(String::isNotEmpty)
+                ?: runCatching {
+                    database.getSpotifyMatchesByYouTubeIds(listOf(song.song.id))
+                        .firstNotNullOfOrNull { it.isrc?.trim()?.takeIf(String::isNotEmpty) }
+                }.getOrNull()
+                ?: return song
+        val updated = song.copy(song = song.song.copy(isrc = isrc))
+        if (persist) {
+            runCatching { database.transaction { update(updated.song) } }
+                .onFailure { Timber.tag("FlacDownloadWorker").w(it, "Could not save the ISRC of %s", song.song.id) }
+        }
+        return updated
+    }
+
+    private class PreResolvedStream(val outcome: QobuzRequestGate.Outcome<StreamUrl>, val resolvedAtMs: Long) {
+        val url: StreamUrl? get() = (outcome as? QobuzRequestGate.Outcome.Served)?.value
+        val trouble: String? get() = (outcome as? QobuzRequestGate.Outcome.Trouble)?.reason
+    }
 
     /** true quando esta tentativa trocou para FLAC 16-bit: o .part da qualidade antiga não serve. */
     private var cdQualityFallback = false
@@ -362,12 +430,21 @@ class FlacDownloadWorker(
 
         // 2) URL resolvida antes do slot; se a espera passou da validade segura, resolve de novo.
         // Caminho de download: SEMPRE pelo rate limiter do Qobuz (nunca bypass em lote).
-        val streamUrl =
+        val fresh =
             if (android.os.SystemClock.elapsedRealtime() - preResolved.resolvedAtMs <= PRE_RESOLVED_MAX_AGE_MS) {
-                preResolved.url
+                preResolved
             } else {
-                resolveStream(prepared, wantsMp3)
+                PreResolvedStream(qobuzGate.run { resolveStream(prepared, wantsMp3) }, android.os.SystemClock.elapsedRealtime())
             }
+        val streamUrl = fresh.url
+        val trouble = fresh.trouble
+        if (streamUrl == null && trouble != null && runAttemptCount < MAX_NETWORK_ATTEMPTS) {
+            // Timeout, erro ou portão aberto: o Qobuz está pedindo calma (ou a sessão caiu). Reagenda com o
+            // backoff do WorkManager e desce a concorrência, em vez de jogar a playlist inteira no YouTube Music.
+            Timber.tag("FlacDownloadWorker").w("Qobuz com problema para '%s' (%s): reagendando", title, trouble)
+            downloadLimiter.report(success = false)
+            return NetworkOutcome.Done(Result.retry())
+        }
         if (streamUrl == null) {
             // Faixa ausente no catálogo do Qobuz não é sobrecarga de CDN: não derruba a concorrência dos outros downloads.
             val detail = "no stream url (not found, rate limited or token invalid)"
@@ -663,16 +740,18 @@ class FlacDownloadWorker(
                 discNumber = inputData.getInt(FlacDownloader.KEY_DISC_NUMBER, 0).takeIf { it > 0 }?.toString(),
             ).completedWith(ready.trackInfo)
 
-            // Só substitui um FLAC existente (quebrado ou de qualidade menor) por outro FLAC, e só apaga o
-            // antigo depois que o novo foi gravado: até lá ele fica com outro nome, para o novo não virar
-            // "Nome (1).flac", e volta ao nome original se a gravação falhar.
+            // Substitui o arquivo existente da mesma faixa (FLAC quebrado/de qualidade menor por FLAC, MP3
+            // por MP3) e só apaga o antigo depois que o novo foi gravado: até lá ele fica com outro nome,
+            // para o novo não virar "Nome (1).flac"/"Nome (1).mp3", e volta ao nome original se falhar.
             val replaced =
-                if (container == "flac") {
-                    val existing = target.entries()
-                    LibraryCheck.findExisting(title, existing.map { it.name })
-                        ?.let { name -> existing.firstOrNull { it.name == name } }
-                } else {
-                    null
+                when (container) {
+                    "flac" -> {
+                        val existing = target.entries()
+                        LibraryCheck.findExisting(title, existing.map { it.name })
+                            ?.let { name -> existing.firstOrNull { it.name == name } }
+                    }
+                    "mp3" -> target.entries().firstOrNull { LibraryCheck.isMp3Of(title, it.name) }
+                    else -> null
                 }
             val setAside = replaced?.let { target.rename(it, FlacReplacement.setAsideName(it.name)) }
             if (replaced != null && setAside == null) {
@@ -862,6 +941,7 @@ class FlacDownloadWorker(
                 .setSmallIcon(R.drawable.download)
                 .setAutoCancel(true)
                 .build()
+        awaitNotificationSlot()
         nm.notify(BATCH_SUMMARY_NOTIFICATION_ID, notification)
     }
 
@@ -1150,6 +1230,8 @@ class FlacDownloadWorker(
                     lastHttpError = if (response.isSuccessful) 0 else code
                     if (code in RETRYABLE_STATUS) {
                         downloadLimiter.report(success = false)
+                        // 429/5xx do CDN também segura as próximas consultas à API (circuit breaker).
+                        qobuzGate.reportTrouble()
                         if (++attempt > MAX_INTERNAL_RETRIES) return DlResult.RETRY
                         backoff(attempt)
                         continue
@@ -1301,6 +1383,7 @@ class FlacDownloadWorker(
                 .setAutoCancel(true)
                 .addAction(R.drawable.download, context.getString(R.string.flac_notif_retry_failed), retryIntent)
                 .build()
+        awaitNotificationSlot()
         nm.notify(FAILED_SUMMARY_ID, summary)
     }
 
@@ -1393,11 +1476,13 @@ class FlacDownloadWorker(
             return maxOf(parallelSegmentsFor(totalBytes), byChunk)
         }
 
-        /** Conexões simultâneas por arquivo. */
+        /**
+         * Conexões simultâneas por arquivo: no máximo 2 (Hi-Res grande). Com 4 por faixa e 4 faixas eram
+         * até 16 conexões Range no CDN do Qobuz ao mesmo tempo, risco real de bloqueio da conta.
+         */
         internal fun parallelSegmentsFor(totalBytes: Long): Int =
             when {
-                totalBytes >= PARALLEL_HIRES_MIN_BYTES -> 4
-                totalBytes >= PARALLEL_MIN_BYTES -> 2
+                totalBytes >= PARALLEL_HIRES_MIN_BYTES -> 2
                 else -> 1
             }
 
@@ -1410,8 +1495,9 @@ class FlacDownloadWorker(
                 .build()
         }
 
-        // Cache LRU de capas em memória (até 8 MB): evita baixar a mesma capa várias vezes numa playlist/álbum.
-        private val coverCache = object : LruCache<String, ByteArray>(8 * 1024 * 1024) {
+        // Cache LRU de capas em memória (até 4 MB): evita baixar a mesma capa várias vezes numa playlist/álbum.
+        // Cada capa é um ByteArray grande (Large Object Space): o cache não precisa guardar mais que um álbum.
+        private val coverCache = object : LruCache<String, ByteArray>(4 * 1024 * 1024) {
             override fun sizeOf(key: String, value: ByteArray): Int = value.size
         }
 
@@ -1419,8 +1505,12 @@ class FlacDownloadWorker(
             coverCache.evictAll()
         }
 
-        // Concorrência adaptativa para Qobuz (4 simultâneos; cai até 2 só em 429/5xx reais da CDN).
-        private val downloadLimiter = AdaptiveLimiter(min = 2, max = 4, initial = 4)
+        // Concorrência anti-bloqueio para o Qobuz: começa em 1 faixa, sobe a 2 depois de 8 sucessos
+        // seguidos e volta a 1 no primeiro erro/timeout/429/5xx.
+        private val downloadLimiter = AdaptiveLimiter(min = 1, max = 2, initial = 1)
+
+        // Uma consulta de API por vez, espaçadas, com circuit breaker (ver [QobuzRequestGate]).
+        private val qobuzGate = QobuzRequestGate()
         // Redução suave para 2 slots quando a bateria está <= 20% fora do carregador.
         private val lowBatterySemaphore = Semaphore(2)
 
@@ -1434,8 +1524,25 @@ class FlacDownloadWorker(
         private const val FOREGROUND_PER_WORKER_INTERVAL_NS = 2_000_000_000L
         // 1 s: com 0,5 s e vários downloads em paralelo o Android descartava notificações
         // ("Package enqueue rate is 5-6/s. Shedding" no log do aparelho).
-        private const val FOREGROUND_GLOBAL_INTERVAL_NS = 1_000_000_000L
+        private const val FOREGROUND_GLOBAL_INTERVAL_NS = 1_200_000_000L
         private val lastForegroundNotifyNs = java.util.concurrent.atomic.AtomicLong(Long.MIN_VALUE)
+
+        /**
+         * Toda notificação de download (início, progresso, erro, resumo) reserva o mesmo intervalo global:
+         * espera até [FOREGROUND_GLOBAL_INTERVAL_NS] desde a última de qualquer worker.
+         */
+        internal suspend fun awaitNotificationSlot() {
+            while (true) {
+                val now = System.nanoTime()
+                val last = lastForegroundNotifyNs.get()
+                val waitNs = if (last == Long.MIN_VALUE) 0L else last + FOREGROUND_GLOBAL_INTERVAL_NS - now
+                if (waitNs <= 0L) {
+                    if (lastForegroundNotifyNs.compareAndSet(last, now)) return
+                } else {
+                    kotlinx.coroutines.delay((waitNs / 1_000_000L).coerceAtLeast(10L))
+                }
+            }
+        }
     }
 }
 
@@ -1444,7 +1551,7 @@ internal fun shouldEmitForegroundUpdate(
     lastWorkerAtNs: Long,
     lastGlobalAtNs: Long,
     perWorkerIntervalNs: Long = 2_000_000_000L,
-    globalIntervalNs: Long = 1_000_000_000L,
+    globalIntervalNs: Long = 1_200_000_000L,
 ): Boolean {
     val workerElapsed = if (lastWorkerAtNs == Long.MIN_VALUE) perWorkerIntervalNs else nowNs - lastWorkerAtNs
     val globalElapsed = if (lastGlobalAtNs == Long.MIN_VALUE) globalIntervalNs else nowNs - lastGlobalAtNs

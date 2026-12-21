@@ -52,6 +52,8 @@ import re.muwmix.yuma.innertube.models.SongItem
 import re.muwmix.yuma.innertube.models.WatchEndpoint
 import re.muwmix.yuma.models.toMediaMetadata
 import re.muwmix.yuma.playback.queues.YouTubeQueue
+import re.muwmix.yuma.extensions.toMediaItem
+import re.muwmix.yuma.playback.queues.ListQueue
 import re.muwmix.yuma.ui.component.LocalMenuState
 import re.muwmix.yuma.ui.component.NavigationTitle
 import re.muwmix.yuma.ui.component.YouTubeGridItem
@@ -93,17 +95,34 @@ fun ChartsScreen(
     }
 
     val onSongClick =
-        remember(playerConnection, mediaMetadata?.id) {
+        remember(playerConnection, mediaMetadata?.id, uiState) {
             { song: SongItem ->
                 if (song.id == mediaMetadata?.id) {
                     playerConnection.player.togglePlayPause()
                 } else {
-                    playerConnection.playQueue(
-                        YouTubeQueue(
-                            endpoint = WatchEndpoint(videoId = song.id),
-                            preloadItem = song.toMediaMetadata(),
-                        ),
-                    )
+                    // The whole chart section is the queue, so Next moves along the chart.
+                    val section =
+                        (uiState as? ChartsUiState.Success)
+                            ?.page
+                            ?.sections
+                            ?.firstOrNull { section -> section.items.any { it is SongItem && it.id == song.id } }
+                    val sectionSongs = section?.items?.filterIsInstance<SongItem>().orEmpty()
+                    if (sectionSongs.size > 1) {
+                        playerConnection.playQueue(
+                            ListQueue(
+                                title = section?.title,
+                                items = sectionSongs.map { it.toMediaItem() },
+                                startIndex = sectionSongs.indexOfFirst { it.id == song.id }.coerceAtLeast(0),
+                            ),
+                        )
+                    } else {
+                        playerConnection.playQueue(
+                            YouTubeQueue(
+                                endpoint = WatchEndpoint(videoId = song.id),
+                                preloadItem = song.toMediaMetadata(),
+                            ),
+                        )
+                    }
                 }
             }
         }

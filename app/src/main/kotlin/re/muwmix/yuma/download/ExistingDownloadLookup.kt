@@ -46,6 +46,31 @@ internal object ExistingDownloadLookup {
         return Found(track.sizeBytes, info)
     }
 
+    /**
+     * MP3 320 pedido: um FLAC íntegro (qualquer profundidade) ou um MP3 completo desta música em outro
+     * álbum/raiz já basta. Devolve o tamanho e a extensão do arquivo encontrado.
+     */
+    suspend fun findForMp3(
+        context: Context,
+        title: String,
+        artist: String,
+        durationSec: Int?,
+        album: String?,
+    ): Pair<Long, String>? {
+        findFlac(context, title, artist, durationSec, album)?.let { return it.bytes to "flac" }
+        val app = context.applicationContext
+        val catalog =
+            runCatching {
+                EntryPointAccessors.fromApplication(app, DownloadedTrackCatalogEntryPoint::class.java).downloadedTrackCatalog()
+            }.getOrNull() ?: return null
+        val tracks = withTimeoutOrNull(CATALOG_WAIT_MS) { catalog.current() } ?: return null
+        val track =
+            tracks.find(title, artist, durationSec, album) {
+                it.codec == "mp3" && it.uri != null && it.sizeBytes >= LibraryCheck.MIN_AUDIO_BYTES
+            } ?: return null
+        return track.sizeBytes to "mp3"
+    }
+
     /** O Qobuz já disse que não tem esta faixa melhor do que [bits]/[rate]. */
     fun rememberSourceQuality(
         context: Context,

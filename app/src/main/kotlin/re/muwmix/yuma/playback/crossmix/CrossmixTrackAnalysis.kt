@@ -160,6 +160,7 @@ private const val AudibleEnergy = 0.35f
 data class LocalGrid(val firstBeatMs: Double, val periodMs: Double, val firstIndex: Int) {
     /** the beat time nearest ms on this grid */
     fun snap(ms: Long): Long {
+        if (periodMs <= 0.0) return ms
         val n = ((ms - firstBeatMs) / periodMs).roundToInt()
         return (firstBeatMs + n * periodMs).roundToLong()
     }
@@ -190,8 +191,9 @@ object Harmony {
     }
 
     private fun camelot(key: String?): Pair<Int, Boolean>? {
+        if (key == null) return null
         val pc = pitchClass(key) ?: return null
-        val minor = key!!.endsWith("minor", ignoreCase = true)
+        val minor = key.endsWith("minor", ignoreCase = true)
         // the relative major shares a number: A minor (8A) with C major (8B)
         val majorRoot = if (minor) (pc + 3) % 12 else pc
         val number = (majorRoot * 7) % 12

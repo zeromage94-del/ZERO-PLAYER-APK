@@ -69,7 +69,11 @@ internal object LocalAudioIndex {
         }
         if (isRecentMiss(mediaId)) return null
         val stored = runCatching { decode(preferences(context).getString(mediaId, null)) }.getOrNull() ?: return null
-        if (!isReadable(context, stored.uri)) return null
+        if (!isReadable(context, stored.uri)) {
+            // Arquivo apagado fora do app: o registro morto sai do disco, senão volta a cada abertura.
+            forget(context, mediaId)
+            return null
+        }
         // O registro pode ser de antes de uma copia melhor chegar na pasta. So aqui (1x por abertura do app).
         val better =
             runCatching { FlacDownloader.betterCopyBeside(context, stored) }
@@ -150,6 +154,35 @@ internal object LocalAudioIndex {
 
     fun invalidate() {
         misses.clear()
+    }
+
+    /** O arquivo desta faixa sumiu (apagado fora do app ou `ENOENT` ao tocar): esquece memória e disco. */
+    fun forget(
+        context: Context,
+        mediaId: String,
+    ) {
+        hits.remove(mediaId)
+        runCatching { preferences(context).edit().remove(mediaId).apply() }
+    }
+
+    /** Tira do índice (memória e disco) todo arquivo que não abre mais. Devolve quantos saíram. */
+    fun purgeMissing(context: Context): Int {
+        var removed = 0
+        hits.entries.removeIf { entry -> !isReadable(context, entry.value.uri).also { if (!it) removed++ } }
+        val preferences = preferences(context)
+        val dead =
+            preferences.all.mapNotNull { (mediaId, value) ->
+                val uri = decode(value as? String)?.uri ?: return@mapNotNull mediaId
+                mediaId.takeUnless { isReadable(context, uri) }
+            }
+        if (dead.isNotEmpty()) {
+            val editor = preferences.edit()
+            dead.forEach { editor.remove(it); hits.remove(it) }
+            editor.apply()
+            removed += dead.size
+        }
+        if (removed > 0) misses.clear()
+        return removed
     }
 
     internal fun encode(match: FlacDownloader.LocalAudioMatch): String =

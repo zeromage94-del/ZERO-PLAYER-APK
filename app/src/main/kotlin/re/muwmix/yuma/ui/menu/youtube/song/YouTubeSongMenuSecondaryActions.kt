@@ -207,8 +207,9 @@ internal fun YouTubeSongArtistAndAlbumSection(
                     )
                 },
                 onClick = {
-                    if (splitArtists.size == 1 && splitArtists[0].originalArtist != null) {
-                        navController.navigate("artist/${splitArtists[0].originalArtist!!.id}")
+                    val singleArtist = splitArtists.singleOrNull()?.originalArtist
+                    if (singleArtist != null) {
+                        navController.navigate("artist/${singleArtist.id}")
                         onDismiss()
                     } else {
                         onShowSelectArtistDialog()

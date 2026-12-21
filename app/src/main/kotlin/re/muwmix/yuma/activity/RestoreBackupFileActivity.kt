@@ -45,7 +45,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import re.muwmix.yuma.ui.component.DefaultDialog
@@ -53,6 +53,7 @@ import re.muwmix.yuma.ui.menu.LoadingScreen
 import re.muwmix.yuma.ui.theme.ArchiveTuneTheme
 import re.muwmix.yuma.storage.BackupCategory
 import re.muwmix.yuma.storage.BackupRestoreViewModel
+import re.muwmix.yuma.storage.RestoreOutcome
 
 @AndroidEntryPoint
 class RestoreBackupFileActivity : ComponentActivity() {
@@ -101,6 +102,16 @@ private fun RestoreBackupFileScreen(
     var showRestoreDialog by remember { mutableStateOf(false) }
 
     val backupRestoreProgress by viewModel.backupRestoreProgress.collectAsStateWithLifecycle()
+    val restoreOutcome by viewModel.restoreOutcome.collectAsStateWithLifecycle()
+
+    // Sem isto o carregamento ficava na tela para sempre quando a restauração falhava.
+    LaunchedEffect(restoreOutcome) {
+        when (val outcome = restoreOutcome) {
+            is RestoreOutcome.Failed -> screenState = BackupScreenState.Error(outcome.message)
+            RestoreOutcome.Success -> onNavigateBack()
+            null -> Unit
+        }
+    }
 
     LaunchedEffect(uri) {
         val result = viewModel.validateBackup(context, uri)

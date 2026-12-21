@@ -48,10 +48,14 @@ object SpotifyLibraryMutations {
         if (rawId.isNotBlank()) setSaved(context, rawId, "spotify:track:$rawId", saved)
     }
 
+    /**
+     * Curte/descurte no Room na hora; com [syncUtils] (sessão ativa) também envia ao Spotify. Sem ele a
+     * curtida fica local e vai junto na próxima sincronização.
+     */
     suspend fun toggleTrackLike(
         track: SpotifyTrack,
         database: MusicDatabase,
-        syncUtils: SyncUtils,
+        syncUtils: SyncUtils?,
     ) {
         val cleanSpotifyId = LikeSourceResolver.extractCleanSpotifyId(track.id)
         val isrc = track.externalIds?.isrc?.takeIf { it.isNotBlank() }
@@ -75,7 +79,7 @@ object SpotifyLibraryMutations {
         } ?: return
 
         val spotifyId = cleanSpotifyId ?: if (LikeSourceResolver.isSpotifyId(song.id, song.isLocal)) song.id else null
-        syncUtils.likeSong(song, LikeSource.SPOTIFY, spotifyId)
+        syncUtils?.likeSong(song, LikeSource.SPOTIFY, spotifyId)
     }
 
     fun setAlbumSaved(context: Context, albumId: String, saved: Boolean) {
@@ -87,6 +91,20 @@ object SpotifyLibraryMutations {
         val rawId = artistId.removePrefix("spotify:artist:")
         if (rawId.isNotBlank()) setSaved(context, rawId, "spotify:artist:$rawId", followed)
     }
+
+    /**
+     * Salva um álbum/playlist ou segue um artista na biblioteca do Spotify e devolve se a conta aceitou
+     * (falso com a sincronização desligada, sem sessão ou com erro), para o menu avisar o resultado real.
+     */
+    suspend fun saveToLibrary(context: Context, uri: String): Boolean =
+        try {
+            executeSetSaved(context, uri, saved = true)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Timber.tag(TAG).w(e, "exception saving $uri")
+            false
+        }
 
     fun syncLikeForSong(
         context: Context,

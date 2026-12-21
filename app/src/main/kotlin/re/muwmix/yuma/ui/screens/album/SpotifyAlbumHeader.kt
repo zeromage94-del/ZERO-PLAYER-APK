@@ -7,6 +7,7 @@
 package re.muwmix.yuma.ui.screens.album
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -40,12 +41,15 @@ import androidx.compose.ui.unit.dp
 import re.muwmix.yuma.R
 import re.muwmix.yuma.spotify.SpotifyMapper
 import re.muwmix.yuma.spotify.models.SpotifyAlbum
+import re.muwmix.yuma.spotify.models.SpotifySimpleArtist
 import re.muwmix.yuma.ui.component.YumaHeroHeaderContainer
 import re.muwmix.yuma.ui.settings.SettingsAnimations
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.LocalYumaColors
 import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.ui.theme.yumaGlassCard
+import re.muwmix.yuma.ui.utils.HeaderDownloadProgressIndicator
+import re.muwmix.yuma.ui.utils.HeaderDownloadState
 import re.muwmix.yuma.ui.utils.resize
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -62,6 +66,8 @@ internal fun SpotifyAlbumHeader(
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
     onDownload: (() -> Unit)? = null,
+    downloadState: HeaderDownloadState = HeaderDownloadState.None,
+    onArtistClick: ((SpotifySimpleArtist) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val thumbnailUrl = remember(album) { SpotifyMapper.getAlbumThumbnail(album)?.resize(544, 544) }
@@ -88,15 +94,27 @@ internal fun SpotifyAlbumHeader(
 
         if (artists.isNotBlank()) {
             Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = artists,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+            // Cada artista abre a própria página, como no cabeçalho dos álbuns do YouTube Music.
+            Row(
+                horizontalArrangement = Arrangement.Center,
                 modifier = Modifier.padding(horizontal = 12.dp),
-            )
+            ) {
+                album.artists.forEachIndexed { index, artist ->
+                    Text(
+                        text = if (index < album.artists.lastIndex) "${artist.name}, " else artist.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier =
+                            if (onArtistClick != null) {
+                                Modifier.clickable(role = Role.Button) { onArtistClick(artist) }
+                            } else {
+                                Modifier
+                            },
+                    )
+                }
+            }
         }
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -213,12 +231,23 @@ internal fun SpotifyAlbumHeader(
                                 },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(
-                            painter = painterResource(R.drawable.download),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(SettingsDimensions.RowIconInnerSize),
-                        )
+                        when (downloadState) {
+                            HeaderDownloadState.Completed ->
+                                Icon(
+                                    painter = painterResource(R.drawable.offline),
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(SettingsDimensions.RowIconInnerSize),
+                                )
+                            is HeaderDownloadState.Partial -> HeaderDownloadProgressIndicator(progress = downloadState.progress)
+                            HeaderDownloadState.None ->
+                                Icon(
+                                    painter = painterResource(R.drawable.download),
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(SettingsDimensions.RowIconInnerSize),
+                                )
+                        }
                     }
                 }
         }

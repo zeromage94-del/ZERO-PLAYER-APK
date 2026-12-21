@@ -100,6 +100,7 @@ import re.muwmix.yuma.constants.SongSortTypeKey
 import re.muwmix.yuma.extensions.toMediaItem
 import re.muwmix.yuma.extensions.togglePlayPause
 import re.muwmix.yuma.playback.queues.ListQueue
+import re.muwmix.yuma.ui.component.longListItemAnimation
 import re.muwmix.yuma.ui.component.DraggableScrollbar
 import re.muwmix.yuma.ui.component.IconButton
 import re.muwmix.yuma.ui.component.ImmersiveArtworkTokens
@@ -403,7 +404,7 @@ fun CachePlaylistScreen(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .animateItem(),
+                                .then(longListItemAnimation()),
                     )
                 }
             }

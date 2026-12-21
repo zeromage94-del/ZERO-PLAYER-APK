@@ -15,6 +15,7 @@ import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import re.muwmix.yuma.constants.FlacDownloadChargingOnlyKey
@@ -62,6 +63,9 @@ object FlacDownloader {
 
     /** Faixa/disco no álbum (opcionais): viram TRACKNUMBER/DISCNUMBER no FLAC. */
     const val KEY_TRACK_NUMBER = "trackNumber"
+
+    /** ISRC da faixa (Spotify): a linha do banco pode já existir sem ele, e o Qobuz busca primeiro por ISRC. */
+    const val KEY_ISRC = "isrc"
     const val KEY_DISC_NUMBER = "discNumber"
 
     enum class FlacFailureReason(val userMessage: String) {
@@ -102,6 +106,7 @@ object FlacDownloader {
         allowFallback: Boolean = true,
         /** true quando chamado por um lote de playlist/álbum para preservar o destino da coleção. */
         fromBatch: Boolean = false,
+        isrc: String? = null,
     ) {
         if (!fromBatch) {
             DownloadDestinationTracker.recordSingleTrack(
@@ -123,6 +128,7 @@ object FlacDownloader {
                     if (formatId != null) putInt(KEY_FORMAT_ID, formatId)
                     if (trackNumber != null && trackNumber > 0) putInt(KEY_TRACK_NUMBER, trackNumber)
                     if (discNumber != null && discNumber > 0) putInt(KEY_DISC_NUMBER, discNumber)
+                    isrc?.trim()?.takeIf(String::isNotEmpty)?.let { putString(KEY_ISRC, it) }
                 }
                 .build()
 
@@ -172,6 +178,7 @@ object FlacDownloader {
                     discNumber = out.getInt(KEY_DISC_NUMBER, 0).takeIf { it > 0 },
                     allowFallback = out.getBoolean(KEY_ALLOW_FALLBACK, true),
                     fromBatch = true,
+                    isrc = out.getString(KEY_ISRC),
                 )
             }
         notifications.cancel(FlacDownloadWorker.FAILED_SUMMARY_ID)
@@ -415,6 +422,8 @@ object FlacDownloader {
             }
         }
 
+    private val deleteFallbackScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     fun deleteFlac(
         context: Context,
         songId: String,
@@ -422,13 +431,17 @@ object FlacDownloader {
         artist: String,
         album: String,
     ) {
-        CoroutineScope(Dispatchers.IO).launch {
-            val outcome = deleteFlacResult(context, songId, title, artist, album)
+        // Escopo supervisionado do app (não um CoroutineScope solto por clique): a exclusão termina mesmo
+        // com o menu fechado e só guarda o Context da aplicação.
+        val app = context.applicationContext
+        (re.muwmix.yuma.App.applicationScopeOrNull() ?: deleteFallbackScope).launch(Dispatchers.IO) {
+            val outcome = deleteFlacResult(app, songId, title, artist, album)
+            if (outcome is DeleteFlacOutcome.Deleted) InFlightDownloads.shared.clear()
             if (outcome is DeleteFlacOutcome.Deleted && outcome.deletedPath != null) {
                 withContext(Dispatchers.Main) {
                     Toast.makeText(
-                        context,
-                        context.getString(re.muwmix.yuma.R.string.flac_download_deleted, outcome.deletedPath),
+                        app,
+                        app.getString(re.muwmix.yuma.R.string.flac_download_deleted, outcome.deletedPath),
                         Toast.LENGTH_SHORT,
                     ).show()
                 }

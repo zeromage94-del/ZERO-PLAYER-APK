@@ -43,16 +43,29 @@ enum class SmartPlaylistPreset(
 }
 
 object SmartPlaylistEngine {
+    /**
+     * [deviceFiles] answers, for a song, whether its download is still on the device and
+     * whether that file is FLAC. Pass `null` while the device files are not known yet:
+     * then no song is dropped for a missing file.
+     */
     fun evaluate(
         preset: SmartPlaylistPreset,
         songs: List<Song>,
         formatsBySongId: Map<String, FormatEntity>,
         now: LocalDateTime = LocalDateTime.now(),
+        deviceFiles: DeviceFiles? = null,
     ): List<Song> {
         val cutoff30d = now.minusDays(30)
+        // A download whose file was deleted outside the app is not playable offline.
+        val present =
+            if (deviceFiles == null) {
+                songs
+            } else {
+                songs.filter { s -> s.song.dateDownload == null || s.song.isLocal || deviceFiles.isOnDevice(s) }
+            }
         val filtered =
             when (preset) {
-                SmartPlaylistPreset.HI_RES -> songs
+                SmartPlaylistPreset.HI_RES -> present
                     .filter { s ->
                         val fmt = formatsBySongId[s.id]
                         val isFlac = fmt.isFlacFormat()
@@ -67,18 +80,19 @@ object SmartPlaylistEngine {
                             .thenByDescending { formatsBySongId[it.id]?.bitrate ?: 0 },
                     )
 
-                SmartPlaylistPreset.FLAC_OFFLINE -> songs
+                SmartPlaylistPreset.FLAC_OFFLINE -> present
                     .filter { s ->
                         val fmt = formatsBySongId[s.id]
-                        val isFlac = fmt.isFlacFormat()
                         val hasLocal = s.song.dateDownload != null || s.song.isLocal
+                        // A FLAC downloaded from Qobuz has no FormatEntity until it is played once.
+                        val isFlac = fmt.isFlacFormat() || deviceFiles?.isFlacOnDevice(s) == true
                         isFlac && hasLocal
                     }
                     .sortedByDescending {
                         it.song.dateDownload ?: it.song.dateModified ?: it.song.inLibrary ?: LocalDateTime.MIN
                     }
 
-                SmartPlaylistPreset.RECENT_30D -> songs
+                SmartPlaylistPreset.RECENT_30D -> present
                     .filter { s ->
                         val added = s.song.dateDownload ?: s.song.inLibrary ?: s.song.dateModified
                         added != null && !added.isBefore(cutoff30d)
@@ -87,12 +101,12 @@ object SmartPlaylistEngine {
                         it.song.dateDownload ?: it.song.inLibrary ?: it.song.dateModified ?: LocalDateTime.MIN
                     }
 
-                SmartPlaylistPreset.TOP_50 -> songs
+                SmartPlaylistPreset.TOP_50 -> present
                     .filter { it.song.totalPlayTime > 0L }
                     .sortedByDescending { it.song.totalPlayTime }
                     .take(50)
 
-                SmartPlaylistPreset.FORGOTTEN -> songs
+                SmartPlaylistPreset.FORGOTTEN -> present
                     .filter {
                         it.song.liked ||
                             it.song.inLibrary != null ||
@@ -103,6 +117,12 @@ object SmartPlaylistEngine {
                     .take(50)
             }
         return deduplicateByTrackIdentity(filtered)
+    }
+
+    interface DeviceFiles {
+        fun isOnDevice(song: Song): Boolean
+
+        fun isFlacOnDevice(song: Song): Boolean
     }
 
     private fun FormatEntity?.isFlacFormat(): Boolean {

@@ -28,7 +28,11 @@ class LocalSongsViewModel
     constructor(
         database: MusicDatabase,
         private val localSongScanner: LocalSongScanner,
+        private val downloadedTrackCatalog: re.muwmix.yuma.download.DownloadedTrackCatalog,
     ) : ViewModel() {
+        /** Ao voltar para a tela: arquivos apagados fora do app saem da lista e do banco. */
+        fun reconcileFiles() = downloadedTrackCatalog.reconcile()
+
         private val _scanState = MutableStateFlow(LocalSongsScanState())
         val scanState =
             combine(_scanState, localSongScanner.isScanning) { state, scannerBusy ->

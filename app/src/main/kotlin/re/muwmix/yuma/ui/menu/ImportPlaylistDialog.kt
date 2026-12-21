@@ -161,9 +161,10 @@ fun ImportPlaylistDialog(
         )
     }
 
-    if (showDuplicateDialog && existingPlaylistId != null) {
+    val duplicateTargetId = existingPlaylistId
+    if (showDuplicateDialog && duplicateTargetId != null) {
         ImportPlaylistDuplicateDialog(
-            existingPlaylistId = existingPlaylistId!!,
+            existingPlaylistId = duplicateTargetId,
             currentPlaylistName = currentPlaylistName,
             songIds = songIds,
             isProcessingDuplicate = isProcessingDuplicate,

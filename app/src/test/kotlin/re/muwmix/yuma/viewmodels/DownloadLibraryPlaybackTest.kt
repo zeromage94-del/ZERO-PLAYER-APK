@@ -99,7 +99,7 @@ class DownloadLibraryPlaybackTest {
     private suspend fun openScreen(vararg items: QobuzDownloadedItem): DownloadLibraryViewModel {
         val library = mockk<QobuzDownloadLibrary> { every { observe() } returns flowOf(items.toList()) }
         val viewModel =
-            DownloadLibraryViewModel(SavedStateHandle(), ManageDownloadsUseCase(repository), mockk(relaxed = true), library, database)
+            DownloadLibraryViewModel(SavedStateHandle(), ManageDownloadsUseCase(repository), mockk(relaxed = true), library, database, mockk(relaxed = true))
         viewModels += viewModel
         screen.launch { viewModel.screenState.collect {} }
         screen.launch { viewModel.qobuzDownloads.collect {} }

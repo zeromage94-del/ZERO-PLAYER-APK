@@ -24,6 +24,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
@@ -45,8 +46,14 @@ fun SpotifyLikedTopBar(
     onNavigationClick: () -> Unit,
     onNavigationLongClick: () -> Unit,
     onSearchClick: () -> Unit,
+    onMenuClick: (() -> Unit)? = null,
+    selectedCount: Int? = null,
+    onSelectAll: (() -> Unit)? = null,
+    onSelectionMenuClick: (() -> Unit)? = null,
+    onExitSelection: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    val isSelecting = selectedCount != null
     TopAppBar(
         modifier = modifier,
         colors = TopAppBarDefaults.topAppBarColors(
@@ -54,7 +61,12 @@ fun SpotifyLikedTopBar(
             scrolledContainerColor = Color.Transparent,
         ),
         title = {
-            if (isSearching) {
+            if (selectedCount != null) {
+                Text(
+                    text = pluralStringResource(R.plurals.n_selected, selectedCount, selectedCount),
+                    style = MaterialTheme.typography.titleLarge,
+                )
+            } else if (isSearching) {
                 TextField(
                     value = query,
                     onValueChange = onQueryChange,
@@ -88,7 +100,11 @@ fun SpotifyLikedTopBar(
             }
         },
         navigationIcon = {
-            if (isSearching) {
+            if (isSelecting && onExitSelection != null) {
+                IconButton(onClick = onExitSelection, onLongClick = {}) {
+                    Icon(painter = painterResource(R.drawable.close), contentDescription = null)
+                }
+            } else if (isSearching) {
                 IconButton(
                     onClick = onNavigationClick,
                     onLongClick = onNavigationLongClick,
@@ -107,7 +123,18 @@ fun SpotifyLikedTopBar(
             }
         },
         actions = {
-            if (!isSearching) {
+            if (isSelecting) {
+                if (onSelectAll != null) {
+                    IconButton(onClick = onSelectAll, onLongClick = {}) {
+                        Icon(painter = painterResource(R.drawable.select_all), contentDescription = stringResource(R.string.select))
+                    }
+                }
+                if (onSelectionMenuClick != null) {
+                    IconButton(onClick = onSelectionMenuClick, onLongClick = {}, enabled = (selectedCount ?: 0) > 0) {
+                        Icon(painter = painterResource(R.drawable.more_vert), contentDescription = stringResource(R.string.more_options))
+                    }
+                }
+            } else if (!isSearching) {
                 IconButton(
                     onClick = onSearchClick,
                     onLongClick = {},
@@ -116,6 +143,11 @@ fun SpotifyLikedTopBar(
                         painter = painterResource(R.drawable.ic_search),
                         contentDescription = null,
                     )
+                }
+                if (onMenuClick != null) {
+                    IconButton(onClick = onMenuClick, onLongClick = {}) {
+                        Icon(painter = painterResource(R.drawable.more_vert), contentDescription = stringResource(R.string.more_options))
+                    }
                 }
             }
         },

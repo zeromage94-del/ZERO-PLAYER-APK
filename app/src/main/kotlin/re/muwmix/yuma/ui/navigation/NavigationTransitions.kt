@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -23,7 +22,6 @@ internal object NavigationTransitions {
     private const val TopLevelFadeOutDurationMs = 200
 
     private val StackingEasing = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)
-    private val PopExitSlideEasing = Easing { f -> f * f * f }
 
     private val ImmediateFadeIn = fadeIn(tween(0))
     private val ImmediateFadeOut = fadeOut(tween(0))
@@ -61,15 +59,17 @@ internal object NavigationTransitions {
             animationSpec = tween(StackingDurationMs),
         )
 
+    // Deslize, escala e fade na mesma curva: três curvas diferentes (cúbica, StackingEasing e fade
+    // linear) desencontravam no meio do gesto preditivo de voltar e davam o tranco visível em 120 Hz.
     private val StackPopExit: ExitTransition =
         slideOutHorizontally(
             targetOffsetX = { it },
-            animationSpec = tween(StackingDurationMs, easing = PopExitSlideEasing),
+            animationSpec = tween(StackingDurationMs, easing = StackingEasing),
         ) + scaleOut(
             targetScale = 0.85f,
             animationSpec = tween(StackingDurationMs, easing = StackingEasing),
         ) + fadeOut(
-            animationSpec = tween(PopExitFadeMs),
+            animationSpec = tween(PopExitFadeMs, easing = StackingEasing),
         )
 
     private fun isTopLevelTransition(

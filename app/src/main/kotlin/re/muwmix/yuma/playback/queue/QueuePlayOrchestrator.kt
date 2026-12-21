@@ -18,6 +18,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.source.ShuffleOrder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -42,6 +43,7 @@ import re.muwmix.yuma.playback.queues.hasBlockedArtist
 import re.muwmix.yuma.playback.queue.ReadOnlyTimelineDelegate
 import re.muwmix.yuma.playback.queue.applyCurrentFirstShuffleOrder
 import re.muwmix.yuma.playback.queues.EmptyQueue
+import re.muwmix.yuma.playback.queues.ListQueue
 import re.muwmix.yuma.playback.queues.Queue
 import re.muwmix.yuma.utils.get
 import timber.log.Timber
@@ -374,6 +376,10 @@ internal class QueuePlayOrchestrator(
         delegate.clearAutomix()
         val cachedBlockedIds = database?.getBlockedArtistIdsCached().orEmpty()
         val cachedBlockedNames = database?.getBlockedArtistNamesCached().orEmpty()
+        if (queue is ListQueue) {
+            playListQueue(queue, playWhenReady, generation, cachedBlockedIds, cachedBlockedNames)
+            return
+        }
         val isPreloadBlocked = queue.preloadItem?.toMediaItem()?.hasBlockedArtist(cachedBlockedIds, cachedBlockedNames) == true
         if (queue.preloadItem != null && !isPreloadBlocked) {
             if (re.muwmix.yuma.BuildConfig.DEBUG) {
@@ -391,7 +397,7 @@ internal class QueuePlayOrchestrator(
             }
             delegate.setPlayWhenReady(playWhenReady)
         }
-        playQueueJob = scope.launch(SilentHandler) {
+        playQueueJob = scope.launch(playQueueErrorHandler(generation)) {
             var followUpAction: FollowUpAction? = null
             try {
                 val hideExplicit = dataStore.get(HideExplicitKey, false)
@@ -569,8 +575,98 @@ internal class QueuePlayOrchestrator(
         }
     }
 
+    /**
+     * A [ListQueue] already holds every item in memory, so the whole list goes to the
+     * player in one call. The old path put the clicked item alone into the player and
+     * added the rest from a background job; when that job failed, the queue stayed at
+     * one song and Next did nothing.
+     */
+    private fun playListQueue(
+        queue: ListQueue,
+        playWhenReady: Boolean,
+        generation: Long,
+        blockedIds: Set<String>,
+        blockedNames: Set<String>,
+    ) {
+        val status =
+            try {
+                buildListQueueStatus(
+                    queue = queue,
+                    hideExplicit = dataStore.get(HideExplicitKey, false),
+                    hideVideo = dataStore.get(HideVideoKey, false),
+                    blockedIds = blockedIds,
+                    blockedNames = blockedNames,
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.tag(TAG).e(e, "ListQueue filtering failed, playing it unfiltered")
+                buildListQueueStatus(queue, hideExplicit = false, hideVideo = false, emptySet(), emptySet())
+            }
+        try {
+            if (status.title != null) {
+                queueTitle = status.title
+                queueHolder.queueTitle = status.title
+            }
+            queueOriginRoute = status.originRoute
+            queueHolder.queueOriginRoute = status.originRoute
+            if (status.items.isEmpty()) {
+                delegate.clearMediaItems()
+                delegate.stop()
+                return
+            }
+            delegate.setMediaItems(status.items, status.mediaItemIndex, status.position)
+            delegate.prepare()
+            delegate.setPlayWhenReady(playWhenReady)
+            if (delegate.isShuffleModeEnabled()) {
+                applyCurrentFirstShuffleOrder()
+            }
+        } catch (e: Exception) {
+            Timber.tag(TAG).e(e, "ListQueue could not be set on the player")
+        } finally {
+            if (generation == playGeneration) {
+                setInitializingQueue(false)
+            }
+        }
+        playQueueJob = scope.launch(playQueueErrorHandler(generation)) {
+            if (generation != playGeneration || getActiveQueue() !== queue) return@launch
+            if (delegate.getMediaItemCount() - delegate.getCurrentMediaItemIndex() <= 3 &&
+                dataStore.get(AutoLoadMoreKey, true)
+            ) {
+                delegate.onInfiniteQueueEnabled()
+            }
+        }
+    }
+
+    private fun playQueueErrorHandler(generation: Long) =
+        CoroutineExceptionHandler { _, throwable ->
+            Timber.tag(TAG).e(throwable, "playQueue failed")
+            if (generation == playGeneration) {
+                setInitializingQueue(false)
+            }
+        }
+
     private companion object {
+        const val TAG = "QueuePlayOrchestrator"
         const val SHUFFLE_EXPANSION_POLL_MS = 200L
         const val MAX_EMPTY_SHUFFLE_EXPANSION_BATCHES = 3
     }
+}
+
+/**
+ * The status a [ListQueue] plays: its items with the user's filters applied, and the
+ * start index moved to where the clicked item ended up (or the nearest kept item).
+ */
+internal fun buildListQueueStatus(
+    queue: ListQueue,
+    hideExplicit: Boolean,
+    hideVideo: Boolean,
+    blockedIds: Set<String>,
+    blockedNames: Set<String>,
+): Queue.Status {
+    val safeIndex = if (queue.items.isEmpty()) 0 else queue.startIndex.coerceIn(queue.items.indices)
+    return Queue.Status(queue.title, queue.items, safeIndex, queue.position, queue.originRoute)
+        .filterExplicit(hideExplicit)
+        .filterVideo(hideVideo)
+        .filterBlockedArtists(blockedIds, blockedNames)
 }

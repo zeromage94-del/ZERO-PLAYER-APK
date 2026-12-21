@@ -52,7 +52,7 @@ internal fun AddToPlaylistDuplicateDialog(
                         val names = mutableListOf<String>()
                         playlistsWithDuplicates.forEach { playlist ->
                             val duplicatesForThisPlaylist = duplicateSongsMap[playlist.id] ?: emptyList()
-                            val songsToAdd = songIds!!.filter { it !in duplicatesForThisPlaylist }
+                            val songsToAdd = songIds.orEmpty().filter { it !in duplicatesForThisPlaylist }
                             val addedCount = onAddSafely(playlist, songsToAdd)
                             if (addedCount > 0) {
                                 totalAdded += addedCount
@@ -79,7 +79,7 @@ internal fun AddToPlaylistDuplicateDialog(
                         var totalAdded = 0
                         val names = mutableListOf<String>()
                         playlistsWithDuplicates.forEach { playlist ->
-                            val addedCount = onAddSafely(playlist, songIds!!)
+                            val addedCount = onAddSafely(playlist, songIds.orEmpty())
                             if (addedCount > 0) {
                                 totalAdded += addedCount
                                 names += playlist.playlist.name

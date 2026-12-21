@@ -6,10 +6,10 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.media3.common.Player
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -64,7 +64,7 @@ class WakeLockAndLifecycleTest {
     }
 
     @Test
-    fun `onDestroy and onTaskRemoved respect finalSaveTimeoutMs without hanging main thread`() {
+    fun `onDestroy and onTaskRemoved save the queue without blocking the main thread`() {
         val prefsFlow = MutableStateFlow<Preferences>(
             mutablePreferencesOf(
                 PersistentQueueKey to true,
@@ -80,15 +80,12 @@ class WakeLockAndLifecycleTest {
             every { isPlaying } returns false
             every { playbackState } returns Player.STATE_READY
         }
-        val started = CompletableDeferred<Unit>()
         val delegate = mockk<MusicServiceLifecycle.Delegate>(relaxed = true) {
             every { this@mockk.dataStore } returns dataStore
             every { this@mockk.player } returns player
             every { isWakeLockHeld() } returns true
-            coEvery { saveQueueToStorage() } coAnswers {
-                started.complete(Unit)
-                delay(10_000L)
-            }
+            // Uma gravação suspensa e lenta não pode segurar onDestroy/onTaskRemoved.
+            coEvery { saveQueueToStorage() } coAnswers { delay(10_000L) }
         }
 
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
@@ -98,7 +95,6 @@ class WakeLockAndLifecycleTest {
                 scope = scope,
                 ioScope = ioScope,
                 delegate = delegate,
-                finalSaveTimeoutMs = 150L,
             )
 
             val taskStart = System.nanoTime()
@@ -111,6 +107,8 @@ class WakeLockAndLifecycleTest {
             val destroyElapsedMs = (System.nanoTime() - destroyStart) / 1_000_000L
             assertTrue("onDestroy should return promptly after timeout, took ${destroyElapsedMs}ms", destroyElapsedMs < 1_000L)
             verify(atLeast = 1) { delegate.releaseWakeLock() }
+            verify(exactly = 2) { delegate.saveFinalQueueDetached() }
+            coVerify(exactly = 0) { delegate.saveQueueToStorage() }
         } finally {
             scope.cancel()
             ioScope.cancel()

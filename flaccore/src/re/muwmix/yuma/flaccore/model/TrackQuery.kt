@@ -55,6 +55,10 @@ data class TrackQuery(
             add("$queryArtist ${TitleParts.withArabicNumbers(title)}".trim())
             TitleParts.withoutBrackets(title).takeIf { it.isNotEmpty() }?.let { add("$queryArtist $it".trim()) }
         }
+        // Último recurso: sem nenhuma marca entre parênteses/colchetes ("(Slowed + Reverb)", "[Rádio]"...).
+        // O matcher ainda confere versão e duração, então isso só amplia a busca.
+        normalizedTitle(title).takeIf { it.isNotEmpty() && !it.equals(cleanTitle, ignoreCase = true) }
+            ?.let { add("$queryArtist $it".trim()) }
     }.distinct()
 
     companion object {
@@ -82,6 +86,20 @@ data class TrackQuery(
         fun stripTitleNoise(rawTitle: String): String =
             rawTitle
                 .replace(TITLE_NOISE_REGEX, " ")
+                .replace(Regex("""\s+"""), " ")
+                .trim()
+                .ifEmpty { rawTitle.trim() }
+
+        private val ANY_BRACKETS_REGEX = Regex("""\s*[(\[][^)\]]*[)\]]""")
+
+        /**
+         * Título para a busca textual: sem participações ("(part. X)", "(feat. X)", "(ft. X)"),
+         * sem "- 2004 Remaster" e sem qualquer marca entre parênteses ou colchetes.
+         */
+        fun normalizedTitle(rawTitle: String): String =
+            stripBenignTitleSuffixes(stripTitleNoise(rawTitle))
+                .replace(ANY_BRACKETS_REGEX, " ")
+                .replace(DASH_BENIGN_SUFFIX_REGEX, " ")
                 .replace(Regex("""\s+"""), " ")
                 .trim()
                 .ifEmpty { rawTitle.trim() }

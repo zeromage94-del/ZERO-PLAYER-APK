@@ -356,7 +356,9 @@ fun SpotifyPlaylistScreen(
                             systemBarsTopPadding = systemBarsTopPadding,
                             hasTracks = tracks.isNotEmpty(),
                             headerProgress = headerProgress,
-                            disableBlur = disableBlur || lazyListState.isScrollInProgress,
+                            // Como nas outras telas de detalhe: ler isScrollInProgress aqui recompunha o header
+                            // inteiro no início e no fim de cada scroll (e o blur piscava).
+                            disableBlur = disableBlur,
                             onReload = { viewModel.reload() },
                             onPlay = { playPlaylist() },
                             onShuffle = { playPlaylist(shuffled = true) },

@@ -89,6 +89,12 @@ fun DownloadLibraryScreen(
             viewModel.onSystemDeleteResult(result.resultCode == android.app.Activity.RESULT_OK)
         }
 
+    // Volta do gerenciador de arquivos: o que foi apagado lá sai da lista.
+    androidx.lifecycle.compose.LifecycleResumeEffect(viewModel) {
+        viewModel.reconcileFiles(force = false)
+        onPauseOrDispose { }
+    }
+
     LaunchedEffect(tabRequest) {
         val pending = tabRequest ?: return@LaunchedEffect
         viewModel.selectTab(pending.tab)
@@ -263,16 +269,19 @@ private fun DownloadLibraryScreenContent(
             -> {
                 val downloadedSections = (state as? DownloadLibraryScreenState.Success)?.library?.downloadedSections.orEmpty()
                 val progressSections = (state as? DownloadLibraryScreenState.Success)?.library?.progressSections.orEmpty()
-                DownloadPager(
-                    pagerState = pagerState,
-                    query = query,
-                    downloadedSections = downloadedSections,
-                    progressSections = progressSections,
-                    downloadedListState = downloadedListState,
-                    progressListState = progressListState,
-                    contentPadding = innerPadding,
-                    viewModel = viewModel,
-                )
+                val youtubeCodecLabels by viewModel.youtubeCodecLabels.collectAsStateWithLifecycle()
+                androidx.compose.runtime.CompositionLocalProvider(LocalYoutubeCodecLabels provides youtubeCodecLabels) {
+                    DownloadPager(
+                        pagerState = pagerState,
+                        query = query,
+                        downloadedSections = downloadedSections,
+                        progressSections = progressSections,
+                        downloadedListState = downloadedListState,
+                        progressListState = progressListState,
+                        contentPadding = innerPadding,
+                        viewModel = viewModel,
+                    )
+                }
             }
         }
     }

@@ -24,7 +24,7 @@ import re.muwmix.yuma.constants.SmartTrimmerKey
 import re.muwmix.yuma.storage.StorageFolderKind
 import re.muwmix.yuma.storage.StorageLocationRepository
 import re.muwmix.yuma.utils.PreferenceStore
-import java.io.File
+import coil3.bitmapFactoryMaxParallelism
 
 internal fun App.createAppImageLoader(context: PlatformContext): ImageLoader {
     // Leitura em memória via PreferenceStore + DiskCache lazy para evitar DiskRead/DiskWrite na main thread (StrictMode).
@@ -36,10 +36,15 @@ internal fun App.createAppImageLoader(context: PlatformContext): ImageLoader {
         .crossfade(true)
         .precision(Precision.INEXACT)
         .allowHardware(Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
+        // Capas grandes decodificadas várias ao mesmo tempo enchiam o Large Object Space e disparavam GCs
+        // em série (até 111 MB liberados de uma vez, com 224 ms de pausa). 2 decodes por vez e cache menor.
+        .bitmapFactoryMaxParallelism(2)
         .memoryCache {
+            // Com android:largeHeap uma fração do heap ainda deixava o Coil reter centenas de MB de
+            // bitmaps: fração menor e teto fixo de 64 MB.
             MemoryCache
                 .Builder()
-                .maxSizePercent(this, 0.25)
+                .maxSizeBytes(minOf(MEMORY_CACHE_MAX_BYTES, memoryCacheBytesFor(this)))
                 .build()
         }
         .diskCache {
@@ -63,29 +68,28 @@ internal fun App.createAppImageLoader(context: PlatformContext): ImageLoader {
         .build()
 }
 
+/** Teto do cache de bitmaps em memória. */
+internal const val MEMORY_CACHE_MAX_BYTES = 64L * 1024L * 1024L
+
+/** 12% da memória que o Android dá ao app, como o Coil calcularia com maxSizePercent(0.12). */
+private fun memoryCacheBytesFor(context: PlatformContext): Long {
+    val activityManager = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+    val isLargeHeap = (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_LARGE_HEAP) != 0
+    val megabytes = activityManager?.let { if (isLargeHeap) it.largeMemoryClass else it.memoryClass } ?: 256
+    return (megabytes * 1024L * 1024L * 0.12).toLong()
+}
+
+/**
+ * Cache em disco acima do limite (ex.: o usuário diminuiu o tamanho nas configurações). Apagar arquivos
+ * por fora corrompia o journal do DiskLruCache do Coil: só a API oficial do cache mexe nos arquivos.
+ */
 internal fun trimImageDiskCache(diskCache: DiskCache) {
     try {
         val limitBytes = diskCache.maxSize
         if (limitBytes <= 0L || limitBytes == Long.MAX_VALUE) return
-
-        val dir = File(diskCache.directory.toString())
-        if (!dir.exists()) return
-
-        val files =
-            dir
-                .walkTopDown()
-                .filter { it.isFile }
-                .sortedBy { it.lastModified() }
-                .toList()
-        var currentSize = files.sumOf { it.length() }
-        if (currentSize <= limitBytes) return
-
-        for (file in files) {
-            if (currentSize <= limitBytes) break
-            val size = file.length()
-            if (runCatching { file.delete() }.getOrDefault(false)) currentSize -= size
-        }
-    } catch (_: Exception) {
+        if (diskCache.size > limitBytes) diskCache.clear()
+    } catch (e: Exception) {
+        timber.log.Timber.w(e, "Image disk cache trim failed")
     }
 }
 

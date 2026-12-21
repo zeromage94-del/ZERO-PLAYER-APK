@@ -109,7 +109,9 @@ class LyricsHelper
             override fun sizeOf(key: RequestKey, value: String): Int =
                 (value.length.toLong() * 2L).coerceIn(1L, Int.MAX_VALUE.toLong()).toInt()
         }
-        private val inFlight = InFlightRequests<RequestKey, String>(scope)
+        // Chave sem a duração exata e sem o álbum: na troca de faixa o mesmo pedido chegava duas vezes com
+        // metadados um pouco diferentes (YouLyPlus 2x em 200 ms) e cada um ia à rede.
+        private val inFlight = InFlightRequests<MissingKey, String>(scope)
         private val knownMissing =
             NegativeCache<MissingKey>(MISSING_TTL_MS, MAX_MISSING_ENTRIES) { SystemClock.elapsedRealtime() }
         private val providerPermits = Semaphore(MAX_CONCURRENT_PROVIDERS)
@@ -143,7 +145,7 @@ class LyricsHelper
                 generation = cacheGeneration
             }
             if (request.missingKey() in knownMissing) return LYRICS_NOT_FOUND
-            return inFlight.await(request) {
+            return inFlight.await(request.missingKey()) {
                 if (!isNetworkAvailable()) return@await ""
                 val answered = AtomicBoolean(false)
                 val lyrics = fetchPriorityLyrics(providers, request) { answered.set(true) }
@@ -428,7 +430,7 @@ class LyricsHelper
                 cache.remove(request)
                 singleLyricsCache.remove(request)
                 knownMissing.remove(request.missingKey())
-                inFlight.forget(request)
+                inFlight.forget(request.missingKey())
             }
         }
 

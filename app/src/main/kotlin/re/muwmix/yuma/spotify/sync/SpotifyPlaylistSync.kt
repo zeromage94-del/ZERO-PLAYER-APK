@@ -7,6 +7,7 @@
 package re.muwmix.yuma.spotify.sync
 
 import kotlinx.coroutines.async
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
@@ -156,10 +157,14 @@ class SpotifyPlaylistSync
                                     )
                                 }
                             }
+                        } catch (e: CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             Timber.e(e, "Failed to sync Spotify playlist ${playlist.name}")
                         }
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Timber.e(e, "Error during syncSpotifyPlaylists")
                 }

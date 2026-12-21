@@ -101,7 +101,7 @@ internal fun MeshGradient(
         modifier = modifier.drawWithCache {
             onDrawBehind {
                 val a = alpha()
-                if (a <= 0.003f) return@onDrawBehind
+                if (a <= 0.003f || size.width < 1f || size.height < 1f) return@onDrawBehind
                 val p = palette()
                 val t = time.sway * 0.22f
                 val aspect = size.height / size.width
@@ -173,7 +173,7 @@ float weight(float2 p, float2 q) {
 }
 
 half4 main(float2 fragCoord) {
-    float2 p = fragCoord / resolution.x;
+    float2 p = fragCoord / max(resolution.x, 1.0);
     p += 0.06 * float2(sin(p.y * 3.3 + time * 2.1), cos(p.x * 2.9 - time * 1.7));
     float wa = weight(p, a);
     float wb = weight(p, b);
@@ -181,9 +181,11 @@ half4 main(float2 fragCoord) {
     float wd = weight(p, d);
     float3 col = (c0 * wa + c1 * wb + c2 * wc + c3 * wd) / (wa + wb + wc + wd);
     // a little dither so the dark ramps don't band
-    float n = fract(sin(dot(fragCoord, float2(12.9898, 78.233))) * 43758.5453);
+    // R2 sequence instead of fract(sin(big)): stable on mediump GPUs (Adreno Vulkan).
+    float n = fract(dot(fragCoord, float2(0.7548776662, 0.5698402909)));
     col += (n - 0.5) / 255.0;
-    return half4(half3(col), 1.0);
+    col = clamp(col, float3(0.0), float3(1.0));
+    return half4(float4(col, 1.0));
 }
 """
 

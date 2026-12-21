@@ -368,8 +368,12 @@ fun Modifier.containerTransformTarget(
     }
 }
 
+const val SPOTIFY_LIKED_TRANSFORM_KEY = "playlist-spotify_liked_songs"
+
 internal fun containerTransformKeyForEntry(entry: NavBackStackEntry): String? {
     val route = entry.destination.route?.substringBefore('?') ?: return null
+    // Rota sem argumentos: a capa "Curtidas do Spotify" da Biblioteca abre nela com a mesma transição.
+    if (route == "spotify_liked_songs") return SPOTIFY_LIKED_TRANSFORM_KEY
     val args = entry.arguments ?: return null
     return when (route) {
         "album/{albumId}",

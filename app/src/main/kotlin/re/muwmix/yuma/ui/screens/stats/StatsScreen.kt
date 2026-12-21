@@ -208,12 +208,7 @@ fun StatsScreen(
                                 if (song.id == mediaMetadata?.id) {
                                     playerConnection.player.togglePlayPause()
                                 } else {
-                                    playerConnection.playQueue(
-                                        YouTubeQueue(
-                                            endpoint = WatchEndpoint(song.id),
-                                            preloadItem = mostPlayedSongs.firstOrNull()?.toMediaMetadata(),
-                                        ),
-                                    )
+                                    playerConnection.playQueue(mostPlayedQueue(mostPlayedSongsStats, mostPlayedSongs, song.id))
                                 }
                             }
                         },

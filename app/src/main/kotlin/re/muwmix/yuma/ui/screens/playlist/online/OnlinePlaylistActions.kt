@@ -33,6 +33,7 @@ import re.muwmix.yuma.ui.menu.YouTubeSongMenu
 import re.muwmix.yuma.ui.screens.playlist.download.PlaylistDownloadLauncherState
 import re.muwmix.yuma.ui.screens.playlist.download.loadFullYoutubePlaylistSeeds
 import re.muwmix.yuma.ui.screens.playlist.download.youtubePlaylistDownloadJobId
+import re.muwmix.yuma.extensions.toMediaItem
 import re.muwmix.yuma.ui.utils.HeaderDownloadState
 import re.muwmix.yuma.ui.utils.activeDownloadIds
 import re.muwmix.yuma.ui.utils.sendRemoveDownloads
@@ -188,6 +189,8 @@ fun rememberOnlinePlaylistActions(
                         playerConnection.player.togglePlayPause()
                     } else {
                         val currentPlaylist = playlist ?: return@OnlinePlaylistActions
+                        // Fallback: if YouTube.next() fails, the songs already loaded here keep Next working.
+                        val loaded = songs
                         playerConnection.playQueue(
                             YouTubeQueue.playlist(
                                 endpoint =
@@ -199,6 +202,9 @@ fun rememberOnlinePlaylistActions(
                                                     ?.params,
                                         ),
                                 preloadItem = song.item.second.toMediaMetadata(),
+                                fallbackItems = loaded.map { it.toMediaItem() },
+                                fallbackStartIndex = loaded.indexOfFirst { it.id == song.item.second.id }.coerceAtLeast(0),
+                                fallbackTitle = currentPlaylist.title,
                             ),
                         )
                     }

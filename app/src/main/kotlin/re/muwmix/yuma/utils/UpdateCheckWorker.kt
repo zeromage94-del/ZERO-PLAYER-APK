@@ -7,6 +7,7 @@
 package re.muwmix.yuma.utils
 
 import android.content.Context
+import kotlin.coroutines.cancellation.CancellationException
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.flow.first
@@ -71,6 +72,8 @@ class UpdateCheckWorker(
             }
 
             Result.success()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.retry()
         }

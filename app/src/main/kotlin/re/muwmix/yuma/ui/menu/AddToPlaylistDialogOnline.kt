@@ -183,8 +183,8 @@ fun AddToPlaylistDialogOnline(
         )
     }
 
-    if (showResultDialog && processingSummary != null) {
-        val summary = processingSummary!!
+    val summary = processingSummary
+    if (showResultDialog && summary != null) {
         AddToPlaylistOnlineResultDialog(
             summary = summary,
             onDismissResult = { showResultDialog = false },

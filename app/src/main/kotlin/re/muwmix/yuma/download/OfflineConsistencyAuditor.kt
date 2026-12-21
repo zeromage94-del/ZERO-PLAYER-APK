@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import re.muwmix.yuma.constants.DownloadLocationUriKey
 import re.muwmix.yuma.db.MusicDatabase
+import re.muwmix.yuma.playback.resolvers.LocalAudioIndex
 import re.muwmix.yuma.utils.dataStore
 import re.muwmix.yuma.utils.getAsync
 import java.io.File
@@ -53,6 +54,20 @@ object OfflineConsistencyPlanner {
             !hasHealthyFlac && !hasHealthyMp3
         }
     }
+
+    /**
+     * Músicas locais (MediaStore) cujo arquivo sumiu do aparelho. Só entram as que têm um URI
+     * `content://` ou `file://` como ID: as outras não dá para conferir.
+     */
+    fun findMissingLocalSongs(
+        localSongs: List<OfflineCandidateSong>,
+        fileExists: (String) -> Boolean,
+    ): List<OfflineCandidateSong> =
+        localSongs.filter { song ->
+            song.isLocal &&
+                (song.id.startsWith("content://") || song.id.startsWith("file://")) &&
+                !fileExists(song.id)
+        }
 }
 
 /**
@@ -68,13 +83,26 @@ object OfflineConsistencyAuditor {
     ): OfflineAuditReport = withContext(Dispatchers.IO) {
         val appContext = context.applicationContext
         val stalePartRemoved = cleanStalePartFiles(appContext)
-        val downloadedSongs = database.allSongs().first().filter { it.song.dateDownload != null }
+        val allSongs = database.allSongs().first()
+        // Registros da varredura local cujo arquivo foi apagado no gerenciador de arquivos.
+        val missingLocal =
+            OfflineConsistencyPlanner.findMissingLocalSongs(
+                localSongs = allSongs.filter { it.song.isLocal }.map { OfflineCandidateSong(it.song.id, it.song.title, isLocal = true) },
+                fileExists = { id -> isReadable(appContext, Uri.parse(id)) },
+            )
+        if (missingLocal.isNotEmpty()) {
+            database.transaction {
+                missingLocal.map { it.id }.chunked(SQL_BATCH).forEach(::deleteSongsByIds)
+            }
+        }
+        LocalAudioIndex.purgeMissing(appContext)
+        val downloadedSongs = allSongs.filter { it.song.dateDownload != null && it.song.id !in missingLocal.mapTo(HashSet()) { m -> m.id } }
         if (downloadedSongs.isEmpty()) {
             return@withContext OfflineAuditReport(
                 checked = 0,
                 valid = 0,
-                repaired = 0,
-                orphanedTitles = emptyList(),
+                repaired = missingLocal.size,
+                orphanedTitles = missingLocal.map { it.title },
                 stalePartFilesRemoved = stalePartRemoved,
             )
         }
@@ -105,8 +133,8 @@ object OfflineConsistencyAuditor {
         OfflineAuditReport(
             checked = downloadedSongs.size,
             valid = downloadedSongs.size - orphaned.size,
-            repaired = orphaned.size,
-            orphanedTitles = orphaned.map { it.title },
+            repaired = orphaned.size + missingLocal.size,
+            orphanedTitles = orphaned.map { it.title } + missingLocal.map { it.title },
             stalePartFilesRemoved = stalePartRemoved,
         )
     }
@@ -137,14 +165,15 @@ object OfflineConsistencyAuditor {
         val out = ArrayList<String>()
         val treeUriString = context.dataStore.getAsync(DownloadLocationUriKey, "")
         if (treeUriString.isNotEmpty()) {
-            val root = DocumentFile.fromTreeUri(context, Uri.parse(treeUriString))
+            val root = runCatching { DocumentFile.fromTreeUri(context, Uri.parse(treeUriString)) }.getOrNull()
             if (root != null && root.isDirectory) {
                 walkSaf(context, root, out)
             }
-        } else {
-            // Pasta padrão (Music/ZeroPlayer, gravada via MediaStore no Android 10+) e a legada
-            // (Music/YumaPlayer): sem isso, downloads novos seriam tratados como órfãos.
-            for (entry in DownloadStorage.defaultRootEntries(context)) {
+        }
+        // Sempre também as pastas padrão (Music/ZeroPlayer, Music/YumaPlayer) e a legada (Download/Zeroplayer),
+        // as mesmas que o catálogo de downloads lê: um download antigo fica lá mesmo com uma pasta SAF escolhida.
+        run {
+            for (entry in DownloadStorage.allDownloadRootEntries(context)) {
                 val name = entry.name
                 when {
                     name.endsWith(".flac", ignoreCase = true) -> {
@@ -178,6 +207,17 @@ object OfflineConsistencyAuditor {
             }
         }
     }
+
+    private const val SQL_BATCH = 500
+
+    private fun isReadable(context: Context, uri: Uri): Boolean =
+        runCatching {
+            if (uri.scheme == "file") {
+                File(requireNotNull(uri.path)).isFile
+            } else {
+                context.contentResolver.openFileDescriptor(uri, "r")?.use { true } ?: false
+            }
+        }.getOrElse { it is SecurityException }
 
     private fun readHeader(open: () -> InputStream?): ByteArray =
         try {

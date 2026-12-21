@@ -351,6 +351,10 @@ internal object PlaybackFallbackLadderResolver {
                     } else {
                         Timber.tag(TAG).w(statusMessage)
                     }
+                    if (isLoginRecovery && canUseLoggedInPlayback) {
+                        // Cookie salvo e mesmo assim "Faça login": a sessão expirou, não é falta de login.
+                        re.muwmix.yuma.utils.YtmSessionHealth.reportLoginRequiredWhileLoggedIn()
+                    }
                     if (isLoginRecovery) {
                         gateFailure =
                             PlaybackErrorMapper.PlaybackGateFailure(

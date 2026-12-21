@@ -168,6 +168,8 @@ internal class PlaybackHistoryStore(
         }
     } catch (_: SQLException) {
         null
+    } catch (e: CancellationException) {
+        throw e
     } catch (throwable: Throwable) {
         reportException(throwable)
         null
@@ -304,6 +306,8 @@ internal class PlaybackHistoryStore(
                         incrementTotalPlayTime(mediaId, playbackStats.totalPlayTimeMs)
                     }
                 } catch (_: SQLException) {
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (throwable: Throwable) {
                     reportException(throwable)
                 }

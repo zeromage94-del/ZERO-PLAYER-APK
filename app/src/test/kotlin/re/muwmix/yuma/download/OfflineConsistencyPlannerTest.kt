@@ -41,4 +41,19 @@ class OfflineConsistencyPlannerTest {
         )
         assertTrue(orphaned.isEmpty())
     }
+
+    @Test
+    fun `local songs whose file was deleted outside the app are found`() {
+        val songs = listOf(
+            OfflineCandidateSong(id = "content://media/external/audio/media/1", title = "Ainda Aqui", isLocal = true),
+            OfflineCandidateSong(id = "content://media/external/audio/media/2", title = "Apagada", isLocal = true),
+            OfflineCandidateSong(id = "local_hash_3", title = "Sem URI", isLocal = true),
+            OfflineCandidateSong(id = "yt_4", title = "Do YouTube", isLocal = false),
+        )
+        val existing = setOf("content://media/external/audio/media/1")
+
+        val missing = OfflineConsistencyPlanner.findMissingLocalSongs(songs) { it in existing }
+
+        assertEquals(listOf("content://media/external/audio/media/2"), missing.map { it.id })
+    }
 }

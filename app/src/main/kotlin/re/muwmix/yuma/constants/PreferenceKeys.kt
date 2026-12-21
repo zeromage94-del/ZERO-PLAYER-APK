@@ -15,9 +15,7 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 
-val ShowCodecInfoKey = booleanPreferencesKey("showCodecInfo")
 val ShowInlineLyricsKey = booleanPreferencesKey("showInlineLyrics")
-val AlbumCoverGlowKey = booleanPreferencesKey("albumCoverGlow")
 
 val LastVibrantColorKey = intPreferencesKey("lastVibrantColor")
 val LastDarkMutedColorKey = intPreferencesKey("lastDarkMutedColor")
@@ -59,24 +57,16 @@ val FontPreferenceKey = stringPreferencesKey("fontPreference")
 val CustomFontUriKey = stringPreferencesKey("customFontUri")
 val CustomFontNameKey = stringPreferencesKey("customFontName")
 val DefaultOpenTabKey = stringPreferencesKey("defaultOpenTab")
-val GridItemsSizeKey = stringPreferencesKey("gridItemSize")
-val SliderStyleKey = stringPreferencesKey("sliderStyle")
 val SwipeToSongKey = booleanPreferencesKey("SwipeToSong")
 val PlayerDesignStyleKey = stringPreferencesKey("playerDesignStyle")
-val HidePlayerThumbnailKey = booleanPreferencesKey("hidePlayerThumbnail")
 val CropThumbnailToSquareKey = booleanPreferencesKey("cropThumbnailToSquare")
 
 val SeekExtraSeconds = booleanPreferencesKey("seekExtraSeconds")
 val DisableBlurKey = booleanPreferencesKey("disableBlur")
 val BlurRadiusKey = floatPreferencesKey("blurRadius")
 val BlurNavBarKey = booleanPreferencesKey("blurNavBar")
-val GlassAlphaKey = floatPreferencesKey("glassAlpha")
 
-// Backdrop blur for detail pages
-val BackdropEnabledKey = booleanPreferencesKey("backdropEnabled")
-val BackdropBlurAmountKey = intPreferencesKey("backdropBlurAmount")
 val MiniPlayerLastAnchorKey = intPreferencesKey("miniPlayerLastAnchor")
-val MiniPlayerBackgroundStyleKey = stringPreferencesKey("miniPlayerBackgroundStyle")
 val HomeBackgroundStyleKey = stringPreferencesKey("homeBackgroundStyle")
 
 val RandomHomeBackgroundOnStartupKey = booleanPreferencesKey("randomHomeBackgroundOnStartup")
@@ -123,6 +113,7 @@ val ProxyPasswordKey = stringPreferencesKey("proxyPassword")
 val ProxyTypeKey = stringPreferencesKey("proxyType")
 val EnableDnsOverHttpsKey = booleanPreferencesKey("enableDnsOverHttps")
 val DnsOverHttpsProviderKey = stringPreferencesKey("dnsOverHttpsProvider")
+val CustomDnsUrlKey = stringPreferencesKey("customDnsUrl")
 val StreamBypassProxyKey = booleanPreferencesKey("streamBypassProxy")
 val IpRotationEnabledKey = booleanPreferencesKey("ipRotationEnabled")
 val YtmSyncKey = booleanPreferencesKey("ytmSync")
@@ -133,6 +124,8 @@ val LocalSongsIncludedFoldersKey = stringSetPreferencesKey("local_songs_included
 val LocalSongsExcludedFoldersKey = stringSetPreferencesKey("local_songs_excluded_folders")
 val LocalSongsSortTypeKey = stringPreferencesKey("local_songs_sort_type")
 val LocalSongsSortDescendingKey = booleanPreferencesKey("local_songs_sort_descending")
+val SpotifyLikedSortTypeKey = stringPreferencesKey("spotify_liked_sort_type")
+val SpotifyLikedSortDescendingKey = booleanPreferencesKey("spotify_liked_sort_descending")
 
 /** Chave da API OpenRouter cifrada (Keystore AES-GCM, Base64 de IV+ciphertext). */
 val OpenRouterApiKeyEncryptedKey = stringPreferencesKey("openrouter_api_key_enc")
@@ -155,8 +148,7 @@ val AutoDownloadLyricsWithFlacKey = booleanPreferencesKey("autoDownloadLyricsWit
 val RemoveYoutubeCopyAfterFlacUpgradeKey = booleanPreferencesKey("removeYoutubeCopyAfterFlacUpgrade")
 val AudioQualityKey = stringPreferencesKey("audioQuality")
 
-val NetworkMeteredKey = booleanPreferencesKey("networkMetered")
-val LowDataModeKey = NetworkMeteredKey
+val LowDataModeKey = booleanPreferencesKey("networkMetered")
 
 enum class AudioQuality {
     AUTO,
@@ -210,8 +202,6 @@ val CrossmixTempoKey = stringPreferencesKey("crossmixTempo")
 val CrossmixStyleKey = stringPreferencesKey("crossmixStyle")
 val CrossmixStuntsKey = booleanPreferencesKey("crossmixStunts")
 val CrossmixAlwaysMixKey = booleanPreferencesKey("crossmixAlwaysMix")
-val SkipBlendKey = booleanPreferencesKey("skipBlend")
-val SkipBlendAheadKey = intPreferencesKey("skipBlendAhead")
 
 const val CrossmixStyleAuto = "AUTO"
 const val SkipBlendAheadMax = 4
@@ -313,8 +303,6 @@ val DisableScreenshotKey = booleanPreferencesKey("disableScreenshot")
 val ChipSortTypeKey = stringPreferencesKey("chipSortType")
 val SongSortTypeKey = stringPreferencesKey("songSortType")
 val SongSortDescendingKey = booleanPreferencesKey("songSortDescending")
-val PlaylistSongSortTypeKey = stringPreferencesKey("playlistSongSortType")
-val PlaylistSongSortDescendingKey = booleanPreferencesKey("playlistSongSortDescending")
 val AutoPlaylistSongSortTypeKey = stringPreferencesKey("autoPlaylistSongSortType")
 val AutoPlaylistSongSortDescendingKey = booleanPreferencesKey("autoPlaylistSongSortDescending")
 val ArtistSortTypeKey = stringPreferencesKey("artistSortType")
@@ -325,22 +313,13 @@ val PlaylistSortTypeKey = stringPreferencesKey("playlistSortType")
 val PlaylistSortDescendingKey = booleanPreferencesKey("playlistSortDescending")
 val ArtistSongSortTypeKey = stringPreferencesKey("artistSongSortType")
 val ArtistSongSortDescendingKey = booleanPreferencesKey("artistSongSortDescending")
-val MixSortTypeKey = stringPreferencesKey("mixSortType")
-val MixSortDescendingKey = booleanPreferencesKey("albumSortDescending")
 
 val SongFilterKey = stringPreferencesKey("songFilter")
 val ArtistFilterKey = stringPreferencesKey("artistFilter")
 val AlbumFilterKey = stringPreferencesKey("albumFilter")
 
-val LastLikeSongSyncKey = longPreferencesKey("last_like_song_sync")
-val LastLibSongSyncKey = longPreferencesKey("last_library_song_sync")
-val LastAlbumSyncKey = longPreferencesKey("last_album_sync")
-val LastArtistSyncKey = longPreferencesKey("last_artist_sync")
-val LastPlaylistSyncKey = longPreferencesKey("last_playlist_sync")
 val LastSpotifySyncKey = longPreferencesKey("lastSpotifySync")
 
-val ArtistViewTypeKey = stringPreferencesKey("artistViewType")
-val AlbumViewTypeKey = stringPreferencesKey("albumViewType")
 
 val QuickPicksKey = stringPreferencesKey("discover")
 
@@ -526,13 +505,7 @@ enum class HomeBackgroundStyle {
     MESH,
 }
 
-// Keys for customized background
-val PlayerCustomImageUriKey = stringPreferencesKey("playerCustomImageUri")
-val PlayerCustomBlurKey = floatPreferencesKey("playerCustomBlur")
-val PlayerCustomContrastKey = floatPreferencesKey("playerCustomContrast")
-val PlayerCustomBrightnessKey = floatPreferencesKey("playerCustomBrightness")
 
-val LyricsAnimationStyleKey = stringPreferencesKey("lyricsAnimationStyle")
 
 enum class LyricsAnimationStyle {
     NONE,
@@ -552,13 +525,11 @@ val TopSize = stringPreferencesKey("topSize")
 val HISTORY_DURATION_LEGACY_FLOAT_KEY = floatPreferencesKey("historyDuration")
 val HistoryDuration = intPreferencesKey("historyDuration")
 
-val PlayerButtonsStyleKey = stringPreferencesKey("player_buttons_style")
 val PlayerBackgroundStyleKey = stringPreferencesKey("playerBackgroundStyle")
 val ShowLyricsKey = booleanPreferencesKey("showLyrics")
 val ShowLyricsPlayerControlsKey = booleanPreferencesKey("showLyricsPlayerControls")
 val ShowLyricsRomanizationKey = booleanPreferencesKey("showLyricsRomanization")
 val ShowLyricsTranslationKey = booleanPreferencesKey("showLyricsTranslation")
-val LyricsTextPositionKey = stringPreferencesKey("lyricsTextPosition")
 val LyricsClickKey = booleanPreferencesKey("lyricsClick")
 val LyricsScrollKey = booleanPreferencesKey("lyricsScrollKey")
 val LyricsRomanizeJapaneseKey = booleanPreferencesKey("lyricsRomanizeJapanese")
@@ -575,8 +546,6 @@ val PlayerVolumeKey = floatPreferencesKey("playerVolume")
 val RepeatModeKey = intPreferencesKey("repeatMode")
 
 val SearchSourceKey = stringPreferencesKey("searchSource")
-val SwipeThumbnailKey = booleanPreferencesKey("swipeThumbnail")
-val SwipeSensitivityKey = floatPreferencesKey("swipeSensitivity")
 
 enum class SearchSource {
     LOCAL,
@@ -732,11 +701,7 @@ val CountryCodeToName =
         "AE" to "United Arab Emirates",
     )
 
-// App rating / star prompt preferences
-val LaunchCountKey = intPreferencesKey("launch_count")
 val OnboardingCompletedKey = booleanPreferencesKey("onboarding_completed")
-val HasPressedStarKey = booleanPreferencesKey("has_pressed_star")
-val RemindAfterKey = intPreferencesKey("remind_after")
 
 // Update settings
 val EnableUpdateNotificationKey = booleanPreferencesKey("enableUpdateNotification")

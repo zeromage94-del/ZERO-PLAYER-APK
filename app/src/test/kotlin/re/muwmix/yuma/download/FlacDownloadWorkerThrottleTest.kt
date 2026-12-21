@@ -9,22 +9,24 @@ class FlacDownloadWorkerThrottleTest {
 
     @Test
     fun parallelSegmentsScaleWithFileSize() {
+        // Anti-bloqueio: no máximo 2 conexões por faixa, e só em arquivos Hi-Res grandes.
         assertEquals(1, FlacDownloadWorker.parallelSegmentsFor(512 * 1024L))
-        assertEquals(2, FlacDownloadWorker.parallelSegmentsFor(8L * 1024L * 1024L))
-        assertEquals(4, FlacDownloadWorker.parallelSegmentsFor(35L * 1024L * 1024L))
+        assertEquals(1, FlacDownloadWorker.parallelSegmentsFor(8L * 1024L * 1024L))
+        assertEquals(2, FlacDownloadWorker.parallelSegmentsFor(35L * 1024L * 1024L))
+        assertEquals(2, FlacDownloadWorker.parallelSegmentsFor(512L * 1024L * 1024L))
     }
 
     @Test
     fun parallelChunksAreSmallBlocksNeverFewerThanConnections() {
         val mb = 1024L * 1024L
-        // 8 MB: 2 conexões, então 2 blocos (um por conexão).
-        assertEquals(2, FlacDownloadWorker.parallelChunksFor(8L * mb))
+        // 8 MB: 1 conexão e 1 bloco.
+        assertEquals(1, FlacDownloadWorker.parallelChunksFor(8L * mb))
         // 110 MB Hi-Res: blocos de 8 MB -> 14 (o último menor).
         assertEquals(14, FlacDownloadWorker.parallelChunksFor(110L * mb))
         // Exatamente múltiplo de 8 MB não cria bloco vazio.
         assertEquals(16, FlacDownloadWorker.parallelChunksFor(128L * mb))
-        // 20 MB: 4 conexões mesmo com só 3 blocos de 8 MB.
-        assertEquals(4, FlacDownloadWorker.parallelChunksFor(20L * mb))
+        // 20 MB: 2 conexões e 3 blocos de 8 MB (o último menor).
+        assertEquals(3, FlacDownloadWorker.parallelChunksFor(20L * mb))
     }
 
     @Test
@@ -65,6 +67,16 @@ class FlacDownloadWorkerThrottleTest {
                 lastGlobalAtNs = t0,
             ),
         )
+    }
+
+    @Test
+    fun startErrorAndSummaryNotificationsShareTheGlobalInterval() = kotlinx.coroutines.runBlocking {
+        // Toda notificação passa pelo mesmo intervalo global (1,2 s), também as de início e de erro.
+        FlacDownloadWorker.awaitNotificationSlot()
+        val start = System.nanoTime()
+        FlacDownloadWorker.awaitNotificationSlot()
+        val elapsedMs = (System.nanoTime() - start) / 1_000_000L
+        assertTrue("waited only $elapsedMs ms", elapsedMs >= 1_100L)
     }
 
     @Test

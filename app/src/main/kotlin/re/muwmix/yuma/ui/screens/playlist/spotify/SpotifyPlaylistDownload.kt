@@ -311,6 +311,7 @@ object SpotifyPlaylistDownload {
                     trackNumber = trackNumber,
                     replacePending = metadata.id in pendingQobuz.otherFormat,
                     fromBatch = true,
+                    isrc = metadata.isrc,
                 )
                 PlaylistTrackEvent.Queued(metadata.id, metadata.title, artistStr, albumStr)
             }

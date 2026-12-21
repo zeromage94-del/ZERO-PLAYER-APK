@@ -101,10 +101,29 @@ class TrackQueryTest {
             ),
             TrackQuery(artist = "Wiz Khalifa, Snoop Dogg", title = "Young, Wild & Free (part. Bruno Mars)").searchTerms(),
         )
-        // "Partita" não é crédito: o título fica como está.
+        // "Partita" não é crédito: o título fica como está; só o último recurso tira os parênteses.
         assertEquals(
-            listOf("Bach Partita (Partita No. 2)"),
+            listOf("Bach Partita (Partita No. 2)", "Bach Partita"),
             TrackQuery(artist = "Bach", title = "Partita (Partita No. 2)").searchTerms(),
         )
+    }
+
+    @Test
+    fun `normalized title drops featurings, remaster suffixes and bracket tags`() {
+        assertEquals("Young, Wild & Free", TrackQuery.normalizedTitle("Young, Wild & Free (part. Bruno Mars)"))
+        assertEquals("Fall in Love", TrackQuery.normalizedTitle("Fall in Love (feat. Gus Dapperton)"))
+        assertEquals("Song", TrackQuery.normalizedTitle("Song (ft. Someone)"))
+        assertEquals("Hino", TrackQuery.normalizedTitle("Hino [Rádio]"))
+        assertEquals("Hey Jude", TrackQuery.normalizedTitle("Hey Jude - 2004 Remaster"))
+        assertEquals("Sweater Weather", TrackQuery.normalizedTitle("Sweater Weather (Slowed + Reverb)"))
+        assertEquals("Plain", TrackQuery.normalizedTitle("Plain"))
+    }
+
+    @Test
+    fun `bracket tags that are not benign add a last search term without them`() {
+        val query = TrackQuery(artist = "Artist", title = "Sweater Weather (Slowed + Reverb)")
+        val terms = query.searchTerms()
+        assertEquals("Artist Sweater Weather (Slowed + Reverb)", terms.first())
+        assertEquals("Artist Sweater Weather", terms.last())
     }
 }

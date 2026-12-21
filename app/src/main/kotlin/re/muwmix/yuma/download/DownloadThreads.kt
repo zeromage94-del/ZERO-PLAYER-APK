@@ -32,8 +32,8 @@ internal fun backgroundThreadFactory(
     }
 }
 
-/** 4 faixas x até 4 segmentos de rede (Hi-Res), 3 gravações de tags e 1 de folga. */
-private const val FLAC_DOWNLOAD_THREADS = 20
+/** 2 faixas x até 2 segmentos de rede (Hi-Res), gravação de tags e folga. */
+private const val FLAC_DOWNLOAD_THREADS = 6
 
 /** Cópia de bytes, capa e tags dos downloads FLAC/MP3. As threads ociosas terminam sozinhas. */
 internal val FlacDownloadDispatcher: CoroutineDispatcher by lazy {

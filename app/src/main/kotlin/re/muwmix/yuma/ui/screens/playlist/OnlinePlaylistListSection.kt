@@ -54,6 +54,7 @@ import re.muwmix.yuma.constants.SwipeToSongKey
 import re.muwmix.yuma.extensions.toMediaItem
 import re.muwmix.yuma.innertube.models.PlaylistItem
 import re.muwmix.yuma.innertube.models.SongItem
+import re.muwmix.yuma.ui.component.longListItemAnimation
 import re.muwmix.yuma.ui.component.DraggableScrollbar
 import re.muwmix.yuma.ui.component.SwipeToSongBox
 import re.muwmix.yuma.ui.component.YumaEmptyState
@@ -268,12 +269,12 @@ fun LazyItemScope.OnlinePlaylistSongRow(
     if (swipeEnabled) {
         SwipeToSongBox(
             mediaItem = songItem.toMediaItem(),
-            modifier = modifier.fillMaxWidth().animateItem(),
+            modifier = modifier.fillMaxWidth().then(longListItemAnimation()),
         ) {
             rowContent(Modifier)
         }
     } else {
-        rowContent(modifier.animateItem())
+        rowContent(modifier.then(longListItemAnimation()))
     }
 }
 

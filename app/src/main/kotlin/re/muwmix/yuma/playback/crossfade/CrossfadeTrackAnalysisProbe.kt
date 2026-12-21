@@ -10,6 +10,7 @@
 package re.muwmix.yuma.playback.crossfade
 
 import re.muwmix.yuma.playback.engine.*
+import kotlin.coroutines.cancellation.CancellationException
 
 import re.muwmix.yuma.playback.PlaybackConstants
 
@@ -208,6 +209,8 @@ internal fun MusicService.kickOffTrackAnalysis(mediaId: String, mediaItem: Media
                 analyzeCachedTrack(mediaId, durationSeconds = durationSeconds)
                 return@launch
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Timber.tag(PlaybackConstants.TAG).v(e, "Background TrackAnalyzer failed for mediaId=$mediaId")
         }

@@ -39,7 +39,7 @@ class OnlinePlaylistViewModel
         savedStateHandle: SavedStateHandle,
         private val database: MusicDatabase,
     ) : ViewModel() {
-        val playlistId = savedStateHandle.get<String>("playlistId")!!
+        val playlistId = savedStateHandle.get<String>("playlistId").orEmpty()
 
         private val _playlist = MutableStateFlow<PlaylistItem?>(null)
         val playlist = _playlist.asStateFlow()

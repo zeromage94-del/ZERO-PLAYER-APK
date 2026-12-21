@@ -242,7 +242,7 @@ fun SimilarRecommendationsTitle(
         onClick = {
             when (recommendation.title) {
                 is Song -> {
-                    navController.navigate("album/${recommendation.title.album!!.id}")
+                    recommendation.title.album?.let { album -> navController.navigate("album/${album.id}") }
                 }
 
                 is Album -> {

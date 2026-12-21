@@ -9,6 +9,7 @@ package re.muwmix.yuma.ui.screens.library
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
@@ -20,6 +21,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -69,6 +71,11 @@ import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.YumaSegmentPosition
 import re.muwmix.yuma.utils.rememberEnumPreference
 import re.muwmix.yuma.utils.rememberPreference
+import androidx.compose.ui.res.stringResource
+import re.muwmix.yuma.ui.menu.SpotifyCollectionAction
+import re.muwmix.yuma.ui.menu.SpotifyPlaylistMenu
+import re.muwmix.yuma.ui.menu.loadSpotifyPlaylistTracks
+import re.muwmix.yuma.ui.menu.runSpotifyCollectionAction
 import re.muwmix.yuma.ui.screens.library.LibraryPlaylistsViewModel
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -95,7 +102,15 @@ fun LibraryPlaylistsScreen(
     val spotifyAccountState by spotifyAccountViewModel.uiState.collectAsStateWithLifecycle()
     val likedSongsTotal by spotifyLibraryViewModel.likedSongsTotal.collectAsStateWithLifecycle()
     val isSpotifyActive = enableSpotify && (spotifyAccountState.isAuthenticated || spDc.isNotBlank())
-    val showSpotifyLikedSongs = isSpotifyActive && (likedSongsTotal > 0 || spotifyAccountState.isAuthenticated)
+    var query by rememberSaveable { mutableStateOf("") }
+    var sourceFilter by rememberSaveable { mutableStateOf(PlaylistSourceFilter.ALL) }
+    val likedTitle = stringResource(R.string.spotify_liked_songs)
+    val showSpotifyLikedSongs =
+        isSpotifyActive &&
+            (likedSongsTotal > 0 || spotifyAccountState.isAuthenticated) &&
+            sourceFilter != PlaylistSourceFilter.APP &&
+            matchesPlaylistQuery(likedTitle, query)
+    val spotifyPlaylists by spotifyLibraryViewModel.sortedPlaylists.collectAsStateWithLifecycle()
 
     val playSpotifyLikedSongs: () -> Unit = {
         playerConnection?.let { conn ->
@@ -131,16 +146,57 @@ fun LibraryPlaylistsScreen(
     var showHidden by rememberSaveable { mutableStateOf(false) }
 
     val visiblePlaylists =
-        remember(playlists, selectedTagIds, filteredPlaylistIds, showHidden) {
+        remember(playlists, selectedTagIds, filteredPlaylistIds, showHidden, query, sourceFilter) {
             val filterIds = filteredPlaylistIds
+            if (sourceFilter == PlaylistSourceFilter.SPOTIFY) return@remember emptyList()
             playlists.filter { playlist ->
                 val name = playlist.playlist.name
-                val matchesName = !name.contains("episode", ignoreCase = true)
+                val matchesName = !name.contains("episode", ignoreCase = true) && matchesPlaylistQuery(name, query)
                 val matchesTags = selectedTagIds.isEmpty() || (filterIds != null && playlist.id in filterIds)
                 val matchesVisibility = showHidden || !playlist.playlist.isHidden
                 matchesName && matchesTags && matchesVisibility
             }
         }
+    // Playlists da conta do Spotify ao lado das do app; as já copiadas para o app aparecem só uma vez.
+    val visibleSpotifyPlaylists =
+        remember(isSpotifyActive, spotifyPlaylists, playlists, sourceFilter, query, selectedTagIds) {
+            if (!isSpotifyActive || selectedTagIds.isNotEmpty()) {
+                emptyList()
+            } else {
+                visibleSpotifyLibraryPlaylists(
+                    playlists = spotifyPlaylists,
+                    filter = sourceFilter,
+                    query = query,
+                    copiedSpotifyIds = playlists.mapNotNullTo(hashSetOf()) { it.playlist.spotifyId },
+                )
+            }
+        }
+    val isFiltering = query.isNotBlank() || sourceFilter != PlaylistSourceFilter.ALL
+    val openSpotifyPlaylist: (re.muwmix.yuma.spotify.models.SpotifyPlaylist) -> Unit = { playlist ->
+        navController.navigate("spotify_playlist/${playlist.id}")
+    }
+    val playSpotifyPlaylist: (re.muwmix.yuma.spotify.models.SpotifyPlaylist) -> Unit = { playlist ->
+        runSpotifyCollectionAction(
+            scope = coroutineScope,
+            context = context,
+            playerConnection = playerConnection,
+            title = playlist.name,
+            action = SpotifyCollectionAction.PLAY,
+            loadTracks = { loadSpotifyPlaylistTracks(playlist.id) },
+            onDone = {},
+        )
+    }
+    val openSpotifyPlaylistMenu: (re.muwmix.yuma.spotify.models.SpotifyPlaylist) -> Unit = { playlist ->
+        haptics.longPress()
+        menuState.show {
+            SpotifyPlaylistMenu(
+                playlist = playlist,
+                navController = navController,
+                onOpen = { openSpotifyPlaylist(playlist) },
+                onDismiss = menuState::dismiss,
+            )
+        }
+    }
     val mutablePlaylists = remember { mutableStateListOf<Playlist>() }
 
     var isGridView by rememberSaveable { mutableStateOf(false) }
@@ -207,6 +263,14 @@ fun LibraryPlaylistsScreen(
                 filterContent = filterContent,
             )
 
+            LibraryPlaylistSearchRow(
+                query = query,
+                onQueryChange = { query = it },
+                sourceFilter = sourceFilter,
+                onSourceFilterChange = { sourceFilter = it },
+                showSourceFilter = isSpotifyActive,
+            )
+
             // Main Content
             if (isGridView) {
                 LazyVerticalGrid(
@@ -234,7 +298,7 @@ fun LibraryPlaylistsScreen(
                         }
                     }
 
-                    if (visiblePlaylists.isEmpty()) {
+                    if (visiblePlaylists.isEmpty() && visibleSpotifyPlaylists.isEmpty()) {
                         if (selectedTagIds.isEmpty() || filteredPlaylistIds != null) {
                             item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(2) }, key = KEY_EMPTY_PLAYLISTS_GRID) {
                                 LibraryEmptyState(
@@ -276,10 +340,24 @@ fun LibraryPlaylistsScreen(
                             )
                         }
                     }
+                    items(
+                        items = visibleSpotifyPlaylists,
+                        key = { playlist -> "spotify_playlist_${playlist.id}" },
+                        span = { GridItemSpan(maxLineSpan) },
+                        contentType = { CONTENT_TYPE_SPOTIFY_PLAYLIST },
+                    ) { playlist ->
+                        SpotifyPlaylistListRow(
+                            playlist = playlist,
+                            onClick = { openSpotifyPlaylist(playlist) },
+                            onPlay = { playSpotifyPlaylist(playlist) },
+                            onMenuClick = { openSpotifyPlaylistMenu(playlist) },
+                        )
+                    }
                 }
             } else {
                 val listPlaylists = if (sortType == PlaylistSortType.CUSTOM) mutablePlaylists else visiblePlaylists
-                val showDragHandles = sortType == PlaylistSortType.CUSTOM && !locked
+                // Arrastar com busca ou filtro ligados reordenaria uma lista parcial: só na lista inteira.
+                val showDragHandles = sortType == PlaylistSortType.CUSTOM && !locked && !isFiltering
                 LazyColumn(
                     state = lazyListState,
                     contentPadding = LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Bottom).asPaddingValues(),
@@ -303,7 +381,7 @@ fun LibraryPlaylistsScreen(
                         }
                     }
 
-                    if (listPlaylists.isEmpty()) {
+                    if (listPlaylists.isEmpty() && visibleSpotifyPlaylists.isEmpty()) {
                         if (selectedTagIds.isEmpty() || filteredPlaylistIds != null) {
                             item(key = KEY_EMPTY_PLAYLISTS) {
                                 LibraryEmptyState(
@@ -323,12 +401,19 @@ fun LibraryPlaylistsScreen(
                             ReorderableItem(
                                 state = reorderableState,
                                 key = playlist.id,
-                                modifier =
-                                    Modifier.graphicsLayer {
-                                        compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
-                                    },
-                            ) {
+                            ) { isDragging ->
+                                // Camada offscreen só durante o arraste: em todos os itens o tempo todo ela
+                                // custava uma textura por linha a cada frame de scroll.
                                 PlaylistListCard(
+                                    modifier =
+                                        Modifier.graphicsLayer {
+                                            compositingStrategy =
+                                                if (isDragging) {
+                                                    androidx.compose.ui.graphics.CompositingStrategy.Offscreen
+                                                } else {
+                                                    androidx.compose.ui.graphics.CompositingStrategy.Auto
+                                                }
+                                        },
                                     playlist = playlist,
                                     position = YumaSegmentPosition.Single,
                                     onClick = {
@@ -359,6 +444,87 @@ fun LibraryPlaylistsScreen(
                             }
                         }
                     }
+                    items(
+                        items = visibleSpotifyPlaylists,
+                        key = { playlist -> "spotify_playlist_${playlist.id}" },
+                        contentType = { CONTENT_TYPE_SPOTIFY_PLAYLIST },
+                    ) { playlist ->
+                        SpotifyPlaylistListRow(
+                            playlist = playlist,
+                            onClick = { openSpotifyPlaylist(playlist) },
+                            onPlay = { playSpotifyPlaylist(playlist) },
+                            onMenuClick = { openSpotifyPlaylistMenu(playlist) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private const val CONTENT_TYPE_SPOTIFY_PLAYLIST = "library_spotify_playlist"
+
+/** Busca por nome e filtro por fonte (todas, do app, do Spotify) da aba Playlists. */
+@Composable
+private fun LibraryPlaylistSearchRow(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    sourceFilter: PlaylistSourceFilter,
+    onSourceFilterChange: (PlaylistSourceFilter) -> Unit,
+    showSourceFilter: Boolean,
+) {
+    androidx.compose.foundation.layout.Column(
+        modifier = Modifier.padding(horizontal = SettingsDimensions.ScreenHorizontalPadding),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        androidx.compose.material3.TextField(
+            value = query,
+            onValueChange = onQueryChange,
+            singleLine = true,
+            placeholder = { androidx.compose.material3.Text(stringResource(R.string.search_playlists)) },
+            leadingIcon = {
+                androidx.compose.material3.Icon(
+                    painter = androidx.compose.ui.res.painterResource(R.drawable.ic_search),
+                    contentDescription = null,
+                )
+            },
+            trailingIcon =
+                if (query.isNotEmpty()) {
+                    {
+                        androidx.compose.material3.IconButton(onClick = { onQueryChange("") }) {
+                            androidx.compose.material3.Icon(
+                                painter = androidx.compose.ui.res.painterResource(R.drawable.close),
+                                contentDescription = null,
+                            )
+                        }
+                    }
+                } else {
+                    null
+                },
+            shape = androidx.compose.foundation.shape.CircleShape,
+            colors =
+                androidx.compose.material3.TextFieldDefaults.colors(
+                    focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                    unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                    disabledIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                ),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (showSourceFilter) {
+            androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PlaylistSourceFilter.entries.forEach { filter ->
+                    re.muwmix.yuma.ui.component.YumaChip(
+                        label =
+                            stringResource(
+                                when (filter) {
+                                    PlaylistSourceFilter.ALL -> R.string.filter_all
+                                    PlaylistSourceFilter.APP -> R.string.playlists_filter_app
+                                    PlaylistSourceFilter.SPOTIFY -> R.string.spotify_integration
+                                },
+                            ),
+                        selected = sourceFilter == filter,
+                        onClick = { onSourceFilterChange(filter) },
+                    )
                 }
             }
         }

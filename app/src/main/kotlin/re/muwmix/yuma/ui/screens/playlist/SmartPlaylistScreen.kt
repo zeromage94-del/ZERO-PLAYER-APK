@@ -18,7 +18,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import dagger.hilt.android.EntryPointAccessors
+import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
@@ -34,6 +38,27 @@ import re.muwmix.yuma.ui.main.LocalDatabase
 import re.muwmix.yuma.ui.main.LocalPlayerConnection
 import re.muwmix.yuma.ui.utils.backToMain
 import re.muwmix.yuma.R
+import re.muwmix.yuma.db.entities.Song
+import re.muwmix.yuma.download.DownloadedTrackCatalogEntryPoint
+import re.muwmix.yuma.download.DownloadedTracks
+import re.muwmix.yuma.extensions.togglePlayPause
+
+/** The download catalog answers whether a downloaded song's file is still on the device. */
+private class CatalogDeviceFiles(private val tracks: DownloadedTracks) : SmartPlaylistEngine.DeviceFiles {
+    private fun Song.find() =
+        tracks.find(
+            title = song.title,
+            artist = artists.joinToString { it.name },
+            durationSec = song.duration.takeIf { it > 0 },
+            album = song.albumName,
+        )
+
+    // Without the duration the catalog cannot be sure, so a name match still counts as present.
+    override fun isOnDevice(song: Song): Boolean =
+        song.find() != null || tracks.mayHave(song.song.title, song.artists.joinToString { it.name })
+
+    override fun isFlacOnDevice(song: Song): Boolean = song.find()?.codec == "flac"
+}
 
 @Composable
 fun SmartPlaylistScreen(
@@ -47,9 +72,21 @@ fun SmartPlaylistScreen(
     val allFormats by database.allFormats().collectAsStateWithLifecycle(initialValue = emptyList())
     val formatsMap = remember(allFormats) { allFormats.associateBy { it.id } }
 
-    val songs = remember(preset, allSongs, formatsMap) {
-        SmartPlaylistEngine.evaluate(preset, allSongs, formatsMap)
+    val context = LocalContext.current
+    val catalog = remember(context) {
+        EntryPointAccessors
+            .fromApplication(context.applicationContext, DownloadedTrackCatalogEntryPoint::class.java)
+            .downloadedTrackCatalog()
     }
+    LaunchedEffect(catalog) { catalog.refresh() }
+    val deviceTracks by catalog.tracks.collectAsStateWithLifecycle()
+    val deviceFiles = remember(deviceTracks) { deviceTracks?.let(::CatalogDeviceFiles) }
+
+    val songs = remember(preset, allSongs, formatsMap, deviceFiles) {
+        SmartPlaylistEngine.evaluate(preset, allSongs, formatsMap, deviceFiles = deviceFiles)
+    }
+    val isPlaying by (playerConnection?.isPlaying ?: remember { MutableStateFlow(false) }).collectAsStateWithLifecycle()
+    val mediaMetadata by (playerConnection?.mediaMetadata ?: remember { MutableStateFlow<re.muwmix.yuma.models.MediaMetadata?>(null) }).collectAsStateWithLifecycle()
 
     val listState = rememberLazyListState()
     val collapseProgress = rememberCollapseProgress(listState)
@@ -124,17 +161,26 @@ fun SmartPlaylistScreen(
                     }
                 }
 
-                itemsIndexed(songs, key = { _, item -> item.id }) { index, song ->
+                itemsIndexed(songs, key = { index, item -> "${item.id}_$index" }) { index, song ->
+                    val isActive = song.song.id == mediaMetadata?.id
                     YumaTrackRow(
                         song = song,
+                        isActive = isActive,
+                        isPlaying = isActive && isPlaying,
                         onClick = {
-                            playerConnection?.playQueue(
-                                ListQueue(
-                                    title = preset.title,
-                                    items = songs.map { it.toMediaItem() },
-                                    startIndex = index,
-                                ),
-                            )
+                            if (isActive) {
+                                playerConnection?.player?.togglePlayPause()
+                            } else {
+                                // Snapshot of what the user sees now: the list may reorder while a song plays.
+                                val snapshot = songs
+                                playerConnection?.playQueue(
+                                    ListQueue(
+                                        title = preset.title,
+                                        items = snapshot.map { it.toMediaItem() },
+                                        startIndex = index.coerceIn(snapshot.indices),
+                                    ),
+                                )
+                            }
                         },
                     )
                 }

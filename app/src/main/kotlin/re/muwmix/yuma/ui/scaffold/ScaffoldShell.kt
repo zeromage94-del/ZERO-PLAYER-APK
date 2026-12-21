@@ -139,13 +139,18 @@ fun ScaffoldShell(
         }
 
         val scaffoldHazeState = rememberScaffoldHazeState(blurNavBar = appState.blurNavBar)
-        val downloadedTracks =
+        val downloadedTrackCatalog =
             remember(activity) {
                 EntryPointAccessors
                     .fromApplication(activity.applicationContext, DownloadedTrackCatalogEntryPoint::class.java)
                     .downloadedTrackCatalog()
-                    .tracks
-            }.collectAsStateWithLifecycle()
+            }
+        val downloadedTracks = downloadedTrackCatalog.tracks.collectAsStateWithLifecycle()
+        // App de volta ao primeiro plano: arquivos apagados no gerenciador de arquivos saem do catálogo e do banco.
+        androidx.lifecycle.compose.LifecycleResumeEffect(downloadedTrackCatalog) {
+            downloadedTrackCatalog.reconcile()
+            onPauseOrDispose { }
+        }
 
         // Texto correndo redesenha a tela inteira sem parar: só vale a bateria enquanto a música toca.
         val isMusicPlaying by remember(playerConnection) { playerConnection?.isPlaying ?: MutableStateFlow(false) }
@@ -156,6 +161,23 @@ fun ScaffoldShell(
         }
 
         val snackbarHostState = remember { SnackbarHostState() }
+        // Sessão do YouTube Music expirada (LOGIN_REQUIRED com cookie salvo): avisa uma vez, discretamente.
+        val ytmSessionExpired by re.muwmix.yuma.utils.YtmSessionHealth.expired.collectAsStateWithLifecycle()
+        val sessionExpiredMessage = androidx.compose.ui.res.stringResource(re.muwmix.yuma.R.string.ytm_session_expired)
+        val sessionExpiredAction = androidx.compose.ui.res.stringResource(re.muwmix.yuma.R.string.ytm_session_expired_action)
+        LaunchedEffect(ytmSessionExpired) {
+            if (!ytmSessionExpired) return@LaunchedEffect
+            re.muwmix.yuma.utils.YtmSessionHealth.acknowledge()
+            val result =
+                snackbarHostState.showSnackbar(
+                    message = sessionExpiredMessage,
+                    actionLabel = sessionExpiredAction,
+                    duration = androidx.compose.material3.SnackbarDuration.Long,
+                )
+            if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) {
+                navController.navigate(re.muwmix.yuma.ui.screens.login.LOGIN_ROUTE)
+            }
+        }
 
         CompositionLocalProvider(
             LocalYumaHaptics provides appState.yumaHaptics,

@@ -78,4 +78,30 @@ class SmartPlaylistEngineTest {
         assertEquals(listOf("yt_1", "content://media/external/audio/media/2"), SmartPlaylistEngine.evaluate(SmartPlaylistPreset.RECENT_30D, all, formats, now).map { it.id })
         assertEquals(2, SmartPlaylistEngine.evaluate(SmartPlaylistPreset.FORGOTTEN, all, formats, now).size)
     }
+
+    @Test
+    fun `drops downloads whose file is gone and finds FLAC without a FormatEntity`() {
+        val now = LocalDateTime.of(2026, 12, 20, 12, 0)
+        val present = makeSong("present", "Still Here", playMs = 10_000, downloaded = now.minusDays(1))
+        val deleted = makeSong("deleted", "Deleted Outside", playMs = 90_000, downloaded = now.minusDays(1))
+        val streamed = makeSong("streamed", "Never Downloaded", playMs = 50_000)
+        val files =
+            object : SmartPlaylistEngine.DeviceFiles {
+                override fun isOnDevice(song: Song) = song.id == "present"
+
+                override fun isFlacOnDevice(song: Song) = song.id == "present"
+            }
+        val all = listOf(present, deleted, streamed)
+
+        assertEquals(
+            listOf("streamed", "present"),
+            SmartPlaylistEngine.evaluate(SmartPlaylistPreset.TOP_50, all, emptyMap(), now, files).map { it.id },
+        )
+        assertEquals(
+            listOf("present"),
+            SmartPlaylistEngine.evaluate(SmartPlaylistPreset.FLAC_OFFLINE, all, emptyMap(), now, files).map { it.id },
+        )
+        // Sem saber dos arquivos ainda, nada é tirado.
+        assertEquals(3, SmartPlaylistEngine.evaluate(SmartPlaylistPreset.TOP_50, all, emptyMap(), now).size)
+    }
 }

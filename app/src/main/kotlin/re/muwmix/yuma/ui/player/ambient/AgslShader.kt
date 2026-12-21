@@ -14,10 +14,18 @@ import androidx.annotation.RequiresApi
  * compila depois, na render thread, e esse erro não chega aqui: use poucos shaders e nunca crie um num gesto.
  */
 @RequiresApi(33)
-internal fun createAgslShaderOrNull(source: String): Any? =
-    runCatching { RuntimeShader(source) }
-        .onFailure { timber.log.Timber.w(it, "AGSL shader compilation failed") }
-        .getOrNull()
+internal fun createAgslShaderOrNull(source: String): Any? {
+    // Um código recusado uma vez é recusado sempre: não recompila (nem loga) a cada tela/recomposição.
+    if (source in failedAgslSources) return null
+    return runCatching { RuntimeShader(source) }
+        .onFailure {
+            failedAgslSources += source
+            timber.log.Timber.w(it, "AGSL shader compilation failed; using the Brush fallback from now on")
+        }.getOrNull()
+}
+
+/** Códigos AGSL que o Android já recusou neste processo. */
+private val failedAgslSources: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
 @RequiresApi(33)
 internal fun Any.setAgslUniform(name: String, value: Float) {

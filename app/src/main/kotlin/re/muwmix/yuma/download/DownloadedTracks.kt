@@ -2,6 +2,16 @@ package re.muwmix.yuma.download
 
 import kotlinx.coroutines.flow.distinctUntilChanged
 import android.content.ContentUris
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.launch
 import android.content.Context
 import android.net.Uri
 import android.os.Build
@@ -142,10 +152,93 @@ class DownloadedTrackCatalog
     @Inject
     constructor(
         @ApplicationContext private val context: Context,
-        database: MusicDatabase,
-        downloadUtil: DownloadUtil,
+        private val database: MusicDatabase,
+        private val downloadUtil: DownloadUtil,
     ) {
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+        /**
+         * Sobe a cada pedido de releitura: arquivo apagado no gerenciador de arquivos não muda o banco
+         * nem os downloads do YouTube, então só o MediaStore (ou a tela que abriu) avisa.
+         */
+        private val refreshTick = MutableStateFlow(0L)
+
+        private val mediaStoreObserver =
+            object : ContentObserver(Handler(Looper.getMainLooper())) {
+                override fun onChange(selfChange: Boolean) {
+                    scheduleRefresh()
+                }
+            }
+
+        @Volatile
+        private var observerRegistered = false
+        private var pendingRefresh: Job? = null
+
+        /** Sobe a cada releitura pedida: quem guarda arquivos em cache (tela Downloads) descarta o cache. */
+        val changes: StateFlow<Long> get() = refreshTick
+
+        private val reconcileMutex = Mutex()
+
+        @Volatile
+        private var lastReconcileAt = 0L
+
+        init {
+            registerObserver()
+        }
+
+        /** Relê a pasta de downloads (ao abrir Downloads, Biblioteca local ou ao voltar ao app). */
+        fun refresh() {
+            refreshTick.value = refreshTick.value + 1
+        }
+
+        /**
+         * Releitura + reconciliação leve do banco em segundo plano: limpa a marca de baixado de quem
+         * perdeu o arquivo, tira músicas locais apagadas e entradas mortas do índice Local-First.
+         * Uma rodada por [RECONCILE_MIN_INTERVAL_MS], a não ser que [force].
+         */
+        fun reconcile(force: Boolean = false) {
+            refresh()
+            scope.launch {
+                if (!reconcileMutex.tryLock()) return@launch
+                try {
+                    val now = SystemClock.elapsedRealtime()
+                    if (!force && lastReconcileAt > 0L && now - lastReconcileAt < RECONCILE_MIN_INTERVAL_MS) return@launch
+                    lastReconcileAt = now
+                    val report = OfflineConsistencyAuditor.auditAndRepair(context, database, downloadUtil.completedDownloadIds.value)
+                    if (report.repaired > 0) {
+                        Timber.tag(TAG).i("Reconciliação offline: %d registro(s) órfão(s) corrigido(s)", report.repaired)
+                        refresh()
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Timber.tag(TAG).w(e, "Reconciliação offline falhou")
+                } finally {
+                    reconcileMutex.unlock()
+                }
+            }
+        }
+
+        private fun scheduleRefresh() {
+            pendingRefresh?.cancel()
+            pendingRefresh =
+                scope.launch {
+                    delay(OBSERVER_DEBOUNCE_MS)
+                    refresh()
+                }
+        }
+
+        private fun registerObserver() {
+            if (observerRegistered) return
+            observerRegistered = true
+            runCatching {
+                context.contentResolver.registerContentObserver(
+                    MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                    true,
+                    mediaStoreObserver,
+                )
+            }.onFailure { Timber.tag(TAG).w(it, "Sem observador do MediaStore") }
+        }
 
         /** `null` até a primeira leitura. Durante um lote, uma leitura por [REFRESH_INTERVAL_MS] basta. */
         val tracks: StateFlow<DownloadedTracks?> =
@@ -155,8 +248,9 @@ class DownloadedTrackCatalog
                     old.size == new.size && old.indices.all { old[it].song.id == new[it].song.id && old[it].song.dateDownload == new[it].song.dateDownload }
                 },
                 downloadUtil.completedDownloadIds,
-                ::Pair,
-            )
+                refreshTick,
+            ) { songs, youtubeIds, _ -> songs to youtubeIds }
+                .onStart { registerObserver() }
                 .conflate()
                 .transform { (songs, youtubeIds) ->
                     emit(DownloadedTracks(files() + youtubeTracks(songs, youtubeIds)))
@@ -180,7 +274,7 @@ class DownloadedTrackCatalog
             try {
                 queryFiles(
                     (listOf(DownloadStorage.ROOT_DIR, DownloadStorage.LEGACY_ROOT_DIR).map { "Music/$it/" } +
-                        LEGACY_DOWNLOAD_ROOTS + listOfNotNull(chosenFolder())).distinct(),
+                        DownloadStorage.LEGACY_DOWNLOAD_ROOTS + listOfNotNull(chosenFolder())).distinct(),
                 )
             } catch (error: SecurityException) {
                 Timber.tag(TAG).w(error, "Sem acesso aos arquivos baixados")
@@ -250,10 +344,10 @@ class DownloadedTrackCatalog
         private companion object {
             const val TAG = "DownloadedTracks"
             const val REFRESH_INTERVAL_MS = 2_000L
+            const val OBSERVER_DEBOUNCE_MS = 1_000L
+            const val RECONCILE_MIN_INTERVAL_MS = 30_000L
             val PLAYABLE_FILES = setOf("flac", "mp3")
 
-            // Pasta usada por versões anteriores (escolhida via SAF em Download/): só leitura, para não baixar de novo.
-            val LEGACY_DOWNLOAD_ROOTS = listOf("Download/Zeroplayer/")
         }
     }
 

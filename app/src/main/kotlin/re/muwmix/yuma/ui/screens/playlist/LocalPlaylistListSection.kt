@@ -44,6 +44,7 @@ import re.muwmix.yuma.R
 import re.muwmix.yuma.constants.PlaylistSongSortType
 import re.muwmix.yuma.db.entities.PlaylistSong
 import re.muwmix.yuma.db.entities.Song
+import re.muwmix.yuma.ui.component.longListItemAnimation
 import re.muwmix.yuma.ui.component.IconButton
 import re.muwmix.yuma.ui.component.MenuState
 import re.muwmix.yuma.ui.component.YumaSortHeader
@@ -158,7 +159,7 @@ fun LazyItemScope.LocalPlaylistSongItem(
     ReorderableItem(
         state = reorderableState,
         key = song.map.id,
-        modifier = modifier.then(if (reorderableState.isAnyItemDragging) Modifier else Modifier.animateItem()),
+        modifier = modifier.then(if (reorderableState.isAnyItemDragging) Modifier else longListItemAnimation()),
     ) { isDragging ->
         val scale by animateFloatAsState(
             targetValue = if (isDragging) 1.02f else 1f,

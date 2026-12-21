@@ -8,7 +8,19 @@
 
 package re.muwmix.yuma.ui.screens.album
 
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -53,9 +65,7 @@ import androidx.navigation.NavController
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import re.muwmix.yuma.LocalPlayerAwareWindowInsets
 import re.muwmix.yuma.ui.main.LocalPlayerConnection
@@ -64,8 +74,11 @@ import re.muwmix.yuma.constants.DisableBlurKey
 import re.muwmix.yuma.constants.SwipeToSongKey
 import re.muwmix.yuma.extensions.togglePlayPause
 import re.muwmix.yuma.spotify.SpotifyMapper
-import re.muwmix.yuma.spotify.SpotifyPlaybackResolver
-import re.muwmix.yuma.spotify.SpotifyTracksQueue
+import re.muwmix.yuma.spotify.SpotifyPageTargets
+import re.muwmix.yuma.spotify.spotifyAwareQueue
+import re.muwmix.yuma.spotify.toPlaceholderId
+import re.muwmix.yuma.spotify.toPlaceholderMetadata
+import re.muwmix.yuma.ui.menu.SpotifyAlbumMenu
 import re.muwmix.yuma.spotify.models.SpotifyTrack
 import re.muwmix.yuma.spotify.sync.SpotifyLibraryMutations
 import re.muwmix.yuma.utils.isTrackLiked
@@ -84,7 +97,6 @@ import re.muwmix.yuma.ui.menu.enqueueSpotifyTrack
 import re.muwmix.yuma.ui.scaffold.HeaderHazeBackdrop
 import re.muwmix.yuma.ui.scaffold.rememberHeaderScrollProgress
 import re.muwmix.yuma.ui.screens.playlist.download.pendingYoutubeIds
-import re.muwmix.yuma.ui.screens.playlist.download.toSimpleAlbum
 import re.muwmix.yuma.ui.screens.playlist.isResolvedAs
 import re.muwmix.yuma.ui.utils.backToMain
 import re.muwmix.yuma.utils.rememberPreference
@@ -104,11 +116,13 @@ fun SpotifyAlbumScreen(
         database.likedSpotifyTrackKeys().map { it.toSet() }
     }.collectAsStateWithLifecycle(initialValue = emptySet())
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
     val isPlaying by playerConnection.isPlaying.collectAsStateWithLifecycle()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
     val (disableBlur) = rememberPreference(DisableBlurKey, false)
     val swipeEnabled by rememberPreference(SwipeToSongKey, defaultValue = false)
     val coroutineScope = rememberCoroutineScope()
+    val context = LocalContext.current
     val menuState = LocalMenuState.current
     val haptics = rememberYumaHaptics()
     val downloadUtil = re.muwmix.yuma.ui.main.LocalDownloadUtil.current
@@ -146,39 +160,72 @@ fun SpotifyAlbumScreen(
     }
     val contentPadding = contentInsets.asPaddingValues()
 
-    var resolvingTrackId by remember { mutableStateOf<String?>(null) }
-    var preloadJob by remember { mutableStateOf<Job?>(null) }
     val showTopBarTitle by remember { derivedStateOf { lazyListState.firstVisibleItemIndex > 0 } }
 
+    var isSearching by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(isSearching) {
+        if (isSearching) focusRequester.requestFocus()
+    }
+    if (isSearching) {
+        BackHandler {
+            isSearching = false
+            query = TextFieldValue()
+        }
+    }
+    val albumTracks = successState?.tracks.orEmpty()
+    val visibleTracks =
+        remember(albumTracks, query.text) {
+            val searchQuery = query.text.trim()
+            if (searchQuery.isEmpty()) {
+                albumTracks
+            } else {
+                albumTracks.filter { track ->
+                    track.name.contains(searchQuery, ignoreCase = true) ||
+                        track.artists.any { it.name.contains(searchQuery, ignoreCase = true) }
+                }
+            }
+        }
+
+    // Mesmo selo de download dos álbuns do YouTube Music: baixado, em andamento ou nada.
+    val ytCompletedIds by downloadUtil.completedDownloadIds.collectAsStateWithLifecycle()
+    val dbDownloadedIds by remember(database) {
+        database.downloadedSongs().map { list -> list.mapTo(hashSetOf()) { it.song.id } }
+    }.collectAsStateWithLifecycle(initialValue = emptySet())
+    val headerDownloadState =
+        remember(albumTracks, ytCompletedIds, dbDownloadedIds, albumDownloadJob) {
+            spotifyTracksDownloadState(albumTracks, ytCompletedIds + dbDownloadedIds, downloadActive = albumDownloadJob != null)
+        }
+
+    // Mesma fila das playlists do Spotify: cada faixa é resolvida na hora de tocar, sem esperar a primeira.
     fun playTracks(tracks: List<SpotifyTrack>, startIndex: Int = 0, shuffled: Boolean = false) {
         val album = successState?.album ?: return
         val queueTracks = if (shuffled) tracks.shuffled() else tracks
         if (queueTracks.isEmpty()) return
-        val boundedIndex = startIndex.coerceIn(queueTracks.indices)
-        val preloadTrack = queueTracks[boundedIndex]
-
+        val startId = queueTracks[startIndex.coerceIn(queueTracks.indices)].toPlaceholderId() ?: return
+        val items = queueTracks.mapNotNull { it.toPlaceholderMetadata() }
+        val queueStart = items.indexOfFirst { it.id == startId }.takeIf { it >= 0 } ?: return
         val requestToken = playerConnection.beginPlayQueueRequest()
-        preloadJob?.cancel()
-        preloadJob = coroutineScope.launch {
-            resolvingTrackId = preloadTrack.id
-            try {
-                val preloadItem = SpotifyPlaybackResolver.resolveToMetadata(preloadTrack)
-                if (!isActive || resolvingTrackId != preloadTrack.id) return@launch
-                playerConnection.playQueueIfCurrent(
-                    SpotifyTracksQueue(
-                        title = album.name,
-                        allTracks = queueTracks,
-                        startIndex = boundedIndex,
-                        preloadItem = preloadItem,
-                        totalCount = queueTracks.size,
-                        hasCustomOrder = true,
-                    ),
-                    generation = requestToken,
+        playerConnection.playQueueIfCurrent(
+            spotifyAwareQueue(title = album.name, items = items, startIndex = queueStart),
+            generation = requestToken,
+        )
+    }
+
+    fun openArtist(artist: re.muwmix.yuma.spotify.models.SpotifySimpleArtist) {
+        coroutineScope.launch {
+            val ytId =
+                SpotifyPageTargets.artistId(
+                    songId = "",
+                    artistId = artist.id.orEmpty(),
+                    artistName = artist.name,
+                    database = database,
                 )
-            } finally {
-                if (resolvingTrackId == preloadTrack.id) {
-                    resolvingTrackId = null
-                }
+            if (ytId != null) {
+                navController.navigate("artist/$ytId")
+            } else {
+                Toast.makeText(context, R.string.page_not_found_on_youtube, Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -189,7 +236,7 @@ fun SpotifyAlbumScreen(
     Box(modifier = Modifier.fillMaxSize().artworkBackground(artworkBackground)) {
         ProvideArtworkSurface(artworkBackground) {
             ExpressivePullToRefreshBox(
-            isRefreshing = false,
+            isRefreshing = isRefreshing,
             onRefresh = viewModel::loadAlbum,
             modifier = Modifier.fillMaxSize(),
         ) {
@@ -227,7 +274,7 @@ fun SpotifyAlbumScreen(
                         }
                     }
                     is SpotifyAlbumUiState.Success -> {
-                        item(key = "album_header") {
+                        if (!isSearching) item(key = "album_header") {
                             SpotifyAlbumHeader(
                                 album = state.album,
                                 tracksCount = state.tracks.size,
@@ -237,21 +284,15 @@ fun SpotifyAlbumScreen(
                                 onPlayAll = { playTracks(state.tracks, startIndex = 0, shuffled = false) },
                                 onShuffle = { playTracks(state.tracks, startIndex = 0, shuffled = true) },
                                 onDownload = {
-                                    val simpleAlbum = state.album.toSimpleAlbum()
                                     albumDownloadLauncher.open(
                                         scope = coroutineScope,
                                         jobId = re.muwmix.yuma.ui.screens.playlist.download.spotifyAlbumDownloadJobId(state.album.id),
                                         name = state.album.name,
-                                        loadSeeds = {
-                                            state.tracks.mapIndexed { idx, track ->
-                                                val enriched = if (track.album == null) track.copy(album = simpleAlbum) else track
-                                                re.muwmix.yuma.download.DownloadTrackSeed.of(
-                                                    enriched.copy(trackNumber = enriched.trackNumber ?: (idx + 1)),
-                                                )
-                                            }
-                                        },
+                                        loadSeeds = { state.tracks.map(re.muwmix.yuma.download.DownloadTrackSeed::of) },
                                     )
                                 },
+                                downloadState = headerDownloadState,
+                                onArtistClick = ::openArtist,
                                 modifier = Modifier.animateItem(),
                             )
                         }
@@ -261,17 +302,11 @@ fun SpotifyAlbumScreen(
                                     playlistId = albumJobId,
                                     downloadUtil = downloadUtil,
                                     onResume = { format ->
-                                        val simpleAlbum = state.album.toSimpleAlbum()
                                         re.muwmix.yuma.download.PlaylistDownloadCoordinator.startSeeds(
                                             context = navController.context,
                                             database = database,
                                             playlistId = albumJobId,
-                                            seeds = state.tracks.mapIndexed { idx, track ->
-                                                val enriched = if (track.album == null) track.copy(album = simpleAlbum) else track
-                                                re.muwmix.yuma.download.DownloadTrackSeed.of(
-                                                    enriched.copy(trackNumber = enriched.trackNumber ?: (idx + 1)),
-                                                )
-                                            },
+                                            seeds = state.tracks.map(re.muwmix.yuma.download.DownloadTrackSeed::of),
                                             alreadyDownloadedIds = downloadUtil.completedDownloadIds.value,
                                             format = format,
                                             pendingYoutubeIds = downloadUtil.pendingYoutubeIds(),
@@ -282,12 +317,13 @@ fun SpotifyAlbumScreen(
                             }
                         }
                         itemsIndexed(
-                            items = state.tracks,
+                            items = visibleTracks,
                             key = { index, track -> "spotify_album_track_${track.id}_$index" },
                             contentType = { _, _ -> "spotify_album_track" },
-                        ) { index, track ->
+                        ) { visibleIndex, track ->
+                            // Na busca, tocar segue a ordem do álbum a partir da faixa escolhida.
+                            val index = if (isSearching) state.tracks.indexOf(track).coerceAtLeast(0) else visibleIndex
                             val isActive = remember(track, mediaMetadata) { track.isResolvedAs(mediaMetadata) }
-                            val isResolving = resolvingTrackId == track.id
                             val isLiked = remember(track, likedKeys) { likedKeys.isTrackLiked(track) }
                             val openTrackMenu = {
                                 haptics.longPress()
@@ -326,18 +362,9 @@ fun SpotifyAlbumScreen(
                                         }
                                     },
                                     albumIndex = track.trackNumber ?: (index + 1),
-                                    isActive = isActive || isResolving,
-                                    isPlaying = isPlaying && !isResolving,
+                                    isActive = isActive,
+                                    isPlaying = isPlaying,
                                     showSongIconPlaceholder = true,
-                                    enabled = resolvingTrackId == null || isActive,
-                                    trailingContent =
-                                        if (isResolving) {
-                                            {
-                                                CircularWavyProgressIndicator(modifier = Modifier.size(24.dp))
-                                            }
-                                        } else {
-                                            null
-                                        },
                                 )
                             }
                             if (swipeEnabled) {
@@ -377,19 +404,107 @@ fun SpotifyAlbumScreen(
                 ),
             scrollBehavior = null,
             navigationIcon = {
-                re.muwmix.yuma.ui.component.YumaBackButton(
-                    onClick = { navController.navigateUp() },
-                    onLongClick = { navController.backToMain() },
-                    modifier = Modifier.padding(start = 8.dp),
-                )
+                if (isSearching) {
+                    IconButton(
+                        onClick = {
+                            isSearching = false
+                            query = TextFieldValue()
+                        },
+                        onLongClick = {},
+                    ) {
+                        Icon(painter = painterResource(R.drawable.close), contentDescription = null)
+                    }
+                } else {
+                    re.muwmix.yuma.ui.component.YumaBackButton(
+                        onClick = { navController.navigateUp() },
+                        onLongClick = { navController.backToMain() },
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
+                }
             },
             title = {
-                re.muwmix.yuma.ui.component.YumaTopBarTitle(
-                    visible = showTopBarTitle && successState != null,
-                    text = successState?.album?.name.orEmpty(),
-                )
+                if (isSearching) {
+                    TextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        placeholder = {
+                            Text(text = stringResource(R.string.search), style = MaterialTheme.typography.titleLarge)
+                        },
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.titleLarge,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        colors =
+                            TextFieldDefaults.colors(
+                                focusedContainerColor = Color.Transparent,
+                                unfocusedContainerColor = Color.Transparent,
+                                focusedIndicatorColor = Color.Transparent,
+                                unfocusedIndicatorColor = Color.Transparent,
+                                disabledIndicatorColor = Color.Transparent,
+                            ),
+                        modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
+                    )
+                } else {
+                    re.muwmix.yuma.ui.component.YumaTopBarTitle(
+                        visible = showTopBarTitle && successState != null,
+                        text = successState?.album?.name.orEmpty(),
+                    )
+                }
+            },
+            actions = {
+                val album = successState?.album
+                if (!isSearching && album != null) {
+                    IconButton(onClick = { isSearching = true }, onLongClick = {}) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_search),
+                            contentDescription = stringResource(R.string.search),
+                        )
+                    }
+                    IconButton(
+                        onClick = {
+                            menuState.show {
+                                SpotifyAlbumMenu(
+                                    album = album,
+                                    navController = navController,
+                                    onOpen = {},
+                                    onDismiss = menuState::dismiss,
+                                )
+                            }
+                        },
+                        onLongClick = {},
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.more_vert),
+                            contentDescription = stringResource(R.string.more_options),
+                        )
+                    }
+                }
             },
         )
         }
+    }
+}
+
+/**
+ * Selo de download de uma lista de faixas do Spotify: conta como baixada a faixa com qualquer um dos IDs
+ * pelos quais ela pode estar offline (placeholder `spotify:<id>`, o ID cru ou o par do YouTube já achado).
+ */
+internal fun spotifyTracksDownloadState(
+    tracks: List<SpotifyTrack>,
+    offlineIds: Set<String>,
+    downloadActive: Boolean,
+): re.muwmix.yuma.ui.utils.HeaderDownloadState {
+    if (tracks.isEmpty()) return re.muwmix.yuma.ui.utils.HeaderDownloadState.None
+    val downloaded =
+        tracks.count { track ->
+            val placeholder = track.toPlaceholderId() ?: return@count track.id in offlineIds
+            placeholder in offlineIds ||
+                track.id in offlineIds ||
+                re.muwmix.yuma.spotify.SpotifyPlaceholders.streamIdFor(placeholder) in offlineIds
+        }
+    return when {
+        downloaded == tracks.size -> re.muwmix.yuma.ui.utils.HeaderDownloadState.Completed
+        downloaded > 0 || downloadActive ->
+            re.muwmix.yuma.ui.utils.HeaderDownloadState.Partial(downloaded.toFloat() / tracks.size)
+        else -> re.muwmix.yuma.ui.utils.HeaderDownloadState.None
     }
 }

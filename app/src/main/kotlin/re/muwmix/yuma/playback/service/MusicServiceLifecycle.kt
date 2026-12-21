@@ -50,7 +50,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import re.muwmix.yuma.app.init.SplashGate
 import re.muwmix.yuma.audiodsp.CrossfadeConfig
 import re.muwmix.yuma.audiodsp.CrossfadeConstants
@@ -99,7 +98,6 @@ class MusicServiceLifecycle(
     private val scope: CoroutineScope,
     private val ioScope: CoroutineScope,
     private val delegate: Delegate,
-    private val finalSaveTimeoutMs: Long = FINAL_QUEUE_SAVE_TIMEOUT_MS,
 ) {
     interface Delegate {
         val dataStore: DataStore<Preferences>
@@ -163,6 +161,9 @@ class MusicServiceLifecycle(
         fun cancelRestoredQueueHydration()
         fun clearQueuePersistenceFiles()
         suspend fun saveQueueToStorage()
+
+        /** Lê a fila na thread principal e grava em segundo plano, sem travar (onDestroy/onTaskRemoved). */
+        fun saveFinalQueueDetached()
 
         fun startForegroundPlaybackService(): Boolean
         fun stopForegroundService()
@@ -612,25 +613,14 @@ class MusicServiceLifecycle(
         }
     }
 
-    private fun saveQueueBounded(caller: String) {
+    /**
+     * Última gravação da fila sem bloquear a thread principal (antes: runBlocking com timeout, risco de
+     * ANR): o estado é lido agora e o disco é escrito num escopo que sobrevive ao serviço.
+     */
+    private fun saveQueueFinal(caller: String) {
         if (!persistentQueueEnabled || delegate.player.mediaItemCount <= 0) return
-        runCatching {
-            val saved = runBlocking {
-                withTimeoutOrNull(finalSaveTimeoutMs) {
-                    delegate.saveQueueToStorage()
-                    true
-                }
-            }
-            if (saved == null) {
-                Timber.tag(PlaybackConstants.TAG).w(
-                    "Final queue save timed out after %dms in %s",
-                    finalSaveTimeoutMs,
-                    caller,
-                )
-            }
-        }.onFailure { error ->
-            Timber.tag(PlaybackConstants.TAG).w(error, "Final queue save failed in %s", caller)
-        }
+        runCatching { delegate.saveFinalQueueDetached() }
+            .onFailure { error -> Timber.tag(PlaybackConstants.TAG).w(error, "Final queue save failed in %s", caller) }
     }
 
     fun onDestroy(callSuper: () -> Unit) {
@@ -654,7 +644,7 @@ class MusicServiceLifecycle(
             delegate.releaseServiceAudioEffects()
         } catch (_: Exception) {
         }
-        saveQueueBounded("onDestroy")
+        saveQueueFinal("onDestroy")
         try {
             delegate.mediaLibrarySession.release()
         } catch (_: Exception) {
@@ -710,7 +700,7 @@ class MusicServiceLifecycle(
                 return
             }
 
-            saveQueueBounded("onTaskRemoved")
+            saveQueueFinal("onTaskRemoved")
         } catch (_: Exception) {
         }
     }
@@ -793,6 +783,5 @@ class MusicServiceLifecycle(
     }
 
     companion object {
-        internal const val FINAL_QUEUE_SAVE_TIMEOUT_MS = 1_500L
     }
 }

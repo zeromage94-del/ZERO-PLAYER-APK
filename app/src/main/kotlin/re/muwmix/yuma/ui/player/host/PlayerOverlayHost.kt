@@ -89,20 +89,32 @@ fun PlayerOverlayHost(
 
     val coroutineScope = rememberCoroutineScope()
 
-    val onShuffleClick: (() -> Unit)? = remember(shouldShowHomeShuffleButton, coroutineScope, homeViewModel, playerConnection, database) {
-        if (shouldShowHomeShuffleButton) {
-            {
-                launchHomeShuffle(
-                    coroutineScope = coroutineScope,
-                    homeViewModel = homeViewModel,
-                    playerConnection = playerConnection,
-                    database = database,
-                )
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val spotifyHomeShuffleSource = re.muwmix.yuma.home.rememberSpotifyHomeShuffleSource()
+    val onShuffleClick: (() -> Unit)? =
+        remember(shouldShowHomeShuffleButton, coroutineScope, homeViewModel, playerConnection, database, spotifyHomeShuffleSource) {
+            if (shouldShowHomeShuffleButton) {
+                {
+                    if (spotifyHomeShuffleSource != null) {
+                        re.muwmix.yuma.home.launchSpotifyHomeShuffle(
+                            coroutineScope = coroutineScope,
+                            context = context,
+                            playerConnection = playerConnection,
+                            playlists = spotifyHomeShuffleSource,
+                        )
+                    } else {
+                        launchHomeShuffle(
+                            coroutineScope = coroutineScope,
+                            homeViewModel = homeViewModel,
+                            playerConnection = playerConnection,
+                            database = database,
+                        )
+                    }
+                }
+            } else {
+                null
             }
-        } else {
-            null
         }
-    }
 
     PlayerEffectsCoordinator(
         playerViewModel = playerViewModel,

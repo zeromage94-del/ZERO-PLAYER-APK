@@ -60,16 +60,20 @@ internal fun HighFrameRateWhile(
         }
     }
 
+    // Out of motion no frame rate is requested at all: asking for Default (NaN) on the box while the
+    // spacer kept asking for High (-4) sent both values to ViewRootImpl.setRequestedFrameRate in turns.
     Box(
-        modifier = modifier.preferredFrameRate(if (isHigh) FrameRateCategory.High else FrameRateCategory.Default),
+        modifier = if (isHigh) modifier.preferredFrameRate(FrameRateCategory.High) else modifier,
         propagateMinConstraints = true,
     ) {
         content()
-        Spacer(
-            Modifier
-                .requiredSize(1.dp)
-                .preferredFrameRate(FrameRateCategory.High)
-                .graphicsLayer { translationX = (frame and 1).toFloat() },
-        )
+        if (isHigh) {
+            Spacer(
+                Modifier
+                    .requiredSize(1.dp)
+                    .preferredFrameRate(FrameRateCategory.High)
+                    .graphicsLayer { translationX = (frame and 1).toFloat() },
+            )
+        }
     }
 }

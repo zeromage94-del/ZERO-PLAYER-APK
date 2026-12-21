@@ -194,15 +194,9 @@ fun spotifyArtistTopTracksDownloadJobId(artistId: String): String = "spotify_art
 
 /** Carrega TODAS as páginas de uma playlist do Spotify para download completo. */
 suspend fun loadFullSpotifyPlaylistSeeds(playlistId: String): List<DownloadTrackSeed> =
-    withContext(Dispatchers.IO) {
-        // Falha de página sobe como exceção (o chamador avisa): antes uma página com erro ou com uma
-        // faixa removida encerrava a leitura e a playlist ia para a fila pela metade, sem aviso.
-        re.muwmix.yuma.spotify.SpotifyPlaylistPaging
-            .readAll { offset, limit -> Spotify.playlistTracks(playlistId = playlistId, limit = limit, offset = offset).getOrThrow() }
-            .mapNotNull { it.track }
-            .distinctBy { it.id }
-            .map(DownloadTrackSeed::of)
-    }
+    // Falha de página sobe como exceção (o chamador avisa): antes uma página com erro ou com uma
+    // faixa removida encerrava a leitura e a playlist ia para a fila pela metade, sem aviso.
+    re.muwmix.yuma.ui.menu.loadSpotifyPlaylistTracks(playlistId).map(DownloadTrackSeed::of)
 
 /** Converte [SpotifyAlbum] completo em [SpotifySimpleAlbum] para preservar capa/nome em faixas de álbum. */
 fun re.muwmix.yuma.spotify.models.SpotifyAlbum.toSimpleAlbum():
@@ -219,21 +213,11 @@ fun re.muwmix.yuma.spotify.models.SpotifyAlbum.toSimpleAlbum():
 
 /** Carrega todas as faixas de um álbum do Spotify para download completo. */
 suspend fun loadFullSpotifyAlbumSeeds(albumId: String): List<DownloadTrackSeed> =
-    withContext(Dispatchers.IO) {
-        val album = Spotify.album(albumId).getOrNull() ?: return@withContext emptyList()
-        val simpleAlbum = album.toSimpleAlbum()
-        album.tracks?.items.orEmpty().mapIndexed { index, track ->
-            val enriched = if (track.album == null) track.copy(album = simpleAlbum) else track
-            DownloadTrackSeed.of(enriched.copy(trackNumber = enriched.trackNumber ?: (index + 1)))
-        }
-    }
+    re.muwmix.yuma.ui.menu.loadSpotifyAlbumTracks(albumId).map(DownloadTrackSeed::of)
 
 /** Carrega as faixas mais tocadas de um artista do Spotify para download. */
 suspend fun loadSpotifyArtistTopSeeds(artistId: String): List<DownloadTrackSeed> =
-    withContext(Dispatchers.IO) {
-        val tracks = Spotify.artistTopTracks(artistId).getOrNull()?.tracks.orEmpty()
-        tracks.distinctBy { it.id }.map(DownloadTrackSeed::of)
-    }
+    re.muwmix.yuma.ui.menu.loadSpotifyArtistTopTracks(artistId).map(DownloadTrackSeed::of)
 
 /**
  * Baixa uma única faixa no formato escolhido (FLAC Qobuz, MP3 320 Qobuz ou YouTube Opus/AAC)

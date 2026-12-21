@@ -407,6 +407,58 @@ object DownloadStorage {
         return out
     }
 
+    /**
+     * Pasta usada por versões anteriores (escolhida via SAF em Download/): só leitura. A auditoria
+     * offline, o catálogo de downloads e a tela Downloads leem as mesmas pastas.
+     */
+    const val LEGACY_DOWNLOAD_DIR = "Zeroplayer"
+    val LEGACY_DOWNLOAD_ROOTS = listOf("${Environment.DIRECTORY_DOWNLOADS}/$LEGACY_DOWNLOAD_DIR/")
+
+    /** [defaultRootEntries] mais a pasta legada em Download/ ([LEGACY_DOWNLOAD_ROOTS]). */
+    fun allDownloadRootEntries(context: Context, reviewFolder: String = "_Revisar (Zero Player)"): List<AudioEntry> =
+        defaultRootEntries(context, reviewFolder) + legacyDownloadEntries(context, reviewFolder)
+
+    private fun legacyDownloadEntries(context: Context, reviewFolder: String): List<AudioEntry> {
+        val app = context.applicationContext
+        val out = ArrayList<AudioEntry>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val collection = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            for (root in LEGACY_DOWNLOAD_ROOTS) {
+                runCatching {
+                    app.contentResolver.query(
+                        collection,
+                        arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.SIZE, MediaStore.MediaColumns.RELATIVE_PATH),
+                        "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?",
+                        arrayOf("$root%"),
+                        null,
+                    )?.use { c ->
+                        while (c.moveToNext()) {
+                            if (c.getString(3)?.contains("/$reviewFolder/") == true) continue
+                            val name = c.getString(1) ?: continue
+                            val uri = ContentUris.withAppendedId(collection, c.getLong(0))
+                            out += AudioEntry(name, c.getLong(2), uri) { app.contentResolver.openInputStream(uri) }
+                        }
+                    }
+                }
+            }
+            return out
+        }
+        fun walk(dir: File) {
+            for (child in dir.listFiles().orEmpty()) {
+                if (child.isDirectory) {
+                    if (child.name != reviewFolder) walk(child)
+                } else {
+                    out += AudioEntry(child.name, child.length(), Uri.fromFile(child)) { child.inputStream() }
+                }
+            }
+        }
+        @Suppress("DEPRECATION")
+        File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), LEGACY_DOWNLOAD_DIR)
+            .takeIf { it.isDirectory }
+            ?.let(::walk)
+        return out
+    }
+
     /** Primeiros bytes (cabeçalho FLAC/STREAMINFO) de um arquivo. */
     fun readHeader(entry: AudioEntry, size: Int = 42): ByteArray =
         try {

@@ -107,6 +107,7 @@ class LibrarySongsViewModel
         downloadUtil: DownloadUtil,
         private val syncUtils: SyncUtils,
         private val localSongScanner: re.muwmix.yuma.localmedia.LocalSongScanner,
+        private val downloadedTrackCatalog: re.muwmix.yuma.download.DownloadedTrackCatalog,
     ) : ViewModel() {
         private val _isRefreshing = MutableStateFlow(false)
         val isRefreshing = _isRefreshing.asStateFlow()
@@ -201,11 +202,12 @@ class LibrarySongsViewModel
                     when (filter) {
                         SongFilter.LIKED -> syncUtils.syncLikedSongs()
                         SongFilter.LIBRARY -> {
-                            runCatching { localSongScanner.scanIfPermitted() }
+                            runCatching { localSongScanner.scanIfPermitted(force = true) }
                             syncUtils.syncLibrarySongs()
                         }
                         SongFilter.DOWNLOADED -> {
-                            runCatching { localSongScanner.scanIfPermitted() }
+                            runCatching { localSongScanner.scanIfPermitted(force = true) }
+                            downloadedTrackCatalog.reconcile(force = true)
                         }
                     }
                 } catch (e: Exception) {

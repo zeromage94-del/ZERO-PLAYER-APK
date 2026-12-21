@@ -33,6 +33,35 @@ internal fun DownloadLibraryUiModel.filteredBy(query: String): DownloadLibraryUi
     )
 }
 
+/**
+ * A mesma música baixada no YouTube Music e no Qobuz (FLAC/MP3) aparecia duas vezes. A entrada do Qobuz
+ * é a cópia superior e fica; a do YouTube sai da seção de músicas (álbuns e playlists continuam).
+ */
+internal fun DownloadLibraryUiModel.withoutQobuzCopies(qobuz: List<QobuzDownloadedItem>): DownloadLibraryUiModel {
+    if (qobuz.isEmpty()) return this
+    val qobuzIds = qobuz.mapTo(HashSet()) { it.songId }
+    val qobuzTracks = HashMap<String, MutableList<Int>>()
+    for (item in qobuz) {
+        val key = re.muwmix.yuma.download.LibraryCheck.trackIdentity(item.title, item.artist) ?: continue
+        qobuzTracks.getOrPut(key) { ArrayList() } += item.durationSec
+    }
+    fun DownloadEntryUiModel.hasQobuzCopy(): Boolean {
+        if (isCollection) return false
+        if (id in qobuzIds) return true
+        val key = re.muwmix.yuma.download.LibraryCheck.trackIdentity(title, supportingText.orEmpty()) ?: return false
+        val durations = qobuzTracks[key] ?: return false
+        return durations.any { re.muwmix.yuma.download.LibraryCheck.durationsMatch(it, durationSeconds ?: 0) }
+    }
+    return copy(
+        downloadedSections =
+            downloadedSections.mapNotNull { section ->
+                if (section.mediaType != DownloadMediaType.SONG) return@mapNotNull section
+                val entries = section.entries.filterNot { it.hasQobuzCopy() }
+                if (entries.isEmpty()) null else section.copy(entries = entries)
+            },
+    )
+}
+
 /** FLAC and MP3 files come from Qobuz, so with one of them selected the YouTube Music downloads leave the list. */
 internal fun DownloadLibraryUiModel.filteredBy(format: DownloadFormatFilter): DownloadLibraryUiModel =
     when (format) {

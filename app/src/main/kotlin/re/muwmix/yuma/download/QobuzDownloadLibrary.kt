@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.withContext
@@ -33,6 +35,10 @@ data class QobuzDownloadedItem(
     val sizeBytes: Long,
     /** Arquivo no aparelho: de onde sai a capa embutida quando não há uma no banco. */
     val fileUri: Uri? = null,
+    /** Duração em segundos (0 = desconhecida), para não fundir versões diferentes com o mesmo nome. */
+    val durationSec: Int = 0,
+    /** [LibraryCheck.qualityRank] do arquivo: entre cópias da mesma faixa fica a de maior valor. */
+    val qualityRank: Int = 0,
 )
 
 /** Resultado real da exclusão de downloads Qobuz, preservando integridade sob Scoped Storage. */
@@ -92,6 +98,38 @@ fun qobuzBadge(codec: String, bitsPerSample: Int?): String =
     }
 
 /**
+ * Uma entrada por faixa na tela Downloads. O mesmo arquivo com URI `external` e `external_primary`
+ * conta uma vez ([LibraryCheck.canonicalMediaKey]); a mesma música em pastas diferentes
+ * (Music/ZeroPlayer, Music/YumaPlayer, Download/Zeroplayer) também, ficando a cópia de melhor
+ * qualidade (FLAC 24-bit > FLAC 16-bit > MP3 320). Durações muito diferentes são versões distintas.
+ */
+internal fun dedupeDownloadedItems(items: List<QobuzDownloadedItem>): List<QobuzDownloadedItem> {
+    val seenFiles = HashSet<String>()
+    val kept = ArrayList<QobuzDownloadedItem?>()
+    val byTrack = HashMap<String, MutableList<Int>>()
+    for (item in items) {
+        val fileKey = item.fileUri?.toString()?.let(LibraryCheck::canonicalMediaKey)
+        if (fileKey != null && !seenFiles.add(fileKey)) continue
+        val trackKey =
+            LibraryCheck.trackIdentity(item.title, item.artist)
+                ?: item.title.trim().lowercase().takeIf(String::isNotEmpty)?.let { it + "|" + item.artist.trim().lowercase() }
+        if (trackKey == null) {
+            kept += item
+            continue
+        }
+        val slots = byTrack.getOrPut(trackKey) { ArrayList() }
+        val same = slots.firstOrNull { idx -> kept[idx]?.let { LibraryCheck.durationsMatch(it.durationSec, item.durationSec) } == true }
+        if (same == null) {
+            slots += kept.size
+            kept += item
+        } else if (item.qualityRank > (kept[same]?.qualityRank ?: 0)) {
+            kept[same] = item
+        }
+    }
+    return kept.filterNotNull()
+}
+
+/**
  * Downloads FLAC/MP3 do Qobuz para a tela Downloads: músicas marcadas como baixadas que não são
  * downloads do YouTube Music e cujo arquivo existe (pasta padrão, legada ou SAF). O arquivo é lido
  * uma vez por faixa (cache por id + data do download).
@@ -102,45 +140,37 @@ class QobuzDownloadLibrary internal constructor(
     private val database: MusicDatabase,
     private val downloadUtil: DownloadUtil,
     private val fileOps: QobuzFileOps,
+    private val fileChanges: Flow<Long> = flowOf(0L),
 ) {
     @Inject
     constructor(
         @ApplicationContext context: Context,
         database: MusicDatabase,
         downloadUtil: DownloadUtil,
-    ) : this(context, database, downloadUtil, AndroidQobuzFileOps(context))
+        catalog: DownloadedTrackCatalog,
+    ) : this(context, database, downloadUtil, AndroidQobuzFileOps(context), catalog.changes)
 
     private val cache = ConcurrentHashMap<String, Pair<LocalDateTime?, QobuzDownloadedItem?>>()
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     fun observe(): Flow<List<QobuzDownloadedItem>> =
-        combine(database.downloadedSongs(), database.localSongs(), downloadUtil.completedDownloadIds) { songs, localSongs, youtubeIds ->
+        combine(
+            database.downloadedSongs(),
+            database.localSongs(),
+            downloadUtil.completedDownloadIds,
+            // Arquivo apagado fora do app não muda o banco: sem descartar o cache, a faixa morta continuava clicável.
+            fileChanges.distinctUntilChanged().onEach { cache.clear() },
+        ) { songs, localSongs, youtubeIds, tick ->
             // Arquivos FLAC/MP3 do aparelho entram também, mesmo sem a marca de baixado (pastas de
             // downloads antigos ou de outro app), para a seção listar tudo que Arquivos locais lista.
             val downloadedIds = songs.mapTo(HashSet()) { it.song.id }
-            songs.filter { it.song.id !in youtubeIds } + localSongs.filter { it.song.id !in downloadedIds }
+            (songs.filter { it.song.id !in youtubeIds } + localSongs.filter { it.song.id !in downloadedIds }) to tick
         }.distinctUntilChanged()
-            .mapLatest { songs ->
+            .mapLatest { (songs, _) ->
                 // Arquivos locais primeiro: a entrada sincronizada acha o arquivo por outro caminho (pasta,
                 // não content://), então o URI não a casa com o arquivo local e a faixa aparecia duas vezes.
                 val ordered = songs.sortedBy { if (it.song.isLocal) 0 else 1 }
-                val seenUris = HashSet<String>()
-                val seenTracks = HashSet<String>()
-                ordered.mapNotNull { song ->
-                    val resolved = resolve(song) ?: return@mapNotNull null
-                    val uriKey = resolved.fileUri?.toString()
-                    val trackKey = "${resolved.title.trim().lowercase()}|${resolved.artist.trim().lowercase()}"
-                    if (uriKey != null && !seenUris.add(uriKey)) return@mapNotNull null
-                    // Cópias locais da mesma faixa em pastas diferentes continuam visíveis: são arquivos
-                    // distintos e o botão de duplicatas é quem decide qual apagar. A entrada sincronizada
-                    // some quando já há um arquivo local com o mesmo título e artista.
-                    if (song.song.isLocal) {
-                        seenTracks.add(trackKey)
-                    } else if (resolved.title.isNotBlank() && !seenTracks.add(trackKey)) {
-                        return@mapNotNull null
-                    }
-                    resolved
-                }
+                dedupeDownloadedItems(ordered.mapNotNull { resolve(it) })
             }
             .distinctUntilChanged()
             .flowOn(Dispatchers.IO)
@@ -175,6 +205,8 @@ class QobuzDownloadLibrary internal constructor(
                 badge = qobuzBadge(it.codec, it.bitsPerSample),
                 sizeBytes = it.sizeBytes,
                 fileUri = it.uri,
+                durationSec = song.song.duration.coerceAtLeast(0),
+                qualityRank = LibraryCheck.qualityRank(it.codec, it.bitsPerSample),
             )
         }
         cache[key] = stamp to item
@@ -273,6 +305,7 @@ class QobuzDownloadLibrary internal constructor(
         }
 
         if (removed.isNotEmpty()) {
+            InFlightDownloads.shared.clear()
             clearDownloadFlag(removed.map { it.songId })
         }
 
@@ -301,6 +334,7 @@ class QobuzDownloadLibrary internal constructor(
             }
         }
         if (confirmedRemovedIds.isNotEmpty()) {
+            InFlightDownloads.shared.clear()
             clearDownloadFlag(confirmedRemovedIds)
         }
         return confirmedRemovedIds

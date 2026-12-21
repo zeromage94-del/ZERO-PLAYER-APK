@@ -1,6 +1,7 @@
 package re.muwmix.yuma.playback.smart
 
 import android.content.Context
+import kotlin.coroutines.cancellation.CancellationException
 import android.media.MediaDataSource
 import android.net.Uri
 import androidx.media3.datasource.cache.Cache
@@ -138,8 +139,8 @@ object TrackAnalyzer : AnalysisStore {
             decodeTailSamples = if (durationMs != null && durationMs > AudioDecoder.TAIL_WINDOW_MS) {
                 { AudioDecoder.decodeTail(file, durationMs) }
             } else null,
-            decodeFullSamples = if (AudioDecoder.canDoFullPass(durationMs)) {
-                { AudioDecoder.decodeFull(file, durationMs!!) }
+            decodeFullSamples = if (durationMs != null && AudioDecoder.canDoFullPass(durationMs)) {
+                { AudioDecoder.decodeFull(file, durationMs) }
             } else null,
         )
     }
@@ -161,8 +162,8 @@ object TrackAnalyzer : AnalysisStore {
             decodeTailSamples = if (durationMs != null && durationMs > AudioDecoder.TAIL_WINDOW_MS) {
                 { AudioDecoder.decodeTail(file, durationMs) }
             } else null,
-            decodeFullSamples = if (AudioDecoder.canDoFullPass(durationMs)) {
-                { AudioDecoder.decodeFull(file, durationMs!!) }
+            decodeFullSamples = if (durationMs != null && AudioDecoder.canDoFullPass(durationMs)) {
+                { AudioDecoder.decodeFull(file, durationMs) }
             } else null,
         )
     }
@@ -193,8 +194,8 @@ object TrackAnalyzer : AnalysisStore {
             decodeTailSamples = if (durationMs != null && durationMs > AudioDecoder.TAIL_WINDOW_MS) {
                 { AudioDecoder.decodeTail(context, uri, durationMs) }
             } else null,
-            decodeFullSamples = if (AudioDecoder.canDoFullPass(durationMs)) {
-                { AudioDecoder.decodeFull(context, uri, durationMs!!) }
+            decodeFullSamples = if (durationMs != null && AudioDecoder.canDoFullPass(durationMs)) {
+                { AudioDecoder.decodeFull(context, uri, durationMs) }
             } else null,
         )
     }
@@ -223,8 +224,8 @@ object TrackAnalyzer : AnalysisStore {
             decodeTailSamples = if (durationMs != null && durationMs > AudioDecoder.TAIL_WINDOW_MS) {
                 { AudioDecoder.decodeTail(cache, cacheKey, durationMs) }
             } else null,
-            decodeFullSamples = if (AudioDecoder.canDoFullPass(durationMs)) {
-                { AudioDecoder.decodeFull(cache, cacheKey, durationMs!!) }
+            decodeFullSamples = if (durationMs != null && AudioDecoder.canDoFullPass(durationMs)) {
+                { AudioDecoder.decodeFull(cache, cacheKey, durationMs) }
             } else null,
         )
     }
@@ -427,6 +428,8 @@ object TrackAnalyzer : AnalysisStore {
 
                             sanitizedResult
                         }
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         Timber.tag("TrackAnalyzer").e(e, "Analysis crashed trackId=$trackId source=$source")
                         null

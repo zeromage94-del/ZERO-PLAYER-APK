@@ -893,8 +893,9 @@ class DownloadUtil
             // Higher retry count so a flaky connection on a large FLAC is retried
             // several times before the download is marked failed.
             private const val DEFAULT_MIN_RETRY_COUNT = 5
-            private const val MAX_IDLE_DOWNLOAD_CONNECTIONS = 12
-            private const val MAX_DOWNLOAD_HTTP_REQUESTS = 24
+            private const val MAX_IDLE_DOWNLOAD_CONNECTIONS = 6
+            // 4 downloads x 2 conexões + folga: 24 deixava dezenas de threads do OkHttp vivas em lotes.
+            private const val MAX_DOWNLOAD_HTTP_REQUESTS = 12
             private const val DOWNLOAD_CONNECTION_KEEP_ALIVE_MINUTES = 5L
             private const val DOWNLOAD_WRITE_BUFFER_SIZE = 256 * 1024
             private const val DOWNLOAD_RESOLVE_TIMEOUT_SECONDS = 20L

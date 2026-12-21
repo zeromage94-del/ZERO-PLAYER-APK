@@ -506,17 +506,22 @@ internal fun CodecBadge(label: String, modifier: Modifier = Modifier) {
     )
 }
 
+/**
+ * Codec (OPUS/AAC) de cada download do YouTube Music, carregado de uma vez no [DownloadLibraryViewModel].
+ * Antes cada linha visível abria o seu próprio Flow do Room durante o scroll.
+ */
+internal val LocalYoutubeCodecLabels = androidx.compose.runtime.compositionLocalOf<Map<String, String>> { emptyMap() }
+
 /** Selo de um download do YouTube Music: "YT", codec real (OPUS/AAC) e "· Fallback" quando veio do Qobuz. */
 @Composable
 internal fun youtubeBadge(songId: String): String {
     val context = LocalContext.current
-    val database = LocalDatabase.current
-    val format by remember(songId) { database.format(songId) }.collectAsStateWithLifecycle(initialValue = null)
+    val codec = LocalYoutubeCodecLabels.current[songId]
     val badgeVersion by re.muwmix.yuma.download.DownloadFallbackGuard.badgeVersion.collectAsStateWithLifecycle()
     val isFallback = remember(songId, badgeVersion) {
         re.muwmix.yuma.download.DownloadFallbackGuard.hasFallbackBadge(songId, context)
     }
-    val base = listOfNotNull("YT", youtubeCodecLabel(format?.mimeType, format?.codecs)).joinToString(" ")
+    val base = listOfNotNull("YT", codec).joinToString(" ")
     return if (isFallback) "$base · ${stringResource(R.string.download_badge_fallback)}" else base
 }
 

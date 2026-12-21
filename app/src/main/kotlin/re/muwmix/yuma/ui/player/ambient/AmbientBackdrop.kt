@@ -139,12 +139,10 @@ private fun Modifier.downscaledLayer(): Modifier = layout { measurable, constrai
 private const val AmbientShaderSource = """
 uniform float2 resolution;
 uniform float time;
-layout(color) uniform half4 seamLeft;
-layout(color) uniform half4 seamRight;
-layout(color) uniform half4 deep;
-layout(color) uniform half4 accent;
-
-const float TAU = 6.2831853;
+layout(color) uniform float4 seamLeft;
+layout(color) uniform float4 seamRight;
+layout(color) uniform float4 deep;
+layout(color) uniform float4 accent;
 
 float pool(float2 p, float2 centre, float spread) {
     float2 d = p - centre;
@@ -156,20 +154,21 @@ half4 main(float2 fragCoord) {
     float2 uv = fragCoord / safeRes;
     float aspect = safeRes.y / safeRes.x;
     float2 p = float2(uv.x, uv.y * aspect);
-    float w = TAU / 26.0;
+    // Tudo em float até o retorno: misturar half e float quebrava a compilação no Vulkan da Adreno.
+    float w = 6.2831853 / 26.0;
     float t = time;
 
-    float3 col = float3(deep.rgb);
+    float3 col = deep.rgb;
 
     float2 pLeft = float2(0.25 + 0.25 * sin(t * w + 0.4), (0.75 + 0.18 * cos(t * w * 2.0)) * aspect);
-    col = mix(col, float3(seamLeft.rgb), pool(p, pLeft, 1.6) * 0.85);
+    col = mix(col, seamLeft.rgb, pool(p, pLeft, 1.6) * 0.85);
 
     float waveY = 0.50 + 0.24 * sin(t * w + 1.3) + 0.14 * sin(uv.x * 4.0 + t * w * 2.0);
     float distToRibbon = abs(uv.y - waveY);
-    col = mix(col, float3(seamRight.rgb), exp(-distToRibbon * distToRibbon * 24.0) * 0.88);
+    col = mix(col, seamRight.rgb, exp(-distToRibbon * distToRibbon * 24.0) * 0.88);
 
     float2 pLight = float2(0.48 + 0.36 * sin(t * w * 2.0 + 2.6), (0.50 + 0.34 * cos(t * w + 0.9)) * aspect);
-    col = mix(col, float3(accent.rgb), pool(p, pLight, 2.0) * 0.80);
+    col = mix(col, accent.rgb, pool(p, pLight, 2.0) * 0.80);
 
     float2 c = uv - float2(0.5);
     col *= 1.0 - dot(c, c) * 0.22;
@@ -179,6 +178,6 @@ half4 main(float2 fragCoord) {
     float grain = fract(dot(fragCoord, float2(0.7548776662, 0.5698402909)));
     col += (grain - 0.5) / 255.0;
     col = clamp(col, float3(0.0), float3(1.0));
-    return half4(half3(col), 1.0);
+    return half4(float4(col, 1.0));
 }
 """

@@ -15,6 +15,8 @@ import androidx.compose.ui.draw.drawWithCache
 import re.muwmix.yuma.ui.theme.YdsInsets
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -117,6 +119,38 @@ fun HeaderHazeBackdrop(
         null
     }
 
+    // Alpha do fundo a partir do progresso do scroll; lido em graphicsLayer (sem recompor por frame).
+    val alphaFor: (Float) -> Float = { p ->
+        if (hasCollapsibleHeader) smoothstep(0.70f, 0.95f, p) else p
+    }
+    // O blur na GPU só existe quando o fundo aparece: com alpha 0 ele rodava em todo frame à toa.
+    // derivedStateOf recompõe só ao cruzar o limiar, não a cada pixel de scroll.
+    val blurVisible by remember(hasCollapsibleHeader, progress) {
+        derivedStateOf { alphaFor(progress()) > BLUR_VISIBLE_ALPHA }
+    }
+    val blurGradient =
+        remember(effectiveSurfaceColor) {
+            Brush.verticalGradient(
+                listOf(
+                    effectiveSurfaceColor.copy(alpha = 0.75f),
+                    effectiveSurfaceColor.copy(alpha = 0.50f),
+                    effectiveSurfaceColor.copy(alpha = 0.20f),
+                    Color.Transparent,
+                ),
+            )
+        }
+    val fallbackGradient =
+        remember(effectiveSurfaceColor) {
+            Brush.verticalGradient(
+                listOf(
+                    effectiveSurfaceColor.copy(alpha = 0.95f),
+                    effectiveSurfaceColor.copy(alpha = 0.85f),
+                    effectiveSurfaceColor.copy(alpha = 0.6f),
+                    Color.Transparent,
+                ),
+            )
+        }
+
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -134,29 +168,19 @@ fun HeaderHazeBackdrop(
             .then(
                 if (isBlurActive && hazeStyle != null) {
                     Modifier
-                        .graphicsLayer {
-                            val p = progress()
-                            alpha = if (hasCollapsibleHeader) {
-                                smoothstep(0.70f, 0.95f, p)
+                        .graphicsLayer { alpha = alphaFor(progress()) }
+                        .then(
+                            if (blurVisible) {
+                                Modifier.hazeBlur(
+                                    input = HazeInput.Sources(hazeState),
+                                    style = hazeStyle,
+                                    performanceMode = HazePerformanceMode.Fixed(SettingsDimensions.HazeQualityFraction),
+                                )
                             } else {
-                                p
-                            }
-                        }
-                        .hazeBlur(
-                            input = HazeInput.Sources(hazeState),
-                            style = hazeStyle,
-                            performanceMode = HazePerformanceMode.Fixed(SettingsDimensions.HazeQualityFraction),
+                                Modifier
+                            },
                         )
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    effectiveSurfaceColor.copy(alpha = 0.75f),
-                                    effectiveSurfaceColor.copy(alpha = 0.50f),
-                                    effectiveSurfaceColor.copy(alpha = 0.20f),
-                                    Color.Transparent,
-                                ),
-                            ),
-                        )
+                        .background(blurGradient)
                 } else {
                     Modifier
                         .graphicsLayer {
@@ -167,20 +191,13 @@ fun HeaderHazeBackdrop(
                                 if (alwaysShowFallback) 1f else p
                             }
                         }
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    effectiveSurfaceColor.copy(alpha = 0.95f),
-                                    effectiveSurfaceColor.copy(alpha = 0.85f),
-                                    effectiveSurfaceColor.copy(alpha = 0.6f),
-                                    Color.Transparent,
-                                ),
-                            ),
-                        )
+                        .background(fallbackGradient)
                 },
             ),
     )
 }
+
+private const val BLUR_VISIBLE_ALPHA = 0.01f
 
 internal fun smoothstep(from: Float, to: Float, x: Float): Float {
     val t = ((x - from) / (to - from)).coerceIn(0f, 1f)

@@ -55,6 +55,9 @@ class PlaybackRecoveryEngine(
         fun getCachedFailedPlaybackUrl(mediaId: String, failedUrl: String): AuthScopedCacheValue?
         fun getCachedExtractorFailedPlaybackUrl(mediaId: String, failedUrl: String): AuthScopedCacheValue?
         fun getPlayerCacheDirectorySizeBytes(): Long
+
+        /** The local/offline file of [mediaId] is gone (ENOENT): forget it so playback can stream instead. */
+        fun onLocalFileMissing(mediaId: String) {}
     }
 
     fun interface NetworkState : NetworkStallReviver.NetworkState {

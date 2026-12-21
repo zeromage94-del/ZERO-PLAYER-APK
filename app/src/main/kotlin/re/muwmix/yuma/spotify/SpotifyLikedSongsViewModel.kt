@@ -6,6 +6,8 @@
 
 package re.muwmix.yuma.spotify
 
+import kotlinx.coroutines.sync.withLock
+
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -107,19 +109,49 @@ class SpotifyLikedSongsViewModel
             _error.value = null
         }
 
+        /** Uma página por vez: rolar a tela e carregar tudo juntos repetiriam o mesmo offset. */
+        private val pagingMutex = kotlinx.coroutines.sync.Mutex()
+
+        /**
+         * Todas as curtidas, buscando as páginas que faltam: ordenar, baixar ou exportar só o que já rolou
+         * na tela deixava a lista pela metade. Falha de página sobe como exceção para quem chamou avisar.
+         */
+        suspend fun loadAllTracks(): List<SpotifyTrack> =
+            pagingMutex.withLock {
+                kotlinx.coroutines.withContext(Dispatchers.IO) {
+                    while (true) {
+                        val offset = _tracks.value.size
+                        val currentTotal = _total.value
+                        if (currentTotal != 0 && offset >= currentTotal) break
+                        val page = repository.likedSongsPage(limit = 50, offset = offset)
+                        _total.value = page.total
+                        if (page.items.isEmpty()) break
+                        _tracks.value = _tracks.value + page.items
+                    }
+                    _tracks.value
+                }
+            }
+
+        /** Dispara [loadAllTracks] para a tela (ordenação fora da ordem da API). */
+        fun ensureAllLoaded() {
+            viewModelScope.launch {
+                try {
+                    loadAllTracks()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    reportException(e)
+                    _error.value = e.message
+                }
+            }
+        }
+
         fun loadMoreSongs() {
             if (_isLoadingMore.value) return
             _isLoadingMore.value = true
             viewModelScope.launch(Dispatchers.IO) {
                 try {
-                    val offset = _tracks.value.size
-                    val currentTotal = _total.value
-                    if (currentTotal != 0 && offset >= currentTotal) return@launch
-                    val page = repository.likedSongsPage(limit = 50, offset = offset)
-                    if (page.items.isNotEmpty()) {
-                        _tracks.value = _tracks.value + page.items
-                    }
-                    _total.value = page.total
+                    pagingMutex.withLock { loadNextPage() }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Throwable) {
@@ -129,6 +161,17 @@ class SpotifyLikedSongsViewModel
                     _isLoadingMore.value = false
                 }
             }
+        }
+
+        private suspend fun loadNextPage() {
+            val offset = _tracks.value.size
+            val currentTotal = _total.value
+            if (currentTotal != 0 && offset >= currentTotal) return
+            val page = repository.likedSongsPage(limit = 50, offset = offset)
+            if (page.items.isNotEmpty()) {
+                _tracks.value = _tracks.value + page.items
+            }
+            _total.value = page.total
         }
 
     }

@@ -29,7 +29,9 @@ class TopPlaylistViewModel
         database: MusicDatabase,
         savedStateHandle: SavedStateHandle,
     ) : ViewModel() {
-        val top = savedStateHandle.get<String>("top")!!
+        /** Tamanho do Top vindo da rota; argumento ausente ou inválido vira Top 50 em vez de crash. */
+        val top: String = (savedStateHandle.get<String>("top")?.toIntOrNull()?.coerceAtLeast(1) ?: DEFAULT_TOP).toString()
+        private val topCount: Int = top.toInt()
 
         val topPeriod = MutableStateFlow(MyTopFilter.ALL_TIME)
 
@@ -37,6 +39,10 @@ class TopPlaylistViewModel
         val topSongs =
             topPeriod
                 .flatMapLatest { period ->
-                    database.mostPlayedSongs(period.toTimeMillis(), top.toInt())
+                    database.mostPlayedSongs(period.toTimeMillis(), topCount)
                 }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+        private companion object {
+            const val DEFAULT_TOP = 50
+        }
     }

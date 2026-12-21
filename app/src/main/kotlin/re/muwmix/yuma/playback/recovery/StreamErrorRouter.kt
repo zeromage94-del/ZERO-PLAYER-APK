@@ -90,8 +90,11 @@ class StreamErrorRouter(
             }
         }
 
-        if (error.errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND) {
+        if (error.errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND || classifiers.isMissingFile(error)) {
+            Timber.tag(TAG).w("Local file missing for %s: forgetting it", currentMediaId)
             scope.launch(Dispatchers.IO) {
+                runCatching { cacheOps.onLocalFileMissing(currentMediaId) }
+                    .onFailure { Timber.tag(TAG).w(it, "Could not forget the missing file of %s", currentMediaId) }
                 cacheOps.handleStreamFailureRecovery(streamMediaId)
             }
         }

@@ -8,6 +8,7 @@
 
 package re.muwmix.yuma.playback
 
+import re.muwmix.yuma.App
 import re.muwmix.yuma.playback.audio.PreferredDeviceGate
 import re.muwmix.yuma.audiodsp.CustomEqualizerAudioProcessor
 import re.muwmix.yuma.audiodsp.EightDAudioProcessor
@@ -76,6 +77,7 @@ import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -1242,6 +1244,8 @@ class MusicService :
     )
 
     companion object {
+        /** Só se o App ainda não existir: grava a fila final fora do escopo do serviço, que é cancelado. */
+        private val finalSaveFallbackScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         private val LosslessCodecs = setOf("FLAC", "ALAC", "WAV", "PCM", "AIFF")
         internal const val WAKELOCK_TAG = "ZeroPlayer:Playback"
         internal const val WAKELOCK_TIMEOUT_MS = 15 * 60 * 1000L
@@ -1488,6 +1492,9 @@ class MusicService :
         re.muwmix.yuma.playback.resolvers.createTransientSongFromMedia(media)
 
     override fun onDestroy() {
+        if (::mediaLibrarySessionCallback.isInitialized) {
+            mediaLibrarySessionCallback.release()
+        }
         if (::crossmixDirector.isInitialized) {
             crossmixDirector.release()
         }
@@ -1592,6 +1599,9 @@ class MusicService :
 
     override fun clearQueuePersistenceFiles() = this.clearPersistedQueueFiles()
     override suspend fun saveQueueToStorage() = this.saveQueueToDisk(immediate = true)
+    override fun saveFinalQueueDetached() {
+        queuePersistenceStore.saveFinalQueueDetached(App.applicationScopeOrNull() ?: finalSaveFallbackScope)
+    }
     override fun startForegroundPlaybackService(): Boolean = serviceSessionHolder.startForegroundPlaybackService(this)
     override fun stopForegroundService() = serviceSessionHolder.stopForegroundService(this)
     override fun stopSelfService() = stopSelf()

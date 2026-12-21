@@ -35,6 +35,9 @@ import re.muwmix.yuma.download.DownloadCleaner
 import re.muwmix.yuma.download.FlacDownloaderEntryPoint
 import re.muwmix.yuma.download.InferiorCopies
 import re.muwmix.yuma.download.OfflineConsistencyAuditor
+import re.muwmix.yuma.download.DownloadedTrackCatalogEntryPoint
+import re.muwmix.yuma.download.InFlightDownloads
+import re.muwmix.yuma.download.LibraryCheck
 import re.muwmix.yuma.playback.resolvers.LocalAudioIndex
 import re.muwmix.yuma.ui.main.LocalDownloadUtil
 import re.muwmix.yuma.ui.screens.settings.InferiorCopiesConfirmDialog
@@ -81,6 +84,14 @@ fun LocalDuplicatesAction(onFinished: () -> Unit) {
                 .database()
         // Tira a marca de "baixada" de quem ficou sem arquivo.
         OfflineConsistencyAuditor.auditAndRepair(context, database, downloadUtil.completedDownloadIds.value)
+        if (gone.isNotEmpty()) {
+            // Downloads descarta na hora os arquivos lidos em cache (sem esperar o MediaStore avisar).
+            InFlightDownloads.shared.clear()
+            EntryPointAccessors
+                .fromApplication(context.applicationContext, DownloadedTrackCatalogEntryPoint::class.java)
+                .downloadedTrackCatalog()
+                .refresh()
+        }
         busy = false
         Toast.makeText(context, resultText(context, gone, left), Toast.LENGTH_LONG).show()
         if (gone.isNotEmpty()) onFinished()
@@ -99,8 +110,9 @@ fun LocalDuplicatesAction(onFinished: () -> Unit) {
             work {
                 val found = cleaner.localDuplicates()
                 // Ao vivo/acústicas das pastas do app saem também: fica só a gravação original.
-                val inGroups = found.flatMap { it.extras }.mapTo(HashSet()) { it.uri }
-                val live = cleaner.liveOrAcousticVersions().filter { it.uri !in inGroups }
+                // external e external_primary apontam o mesmo arquivo: compara pela chave canônica.
+                val inGroups = found.flatMap { it.extras }.mapTo(HashSet()) { LibraryCheck.canonicalMediaKey(it.uri.toString()) }
+                val live = cleaner.liveOrAcousticVersions().filter { LibraryCheck.canonicalMediaKey(it.uri.toString()) !in inGroups }
                 busy = false
                 if (found.isEmpty() && live.isEmpty()) {
                     Toast.makeText(context, R.string.cleanup_copies_none, Toast.LENGTH_SHORT).show()

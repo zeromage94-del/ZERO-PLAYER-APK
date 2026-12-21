@@ -25,6 +25,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
@@ -64,6 +65,11 @@ internal class MediaLibrarySearchController
         private val itemFactory: MediaLibraryItemFactory,
     ) {
         private val scope = CoroutineScope(Dispatchers.Main) + SupervisorJob()
+
+        /** Cancela o trabalho pendente quando o MusicService é destruído (o escopo não sobrevive a ele). */
+        fun release() {
+            scope.cancel()
+        }
         private var pendingSearchJob: Job? = null
         private val onlineSearchItemCache = ConcurrentHashMap<String, MediaItem>()
         @Volatile private var cachedSearchResult: CachedSearchResult? = null

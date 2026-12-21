@@ -42,6 +42,7 @@ import coil3.compose.AsyncImage
 import re.muwmix.yuma.R
 import re.muwmix.yuma.db.entities.Playlist
 import re.muwmix.yuma.spotify.models.SpotifyPlaylist
+import re.muwmix.yuma.ui.navigation.SPOTIFY_LIKED_TRANSFORM_KEY
 import re.muwmix.yuma.ui.navigation.containerTransformSource
 import re.muwmix.yuma.ui.settings.SettingsAnimations
 import re.muwmix.yuma.ui.settings.SettingsDimensions
@@ -60,6 +61,8 @@ fun LazyListScope.playlistsRowSection(
     onOpenSpotifyPlaylist: (SpotifyPlaylist) -> Unit,
     onSeeAll: () -> Unit,
     onOpenSpotifyLiked: () -> Unit,
+    onPlaySpotifyPlaylist: ((SpotifyPlaylist) -> Unit)? = null,
+    onSpotifyPlaylistLongClick: ((SpotifyPlaylist) -> Unit)? = null,
 ) {
     if (visiblePlaylists.isNotEmpty() || visibleSpotifyPlaylists.isNotEmpty() || isSpotifyActive) {
         item(key = "your_playlists") {
@@ -187,6 +190,10 @@ fun LazyListScope.playlistsRowSection(
                                 modifier =
                                     Modifier
                                         .width(130.dp)
+                                        .containerTransformSource(
+                                            key = SPOTIFY_LIKED_TRANSFORM_KEY,
+                                            cornerRadius = SettingsDimensions.LibraryCardRadius,
+                                        )
                                         .yumaClickable(
                                             pressedScale = SettingsAnimations.PressScale,
                                             onClick = onOpenSpotifyLiked,
@@ -257,6 +264,8 @@ fun LazyListScope.playlistsRowSection(
                         SpotifyPlaylistCompactCard(
                             playlist = playlist,
                             onClick = { onOpenSpotifyPlaylist(playlist) },
+                            onPlay = onPlaySpotifyPlaylist?.let { play -> { play(playlist) } },
+                            onLongClick = onSpotifyPlaylistLongClick?.let { menu -> { menu(playlist) } },
                         )
                     }
 

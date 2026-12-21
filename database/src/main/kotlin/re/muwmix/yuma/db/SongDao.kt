@@ -619,6 +619,7 @@ interface SongDao {
             WHERE song_artist_map.songId = song.id
               AND artist.blockedAt IS NOT NULL
         )
+        ORDER BY timeListened DESC
         LIMIT :limit
         OFFSET :offset
     """,
@@ -659,6 +660,7 @@ interface SongDao {
             WHERE song_artist_map.songId = song.id
               AND artist.blockedAt IS NOT NULL
         )
+        ORDER BY timeListened DESC
         LIMIT :limit
         OFFSET :offset
     """,
