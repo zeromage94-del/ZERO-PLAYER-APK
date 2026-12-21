@@ -14,6 +14,7 @@ import re.muwmix.yuma.ui.screens.library.PlaylistSourceFilter
 import re.muwmix.yuma.ui.screens.library.matchesPlaylistQuery
 import re.muwmix.yuma.ui.screens.library.visibleSpotifyLibraryPlaylists
 import re.muwmix.yuma.ui.screens.library.copiedSpotifyPlaylistIds
+import re.muwmix.yuma.ui.screens.library.withoutSpotifyMirrorsOfCopies
 import re.muwmix.yuma.db.entities.PlaylistEntity
 import re.muwmix.yuma.ui.utils.HeaderDownloadState
 
@@ -61,7 +62,9 @@ class SpotifyParityTest {
                 SpotifyPlaylist(id = "", name = "Broken"),
             )
         assertEquals(listOf("p1", "p2"), visibleSpotifyLibraryPlaylists(playlists, PlaylistSourceFilter.ALL, "", emptySet()).map { it.id })
-        assertEquals(listOf("p2"), visibleSpotifyLibraryPlaylists(playlists, PlaylistSourceFilter.SPOTIFY, "", setOf("p1")).map { it.id })
+        assertEquals(listOf("p2"), visibleSpotifyLibraryPlaylists(playlists, PlaylistSourceFilter.ALL, "", setOf("p1")).map { it.id })
+        // No filtro "Spotify" a cópia do app não está na lista, então a playlist do Spotify continua.
+        assertEquals(listOf("p1", "p2"), visibleSpotifyLibraryPlaylists(playlists, PlaylistSourceFilter.SPOTIFY, "", setOf("p1")).map { it.id })
         assertEquals(listOf("p1"), visibleSpotifyLibraryPlaylists(playlists, PlaylistSourceFilter.ALL, "  road ", emptySet()).map { it.id })
         assertTrue(visibleSpotifyLibraryPlaylists(playlists, PlaylistSourceFilter.APP, "", emptySet()).isEmpty())
         assertTrue(matchesPlaylistQuery("Anything", "   "))
@@ -82,6 +85,18 @@ class SpotifyParityTest {
         assertEquals(setOf("p1", "p2"), ids)
         val playlists = listOf(SpotifyPlaylist(id = "p1", name = "Mirror"), SpotifyPlaylist(id = "p2", name = "Top Indies"), SpotifyPlaylist(id = "p3", name = "New"))
         assertEquals(listOf("p3"), visibleSpotifyLibraryPlaylists(playlists, PlaylistSourceFilter.ALL, "", ids).map { it.id })
+    }
+
+    @Test
+    fun `a Spotify mirror is hidden when the app has its editable copy`() {
+        val copy = PlaylistEntity(name = "Top Indies", spotifySourceId = "p1")
+        val mirror = PlaylistEntity(name = "Top Indies", spotifyId = "p1", isEditable = false)
+        val otherMirror = PlaylistEntity(name = "Focus", spotifyId = "p2", isEditable = false)
+        val youtube = PlaylistEntity(name = "Tudao", browseId = "VLx", spotifyId = "p1")
+        val mine = PlaylistEntity(name = "Mine")
+        val shown = withoutSpotifyMirrorsOfCopies(listOf(copy, mirror, otherMirror, youtube, mine)) { it }
+        assertEquals(listOf(copy, otherMirror, youtube, mine), shown)
+        assertEquals(listOf(mirror), withoutSpotifyMirrorsOfCopies(listOf(mirror)) { it })
     }
 
     @Test

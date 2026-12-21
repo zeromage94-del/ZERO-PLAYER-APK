@@ -3,6 +3,10 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.38
+- Biblioteca: quando uma playlist do Spotify tem cópia editável no app ("Pessoal"), as abas Playlists e Biblioteca mostram só a cópia, sem a versão sincronizada do Spotify ao lado.
+- Biblioteca: no filtro "Spotify" da aba Playlists, as playlists que têm cópia no app voltam a aparecer.
+
 ## 2.0.37
 - Biblioteca: uma playlist do Spotify que já tem cópia no app ("Pessoal") não aparece mais duas vezes. Vale para a aba Playlists e para a linha "Suas playlists" da aba Biblioteca; fica só a cópia do app.
 

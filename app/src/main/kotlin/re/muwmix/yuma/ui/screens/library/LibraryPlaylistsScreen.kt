@@ -149,12 +149,12 @@ fun LibraryPlaylistsScreen(
         remember(playlists, selectedTagIds, filteredPlaylistIds, showHidden, query, sourceFilter) {
             val filterIds = filteredPlaylistIds
             if (sourceFilter == PlaylistSourceFilter.SPOTIFY) return@remember emptyList()
-            playlists.filter { playlist ->
+            val shown = playlists.filter { showHidden || !it.playlist.isHidden }
+            withoutSpotifyMirrorsOfCopies(shown) { it.playlist }.filter { playlist ->
                 val name = playlist.playlist.name
                 val matchesName = !name.contains("episode", ignoreCase = true) && matchesPlaylistQuery(name, query)
                 val matchesTags = selectedTagIds.isEmpty() || (filterIds != null && playlist.id in filterIds)
-                val matchesVisibility = showHidden || !playlist.playlist.isHidden
-                matchesName && matchesTags && matchesVisibility
+                matchesName && matchesTags
             }
         }
     // Playlists da conta do Spotify ao lado das do app; as já copiadas para o app aparecem só uma vez.

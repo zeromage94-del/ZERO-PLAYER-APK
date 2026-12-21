@@ -121,7 +121,7 @@ fun LibraryMixScreen(
 
     val visiblePlaylists =
         remember(playlists, selectedTagIds, filteredPlaylistIds) {
-            playlists.filter { playlist ->
+            withoutSpotifyMirrorsOfCopies(playlists) { it.playlist }.filter { playlist ->
                 val name = playlist.playlist.name
                 val matchesName = !name.contains("episode", ignoreCase = true)
                 val matchesTags = selectedTagIds.isEmpty() || playlist.id in filteredPlaylistIds

@@ -18,8 +18,8 @@ internal fun matchesPlaylistQuery(name: String, query: String): Boolean {
 }
 
 /**
- * Playlists do Spotify da conta que entram na lista: respeita o filtro e a busca, e tira as que já
- * têm uma cópia no app ([copiedSpotifyIds]), para a mesma playlist não aparecer duas vezes.
+ * Playlists do Spotify da conta que entram na lista: respeita o filtro e a busca e, em "Todas", tira
+ * as que já têm uma cópia no app ([copiedSpotifyIds]), para a mesma playlist não aparecer duas vezes.
  */
 internal fun visibleSpotifyLibraryPlaylists(
     playlists: List<SpotifyPlaylist>,
@@ -28,9 +28,11 @@ internal fun visibleSpotifyLibraryPlaylists(
     copiedSpotifyIds: Set<String>,
 ): List<SpotifyPlaylist> {
     if (filter == PlaylistSourceFilter.APP) return emptyList()
+    // No filtro "Spotify" a cópia do app não aparece, então a playlist do Spotify fica.
+    val hideCopied = filter == PlaylistSourceFilter.ALL
     return playlists.filter { playlist ->
         playlist.id.isNotBlank() &&
-            playlist.id !in copiedSpotifyIds &&
+            !(hideCopied && playlist.id in copiedSpotifyIds) &&
             matchesPlaylistQuery(playlist.name, query)
     }
 }
@@ -41,3 +43,19 @@ internal fun visibleSpotifyLibraryPlaylists(
  */
 internal fun copiedSpotifyPlaylistIds(playlists: List<PlaylistEntity>): Set<String> =
     playlists.flatMap { listOfNotNull(it.spotifyId, it.spotifySourceId) }.filterTo(hashSetOf()) { it.isNotBlank() }
+
+/**
+ * Tira o espelho sincronizado de uma playlist do Spotify (`spotifyId`) quando o app também tem a cópia
+ * editável dela ("Pessoal", `spotifySourceId`): a mesma playlist aparece uma vez só, como a cópia.
+ */
+internal fun <T> withoutSpotifyMirrorsOfCopies(
+    items: List<T>,
+    entity: (T) -> PlaylistEntity,
+): List<T> {
+    val copiedIds = items.mapNotNullTo(hashSetOf()) { entity(it).spotifySourceId?.takeIf(String::isNotBlank) }
+    if (copiedIds.isEmpty()) return items
+    return items.filterNot { item ->
+        val playlist = entity(item)
+        playlist.browseId == null && playlist.spotifyId != null && playlist.spotifyId in copiedIds
+    }
+}
