@@ -13,6 +13,8 @@ import re.muwmix.yuma.ui.screens.album.spotifyTracksDownloadState
 import re.muwmix.yuma.ui.screens.library.PlaylistSourceFilter
 import re.muwmix.yuma.ui.screens.library.matchesPlaylistQuery
 import re.muwmix.yuma.ui.screens.library.visibleSpotifyLibraryPlaylists
+import re.muwmix.yuma.ui.screens.library.copiedSpotifyPlaylistIds
+import re.muwmix.yuma.db.entities.PlaylistEntity
 import re.muwmix.yuma.ui.utils.HeaderDownloadState
 
 class SpotifyParityTest {
@@ -64,6 +66,22 @@ class SpotifyParityTest {
         assertTrue(visibleSpotifyLibraryPlaylists(playlists, PlaylistSourceFilter.APP, "", emptySet()).isEmpty())
         assertTrue(matchesPlaylistQuery("Anything", "   "))
         assertFalse(matchesPlaylistQuery("Focus", "road"))
+    }
+
+    @Test
+    fun `editable Spotify copies hide the same Spotify playlist too`() {
+        val ids =
+            copiedSpotifyPlaylistIds(
+                listOf(
+                    PlaylistEntity(name = "Mirror", spotifyId = "p1"),
+                    PlaylistEntity(name = "Top Indies", spotifySourceId = "p2"),
+                    PlaylistEntity(name = "Mine"),
+                    PlaylistEntity(name = "Blank", spotifySourceId = " "),
+                ),
+            )
+        assertEquals(setOf("p1", "p2"), ids)
+        val playlists = listOf(SpotifyPlaylist(id = "p1", name = "Mirror"), SpotifyPlaylist(id = "p2", name = "Top Indies"), SpotifyPlaylist(id = "p3", name = "New"))
+        assertEquals(listOf("p3"), visibleSpotifyLibraryPlaylists(playlists, PlaylistSourceFilter.ALL, "", ids).map { it.id })
     }
 
     @Test

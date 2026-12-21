@@ -5,6 +5,7 @@
 
 package re.muwmix.yuma.ui.screens.library
 
+import re.muwmix.yuma.db.entities.PlaylistEntity
 import re.muwmix.yuma.spotify.models.SpotifyPlaylist
 
 /** De onde vêm as playlists mostradas na aba Playlists da Biblioteca. */
@@ -33,3 +34,10 @@ internal fun visibleSpotifyLibraryPlaylists(
             matchesPlaylistQuery(playlist.name, query)
     }
 }
+
+/**
+ * Ids do Spotify das playlists que já existem no app: o espelho da sincronização guarda o id em
+ * `spotifyId`, e a cópia editável ("Pessoal") guarda em `spotifySourceId`. As duas contam.
+ */
+internal fun copiedSpotifyPlaylistIds(playlists: List<PlaylistEntity>): Set<String> =
+    playlists.flatMap { listOfNotNull(it.spotifyId, it.spotifySourceId) }.filterTo(hashSetOf()) { it.isNotBlank() }

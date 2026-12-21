@@ -3,6 +3,9 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.37
+- Biblioteca: uma playlist do Spotify que já tem cópia no app ("Pessoal") não aparece mais duas vezes. Vale para a aba Playlists e para a linha "Suas playlists" da aba Biblioteca; fica só a cópia do app.
+
 ## 2.0.36
 - Spotify: o menu de uma faixa ganhou "Adicionar à playlist", fixar no Speed Dial, adicionar/remover da biblioteca, escolha do artista quando há vários, estado real do download com "Remover download", e o coração funciona mesmo sem o player aberto.
 - Spotify: menus de álbum, playlist e artista agora têm Tocar, Aleatório, Tocar a seguir, Adicionar à fila, Salvar/Seguir no Spotify, Copiar link e Exportar .m3u8, como os do YouTube Music.

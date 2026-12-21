@@ -167,7 +167,7 @@ fun LibraryPlaylistsScreen(
                     playlists = spotifyPlaylists,
                     filter = sourceFilter,
                     query = query,
-                    copiedSpotifyIds = playlists.mapNotNullTo(hashSetOf()) { it.playlist.spotifyId },
+                    copiedSpotifyIds = copiedSpotifyPlaylistIds(playlists.map { it.playlist }),
                 )
             }
         }

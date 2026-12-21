@@ -128,10 +128,16 @@ fun LibraryMixScreen(
                 matchesName && matchesTags
             }
         }
+    // A playlist do Spotify que já tem cópia no app aparece uma vez só (a cópia).
     val visibleSpotifyPlaylists =
-        remember(isSpotifyActive, spotifyPlaylists) {
+        remember(isSpotifyActive, spotifyPlaylists, playlists) {
             if (isSpotifyActive) {
-                spotifyPlaylists
+                visibleSpotifyLibraryPlaylists(
+                    playlists = spotifyPlaylists,
+                    filter = PlaylistSourceFilter.ALL,
+                    query = "",
+                    copiedSpotifyIds = copiedSpotifyPlaylistIds(playlists.map { it.playlist }),
+                )
             } else {
                 emptyList()
             }
