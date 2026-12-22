@@ -53,17 +53,29 @@ fun LyricsOptionsMenu(
     val context = LocalContext.current
     val isTranslating = state.isAiTranslating || state.isStandardTranslating
     var wasTranslating by remember { mutableStateOf(false) }
-    LaunchedEffect(isTranslating) {
+    var awaitsResult by remember { mutableStateOf(false) }
+    LaunchedEffect(isTranslating, state.isAiRefining) {
         if (isTranslating) {
             wasTranslating = true
-        } else if (wasTranslating) {
+            awaitsResult = true
+            return@LaunchedEffect
+        }
+        // Fecha assim que há tradução na tela, mesmo que a IA ainda esteja melhorando as linhas.
+        if (wasTranslating) {
             wasTranslating = false
-            if (state.aiTranslationError == null && state.aiTranslationFellBack) {
-                android.widget.Toast.makeText(context, R.string.ai_translation_fallback_notice, android.widget.Toast.LENGTH_LONG).show()
-            }
             if (state.aiTranslationError == null && currentScreen == LyricsMenuScreen.TRANSLATE) {
                 currentScreen = LyricsMenuScreen.MAIN
                 onDismiss()
+            }
+        }
+        if (awaitsResult && !state.isAiRefining) {
+            awaitsResult = false
+            val error = state.aiTranslationError
+            if (error == null && state.aiTranslationFellBack) {
+                android.widget.Toast.makeText(context, R.string.ai_translation_fallback_notice, android.widget.Toast.LENGTH_LONG).show()
+            } else if (error != null && currentScreen != LyricsMenuScreen.TRANSLATE) {
+                // Com o menu já fechado o erro só apareceria na próxima vez que ele fosse aberto.
+                android.widget.Toast.makeText(context, error, android.widget.Toast.LENGTH_LONG).show()
             }
         }
     }

@@ -50,7 +50,9 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import re.muwmix.yuma.app.init.SplashGate
+import re.muwmix.yuma.car.CarConnectionReceiver
 import re.muwmix.yuma.constants.AudioNormalizationKey
 import re.muwmix.yuma.constants.AutoStartOnBluetoothKey
 import re.muwmix.yuma.constants.DeviceMutePlaybackRecoveryVolumeKey
@@ -154,6 +156,7 @@ class MusicServiceLifecycle(
         fun registerBluetoothReceiver(receiver: BroadcastReceiver)
         fun unregisterBluetoothReceiver(receiver: BroadcastReceiver)
         fun hasBluetoothConnectPermission(): Boolean
+        fun isCarAudioReady(): Boolean
         fun acquireWakeLock()
         fun releaseWakeLock()
         fun isWakeLockHeld(): Boolean
@@ -246,6 +249,29 @@ class MusicServiceLifecycle(
             player.prepare()
             player.play()
         }
+    }
+
+    private var carAutoplayJob: Job? = null
+
+    /** Espera a fila salva voltar e o som passar para o carro; sem som no carro, não toca nada. */
+    private fun startCarAutoplay() {
+        if (carAutoplayJob?.isActive == true) return
+        carAutoplayJob =
+            scope.launch {
+                delegate.queueRestoreCompleted.first { it }
+                val isReady =
+                    withTimeoutOrNull(CAR_AUDIO_WAIT_MS) {
+                        while (!delegate.isCarAudioReady()) delay(CAR_AUDIO_POLL_MS)
+                        true
+                    } == true
+                if (isReady && delegate.player.mediaItemCount > 0) {
+                    // A central do carro corta o começo do som logo depois de conectar.
+                    delay(1500)
+                    handleBluetoothAutoStart()
+                } else {
+                    scheduleStopIfIdle()
+                }
+            }
     }
 
     private fun registerBluetoothReceiver() {
@@ -665,6 +691,14 @@ class MusicServiceLifecycle(
             return Service.START_NOT_STICKY
         }
 
+        if (intent?.action == CarConnectionReceiver.ACTION_CAR_CONNECTED) {
+            // Sempre de novo: pausado, o serviço pode ter saído do primeiro plano e o sistema exige voltar.
+            hasCalledStartForeground = delegate.startForegroundPlaybackService() || hasCalledStartForeground
+            startCarAutoplay()
+            callSuper()
+            return Service.START_NOT_STICKY
+        }
+
         ensureStartedAsForeground()
         val widgetAction = intent?.action?.takeIf { it.startsWith("re.muwmix.yuma.WIDGET_") }
         if (widgetAction != null && !delegate.queueRestoreCompleted.value) {
@@ -718,5 +752,8 @@ class MusicServiceLifecycle(
     }
 
     companion object {
+        /** O Android Auto sem fio demora a assumir o som depois que o Bluetooth conecta. */
+        private const val CAR_AUDIO_WAIT_MS = 45_000L
+        private const val CAR_AUDIO_POLL_MS = 1_000L
     }
 }

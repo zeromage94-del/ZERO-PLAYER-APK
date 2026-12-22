@@ -39,9 +39,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import re.muwmix.yuma.R
 import re.muwmix.yuma.app.init.SplashGate
+import re.muwmix.yuma.ai.hasAiKey
 import re.muwmix.yuma.constants.AiApiValidationStatus
 import re.muwmix.yuma.constants.AiApiValidationStatusKey
-import re.muwmix.yuma.constants.OpenRouterApiKeyEncryptedKey
 import re.muwmix.yuma.constants.AlbumFilter
 import re.muwmix.yuma.constants.AlbumFilterKey
 import re.muwmix.yuma.constants.AlbumSortDescendingKey
@@ -539,7 +539,7 @@ class LibraryMixViewModel
         private val isTopMixAiAvailable =
             context.dataStore.data
                 .map { prefs ->
-                    prefs[OpenRouterApiKeyEncryptedKey].orEmpty().isNotBlank() &&
+                    prefs.hasAiKey() &&
                         prefs[AiApiValidationStatusKey].toEnum(AiApiValidationStatus.UNKNOWN) != AiApiValidationStatus.FAILED
                 }.distinctUntilChanged()
                 .stateIn(viewModelScope, SharingStarted.Lazily, false)

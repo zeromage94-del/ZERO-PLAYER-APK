@@ -106,6 +106,8 @@ internal fun LyricsQueueSection(
     onPreloadQueueLyricsEnabledChange: (Boolean) -> Unit,
     queueLyricsPreloadCount: Int,
     onQueueLyricsPreloadCountChange: (Int) -> Unit,
+    preTranslateNextLyrics: Boolean,
+    onPreTranslateNextLyricsChange: (Boolean) -> Unit,
 ) {
     val disabledLabel = stringResource(R.string.disabled)
     PreferenceGroup(title = stringResource(R.string.queue)) {
@@ -127,6 +129,16 @@ internal fun LyricsQueueSection(
                 minValue = 0,
                 maxValue = 10,
                 valueText = { if (it == 0) disabledLabel else it.toString() },
+            )
+        }
+
+        item(visible = preloadQueueLyricsEnabled && queueLyricsPreloadCount > 0) {
+            SwitchPreference(
+                title = { Text(stringResource(R.string.pre_translate_next_lyrics)) },
+                description = stringResource(R.string.pre_translate_next_lyrics_desc),
+                icon = { Icon(painterResource(R.drawable.ai), null) },
+                checked = preTranslateNextLyrics,
+                onCheckedChange = onPreTranslateNextLyricsChange,
             )
         }
     }
@@ -196,6 +208,8 @@ internal fun LyricsSettingsContent(
             onPreloadQueueLyricsEnabledChange = actions.onPreloadQueueLyricsEnabledChange,
             queueLyricsPreloadCount = state.queueLyricsPreloadCount,
             onQueueLyricsPreloadCountChange = actions.onQueueLyricsPreloadCountChange,
+            preTranslateNextLyrics = state.preTranslateNextLyrics,
+            onPreTranslateNextLyricsChange = actions.onPreTranslateNextLyricsChange,
         )
 
         LyricsCacheSection(

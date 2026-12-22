@@ -14,13 +14,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import re.muwmix.yuma.ai.hasAiKey
 import re.muwmix.yuma.constants.LowDataModeKey
+import re.muwmix.yuma.constants.PreTranslateNextLyricsKey
 import re.muwmix.yuma.constants.PreloadQueueLyricsEnabledKey
 import re.muwmix.yuma.constants.QueueLyricsPreloadCountKey
 import re.muwmix.yuma.db.MusicDatabase
 import re.muwmix.yuma.db.entities.LyricsEntity
+import re.muwmix.yuma.lyrics.language.LyricsTranslationUseCase
 import re.muwmix.yuma.models.MediaMetadata
 import re.muwmix.yuma.utils.NetworkConnectivityObserver
 import re.muwmix.yuma.utils.dataStore
@@ -39,6 +43,7 @@ class LyricsPreloadManager
         private val database: MusicDatabase,
         private val networkConnectivity: NetworkConnectivityObserver,
         private val lyricsHelper: LyricsHelper,
+        private val translationUseCase: LyricsTranslationUseCase,
     ) {
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         private var preloadJob: Job? = null
@@ -97,6 +102,12 @@ class LyricsPreloadManager
 
                         Log.d(TAG, "Starting pre-load for ${nextSongs.size} songs")
                         preloadLyrics(nextSongs)
+
+                        if (preferences[PreTranslateNextLyricsKey] == true && preferences.hasAiKey()) {
+                            // Quem está pulando faixas não gasta a cota da IA com músicas que não vai ouvir.
+                            delay(PRE_TRANSLATE_DELAY_MS)
+                            preTranslate(nextSongs.first().id)
+                        }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -158,6 +169,24 @@ class LyricsPreloadManager
             }
         }
 
+        /** Deixa a letra traduzida pela IA salva, como se a pessoa já tivesse pedido a tradução. */
+        private suspend fun preTranslate(songId: String) {
+            val saved = database.getLyricsById(songId) ?: return
+            if (saved.lyrics.isBlank() || saved.lyrics == LyricsEntity.LYRICS_NOT_FOUND) return
+            if (saved.source == LyricsEntity.Source.AI_TRANSLATION.value) return
+            try {
+                val translated = translationUseCase.translateAiIfForeign(saved.lyrics, songId) ?: return
+                // A pessoa pode ter trocado ou editado a letra enquanto a IA trabalhava.
+                if (database.getLyricsById(songId)?.lyrics != saved.lyrics) return
+                database.query { replaceLyrics(songId, translated, LyricsEntity.Source.AI_TRANSLATION.value) }
+                translationUseCase.enableShowTranslation()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to translate the next lyrics ahead: ${e.message}")
+            }
+        }
+
         /**
          * Fetch lyrics for a single song using the LyricsHelper.
          * This is a simplified version that gets lyrics from enabled providers.
@@ -189,5 +218,6 @@ class LyricsPreloadManager
         companion object {
             private const val TAG = "LyricsPreloadManager"
             private const val DEFAULT_PRELOAD_COUNT = 3
+            private const val PRE_TRANSLATE_DELAY_MS = 15_000L
         }
     }

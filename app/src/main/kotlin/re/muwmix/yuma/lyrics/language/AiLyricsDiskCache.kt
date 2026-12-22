@@ -4,7 +4,7 @@ import java.io.File
 import java.security.MessageDigest
 
 /**
- * Cache local em disco para traduções de letras via IA (OpenRouter).
+ * Cache local em disco para traduções de letras via IA. Só recebe traduções completas.
  * Evita chamadas repetidas à API e mantém traduções disponíveis offline.
  */
 internal class AiLyricsDiskCache(
@@ -16,7 +16,8 @@ internal class AiLyricsDiskCache(
     fun cacheKey(lyrics: String, targetLanguage: String): String {
         val normLang = targetLanguage.trim().uppercase()
         val digest = MessageDigest.getInstance("SHA-256")
-            .digest("$normLang\n$lyrics".toByteArray(Charsets.UTF_8))
+            // "v2": as entradas antigas podiam ter linhas sem tradução e não são mais lidas.
+            .digest("v2\n$normLang\n$lyrics".toByteArray(Charsets.UTF_8))
         return digest.joinToString("") { "%02x".format(it) }
     }
 

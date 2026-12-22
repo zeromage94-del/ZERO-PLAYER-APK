@@ -1,6 +1,7 @@
 package re.muwmix.yuma.storage
 
 import re.muwmix.yuma.constants.InnerTubeCookieKey
+import re.muwmix.yuma.constants.GeminiApiKeyEncryptedKey
 import re.muwmix.yuma.constants.OpenRouterApiKeyEncryptedKey
 import re.muwmix.yuma.constants.PoTokenGvsKey
 import re.muwmix.yuma.constants.PoTokenKey
@@ -32,6 +33,7 @@ class BackupAccountKeysTest {
                 QobuzAppSecretKey,
                 QobuzUserAuthTokenKey,
                 OpenRouterApiKeyEncryptedKey,
+                GeminiApiKeyEncryptedKey,
                 ProxyPasswordKey,
             ).map { it.name }
 

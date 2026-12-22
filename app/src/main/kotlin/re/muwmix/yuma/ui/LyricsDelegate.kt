@@ -11,6 +11,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -76,9 +77,10 @@ class LyricsDelegate(
             translationJob = null
             _parsedLyrics.value = ParsedLyricsState(trackId = trackId)
             updateUiState {
-                if (it.isAiTranslating || it.isStandardTranslating || it.aiTranslationError != null) {
+                if (it.isAiTranslating || it.isStandardTranslating || it.isAiRefining || it.aiTranslationError != null) {
                     it.copy(
                         isAiTranslating = false,
+                        isAiRefining = false,
                         isStandardTranslating = false,
                         aiTranslationError = null,
                     )
@@ -359,12 +361,14 @@ class LyricsDelegate(
                 if (generation != lyricsFetchGeneration.get() || uiState.value.trackUrl != trackId) return@withContext
                 updateUiState {
                     if (useAi) {
-                        it.copy(isAiTranslating = true, isStandardTranslating = false, aiTranslationError = null, aiTranslationFellBack = false)
+                        it.copy(isAiTranslating = true, isStandardTranslating = false, isAiRefining = false, aiTranslationError = null, aiTranslationFellBack = false)
                     } else {
-                        it.copy(isStandardTranslating = true, isAiTranslating = false, aiTranslationError = null, aiTranslationFellBack = false)
+                        it.copy(isStandardTranslating = true, isAiTranslating = false, isAiRefining = false, aiTranslationError = null, aiTranslationFellBack = false)
                     }
                 }
             }
+            // Última tradução parcial mostrada; ainda não foi salva.
+            var shownPartial: String? = null
             try {
                 val cached = lyricsRepository.getLyricsById(trackId)
                 var rawText = cached?.lyrics?.takeUnless { it == LYRICS_NOT_FOUND } ?: ""
@@ -378,7 +382,13 @@ class LyricsDelegate(
                 var fellBack = false
                 val translatedLyrics = if (useAi) {
                     try {
-                        lyricsTranslationUseCase.translateAi(rawText, langCode)
+                        lyricsTranslationUseCase.translateAi(rawText, langCode, trackId) { partial ->
+                            if (shownPartial == null) lyricsTranslationUseCase.enableShowTranslation()
+                            shownPartial = partial
+                            showTranslatedLyrics(trackId, partial, durationMs, generation) {
+                                it.copy(isAiTranslating = false, isAiRefining = true)
+                            }
+                        }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (aiError: Exception) {
@@ -411,26 +421,14 @@ class LyricsDelegate(
                 )
                 lyricsTranslationUseCase.enableShowTranslation()
 
-                val parsedLines = parseLyrics(translatedLyrics, durationMs)
-                val parsedState = buildParsedState(trackId, translatedLyrics)
-
-                ensureActive()
-                if (generation != lyricsFetchGeneration.get() || uiState.value.trackUrl != trackId) return@launch
-
-                _parsedLyrics.value = parsedState
-                startRomanizationJob(parsedLines, generation)
-                withContext(Dispatchers.Main) {
-                    if (generation != lyricsFetchGeneration.get() || uiState.value.trackUrl != trackId) return@withContext
-                    updateUiState {
-                        it.copy(
-                            isAiTranslating = false,
-                            isStandardTranslating = false,
-                            aiTranslationError = null,
-                            aiTranslationFellBack = fellBack,
-                            lyricsList = parsedLines,
-                            isSynced = parsedLines.any { line -> line.time > 0 },
-                        )
-                    }
+                showTranslatedLyrics(trackId, translatedLyrics, durationMs, generation) {
+                    it.copy(
+                        isAiTranslating = false,
+                        isStandardTranslating = false,
+                        isAiRefining = false,
+                        aiTranslationError = null,
+                        aiTranslationFellBack = fellBack,
+                    )
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -440,17 +438,49 @@ class LyricsDelegate(
                     lyricsTranslationUseCase.onAiTranslationFailed()
                 }
                 if (generation == lyricsFetchGeneration.get() && uiState.value.trackUrl == trackId) {
+                    // A letra que já está na tela não some quando a faixa for aberta de novo.
+                    shownPartial?.let {
+                        lyricsRepository.replaceLyrics(trackId, it, LyricsEntity.Source.AI_TRANSLATION.value)
+                    }
                     withContext(Dispatchers.Main) {
                         if (generation != lyricsFetchGeneration.get() || uiState.value.trackUrl != trackId) return@withContext
                         updateUiState {
                             it.copy(
                                 isAiTranslating = false,
                                 isStandardTranslating = false,
+                                isAiRefining = false,
                                 aiTranslationError = e.localizedMessage ?: e.toString(),
                             )
                         }
                     }
                 }
+            }
+        }
+    }
+
+    /** Troca a letra na tela pela traduzida, se a faixa ainda for a mesma, e aplica [markState] ao estado. */
+    private suspend fun showTranslatedLyrics(
+        trackId: String,
+        lyrics: String,
+        durationMs: Long,
+        generation: Long,
+        markState: (PlayerUiState) -> PlayerUiState,
+    ) {
+        val parsedLines = parseLyrics(lyrics, durationMs)
+        val parsedState = buildParsedState(trackId, lyrics)
+
+        currentCoroutineContext().ensureActive()
+        if (generation != lyricsFetchGeneration.get() || uiState.value.trackUrl != trackId) return
+
+        _parsedLyrics.value = parsedState
+        startRomanizationJob(parsedLines, generation)
+        withContext(Dispatchers.Main) {
+            if (generation != lyricsFetchGeneration.get() || uiState.value.trackUrl != trackId) return@withContext
+            updateUiState {
+                markState(it).copy(
+                    lyricsList = parsedLines,
+                    isSynced = parsedLines.any { line -> line.time > 0 },
+                )
             }
         }
     }

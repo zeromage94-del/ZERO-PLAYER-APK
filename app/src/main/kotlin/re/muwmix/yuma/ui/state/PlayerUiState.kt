@@ -66,6 +66,8 @@ data class PlayerUiState(
     val lyricsTranslateLanguage: String = "",
     val isAiTranslating: Boolean = false,
     val isStandardTranslating: Boolean = false,
+    /** A tradução já aparece na tela e a IA ainda está melhorando as linhas. */
+    val isAiRefining: Boolean = false,
     val aiTranslationError: String? = null,
     /** A IA falhou e a letra foi traduzida pelo tradutor padrão. */
     val aiTranslationFellBack: Boolean = false,

@@ -322,6 +322,7 @@ fun ScaffoldShell(
                     }
                 }
             }
+            if (splashDone || !splashEnabled) re.muwmix.yuma.ui.car.CarModeHost()
             if (splashEnabled) {
                 SplashOverlay(
                     isDark = useDarkTheme,

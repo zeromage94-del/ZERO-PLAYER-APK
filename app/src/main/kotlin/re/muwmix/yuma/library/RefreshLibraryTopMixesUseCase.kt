@@ -18,7 +18,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import re.muwmix.yuma.ai.AiServiceConfig
 import re.muwmix.yuma.ai.AiTextService
-import re.muwmix.yuma.ai.readOpenRouterConfig
+import re.muwmix.yuma.ai.readAiConfig
 import re.muwmix.yuma.constants.AiApiValidationStatus
 import re.muwmix.yuma.constants.AiApiValidationStatusKey
 import re.muwmix.yuma.db.entities.Song
@@ -114,7 +114,7 @@ class RefreshLibraryTopMixesUseCase
             return RefreshLibraryTopMixesResult.Success
         }
 
-        private suspend fun readAiConfig(): AiServiceConfig = context.readOpenRouterConfig()
+        private suspend fun readAiConfig(): AiServiceConfig = context.readAiConfig()
 
         private suspend fun isAiValidationFailed(): Boolean =
             context.dataStore.data
@@ -149,6 +149,7 @@ class RefreshLibraryTopMixesUseCase
                         Every title must contain the word Mix.
                         Every description must describe the genre, mood, or sound of the selected songs.
                         Select at most $TopMixSongsPerMix songs per mix, avoid duplicate songs inside a mix, and prioritize coherence.
+                        Write titles and descriptions in ${Locale.getDefault().getDisplayLanguage(Locale.ENGLISH)}.
                         The mixes must be related to the user's recent listening history represented by the candidate list.
                         """.trimIndent(),
                     userPrompt =

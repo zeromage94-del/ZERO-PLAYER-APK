@@ -75,6 +75,7 @@ data class LyricsSettingsUiState(
     val lyricsRomanizeOtherLanguages: Boolean = true,
     val preloadQueueLyricsEnabled: Boolean = true,
     val queueLyricsPreloadCount: Int = LyricsContract.DEFAULT_QUEUE_PRELOAD_COUNT,
+    val preTranslateNextLyrics: Boolean = false,
 )
 
 typealias LyricsUiState = LyricsSettingsUiState
@@ -101,6 +102,7 @@ data class LyricsSettingsUiActions(
     val onLyricsRomanizeOtherLanguagesChange: (Boolean) -> Unit = {},
     val onPreloadQueueLyricsEnabledChange: (Boolean) -> Unit = {},
     val onQueueLyricsPreloadCountChange: (Int) -> Unit = {},
+    val onPreTranslateNextLyricsChange: (Boolean) -> Unit = {},
     val onClearLyricsCacheClick: () -> Unit = {},
 )
 

@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.MutableStateFlow
 import re.muwmix.yuma.R
+import re.muwmix.yuma.car.CarMode
 import re.muwmix.yuma.constants.SpeedDialSongIdsKey
 import re.muwmix.yuma.ui.main.LocalPlayerConnection
 import re.muwmix.yuma.ui.main.LocalSnackbarHostState
@@ -213,7 +214,7 @@ fun SettingsMenuContent(
             }
         }
 
-        val totalRowCount = 8 +
+        val totalRowCount = 9 +
             (if (hasArtistId) 1 else 0) +
             (if (hasAlbumId) 1 else 0) +
             (if (hasMarkAiAction) 1 else 0)
@@ -227,6 +228,20 @@ fun SettingsMenuContent(
             iconResId = R.drawable.ic_palette,
             onClick = onNavigateToCustomization,
             showArrow = true,
+            index = currentRow++,
+            count = totalRowCount,
+        )
+
+        Spacer(modifier = Modifier.height(SettingsDimensions.SegmentedItemGap))
+
+        CompactMenuRow(
+            title = stringResource(R.string.car_mode),
+            subtitle = stringResource(R.string.car_mode_desc),
+            iconResId = R.drawable.car,
+            onClick = {
+                onDismissRequest()
+                CarMode.open()
+            },
             index = currentRow++,
             count = totalRowCount,
         )

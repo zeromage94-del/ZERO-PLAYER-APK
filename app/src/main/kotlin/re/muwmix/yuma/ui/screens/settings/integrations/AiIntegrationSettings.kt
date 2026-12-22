@@ -92,9 +92,12 @@ import kotlinx.coroutines.launch
 import re.muwmix.yuma.LocalPlayerAwareWindowInsets
 import re.muwmix.yuma.R
 import re.muwmix.yuma.ai.AiModelOption
+import re.muwmix.yuma.ai.AiProvider
+import re.muwmix.yuma.ai.AiTextService
 import re.muwmix.yuma.constants.AiApiValidationStatus
 import re.muwmix.yuma.constants.AiApiValidationStatusKey
 import re.muwmix.yuma.constants.AiSelectedModelKey
+import re.muwmix.yuma.constants.GeminiApiKeyEncryptedKey
 import re.muwmix.yuma.constants.OpenRouterApiKeyEncryptedKey
 import re.muwmix.yuma.ui.component.DefaultDialog
 import re.muwmix.yuma.ui.component.IconButton
@@ -107,6 +110,7 @@ import re.muwmix.yuma.ai.AiIntegrationSettingsViewModel
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 
 private const val OpenRouterKeysUrl = "https://openrouter.ai/keys"
+private const val GeminiKeysUrl = "https://aistudio.google.com/apikey"
 
 private enum class TestApiVisualState { Idle, Testing, Success, Failed }
 
@@ -119,12 +123,16 @@ fun AiIntegrationSettings(
     val actionState by viewModel.actionState.collectAsStateWithLifecycle()
     val availableModels by viewModel.availableModels.collectAsStateWithLifecycle()
     // Só a presença do blob cifrado é lida na UI; a chave em claro nunca sai do ViewModel.
-    val (encryptedApiKey) = rememberPreference(OpenRouterApiKeyEncryptedKey, "")
-    val hasApiKey = encryptedApiKey.isNotBlank()
+    val (encryptedOpenRouterKey) = rememberPreference(OpenRouterApiKeyEncryptedKey, "")
+    val (encryptedGeminiKey) = rememberPreference(GeminiApiKeyEncryptedKey, "")
+    val hasGeminiKey = encryptedGeminiKey.isNotBlank()
+    val hasOpenRouterKey = encryptedOpenRouterKey.isNotBlank()
+    val hasApiKey = hasGeminiKey || hasOpenRouterKey
+    val activeProvider = if (hasGeminiKey) AiProvider.GEMINI else AiProvider.OPENROUTER
     val (validationStatus, setValidationStatus) =
         rememberEnumPreference(AiApiValidationStatusKey, AiApiValidationStatus.UNKNOWN)
     val (selectedModel, setSelectedModel) = rememberPreference(AiSelectedModelKey, "")
-    var showApiKeyDialog by rememberSaveable { mutableStateOf(false) }
+    var editingKeyOf by rememberSaveable { mutableStateOf<AiProvider?>(null) }
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { message ->
@@ -134,12 +142,13 @@ fun AiIntegrationSettings(
 
     val canTestApi = hasApiKey && !actionState.isTesting
 
-    if (showApiKeyDialog) {
+    editingKeyOf?.let { provider ->
         ApiKeyDialog(
-            hasStoredKey = hasApiKey,
-            onDismiss = { showApiKeyDialog = false },
-            onSave = viewModel::saveApiKey,
-            onRemove = viewModel::removeApiKey,
+            provider = provider,
+            hasStoredKey = if (provider == AiProvider.GEMINI) hasGeminiKey else hasOpenRouterKey,
+            onDismiss = { editingKeyOf = null },
+            onSave = { viewModel.saveApiKey(it, provider) },
+            onRemove = { viewModel.removeApiKey(provider) },
         )
     }
 
@@ -151,21 +160,35 @@ fun AiIntegrationSettings(
         PreferenceGroup(title = stringResource(R.string.ai_provider_settings)) {
             item {
                 PreferenceEntry(
+                    title = { Text(stringResource(R.string.ai_gemini_api_key)) },
+                    description =
+                        if (hasGeminiKey) {
+                            stringResource(R.string.ai_api_key_configured)
+                        } else {
+                            stringResource(R.string.ai_gemini_api_key_missing)
+                        },
+                    icon = { Icon(painterResource(R.drawable.token), null) },
+                    onClick = { editingKeyOf = AiProvider.GEMINI },
+                )
+            }
+
+            item {
+                PreferenceEntry(
                     title = { Text(stringResource(R.string.ai_api_key)) },
                     description =
-                        if (hasApiKey) {
+                        if (hasOpenRouterKey) {
                             stringResource(R.string.ai_api_key_configured)
                         } else {
                             stringResource(R.string.ai_api_key_missing)
                         },
                     icon = { Icon(painterResource(R.drawable.token), null) },
-                    onClick = { showApiKeyDialog = true },
+                    onClick = { editingKeyOf = AiProvider.OPENROUTER },
                 )
             }
 
             item {
                 ModelPickerPreference(
-                    selectedModel = selectedModel,
+                    selectedModel = selectedModel.takeIf { AiTextService.isModelOf(activeProvider, it) }.orEmpty(),
                     availableModels = availableModels,
                     isFetching = actionState.isFetchingModels,
                     isEnabled = hasApiKey,
@@ -270,6 +293,7 @@ fun AiIntegrationSettings(
 
 @Composable
 private fun ApiKeyDialog(
+    provider: AiProvider,
     hasStoredKey: Boolean,
     onDismiss: () -> Unit,
     onSave: (String) -> Unit,
@@ -277,11 +301,15 @@ private fun ApiKeyDialog(
 ) {
     // A chave salva fica cifrada e nunca volta para o campo: digitar substitui a atual.
     var field by remember { mutableStateOf(TextFieldValue("")) }
+    val isGemini = provider == AiProvider.GEMINI
+    val keyLabel = stringResource(if (isGemini) R.string.ai_gemini_api_key else R.string.ai_api_key)
 
     DefaultDialog(
         onDismiss = onDismiss,
         icon = { Icon(painterResource(R.drawable.token), contentDescription = null) },
-        title = { Text(stringResource(R.string.ai_api_key)) },
+        title = { Text(keyLabel) },
+        // Sem rolagem o teclado empurrava os botões para fora da caixa.
+        contentScrollable = true,
         buttons = {
             ApiKeyDialogButtons(
                 canSave = field.text.isNotBlank(),
@@ -304,15 +332,17 @@ private fun ApiKeyDialog(
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            label = { Text(stringResource(R.string.ai_api_key)) },
-            supportingText = { Text(stringResource(R.string.ai_api_key_help)) },
+            label = { Text(keyLabel) },
+            supportingText = {
+                Text(stringResource(if (isGemini) R.string.ai_gemini_api_key_help else R.string.ai_api_key_help))
+            },
         )
         val uriHandler = LocalUriHandler.current
         TextButton(
-            onClick = { runCatching { uriHandler.openUri(OpenRouterKeysUrl) } },
+            onClick = { runCatching { uriHandler.openUri(if (isGemini) GeminiKeysUrl else OpenRouterKeysUrl) } },
             shapes = ButtonDefaults.shapes(),
         ) {
-            Text(stringResource(R.string.ai_api_key_open_site))
+            Text(stringResource(if (isGemini) R.string.ai_gemini_api_key_open_site else R.string.ai_api_key_open_site))
         }
     }
 }
@@ -560,7 +590,7 @@ private fun ModelPickerPreference(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            if (displayName != id) {
+                            if (displayName != id && id.isNotBlank()) {
                                 Text(
                                     text = id,
                                     style = MaterialTheme.typography.bodyMedium,

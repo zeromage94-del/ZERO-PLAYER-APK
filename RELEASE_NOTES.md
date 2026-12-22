@@ -3,6 +3,13 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.41
+- IA: o Gemini pode ser usado com a sua própria chave gratuita, ao lado do OpenRouter Free. Quando um modelo está lotado ou lento, o app tenta outro sozinho. A chave fica criptografada no aparelho.
+- IA: crie uma playlist escrevendo o que quer ouvir, como "sertanejo animado para viagem, 2 horas". Na aba Biblioteca, toque em "Criar playlist com IA".
+- Letras: a tradução aparece logo e a versão da IA entra por cima quando fica pronta. Em Configurações > Letras, a opção "Adiantar a tradução da próxima música" (desligada de fábrica) deixa a próxima da fila já traduzida.
+- Modo carro: tela com botões grandes e pouco texto, que não apaga, com busca por voz. Abra pelo menu do player ou em Configurações > Modo carro.
+- Modo carro: "Tocar ao conectar no carro" (desligado de fábrica) continua a última fila quando o carro conecta, mesmo com o app fechado. Novidade ainda em teste: se o seu carro não for reconhecido, marque-o na lista "Meu carro".
+
 ## 2.0.40
 - Crossmix: músicas em streaming também têm o andamento (BPM) analisado, e não só as baixadas. A mescla é refeita com as batidas reais assim que a faixa termina de carregar.
 - Compartilhar: letras e faixas usam o link da fonte certa (YouTube Music ou Spotify), e playlists e álbuns sem link próprio não oferecem mais um endereço quebrado.

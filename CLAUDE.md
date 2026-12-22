@@ -1,6 +1,6 @@
 # Zero Player — Regras Obrigatorias do Projeto
 
-- **Missao do app:** downloads reais em FLAC via token Qobuz; conversao de playlists do Spotify e YouTube Music para FLAC (mantendo SEMPRE visivel e funcional a opcao YouTube Music Opus/AAC); player audiofilo 24-bit/Hi-Res em Audio Puro (sem alterar audio original quando efeitos estiverem desligados); IA exclusivamente OpenRouter Free.
+- **Missao do app:** downloads reais em FLAC via token Qobuz; conversao de playlists do Spotify e YouTube Music para FLAC (mantendo SEMPRE visivel e funcional a opcao YouTube Music Opus/AAC); player audiofilo 24-bit/Hi-Res em Audio Puro (sem alterar audio original quando efeitos estiverem desligados); IA exclusivamente Gemini e OpenRouter Free, com a chave do proprio usuario.
 - **Escopo estrito:** execute APENAS o que foi pedido na fase atual. NAO faca refatoracoes, criacao de guardrails ou mudancas extras nao solicitadas. Em caso de duvida, pergunte antes de agir.
 - **Honestidade absoluta:** NUNCA simule testes, builds ou resultados. So declare aprovado o que foi realmente executado no terminal/dispositivo.
 - **Git seguro:** NUNCA rode `git push`, `git reset --hard` ou force-push sem autorizacao explicita.

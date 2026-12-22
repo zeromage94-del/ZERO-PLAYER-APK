@@ -189,6 +189,13 @@ fun LibraryMixScreen(
                 }
             }
 
+            item(key = "ai_playlist") {
+                AiPlaylistCard(
+                    onConfigureAi = { navController.navigate(SettingsRoutes.AI_INTEGRATION) },
+                    onOpenPlaylist = { playlistId -> navController.navigate("local_playlist/$playlistId") },
+                )
+            }
+
             topMixesSection(
                 uiState = topMixesUiState,
                 onRefreshTopMixes = { viewModel.refreshTopMixes() },

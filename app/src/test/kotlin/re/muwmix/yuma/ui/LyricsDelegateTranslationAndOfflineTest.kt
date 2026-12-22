@@ -276,6 +276,52 @@ class LyricsDelegateTranslationAndOfflineTest {
     }
 
     @Test
+    fun `translateLyrics shows the partial translation at once and saves only the final one`() = runTest(testDispatcher) {
+        val delegate = createDelegate(backgroundScope)
+        val gate = CompletableDeferred<Unit>()
+        lyricsRepository.stored["track_1"] = LyricsEntity(id = "track_1", lyrics = "[00:01.00] Hello world")
+        translationUseCase.partials = listOf("[00:01.00] Hello world\n[00:01.00] Oi mundo")
+        translationUseCase.onTranslateAi = { _, _ ->
+            gate.await()
+            "[00:01.00] Hello world\n[00:01.00] Olá, mundo"
+        }
+
+        delegate.translateLyrics(langCode = "PORTUGUESE", useAi = true)
+        runCurrent()
+
+        assertEquals("Oi mundo", uiStateFlow.value.lyricsList.first().providerTranslationText)
+        assertFalse(uiStateFlow.value.isAiTranslating)
+        assertTrue(uiStateFlow.value.isAiRefining)
+        assertEquals(1, translationUseCase.enableShowTranslationCalls)
+        assertTrue(lyricsRepository.saved.isEmpty())
+
+        gate.complete(Unit)
+        runCurrent()
+
+        assertEquals("Olá, mundo", uiStateFlow.value.lyricsList.first().providerTranslationText)
+        assertFalse(uiStateFlow.value.isAiRefining)
+        assertEquals(1, lyricsRepository.saved.size)
+    }
+
+    @Test
+    fun `translateLyrics keeps the shown partial when the key is rejected afterwards`() = runTest(testDispatcher) {
+        val delegate = createDelegate(backgroundScope)
+        lyricsRepository.stored["track_1"] = LyricsEntity(id = "track_1", lyrics = "[00:01.00] Hello world")
+        val partial = "[00:01.00] Hello world\n[00:01.00] Oi mundo"
+        translationUseCase.partials = listOf(partial)
+        translationUseCase.onTranslateAi = { _, _ ->
+            throw re.muwmix.yuma.ai.AiServiceException("Unauthorized", status = 401)
+        }
+
+        delegate.translateLyrics(langCode = "PORTUGUESE", useAi = true)
+        runCurrent()
+
+        assertNotNull(uiStateFlow.value.aiTranslationError)
+        assertFalse(uiStateFlow.value.isAiRefining)
+        assertEquals(partial, lyricsRepository.stored["track_1"]?.lyrics)
+    }
+
+    @Test
     fun `line synced embedded lyrics are replaced by word synced lyrics`() = runTest(testDispatcher) {
         val delegate = createDelegate(backgroundScope)
         lyricsRepository.stored["track_1"] =
@@ -351,10 +397,17 @@ class LyricsDelegateTranslationAndOfflineTest {
         var aiCalls = 0
         var enableShowTranslationCalls = 0
         var onTranslateAi: suspend (String, String) -> String = { lyrics, _ -> lyrics }
+        var partials: List<String> = emptyList()
         var onTranslateStandard: suspend (String, String, String?) -> String = { lyrics, _, _ -> lyrics }
 
-        override suspend fun translateAi(lyrics: String, targetLanguage: String): String {
+        override suspend fun translateAi(
+            lyrics: String,
+            targetLanguage: String,
+            trackId: String?,
+            onPartial: suspend (String) -> Unit,
+        ): String {
             aiCalls++
+            partials.forEach { onPartial(it) }
             return onTranslateAi(lyrics, targetLanguage)
         }
 

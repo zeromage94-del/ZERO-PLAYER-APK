@@ -25,7 +25,7 @@ import re.muwmix.yuma.ai.AiIntegrationSettingsViewModel
 import re.muwmix.yuma.ai.AiServiceConfig
 import re.muwmix.yuma.ai.AiTextService
 import re.muwmix.yuma.ai.OpenRouterCredentialStore
-import re.muwmix.yuma.ai.readOpenRouterConfig
+import re.muwmix.yuma.ai.readAiConfig
 import re.muwmix.yuma.db.entities.ArtistEntity
 import re.muwmix.yuma.db.entities.Song
 import re.muwmix.yuma.db.entities.SongEntity
@@ -76,7 +76,7 @@ class RefreshLibraryTopMixesAndAiSettingsTest {
     @Test
     fun `RefreshLibraryTopMixesUseCase uses Room metadata without YouTube search and parses JSON with think block`() = runBlocking {
         val songs = sampleSongs(10)
-        coEvery { context.readOpenRouterConfig() } returns AiServiceConfig(apiKey = "sk-or-test", model = "openrouter/free")
+        coEvery { context.readAiConfig() } returns AiServiceConfig(apiKey = "sk-or-test", model = "openrouter/free")
         coEvery { repository.recentSongsForTopMixes(any()) } returns songs
         coEvery {
             AiTextService.complete(
@@ -111,7 +111,7 @@ class RefreshLibraryTopMixesAndAiSettingsTest {
     @Test
     fun `RefreshLibraryTopMixesUseCase falls back to local DailyMixBuilder when AI is not configured`() = runBlocking {
         val songs = sampleSongs(12)
-        coEvery { context.readOpenRouterConfig() } returns AiServiceConfig(apiKey = "", model = "openrouter/free")
+        coEvery { context.readAiConfig() } returns AiServiceConfig(apiKey = "", model = "openrouter/free")
         coEvery { repository.recentSongsForTopMixes(any()) } returns songs
 
         val savedMixes = slot<List<GeneratedLibraryTopMix>>()
@@ -127,7 +127,7 @@ class RefreshLibraryTopMixesAndAiSettingsTest {
     @Test
     fun `RefreshLibraryTopMixesUseCase rethrows CancellationException instead of swallowing it`() = runBlocking {
         val songs = sampleSongs(10)
-        coEvery { context.readOpenRouterConfig() } returns AiServiceConfig(apiKey = "sk-or-test", model = "openrouter/free")
+        coEvery { context.readAiConfig() } returns AiServiceConfig(apiKey = "sk-or-test", model = "openrouter/free")
         coEvery { repository.recentSongsForTopMixes(any()) } returns songs
         coEvery {
             AiTextService.complete(any(), any(), any(), any(), any(), any())
@@ -153,7 +153,7 @@ class RefreshLibraryTopMixesAndAiSettingsTest {
             allowSaveFinish.await()
             storedKey = firstArg()
         }
-        coEvery { context.readOpenRouterConfig() } coAnswers {
+        coEvery { context.readAiConfig() } coAnswers {
             AiServiceConfig(apiKey = storedKey, model = "openrouter/free")
         }
         val testCalledWith = CompletableDeferred<String>()
@@ -163,7 +163,7 @@ class RefreshLibraryTopMixesAndAiSettingsTest {
         }
 
         val viewModel = AiIntegrationSettingsViewModel(context, credentialStore)
-        viewModel.saveApiKey("sk-or-new-key")
+        viewModel.saveApiKey("sk-or-new-key", re.muwmix.yuma.ai.AiProvider.OPENROUTER)
         saveStarted.await()
 
         viewModel.testApi()

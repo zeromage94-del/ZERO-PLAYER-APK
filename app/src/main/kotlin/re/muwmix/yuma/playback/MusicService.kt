@@ -141,7 +141,9 @@ import re.muwmix.yuma.extensions.metadata
 import re.muwmix.yuma.extensions.setOffloadEnabled
 import re.muwmix.yuma.extensions.toEnum
 import re.muwmix.yuma.lyrics.LyricsHelper
+import re.muwmix.yuma.car.isCarAudioReady
 import re.muwmix.yuma.lyrics.LyricsPreloadManager
+import re.muwmix.yuma.lyrics.language.LyricsTranslationUseCaseImpl
 import re.muwmix.yuma.models.MediaMetadata
 import re.muwmix.yuma.models.PersistPlayerState
 import androidx.media3.common.Format
@@ -1292,6 +1294,8 @@ class MusicService :
     override fun hasBluetoothConnectPermission(): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.S || checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
 
+    override fun isCarAudioReady(): Boolean = (this as Context).isCarAudioReady()
+
     override fun registerBluetoothReceiver(receiver: BroadcastReceiver) {
         val filter = IntentFilter(BluetoothDevice.ACTION_ACL_CONNECTED)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) registerReceiver(receiver, filter, RECEIVER_EXPORTED) else registerReceiver(receiver, filter)
@@ -1580,7 +1584,7 @@ class MusicService :
     override fun handleMediaNotificationDismissedWhilePausedInBackground() = Unit
 
     override fun initLyricsPreloadManager() {
-        lyricsPreloadManager = LyricsPreloadManager(context = this, database = database, networkConnectivity = connectivityObserver, lyricsHelper = lyricsHelper)
+        lyricsPreloadManager = LyricsPreloadManager(context = this, database = database, networkConnectivity = connectivityObserver, lyricsHelper = lyricsHelper, translationUseCase = LyricsTranslationUseCaseImpl(this))
     }
 
     override fun parseEqSettings(prefs: Preferences): EqSettings = this.readEqSettingsFromPrefs(prefs)

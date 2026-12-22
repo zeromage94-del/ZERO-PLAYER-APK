@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import re.muwmix.yuma.R
+import re.muwmix.yuma.constants.GeminiApiKeyEncryptedKey
 import re.muwmix.yuma.constants.OpenRouterApiKeyEncryptedKey
 import re.muwmix.yuma.constants.QobuzAppIdKey
 import re.muwmix.yuma.constants.QobuzAppSecretKey
@@ -1059,6 +1060,7 @@ class BackupRestoreViewModel
                     QobuzAppSecretKey.name,
                     QobuzUserAuthTokenKey.name,
                     OpenRouterApiKeyEncryptedKey.name,
+                    GeminiApiKeyEncryptedKey.name,
                 )
         }
     }

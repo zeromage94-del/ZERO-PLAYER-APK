@@ -88,7 +88,12 @@ class PlayerViewModel @Inject constructor(
 
     private val effectiveLyricsTranslationUseCase: LyricsTranslationUseCase = lyricsTranslationUseCase
         ?: (application?.let { LyricsTranslationUseCaseImpl(it) } ?: object : LyricsTranslationUseCase {
-            override suspend fun translateAi(lyrics: String, targetLanguage: String): String = lyrics
+            override suspend fun translateAi(
+                lyrics: String,
+                targetLanguage: String,
+                trackId: String?,
+                onPartial: suspend (String) -> Unit,
+            ): String = lyrics
             override suspend fun onAiTranslationFailed() {}
             override suspend fun translateStandard(lyrics: String, targetLanguage: String, trackId: String?): String = lyrics
         })

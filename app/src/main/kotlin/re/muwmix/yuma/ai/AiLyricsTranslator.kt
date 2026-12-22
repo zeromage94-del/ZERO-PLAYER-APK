@@ -7,58 +7,69 @@
 package re.muwmix.yuma.ai
 
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 
 class AiLyricsTranslator {
+    /**
+     * Traduz as linhas de [document] em lotes paralelos e chama [onProgress] com tudo o que já chegou
+     * a cada lote. Depois de [TotalTimeoutMs] devolve só o que chegou: a linha que falta não está no mapa.
+     * Falha se nada chegou ou se a chave foi recusada.
+     */
     suspend fun translate(
         config: AiServiceConfig,
-        lyrics: String,
+        document: AiLyricsDocument,
         targetLanguage: String,
-    ): String {
-        val document = AiLyricsDocumentParser.parse(lyrics)
-        if (document.segments.isEmpty()) return lyrics
-        val translated = mutableMapOf<Int, String>()
-        val batches = document.segments.chunkedByBudget()
-        // Lotes pequenos respondem rápido no modelo grátis; até [ParallelBatches] de cada vez.
-        val results =
-            coroutineScope {
-                val permits = Semaphore(ParallelBatches)
-                batches.map { batch ->
-                    async {
-                        permits.withPermit {
-                            runCatching {
+        onProgress: suspend (Map<Int, String>) -> Unit = {},
+    ): Map<Int, String> {
+        if (document.segments.isEmpty()) return emptyMap()
+        // Refrão repetido é traduzido uma vez só: menos texto para a IA e a mesma frase em todas as repetições.
+        val idsByText = document.segments.groupBy({ it.text }, { it.id })
+        val batches = document.segments.distinctBy { it.text }.chunkedByBudget()
+        val translated = LinkedHashMap<Int, String>()
+        var firstFailure: Exception? = null
+        val lock = Mutex()
+        val permits = Semaphore(ParallelBatches)
+        withTimeoutOrNull(TotalTimeoutMs) {
+            batches.forEach { batch ->
+                launch {
+                    permits.withPermit {
+                        try {
+                            val lines =
                                 AiTextService.translateLines(
                                     config = config,
                                     targetLanguage = normalizeTargetLanguage(targetLanguage),
                                     lines = batch.associate { it.id to it.text },
                                     formatName = document.formatName,
                                 )
-                            }.onFailure { error ->
-                                if (error is CancellationException) throw error
-                                Timber.tag(LogTag).w(error, "AI lyrics batch failed (%d lines)", batch.size)
+                            lock.withLock {
+                                batch.forEach { segment ->
+                                    val text = lines[segment.id] ?: return@forEach
+                                    idsByText.getValue(segment.text).forEach { id -> translated[id] = text }
+                                }
+                                onProgress(translated.toMap())
                             }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            // Chave recusada: os outros lotes falhariam igual.
+                            if ((e as? AiServiceException)?.isKeyRejected == true) throw e
+                            Timber.tag(LogTag).w(e, "AI lyrics batch failed (%d lines)", batch.size)
+                            lock.withLock { if (firstFailure == null) firstFailure = e }
                         }
                     }
-                }.awaitAll()
-            }
-        // Chave recusada ou nenhum lote traduzido: falha de verdade (o chamador decide o fallback).
-        results.firstNotNullOfOrNull { result ->
-            (result.exceptionOrNull() as? AiServiceException)?.takeIf { it.isKeyRejected }
-        }?.let { throw it }
-        if (results.none { it.isSuccess }) throw results.first().exceptionOrNull() ?: AiServiceException("AI translation failed")
-        batches.zip(results).forEach { (batch, result) ->
-            val batchTranslations = result.getOrNull().orEmpty()
-            // Merge parcial por ID: linha que a IA não devolveu (ou lote que falhou) mantém o texto original.
-            batch.forEach { segment ->
-                translated[segment.id] = batchTranslations[segment.id] ?: segment.text
+                }
             }
         }
-        return document.rebuild(translated, targetLanguage)
+        if (translated.isEmpty()) {
+            throw firstFailure ?: AiServiceException(AiTextService.TimeoutMessage, status = 408)
+        }
+        return translated
     }
 
     private fun List<AiLyricsSegment>.chunkedByBudget(): List<List<AiLyricsSegment>> {
@@ -86,10 +97,12 @@ class AiLyricsTranslator {
             .lowercase()
             .replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
 
-    private companion object {
-        const val MaxItemsPerBatch = 20
-        const val MaxCharsPerBatch = 1500
-        const val ParallelBatches = 2
-        const val LogTag = "AiLyricsTranslator"
+    internal companion object {
+        /** Espera máxima pela IA na letra inteira. */
+        const val TotalTimeoutMs = 15_000L
+        private const val MaxItemsPerBatch = 25
+        private const val MaxCharsPerBatch = 1800
+        private const val ParallelBatches = 4
+        private const val LogTag = "AiLyricsTranslator"
     }
 }

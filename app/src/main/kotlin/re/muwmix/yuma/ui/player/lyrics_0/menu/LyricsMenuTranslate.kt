@@ -43,6 +43,7 @@ import re.muwmix.yuma.ui.component.YumaDropdownMenu
 import re.muwmix.yuma.ui.component.YumaDropdownMenuItem
 import re.muwmix.yuma.constants.AiApiValidationStatus
 import re.muwmix.yuma.constants.AiApiValidationStatusKey
+import re.muwmix.yuma.constants.GeminiApiKeyEncryptedKey
 import re.muwmix.yuma.constants.OpenRouterApiKeyEncryptedKey
 import re.muwmix.yuma.ui.player.player_0.buttons.PlayerAction
 import re.muwmix.yuma.ui.state.PlayerUiState
@@ -60,11 +61,12 @@ internal fun LyricsMenuTranslate(
     val context = LocalContext.current
     val languages = remember(context) { re.muwmix.yuma.utils.TranslatorLanguages.load(context) }
 
-    val (encryptedAiApiKey) = rememberPreference(OpenRouterApiKeyEncryptedKey, "")
+    val (encryptedOpenRouterKey) = rememberPreference(OpenRouterApiKeyEncryptedKey, "")
+    val (encryptedGeminiKey) = rememberPreference(GeminiApiKeyEncryptedKey, "")
     val (aiValidationStatus) = rememberEnumPreference(AiApiValidationStatusKey, AiApiValidationStatus.UNKNOWN)
 
-    val isOpenRouterConfigured = encryptedAiApiKey.isNotBlank()
-    val isAiTranslationEnabled = isOpenRouterConfigured &&
+    val hasAiKey = encryptedGeminiKey.isNotBlank() || encryptedOpenRouterKey.isNotBlank()
+    val isAiTranslationEnabled = hasAiKey &&
             aiValidationStatus != re.muwmix.yuma.constants.AiApiValidationStatus.FAILED
 
     var userToggledAi by remember { mutableStateOf(false) }

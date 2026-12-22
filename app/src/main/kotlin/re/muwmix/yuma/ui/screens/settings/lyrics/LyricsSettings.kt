@@ -49,6 +49,7 @@ import re.muwmix.yuma.constants.LyricsRomanizeKoreanKey
 import re.muwmix.yuma.constants.LyricsRomanizeOtherLanguagesKey
 import re.muwmix.yuma.constants.LyricsScrollKey
 import re.muwmix.yuma.constants.LyricsTextSizeKey
+import re.muwmix.yuma.constants.PreTranslateNextLyricsKey
 import re.muwmix.yuma.constants.PreloadQueueLyricsEnabledKey
 import re.muwmix.yuma.constants.QueueLyricsPreloadCountKey
 import re.muwmix.yuma.constants.deserializeLyricsProviderOrder
@@ -112,6 +113,8 @@ fun LyricsSettings(
             QueueLyricsPreloadCountKey,
             defaultValue = LyricsContract.DEFAULT_QUEUE_PRELOAD_COUNT,
         )
+    val (preTranslateNextLyrics, onPreTranslateNextLyricsChange) =
+        rememberPreference(PreTranslateNextLyricsKey, defaultValue = false)
 
     if (showClearLyricsDialog) {
         ClearLyricsDialog(
@@ -174,6 +177,7 @@ fun LyricsSettings(
             lyricsRomanizeOtherLanguages = lyricsRomanizeOtherLanguages,
             preloadQueueLyricsEnabled = preloadQueueLyricsEnabled,
             queueLyricsPreloadCount = queueLyricsPreloadCount,
+            preTranslateNextLyrics = preTranslateNextLyrics,
         )
 
     val actions =
@@ -198,6 +202,7 @@ fun LyricsSettings(
             onLyricsRomanizeOtherLanguagesChange = onLyricsRomanizeOtherLanguagesChange,
             onPreloadQueueLyricsEnabledChange = onPreloadQueueLyricsEnabledChange,
             onQueueLyricsPreloadCountChange = onQueueLyricsPreloadCountChange,
+            onPreTranslateNextLyricsChange = onPreTranslateNextLyricsChange,
             onClearLyricsCacheClick = { showClearLyricsDialog = true },
         )
 

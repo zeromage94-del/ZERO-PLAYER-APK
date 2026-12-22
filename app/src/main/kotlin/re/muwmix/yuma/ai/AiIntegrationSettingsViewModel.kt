@@ -24,7 +24,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import re.muwmix.yuma.R
 import re.muwmix.yuma.ai.AiModelOption
-import re.muwmix.yuma.ai.AiServiceConfig
 import re.muwmix.yuma.ai.AiTextService
 import re.muwmix.yuma.constants.AiApiValidationStatus
 import re.muwmix.yuma.constants.AiApiValidationStatusKey
@@ -75,11 +74,15 @@ class AiIntegrationSettingsViewModel
             _actionState.value = _actionState.value.copy(errorMessage = null)
         }
 
-        fun saveApiKey(apiKey: String) {
+        fun saveApiKey(
+            apiKey: String,
+            provider: AiProvider,
+        ) {
             val previousSave = saveJob
             saveJob = viewModelScope.launch(Dispatchers.IO) {
                 previousSave?.join()
-                credentialStore.save(apiKey)
+                // Chave colada no campo errado vai para o serviço dela, nunca para o outro.
+                credentialStore.save(apiKey, AiProvider.ofKey(apiKey) ?: provider)
                 context.dataStore.edit { prefs ->
                     prefs[AiApiValidationStatusKey] = AiApiValidationStatus.UNKNOWN.name
                 }
@@ -88,11 +91,11 @@ class AiIntegrationSettingsViewModel
         }
 
         /** Remove a credencial cifrada, o status de validação e a lista de modelos carregada. */
-        fun removeApiKey() {
+        fun removeApiKey(provider: AiProvider) {
             val previousSave = saveJob
             saveJob = viewModelScope.launch(Dispatchers.IO) {
                 previousSave?.join()
-                credentialStore.clear()
+                credentialStore.clear(provider)
                 context.dataStore.edit { prefs ->
                     prefs[AiApiValidationStatusKey] = AiApiValidationStatus.UNKNOWN.name
                 }
@@ -113,8 +116,7 @@ class AiIntegrationSettingsViewModel
                     _availableModels.value = emptyList()
                     try {
                         saveJob?.join()
-                        val config = AiServiceConfig(apiKey = credentialStore.apiKey().orEmpty(), model = "")
-                        val models = AiTextService.fetchModels(config)
+                        val models = AiTextService.fetchModels(context.readAiConfig())
                         if (requestId == fetchModelsRequestId.get()) {
                             _availableModels.value = models
                         }
@@ -146,7 +148,7 @@ class AiIntegrationSettingsViewModel
                     )
                 try {
                     saveJob?.join()
-                    AiTextService.test(context.readOpenRouterConfig())
+                    AiTextService.test(context.readAiConfig())
                     context.dataStore.edit { prefs ->
                         prefs[AiApiValidationStatusKey] = AiApiValidationStatus.SUCCESS.name
                     }

@@ -121,6 +121,9 @@ internal fun NavGraphBuilder.settingsNavigationRoutes(
     composable(SettingsRoutes.SPOTIFY_TRANSFER) {
         SpotifyTransferScreen(navController)
     }
+    composable(SettingsRoutes.CAR) {
+        re.muwmix.yuma.ui.screens.settings.car.CarSettings(navController)
+    }
     composable(SettingsRoutes.AI_INTEGRATION) {
         AiIntegrationSettings(navController)
     }

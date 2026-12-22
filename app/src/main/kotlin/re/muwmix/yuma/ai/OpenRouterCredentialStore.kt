@@ -19,6 +19,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import re.muwmix.yuma.constants.AiApiValidationStatusKey
 import re.muwmix.yuma.constants.AiSelectedModelKey
+import re.muwmix.yuma.constants.GeminiApiKeyEncryptedKey
 import re.muwmix.yuma.constants.OpenRouterApiKeyEncryptedKey
 import re.muwmix.yuma.utils.dataStore
 import timber.log.Timber
@@ -87,7 +88,7 @@ class KeystoreSecretCipher(
 }
 
 /**
- * Guarda a chave da API OpenRouter cifrada (Keystore AES-GCM) no DataStore.
+ * Guarda as chaves de API de IA (OpenRouter e Gemini) cifradas (Keystore AES-GCM) no DataStore.
  * Apaga as credenciais de provedores antigos; só uma chave `sk-or-*` legada é reaproveitada, para que
  * uma chave de outro serviço nunca seja enviada ao OpenRouter.
  */
@@ -99,31 +100,34 @@ class OpenRouterCredentialStore
     ) {
         internal var cipher: SecretCipher = KeystoreSecretCipher()
 
-        suspend fun apiKey(): String? {
+        suspend fun apiKey(provider: AiProvider = AiProvider.OPENROUTER): String? {
             migrateLegacy()
-            val blob = context.dataStore.data.first()[OpenRouterApiKeyEncryptedKey]
+            val blob = context.dataStore.data.first()[provider.keyPreference]
             if (blob.isNullOrBlank()) return null
             return runCatching {
                 String(cipher.decrypt(Base64.decode(blob, Base64.NO_WRAP)), Charsets.UTF_8)
             }.onFailure {
                 // Chave do Keystore perdida (ex.: backup restaurado em outro aparelho): descarta o blob.
-                Timber.w("OpenRouter credential could not be decrypted; clearing it")
-                clear()
+                Timber.w("%s credential could not be decrypted; clearing it", provider.label)
+                clear(provider)
             }.getOrNull()?.takeIf { it.isNotBlank() }
         }
 
-        suspend fun save(apiKey: String) {
+        suspend fun save(
+            apiKey: String,
+            provider: AiProvider = AiProvider.OPENROUTER,
+        ) {
             val trimmed = apiKey.trim()
             if (trimmed.isEmpty()) {
-                clear()
+                clear(provider)
                 return
             }
             val blob = Base64.encodeToString(cipher.encrypt(trimmed.toByteArray(Charsets.UTF_8)), Base64.NO_WRAP)
-            context.dataStore.edit { prefs -> prefs[OpenRouterApiKeyEncryptedKey] = blob }
+            context.dataStore.edit { prefs -> prefs[provider.keyPreference] = blob }
         }
 
-        suspend fun clear() {
-            context.dataStore.edit { prefs -> prefs.remove(OpenRouterApiKeyEncryptedKey) }
+        suspend fun clear(provider: AiProvider = AiProvider.OPENROUTER) {
+            context.dataStore.edit { prefs -> prefs.remove(provider.keyPreference) }
         }
 
         suspend fun migrateLegacy() {
@@ -194,11 +198,23 @@ internal object LegacyAiCredentials {
     }
 }
 
-/** Lê a configuração OpenRouter atual (chave decifrada + modelo selecionado). */
-suspend fun Context.readOpenRouterConfig(): AiServiceConfig {
+private val AiProvider.keyPreference: Preferences.Key<String>
+    get() =
+        when (this) {
+            AiProvider.GEMINI -> GeminiApiKeyEncryptedKey
+            AiProvider.OPENROUTER -> OpenRouterApiKeyEncryptedKey
+        }
+
+/** Há chave salva de algum serviço de IA (não diz se ela é válida). */
+fun Preferences.hasAiKey(): Boolean = AiProvider.entries.any { !this[it.keyPreference].isNullOrBlank() }
+
+/** Lê a configuração de IA atual: o primeiro serviço com chave é o principal e o outro fica de reserva. */
+suspend fun Context.readAiConfig(): AiServiceConfig {
     val store = OpenRouterCredentialStore(applicationContext)
-    return AiServiceConfig(
-        apiKey = store.apiKey().orEmpty(),
-        model = dataStore.data.first()[AiSelectedModelKey].orEmpty(),
-    )
+    val model = dataStore.data.first()[AiSelectedModelKey].orEmpty()
+    val configs =
+        AiProvider.entries.mapNotNull { provider ->
+            store.apiKey(provider)?.let { AiServiceConfig(apiKey = it, model = model, provider = provider) }
+        }
+    return configs.firstOrNull()?.copy(backup = configs.getOrNull(1)) ?: AiServiceConfig(apiKey = "", model = model)
 }

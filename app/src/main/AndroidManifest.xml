@@ -41,6 +41,7 @@
         <package android:name="com.google.android.apps.youtube.music" />
         <package android:name="com.google.android.youtube" />
         <package android:name="com.google.android.projection.gearhead" />
+        <provider android:authorities="androidx.car.app.connection" />
     </queries>
     <application
         android:name=".App"
@@ -262,6 +263,17 @@
         <service
             android:name=".download.DownloadTaskRemovedService"
             android:exported="false" />
+
+        <!-- exported: quem envia é o processo do Bluetooth. Desligado até a pessoa ativar o autoplay no carro. -->
+        <receiver
+            android:name=".car.CarConnectionReceiver"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
+                <action android:name="android.bluetooth.device.action.ACL_DISCONNECTED" />
+            </intent-filter>
+        </receiver>
 
         <receiver
             android:name=".download.FlacRetryReceiver"

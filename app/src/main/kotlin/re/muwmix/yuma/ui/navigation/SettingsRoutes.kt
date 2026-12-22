@@ -32,6 +32,7 @@ object SettingsRoutes {
     const val SERVICES = "settings/services"
     const val INTEGRATION = "settings/integration"
     const val SPOTIFY_TRANSFER = "settings/spotify/transfer"
+    const val CAR = "settings/car"
     const val AI_INTEGRATION = "settings/ai_integration"
     const val MISC = "settings/misc"
     const val CHANGELOG_PATTERN = "settings/changelog?channel={channel}"

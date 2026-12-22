@@ -3,6 +3,7 @@ package re.muwmix.yuma.lyrics.language
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import re.muwmix.yuma.ai.AiLyricsDocument
 import re.muwmix.yuma.ai.AiLyricsDocumentParser
 import re.muwmix.yuma.ai.AiLyricsSegment
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -206,15 +207,27 @@ object LyricsTranslator {
         targetLanguage: String,
         cacheDir: File? = null,
         cacheKey: String? = null,
-    ): String = withContext(Dispatchers.IO) {
+    ): String {
         val document = AiLyricsDocumentParser.parse(lyrics)
-        if (document.segments.isEmpty()) return@withContext lyrics
+        if (document.segments.isEmpty()) return lyrics
+        return document.rebuild(
+            translateLines(document, targetLanguage, cacheDir, cacheKey),
+            resolveTargetLanguageCode(targetLanguage),
+        )
+    }
 
+    /** Tradução de cada linha de [document], pelo ID da linha. */
+    internal suspend fun translateLines(
+        document: AiLyricsDocument,
+        targetLanguage: String,
+        cacheDir: File? = null,
+        cacheKey: String? = null,
+    ): Map<Int, String> = withContext(Dispatchers.IO) {
         val targetIso = resolveTargetLanguageCode(targetLanguage)
         val cacheFile = resolveCacheFile(cacheDir, cacheKey, targetIso)
         if (cacheFile != null) {
             readCachedTranslations(cacheFile, document.segments)?.let { cached ->
-                return@withContext document.rebuild(cached, targetIso)
+                return@withContext cached
             }
         }
 
@@ -237,7 +250,7 @@ object LyricsTranslator {
             writeCachedTranslations(cacheFile, document.segments, translatedSegments)
         }
 
-        document.rebuild(translatedSegments, targetIso)
+        translatedSegments
     }
 
     internal suspend fun translateBatchWithTransport(

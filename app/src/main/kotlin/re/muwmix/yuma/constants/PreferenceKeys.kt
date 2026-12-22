@@ -129,6 +129,7 @@ val SpotifyLikedSortDescendingKey = booleanPreferencesKey("spotify_liked_sort_de
 
 /** Chave da API OpenRouter cifrada (Keystore AES-GCM, Base64 de IV+ciphertext). */
 val OpenRouterApiKeyEncryptedKey = stringPreferencesKey("openrouter_api_key_enc")
+val GeminiApiKeyEncryptedKey = stringPreferencesKey("gemini_api_key_enc")
 val AiApiValidationStatusKey = stringPreferencesKey("ai_api_validation_status")
 val AiSelectedModelKey = stringPreferencesKey("ai_selected_model")
 
@@ -234,6 +235,12 @@ val AutoSkipNextOnErrorKey = booleanPreferencesKey("autoSkipNextOnError")
 val PauseOnDeviceMuteKey = booleanPreferencesKey("pauseOnDeviceMute")
 val DeviceMutePlaybackRecoveryVolumeKey = intPreferencesKey("deviceMutePlaybackRecoveryVolume")
 val AutoStartOnBluetoothKey = booleanPreferencesKey("autoStartOnBluetooth")
+
+val CarAutoplayKey = booleanPreferencesKey("carAutoplay")
+val CarOpenScreenKey = booleanPreferencesKey("carOpenScreen")
+
+/** Endereços Bluetooth marcados como carro; vazio = o app reconhece pelo tipo do aparelho. */
+val CarBluetoothAddressesKey = stringSetPreferencesKey("carBluetoothAddresses")
 val StopMusicOnTaskClearKey = booleanPreferencesKey("stopMusicOnTaskClear")
 val WakelockKey = booleanPreferencesKey("wakelock")
 val ArtistSeparatorsKey = stringPreferencesKey("artistSeparators")
@@ -540,6 +547,9 @@ val LyricsRomanizeHindiKey = booleanPreferencesKey("lyricsRomanizeHindi")
 val LyricsRomanizeOtherLanguagesKey = booleanPreferencesKey("lyricsRomanizeOtherLanguages")
 
 // Queue lyrics pre-load settings
+/** Traduz pela IA a letra da próxima música antes de ela tocar. Gasta cota, por isso nasce desligada. */
+val PreTranslateNextLyricsKey = booleanPreferencesKey("preTranslateNextLyrics")
+
 val PreloadQueueLyricsEnabledKey = booleanPreferencesKey("preload_queue_lyrics_enabled")
 val QueueLyricsPreloadCountKey = intPreferencesKey("queue_lyrics_preload_count")
 
