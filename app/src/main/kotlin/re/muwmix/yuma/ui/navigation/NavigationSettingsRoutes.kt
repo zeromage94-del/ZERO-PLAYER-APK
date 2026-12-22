@@ -124,6 +124,9 @@ internal fun NavGraphBuilder.settingsNavigationRoutes(
     composable(SettingsRoutes.CAR) {
         re.muwmix.yuma.ui.screens.settings.car.CarSettings(navController)
     }
+    composable(SettingsRoutes.ALARM) {
+        re.muwmix.yuma.ui.screens.settings.alarm.AlarmSettings(navController)
+    }
     composable(SettingsRoutes.AI_INTEGRATION) {
         AiIntegrationSettings(navController)
     }

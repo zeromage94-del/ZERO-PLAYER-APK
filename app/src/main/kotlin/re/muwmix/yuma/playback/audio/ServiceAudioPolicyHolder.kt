@@ -60,6 +60,10 @@ class ServiceAudioPolicyHolder(
     var hasAudioFocus: Boolean = false
 
     val audioFocusVolumeFactor = MutableStateFlow(1f)
+
+    /** Desce de 1 a 0 nos últimos segundos do timer de sono; 1 no resto do tempo. */
+    @Volatile
+    var sleepFadeFactor: Float = 1f
     var audioRouteRecoveryJob: Job? = null
     var audiblePlaybackRecoveryJob: Job? = null
     var lastAudioOutputDeviceSignature: String? = null

@@ -90,7 +90,7 @@ fun LyricsContentCard(
     Box(modifier = modifier.fillMaxSize()) {
         LyricsEnhanced(
             sliderPositionProvider = { null },
-            lyricsSyncOffset = state.lyricsSyncOffset,
+            lyricsSyncOffset = state.effectiveLyricsOffset,
             textColorOverride = Color.White,
             isReadyToParse = isReadyToParse,
             isLyricsVisible = isVisible,

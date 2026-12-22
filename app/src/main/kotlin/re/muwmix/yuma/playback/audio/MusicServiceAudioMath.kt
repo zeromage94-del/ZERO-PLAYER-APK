@@ -54,7 +54,8 @@ internal fun MusicService.calculateEffectivePlayerVolume(playerVolume: Float, no
     val safePlayerVolume = playerVolume.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 1f
     val safeNormalizeFactor = normalizeFactor.takeIf { it.isFinite() }?.coerceIn(AudioPolicyConstants.MIN_AUDIO_NORMALIZATION_FACTOR, AudioPolicyConstants.MAX_AUDIO_NORMALIZATION_FACTOR) ?: 1f
     val safeAudioFocusVolumeFactor = audioFocusVolumeFactor.takeIf { it.isFinite() }?.coerceIn(AudioPolicyConstants.MIN_AUDIO_FOCUS_VOLUME_FACTOR, 1f) ?: 1f
-    return (safePlayerVolume * safeNormalizeFactor * safeAudioFocusVolumeFactor).coerceIn(0f, maxSafeGainFactor)
+    val safeSleepFadeFactor = sleepFadeFactor.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 1f
+    return (safePlayerVolume * safeNormalizeFactor * safeAudioFocusVolumeFactor * safeSleepFadeFactor).coerceIn(0f, maxSafeGainFactor)
 }
 
 internal val audioNormalizationFactorCache = ConcurrentHashMap<String, Float>()

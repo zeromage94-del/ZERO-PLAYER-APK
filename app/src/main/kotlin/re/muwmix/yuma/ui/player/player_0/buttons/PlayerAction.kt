@@ -45,6 +45,7 @@ sealed interface PlayerAction {
     // Дополнительные функции лирики (смещение, редактирование, перевод)
     object PrepareLyricsEdit : PlayerAction
     data class SetLyricsSyncOffset(val offsetMs: Int) : PlayerAction
+    data class SetLyricsOutputOffset(val offsetMs: Int) : PlayerAction
     data class UpdateLyricsEditText(val text: String) : PlayerAction
     data class UpdateTranslateLanguage(val langCode: String) : PlayerAction
     data class SaveLyrics(val text: String) : PlayerAction

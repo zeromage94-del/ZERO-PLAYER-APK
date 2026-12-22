@@ -51,6 +51,7 @@ class AudioNormalizationPreferenceTest {
             mockk<MusicService>(relaxed = true) {
                 every { playerVolume } returns MutableStateFlow(1f)
                 every { audioFocusVolumeFactor } returns MutableStateFlow(1f)
+                every { sleepFadeFactor } returns 1f
                 every { maxSafeGainFactor } returns 1f
                 every { audioNormalizationFactorCache } returns cache
             }

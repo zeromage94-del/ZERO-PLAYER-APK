@@ -62,6 +62,9 @@ data class PlayerUiState(
 
     // Смещение таймингов и состояние меню лирики
     val lyricsSyncOffset: Int = 0,
+    /** Atraso salvo para a saída de áudio atual (ex.: um fone Bluetooth); soma com o ajuste da música. */
+    val lyricsOutputOffset: Int = 0,
+    val lyricsOutput: LyricsOutput = LyricsOutput(),
     val lyricsEditText: String = "",
     val lyricsTranslateLanguage: String = "",
     val isAiTranslating: Boolean = false,
@@ -83,5 +86,8 @@ data class PlayerUiState(
     val transitionMarker: TransitionMarker? = null,
     val isMixing: Boolean = false,
     val playbackError: androidx.media3.common.PlaybackException? = null,
-)
+) {
+    /** O que a letra usa de fato: ajuste da música + atraso da saída de áudio. */
+    val effectiveLyricsOffset: Int get() = lyricsSyncOffset + lyricsOutputOffset
+}
 

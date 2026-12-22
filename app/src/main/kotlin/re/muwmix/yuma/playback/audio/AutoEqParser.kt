@@ -53,8 +53,12 @@ object AutoEqParser {
         }
         if (filters.isEmpty()) return null
 
-        val bands = STANDARD_BANDS_HZ.map { targetHz ->
-            val sumDb = filters.sumOf { filterContributionDb(it, targetHz) }
+        // Um FixedBandEQ já traz o ganho de cada banda do app: somar a influência das vizinhas distorceria a curva.
+        val isFixedBand = filters.size == STANDARD_BANDS_HZ.size &&
+            filters.map { it.freqHz } == STANDARD_BANDS_HZ &&
+            filters.all { it.type == "PK" }
+        val bands = STANDARD_BANDS_HZ.mapIndexed { index, targetHz ->
+            val sumDb = if (isFixedBand) filters[index].gainDb else filters.sumOf { filterContributionDb(it, targetHz) }
             sumDb.coerceIn(-12.0, 12.0).toFloat()
         }
         val maxBoost = bands.maxOrNull()?.coerceAtLeast(0f) ?: 0f

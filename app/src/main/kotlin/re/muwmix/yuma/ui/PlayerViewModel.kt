@@ -20,6 +20,8 @@ import re.muwmix.yuma.models.ParsedIntentAction
 import re.muwmix.yuma.repository.LyricsRepository
 import re.muwmix.yuma.search.AddSearchHistoryUseCase
 import re.muwmix.yuma.ui.player.player_0.buttons.PlayerAction
+import re.muwmix.yuma.ui.state.LyricsOutput
+import re.muwmix.yuma.ui.state.LyricsOutputDelays
 import re.muwmix.yuma.ui.state.PlayerEvent
 import re.muwmix.yuma.ui.state.PlayerUiState
 import re.muwmix.yuma.ui.state.QueueUiState
@@ -40,6 +42,7 @@ import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
@@ -123,6 +126,10 @@ class PlayerViewModel @Inject constructor(
         }
     }
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
+
+    private val lyricsOutputDelays by lazy {
+        LyricsOutputDelays(application?.getSharedPreferences(LyricsOutputDelays.PREFS_NAME, Context.MODE_PRIVATE))
+    }
 
     val appearanceStateHolder = AppearanceStateHolder(
         coroutineScope = viewModelScope,
@@ -248,6 +255,19 @@ class PlayerViewModel @Inject constructor(
                 }
         }
 
+        // O atraso muda com a saída de áudio: trocar de fone troca o valor salvo.
+        viewModelScope.launch {
+            connectionHolder.connection
+                .filterNotNull()
+                .flatMapLatest { connection -> connection.service.audioOutputs.devices }
+                .map(LyricsOutput::of)
+                .distinctUntilChanged()
+                .collect { output ->
+                    val delay = withContext(ioDispatcher) { lyricsOutputDelays[output] }
+                    _uiState.update { it.copy(lyricsOutput = output, lyricsOutputOffset = delay) }
+                }
+        }
+
         viewModelScope.launch {
             settingsRepository.lyricsRomanizationPrefsFlow.collect { prefs ->
                 _uiState.update { it.copy(lyricsRomanizationPrefs = prefs) }
@@ -296,6 +316,12 @@ class PlayerViewModel @Inject constructor(
             is PlayerAction.SetLyricsSyncOffset -> {
                 _uiState.update { it.copy(lyricsSyncOffset = action.offsetMs) }
                 saveLyricsOffset(_uiState.value.trackUrl, action.offsetMs)
+                audioPlayer?.currentPosition?.let { updateLyricsProgress(it) }
+            }
+            is PlayerAction.SetLyricsOutputOffset -> {
+                val output = _uiState.value.lyricsOutput
+                _uiState.update { it.copy(lyricsOutputOffset = action.offsetMs) }
+                viewModelScope.launch(ioDispatcher) { lyricsOutputDelays[output] = action.offsetMs }
                 audioPlayer?.currentPosition?.let { updateLyricsProgress(it) }
             }
             is PlayerAction.UpdateLyricsEditText -> {

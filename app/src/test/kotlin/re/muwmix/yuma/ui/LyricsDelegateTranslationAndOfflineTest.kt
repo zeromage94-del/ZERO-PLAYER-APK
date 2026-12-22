@@ -337,6 +337,22 @@ class LyricsDelegateTranslationAndOfflineTest {
     }
 
     @Test
+    fun `saved plain lyrics are replaced by synced ones with a fresh search`() = runTest(testDispatcher) {
+        val delegate = createDelegate(backgroundScope)
+        lyricsRepository.stored["track_1"] =
+            LyricsEntity(id = "track_1", lyrics = "Linha um\nLinha dois", source = LyricsEntity.Source.REMOTE.value)
+        // Sem forceRefresh vem do cache em memória, que guarda a mesma letra sem tempos.
+        coEvery { lyricsHelper.getLyrics(any(), any(), false) } returns "Linha um\nLinha dois"
+        coEvery { lyricsHelper.getLyrics(any(), any(), true) } returns LINE_SYNCED_LRC
+
+        delegate.fetchLyrics(replacingOtherVersion = true, onlySynced = true)
+        runCurrent()
+        advanceUntilIdle()
+
+        assertEquals(LINE_SYNCED_LRC, lyricsRepository.stored["track_1"]?.lyrics)
+    }
+
+    @Test
     fun `line synced embedded lyrics stay when only line synced lyrics are found`() = runTest(testDispatcher) {
         val delegate = createDelegate(backgroundScope)
         lyricsRepository.stored["track_1"] =

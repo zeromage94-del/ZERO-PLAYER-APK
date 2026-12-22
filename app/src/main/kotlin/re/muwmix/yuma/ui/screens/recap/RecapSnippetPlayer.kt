@@ -35,12 +35,16 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import re.muwmix.yuma.constants.AudioQuality
 import re.muwmix.yuma.constants.FlacQuality
+import re.muwmix.yuma.constants.PlaybackSource
+import re.muwmix.yuma.constants.PlaybackSourceKey
 import re.muwmix.yuma.download.FlacDownloader
 import re.muwmix.yuma.download.FlacDownloaderEntryPoint
 import re.muwmix.yuma.innertube.YouTube
 import re.muwmix.yuma.innertube.models.SongItem
 import re.muwmix.yuma.spotify.SpotifyPlaceholders
 import re.muwmix.yuma.utils.YTPlayerUtils
+import re.muwmix.yuma.utils.dataStore
+import re.muwmix.yuma.utils.getAsync
 import timber.log.Timber
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -313,7 +317,9 @@ internal class RecapSnippetPlayer(private val context: Context, private val scop
             }
 
             // Tier 4: Fallback Lossless / Qobuz para faixas do Spotify ou vídeos YT indisponíveis
-            if (song != null && entryPoint != null) {
+            // (só com o streaming em FLAC ligado; desligado, segue para a busca no YouTube).
+            val flacStreaming = context.dataStore.getAsync(PlaybackSourceKey, PlaybackSource.YT_MUSIC.name) == PlaybackSource.FLAC.name
+            if (flacStreaming && song != null && entryPoint != null) {
                 val flacUrl = try {
                     entryPoint.losslessStreamResolver().resolve(song, FlacQuality.CD)?.url
                 } catch (ce: CancellationException) {

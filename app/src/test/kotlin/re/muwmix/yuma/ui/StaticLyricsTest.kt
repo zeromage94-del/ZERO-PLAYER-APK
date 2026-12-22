@@ -73,6 +73,7 @@ class StaticLyricsTest {
         every { connection.currentWindowIndex } returns MutableStateFlow(-1)
         every { connection.queueTitle } returns MutableStateFlow(null)
         every { connection.service.sleepTimer.remainingSeconds } returns MutableStateFlow(0L)
+        every { connection.service.audioOutputs.devices } returns MutableStateFlow(emptyList())
         every { settingsRepository.isBlurBackgroundEnabled() } returns false
         every { settingsRepository.isAutoDownloadLyricsEnabled() } returns false
         every { settingsRepository.isImmersiveEnabled() } returns false

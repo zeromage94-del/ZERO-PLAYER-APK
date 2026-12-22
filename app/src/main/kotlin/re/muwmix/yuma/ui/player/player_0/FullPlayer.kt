@@ -178,7 +178,7 @@ fun FullPlayer(
                             trackId = state.trackUrl,
                             playbackProgress = playbackProgress,
                             isPlaying = state.isPlaying,
-                            lyricsSyncOffset = state.lyricsSyncOffset,
+                            lyricsSyncOffset = state.effectiveLyricsOffset,
                             visible = showInlineLyrics && isPlayerExpanded,
                             enabled = isInlineLyricsInteractive,
                             running = isInlineLyricsUncovered,

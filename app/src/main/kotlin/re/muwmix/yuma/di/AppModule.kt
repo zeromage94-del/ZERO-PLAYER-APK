@@ -299,13 +299,15 @@ object AppModule {
         apiClient: re.muwmix.yuma.flaccore.qbdlx.QbdlxApiClient,
         credentialStore: re.muwmix.yuma.flaccore.qbdlx.QbdlxCredentialStore,
         rateLimiter: re.muwmix.yuma.flaccore.ratelimit.AggregatorRateLimiter,
-        config: re.muwmix.yuma.flaccore.FlacConfig
+        config: re.muwmix.yuma.flaccore.FlacConfig,
+        pins: re.muwmix.yuma.lossless.QobuzPinStore,
     ): re.muwmix.yuma.flaccore.qbdlx.QbdlxQobuzSource {
         return re.muwmix.yuma.flaccore.qbdlx.QbdlxQobuzSource(
             apiClient = apiClient,
             credentialStore = credentialStore,
             rateLimiter = rateLimiter,
-            config = config
+            config = config,
+            pins = pins,
         )
     }
 

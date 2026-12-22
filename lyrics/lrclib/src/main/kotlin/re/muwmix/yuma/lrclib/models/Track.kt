@@ -26,9 +26,7 @@ internal fun List<Track>.bestMatchingFor(duration: Int): Track? {
         return firstOrNull { it.syncedLyrics != null } ?: firstOrNull()
     }
 
-    return filter { it.duration != null }
-        .minByOrNull { abs(it.duration!!.toInt() - duration) }
-        ?.takeIf { abs(it.duration!!.toInt() - duration) <= 2 }
+    return closestInDuration(duration)
 }
 
 internal fun List<Track>.bestMatchingFor(
@@ -45,10 +43,33 @@ internal fun List<Track>.bestMatchingFor(
         return firstOrNull { it.syncedLyrics != null } ?: firstOrNull()
     }
 
-    return filter { it.duration != null }
-        .minByOrNull { abs(it.duration!!.toInt() - duration) }
-        ?.takeIf { abs(it.duration!!.toInt() - duration) <= 2 }
+    return closestInDuration(duration)
 }
+
+/** Até 2 s de diferença é a mesma gravação: entre essas, a letra com tempos vale mais que 1 s de precisão. */
+private fun List<Track>.closestInDuration(duration: Int): Track? =
+    filter { it.duration != null && abs(it.duration.toInt() - duration) <= 2 }
+        .minWithOrNull(
+            compareBy<Track> { it.syncedLyrics.isNullOrBlank() }
+                .thenBy { abs(it.duration!!.toInt() - duration) },
+        )
+
+private val FEATURED_IN_BRACKETS =
+    Regex(
+        """\s*[(\[]\s*(?:(?:feat|ft)\.?|featuring|part\.(?!\s*(?:\d|[ivx]+\b)))\s[^)\]]*[)\]]""",
+        RegexOption.IGNORE_CASE,
+    )
+private val FEATURED_AT_END = Regex("""\s+(?:feat\.?|ft\.|featuring)\s.*$""", RegexOption.IGNORE_CASE)
+
+/** Título sem a participação: "Go (part. Blood Diamonds)" vira "Go"; "Song (Part. 2)" continua igual. */
+internal fun searchableTitle(title: String): String =
+    title
+        .replace(FEATURED_IN_BRACKETS, "")
+        .replace(FEATURED_AT_END, "")
+        .trim()
+        .ifBlank { title }
+
+internal fun primaryArtist(artist: String): String = artist.substringBefore(", ").trim().ifBlank { artist }
 
 private fun List<Track>.findBestMatch(
     trackName: String,

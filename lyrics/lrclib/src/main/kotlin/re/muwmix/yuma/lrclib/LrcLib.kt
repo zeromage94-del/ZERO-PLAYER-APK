@@ -20,6 +20,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.json.Json
 import re.muwmix.yuma.lrclib.models.Track
 import re.muwmix.yuma.lrclib.models.bestMatchingFor
+import re.muwmix.yuma.lrclib.models.primaryArtist
+import re.muwmix.yuma.lrclib.models.searchableTitle
 import kotlin.math.abs
 
 object LrcLib {
@@ -51,10 +53,25 @@ object LrcLib {
         }
     }
 
+    /**
+     * O LrcLib não acha nada com o título localizado do YouTube ("Go (part. Blood Diamonds)") nem, muitas
+     * vezes, com todos os artistas juntos: busca o título sem a participação e, se vier vazio, só o principal.
+     */
     private suspend fun queryLyrics(
         artist: String,
         title: String,
         album: String? = null,
+    ): List<Track> {
+        val searchTitle = searchableTitle(title)
+        val tracks = search(artist, searchTitle, album)
+        val mainArtist = primaryArtist(artist)
+        return if (tracks.isEmpty() && mainArtist != artist) search(mainArtist, searchTitle, album) else tracks
+    }
+
+    private suspend fun search(
+        artist: String,
+        title: String,
+        album: String?,
     ): List<Track> =
         client
             .get("/api/search") {
@@ -74,7 +91,7 @@ object LrcLib {
 
         val lyrics =
             when {
-                duration == -1 -> tracks.bestMatchingFor(duration, title, artist)?.preferredLyrics()
+                duration <= 0 -> tracks.bestMatchingFor(-1, searchableTitle(title), artist)?.preferredLyrics()
                 else -> tracks.bestMatchingFor(duration)?.preferredLyrics()
             } ?: throw IllegalStateException("Lyrics unavailable")
 

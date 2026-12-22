@@ -140,6 +140,7 @@ private fun ContentSettingsContent(
         )
     val (hideExplicit, onHideExplicitChange) = rememberPreference(key = HideExplicitKey, defaultValue = false)
     val (hideVideo, onHideVideoChange) = rememberPreference(key = HideVideoKey, defaultValue = false)
+    val (preferSongOverVideo, onPreferSongOverVideoChange) = rememberPreference(key = PreferSongOverVideoKey, defaultValue = true)
     val (lengthTop, onLengthTopChange) = rememberPreference(key = TopSize, defaultValue = "50")
     val (quickPicks, onQuickPicksChange) = rememberEnumPreference(key = QuickPicksKey, defaultValue = QuickPicks.QUICK_PICKS)
 
@@ -246,6 +247,16 @@ private fun ContentSettingsContent(
                     icon = { Icon(painterResource(R.drawable.slow_motion_video), null) },
                     checked = hideVideo,
                     onCheckedChange = onHideVideoChange,
+                )
+            }
+
+            item {
+                SwitchPreference(
+                    title = { Text(stringResource(R.string.prefer_song_over_video)) },
+                    description = stringResource(R.string.prefer_song_over_video_desc),
+                    icon = { Icon(painterResource(R.drawable.music_note), null) },
+                    checked = preferSongOverVideo,
+                    onCheckedChange = onPreferSongOverVideoChange,
                 )
             }
         }

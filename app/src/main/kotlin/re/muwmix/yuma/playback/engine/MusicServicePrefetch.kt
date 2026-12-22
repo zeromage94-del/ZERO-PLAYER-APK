@@ -86,5 +86,6 @@ internal fun MusicService.cancelPrefetch() {
 
 internal fun MusicService.prefetchAround(currentIndex: Int = player.currentMediaItemIndex) {
     placeholderLookahead.onQueuePosition(currentIndex)
+    musicVideoSongSwapper.onQueuePosition(currentIndex)
     getOrCreateStreamPrefetcher().prefetchAround(currentIndex)
 }

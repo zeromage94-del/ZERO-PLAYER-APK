@@ -132,12 +132,13 @@ class LyricsHelper
                 providers.map { it.name },
             )
             if (forceRefresh) invalidateCache(request)
-            getOrFetchLyrics(request, providers)
+            getOrFetchLyrics(request, providers, waitForSynced = forceRefresh)
         }
 
         private suspend fun getOrFetchLyrics(
             request: RequestKey,
             providers: List<LyricsProvider>,
+            waitForSynced: Boolean,
         ): String {
             val generation: Long
             synchronized(cacheLock) {
@@ -148,7 +149,7 @@ class LyricsHelper
             return inFlight.await(request.missingKey()) {
                 if (!isNetworkAvailable()) return@await ""
                 val answered = AtomicBoolean(false)
-                val lyrics = fetchPriorityLyrics(providers, request) { answered.set(true) }
+                val lyrics = fetchPriorityLyrics(providers, request, waitForSynced) { answered.set(true) }
                 val confirmedNotFound = lyrics == LYRICS_NOT_FOUND && answered.get() && isNetworkAvailable()
                 synchronized(cacheLock) {
                     if (generation == cacheGeneration) {
@@ -263,6 +264,7 @@ class LyricsHelper
         private suspend fun fetchPriorityLyrics(
             providers: List<LyricsProvider>,
             request: RequestKey,
+            waitForSynced: Boolean,
             onProviderAnswered: () -> Unit,
         ): String = supervisorScope {
             if (providers.isEmpty()) return@supervisorScope LYRICS_NOT_FOUND
@@ -306,7 +308,11 @@ class LyricsHelper
                         } else {
                             QUALITY_GRACE_MS
                         }
-                        deadline = minOf(deadline, SystemClock.elapsedRealtime() + grace)
+                        // Ao procurar tempos para uma letra que já está na tela, um texto puro que chega
+                        // primeiro não pode encerrar a espera pelos provedores sincronizados mais lentos.
+                        if (!waitForSynced || best.quality > PLAIN_QUALITY) {
+                            deadline = minOf(deadline, SystemClock.elapsedRealtime() + grace)
+                        }
                     }
                     val selected = best
                     if (selected?.quality == WORD_SYNCED_QUALITY &&
@@ -368,7 +374,7 @@ class LyricsHelper
         private fun lyricsQuality(lyrics: String): Int = when {
             LrcParser.hasWordSyncedLyrics(lyrics) -> WORD_SYNCED_QUALITY
             LrcParser.isTtml(lyrics) || LrcParser.isLineSyncedLrc(lyrics) -> 1
-            else -> 0
+            else -> PLAIN_QUALITY
         }
 
         /** Faixa sem letra é rotina: uma linha basta, sem stacktrace e sem URL com chave de API. */
@@ -479,6 +485,7 @@ class LyricsHelper
             private const val QUALITY_GRACE_MS = 3_000L
             private const val PROVIDER_PRIORITY_GRACE_MS = 350L
             private const val SEARCH_CACHE_TTL_MS = 120_000L
+            private const val PLAIN_QUALITY = 0
             private const val WORD_SYNCED_QUALITY = 2
             private const val MISSING_TTL_MS = 12 * 60_000L
             private const val MAX_MISSING_ENTRIES = 300

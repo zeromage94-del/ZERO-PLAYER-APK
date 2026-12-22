@@ -1,6 +1,6 @@
 # ZERO PLAYER (Android): status e pendências
 
-Atualizado em 22/12/2026. Branch `main`, versão 2.0.41 (versionCode 70) mais as correções da auditoria de 22/12, ainda sem commit.
+Atualizado em 22/12/2026. Branch `main`, versão 2.0.44 (versionCode 73).
 O que mudou em cada versão está em `RELEASE_NOTES.md`. A seção 4 guarda o histórico até a 1.4.8.
 
 ## 1. Auditoria de 22/12/2026
@@ -45,11 +45,30 @@ O que mudou em cada versão está em `RELEASE_NOTES.md`. A seção 4 guarda o hi
 - Conferido no aparelho (versão debug, chave do Gemini): 5 mixes, atualizar troca os mixes, playlist de 10 músicas criada em 14 s.
 - Não testado no aparelho: a versão corrigida só com a chave do OpenRouter, e os mixes locais com a IA fora do ar (só em teste unitário).
 
+### Versão 2.0.44 (versionCode 73)
+- Novo: streaming só pelo YouTube Music com FLAC só para download, ajuste da letra por saída de áudio, fade no timer de sono, troca de clipe pela música, busca de AutoEQ, escolha da versão no Qobuz, "Descobrir", despertador e karaokê. As ideias vieram do MuSicX e do Square (os dois GPL-3.0); a origem está no KDoc dos arquivos portados.
+- Conferido no aparelho (Galaxy S25+, API 37, versão debug):
+  - Despertador tocou no minuto certo com o app morto e a tela bloqueada, pelo canal de alarme. "Parar" no aviso pausa, e o de uma vez só se desliga.
+  - Karaokê: a gravação da entrada e da saída mostra que só a voz sai. Os dois modelos processam 2 s de música em 0,2 a 0,3 s. Avançar, pular faixa, trocar de modelo e ligar o Som puro funcionam.
+  - Timer de sono: o volume cai de 0 a -29 dB nos últimos 30 s, e depois pausa.
+  - Qobuz: a versão escolhida vale na hora e continua depois de reabrir o app. Voltar ao automático também foi feito.
+  - Karaokê também no build minificado (R8), numa instalação canary separada e já removida.
+  - AutoEQ: 8.850 medições, e a curva do Sony WH-1000XM5 foi aplicada. "Descobrir" montou a fila em cerca de 10 s.
+- Erros achados no aparelho e corrigidos antes do commit:
+  - Desligar o karaokê derrubava o app no driver Adreno (`clReleaseContext`). Agora há um contexto de GPU único, que nunca é solto; os modelos e buffers são.
+  - Ligar e desligar rápido carregava o modelo mais de uma vez e a memória passava de 3 GB.
+  - A troca de clipe não reconhecia " - Official Video" sem parênteses e só olhava os 5 primeiros resultados da busca.
+- Memória (versão debug): cerca de 550 MB sem karaokê, 1,4 GB com o modelo da placa gráfica e 840 MB com o leve. Ao desligar, volta para perto de 700 MB.
+
 ## 2. Pendente (por prioridade)
 1. Baixar uma playlist inteira no aparelho e enviar alterações para o YouTube Music e o Spotify (curtir, editar playlist): não testado para não mexer nas contas.
 2. Com um aparelho Bluetooth ligado de verdade: reprodução automática por Bluetooth e modo carro com o app fechado.
 3. Tela apagada por muito tempo e fim da fila sem internet (o fim da fila tem só teste unitário).
 4. Modo carro e reprodução automática por Bluetooth com o app fechado, no Android 17: o serviço pode começar sem a permissão "em uso", e o Android recusa ou corta o som. Fazer o teste do item 2 também com `cmd audio set-hardening enable`; depois, desfazer com `clear-hardening`.
+
+5. Ajuste da letra e troca de saída com fone Bluetooth e DAC USB ligados. O fade do timer de sono não age de forma gradual no modo USB exclusivo.
+6. Despertador: sem internet, com playlist de streaming e depois de reiniciar o celular (o toque de reserva após 30 s não foi testado no aparelho).
+7. Karaokê em celular com pouca memória ou com outra placa gráfica: testado só no Galaxy S25+.
 
 ## 3. Regras que valem para qualquer agente
 - Nunca contornar DRM, autenticação ou restrições. Só a conta Qobuz do próprio usuário.

@@ -37,6 +37,7 @@ class QbdlxQobuzSource(
     private val credentialStore: QbdlxCredentialStore,
     private val rateLimiter: AggregatorRateLimiter,
     private val config: FlacConfig,
+    private val pins: QobuzPins = QobuzPins { null },
 ) {
 
     private val logger = FlacLogger(TAG)
@@ -93,6 +94,32 @@ class QbdlxQobuzSource(
         return resolveInternal(query, bypassRateLimit = false, requestedQuality = requestedQuality)
     }
 
+    /**
+     * Faixas do catálogo para o usuário escolher à mão, sem o filtro do matcher: quem procura aqui já
+     * sabe que a escolha automática errou. null = sem conta ou o Qobuz não respondeu.
+     */
+    suspend fun candidates(terms: List<String>): List<QbdlxTrack>? {
+        if (!isEnabledForStreaming()) return null
+        var token = credentialStore.activeToken() ?: return null
+        val found = LinkedHashMap<Long, QbdlxTrack>()
+        var answered = false
+        val tried = mutableSetOf<String>()
+        for (term in terms.filter { it.isNotBlank() }.take(MAX_CANDIDATE_TERMS)) {
+            val tracks =
+                try {
+                    callLimited(bypassRateLimit = true) { apiClient.search(term, token, CANDIDATES_PER_TERM) }
+                } catch (e: QbdlxAuthException) {
+                    credentialStore.markDead(token)
+                    tried += token
+                    token = credentialStore.activeToken()?.takeUnless { it in tried } ?: break
+                    null
+                } ?: continue
+            answered = true
+            tracks.filter { it.streamable }.forEach { found.putIfAbsent(it.id, it) }
+        }
+        return if (answered) found.values.toList() else null
+    }
+
     // ── Internals ───────────────────────────────────────────────────────
 
     private suspend fun resolveInternal(
@@ -116,6 +143,10 @@ class QbdlxQobuzSource(
         bypassRateLimit: Boolean,
     ): Triple<QbdlxTrack, Float, String>? {
         var token = credentialStore.activeToken() ?: return null
+        pins.trackFor(query)?.let { pinned ->
+            logger.i("pinned '${query.title}' -> '${pinned.title}' (${pinned.duration}s)")
+            return Triple(pinned, PINNED_CONFIDENCE, token)
+        }
         val cacheKey = buildSearchCacheKey(query)
         synchronized(searchCacheLock) {
             searchCache[cacheKey]?.let { (cachedTrack, cachedConf) ->
@@ -347,6 +378,9 @@ class QbdlxQobuzSource(
          * ponytail: fixed cap; tried-set already guarantees termination.
          */
         private const val MAX_TOKEN_ATTEMPTS = 6
+        private const val PINNED_CONFIDENCE = 1f
+        private const val MAX_CANDIDATE_TERMS = 3
+        private const val CANDIDATES_PER_TERM = 25
         private const val SEARCH_CACHE_MAX_SIZE = 1024
         private const val SEARCH_MISS_CACHE_MAX_SIZE = 512
         private const val SEARCH_MISS_TTL_MS = 10L * 60L * 1000L

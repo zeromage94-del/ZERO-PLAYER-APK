@@ -444,6 +444,20 @@ fun AudioLabScreen(
                         Text(stringResource(R.string.autoeq_import))
                     }
                 }
+                var showAutoEqSearch by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                androidx.compose.material3.FilledTonalButton(
+                    onClick = { showAutoEqSearch = true },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.autoeq_search_title))
+                }
+                if (showAutoEqSearch) {
+                    AutoEqSearchSheet(
+                        viewModel = viewModel,
+                        initialQuery = outputs?.devices?.value?.firstOrNull { it.isActive }?.name.orEmpty(),
+                        onDismiss = { showAutoEqSearch = false },
+                    )
+                }
                 Text(
                     text = stringResource(R.string.autoeq_description),
                     style = MaterialTheme.typography.bodySmall,
@@ -542,7 +556,9 @@ fun AudioLabScreen(
                 }
             }
             .distinct()
-        val qualityDescription = if (losslessEnabled) {
+        val qualityDescription = if (losslessEnabled && playbackSource != PlaybackSource.FLAC) {
+            stringResource(R.string.flac_download_only_summary)
+        } else if (losslessEnabled) {
             val sourcesSummary = if (activeLosslessProviders.isNotEmpty()) {
                 activeLosslessProviders.joinToString(", ")
             } else {

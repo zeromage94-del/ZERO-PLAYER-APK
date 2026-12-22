@@ -29,7 +29,7 @@ internal fun MusicService.setupAudioFocusRequest() {
         android.media.AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
             .setAudioAttributes(
                 android.media.AudioAttributes.Builder()
-                    .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                    .setUsage(if (isAlarmAudio) android.media.AudioAttributes.USAGE_ALARM else android.media.AudioAttributes.USAGE_MEDIA)
                     .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
                     .build(),
             ).setOnAudioFocusChangeListener { focusChange -> handleAudioFocusChange(focusChange) }
@@ -124,6 +124,8 @@ internal fun MusicService.abandonAudioFocus() {
 }
 
 internal fun MusicService.isDeviceMutedNow(): Boolean {
+    // O despertador segue o volume de alarme, não o de mídia.
+    if (isAlarmAudio) return false
     val streamVolume = runCatching { audioManager.getStreamVolume(AudioManager.STREAM_MUSIC) }.getOrElse { error ->
         reportException(error); return player.isDeviceMuted || player.deviceVolume <= 0
     }
@@ -264,8 +266,19 @@ internal fun MusicService.currentAudioOutputDeviceSignature(): String = runCatch
     ).joinToString(separator = "|") { device -> "${device.type}:${device.id}:${device.productName?.toString().orEmpty()}" }
 }.getOrDefault("")
 
-internal fun playbackAudioAttributes(): androidx.media3.common.AudioAttributes = androidx.media3.common.AudioAttributes.Builder()
-    .setUsage(androidx.media3.common.C.USAGE_MEDIA).setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_MUSIC)
+/** Enquanto o despertador toca, todo o som do player é do tipo alarme, inclusive o do deck que entra no crossfade. */
+internal fun MusicService.setAlarmAudio(enabled: Boolean) {
+    if (isAlarmAudio == enabled) return
+    abandonAudioFocus()
+    isAlarmAudio = enabled
+    setupAudioFocusRequest()
+    if (!isPlayerInitialized()) return
+    localPlayer.setAudioAttributes(playbackAudioAttributes(), false)
+    if (player.playWhenReady) requestAudioFocus()
+}
+
+internal fun MusicService.playbackAudioAttributes(): androidx.media3.common.AudioAttributes = androidx.media3.common.AudioAttributes.Builder()
+    .setUsage(if (isAlarmAudio) androidx.media3.common.C.USAGE_ALARM else androidx.media3.common.C.USAGE_MEDIA).setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_MUSIC)
     .setAllowedCapturePolicy(androidx.media3.common.C.ALLOW_CAPTURE_BY_ALL).build()
 
 internal fun MusicService.isPlayerInitialized(): Boolean = try { player; true } catch (_: UninitializedPropertyAccessException) { false }

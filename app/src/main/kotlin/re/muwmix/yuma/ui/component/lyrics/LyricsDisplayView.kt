@@ -99,7 +99,11 @@ internal fun LyricsDisplayView(
                     textStyle = normalTextStyle,
                     onLineClicked = onPlainLineClicked,
                     onLinePressed = onPlainLinePressed,
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
+                    // Mesma margem lateral da letra sincronizada, e a lista termina acima dos controles.
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 20.dp)
+                        .padding(bottom = bottomOverlayPadding),
                 )
             }
 

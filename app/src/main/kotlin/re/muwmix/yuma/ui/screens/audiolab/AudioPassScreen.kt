@@ -1358,6 +1358,7 @@ internal val PassBlocker.label: Int
         PassBlocker.SPEED -> R.string.audiopass_blocker_speed
         PassBlocker.TRANSITIONS -> R.string.audiopass_blocker_transitions
         PassBlocker.SILENCE_OR_HAPTICS -> R.string.audiopass_blocker_silence
+        PassBlocker.KARAOKE -> R.string.karaoke_title
     }
 
 internal fun khz(rate: Int): String =

@@ -46,6 +46,7 @@ import re.muwmix.yuma.audiodsp.DjFilterAudioProcessor
 import re.muwmix.yuma.audiodsp.DualForwardingPlayer
 import re.muwmix.yuma.audiodsp.DualPlayerRoleHolder
 import re.muwmix.yuma.audiodsp.EightDAudioProcessor
+import androidx.media3.common.audio.AudioProcessor
 import re.muwmix.yuma.audiodsp.LoudnessAudioProcessor
 import re.muwmix.yuma.audiodsp.ReverbAudioProcessor
 import re.muwmix.yuma.audiodsp.SpatialAudioProcessor
@@ -268,6 +269,7 @@ class PlayerEngineHolder {
         audioPass: AudioPass? = null,
         crossmixProcessor: CrossmixTransitionAudioProcessor? = null,
         streamInspector: StreamInspector? = null,
+        karaoke: AudioProcessor? = null,
     ) =
         object : DefaultRenderersFactory(context.applicationContext) {
             private var router: PassRouterSink? = null
@@ -294,6 +296,8 @@ class PlayerEngineHolder {
                     .setAudioProcessorChain(
                         DefaultAudioSink.DefaultAudioProcessorChain(
                             *listOfNotNull(
+                                // Primeiro: os seguintes agem no som já perto da saída, no tempo certo das transições.
+                                karaoke,
                                 djFilter,
                                 customEq,
                                 spatial,

@@ -28,6 +28,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.MutableStateFlow
 import re.muwmix.yuma.R
 import re.muwmix.yuma.car.CarMode
+import re.muwmix.yuma.constants.EnableLosslessKey
+import re.muwmix.yuma.constants.KaraokeKey
 import re.muwmix.yuma.constants.SpeedDialSongIdsKey
 import re.muwmix.yuma.ui.main.LocalPlayerConnection
 import re.muwmix.yuma.ui.main.LocalSnackbarHostState
@@ -57,6 +59,8 @@ fun SettingsMenuContent(
     onNavigateToSleepTimer: () -> Unit,
     onNavigateToDetails: () -> Unit,
     onNavigateToDownload: () -> Unit,
+    onNavigateToQobuzVersion: () -> Unit,
+    onNavigateToKaraoke: () -> Unit,
     onOpenEqualizer: () -> Unit,
     onOpenPlaybackSpeed: () -> Unit,
     onOpenAddToPlaylist: () -> Unit,
@@ -214,7 +218,10 @@ fun SettingsMenuContent(
             }
         }
 
-        val totalRowCount = 9 +
+        val (losslessEnabled) = rememberPreference(EnableLosslessKey, true)
+        val (karaokeEnabled) = rememberPreference(KaraokeKey, false)
+        val totalRowCount = 10 +
+            (if (losslessEnabled) 1 else 0) +
             (if (hasArtistId) 1 else 0) +
             (if (hasAlbumId) 1 else 0) +
             (if (hasMarkAiAction) 1 else 0)
@@ -281,6 +288,20 @@ fun SettingsMenuContent(
             count = totalRowCount,
         )
 
+        if (losslessEnabled) {
+            Spacer(modifier = Modifier.height(SettingsDimensions.SegmentedItemGap))
+
+            CompactMenuRow(
+                title = stringResource(R.string.qobuz_version_title),
+                subtitle = stringResource(R.string.qobuz_version_desc),
+                iconResId = R.drawable.album,
+                onClick = onNavigateToQobuzVersion,
+                showArrow = true,
+                index = currentRow++,
+                count = totalRowCount,
+            )
+        }
+
         Spacer(modifier = Modifier.height(SettingsDimensions.SegmentedItemGap))
 
         CompactMenuRow(
@@ -334,6 +355,20 @@ fun SettingsMenuContent(
             subtitle = stringResource(R.string.system_audio_effects),
             iconResId = R.drawable.equalizer,
             onClick = onOpenEqualizer,
+            showArrow = true,
+            index = currentRow++,
+            count = totalRowCount,
+        )
+
+        Spacer(modifier = Modifier.height(SettingsDimensions.SegmentedItemGap))
+
+        CompactMenuRow(
+            title = stringResource(R.string.karaoke_title),
+            subtitle = stringResource(R.string.karaoke_remove_vocals),
+            iconResId = R.drawable.graphic_eq,
+            isActive = karaokeEnabled,
+            activeIconTint = Color(state.vibrantColor),
+            onClick = onNavigateToKaraoke,
             showArrow = true,
             index = currentRow++,
             count = totalRowCount,

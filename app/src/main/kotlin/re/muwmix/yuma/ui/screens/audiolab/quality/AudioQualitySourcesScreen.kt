@@ -91,7 +91,8 @@ fun AudioQualitySourcesScreen(
         }
     }
 
-    val losslessEnabled = enableLossless || playbackSource == PlaybackSource.FLAC
+    val flacStreaming = playbackSource == PlaybackSource.FLAC
+    val losslessEnabled = enableLossless || flacStreaming
     val providerOrder = remember(providerOrderRaw) { normalizeProviderOrder(providerOrderRaw) }
     val qobuzReady = qobuzAppId.isNotBlank() && qobuzAppSecret.isNotBlank() && qobuzUserAuthToken.isNotBlank()
     val flacFolderPath = remember(downloadLocationUri, context) { resolveFolderPath(context, downloadLocationUri) }
@@ -150,6 +151,23 @@ fun AudioQualitySourcesScreen(
                     },
                 )
             }
+            if (losslessEnabled) {
+                item {
+                    SwitchPreference(
+                        title = { Text(stringResource(R.string.flac_streaming_toggle)) },
+                        description = stringResource(
+                            if (flacStreaming) R.string.flac_streaming_on_desc else R.string.flac_streaming_off_desc,
+                        ),
+                        icon = { Icon(painterResource(R.drawable.graphic_eq), null) },
+                        checked = flacStreaming,
+                        onCheckedChange = { enabled ->
+                            // O download em FLAC continua ligado: só muda de onde a música toca.
+                            onEnableLosslessChange(true)
+                            onPlaybackSourceChange(if (enabled) PlaybackSource.FLAC else PlaybackSource.YT_MUSIC)
+                        },
+                    )
+                }
+            }
             item {
                 EnumListPreference(
                     title = { Text(stringResource(R.string.audio_quality_streaming)) },
@@ -160,14 +178,16 @@ fun AudioQualitySourcesScreen(
                 )
             }
             if (losslessEnabled) {
-                item {
-                    EnumListPreference(
-                        title = { Text(stringResource(R.string.flac_streaming_quality)) },
-                        icon = { Icon(painterResource(R.drawable.graphic_eq), null) },
-                        selectedValue = flacStreamingQuality,
-                        onValueSelected = onFlacStreamingQualityChange,
-                        valueText = { q -> flacQualityLabel(q) },
-                    )
+                if (flacStreaming) {
+                    item {
+                        EnumListPreference(
+                            title = { Text(stringResource(R.string.flac_streaming_quality)) },
+                            icon = { Icon(painterResource(R.drawable.graphic_eq), null) },
+                            selectedValue = flacStreamingQuality,
+                            onValueSelected = onFlacStreamingQualityChange,
+                            valueText = { q -> flacQualityLabel(q) },
+                        )
+                    }
                 }
                 item {
                     EnumListPreference(

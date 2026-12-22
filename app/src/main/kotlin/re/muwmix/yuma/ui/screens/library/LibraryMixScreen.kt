@@ -196,6 +196,14 @@ fun LibraryMixScreen(
                 )
             }
 
+            item(key = "discover_unheard") {
+                DiscoverUnheardCard(
+                    onPlay = { title, songs ->
+                        playerConnection.playQueue(ListQueue(title = title, items = songs.map { it.toMediaItem() }))
+                    },
+                )
+            }
+
             topMixesSection(
                 uiState = topMixesUiState,
                 onRefreshTopMixes = { viewModel.refreshTopMixes() },

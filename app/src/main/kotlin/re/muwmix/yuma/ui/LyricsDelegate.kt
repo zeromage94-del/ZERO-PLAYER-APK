@@ -139,7 +139,7 @@ class LyricsDelegate(
             return
         }
 
-        val targetIndex = findCurrentLineIndex(state.lyricsList, progressMs, state.lyricsSyncOffset)
+        val targetIndex = findCurrentLineIndex(state.lyricsList, progressMs, state.effectiveLyricsOffset)
 
         if (targetIndex != state.currentLineIndex) {
             updateUiState { it.copy(currentLineIndex = targetIndex) }
@@ -225,7 +225,7 @@ class LyricsDelegate(
         updateUiState { current ->
             if (generation != lyricsFetchGeneration.get() || current.trackUrl != expectedMediaId) return@updateUiState current
             val targetIndex = if (isSynced) {
-                findCurrentLineIndex(parsedLines, playbackProgressMs, current.lyricsSyncOffset)
+                findCurrentLineIndex(parsedLines, playbackProgressMs, current.effectiveLyricsOffset)
             } else {
                 -1
             }
@@ -577,7 +577,8 @@ class LyricsDelegate(
                 )
 
                 val rawLyrics = withTimeoutOrNull(15000) {
-                    lyricsHelper.getLyrics(metadata)
+                    // Procurando uma melhor que a salva: sem isto o cache em memória devolvia a mesma letra.
+                    lyricsHelper.getLyrics(metadata, forceRefresh = replacingOtherVersion)
                 }
 
                 ensureActive()
@@ -693,7 +694,7 @@ class LyricsDelegate(
             val targetIndex = if (!isVisible || !it.isSynced || it.lyricsList.all { line -> line.time == -1L }) {
                 -1
             } else {
-                findCurrentLineIndex(it.lyricsList, playbackProgressProvider(), it.lyricsSyncOffset)
+                findCurrentLineIndex(it.lyricsList, playbackProgressProvider(), it.effectiveLyricsOffset)
             }
             it.copy(isLyricsVisible = isVisible, currentLineIndex = targetIndex)
         }

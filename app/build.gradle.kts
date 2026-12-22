@@ -43,8 +43,8 @@ android {
     applicationId = "com.zeromage.zeroplayer"
         minSdk = 26
         targetSdk = 37
-        versionCode = 72
-        versionName = "2.0.43"
+        versionCode = 73
+        versionName = "2.0.44"
 
         manifestPlaceholders["appName"] = "@string/app_name"
 
@@ -364,6 +364,8 @@ dependencies {
     implementation(libs.webkit)
     implementation(libs.json)
     implementation(libs.kopus)
+    implementation(libs.litert)
+    implementation(libs.litert.gpu)
 }
 
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {

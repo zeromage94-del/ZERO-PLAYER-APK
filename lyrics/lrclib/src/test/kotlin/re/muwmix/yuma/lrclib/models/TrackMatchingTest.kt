@@ -40,4 +40,43 @@ class TrackMatchingTest {
 
         assertEquals(exact, matched)
     }
+
+    @Test
+    fun `synced lyrics win over plain ones of the same recording`() {
+        val plainExact = Track(1, "Go", "Grimes", 240.0, "plain", null)
+        val syncedClose = Track(2, "Go", "Grimes", 241.0, "plain", "[00:07.20] synced")
+        val syncedOther = Track(3, "Go", "Grimes", 151.0, "plain", "[00:07.20] another version")
+
+        assertEquals(syncedClose, listOf(plainExact, syncedClose, syncedOther).bestMatchingFor(duration = 240))
+        assertEquals(plainExact, listOf(plainExact, syncedOther).bestMatchingFor(duration = 240))
+    }
+
+    @Test
+    fun `featured artist is dropped from the searched title`() {
+        assertEquals("Go", searchableTitle("Go (part. Blood Diamonds)"))
+        assertEquals("Venus Fly", searchableTitle("Venus Fly (part. Janelle Monáe)"))
+        assertEquals("Go", searchableTitle("Go (feat. Blood Diamonds)"))
+        assertEquals("Go", searchableTitle("Go [ft. Blood Diamonds]"))
+        assertEquals("Go", searchableTitle("Go feat. Blood Diamonds"))
+        assertEquals("Go (Remix)", searchableTitle("Go (feat. Blood Diamonds) (Remix)"))
+    }
+
+    @Test
+    fun `titles without a featured artist stay the same`() {
+        listOf(
+            "Another Brick in the Wall (Part 2)",
+            "Another Brick in the Wall (Part. 2)",
+            "Shine On (Part. IV)",
+            "Go (Live)",
+            "Defeat the Low",
+            "6 Ft Under",
+            "(feat. Someone)",
+        ).forEach { assertEquals(it, searchableTitle(it)) }
+    }
+
+    @Test
+    fun `primary artist is the first of the list`() {
+        assertEquals("Grimes", primaryArtist("Grimes, Janelle Monáe"))
+        assertEquals("Grimes", primaryArtist("Grimes"))
+    }
 }

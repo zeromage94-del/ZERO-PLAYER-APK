@@ -119,6 +119,7 @@ import re.muwmix.yuma.constants.AudioPassRestoreKey
 import re.muwmix.yuma.constants.AudioQuality
 import re.muwmix.yuma.constants.HiFiResamplerKey
 import re.muwmix.yuma.constants.HiResOutputKey
+import re.muwmix.yuma.constants.SleepTimerFadeKey
 import re.muwmix.yuma.constants.PlaybackSource
 import re.muwmix.yuma.constants.PlayerStreamClient
 import re.muwmix.yuma.constants.PreferUsbDacKey
@@ -142,6 +143,13 @@ import re.muwmix.yuma.extensions.metadata
 import re.muwmix.yuma.extensions.setOffloadEnabled
 import re.muwmix.yuma.extensions.toEnum
 import re.muwmix.yuma.lyrics.LyricsHelper
+import re.muwmix.yuma.constants.KaraokeKey
+import re.muwmix.yuma.constants.KaraokeModelKey
+import re.muwmix.yuma.playback.karaoke.KaraokeAudioProcessor
+import re.muwmix.yuma.playback.karaoke.KaraokeModel
+import re.muwmix.yuma.playback.karaoke.KaraokeModels
+import re.muwmix.yuma.alarm.MusicAlarmPlayer
+import re.muwmix.yuma.alarm.MusicAlarms
 import re.muwmix.yuma.car.isCarAudioReady
 import re.muwmix.yuma.lyrics.LyricsPreloadManager
 import re.muwmix.yuma.lyrics.language.LyricsTranslationUseCaseImpl
@@ -481,6 +489,7 @@ class MusicService :
     override var audioNormalizationEnabled: Boolean get() = audioPolicyHolder.audioNormalizationEnabled; set(v) { audioPolicyHolder.audioNormalizationEnabled = v }
     override var playerVolume: MutableStateFlow<Float> get() = audioPolicyHolder.playerVolume; set(v) { audioPolicyHolder.playerVolume = v }
     override val audioFocusVolumeFactor: MutableStateFlow<Float> get() = audioPolicyHolder.audioFocusVolumeFactor
+    internal var sleepFadeFactor: Float get() = audioPolicyHolder.sleepFadeFactor; set(v) { audioPolicyHolder.sleepFadeFactor = v }
     internal var effectiveVolumeRampJob: Job? get() = audioPolicyHolder.effectiveVolumeRampJob; set(v) { audioPolicyHolder.effectiveVolumeRampJob = v }
     internal var crossfadeEnabled = false
     internal var automixEnabled = false
@@ -654,6 +663,7 @@ class MusicService :
     internal var lyricsPreloadManager: LyricsPreloadManager? = null
     internal var streamPrefetcher: StreamPrefetcher? = null
     internal val placeholderLookahead by lazy { SpotifyPlaceholderLookahead(this) }
+    internal val musicVideoSongSwapper by lazy { re.muwmix.yuma.playback.queue.MusicVideoSongSwapper(this) }
     internal lateinit var playerListeners: MusicServicePlayerListeners
 
     internal val secondaryCrossfadeListener: Player.Listener get() = playerListeners.secondaryCrossfadeListener
@@ -821,7 +831,16 @@ class MusicService :
         player =
             initialDualForwardingPlayer.apply {
                 addListener(playerListeners)
-                sleepTimer = AdvancedSleepTimer(scope, this)
+                sleepTimer =
+                    AdvancedSleepTimer(
+                        scope = scope,
+                        player = this,
+                        fadeEnabled = { dataStore.get(SleepTimerFadeKey, true) },
+                        onFade = { factor ->
+                            sleepFadeFactor = factor
+                            applyEffectiveVolumeImmediately()
+                        },
+                    )
                 addListener(sleepTimer)
                 addListener(object : Player.Listener {
                     override fun onPositionDiscontinuity(
@@ -978,6 +997,13 @@ class MusicService :
 
     private fun observeAudioPassSettings() {
         observePureSound()
+        dataStore.data
+            .map { prefs -> prefs[KaraokeModelKey].toEnum(KaraokeModel.QUALITY).takeIf { prefs[KaraokeKey] == true } }
+            .distinctUntilChanged()
+            .collect(scope) { model ->
+                karaokeModels.use(model)
+                audioOutputs.effectRateCap = if (model == null) null else 48_000
+            }
         val labSound = audioLabStore.state.map { LabSound.of(it) }
         combine(dataStore.data, labSound, playerVolume) { prefs, lab, volume ->
             passBlockersOf(prefs, lab, volume)
@@ -1299,6 +1325,12 @@ class MusicService :
     override fun hasBluetoothConnectPermission(): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.S || checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
 
+    @Inject
+    lateinit var musicAlarms: MusicAlarms
+
+    @Inject
+    lateinit var karaokeModels: KaraokeModels
+
     override fun isCarAudioReady(): Boolean = (this as Context).isCarAudioReady()
 
     override fun registerBluetoothReceiver(receiver: BroadcastReceiver) {
@@ -1347,7 +1379,22 @@ class MusicService :
         }
     }
 
-    fun playQueue(queue: Queue, playWhenReady: Boolean = true) = playQueueInternal(queue, playWhenReady)
+    fun playQueue(queue: Queue, playWhenReady: Boolean = true) {
+        musicAlarmPlayer.onQueueRequested(queue)
+        playQueueInternal(queue, playWhenReady)
+    }
+
+    /** Ligado enquanto o despertador toca; ver [re.muwmix.yuma.playback.audio.setAlarmAudio]. */
+    internal var isAlarmAudio = false
+    private val musicAlarmPlayer by lazy { MusicAlarmPlayer(this) }
+
+    override fun startMusicAlarm(alarmId: String) {
+        val alarm = musicAlarms.find(alarmId) ?: return stopForegroundService()
+        musicAlarms.onFired(alarmId)
+        musicAlarmPlayer.start(alarm)
+    }
+
+    override fun stopMusicAlarm() = musicAlarmPlayer.stop()
     fun startRadioSeamlessly() = startRadioSeamlesslyInternal()
     fun clearQueue() = clearQueueInternal()
     fun onInfiniteQueueDisabled() = onInfiniteQueueDisabledInternal()
@@ -1491,6 +1538,7 @@ class MusicService :
             audioPass = audioPass,
             crossmixProcessor = crossmixProcessor,
             streamInspector = streamInspector,
+            karaoke = if (::karaokeModels.isInitialized) KaraokeAudioProcessor { karaokeModels.current } else null,
         )
     }
 
@@ -1651,6 +1699,7 @@ class MusicService :
     override fun removePlayerListeners() {
         localPlayer.removeListener(playerListeners.audioEffectPlayerListener)
         player.removeListener(playerListeners)
+        musicAlarmPlayer.finish()
         player.removeListener(sleepTimer)
     }
 

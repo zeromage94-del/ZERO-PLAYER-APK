@@ -27,7 +27,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import re.muwmix.yuma.R
 import re.muwmix.yuma.lyrics.language.LyricsTranslator
+import re.muwmix.yuma.playback.audio.AudioOutputs
 import re.muwmix.yuma.ui.player.player_0.buttons.PlayerAction
+import re.muwmix.yuma.ui.state.LyricsOutput
 import re.muwmix.yuma.ui.state.PlayerUiState
 import re.muwmix.yuma.ui.theme.LocalArchiveTuneFontFamily
 import kotlin.math.roundToInt
@@ -41,6 +43,9 @@ internal fun LyricsMenuSyncOffset(
     val font = LocalArchiveTuneFontFamily.current
     // Временное локальное смещение, инициализируемое значением из стейта
     var tempOffset by remember(state.lyricsSyncOffset) { mutableIntStateOf(state.lyricsSyncOffset) }
+    var tempOutputOffset by remember(state.lyricsOutput, state.lyricsOutputOffset) {
+        mutableIntStateOf(state.lyricsOutputOffset)
+    }
 
     Column(
         modifier = Modifier
@@ -56,43 +61,35 @@ internal fun LyricsMenuSyncOffset(
             modifier = Modifier.padding(start = 4.dp, bottom = 16.dp)
         )
 
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(
-                text = LyricsTranslator.formatLyricsSyncOffset(tempOffset),
-                color = Color.White,
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold,
-                fontFamily = font,
-                modifier = Modifier.padding(bottom = 16.dp)
-            )
+        OffsetSlider(
+            label = stringResource(R.string.lyrics_offset_this_song),
+            offsetMs = tempOffset,
+            accent = Color(state.vibrantColor),
+            onOffsetChange = { tempOffset = it },
+        )
 
-            Slider(
-                value = tempOffset.toFloat(),
-                onValueChange = { tempOffset = it.roundToInt() },
-                valueRange = -1000f..1000f,
-                steps = 79,
-                modifier = Modifier.fillMaxWidth(),
-                colors = SliderDefaults.colors(
-                    thumbColor = Color(state.vibrantColor),
-                    activeTrackColor = Color(state.vibrantColor),
-                    inactiveTrackColor = Color.White.copy(alpha = 0.2f)
-                )
-            )
+        Spacer(modifier = Modifier.height(20.dp))
 
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("-1s", color = Color.White.copy(alpha = 0.5f), fontSize = 12.sp, fontFamily = font)
-                Text("+1s", color = Color.White.copy(alpha = 0.5f), fontSize = 12.sp, fontFamily = font)
-            }
-        }
+        OffsetSlider(
+            label = stringResource(R.string.lyrics_offset_this_output, outputName(state.lyricsOutput)),
+            offsetMs = tempOutputOffset,
+            accent = Color(state.vibrantColor),
+            onOffsetChange = { tempOutputOffset = it },
+        )
+        Text(
+            text = stringResource(R.string.lyrics_offset_output_hint),
+            color = Color.White.copy(alpha = 0.6f),
+            fontSize = 12.sp,
+            fontFamily = font,
+            modifier = Modifier.padding(start = 4.dp, top = 8.dp)
+        )
 
         Spacer(modifier = Modifier.height(20.dp))
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(onClick = {
                 tempOffset = 0
+                tempOutputOffset = 0
             }) {
                 Text(stringResource(R.string.action_reset), color = Color.White, fontFamily = font)
             }
@@ -102,6 +99,7 @@ internal fun LyricsMenuSyncOffset(
                 }
                 TextButton(onClick = {
                     onAction(PlayerAction.SetLyricsSyncOffset(tempOffset))
+                    onAction(PlayerAction.SetLyricsOutputOffset(tempOutputOffset))
                     onBack()
                 }) {
                     Text(stringResource(R.string.action_apply), color = Color(state.vibrantColor), fontWeight = FontWeight.Bold, fontFamily = font)
@@ -110,3 +108,67 @@ internal fun LyricsMenuSyncOffset(
         }
     }
 }
+
+@Composable
+private fun OffsetSlider(
+    label: String,
+    offsetMs: Int,
+    accent: Color,
+    onOffsetChange: (Int) -> Unit,
+) {
+    val font = LocalArchiveTuneFontFamily.current
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = label,
+                color = Color.White.copy(alpha = 0.8f),
+                fontSize = 14.sp,
+                fontFamily = font,
+                modifier = Modifier.weight(1f).padding(end = 12.dp),
+            )
+            Text(
+                text = LyricsTranslator.formatLyricsSyncOffset(offsetMs),
+                color = Color.White,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = font,
+            )
+        }
+
+        Slider(
+            value = offsetMs.toFloat(),
+            onValueChange = { onOffsetChange(it.roundToInt()) },
+            valueRange = -1000f..1000f,
+            steps = 79,
+            modifier = Modifier.fillMaxWidth(),
+            colors = SliderDefaults.colors(
+                thumbColor = accent,
+                activeTrackColor = accent,
+                inactiveTrackColor = Color.White.copy(alpha = 0.2f)
+            )
+        )
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("-1s", color = Color.White.copy(alpha = 0.5f), fontSize = 12.sp, fontFamily = font)
+            Text("+1s", color = Color.White.copy(alpha = 0.5f), fontSize = 12.sp, fontFamily = font)
+        }
+    }
+}
+
+@Composable
+private fun outputName(output: LyricsOutput): String =
+    output.name.ifBlank {
+        stringResource(
+            when (output.kind) {
+                AudioOutputs.Kind.PHONE -> R.string.signal_path_device_speaker
+                AudioOutputs.Kind.WIRED -> R.string.signal_path_device_wired
+                AudioOutputs.Kind.USB -> R.string.signal_path_device_usb
+                AudioOutputs.Kind.BLUETOOTH -> R.string.signal_path_device_bluetooth
+                AudioOutputs.Kind.HDMI -> R.string.signal_path_device_hdmi
+            }
+        )
+    }

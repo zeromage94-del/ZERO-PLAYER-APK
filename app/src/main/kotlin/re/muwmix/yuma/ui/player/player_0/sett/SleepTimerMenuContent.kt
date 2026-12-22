@@ -17,6 +17,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import re.muwmix.yuma.R
+import re.muwmix.yuma.constants.SleepTimerFadeKey
 import re.muwmix.yuma.ui.player.player_0.buttons.PlayerAction
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.state.PlayerUiState
@@ -24,6 +25,7 @@ import re.muwmix.yuma.ui.theme.LocalArchiveTuneFontFamily
 import re.muwmix.yuma.ui.theme.LocalYumaColors
 import re.muwmix.yuma.ui.theme.yumaCombinedClickable
 import re.muwmix.yuma.ui.theme.yumaGlassCard
+import re.muwmix.yuma.utils.rememberPreference
 
 @Composable
 fun SleepTimerMenuContent(
@@ -35,6 +37,7 @@ fun SleepTimerMenuContent(
     val isTimerActive = sleepTimerSecs != null
 
     var selectedMinutes by remember { mutableIntStateOf(15) }
+    var fadeOut by rememberPreference(SleepTimerFadeKey, defaultValue = true)
     val displayMinutes = if (sleepTimerSecs != null) {
         (sleepTimerSecs + 59) / 60
     } else {
@@ -120,7 +123,17 @@ fun SleepTimerMenuContent(
             }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(16.dp))
+
+        SettingsSwitchRow(
+            title = stringResource(R.string.sleep_timer_fade),
+            subtitle = stringResource(R.string.sleep_timer_fade_desc),
+            checked = fadeOut,
+            onCheckedChange = { fadeOut = it },
+            vibrantColor = Color(state.vibrantColor),
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
 
         val actionColor = if (isTimerActive) Color(0xFFB33A3A).copy(alpha = 0.8f) else Color(state.vibrantColor)
 

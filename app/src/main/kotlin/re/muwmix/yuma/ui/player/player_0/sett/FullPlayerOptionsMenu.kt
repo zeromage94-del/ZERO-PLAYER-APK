@@ -25,6 +25,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import re.muwmix.yuma.playback.service.reloadQobuzVersion
+import re.muwmix.yuma.ui.main.LocalPlayerConnection
 import re.muwmix.yuma.ui.component.YumaPopupSheet
 import re.muwmix.yuma.ui.player.player_0.buttons.PlayerAction
 import re.muwmix.yuma.ui.settings.SettingsDimensions
@@ -34,7 +37,7 @@ import re.muwmix.yuma.ui.theme.LocalYumaColors
 import re.muwmix.yuma.ui.theme.darkYumaColorScheme
 import re.muwmix.yuma.ui.utils.ShowMediaInfoContent
 
-enum class PlayerMenuScreen { SETTINGS, CUSTOMIZATION, SLEEP_TIMER, ABOUT, DETAILS, DOWNLOAD }
+enum class PlayerMenuScreen { SETTINGS, CUSTOMIZATION, SLEEP_TIMER, ABOUT, DETAILS, DOWNLOAD, QOBUZ_VERSION, KARAOKE }
 
 @Composable
 fun FullPlayerOptionsMenu(
@@ -110,6 +113,8 @@ fun FullPlayerOptionsMenu(
                                     onNavigateToSleepTimer = { currentScreen = PlayerMenuScreen.SLEEP_TIMER },
                                     onNavigateToDetails = { currentScreen = PlayerMenuScreen.DETAILS },
                                     onNavigateToDownload = { currentScreen = PlayerMenuScreen.DOWNLOAD },
+                                    onNavigateToQobuzVersion = { currentScreen = PlayerMenuScreen.QOBUZ_VERSION },
+                                    onNavigateToKaraoke = { currentScreen = PlayerMenuScreen.KARAOKE },
                                     onOpenEqualizer = onOpenEqualizer,
                                     onOpenPlaybackSpeed = onOpenPlaybackSpeed,
                                     onOpenAddToPlaylist = onOpenAddToPlaylist,
@@ -173,6 +178,35 @@ fun FullPlayerOptionsMenu(
                                     state = state,
                                     onDismissRequest = onDismissRequest
                                 )
+                            }
+                        }
+                        PlayerMenuScreen.KARAOKE -> {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .verticalScroll(rememberScrollState())
+                            ) {
+                                KaraokeMenuContent(accent = Color(state.vibrantColor))
+                            }
+                        }
+                        PlayerMenuScreen.QOBUZ_VERSION -> {
+                            val playerConnection = LocalPlayerConnection.current
+                            val media = playerConnection?.mediaMetadata?.collectAsStateWithLifecycle()?.value
+                            if (media != null) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .verticalScroll(rememberScrollState())
+                                ) {
+                                    QobuzVersionMenuContent(
+                                        media = media,
+                                        accent = Color(state.vibrantColor),
+                                        onChosen = {
+                                            playerConnection.service.reloadQobuzVersion(media.id)
+                                            onDismissRequest()
+                                        },
+                                    )
+                                }
                             }
                         }
                         PlayerMenuScreen.DETAILS -> {

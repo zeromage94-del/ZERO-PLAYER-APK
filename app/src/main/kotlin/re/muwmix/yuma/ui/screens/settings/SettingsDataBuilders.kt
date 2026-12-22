@@ -120,6 +120,14 @@ fun buildSettingsGroups(
                             onClick = { navController.navigate(SettingsRoutes.CAR) },
                         ),
                         SettingsItem(
+                            key = "alarm",
+                            icon = painterResource(R.drawable.timer),
+                            title = stringResource(R.string.alarm_title),
+                            subtitle = stringResource(R.string.alarm_desc),
+                            accentColor = MaterialTheme.colorScheme.tertiary,
+                            onClick = { navController.navigate(SettingsRoutes.ALARM) },
+                        ),
+                        SettingsItem(
                             key = "audio_lab",
                             icon = painterResource(R.drawable.equalizer),
                             title = stringResource(R.string.audio_lab_title),

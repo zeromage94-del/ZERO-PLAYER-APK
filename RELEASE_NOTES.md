@@ -3,6 +3,18 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.44
+- Letras: a busca prefere a versão sincronizada da música certa, para não cair mais em letra parada quando existe uma com tempo.
+- Streaming: nova opção para usar o FLAC só nos downloads. O streaming passa a vir do YouTube Music, que começa mais rápido e gasta menos dados. Fica em Configurações > Player e áudio > Qualidade e fontes de áudio.
+- Letras: o ajuste de tempo pode ser guardado para cada saída (alto-falante, fone Bluetooth, DAC USB), para compensar o atraso de cada uma.
+- Timer de sono: o volume diminui aos poucos nos últimos 30 segundos, em vez de cortar. Dá para desligar.
+- Clipes: os que vêm a seguir na fila tocam na gravação de estúdio, sem introdução nem cenas. Já vem ligado; para desligar, vá em Configurações > Conteúdo.
+- Audio Lab: busca do AutoEQ pelo modelo do fone, sem precisar importar arquivo.
+- Qobuz: no menu do player, escolha qual versão da faixa usar quando o app pegou a errada. A escolha fica guardada.
+- Biblioteca: "Descobrir" traz só músicas que você nunca ouviu.
+- Despertador com playlist, em Configurações > Despertador: acorda com a playlist que você escolher. Se não houver música em 30 segundos, toca o alarme padrão do celular.
+- Karaokê: tira a voz da música no próprio celular. Fica no menu do player, desligado de fábrica. O modelo é baixado uma vez (15 ou 39 MB). Enquanto está ligado, o Áudio Puro e o Hi-Res ficam desligados, e o app usa bem mais memória e bateria.
+
 ## 2.0.43
 - Top mixes: o app monta até 5 mixes mesmo para quem ouviu poucas músicas, usando também as curtidas e a biblioteca. Antes podia aparecer só o "Mix diário 1".
 - Top mixes: tocar em atualizar traz outros mixes, mesmo sem IA. Se a IA devolver menos de 5, o app completa a lista.
