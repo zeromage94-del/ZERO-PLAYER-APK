@@ -1,6 +1,6 @@
 # ZERO PLAYER (Android): status e pendências
 
-Atualizado em 22/12/2026. Branch `main`, versão 2.0.45 (versionCode 74).
+Atualizado em 22/12/2026. Branch `main`, versão 2.0.46 (versionCode 75).
 O que mudou em cada versão está em `RELEASE_NOTES.md`. A seção 4 guarda o histórico até a 1.4.8.
 
 ## 1. Auditoria de 22/12/2026
@@ -60,6 +60,9 @@ O que mudou em cada versão está em `RELEASE_NOTES.md`. A seção 4 guarda o hi
   - A troca de clipe não reconhecia " - Official Video" sem parênteses e só olhava os 5 primeiros resultados da busca.
 - Memória (versão debug): cerca de 550 MB sem karaokê, 1,4 GB com o modelo da placa gráfica e 840 MB com o leve. Ao desligar, volta para perto de 700 MB.
 
+### Versão 2.0.46 (versionCode 75)
+- Só a correção do painel da playlist, que ficava em "Na fila" depois de "Limpar todos os downloads" (detalhes na seção da 2.0.45).
+
 ### Versão 2.0.45 (versionCode 74)
 - Novo: baixar todas as músicas de uma vez (artista, "ver tudo", histórico e estatísticas), "Melhor parte", versão do YouTube para faixa do Spotify, "Manter baixada", linhas do início pelo que se ouve no app e volume com a tela apagada. As ideias vieram do Meld e do Echo (os dois GPL-3.0); a origem está no KDoc dos arquivos portados.
 - Erro corrigido: no karaokê a música parava e o botão de tocar ficava alternando sozinho. A fila de áudio esvaziava antes de o trecho seguinte ficar pronto.
@@ -79,7 +82,7 @@ O que mudou em cada versão está em `RELEASE_NOTES.md`. A seção 4 guarda o hi
   - "Novidades de quem você ouve" nunca aparecia: na página do artista a data vem em partes (ano, mês, dia), e os singles e o último lançamento não eram lidos.
   - O painel da playlist mostrava "Erro" em música já baixada quando o Qobuz a guardava com outro nome de álbum.
   - Volume com a tela apagada só mudava o volume no Galaxy: com o relógio na tela, quem repassa a tecla é a interface do Android (`com.android.systemui`), que era tratada como outro app.
-- Corrigido depois da Release 2.0.45, para a próxima versão: "Limpar todos os downloads" deixava o painel da playlist em "Na fila". A limpeza agora encerra os pedidos do YouTube Music e tira dos pedidos do Qobuz as faixas que tinham vindo do YouTube. Conferido no Galaxy S25+ com uma playlist de 61 músicas já baixada; limpar no meio da identificação e o caso do Qobuz só têm teste unitário.
+- Corrigido na 2.0.46: "Limpar todos os downloads" deixava o painel da playlist em "Na fila". A limpeza agora encerra os pedidos do YouTube Music e tira dos pedidos do Qobuz as faixas que tinham vindo do YouTube. Conferido no Galaxy S25+ com uma playlist de 61 músicas já baixada; limpar no meio da identificação e o caso do Qobuz só têm teste unitário.
 - Não testado: volume com a tela apagada pelas teclas físicas e em aparelho de outra marca. O emulador cai ao abrir o app, com erro do próprio emulador (139).
 
 ## 2. Pendente (por prioridade)

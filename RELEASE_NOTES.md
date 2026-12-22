@@ -3,6 +3,9 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.46
+- Limpar todos os downloads: o painel da playlist não fica mais em "Na fila" depois da limpeza.
+
 ## 2.0.45
 - Karaokê: corrigido o travamento em que a música parava e o botão de tocar e pausar ficava piscando sozinho.
 - Baixar tudo de uma vez: botão na página do artista, nas "Top músicas", em "ver tudo", no histórico e nas estatísticas, com escolha de FLAC, MP3 320 ou YouTube Music.
