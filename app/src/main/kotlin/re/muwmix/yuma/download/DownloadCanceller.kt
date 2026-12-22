@@ -131,6 +131,18 @@ internal suspend fun cancelQobuzDownloads(context: Context) {
     notifications.cancelQobuz()
 }
 
+/** Before every YouTube Music download is deleted: no playlist request may keep waiting for them. */
+internal suspend fun forgetYouTubeDownloads(context: Context) {
+    val fallbacks =
+        SpotifyPlaylistDownload
+            .qobuzStates(WorkManager.getInstance(context).getWorkInfosByTagFlow(FlacDownloader.TAG).first())
+            .filterValues {
+                it.state == WorkInfo.State.SUCCEEDED &&
+                    it.outputData.getString(FlacDownloader.OUT_FALLBACK_SOURCE) == FlacDownloader.FALLBACK_SOURCE_YOUTUBE
+            }.keys
+    PlaylistDownloadCoordinator.forgetYouTubeDownloads(context, fallbacks)
+}
+
 private fun NotificationManagerCompat.cancelQobuz() {
     cancel(FlacDownloadWorker.FLAC_DOWNLOAD_NOTIFICATION_ID)
     cancel(FlacDownloadWorker.FAILED_SUMMARY_ID)

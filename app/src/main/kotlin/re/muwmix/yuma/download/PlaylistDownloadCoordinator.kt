@@ -324,6 +324,30 @@ object PlaylistDownloadCoordinator {
             }
         }
 
+    /**
+     * Todos os downloads do YouTube Music vão ser apagados: os pedidos deles somem, senão o painel os mostraria
+     * na fila para sempre. Dos pedidos do Qobuz saem só as [fallbackIds], que tinham vindo do YouTube Music.
+     */
+    suspend fun forgetYouTubeDownloads(context: Context, fallbackIds: Set<String>) {
+        ensureLoaded(context)
+        loadJob?.join()
+        val identifying =
+            synchronized(this) {
+                val ids = _jobs.value.values.filter { it.format == PlaylistDownloadFormat.YOUTUBE }.map { it.playlistId }
+                ids.mapNotNull(running::remove).filter(Job::isActive)
+            }
+        identifying.forEach(Job::cancel)
+        withTimeoutOrNull(STOP_TIMEOUT_MS) { identifying.joinAll() }
+        _jobs.update { map -> map.filterValues { it.format != PlaylistDownloadFormat.YOUTUBE } }
+        updateJobs(context) { job ->
+            job.copy(
+                trackedIds = job.trackedIds.filterNot { it in fallbackIds },
+                trackedMeta = job.trackedMeta - fallbackIds,
+            )
+        }
+        persistAsync(context.applicationContext)
+    }
+
     /** Cancela os pedidos de playlist que têm alguma das [songIds] na fila do YouTube Music. */
     fun cancelYouTubeRequests(context: Context, songIds: Set<String>, completedYoutubeIds: Set<String>) {
         _jobs.value.values

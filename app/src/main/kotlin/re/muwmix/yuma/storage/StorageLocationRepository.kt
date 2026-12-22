@@ -40,6 +40,7 @@ import re.muwmix.yuma.constants.StorageFolderTreeUriKey
 import re.muwmix.yuma.di.DownloadCache
 import re.muwmix.yuma.di.PlayerCache
 import re.muwmix.yuma.download.DownloadUtil
+import re.muwmix.yuma.download.forgetYouTubeDownloads
 import re.muwmix.yuma.utils.ArtworkStorage
 import re.muwmix.yuma.utils.PreferenceStore
 import re.muwmix.yuma.utils.dataStore
@@ -392,6 +393,7 @@ class StorageLocationRepository
 
         private suspend fun clearDownloads(onProgress: suspend (StorageCacheClearProgress) -> Unit): Boolean =
             runCatching {
+                forgetYouTubeDownloads(context)
                 downloadUtil.downloadManager.removeAllDownloads()
             }.isSuccess && clearMediaCache(downloadCache, StorageCacheKind.DOWNLOADS, onProgress)
 

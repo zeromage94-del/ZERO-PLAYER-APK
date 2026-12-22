@@ -331,6 +331,29 @@ class DownloadCancellerTest {
         assertEquals(PlaylistDownloadPhase.IDENTIFYING, PlaylistDownloadCoordinator.jobs.value.getValue("other").phase)
     }
 
+    /** "Clear all downloads": the panel must not stay "in the queue" for songs that no longer exist. */
+    @Test
+    fun clearingTheDownloadsForgetsTheirPlaylistRequests() = runBlocking {
+        qobuz(
+            work("fromQobuz", WorkInfo.State.SUCCEEDED),
+            work(
+                "fromYouTube",
+                WorkInfo.State.SUCCEEDED,
+                output = workDataOf(FlacDownloader.OUT_FALLBACK_SOURCE to FlacDownloader.FALLBACK_SOURCE_YOUTUBE),
+            ),
+            work("waiting", WorkInfo.State.ENQUEUED),
+        )
+        identifyingPlaylist("youtube", PlaylistDownloadFormat.YOUTUBE, "a", "b")
+        identifyingPlaylist("flac", PlaylistDownloadFormat.FLAC, "fromQobuz", "fromYouTube", "waiting")
+
+        forgetYouTubeDownloads(context)
+
+        val jobs = PlaylistDownloadCoordinator.jobs.value
+        assertEquals(setOf("flac"), jobs.keys)
+        assertEquals(listOf("fromQobuz", "waiting"), jobs.getValue("flac").trackedIds)
+        assertEquals(PlaylistDownloadPhase.IDENTIFYING, jobs.getValue("flac").phase)
+    }
+
     @Test
     fun aTrackCancelledAloneLeavesItsPlaylistRequest() = runBlocking {
         identifyingPlaylist("playlist", PlaylistDownloadFormat.YOUTUBE, "a", "b")
