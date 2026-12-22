@@ -40,6 +40,11 @@ O que mudou em cada versão está em `RELEASE_NOTES.md`. A seção 4 guarda o hi
   - `ACCESS_LOCAL_NETWORK` declarada e pedida na sincronização com o PC e no proxy da rede local. O pedido e a recusa da sincronização funcionam no aparelho; o proxy não foi testado nele.
   - Erro achado e corrigido: com o app fechado, o play pelo widget ficava mudo uns 5 s depois. O app e a Media3 iniciavam o serviço de novo, e o Android retirava a permissão "em uso" dada pelo toque. `MusicService` agora ignora esse início repetido. Com `set-hardening enable`, tocar, pular, pausar e voltar ficam sem corte.
 
+### Versão 2.0.43 (versionCode 72)
+- Erros achados e corrigidos: Top mixes mostrava um mix só, atualizar repetia o mesmo mix no dia, e a playlist com IA estourava o tempo com o OpenRouter Free.
+- Conferido no aparelho (versão debug, chave do Gemini): 5 mixes, atualizar troca os mixes, playlist de 10 músicas criada em 14 s.
+- Não testado no aparelho: a versão corrigida só com a chave do OpenRouter, e os mixes locais com a IA fora do ar (só em teste unitário).
+
 ## 2. Pendente (por prioridade)
 1. Baixar uma playlist inteira no aparelho e enviar alterações para o YouTube Music e o Spotify (curtir, editar playlist): não testado para não mexer nas contas.
 2. Com um aparelho Bluetooth ligado de verdade: reprodução automática por Bluetooth e modo carro com o app fechado.

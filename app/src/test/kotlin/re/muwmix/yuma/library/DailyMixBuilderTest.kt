@@ -38,6 +38,24 @@ class DailyMixBuilderTest {
     }
 
     @Test
+    fun `artistas de poucas faixas tambem formam mixes`() {
+        val all = tracks(*(1..40).map { "Artista$it" to 1 }.toTypedArray())
+        val mixes = DailyMixBuilder.build(all, minSize = 8, artistsPerMix = 6)
+        assertEquals(5, mixes.size)
+        assertTrue(mixes.all { it.tracks.size >= 8 })
+    }
+
+    @Test
+    fun `atualizar no mesmo dia muda os mixes`() {
+        val all = tracks(*(1..30).map { "Artista$it" to 5 }.toTypedArray())
+        val day = LocalDate.of(2026, 12, 22)
+        val a = DailyMixBuilder.build(all, day = day, variation = 1L)
+        val b = DailyMixBuilder.build(all, day = day, variation = 2L)
+        assertEquals(a.size, b.size)
+        assertTrue(a.map { it.description } != b.map { it.description })
+    }
+
+    @Test
     fun `agrupa por estilo quando ha generos`() {
         val all = tracks("Rock1" to 8, "Rock2" to 8, "Rap1" to 8, "Rap2" to 8)
         val genres = mapOf("Rock1" to listOf("rock"), "Rock2" to listOf("metal"), "Rap1" to listOf("rap"), "Rap2" to listOf("trap"))

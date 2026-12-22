@@ -7,6 +7,7 @@ import kotlin.random.Random
  * Mesmo algoritmo de "Mix diário" do Zero Music para Windows (spotify_web.build_daily_mixes):
  * agrupa artistas por família de estilo, intercala artistas, não repete faixa entre mixes
  * e muda uma vez por dia (semente = data + família). Não precisa de IA nem de rede.
+ * Aqui, ao contrário do PC, quem toca em atualizar recebe outra combinação no mesmo dia.
  */
 object DailyMixBuilder {
     data class Track<T>(
@@ -45,7 +46,9 @@ object DailyMixBuilder {
     /**
      * @param tracks histórico/curtidas, do mais ouvido/recente para o menos.
      * @param artistGenres gêneros por artista quando conhecidos (Spotify); sem gêneros, os artistas
-     *   mais ouvidos são divididos em grupos de [artistsPerMix] na ordem de preferência.
+     *   mais ouvidos são divididos em grupos de [artistsPerMix] na ordem de preferência; o grupo cresce
+     *   enquanto não tiver [minSize] faixas, para artistas de poucas faixas também formarem mixes.
+     * @param variation 0 mantém os mixes do dia; outro valor sorteia nova combinação de artistas e faixas.
      */
     fun <T> build(
         tracks: List<Track<T>>,
@@ -55,13 +58,22 @@ object DailyMixBuilder {
         minSize: Int = 12,
         artistsPerMix: Int = 6,
         day: LocalDate = LocalDate.now(),
+        variation: Long = 0L,
     ): List<Mix<T>> {
         // artistas na ordem de preferência (quantas faixas do usuário aparecem)
-        val artistRank = tracks.flatMap { it.artists.take(1) }
+        val trackCount = tracks.flatMap { it.artists.take(1) }
             .filter { it.isNotBlank() }
             .groupingBy { it }.eachCount()
-            .entries.sortedByDescending { it.value }.map { it.key }
-        if (artistRank.isEmpty()) return emptyList()
+        val preferred = trackCount.entries.sortedByDescending { it.value }.map { it.key }
+        if (preferred.isEmpty()) return emptyList()
+        // só os preferidos trocam de lugar: os mixes mudam sem perder o gosto do usuário
+        val artistRank =
+            if (variation == 0L) {
+                preferred
+            } else {
+                val top = maxMixes * artistsPerMix
+                preferred.take(top).shuffled(Random(variation)) + preferred.drop(top)
+            }
 
         val groups: List<Pair<String, List<String>>> =
             if (artistGenres.isNotEmpty()) {
@@ -70,14 +82,15 @@ object DailyMixBuilder {
                     .map { it.key to it.value.take(artistsPerMix) }
             } else {
                 // sem gêneros, junta artistas que costumam aparecer juntos: blocos por preferência
-                artistRank.chunked(artistsPerMix).mapIndexed { i, chunk -> "Seus favoritos ${i + 1}" to chunk }
+                artistRank.groupsWithEnoughTracks(trackCount, artistsPerMix, minSize)
+                    .mapIndexed { i, chunk -> "Seus favoritos ${i + 1}" to chunk }
             }
 
         val used = HashSet<String>()
         val mixes = mutableListOf<Mix<T>>()
         for ((family, artists) in groups) {
             if (mixes.size >= maxMixes) break
-            val rng = Random("$day|$family".hashCode())
+            val rng = Random("$day|$family".hashCode() + variation)
             val perArtist = artists.map { a ->
                 ArrayDeque(tracks.filter { it.artists.firstOrNull() == a }.shuffled(rng))
             }
@@ -108,5 +121,23 @@ object DailyMixBuilder {
             )
         }
         return mixes
+    }
+
+    private fun List<String>.groupsWithEnoughTracks(
+        trackCount: Map<String, Int>,
+        artistsPerMix: Int,
+        minSize: Int,
+    ): List<List<String>> {
+        val groups = mutableListOf<List<String>>()
+        var group = mutableListOf<String>()
+        for (artist in this) {
+            group += artist
+            if (group.size >= artistsPerMix && group.sumOf { trackCount[it] ?: 0 } >= minSize) {
+                groups += group
+                group = mutableListOf()
+            }
+        }
+        if (group.isNotEmpty()) groups += group
+        return groups
     }
 }

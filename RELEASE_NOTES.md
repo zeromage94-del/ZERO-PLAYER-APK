@@ -3,6 +3,11 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.43
+- Top mixes: o app monta até 5 mixes mesmo para quem ouviu poucas músicas, usando também as curtidas e a biblioteca. Antes podia aparecer só o "Mix diário 1".
+- Top mixes: tocar em atualizar traz outros mixes, mesmo sem IA. Se a IA devolver menos de 5, o app completa a lista.
+- Criar playlist com IA: com o OpenRouter Free, quando o modelo maior demora, um mais rápido entra em paralelo, e o tempo de espera ficou maior. Antes o pedido podia terminar em "A IA gratuita demorou demais para responder".
+
 ## 2.0.42
 - Busca: as músicas embaixo do cartão de um artista mostram o nome dele, e não mais a duração.
 - Player, widget e Bluetooth: tocar no fim da fila recomeça com um toque só.

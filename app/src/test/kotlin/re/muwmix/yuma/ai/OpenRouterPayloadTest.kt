@@ -181,6 +181,13 @@ class OpenRouterPayloadTest {
                 attempts(AiProvider.OPENROUTER, automatic),
             )
         }
+        // Para escolher músicas os enxutos ficam de reserva, e entram sem esperar o estouro do tempo.
+        assertEquals(
+            listOf(AiTextService.SmartFreeModels, AiTextService.FastFreeModels, listOf("openrouter/free")),
+            attempts(AiProvider.OPENROUTER, "", AiTask.SMART),
+        )
+        assertEquals(12_000L, AiTextService.hedgeDelayMs(AiProvider.OPENROUTER, AiTask.SMART))
+        assertEquals(null, AiTextService.hedgeDelayMs(AiProvider.OPENROUTER, AiTask.FAST))
         // O OpenRouter aceita no máximo três modelos por pedido.
         assertTrue(AiTextService.FastFreeModels.size <= 3 && AiTextService.SmartFreeModels.size <= 3)
         assertTrue((AiTextService.FastFreeModels + AiTextService.SmartFreeModels).all { it.endsWith(":free") })

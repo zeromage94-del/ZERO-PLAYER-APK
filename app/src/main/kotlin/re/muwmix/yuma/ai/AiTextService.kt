@@ -99,18 +99,24 @@ object AiTextService {
      */
     private const val AttemptTimeoutMs = 25_000L
 
+    /** Uma lista de músicas é uma resposta longa: modelo grátis bom ainda está escrevendo aos 25 segundos. */
+    private const val SmartAttemptTimeoutMs = 45_000L
+
     /** Modelo lotado recusa na hora, mas o travado gasta a espera inteira: no segundo, desiste. */
     private const val MaxTimedOutAttempts = 2
 
     private const val BusyModelMs = 3 * 60_000L
 
-    /** No OpenRouter não: são só 50 pedidos por dia, e o concorrente gastaria outro. */
-    private fun hedgeDelayMs(
+    /**
+     * No OpenRouter são só 50 pedidos por dia, e o concorrente gasta outro. Por isso ele só entra ao escolher
+     * músicas: é raro, e os modelos maiores passam do limite de tempo com frequência.
+     */
+    internal fun hedgeDelayMs(
         provider: AiProvider,
         task: AiTask,
     ): Long? =
         when {
-            provider != AiProvider.GEMINI -> null
+            provider == AiProvider.OPENROUTER -> if (task == AiTask.SMART) 12_000L else null
             task == AiTask.FAST -> 4_000L
             else -> 7_000L
         }
@@ -196,7 +202,7 @@ object AiTextService {
         maxTokens: Int = 4096,
         jsonMode: Boolean = false,
         task: AiTask = AiTask.SMART,
-        attemptTimeoutMs: Long = AttemptTimeoutMs,
+        attemptTimeoutMs: Long = if (task == AiTask.SMART) SmartAttemptTimeoutMs else AttemptTimeoutMs,
     ): String {
         if (!config.canCallApi) throw AiServiceException(MissingKeyMessage)
 
@@ -281,7 +287,9 @@ object AiTextService {
                         task == AiTask.FAST -> FastFreeModels
                         else -> SmartFreeModels
                     }
-                listOf(first, listOf(DefaultModel))
+                // Os maiores travam mais: os enxutos, que respondem em segundos, ficam de reserva.
+                val backup = FastFreeModels.takeIf { task == AiTask.SMART }
+                listOfNotNull(first, backup, listOf(DefaultModel)).distinct()
             }
         }
 

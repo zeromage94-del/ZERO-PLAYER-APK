@@ -78,6 +78,7 @@ class RefreshLibraryTopMixesAndAiSettingsTest {
         val songs = sampleSongs(10)
         coEvery { context.readAiConfig() } returns AiServiceConfig(apiKey = "sk-or-test", model = "openrouter/free")
         coEvery { repository.recentSongsForTopMixes(any()) } returns songs
+        coEvery { repository.librarySongsForTopMixes(any()) } returns emptyList()
         coEvery {
             AiTextService.complete(
                 config = any(),
@@ -86,11 +87,13 @@ class RefreshLibraryTopMixesAndAiSettingsTest {
                 temperature = any(),
                 maxTokens = any(),
                 jsonMode = true,
+                task = any(),
+                attemptTimeoutMs = any(),
             )
         } returns """
             <think>Organizing the user's recent tracks into a mix.</think>
             ```json
-            {"mixes":[{"title":"Chill Vibes","description":"Relaxing favorites from recent plays","songIds":["dQw4w9WgX01","dQw4w9WgX02","dQw4w9WgX03"]}]}
+            {"mixes":[{"title":"Chill Vibes","description":"Relaxing favorites from recent plays","songIds":[1,2,3]}]}
             ```
         """.trimIndent()
 
@@ -113,6 +116,7 @@ class RefreshLibraryTopMixesAndAiSettingsTest {
         val songs = sampleSongs(12)
         coEvery { context.readAiConfig() } returns AiServiceConfig(apiKey = "", model = "openrouter/free")
         coEvery { repository.recentSongsForTopMixes(any()) } returns songs
+        coEvery { repository.librarySongsForTopMixes(any()) } returns emptyList()
 
         val savedMixes = slot<List<GeneratedLibraryTopMix>>()
         coEvery { repository.replaceTopMixes(capture(savedMixes)) } returns Unit
@@ -124,13 +128,62 @@ class RefreshLibraryTopMixesAndAiSettingsTest {
         assertTrue(savedMixes.captured.isNotEmpty())
     }
 
+    /** Biblioteca de quem ouviu pouca coisa: 40 artistas com 3 músicas cada. */
+    private fun librarySongs(): List<Song> =
+        (0 until 120).map { idx ->
+            Song(
+                song = SongEntity(id = "lib%08d".format(idx), title = "Library $idx", duration = 200, isLocal = false),
+                artists = listOf(ArtistEntity(id = "lib_art_${idx / 3}", name = "Library Artist ${idx / 3}")),
+            )
+        }
+
+    @Test
+    fun `short history is completed by the library and refreshing brings other mixes when AI fails`() = runBlocking {
+        coEvery { context.readAiConfig() } returns AiServiceConfig(apiKey = "sk-or-test", model = "")
+        coEvery { repository.recentSongsForTopMixes(any()) } returns sampleSongs(9)
+        coEvery { repository.librarySongsForTopMixes(any()) } returns librarySongs()
+        coEvery {
+            AiTextService.complete(any(), any(), any(), any(), any(), any(), any(), any())
+        } throws re.muwmix.yuma.ai.AiServiceException(AiTextService.TimeoutMessage, status = 408)
+        val saved = mutableListOf<List<GeneratedLibraryTopMix>>()
+        coEvery { repository.replaceTopMixes(capture(saved)) } returns Unit
+
+        val useCase = RefreshLibraryTopMixesUseCase(context, repository)
+        assertEquals(RefreshLibraryTopMixesResult.Success, useCase())
+        Thread.sleep(5)
+        assertEquals(RefreshLibraryTopMixesResult.Success, useCase())
+
+        assertEquals(listOf(5, 5), saved.map { it.size })
+        assertTrue(saved[0].map { it.description } != saved[1].map { it.description })
+    }
+
+    @Test
+    fun `missing AI mixes are completed without repeating songs`() = runBlocking {
+        coEvery { context.readAiConfig() } returns AiServiceConfig(apiKey = "sk-or-test", model = "")
+        coEvery { repository.recentSongsForTopMixes(any()) } returns sampleSongs(9)
+        coEvery { repository.librarySongsForTopMixes(any()) } returns librarySongs()
+        coEvery {
+            AiTextService.complete(any(), any(), any(), any(), any(), any(), any(), any())
+        } returns """{"mixes":[{"title":"Mix Calmo","description":"Calmo","songIds":[1,"2",3,4,5,6,7,8]}]}"""
+        val saved = slot<List<GeneratedLibraryTopMix>>()
+        coEvery { repository.replaceTopMixes(capture(saved)) } returns Unit
+
+        RefreshLibraryTopMixesUseCase(context, repository)()
+
+        assertEquals(5, saved.captured.size)
+        assertEquals("Mix Calmo", saved.captured.first().title)
+        val ids = saved.captured.flatMap { mix -> mix.tracks.map { it.id } }
+        assertEquals(ids.size, ids.toSet().size)
+    }
+
     @Test
     fun `RefreshLibraryTopMixesUseCase rethrows CancellationException instead of swallowing it`() = runBlocking {
         val songs = sampleSongs(10)
         coEvery { context.readAiConfig() } returns AiServiceConfig(apiKey = "sk-or-test", model = "openrouter/free")
         coEvery { repository.recentSongsForTopMixes(any()) } returns songs
+        coEvery { repository.librarySongsForTopMixes(any()) } returns emptyList()
         coEvery {
-            AiTextService.complete(any(), any(), any(), any(), any(), any())
+            AiTextService.complete(any(), any(), any(), any(), any(), any(), any(), any())
         } throws CancellationException("cancelled")
 
         val useCase = RefreshLibraryTopMixesUseCase(context, repository)

@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import re.muwmix.yuma.ai.AiServiceConfig
+import re.muwmix.yuma.ai.AiTask
 import re.muwmix.yuma.ai.AiTextService
 import re.muwmix.yuma.ai.readAiConfig
 import re.muwmix.yuma.constants.AiApiValidationStatus
@@ -31,6 +32,7 @@ import re.muwmix.yuma.repository.LibraryTopMixRepository
 import re.muwmix.yuma.utils.dataStore
 import org.json.JSONArray
 import org.json.JSONObject
+import timber.log.Timber
 import java.util.Locale
 import javax.inject.Inject
 
@@ -38,6 +40,9 @@ private const val TopMixCountLimit = 5
 private const val TopMixCandidateLimit = 100
 private const val TopMixSongsPerMix = 25
 private const val TopMixPromptCandidateLimit = 80
+private const val TopMixRecentInPrompt = 40
+private const val TopMixPoolLimit = 400
+private const val TopMixMinSongs = 8
 
 class RefreshLibraryTopMixesUseCase
     @Inject
@@ -47,16 +52,18 @@ class RefreshLibraryTopMixesUseCase
     ) {
         suspend operator fun invoke(): RefreshLibraryTopMixesResult {
             val config = readAiConfig()
+            val pool = songPool()
             if (!config.canCallApi || isAiValidationFailed()) {
                 // Sem IA configurada: usa o mesmo algoritmo de Mix diário da versão Windows.
-                return buildDailyMixesWithoutAi()
+                return replaceWithDailyMixes(pool)
                     ?: RefreshLibraryTopMixesResult.Failure(TopMixGenerationFailure.AI_NOT_CONFIGURED)
             }
 
             val candidates =
-                repository
-                    .recentSongsForTopMixes(TopMixCandidateLimit)
+                pool
+                    .promptCandidates()
                     .validateWithYtm()
+                    .distinctBy { it.id }
                     .take(TopMixPromptCandidateLimit)
             if (candidates.isEmpty()) {
                 return RefreshLibraryTopMixesResult.Failure(TopMixGenerationFailure.NO_RECENT_HISTORY)
@@ -65,29 +72,54 @@ class RefreshLibraryTopMixesUseCase
             return try {
                 val mixes = requestAiMixes(config = config, candidates = candidates)
                 if (mixes.isEmpty()) {
-                    buildDailyMixesWithoutAi()
+                    replaceWithDailyMixes(pool)
                         ?: RefreshLibraryTopMixesResult.Failure(TopMixGenerationFailure.NO_VALID_MIXES)
                 } else {
-                    repository.replaceTopMixes(mixes)
+                    // A IA às vezes devolve menos mixes que o pedido: o algoritmo local completa a lista.
+                    val used = mixes.flatMapTo(mutableSetOf()) { mix -> mix.tracks.map { it.id } }
+                    val extra = dailyMixes(pool.filter { it.id !in used }, limit = TopMixCountLimit - mixes.size)
+                    repository.replaceTopMixes(mixes + extra)
                     RefreshLibraryTopMixesResult.Success
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (throwable: Throwable) {
+                Timber.w(throwable, "AI top mixes failed; using the local daily mixes")
                 // IA falhou (sem saldo, fora do ar...): os mixes ainda saem pelo algoritmo local.
-                buildDailyMixesWithoutAi() ?: RefreshLibraryTopMixesResult.Failure(
+                replaceWithDailyMixes(pool) ?: RefreshLibraryTopMixesResult.Failure(
                     reason = TopMixGenerationFailure.AI_REQUEST_FAILED,
                     cause = throwable,
                 )
             }
         }
 
-        /** Mix diário sem IA e sem rede, a partir do histórico recente. Null se não há o bastante. */
-        private suspend fun buildDailyMixesWithoutAi(): RefreshLibraryTopMixesResult? {
-            val songs = repository.recentSongsForTopMixes(TopMixCandidateLimit * 3).distinctBy { it.id }
-            if (songs.isEmpty()) return null
-            val mixes =
-                DailyMixBuilder.build(
+        /** Histórico recente e, em seguida, a biblioteca: só o histórico mal enche um mix de quem ouve poucas faixas. */
+        private suspend fun songPool(): List<Song> =
+            (repository.recentSongsForTopMixes(TopMixCandidateLimit * 3) + repository.librarySongsForTopMixes(TopMixPoolLimit))
+                .distinctBy { it.id }
+                .take(TopMixPoolLimit)
+
+        /** As mais recentes sempre entram; o resto é sorteado, para atualizar trazer mixes diferentes. */
+        private fun List<Song>.promptCandidates(): List<Song> =
+            take(TopMixRecentInPrompt) +
+                drop(TopMixRecentInPrompt).shuffled().take(TopMixPromptCandidateLimit - TopMixRecentInPrompt)
+
+        /** Mix diário sem IA e sem rede. Null se não há músicas o bastante. */
+        private suspend fun replaceWithDailyMixes(pool: List<Song>): RefreshLibraryTopMixesResult? {
+            val mixes = dailyMixes(pool, limit = TopMixCountLimit)
+            if (mixes.isEmpty()) return null
+            repository.replaceTopMixes(mixes)
+            return RefreshLibraryTopMixesResult.Success
+        }
+
+        private fun dailyMixes(
+            songs: List<Song>,
+            limit: Int,
+        ): List<GeneratedLibraryTopMix> {
+            if (limit <= 0) return emptyList()
+            val stamp = System.currentTimeMillis()
+            return DailyMixBuilder
+                .build(
                     tracks = songs.map { song ->
                         DailyMixBuilder.Track(
                             key = song.id,
@@ -95,23 +127,18 @@ class RefreshLibraryTopMixesUseCase
                             payload = song,
                         )
                     },
-                    maxMixes = TopMixCountLimit,
+                    maxMixes = limit,
                     mixSize = TopMixSongsPerMix,
-                    minSize = 8,
-                )
-            if (mixes.isEmpty()) return null
-            val stamp = System.currentTimeMillis()
-            repository.replaceTopMixes(
-                mixes.mapIndexed { index, mix ->
+                    minSize = TopMixMinSongs,
+                    variation = stamp,
+                ).mapIndexed { index, mix ->
                     GeneratedLibraryTopMix(
                         id = "daily_mix_${stamp}_$index",
                         title = mix.title,
                         description = mix.description,
                         tracks = ImmutableList.copyOf(mix.tracks.map { it.toMediaMetadata() }),
                     )
-                },
-            )
-            return RefreshLibraryTopMixesResult.Success
+                }
         }
 
         private suspend fun readAiConfig(): AiServiceConfig = context.readAiConfig()
@@ -125,16 +152,16 @@ class RefreshLibraryTopMixesUseCase
             config: AiServiceConfig,
             candidates: List<ValidatedTopMixSong>,
         ): List<GeneratedLibraryTopMix> {
-            val candidateById = candidates.associateBy { it.id }
+            // Números no lugar dos ids do YouTube: a resposta fica várias vezes menor, e a IA grátis é lenta.
+            val candidateById = candidates.withIndex().associate { (index, candidate) -> "${index + 1}" to candidate }
             val candidatePayload =
                 JSONArray().apply {
                     candidates.forEachIndexed { index, candidate ->
                         put(
                             JSONObject()
-                                .put("id", candidate.id)
+                                .put("id", index + 1)
                                 .put("title", candidate.title)
-                                .put("artists", candidate.artists.joinToString(", "))
-                                .put("recentRank", index + 1),
+                                .put("artists", candidate.artists.joinToString(", ")),
                         )
                     }
                 }
@@ -144,17 +171,17 @@ class RefreshLibraryTopMixesUseCase
                     systemPrompt =
                         """
                         You are a music curator for Zero Player.
-                        Build up to $TopMixCountLimit personal mixes using only the provided candidate song IDs.
-                        Return JSON only with this schema: {"mixes":[{"title":"short title containing Mix","description":"short genre and mood description","songIds":["id"]}]}.
+                        Build $TopMixCountLimit different personal mixes using only the provided candidate song ids.
+                        Return JSON only with this schema: {"mixes":[{"title":"short title containing Mix","description":"short genre and mood description","songIds":[1,2]}]}.
                         Every title must contain the word Mix.
                         Every description must describe the genre, mood, or sound of the selected songs.
-                        Select at most $TopMixSongsPerMix songs per mix, avoid duplicate songs inside a mix, and prioritize coherence.
+                        Select $TopMixMinSongs to $TopMixSongsPerMix songs per mix, never use a song in two mixes, and prioritize coherence.
                         Write titles and descriptions in ${Locale.getDefault().getDisplayLanguage(Locale.ENGLISH)}.
-                        The mixes must be related to the user's recent listening history represented by the candidate list.
+                        The candidates come from the user's listening history and library, most recent first.
                         """.trimIndent(),
                     userPrompt =
                         JSONObject()
-                            .put("basis", "recent listening history")
+                            .put("basis", "listening history and library")
                             .put("maxMixes", TopMixCountLimit)
                             .put("maxSongsPerMix", TopMixSongsPerMix)
                             .put("candidates", candidatePayload)
@@ -162,6 +189,8 @@ class RefreshLibraryTopMixesUseCase
                     temperature = 0.35,
                     maxTokens = 4096,
                     jsonMode = true,
+                    // Só agrupa músicas que já vão no pedido: não precisa do repertório dos modelos maiores, que demoram.
+                    task = AiTask.FAST,
                 )
             return parseGeneratedMixes(
                 response = response,

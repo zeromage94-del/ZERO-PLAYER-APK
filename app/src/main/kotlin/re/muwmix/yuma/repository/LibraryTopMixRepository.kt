@@ -79,6 +79,17 @@ class LibraryTopMixRepository
                         .map { songs -> songs.filterExplicit(hideExplicit) }
                 }.first()
 
+        /** Curtidas (as mais novas antes), mais ouvidas e o resto da biblioteca, para quem tem pouco histórico. */
+        suspend fun librarySongsForTopMixes(limit: Int): List<Song> {
+            val hideExplicit = hideExplicitEnabled().first()
+            val liked = database.likedSongsByCreateDateAsc().first().asReversed()
+            val library = database.songs(SongSortType.PLAY_TIME, descending = true, filterVideo = true).first()
+            return (liked + library)
+                .distinctBy { it.id }
+                .filterExplicit(hideExplicit)
+                .take(limit)
+        }
+
         suspend fun replaceTopMixes(mixes: List<GeneratedLibraryTopMix>) {
             database.withTransaction {
                 deleteLibraryTopMixes()
