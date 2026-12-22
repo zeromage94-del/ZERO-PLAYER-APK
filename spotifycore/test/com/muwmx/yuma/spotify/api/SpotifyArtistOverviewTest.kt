@@ -28,6 +28,27 @@ class SpotifyArtistOverviewTest {
     }
 
     @Test
+    fun `the latest release and the singles count, with the date in parts`() {
+        val overview =
+            SpotifyArtistApi.parseOverview(
+                "a1",
+                json(
+                    """{"data":{"artistUnion":{"profile":{"name":"Artist"},"discography":{
+                    "latest":{"uri":"spotify:album:s","name":"Single","date":{"day":5,"month":12,"precision":"DAY","year":2026}},
+                    "albums":{"items":[{"releases":{"items":[{"uri":"spotify:album:y","name":"Old","date":{"year":1999,"precision":"YEAR"}}]}}]},
+                    "singles":{"items":[
+                      {"releases":{"items":[{"uri":"spotify:album:s","name":"Single","date":{"day":5,"month":12,"year":2026}}]}},
+                      {"releases":{"items":[{"uri":"spotify:album:t","name":"Other","date":{"day":30,"month":11,"year":2026}}]}}]}}}}}""",
+                ),
+            )!!
+        assertEquals(
+            listOf("s" to "2026-12-05", "y" to "1999", "t" to "2026-11-30"),
+            overview.albums.map { it.id to it.releaseDate },
+        )
+        assertEquals(listOf("Artist"), overview.albums.flatMap { it.artists }.map { it.name }.distinct())
+    }
+
+    @Test
     fun `an answer without the artist is no overview`() {
         assertNull(SpotifyArtistApi.parseOverview("a1", json("""{"data":{}}""")))
     }

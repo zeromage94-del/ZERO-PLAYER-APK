@@ -1,6 +1,8 @@
 package re.muwmix.yuma.playback.session
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VolumeKeyPressTest {
@@ -50,5 +52,12 @@ class VolumeKeyPressTest {
         press.onDirection(1)
         press.onDirection(0)
         assertEquals(listOf("hold 1", "tap 1"), events)
+    }
+
+    @Test
+    fun `keys come from the system or from its interface, never from another app`() {
+        assertTrue(isPhoneKeys(1000, "android"))
+        assertTrue(isPhoneKeys(10057, "com.android.systemui"))
+        assertFalse(isPhoneKeys(10372, "com.example.app"))
     }
 }

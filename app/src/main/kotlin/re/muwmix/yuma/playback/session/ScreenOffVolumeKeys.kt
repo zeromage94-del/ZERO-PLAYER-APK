@@ -147,7 +147,8 @@ internal class ScreenOffVolumeKeys(
         }, PRIORITY_DELAY_MS)
     }
 
-    private fun fromPhoneKeys() = runCatching { session.currentControllerInfo.uid == Process.SYSTEM_UID }.getOrDefault(true)
+    private fun fromPhoneKeys() =
+        runCatching { session.currentControllerInfo.let { isPhoneKeys(it.uid, it.packageName) } }.getOrDefault(true)
 
     private fun state(value: Int): PlaybackState =
         PlaybackState
@@ -183,6 +184,12 @@ internal class ScreenOffVolumeKeys(
             )
     }
 }
+
+/** Com a tela bloqueada ou o relógio na tela apagada, quem repassa a tecla é a interface do Android, e não o sistema. */
+internal fun isPhoneKeys(
+    uid: Int,
+    packageName: String,
+) = uid == Process.SYSTEM_UID || packageName == "com.android.systemui"
 
 /** Separa segurar de tocar: o Android só diz a direção, repetida enquanto a tecla está presa, e zero ao soltar. */
 internal class VolumeKeyPress(

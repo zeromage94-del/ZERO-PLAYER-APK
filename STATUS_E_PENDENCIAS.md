@@ -64,15 +64,23 @@ O que mudou em cada versão está em `RELEASE_NOTES.md`. A seção 4 guarda o hi
 - Novo: baixar todas as músicas de uma vez (artista, "ver tudo", histórico e estatísticas), "Melhor parte", versão do YouTube para faixa do Spotify, "Manter baixada", linhas do início pelo que se ouve no app e volume com a tela apagada. As ideias vieram do Meld e do Echo (os dois GPL-3.0); a origem está no KDoc dos arquivos portados.
 - Erro corrigido: no karaokê a música parava e o botão de tocar ficava alternando sozinho. A fila de áudio esvaziava antes de o trecho seguinte ficar pronto.
 - Conferido no Galaxy S25+ (versão debug):
-  - Karaokê com o modelo "Melhor qualidade": 60 de 60 amostras tocando, sem parar.
+  - Karaokê com os modelos "Melhor qualidade" (60 de 60 amostras tocando) e "Leve" (62 de 62), com troca de faixa e de modelo, sem parar.
   - "Melhor parte" pulou de 2:37 para 0:48, no começo do refrão.
-  - "Manter baixada" com o app fechado e a tela apagada: 33 de 34 músicas baixadas pelo YouTube; a que não foi achada fica para a próxima passada.
+  - "Manter baixada" com o app fechado e a tela apagada: 33 de 34 músicas baixadas pelo YouTube; a que não foi achada fica para a próxima passada. Em FLAC e em MP3, 3 de 3 cada.
+  - Baixar tudo: "Top músicas" (5 de 5, sem "concluído" falso no botão do topo), "ver tudo" (95 de 95) e histórico em MP3 (19: 14 pelo Qobuz e 5 pelo YouTube, por não haver no Qobuz). Nas estatísticas só o diálogo foi aberto, com as 19 músicas.
+  - Início: "Novidades de quem você ouve" (20 lançamentos, com data e artista; abre e toca) e "Porque você ouve" (20 artistas).
+  - Volume com a tela apagada: segurar + avança, segurar - volta e o toque curto só muda o volume. As teclas foram simuladas pelo adb, com a tela bloqueada e o relógio na tela.
 - Conferido no emulador: baixar as 5 "Top músicas" de um artista pelo YouTube, a linha "Porque você ouve" e a troca da versão do YouTube, com volta ao automático.
 - Erros achados nos testes e corrigidos antes do commit:
   - "Manter baixada" punha as músicas do YouTube na fila, mas nada a soltava com o app fechado. A tarefa agora solta a fila e espera os downloads.
   - O botão do topo do artista mostrava "concluído" com só as 5 primeiras baixadas.
   - Um artista com dois IDs no Spotify tinha o tempo de escuta dividido.
-- Não testado em aparelho (só compila e, onde há, passa no teste unitário): volume com a tela apagada; karaokê com o modelo leve e trocando de faixa; o botão de baixar em "ver tudo", histórico e estatísticas; a correção do "concluído"; a linha de novidades; "Manter baixada" em FLAC e MP3. O emulador passou a cair ao abrir o app, com erro do próprio emulador (139).
+- Erros achados nos testes do aparelho, depois do primeiro commit da versão, e corrigidos:
+  - "Novidades de quem você ouve" nunca aparecia: na página do artista a data vem em partes (ano, mês, dia), e os singles e o último lançamento não eram lidos.
+  - O painel da playlist mostrava "Erro" em música já baixada quando o Qobuz a guardava com outro nome de álbum.
+  - Volume com a tela apagada só mudava o volume no Galaxy: com o relógio na tela, quem repassa a tecla é a interface do Android (`com.android.systemui`), que era tratada como outro app.
+- Pendente: depois de "Limpar todos os downloads", o painel de uma playlist que estava baixando fica em "Na fila" até tocar em "Cancelar tudo". Já era assim antes desta versão.
+- Não testado: volume com a tela apagada pelas teclas físicas e em aparelho de outra marca. O emulador cai ao abrir o app, com erro do próprio emulador (139).
 
 ## 2. Pendente (por prioridade)
 1. Baixar uma playlist inteira no aparelho e enviar alterações para o YouTube Music e o Spotify (curtir, editar playlist): não testado para não mexer nas contas.

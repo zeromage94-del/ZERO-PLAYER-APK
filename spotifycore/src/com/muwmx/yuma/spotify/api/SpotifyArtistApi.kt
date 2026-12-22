@@ -17,8 +17,10 @@ import re.muwmix.yuma.spotify.Spotify.SpotifyException
 import re.muwmix.yuma.spotify.SpotifyGraphqlClient
 import re.muwmix.yuma.spotify.SpotifyParsers
 import re.muwmix.yuma.spotify.arr
+import re.muwmix.yuma.spotify.int
 import re.muwmix.yuma.spotify.models.SpotifyAlbum
 import re.muwmix.yuma.spotify.models.SpotifyArtist
+import re.muwmix.yuma.spotify.models.SpotifySimpleArtist
 import re.muwmix.yuma.spotify.obj
 import re.muwmix.yuma.spotify.runCatchingCancellable
 import re.muwmix.yuma.spotify.str
@@ -47,8 +49,9 @@ object SpotifyArtistApi {
         response: JsonObject,
     ): SpotifyArtistOverview? {
         val data = response.obj("data")?.obj("artistUnion") ?: return null
+        val artist = parseArtist(data, "spotify:artist:$artistId") ?: return null
         return SpotifyArtistOverview(
-            artist = parseArtist(data, "spotify:artist:$artistId") ?: return null,
+            artist = artist,
             relatedArtists =
                 data
                     .obj("relatedContent")
@@ -57,18 +60,38 @@ object SpotifyArtistApi {
                     .orEmpty()
                     .mapNotNull { item -> item.jsonObject.str("uri")?.let { parseArtist(item.jsonObject, it) } },
             albums =
-                data
-                    .obj("discography")
-                    ?.obj("albums")
-                    ?.arr("items")
-                    .orEmpty()
-                    .flatMap { group -> group.jsonObject.obj("releases")?.arr("items").orEmpty() }
+                releases(data.obj("discography"))
                     .map { release ->
-                        val album = SpotifyParsers.parseGqlSearchAlbum(release.jsonObject)
-                        album.copy(releaseDate = release.jsonObject.obj("date")?.str("isoString") ?: album.releaseDate)
+                        val album = SpotifyParsers.parseGqlSearchAlbum(release)
+                        album.copy(
+                            // Na página do artista os discos vêm sem o nome dele.
+                            artists = album.artists.ifEmpty { listOf(SpotifySimpleArtist(id = artist.id, name = artist.name)) },
+                            releaseDate = release.obj("date")?.let(::day) ?: album.releaseDate,
+                        )
                     }.filter { it.id.isNotBlank() && it.name.isNotBlank() }
                     .distinctBy { it.id },
         )
+    }
+
+    /** O último lançamento, os álbuns e os singles. */
+    private fun releases(discography: JsonObject?): List<JsonObject> =
+        listOfNotNull(discography?.obj("latest")) +
+            listOf("albums", "singles").flatMap { kind ->
+                discography
+                    ?.obj(kind)
+                    ?.arr("items")
+                    .orEmpty()
+                    .flatMap { group -> group.jsonObject.obj("releases")?.arr("items").orEmpty() }
+                    .map { it.jsonObject }
+            }
+
+    /** Na página do artista a data vem em partes (ano, mês e dia), e não em `isoString` como na do álbum. */
+    private fun day(date: JsonObject): String? {
+        date.str("isoString")?.let { return it }
+        val year = date.int("year") ?: return null
+        val month = date.int("month") ?: return null
+        val day = date.int("day") ?: return null
+        return "%04d-%02d-%02d".format(java.util.Locale.ROOT, year, month, day)
     }
 
     private fun parseArtist(

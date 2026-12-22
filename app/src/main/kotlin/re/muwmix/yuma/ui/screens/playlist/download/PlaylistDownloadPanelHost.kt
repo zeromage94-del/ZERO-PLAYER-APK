@@ -26,6 +26,7 @@ import re.muwmix.yuma.download.PlaylistDownloadProgressCalculator
 import re.muwmix.yuma.download.PlaylistOfflineStatus
 import re.muwmix.yuma.download.TrackDownloadSnapshot
 import re.muwmix.yuma.download.TrackTransferState
+import re.muwmix.yuma.playback.resolvers.LocalAudioIndex
 import re.muwmix.yuma.ui.screens.playlist.spotify.SpotifyPlaylistDownload
 import re.muwmix.yuma.ui.screens.playlist.spotify.SpotifyPlaylistDownloadPanel
 import java.util.concurrent.ConcurrentHashMap
@@ -100,13 +101,15 @@ fun PlaylistDownloadPanelHost(
                     null -> if (job.phase == PlaylistDownloadPhase.CANCELLED) TrackTransferState.CANCELLED else TrackTransferState.QUEUED
                 }
                 if (transferState == TrackTransferState.SUCCEEDED && meta != null) {
+                    // O registro do download vem primeiro: a pasta leva o nome do álbum do Qobuz, que pode não ser o da playlist.
                     val present = fileCheck.getOrPut(id) {
-                        FlacDownloader.findHealthyLocalAudio(
-                            context = context,
-                            title = meta.title,
-                            artist = meta.artist,
-                            album = meta.album,
-                        ) != null
+                        LocalAudioIndex.known(context, id) != null ||
+                            FlacDownloader.findHealthyLocalAudio(
+                                context = context,
+                                title = meta.title,
+                                artist = meta.artist,
+                                album = meta.album,
+                            ) != null
                     }
                     if (!present) transferState = TrackTransferState.FAILED
                 }
