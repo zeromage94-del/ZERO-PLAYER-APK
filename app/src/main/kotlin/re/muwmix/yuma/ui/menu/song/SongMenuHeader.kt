@@ -36,6 +36,7 @@ import re.muwmix.yuma.ui.component.MenuSurfaceSection
 import re.muwmix.yuma.ui.component.NewAction
 import re.muwmix.yuma.ui.component.NewActionGrid
 import re.muwmix.yuma.ui.component.YumaTrackRow
+import re.muwmix.yuma.ui.trackLink
 import re.muwmix.yuma.utils.LikeSourceResolver
 import re.muwmix.yuma.utils.shareLocalAudio
 
@@ -196,7 +197,7 @@ internal fun SongMenuActionGrid(
                                     Intent().apply {
                                         action = Intent.ACTION_SEND
                                         type = "text/plain"
-                                        putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${song.id}")
+                                        putExtra(Intent.EXTRA_TEXT, trackLink(song.id))
                                     }
                                 context.startActivity(Intent.createChooser(intent, null))
                             }

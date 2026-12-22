@@ -85,6 +85,13 @@ object DownloadFallbackGuard {
     private val _badgeVersion = MutableStateFlow(0L)
     val badgeVersion: StateFlow<Long> = _badgeVersion.asStateFlow()
 
+    /** Carrega o arquivo fora da thread principal, onde os avisos do DownloadManager o consultam depois. */
+    fun warmUp(context: Context) {
+        runCatching {
+            context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).contains("")
+        }
+    }
+
     fun markFallbackToYouTube(
         youtubeId: String,
         context: Context? = null,

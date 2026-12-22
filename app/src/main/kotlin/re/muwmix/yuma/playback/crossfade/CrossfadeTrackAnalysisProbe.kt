@@ -205,7 +205,7 @@ internal fun MusicService.kickOffTrackAnalysis(mediaId: String, mediaItem: Media
             }
 
             if (isTrackFullyCached(mediaId)) {
-                Timber.tag(PlaybackConstants.TAG).d("kickOffTrackAnalysis start: offline downloaded track mediaId=$mediaId")
+                Timber.tag(PlaybackConstants.TAG).d("kickOffTrackAnalysis start: fully cached track mediaId=$mediaId")
                 analyzeCachedTrack(mediaId, durationSeconds = durationSeconds)
                 return@launch
             }
@@ -224,25 +224,22 @@ internal suspend fun MusicService.analyzeCachedTrack(
     if (mediaId.isBlank()) return null
     TrackAnalyzer.getCached(mediaId)?.let { return it }
 
-    val v2Flac = flacStreamCacheKey(mediaId)
-    if (isFullyCached(downloadCache, v2Flac)) {
-        return TrackAnalyzer.analyze(mediaId, downloadCache, v2Flac, durationSeconds = durationSeconds)
-    }
-
-    val v2Yt = ytStreamCacheKey(mediaId)
-    if (isFullyCached(downloadCache, v2Yt)) {
-        return TrackAnalyzer.analyze(mediaId, downloadCache, v2Yt, durationSeconds = durationSeconds)
-    }
-
-    val legacyFlac = flacCacheKey(mediaId)
-    if (validateLegacyCacheKey(downloadCache, legacyFlac, PlaybackSource.FLAC) && isFullyCached(downloadCache, legacyFlac)) {
-        return TrackAnalyzer.analyze(mediaId, downloadCache, legacyFlac, durationSeconds = durationSeconds)
-    }
-
-    if (validateLegacyCacheKey(downloadCache, mediaId, PlaybackSource.YT_MUSIC) && isFullyCached(downloadCache, mediaId)) {
-        return TrackAnalyzer.analyze(mediaId, downloadCache, mediaId, durationSeconds = durationSeconds)
-    }
-
-    return null
+    val (cache, key) = findAnalysisSource(mediaId, downloadCache, playerCache) ?: return null
+    return TrackAnalyzer.analyze(mediaId, cache, key, durationSeconds = durationSeconds)
 }
 
+/**
+ * De onde ler a faixa para analisá-la: o download, ou o que já foi tocado e está inteiro no cache do player.
+ * Nada aqui baixa áudio: uma faixa incompleta nos dois caches devolve null.
+ */
+internal fun findAnalysisSource(mediaId: String, downloadCache: Cache, playerCache: Cache): Pair<Cache, String>? {
+    for (cache in listOf(downloadCache, playerCache)) {
+        listOf(flacStreamCacheKey(mediaId), ytStreamCacheKey(mediaId))
+            .firstOrNull { isFullyCached(cache, it) }
+            ?.let { return cache to it }
+        listOf(flacCacheKey(mediaId) to PlaybackSource.FLAC, mediaId to PlaybackSource.YT_MUSIC)
+            .firstOrNull { (key, source) -> validateLegacyCacheKey(cache, key, source) && isFullyCached(cache, key) }
+            ?.let { (key, _) -> return cache to key }
+    }
+    return null
+}

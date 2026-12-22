@@ -11,9 +11,13 @@ import androidx.datastore.preferences.core.Preferences
 import kotlinx.serialization.Serializable
 import re.muwmix.yuma.audiodsp.AudioLabState
 import re.muwmix.yuma.constants.AudioNormalizationKey
+import re.muwmix.yuma.constants.AutomixEnabledKey
 import re.muwmix.yuma.constants.CrossfadeEnabledKey
 import re.muwmix.yuma.constants.SkipSilenceKey
+import re.muwmix.yuma.constants.TransitionMode
+import re.muwmix.yuma.constants.TransitionModeKey
 import re.muwmix.yuma.playback.audio.AudioLabStore
+import re.muwmix.yuma.playback.crossmix.effectiveTransitionMode
 import kotlin.math.abs
 
 enum class PassBlocker { EQUALIZER, AUDIO_FX, VOLUME, NORMALIZATION, SPEED, TRANSITIONS, SILENCE_OR_HAPTICS }
@@ -48,7 +52,7 @@ fun passBlockersOf(prefs: Preferences, lab: LabSound, playerVolume: Float): Set<
     if (playerVolume < 0.999f) add(PassBlocker.VOLUME)
     if (prefs[AudioNormalizationKey] ?: false) add(PassBlocker.NORMALIZATION)
     if (abs(lab.speed - 1f) > 0.001f || abs(lab.pitch - 1f) > 0.001f) add(PassBlocker.SPEED)
-    if (prefs[CrossfadeEnabledKey] ?: false) add(PassBlocker.TRANSITIONS)
+    if (prefs.effectiveTransitionMode() != TransitionMode.OFF) add(PassBlocker.TRANSITIONS)
     if (prefs[SkipSilenceKey] ?: false) add(PassBlocker.SILENCE_OR_HAPTICS)
 }
 
@@ -66,6 +70,8 @@ data class PassBlockersBefore(
     val playerVolume: Float,
     val speed: Float = 1f,
     val pitch: Float = 1f,
+    /** Null nos registros antigos, que só guardavam [crossfade]. */
+    val transitionMode: String? = null,
 ) {
     companion object {
         fun of(prefs: Preferences, store: AudioLabStore, playerVolume: Float, speed: Float = 1f, pitch: Float = 1f): PassBlockersBefore {
@@ -83,6 +89,7 @@ data class PassBlockersBefore(
                 playerVolume = playerVolume,
                 speed = speed,
                 pitch = pitch,
+                transitionMode = prefs.effectiveTransitionMode().name,
             )
         }
     }
@@ -95,6 +102,7 @@ fun MutablePreferences.restorePassBlockers(before: PassBlockersBefore) {
     put(AudioNormalizationKey, before.normalization)
     put(CrossfadeEnabledKey, before.crossfade)
     put(SkipSilenceKey, before.skipSilence)
+    before.transitionMode?.let { this[TransitionModeKey] = it }
 }
 
 fun AudioLabStore.restorePassBlockers(before: PassBlockersBefore) {
@@ -109,6 +117,8 @@ fun MutablePreferences.clearPassBlockers() {
     this[AudioNormalizationKey] = false
     this[CrossfadeEnabledKey] = false
     this[SkipSilenceKey] = false
+    this[AutomixEnabledKey] = false
+    this[TransitionModeKey] = TransitionMode.OFF.name
 }
 
 fun AudioLabStore.clearPassBlockers() {

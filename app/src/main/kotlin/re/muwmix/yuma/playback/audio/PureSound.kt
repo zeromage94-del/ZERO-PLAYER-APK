@@ -4,14 +4,11 @@ import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import re.muwmix.yuma.constants.AudioQuality
 import re.muwmix.yuma.constants.AudioQualityKey
-import re.muwmix.yuma.constants.AutomixEnabledKey
 import re.muwmix.yuma.constants.DefaultHiResOutput
 import re.muwmix.yuma.constants.HiResOutputKey
 import re.muwmix.yuma.constants.LowDataModeKey
 import re.muwmix.yuma.constants.PureSoundAppliedKey
 import re.muwmix.yuma.constants.PureSoundKey
-import re.muwmix.yuma.constants.TransitionMode
-import re.muwmix.yuma.constants.TransitionModeKey
 import re.muwmix.yuma.playback.audio.pass.LabSound
 import re.muwmix.yuma.playback.audio.pass.PassBlocker
 import re.muwmix.yuma.playback.audio.pass.clearPassBlockers
@@ -28,11 +25,7 @@ import re.muwmix.yuma.playback.audio.pass.passBlockersOf
 object PureSound {
     /** O que impede o som puro (o volume do próprio app não conta: é só o volume). */
     fun blockers(prefs: Preferences, lab: LabSound): Set<PassBlocker> =
-        passBlockersOf(prefs, lab, playerVolume = 1f) +
-            buildSet {
-                val mode = prefs[TransitionModeKey]?.let { runCatching { TransitionMode.valueOf(it) }.getOrNull() } ?: TransitionMode.OFF
-                if (mode != TransitionMode.OFF || prefs[AutomixEnabledKey] == true) add(PassBlocker.TRANSITIONS)
-            }
+        passBlockersOf(prefs, lab, playerVolume = 1f)
 
     /** O usuário escolheu um efeito (ou economia de dados) depois de ligar o som puro. */
     fun brokenBy(prefs: Preferences, lab: LabSound): Boolean =
@@ -61,8 +54,6 @@ object PureSound {
 /** Aplica o som puro nas preferências (os efeitos do Audio Lab são desligados à parte). */
 fun MutablePreferences.applyPureSound() {
     clearPassBlockers()
-    this[TransitionModeKey] = TransitionMode.OFF.name
-    this[AutomixEnabledKey] = false
     this[LowDataModeKey] = false
     this[AudioQualityKey] = AudioQuality.HIGHEST.name
     this[HiResOutputKey] = true

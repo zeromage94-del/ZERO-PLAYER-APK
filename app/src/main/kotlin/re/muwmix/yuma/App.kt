@@ -67,6 +67,7 @@ class App :
     SingletonImageLoader.Factory {
     @Inject internal lateinit var syncUtils: dagger.Lazy<SyncUtils>
     @Inject lateinit var deviceGraphicsClassifier: DeviceGraphicsClassifier
+    @Inject internal lateinit var musicDatabase: dagger.Lazy<re.muwmix.yuma.db.MusicDatabase>
     @Inject internal lateinit var openRouterCredentialStore: dagger.Lazy<re.muwmix.yuma.ai.OpenRouterCredentialStore>
 
     private val workManagerExecutor by lazy {
@@ -117,6 +118,11 @@ class App :
         }
         BotGuardTokenGenerator.initialize(this)
         PreferenceStore.start(this)
+        // A MainActivity pede o banco na thread principal. Começar a abri-lo aqui, fora dela, adianta esse trabalho; é a
+        // mesma instância única, e se falhar a tela tenta de novo e mostra o erro como antes.
+        applicationScope.launch(Dispatchers.IO) {
+            runCatching { musicDatabase.get() }.onFailure { Timber.w(it, "Early database open failed") }
+        }
         if (BuildConfig.DEBUG) {
             StrictMode.setThreadPolicy(
                 StrictMode.ThreadPolicy.Builder()

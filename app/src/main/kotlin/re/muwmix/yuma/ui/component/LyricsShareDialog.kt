@@ -86,6 +86,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import re.muwmix.yuma.R
 import re.muwmix.yuma.models.MediaMetadata
+import re.muwmix.yuma.ui.trackLink
 import re.muwmix.yuma.utils.ComposeToImage
 
 @Immutable
@@ -98,7 +99,7 @@ fun shareLyricsAsText(
     payload: LyricsSharePayload,
     songId: String?,
 ) {
-    val songLink = songId?.takeIf { it.isNotBlank() }?.let { "https://music.youtube.com/watch?v=$it" }
+    val songLink = songId?.let(::trackLink)
     val shareBody =
         buildString {
             append("\"")

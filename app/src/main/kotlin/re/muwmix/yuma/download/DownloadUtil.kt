@@ -580,6 +580,7 @@ class DownloadUtil
             }
 
         init {
+            downloadScope.launch { DownloadFallbackGuard.warmUp(context) }
             downloadScope.launch {
                 val result = mutableMapOf<String, Download>()
                 downloadManager.downloadIndex.forEachDownload {

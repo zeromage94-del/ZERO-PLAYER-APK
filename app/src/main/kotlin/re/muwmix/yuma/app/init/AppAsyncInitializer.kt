@@ -208,7 +208,7 @@ internal fun App.initializeDeferredAsync() {
         Thread.setDefaultUncaughtExceptionHandler(
             CrashHandler(
                 previous = Thread.getDefaultUncaughtExceptionHandler(),
-                lastCrash = CrashHandler.fileStore(File(noBackupFilesDir, "last_crash")),
+                lastCrash = CrashHandler.fileStore { File(noBackupFilesDir, "last_crash") },
                 showCrash = { throwable -> showDebugActivity(throwable) },
                 killProcess = {
                     android.os.Process.killProcess(android.os.Process.myPid())

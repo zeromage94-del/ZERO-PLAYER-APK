@@ -53,7 +53,10 @@ internal class CrashHandler(
     companion object {
         const val CRASH_LOOP_MS = 3_000L
 
-        fun fileStore(file: File) = object : LastCrash {
+        /** [locate] só roda numa falha: achar a pasta já lê o disco, e isto é criado na abertura do app. */
+        fun fileStore(locate: () -> File) = object : LastCrash {
+            private val file by lazy(locate)
+
             override fun read(): Long? = file.takeIf(File::exists)?.readText()?.trim()?.toLongOrNull()
             override fun write(timeMs: Long) = file.writeText(timeMs.toString())
         }

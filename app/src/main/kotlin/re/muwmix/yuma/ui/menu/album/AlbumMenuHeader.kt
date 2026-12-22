@@ -59,6 +59,9 @@ internal fun AlbumMenuActionGrid(
     context: Context,
     onDismiss: () -> Unit,
 ) {
+    val shareLink = album.album.playlistId?.let { "https://music.youtube.com/playlist?list=$it" }
+        ?: album.album.id.takeIf { it.startsWith("MPRE") }?.let { "https://music.youtube.com/browse/$it" }
+
     MenuSurfaceSection {
         NewActionGrid(
             actions =
@@ -111,7 +114,7 @@ internal fun AlbumMenuActionGrid(
                             },
                         ),
                     )
-                    if (!isLocalAlbum) {
+                    if (!isLocalAlbum && shareLink != null) {
                         add(
                             NewAction(
                                 icon = {
@@ -131,7 +134,7 @@ internal fun AlbumMenuActionGrid(
                                             type = "text/plain"
                                             putExtra(
                                                 Intent.EXTRA_TEXT,
-                                                "https://music.youtube.com/playlist?list=${album.album.playlistId}",
+                                                shareLink,
                                             )
                                         }
                                     context.startActivity(Intent.createChooser(intent, null))

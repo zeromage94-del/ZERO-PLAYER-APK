@@ -98,6 +98,7 @@ import re.muwmix.yuma.ui.component.YumaPopupSheet
 import re.muwmix.yuma.ui.main.LocalDatabase
 import re.muwmix.yuma.ui.main.LocalPlayerConnection
 import re.muwmix.yuma.ui.theme.LocalArchiveTuneFontFamily
+import re.muwmix.yuma.ui.trackLink
 import re.muwmix.yuma.utils.makeTimeString
 import re.muwmix.yuma.utils.reportException
 
@@ -331,7 +332,10 @@ fun ShowMediaInfoContent(
 
     val externalLinks = remember(videoId, encodedQuery) {
         listOf(
-            MediaInfoExternalLink("YouTube Music", "https://music.youtube.com/watch?v=$videoId"),
+            MediaInfoExternalLink(
+                "YouTube Music",
+                trackLink(videoId)?.takeIf { "youtube.com" in it } ?: "https://music.youtube.com/search?q=$encodedQuery",
+            ),
             MediaInfoExternalLink("Spotify", "https://open.spotify.com/search/$encodedQuery"),
             MediaInfoExternalLink("Apple Music", "https://music.apple.com/search?term=$encodedQuery"),
         )

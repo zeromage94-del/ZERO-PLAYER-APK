@@ -3,6 +3,12 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.40
+- Crossmix: músicas em streaming também têm o andamento (BPM) analisado, e não só as baixadas. A mescla é refeita com as batidas reais assim que a faixa termina de carregar.
+- Compartilhar: letras e faixas usam o link da fonte certa (YouTube Music ou Spotify), e playlists e álbuns sem link próprio não oferecem mais um endereço quebrado.
+- Audio Pass: Crossmix e Automix aparecem na lista do que impede o som bit-perfect. "Desligar estes" desliga a transição, e "Religar estes" traz de volta a mesma que estava ligada.
+- Desempenho: o banco de dados começa a abrir fora da thread principal, e a abertura do app e o fim de um download leem menos o disco nela.
+
 ## 2.0.39
 - Visual: a logo do Zero Player substitui o mascote anime em todo o app: aviso de atualização, listas vazias, card de retrospectiva, tela Gráficos, logs e capa das faixas sem imagem. O app também ficou menor.
 - Crossmix e Crossfade: o modo de transição escolhido vale do mesmo jeito em todo o app, o ajuste de tempo aprendido não se perde mais ao fechar, e trocar de faixa não deixa mais equalizadores e players antigos na memória.

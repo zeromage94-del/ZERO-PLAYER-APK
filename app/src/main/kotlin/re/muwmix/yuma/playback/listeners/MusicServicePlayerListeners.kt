@@ -257,6 +257,11 @@ internal class MusicServicePlayerListeners(
         playerStateHandler.onPlaybackParametersChanged(playbackParameters)
     }
 
+    override fun onIsLoadingChanged(isLoading: Boolean) {
+        super.onIsLoadingChanged(isLoading)
+        playerStateHandler.onIsLoadingChanged(isLoading)
+    }
+
     override fun onIsPlayingChanged(isPlaying: Boolean) {
         super.onIsPlayingChanged(isPlaying)
         playerStateHandler.onIsPlayingChanged(isPlaying)

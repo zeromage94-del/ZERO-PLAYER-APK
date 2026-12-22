@@ -27,6 +27,7 @@ import re.muwmix.yuma.playback.ExoDownloadService
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.state.PlayerUiState
 import re.muwmix.yuma.ui.theme.LocalArchiveTuneFontFamily
+import re.muwmix.yuma.ui.trackLink
 import re.muwmix.yuma.utils.rememberCanDownloadFlac
 
 @Composable
@@ -39,7 +40,8 @@ fun DownloadMenuContent(
         .getDownload(state.trackUrl)
         .collectAsStateWithLifecycle(initialValue = null)
 
-    val (externalDownloaderEnabled) = re.muwmix.yuma.utils.rememberPreference(
+    val trackLink = trackLink(state.trackUrl)
+    val (externalDownloaderPref) = re.muwmix.yuma.utils.rememberPreference(
         re.muwmix.yuma.constants.ExternalDownloaderEnabledKey,
         defaultValue = false
     )
@@ -47,6 +49,9 @@ fun DownloadMenuContent(
         re.muwmix.yuma.constants.ExternalDownloaderPackageKey,
         defaultValue = ""
     )
+
+    // um arquivo do aparelho não tem endereço para passar ao outro app
+    val externalDownloaderEnabled = externalDownloaderPref && trackLink != null
 
     val hasFlac = rememberCanDownloadFlac()
     val flacWorkInfos by WorkManager.getInstance(context)
@@ -231,7 +236,6 @@ fun DownloadMenuContent(
                 iconResId = R.drawable.download,
                 onClick = {
                     onDismissRequest()
-                    val url = "https://music.youtube.com/watch?v=${state.trackUrl}"
                     if (externalDownloaderPackage.isBlank()) {
                         android.widget.Toast.makeText(
                             context,
@@ -242,7 +246,7 @@ fun DownloadMenuContent(
                     }
                     val intent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
                         setPackage(externalDownloaderPackage)
-                        data = android.net.Uri.parse(url)
+                        data = android.net.Uri.parse(trackLink)
                         addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                     }
                     try {

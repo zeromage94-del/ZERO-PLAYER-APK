@@ -99,6 +99,11 @@ internal class PlayerStateHandler(
         }
     }
 
+    /** Uma faixa em streaming só pode ser analisada depois de carregada inteira, o que acontece no meio dela. */
+    fun onIsLoadingChanged(isLoading: Boolean) {
+        if (!isLoading) metadataDelegate.recheckCacheReadinessForCurrentAndNext()
+    }
+
     fun onPlayWhenReadyChanged(
         playWhenReady: Boolean,
         reason: Int,

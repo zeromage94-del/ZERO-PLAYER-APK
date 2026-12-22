@@ -28,6 +28,7 @@ import kotlinx.coroutines.launch
 import re.muwmix.yuma.download.DownloadDestinationTracker
 import re.muwmix.yuma.models.toMediaMetadata
 import re.muwmix.yuma.ui.main.LocalDatabase
+import re.muwmix.yuma.ui.trackLink
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -253,7 +254,7 @@ internal fun SongMenuDownloadItems(
             },
             onClick = {
                 onDismiss()
-                val url = "https://music.youtube.com/watch?v=${song.id}"
+                val url = trackLink(song.id) ?: return@NewMenuItem
                 if (externalDownloaderPackage.isBlank()) {
                     Toast
                         .makeText(

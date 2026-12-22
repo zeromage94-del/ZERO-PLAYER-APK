@@ -95,6 +95,11 @@ internal fun PlaylistMenuActionGrid(
     val shuffleText = stringResource(R.string.shuffle)
     val shareText = stringResource(R.string.share)
 
+    // uma playlist que só existe no app não tem endereço: sem ele o botão não aparece
+    val shareLink = (dbPlaylist ?: playlist).playlist.let { entity ->
+        entity.shareLink ?: entity.spotifyId?.let { "https://open.spotify.com/playlist/$it" }
+    }
+
     val primaryActions =
         remember(
             songs,
@@ -102,11 +107,11 @@ internal fun PlaylistMenuActionGrid(
             shuffleText,
             shareText,
             playlist.playlist.name,
-            dbPlaylist?.playlist?.browseId,
+            shareLink,
             onDismiss,
             playerConnection,
         ) {
-            listOf(
+            listOfNotNull(
                 NewAction(
                     icon = {
                         Icon(
@@ -151,27 +156,29 @@ internal fun PlaylistMenuActionGrid(
                         }
                     },
                 ),
-                NewAction(
-                    icon = {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_share),
-                            contentDescription = null,
-                            modifier = Modifier.size(28.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    },
-                    text = shareText,
-                    onClick = {
-                        onDismiss()
-                        val intent =
-                            Intent().apply {
-                                action = Intent.ACTION_SEND
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/playlist?list=${dbPlaylist?.playlist?.browseId}")
-                            }
-                        context.startActivity(Intent.createChooser(intent, null))
-                    },
-                ),
+                shareLink?.let { link ->
+                    NewAction(
+                        icon = {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_share),
+                                contentDescription = null,
+                                modifier = Modifier.size(28.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                        text = shareText,
+                        onClick = {
+                            onDismiss()
+                            val intent =
+                                Intent().apply {
+                                    action = Intent.ACTION_SEND
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, link)
+                                }
+                            context.startActivity(Intent.createChooser(intent, null))
+                        },
+                    )
+                },
             )
         }
 

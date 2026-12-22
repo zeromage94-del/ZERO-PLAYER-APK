@@ -16,6 +16,12 @@ internal fun trackShareText(trackId: String, title: String, artist: String): Str
     trackId.isBlank() -> null
     trackId.startsWith("local:") || trackId.isLocalMediaId() ->
         listOf(title, artist).filter { it.isNotBlank() }.joinToString(" - ").ifEmpty { null }
+    else -> trackLink(trackId)
+}
+
+/** O endereço da faixa na fonte dela. Null quando ela só existe neste aparelho. */
+internal fun trackLink(trackId: String): String? = when {
+    trackId.isBlank() || trackId.startsWith("local:") || trackId.isLocalMediaId() -> null
     LikeSourceResolver.isSpotifyId(trackId) ->
         LikeSourceResolver.extractCleanSpotifyId(trackId)?.let { "https://open.spotify.com/track/$it" }
     else -> "https://music.youtube.com/watch?v=$trackId"

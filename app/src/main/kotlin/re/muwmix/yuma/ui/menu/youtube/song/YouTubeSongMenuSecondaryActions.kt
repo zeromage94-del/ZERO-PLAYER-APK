@@ -41,6 +41,7 @@ import re.muwmix.yuma.models.toMediaMetadata
 import re.muwmix.yuma.playback.ExoDownloadService
 import re.muwmix.yuma.ui.component.MenuSurfaceSection
 import re.muwmix.yuma.ui.component.NewMenuItem
+import re.muwmix.yuma.ui.trackLink
 
 @Composable
 internal fun YouTubeSongDownloadSection(
@@ -153,7 +154,7 @@ internal fun YouTubeSongDownloadSection(
                 },
                 onClick = {
                     onDismiss()
-                    val url = "https://music.youtube.com/watch?v=${song.id}"
+                    val url = trackLink(song.id) ?: return@NewMenuItem
                     if (externalDownloaderPackage.isBlank()) {
                         Toast
                             .makeText(

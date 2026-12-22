@@ -35,4 +35,12 @@ class TrackShareTextTest {
     fun `without a track there is nothing to share`() {
         assertNull(share(""))
     }
+
+    @Test
+    fun `only a track with an address has a link`() {
+        assertEquals("https://music.youtube.com/watch?v=dQw4w9WgXcQ", trackLink("dQw4w9WgXcQ"))
+        assertEquals("https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC", trackLink("4uLU6hMCjMI75M1A2tKUQC"))
+        assertNull(trackLink("local:12"))
+        assertNull(trackLink(""))
+    }
 }
