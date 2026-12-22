@@ -76,4 +76,14 @@ class AudioRouteChangeTest {
         assertNull(AudioOutputs.kindOf(AudioDeviceInfo.TYPE_BLUETOOTH_SCO))
         assertEquals(Kind.BLUETOOTH, AudioOutputs.kindOf(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP))
     }
+
+    @Test
+    fun phoneSpeakerReportsTheSystemMixerRate() {
+        // Um FLAC de 96 kHz no alto-falante sai convertido para a taxa do sistema, e a tela precisa dizer isso.
+        assertEquals(48_000, phoneMixerRate(Kind.PHONE, 48_000))
+        assertEquals(48_000, phoneMixerRate(null, 48_000))
+        assertNull(phoneMixerRate(Kind.USB, 48_000))
+        assertNull(phoneMixerRate(Kind.BLUETOOTH, 48_000))
+        assertNull(phoneMixerRate(Kind.PHONE, null))
+    }
 }

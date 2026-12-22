@@ -328,6 +328,15 @@ class PoTokenExtractionActivity : ComponentActivity() {
 
                         webViewClient =
                             object : WebViewClient() {
+                                // Sem isto, a queda do renderizador do WebView fecha o app inteiro (e a música).
+                                override fun onRenderProcessGone(
+                                    view: WebView,
+                                    detail: android.webkit.RenderProcessGoneDetail,
+                                ): Boolean {
+                                    closeCanceled()
+                                    return true
+                                }
+
                                 override fun shouldOverrideUrlLoading(
                                     view: WebView?,
                                     request: WebResourceRequest?,

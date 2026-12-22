@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -63,6 +64,7 @@ fun YouTubePlaylistMenu(
     val context = LocalContext.current
     val database = LocalDatabase.current
     val downloadUtil = LocalDownloadUtil.current
+    val downloads by downloadUtil.downloads.collectAsStateWithLifecycle()
     val playerConnection = LocalPlayerConnection.current ?: return
     val syncUtils = LocalSyncUtils.current
     val dbPlaylist by database.playlistByBrowseId(playlist.id).collectAsStateWithLifecycle(initialValue = null)
@@ -83,7 +85,7 @@ fun YouTubePlaylistMenu(
     val notAddedList by remember { mutableStateOf(mutableListOf<MediaMetadata>()) }
 
     var downloadState by remember {
-        mutableStateOf(Download.STATE_STOPPED)
+        mutableIntStateOf(Download.STATE_STOPPED)
     }
     LaunchedEffect(songs) {
         if (songs.isEmpty()) return@LaunchedEffect
@@ -176,7 +178,7 @@ fun YouTubePlaylistMenu(
         speedDialPins = speedDialPins,
         onSpeedDialSongIdsChange = onSpeedDialSongIdsChange,
         downloadState = downloadState,
-        downloads = downloadUtil.downloads.value,
+        downloads = downloads,
         canSelect = canSelect,
         playerConnection = playerConnection,
         database = database,

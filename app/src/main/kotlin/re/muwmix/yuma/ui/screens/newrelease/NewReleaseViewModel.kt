@@ -30,6 +30,7 @@ import re.muwmix.yuma.utils.dataStore
 import re.muwmix.yuma.utils.get
 import re.muwmix.yuma.utils.reportException
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 
 @Immutable
 data class NewReleaseContent(
@@ -115,6 +116,8 @@ class NewReleaseViewModel
                         } else {
                             NewReleaseUiState.Success(content)
                         }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (t: Throwable) {
                     reportException(t)
                     _uiState.value = NewReleaseUiState.Error

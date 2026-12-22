@@ -30,7 +30,6 @@
     <string name="search_yt_music">دور في يوتيوب ميوزك…</string>
     <string name="search_library">دور في المكتبة…</string>
     <string name="filter_library">المكتبة</string>
-    <string name="filter_liked">عجبتني</string>
     <string name="filter_downloaded">متنزلة</string>
     <string name="filter_all">كله</string>
     <string name="filter_songs">الأغاني</string>
@@ -69,12 +68,7 @@
     <string name="delete_playlist_confirm">هل انت بجد عايز تمسح قائمة التشغيل \"%s\"؟</string>
     <string name="change_playlist_cover">غير غلاف القايمة</string>
     <string name="reset">إعادة ضبط</string>
-    <string name="translate">ترجم</string>
-    <string name="language_label">اللغة</string>
     <string name="lyrics">الكلمات</string>
-    <string name="translation_success">الكلمات اتحفظت</string>
-    <string name="translation_failed">الترجمة فشلت</string>
-    <string name="target_language">اللغة المستهدفة</string>
     <string name="save">حفظ</string>
     <string name="edit_playlist">عدل قايمة التشغيل</string>
     <string name="create_playlist">اعمل قايمة تشغيل</string>
@@ -99,15 +93,7 @@
     </plurals>
     <string name="loading_format">التنسيق بيحمل…</string>
     <string name="cancel_button">الغي</string>
-    <string name="ok_button">قشطة</string>
     <string name="custom">حسب ذوقك</string>
-    <string name="customized_background">خلفية على ذوقك</string>
-    <string name="customize_background_title">عدّل الخلفية على ذوقك</string>
-    <string name="add_image">ضيف صورة</string>
-    <string name="blur">تغبيش</string>
-    <string name="contrast">وضوح الألوان</string>
-    <string name="brightness">السطوع</string>
-    <string name="custom_value">قيمة على ذوقك</string>
     <string name="new_version_available">إصدار جديد متاح</string>
     <string name="updates">تحديثات</string>
     <string name="updates_subtitle_stable">النسخ المستقرة وملاحظات التحديث</string>
@@ -124,10 +110,5 @@
     <string name="remove_from_history">شيل من السجل</string>
     <string name="remove_from_playlist">شيل من القايمة</string>
     <string name="remove_from_queue">شيل من الدور</string>
-    <string name="removed_song_from_queue">\"%s\" اتشالت من الدور</string>
-    <string name="album_backdrop">طمس الخلفية</string>
-    <string name="album_backdrop_desc">عرض العمل الفني كخلفية ضبابية على المشغل</string>
-    <string name="backdrop_blur_amount">مقدار طمس الخلفية</string>
-    <string name="backdrop_blur_amount_value">%1$d%%</string>
     <string name="explore">استكشف</string>
 </resources>

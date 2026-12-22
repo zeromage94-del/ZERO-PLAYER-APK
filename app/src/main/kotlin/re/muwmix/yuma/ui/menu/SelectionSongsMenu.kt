@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.DownloadService
 import re.muwmix.yuma.ui.main.LocalDatabase
@@ -69,6 +70,7 @@ fun SelectionSongMenu(
     val context = LocalContext.current
     val database = LocalDatabase.current
     val downloadUtil = LocalDownloadUtil.current
+    val downloads by downloadUtil.downloads.collectAsStateWithLifecycle()
     val coroutineScope = rememberCoroutineScope()
     val playerConnection = LocalPlayerConnection.current ?: return
     val syncUtils = LocalSyncUtils.current
@@ -169,7 +171,7 @@ fun SelectionSongMenu(
         downloadState = downloadState,
         songPosition = songPosition,
         isFromCache = isFromCache,
-        downloads = downloadUtil.downloads.value,
+        downloads = downloads,
         playerConnection = playerConnection,
         database = database,
         syncUtils = syncUtils,

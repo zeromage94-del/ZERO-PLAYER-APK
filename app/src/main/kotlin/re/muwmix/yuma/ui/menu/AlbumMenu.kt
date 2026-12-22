@@ -20,6 +20,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -90,7 +91,7 @@ fun AlbumMenu(
     }
 
     var downloadState by remember {
-        mutableStateOf(STATE_STOPPED)
+        mutableIntStateOf(STATE_STOPPED)
     }
 
     LaunchedEffect(songs) {

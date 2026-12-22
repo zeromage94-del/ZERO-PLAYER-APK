@@ -42,9 +42,6 @@
     <string name="rc_story_repeat_plays_on">reproduções em %1$s</string>
     <string name="rc_story_discoveries_title">faixas novas descobertas</string>
     <string name="rc_story_discoveries_time">%1$s explorando</string>
-    <string name="rc_story_card_top_artists">ARTISTAS MAIS OUVIDOS</string>
-    <string name="rc_story_card_top_songs">MÚSICAS MAIS OUVIDAS</string>
-    <string name="rc_story_card_total_minutes">%1$d min</string>
     <string name="rc_story_card_number_one">FAIXA Nº 1 · %1$s</string>
     <string name="rc_story_card_top_moments">MELHORES MOMENTOS</string>
     <string name="rc_story_card_moment_artist">ARTISTA Nº 1</string>
@@ -97,11 +94,6 @@
         <item quantity="many">%1$d reproduções</item>
         <item quantity="other">%1$d reproduções</item>
     </plurals>
-    <string name="onb_add_profile_picture">Adicionar foto de perfil</string>
-    <string name="onb_profile_picture">Foto de perfil</string>
-    <string name="onb_card_id_of">CARTEIRINHA</string>
-    <string name="onb_card_profile_usr">OUVINTE</string>
-    <string name="onb_card_of_name">CARTEIRINHA DE %1$s</string>
     <string name="rc_home_entry_title">Sua retrospectiva %1$d chegou!</string>
     <string name="rc_home_entry_subtitle">%1$s ouvidos</string>
     <string name="rc_home_entry_dismiss">Dispensar retrospectiva</string>

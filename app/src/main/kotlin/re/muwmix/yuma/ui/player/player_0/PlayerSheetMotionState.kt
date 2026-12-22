@@ -19,6 +19,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -204,7 +205,7 @@ internal fun rememberPlayerSheetMotionScope(
     val translationY = remember { Animatable(collapsedY) }
     val expansionFraction = remember { Animatable(0f) }
     val visualOvershootScaleY = remember { Animatable(1f) }
-    val predictiveBackProgressState = remember { mutableStateOf(0f) }
+    val predictiveBackProgressState = remember { mutableFloatStateOf(0f) }
     val isSheetSettlingState = remember { mutableStateOf(false) }
     val predictiveBackProgressProvider = remember { { predictiveBackProgressState.value } }
 

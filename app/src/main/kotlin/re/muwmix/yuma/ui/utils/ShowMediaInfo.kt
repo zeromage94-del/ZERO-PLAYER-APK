@@ -93,6 +93,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.unit.IntOffset
 import re.muwmix.yuma.ui.component.LocalBottomSheetPageState
 import re.muwmix.yuma.ui.component.YumaPopupSheet
 import re.muwmix.yuma.ui.main.LocalDatabase
@@ -733,7 +734,7 @@ private fun MediaInfoTabSelector(
                 color = MaterialTheme.colorScheme.primaryContainer,
                 modifier = Modifier
                     .size(width = tabWidth, height = 36.dp)
-                    .offset(x = tabWidth * indicatorOffset),
+                    .offset { IntOffset((tabWidth * indicatorOffset).roundToPx(), 0) },
             ) {}
 
             Row(modifier = Modifier.fillMaxWidth()) {

@@ -47,9 +47,6 @@
     <string name="rc_story_discoveries_title">new tracks discovered</string>
     <string name="rc_story_discoveries_time">%1$s spent exploring</string>
 
-    <string name="rc_story_card_top_artists">TOP ARTISTS</string>
-    <string name="rc_story_card_top_songs">TOP SONGS</string>
-    <string name="rc_story_card_total_minutes">%1$d min</string>
     <string name="rc_story_card_number_one">#1 TRACK · %1$s</string>
     <string name="rc_story_card_top_moments">TOP MOMENTS</string>
     <string name="rc_story_card_moment_artist">#1 ARTIST</string>
@@ -108,11 +105,6 @@
         <item quantity="other">%1$d Plays</item>
     </plurals>
 
-    <string name="onb_add_profile_picture">Add profile picture</string>
-    <string name="onb_profile_picture">Profile picture</string>
-    <string name="onb_card_id_of">ID CARD</string>
-    <string name="onb_card_profile_usr">LISTENER</string>
-    <string name="onb_card_of_name">ID CARD OF %1$s</string>
 
     <string name="rc_home_entry_title">Your %1$d Recap is here!</string>
     <string name="rc_home_entry_subtitle">%1$s listened</string>

@@ -443,7 +443,8 @@ object AiTextService {
             ?.takeUnless { it.isNull("content") }
             ?.optString("content")
             ?.takeIf { it.isNotBlank() }
-            ?: throw AiServiceException("AI API returned an empty response")
+            // 502: o modelo gastou a resposta raciocinando ou falhou; vale tentar outro.
+            ?: throw AiServiceException("AI API returned an empty response", status = 502)
     }
 
     internal fun buildChatCompletionBody(

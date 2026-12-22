@@ -86,3 +86,12 @@ data class AudioSignalPathState(
         val isBitPerfect: Boolean = false,
     )
 }
+
+/**
+ * Taxa do mixer do sistema quando o som sai pelo próprio telefone: o Android converte para ela o que o app envia.
+ * A propriedade do sistema descreve só essa saída, então com fio, USB e Bluetooth a taxa fica sem palpite.
+ */
+internal fun phoneMixerRate(
+    activeKind: AudioOutputs.Kind?,
+    systemMixerRate: Int?,
+): Int? = systemMixerRate?.takeIf { it > 0 && (activeKind == null || activeKind == AudioOutputs.Kind.PHONE) }

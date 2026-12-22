@@ -597,11 +597,11 @@ class YtmSync
                                                 } catch (e: CancellationException) {
                                                     throw e
                                                 } catch (e: Exception) {
-                                                    Timber.tag(TAG).w("syncLikedAlbums: Failed to insert album ${album.id}", e)
+                                                    Timber.tag(TAG).w(e, "syncLikedAlbums: Failed to insert album ${album.id}")
                                                 }
                                             }
                                         }.onFailure { e ->
-                                            Timber.tag(TAG).w("syncLikedAlbums: Failed to fetch album ${album.id}", e)
+                                            Timber.tag(TAG).w(e, "syncLikedAlbums: Failed to fetch album ${album.id}")
                                         }
                                 } else if (dbAlbum.album.bookmarkedAt == null) {
                                     state.dbWriteSemaphore.withPermit {
@@ -989,7 +989,7 @@ class YtmSync
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    Timber.tag(TAG).w("syncPlaylist: Failed to fetch local songs", e)
+                    Timber.tag(TAG).w(e, "syncPlaylist: Failed to fetch local songs")
                     emptyList()
                 }
 
@@ -1010,7 +1010,7 @@ class YtmSync
                             Timber.tag(TAG).w("syncPlaylist: Playlist $playlistId no longer exists, skipping update")
                             return@withTransaction
                         }
-                        val existingSongIds = state.database.getSongsByIds(remoteIds).map { it.id }.toHashSet()
+                        val existingSongIds = remoteIds.chunked(500).flatMap { state.database.getSongsByIds(it) }.mapTo(HashSet()) { it.id }
                         state.database.clearPlaylist(playlistId)
                         var completedSongs = 0
                         songs.forEachIndexed { idx, song ->

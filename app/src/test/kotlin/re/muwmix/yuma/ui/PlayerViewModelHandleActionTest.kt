@@ -159,6 +159,19 @@ class PlayerViewModelHandleActionTest {
     }
 
     @Test
+    fun `play at the end of the queue starts again with one tap`() = runTest {
+        every { audioPlayer.playbackState } returns Player.STATE_ENDED
+        every { audioPlayer.playWhenReady } returns true
+
+        viewModel.handleAction(PlayerAction.PlayPause)
+
+        verify(exactly = 1) { audioPlayer.seekToDefaultPosition() }
+        verify(exactly = 1) { audioPlayer.playWhenReady = true }
+        verify(exactly = 0) { audioPlayer.pause() }
+        verify(exactly = 0) { audioPlayer.playWhenReady = false }
+    }
+
+    @Test
     fun `handleAction routes queue actions correctly`() = runTest {
         // Queue actions carry window uids, so the player needs a timeline whose window uids are 0..4.
         val timeline = mockk<Timeline>()

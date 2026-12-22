@@ -77,6 +77,7 @@ import re.muwmix.yuma.extensions.collect
 import re.muwmix.yuma.extensions.collectLatest
 import re.muwmix.yuma.extensions.currentMetadata
 import re.muwmix.yuma.extensions.toEnum
+import re.muwmix.yuma.extensions.togglePlayPause
 import re.muwmix.yuma.lyrics.LyricsHelper
 import re.muwmix.yuma.models.MediaMetadata
 import re.muwmix.yuma.playback.crossmix.effectiveAudioOffload
@@ -203,6 +204,10 @@ class MusicServiceLifecycle(
     private var idleStopJob: Job? = null
     private var hasCalledStartForeground = false
 
+    /** O serviço já foi iniciado (não só vinculado) e ainda não pediu para parar. */
+    var isStarted = false
+        private set
+
     private val bluetoothReceiver =
         object : BroadcastReceiver() {
             override fun onReceive(
@@ -246,6 +251,8 @@ class MusicServiceLifecycle(
         }
 
         if (player.mediaItemCount > 0) {
+            // No fim da fila, play() sozinho não toca nada.
+            if (player.playbackState == Player.STATE_ENDED) player.seekToDefaultPosition()
             player.prepare()
             player.play()
         }
@@ -327,6 +334,7 @@ class MusicServiceLifecycle(
         cancelIdleStop()
         delegate.stopForegroundService()
         hasCalledStartForeground = false
+        isStarted = false
         delegate.stopSelfService()
     }
 
@@ -686,6 +694,7 @@ class MusicServiceLifecycle(
         startId: Int,
         callSuper: () -> Unit,
     ): Int {
+        isStarted = true
         if (intent?.action == MusicServiceNotification.ACTION_MEDIA_NOTIFICATION_DISMISSED) {
             handleMediaNotificationDismissed(intent)
             return Service.START_NOT_STICKY
@@ -699,8 +708,14 @@ class MusicServiceLifecycle(
             return Service.START_NOT_STICKY
         }
 
-        ensureStartedAsForeground()
         val widgetAction = intent?.action?.takeIf { it.startsWith("re.muwmix.yuma.WIDGET_") }
+        if (widgetAction != null) {
+            // Como no carro: com a fila parada o serviço já saiu do primeiro plano, e quem chega por
+            // startForegroundService sem voltar a ele derruba o app.
+            hasCalledStartForeground = delegate.startForegroundPlaybackService() || hasCalledStartForeground
+        } else {
+            ensureStartedAsForeground()
+        }
         if (widgetAction != null && !delegate.queueRestoreCompleted.value) {
             // App fechado: o widget acorda o serviço antes da fila salva voltar; tocar agora não faria nada.
             scope.launch {
@@ -718,7 +733,7 @@ class MusicServiceLifecycle(
         val player = delegate.player
         when (action) {
             "re.muwmix.yuma.WIDGET_PLAY_PAUSE" -> {
-                if (player.isPlaying) player.pause() else player.play()
+                if (player.mediaItemCount > 0) player.togglePlayPause()
             }
 
             "re.muwmix.yuma.WIDGET_SKIP_NEXT" -> {
@@ -736,6 +751,12 @@ class MusicServiceLifecycle(
                     player.play()
                 }
             }
+        }
+        if (!hasResumablePlaybackNotification()) {
+            // Nada para tocar: tira o aviso provisório em vez de deixá-lo preso na barra.
+            delegate.stopForegroundService()
+            hasCalledStartForeground = false
+            scheduleStopIfIdle()
         }
     }
 

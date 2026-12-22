@@ -44,6 +44,7 @@ import kotlinx.coroutines.CancellationException
 import re.muwmix.yuma.ui.navigation.SettingsRoutes
 import re.muwmix.yuma.ui.screens.settings.components.YumaSettingsScaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,7 +73,9 @@ import re.muwmix.yuma.ui.theme.ThemePreviews
 import re.muwmix.yuma.ui.theme.TestThemeWrapper
 import re.muwmix.yuma.ui.utils.backToMain
 import re.muwmix.yuma.utils.ProxyUtils
+import re.muwmix.yuma.utils.isOnLocalNetwork
 import re.muwmix.yuma.utils.rememberEnumPreference
+import re.muwmix.yuma.utils.rememberLocalNetworkGate
 import re.muwmix.yuma.utils.rememberPreference
 import androidx.navigation.compose.rememberNavController
 import okhttp3.OkHttpClient
@@ -168,6 +171,13 @@ fun InternetSettings(navController: NavController) {
 
     var testingProxy by remember { mutableStateOf(false) }
     var testResult by remember { mutableStateOf<String?>(null) }
+
+    val localNetworkDenied = stringResource(R.string.local_network_permission)
+    val withLocalNetwork = rememberLocalNetworkGate(onDenied = { testResult = localNetworkDenied })
+    LaunchedEffect(proxyEnabled, proxyHost) {
+        // Sem a permissão, o Android 17 bloqueia um proxy da rede local e nada carrega.
+        if (proxyEnabled && isOnLocalNetwork(proxyHost)) withLocalNetwork {}
+    }
 
     val dnsProviders = remember { listOf("Cloudflare", "Google", "AdGuard", "Quad9", "Custom") }
     val proxyTypes = remember { listOf(Proxy.Type.HTTP, Proxy.Type.SOCKS) }

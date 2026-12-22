@@ -3,6 +3,14 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.42
+- Busca: as músicas embaixo do cartão de um artista mostram o nome dele, e não mais a duração.
+- Player, widget e Bluetooth: tocar no fim da fila recomeça com um toque só.
+- Caminho do sinal: no alto-falante, o app mostra a conversão que o Android faz (por exemplo, 96 kHz para 48 kHz), em vez de dizer que não há conversão.
+- Downloads: o resumo da playlist e da seleção usa o singular certo ("1 música").
+- Android 17: o app passa a seguir as regras novas do sistema. Com o app fechado, o play pelo widget continua com som, sem ser cortado pelo Android.
+- Rede local: no Android 17, a sincronização com o PC e o proxy na rede local pedem a permissão de dispositivos por perto, que o sistema passou a exigir.
+
 ## 2.0.41
 - IA: o Gemini pode ser usado com a sua própria chave gratuita, ao lado do OpenRouter Free. Quando um modelo está lotado ou lento, o app tenta outro sozinho. A chave fica criptografada no aparelho.
 - IA: crie uma playlist escrevendo o que quer ouvir, como "sertanejo animado para viagem, 2 horas". Na aba Biblioteca, toque em "Criar playlist com IA".

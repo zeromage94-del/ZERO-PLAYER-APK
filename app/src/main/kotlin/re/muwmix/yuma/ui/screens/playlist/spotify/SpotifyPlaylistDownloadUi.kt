@@ -53,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -131,12 +132,13 @@ internal fun PlaylistDownloadFormatDialog(
                 val freeLabel = freeBytes?.let {
                     " · " + stringResource(R.string.playlist_download_free_space, PlaylistDownloadProgressCalculator.formatBytes(it))
                 }.orEmpty()
+                val songCount = pluralStringResource(R.plurals.n_song, trackCount, trackCount)
                 Text(
                     text =
                         if (isSelection) {
-                            stringResource(R.string.selection_download_summary, trackCount, freeLabel)
+                            stringResource(R.string.selection_download_summary, songCount, freeLabel)
                         } else {
-                            stringResource(R.string.playlist_download_summary, playlistName, trackCount, freeLabel)
+                            stringResource(R.string.playlist_download_summary, playlistName, songCount, freeLabel)
                         },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

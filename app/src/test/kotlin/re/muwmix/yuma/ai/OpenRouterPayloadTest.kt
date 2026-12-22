@@ -286,6 +286,20 @@ class OpenRouterPayloadTest {
     }
 
     @Test
+    fun emptyAnswerTriesTheNextModel() =
+        kotlinx.coroutines.test.runTest {
+            val tried = mutableListOf<String>()
+            val answer =
+                AiTextService.withModelFallback(listOf(listOf("vazio"), listOf("bom"))) { models ->
+                    tried += models
+                    val content = if ("vazio" in models) "null" else "\"OK\""
+                    AiTextService.parseChatContent("""{"choices":[{"message":{"content":$content}}]}""")
+                }
+            assertEquals("OK", answer)
+            assertEquals(listOf("vazio", "bom"), tried)
+        }
+
+    @Test
     fun contentIsReadAndNullContentIsRejected() {
         assertEquals("OK", AiTextService.parseChatContent("""{"choices":[{"message":{"content":"OK"}}]}"""))
         assertTrue(

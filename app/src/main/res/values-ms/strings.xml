@@ -1,15 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="album_backdrop">Kabus latar belakang</string>
-    <string name="album_backdrop_desc">Tunjukkan karya seni sebagai latar belakang kabur pada pemain</string>
-    <string name="backdrop_blur_amount">Jumlah kabus latar belakang</string>
-    <string name="backdrop_blur_amount_value">%1$d%%</string>
     <string name="explore">Teroka</string>
     <string name="local_history">Setempat</string>
     <string name="remote_history">Jauh</string>
     <string name="charts">Carta</string>
     <string name="back_button_desc">Kembali</string>
-    <string name="no_title">Tiada judul</string>
     <string name="unknown_artist">Artis tidak diketahui</string>
     <string name="retry_button">Cuba semula</string>
     <string name="album_cover_desc">Muka album</string>
@@ -32,7 +27,7 @@
     <string name="share_lyrics">Kongsi lirik</string>
     <string name="share_as_text">Kongsi sebagai teks</string>
     <string name="share_as_image">Kongsi sebagai gambar</string>
-    <string name="max_selection_limit">Had pilihan maksimum</string>
+    <string name="max_selection_limit">Had pilihan maksimum: %1$d</string>
     <string name="share_selected">Kongsi yang dipilih</string>
     <string name="customize_colors">Tukar warna</string>
     <string name="more_options">Tetapan tambahan</string>
@@ -48,7 +43,6 @@
     <string name="assign_tags">Asing Tanda</string>
     <string name="assign_tags_to_playlists">Asingkan ke senarai main</string>
     <string name="no_tags_available">Tiada tanda. Cipta satu dahulu.</string>
-    <string name="manage_playlist_tags">Tanda senarai main</string>
     <string name="manage_playlist_tags_desc">Cipta dan urus tanda untuk susun senarai main</string>
     <string name="like_all">Suka semua</string>
     <string name="dislike_all">Tidak suka semua</string>
@@ -56,9 +50,5 @@
     <string name="link_copied">Pautan disalin ke clipboard</string>
     <string name="now_playing">Kini memainkan</string>
     <string name="close">Tutup</string>
-    <string name="minimum_volume">Suara Minimum</string>
-    <string name="maximum_volume">Suara Maksimum</string>
-    <string name="hide_player_thumbnail">Sorok Muka Pemain</string>
-    <string name="hide_player_thumbnail_desc">Tukar muka album dengan logo aplikasi pada pemain</string>
     <string name="show_tags_in_library">Tunjuk tanda dalam pustaka</string>
 </resources>

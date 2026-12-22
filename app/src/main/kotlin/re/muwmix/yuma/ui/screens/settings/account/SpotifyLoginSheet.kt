@@ -249,6 +249,15 @@ fun SpotifyLoginSheet(
 
                             webViewClient =
                                 object : WebViewClient() {
+                                    // Sem isto, a queda do renderizador do WebView fecha o app inteiro (e a música).
+                                    override fun onRenderProcessGone(
+                                        view: WebView,
+                                        detail: android.webkit.RenderProcessGoneDetail,
+                                    ): Boolean {
+                                        onDismiss()
+                                        return true
+                                    }
+
                                     override fun shouldOverrideUrlLoading(
                                         view: WebView,
                                         request: WebResourceRequest,
@@ -293,6 +302,7 @@ fun SpotifyLoginSheet(
                                     parentWebView = this,
                                     captureCookies = { url -> captureCookies(url) },
                                     onActiveWebViewChanged = { webView = it },
+                                    onRendererGone = onDismiss,
                                 )
                             mainWebView = this
                             resetSpotifyLoginSession(context, this) {
@@ -352,6 +362,7 @@ private class SpotifyLoginWebChromeClient(
     private val parentWebView: WebView,
     private val captureCookies: (String?) -> Boolean,
     private val onActiveWebViewChanged: (WebView) -> Unit,
+    private val onRendererGone: () -> Unit,
 ) : WebChromeClient() {
     override fun onCreateWindow(
         view: WebView,
@@ -370,6 +381,14 @@ private class SpotifyLoginWebChromeClient(
                 configureSpotifyLoginWebView()
                 webViewClient =
                     object : WebViewClient() {
+                        override fun onRenderProcessGone(
+                            view: WebView,
+                            detail: android.webkit.RenderProcessGoneDetail,
+                        ): Boolean {
+                            onRendererGone()
+                            return true
+                        }
+
                         override fun shouldOverrideUrlLoading(
                             view: WebView,
                             request: WebResourceRequest,
@@ -414,6 +433,7 @@ private class SpotifyLoginWebChromeClient(
                         parentWebView = view,
                         captureCookies = captureCookies,
                         onActiveWebViewChanged = onActiveWebViewChanged,
+                        onRendererGone = onRendererGone,
                     )
             }
 

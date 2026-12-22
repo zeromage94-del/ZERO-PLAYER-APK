@@ -258,19 +258,56 @@ interface AlbumDao {
     )
     fun albumsByPlayTime(ids: Collection<String>): Flow<List<Album>>
 
+    @Transaction
+    @SuppressWarnings(RoomWarnings.QUERY_MISMATCH)
+    @Query("SELECT * FROM album ORDER BY rowId")
+    fun everyAlbumByRowId(): Flow<List<Album>>
+
+    @Transaction
+    @SuppressWarnings(RoomWarnings.QUERY_MISMATCH)
+    @Query(
+        """
+        SELECT album.*
+        FROM album
+        LEFT JOIN song ON song.albumId = album.id
+        GROUP BY album.id
+        ORDER BY COALESCE(SUM(song.totalPlayTime), 0)
+        """,
+    )
+    fun everyAlbumByPlayTime(): Flow<List<Album>>
+
+    /** SQLite takes at most 999 parameters up to Android 11: larger sets are picked in memory, in the same order. */
+    private fun albumsOfLargeSet(
+        ids: Collection<String>,
+        sortType: AlbumSortType,
+    ): Flow<List<Album>> {
+        val wanted = ids.toHashSet()
+        val source = if (sortType == AlbumSortType.PLAY_TIME) everyAlbumByPlayTime() else everyAlbumByRowId()
+        return source.map { albums ->
+            val chosen = albums.filter { it.album.id in wanted }
+            when (sortType) {
+                AlbumSortType.YEAR -> chosen.sortedBy { it.album.year }
+                AlbumSortType.SONG_COUNT -> chosen.sortedBy { it.album.songCount }
+                AlbumSortType.LENGTH -> chosen.sortedBy { it.album.duration }
+                else -> chosen
+            }
+        }
+    }
+
     fun albumsByIds(
         ids: Collection<String>,
         sortType: AlbumSortType,
         descending: Boolean,
     ): Flow<List<Album>> {
         if (ids.isEmpty()) return flowOf(emptyList())
+        val isLarge = ids.size > 900
         return when (sortType) {
             AlbumSortType.CREATE_DATE -> {
-                albumsByRowId(ids)
+                if (isLarge) albumsOfLargeSet(ids, sortType) else albumsByRowId(ids)
             }
 
             AlbumSortType.NAME -> {
-                albumsByTitle(ids).map { albums ->
+                (if (isLarge) albumsOfLargeSet(ids, sortType) else albumsByTitle(ids)).map { albums ->
                     val collator = Collator.getInstance(Locale.getDefault())
                     collator.strength = Collator.PRIMARY
                     albums.sortedWith(compareBy(collator) { it.album.title })
@@ -278,7 +315,7 @@ interface AlbumDao {
             }
 
             AlbumSortType.ARTIST -> {
-                albumsByRowId(ids).map { albums ->
+                (if (isLarge) albumsOfLargeSet(ids, sortType) else albumsByRowId(ids)).map { albums ->
                     val collator = Collator.getInstance(Locale.getDefault())
                     collator.strength = Collator.PRIMARY
                     albums.sortedWith(compareBy(collator) { album -> album.artists.joinToString("") { artist -> artist.name } })
@@ -286,19 +323,19 @@ interface AlbumDao {
             }
 
             AlbumSortType.YEAR -> {
-                albumsByYear(ids)
+                if (isLarge) albumsOfLargeSet(ids, sortType) else albumsByYear(ids)
             }
 
             AlbumSortType.SONG_COUNT -> {
-                albumsBySongCount(ids)
+                if (isLarge) albumsOfLargeSet(ids, sortType) else albumsBySongCount(ids)
             }
 
             AlbumSortType.LENGTH -> {
-                albumsByDuration(ids)
+                if (isLarge) albumsOfLargeSet(ids, sortType) else albumsByDuration(ids)
             }
 
             AlbumSortType.PLAY_TIME -> {
-                albumsByPlayTime(ids)
+                if (isLarge) albumsOfLargeSet(ids, sortType) else albumsByPlayTime(ids)
             }
         }.map { albums ->
             albums.filter { album -> album.artists.none { it.blockedAt != null } }.reversed(descending)

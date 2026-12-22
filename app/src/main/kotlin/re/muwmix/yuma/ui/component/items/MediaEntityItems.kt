@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -126,7 +127,7 @@ fun AlbumListItem(
         }
 
         var downloadState by remember {
-            mutableStateOf(Download.STATE_STOPPED)
+            mutableIntStateOf(Download.STATE_STOPPED)
         }
 
         LaunchedEffect(songs) {
@@ -197,7 +198,7 @@ fun AlbumGridItem(
             database.albumSongs(album.id).collect { songs = it }
         }
 
-        var downloadState by remember { mutableStateOf(Download.STATE_STOPPED) }
+        var downloadState by remember { mutableIntStateOf(Download.STATE_STOPPED) }
 
         LaunchedEffect(songs) {
             if (songs.isEmpty()) return@LaunchedEffect

@@ -194,6 +194,16 @@ fun LoginScreen(
                         cookieManager.setAcceptThirdPartyCookies(this, true)
                         webViewClient =
                             object : WebViewClient() {
+                                // Sem isto, a queda do renderizador do WebView fecha o app inteiro (e a música).
+                                override fun onRenderProcessGone(
+                                    view: WebView,
+                                    detail: android.webkit.RenderProcessGoneDetail,
+                                ): Boolean {
+                                    extractionJob?.cancel()
+                                    navController.navigateUp()
+                                    return true
+                                }
+
                                 override fun shouldOverrideUrlLoading(
                                     view: WebView?,
                                     request: android.webkit.WebResourceRequest?,

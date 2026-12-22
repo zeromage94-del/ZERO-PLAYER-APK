@@ -12,6 +12,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -282,6 +283,8 @@ class LocalPlaylistViewModel
                     val p = playlist.first() ?: return@launch
                     val browseId = p.playlist.browseId ?: return@launch
                     syncUtils.syncPlaylistNow(browseId = browseId, playlistId = playlistId)
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     reportException(e)
                 } finally {
@@ -350,6 +353,8 @@ class LocalPlaylistViewModel
 
                         // Load first page of suggestions
                         loadNextSuggestionPage()
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         reportException(e)
                         if (_playlistSuggestions.value == null) {
@@ -483,6 +488,8 @@ class LocalPlaylistViewModel
                 suggestedSongIds.value = suggestedSongIds.value + song.id
 
                 true
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 reportException(e)
                 false
@@ -550,6 +557,8 @@ class LocalPlaylistViewModel
                         query = currentQuery.query,
                         hasMore = result.continuation != null || currentIndex < queries.size - 1,
                     )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 reportException(e)
             }
@@ -619,6 +628,8 @@ class LocalPlaylistViewModel
                             hasMore = result.continuation != null || currentSuggestions.currentQueryIndex < suggestionQueries.value.size - 1,
                         )
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 reportException(e)
             }

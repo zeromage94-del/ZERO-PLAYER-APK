@@ -157,7 +157,7 @@ class HistoryViewModel
 
             viewModelScope.launch(Dispatchers.IO) {
                 try {
-                    database.deleteEventsByIds(uniqueEventIds)
+                    uniqueEventIds.chunked(500).forEach { database.deleteEventsByIds(it) }
                 } catch (exception: CancellationException) {
                     throw exception
                 } catch (exception: Throwable) {

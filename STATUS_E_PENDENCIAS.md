@@ -1,9 +1,59 @@
 # ZERO PLAYER (Android): status e pendências
 
-Atualizado em 07/12/2026. Branch `claude/auditoria-1.4.4`, PR #13 (ainda não mesclado).
-Versão 1.4.4 (versionCode 16). O release sai sozinho quando o PR for mesclado na `main`, porque o push altera `app/build.gradle.kts`.
+Atualizado em 22/12/2026. Branch `main`, versão 2.0.41 (versionCode 70) mais as correções da auditoria de 22/12, ainda sem commit.
+O que mudou em cada versão está em `RELEASE_NOTES.md`. A seção 4 guarda o histórico até a 1.4.8.
 
-## 1. Feito e verificado
+## 1. Auditoria de 22/12/2026
+
+### Erros corrigidos
+- Play no fim da fila recomeça com um toque, no player, no widget e na reprodução automática por Bluetooth.
+- Widget: cada toque recoloca o serviço em primeiro plano, e o aviso não fica preso quando a fila está vazia.
+- IA: resposta vazia passa para o próximo modelo em vez de virar erro.
+- Telas com WebView (login do YouTube e do Spotify, PoToken): a queda do renderizador fecha só a tela, não o app.
+- PoToken: um motor morto é recriado no pedido seguinte.
+- Análise de faixas: registro corrompido no banco é refeito.
+- Android 8 e 9: a romanização por ICU, que exige Android 10, é pulada em vez de derrubar o app.
+- Android 8 a 11: consultas com mais de 999 IDs são divididas ou filtradas em memória (sincronização, playlists, histórico, busca e álbuns baixados).
+- Traduções: formatos inválidos em hindi, hebraico e urdu causavam erro ao montar o texto. Plurais em português e francês corrigidos.
+- Sair da tela no meio de um carregamento não é mais registrado como erro (playlist local, lançamentos e validação de backup).
+
+### Desempenho
+- `compose_compiler_config.conf` apontava para pacotes antigos. Os modelos do YouTube e do Spotify voltaram a ser estáveis para o Compose. Ao mudar esse arquivo, recompile com `--rerun`: a compilação incremental não refaz as telas já compiladas.
+- O WebView do PoToken é liberado quando o app vai para segundo plano, e o cache de análises guarda no máximo 100 faixas.
+- Menus de seleção, álbum e playlist acompanham o estado real dos downloads.
+- `app/src/main/baseline-prof.txt` vem do uso real num aparelho, e não mais de uma lista escrita à mão. O cabeçalho do arquivo mostra como gerar de novo.
+- 501 recursos sem uso removidos (textos em todos os idiomas e 71 arquivos de imagem).
+
+### Teste em aparelho com Android 17 (Galaxy, API 37, versão debug)
+- Regra rígida de áudio em segundo plano ligada (`cmd audio set-hardening enable`, a mesma exigida de quem usa targetSdk 37): tocar, pausar, voltar e pular faixa com o app em segundo plano, sem nenhum bloqueio.
+- Ações do widget enviadas por ADB com o app morto: tocar, próxima e pausar respondem, sem queda. Falta o toque no widget de verdade, na tela inicial.
+- Letras com tradução, fila, busca, biblioteca, playlist, notificação e troca natural de faixa: certos. As telas de login do YouTube e do Spotify abrem (sem entrar na conta).
+- Fluidez na versão debug (quadros lentos): busca 1,55%, playlist 4,36%, primeira abertura das abas 9,59%. A versão release instalada (2.0.41, antes destas correções) tinha 2,73%.
+- Erro achado e corrigido: na busca, as músicas embaixo do cartão de um artista mostravam a duração no lugar do nome dele.
+- Com YouTube Music, Spotify e Qobuz conectados:
+  - FLAC do Qobuz baixado com o app em segundo plano: 70,7 MB em 15 s, 24-bit/96 kHz. No PC, o arquivo decodifica inteiro sem erro e tem capa, ISRC e etiquetas.
+  - Opus/AAC do YouTube Music: a opção aparece junto de FLAC e MP3, e o download funciona em segundo plano.
+  - Curtidas e playlists do Spotify aparecem, e as curtidas tocam em FLAC 16-bit/44,1 kHz.
+- Erro achado e corrigido: no alto-falante, o "Caminho do sinal" dizia 96 kHz sem conversão, mas o Android converte para a taxa do sistema (48 kHz neste aparelho).
+- Texto "1 músicas" no diálogo de download corrigido.
+- `targetSdk` 37 (versão 2.0.42):
+  - `ACCESS_LOCAL_NETWORK` declarada e pedida na sincronização com o PC e no proxy da rede local. O pedido e a recusa da sincronização funcionam no aparelho; o proxy não foi testado nele.
+  - Erro achado e corrigido: com o app fechado, o play pelo widget ficava mudo uns 5 s depois. O app e a Media3 iniciavam o serviço de novo, e o Android retirava a permissão "em uso" dada pelo toque. `MusicService` agora ignora esse início repetido. Com `set-hardening enable`, tocar, pular, pausar e voltar ficam sem corte.
+
+## 2. Pendente (por prioridade)
+1. Baixar uma playlist inteira no aparelho e enviar alterações para o YouTube Music e o Spotify (curtir, editar playlist): não testado para não mexer nas contas.
+2. Com um aparelho Bluetooth ligado de verdade: reprodução automática por Bluetooth e modo carro com o app fechado.
+3. Tela apagada por muito tempo e fim da fila sem internet (o fim da fila tem só teste unitário).
+4. Modo carro e reprodução automática por Bluetooth com o app fechado, no Android 17: o serviço pode começar sem a permissão "em uso", e o Android recusa ou corta o som. Fazer o teste do item 2 também com `cmd audio set-hardening enable`; depois, desfazer com `clear-hardening`.
+
+## 3. Regras que valem para qualquer agente
+- Nunca contornar DRM, autenticação ou restrições. Só a conta Qobuz do próprio usuário.
+- Nunca converter MP3/AAC/Opus em FLAC e chamar de original. Nunca usar prévia de 30 s como download.
+- Nunca mostrar ou gravar tokens, cookies, App ID/Secret em código, logs, commits ou tela.
+- Nunca inventar resultado de teste. Nunca esconder erro com catch genérico.
+- Preservar biblioteca, banco, playlists e logins do usuário.
+
+## 4. Histórico até a 1.4.8
 
 ### Rodadas anteriores (já commitadas)
 - TIDAL/Monochrome removidos. Lossless vem só da conta Qobuz do próprio usuário.
@@ -108,14 +158,3 @@ Versão 1.4.4 (versionCode 16). O release sai sozinho quando o PR for mesclado n
   - `gfxinfo`: **Janky frames 75,03% (`v1.4.5`) → 57,69% (`v1.4.6`) → 46,90% (`v1.4.7`) → 32,59% (`v1.4.8`)** (-42,44 pp!), **50th: 44 ms**, **90th: 69 ms**, **99th: 150 ms**.
   - `playlist_download_jobs.json` (33 KB) persistido, `Tudao.m3u8` exportado, `MediaSession` sincronizado (`PLAYING`, `speed=1.0`), **0 crashes / 0 ANRs**.
   - Testes: `flaccore` 67/0 falhas, `app` 653/0 falhas (21 ignorados).
-
-## 2. Pendente (por prioridade)
-1. **Testes finais em aparelho físico:** Bluetooth/tela de bloqueio, áudio ouvido no alto-falante/fone, playlist completa de 300 faixas em FLAC (o emulador `zp35` só tinha ~1,5 GB livres) e YouTube Music Premium (256 kbps).
-2. **Mesclar o PR #13 na `main`** para publicar o release assinado (GitHub Actions).
-
-## 3. Regras que valem para qualquer agente
-- Nunca contornar DRM, autenticação ou restrições. Só a conta Qobuz do próprio usuário.
-- Nunca converter MP3/AAC/Opus em FLAC e chamar de original. Nunca usar prévia de 30 s como download.
-- Nunca mostrar ou gravar tokens, cookies, App ID/Secret em código, logs, commits ou tela.
-- Nunca inventar resultado de teste. Nunca esconder erro com catch genérico.
-- Preservar biblioteca, banco, playlists e logins do usuário.

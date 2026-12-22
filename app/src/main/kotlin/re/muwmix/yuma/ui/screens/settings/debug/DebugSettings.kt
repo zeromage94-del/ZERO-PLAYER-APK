@@ -77,6 +77,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -240,13 +243,13 @@ private fun DebugTimestampItem(
 private fun LogViewerPanel() {
     val allLogs by GlobalLog.logs.collectAsStateWithLifecycle()
     var logcatEntries by remember { mutableStateOf<List<LogEntry>>(emptyList()) }
-    var clearTimestamp by remember { mutableStateOf(0L) }
+    var clearTimestamp by remember { mutableLongStateOf(0L) }
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val exportInProgress = remember { AtomicBoolean(false) }
 
-    var filterMode by remember { mutableStateOf(1) }
+    var filterMode by remember { mutableIntStateOf(1) }
     var selectedLevels by remember {
         mutableStateOf(setOf(Log.INFO, Log.WARN, Log.ERROR))
     }
@@ -902,10 +905,10 @@ private fun NerdStatsSection(playerConnection: re.muwmix.yuma.playback.PlayerCon
     val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
     val player = playerConnection.player
 
-    var bufferPercentage by remember { mutableStateOf(0) }
-    var bufferedPosition by remember { mutableStateOf(0L) }
-    var currentPosition by remember { mutableStateOf(0L) }
-    var playbackSpeed by remember { mutableStateOf(1.0f) }
+    var bufferPercentage by remember { mutableIntStateOf(0) }
+    var bufferedPosition by remember { mutableLongStateOf(0L) }
+    var currentPosition by remember { mutableLongStateOf(0L) }
+    var playbackSpeed by remember { mutableFloatStateOf(1.0f) }
 
     LaunchedEffect(Unit) {
         while (isActive) {

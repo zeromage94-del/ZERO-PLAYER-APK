@@ -9,6 +9,7 @@ package re.muwmix.yuma.lyrics.language
 import re.muwmix.yuma.lyrics.model.LyricsEntry
 
 import android.icu.text.Transliterator
+import android.os.Build
 import com.atilika.kuromoji.ipadic.Tokenizer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -813,10 +814,13 @@ object Romanizer {
             else -> "none"
         }
 
-    private suspend fun romanizeWithIcu(text: String): String =
-        withContext(Dispatchers.Default) {
+    /** O Transliterator só existe a partir do Android 10; antes disso a letra fica sem romanização. */
+    private suspend fun romanizeWithIcu(text: String): String? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+        return withContext(Dispatchers.Default) {
             genericRomanizationTransliterator.get().transliterate(text)
         }
+    }
 
     private fun normalizeRomanizedText(
         original: String,

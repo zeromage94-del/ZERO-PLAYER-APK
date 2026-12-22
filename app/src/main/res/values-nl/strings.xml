@@ -1,9 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="album_backdrop">Achtergrondvervaging</string>
-    <string name="album_backdrop_desc">Toon artwork als vervaagde achtergrond op de speler</string>
-    <string name="backdrop_blur_amount">Hoeveelheid achtergrondvervaging</string>
-    <string name="backdrop_blur_amount_value">%1$d%%</string>
     <string name="home">Startpagina</string>
     <string name="songs">Liedjes</string>
     <string name="artists">Artiesten</string>
@@ -30,7 +26,6 @@
     <string name="search_yt_music">Zoeken op YouTube Music</string>
     <string name="search_library">Zoek in bibliotheek</string>
     <string name="filter_library">Bibliotheek</string>
-    <string name="filter_liked">Leuk gevonden</string>
     <string name="filter_downloaded">Gedownload</string>
     <string name="filter_all">Alles</string>
     <string name="filter_songs">Liedjes</string>
@@ -42,10 +37,7 @@
     <string name="filter_featured_playlists">Aanbevolen afspeellijsten</string>
     <string name="no_results_found">Geen resultaten gevonden</string>
     <string name="top_results">Topresultaten</string>
-    <string name="library_title">Jouw Bibliotheek</string>
-    <string name="library_subtitle">Jouw muziek, speciaal voor jou geordend</string>
     <string name="library_playlists_subtitle">Al je afspeellijsten, netjes voor je geordend</string>
-    <string name="library_songs_subtitle">Al je liedjes, overzichtelijk voor je gerangschikt</string>
     <string name="library_artists_subtitle">Al je artiesten, op één plek</string>
     <string name="library_albums_subtitle">Al je albums, overzichtelijk geordend</string>
     <string name="most_played_badge">MEEST GESPEELD</string>
@@ -70,7 +62,6 @@
     <string name="your_playlists">Jouw Afspeellijsten</string>
     <string name="see_all">Alles bekijken</string>
     <string name="your_artists">Jouw Artiesten</string>
-    <string name="all_songs">Alle Liedjes</string>
     <string name="newest_first">Nieuwste eerst</string>
     <string name="oldest_first">Oudste eerst</string>
     <string name="sort_a_to_z">A → Z</string>
@@ -80,10 +71,6 @@
     <string name="recently_added">Onlangs toegevoegd</string>
     <string name="sort_descending">Aflopend sorteren</string>
     <string name="sort_ascending">Oplopend sorteren</string>
-    <string name="your_collection">Jouw Collectie</string>
-    <string name="playing_desc">Spelen</string>
-    <string name="tracks_label">nummers</string>
-    <string name="song_singular">Liedje</string>
     <string name="more_playlists_desc">Meer Afspeellijsten</string>
     <string name="more_label">Meer</string>
     <string name="tracks_count_label">Aantal nummers</string>
@@ -173,9 +160,6 @@
     <string name="remove_from_history">Verwijderen uit geschiedenis</string>
     <string name="remove_from_playlist">Verwijderen uit afspeellijst</string>
     <string name="remove_from_queue">Verwijderen uit wachtrij</string>
-    <string name="removed_song_from_queue">“%s” uit de wachtrij verwijderd</string>
-    <string name="removed_n_songs_from_queue">%d nummers uit de wachtrij verwijderd</string>
-    <string name="search_online">Online zoeken</string>
     <string name="tempo_and_pitch">Tempo en Toonhoogte</string>
     <string name="tempo">Tempo</string>
     <string name="pitch">Toonhoogte</string>
@@ -196,21 +180,12 @@
     <string name="bitrate">Bitsnelheid</string>
     <string name="sample_rate">Samplesnelheid</string>
     <string name="loudness">Geluidssterkte</string>
-    <string name="volume">Volume</string>
     <string name="file_size">Bestandsgrootte</string>
     <string name="unknown">Onbekend</string>
     <string name="copied">Gekopieerd naar klembord</string>
-    <string name="search_lyrics">Zoeken naar songtekst</string>
-    <string name="lyrics_synced_badge">Gesynchroniseerd</string>
-    <string name="lyrics_search_plain_badge">Gewoon</string>
-    <string name="lyrics_searching_providers">Aanbieders zoeken</string>
-    <string name="lyrics_search_still_searching">Nog steeds aan het zoeken</string>
-    <string name="lyrics_search_results_count">%1$d resultaten</string>
-    <string name="lyrics_search_result_stats">%1$d regels, %2$d tekens</string>
     <string name="edit_song">Liedje bewerken</string>
     <string name="song_title">Titel van liedje</string>
     <string name="song_artists">Artiesten op nummer</string>
-    <string name="unsupported_language">Niet-ondersteunde taal: %1$s</string>
     <string name="save">Opslaan</string>
     <string name="edit_playlist">Afspeellijst bewerken</string>
     <string name="create_playlist">Afspeellijst samenstellen</string>

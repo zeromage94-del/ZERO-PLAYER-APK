@@ -76,6 +76,7 @@ import re.muwmix.yuma.ui.component.PreferenceGroup
 import re.muwmix.yuma.ui.menu.AddToPlaylistDialogOnline
 import re.muwmix.yuma.ui.menu.LoadingScreen
 import re.muwmix.yuma.ui.utils.backToMain
+import re.muwmix.yuma.utils.rememberLocalNetworkGate
 import re.muwmix.yuma.utils.rememberPreference
 import re.muwmix.yuma.storage.BackupCategory
 import re.muwmix.yuma.storage.BackupRestoreViewModel
@@ -129,6 +130,8 @@ fun BackupAndRestore(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    val localNetworkDenied = stringResource(R.string.local_network_permission)
+    val withLocalNetwork = rememberLocalNetworkGate(onDenied = { lanSyncMessage = localNetworkDenied })
 
     LaunchedEffect(Unit) {
         viewModel.backupEvent.collect { message ->
@@ -284,23 +287,25 @@ fun BackupAndRestore(
                 TextButton(
                     enabled = !lanSyncBusy && lanSyncUrl.isNotBlank(),
                     onClick = {
-                        lanSyncBusy = true
-                        lanSyncMessage = null
-                        coroutineScope.launch {
-                            val res = viewModel.pullLanSyncFromPc(lanSyncUrl)
-                            lanSyncBusy = false
-                            res.onSuccess { (bundle, songs) ->
-                                showLanSyncDialog = false
-                                importedSongs.clear()
-                                importedSongs.addAll(songs)
-                                if (importedSongs.isNotEmpty()) {
-                                    showChoosePlaylistDialogOnline = true
+                        withLocalNetwork {
+                            lanSyncBusy = true
+                            lanSyncMessage = null
+                            coroutineScope.launch {
+                                val res = viewModel.pullLanSyncFromPc(lanSyncUrl)
+                                lanSyncBusy = false
+                                res.onSuccess { (bundle, songs) ->
+                                    showLanSyncDialog = false
+                                    importedSongs.clear()
+                                    importedSongs.addAll(songs)
+                                    if (importedSongs.isNotEmpty()) {
+                                        showChoosePlaylistDialogOnline = true
+                                    }
+                                    snackbarHostState.showSnackbar(
+                                        context.getString(R.string.lan_sync_pull_success, bundle.favorites.size, bundle.playlists.size),
+                                    )
+                                }.onFailure { err ->
+                                    lanSyncMessage = context.getString(R.string.lan_sync_error, err.message ?: "erro")
                                 }
-                                snackbarHostState.showSnackbar(
-                                    context.getString(R.string.lan_sync_pull_success, bundle.favorites.size, bundle.playlists.size),
-                                )
-                            }.onFailure { err ->
-                                lanSyncMessage = context.getString(R.string.lan_sync_error, err.message ?: "erro")
                             }
                         }
                     },
@@ -311,18 +316,20 @@ fun BackupAndRestore(
                 TextButton(
                     enabled = !lanSyncBusy && lanSyncUrl.isNotBlank(),
                     onClick = {
-                        lanSyncBusy = true
-                        lanSyncMessage = null
-                        coroutineScope.launch {
-                            val res = viewModel.pushLanSyncToPc(lanSyncUrl)
-                            lanSyncBusy = false
-                            res.onSuccess { (favCount, plCount) ->
-                                showLanSyncDialog = false
-                                snackbarHostState.showSnackbar(
-                                    context.getString(R.string.lan_sync_push_success, favCount, plCount),
-                                )
-                            }.onFailure { err ->
-                                lanSyncMessage = context.getString(R.string.lan_sync_error, err.message ?: "erro")
+                        withLocalNetwork {
+                            lanSyncBusy = true
+                            lanSyncMessage = null
+                            coroutineScope.launch {
+                                val res = viewModel.pushLanSyncToPc(lanSyncUrl)
+                                lanSyncBusy = false
+                                res.onSuccess { (favCount, plCount) ->
+                                    showLanSyncDialog = false
+                                    snackbarHostState.showSnackbar(
+                                        context.getString(R.string.lan_sync_push_success, favCount, plCount),
+                                    )
+                                }.onFailure { err ->
+                                    lanSyncMessage = context.getString(R.string.lan_sync_error, err.message ?: "erro")
+                                }
                             }
                         }
                     },
@@ -349,16 +356,18 @@ fun BackupAndRestore(
                 TextButton(
                     enabled = !lanSyncBusy,
                     onClick = {
-                        lanSyncBusy = true
-                        lanSyncMessage = null
-                        coroutineScope.launch {
-                            val discovered = viewModel.discoverLanSyncPc()
-                            lanSyncBusy = false
-                            discovered.onSuccess { peer ->
-                                lanSyncUrl = peer.url
-                                lanSyncMessage = context.getString(R.string.lan_sync_detected_pc, peer.deviceName)
-                            }.onFailure {
-                                lanSyncMessage = context.getString(R.string.lan_sync_not_found)
+                        withLocalNetwork {
+                            lanSyncBusy = true
+                            lanSyncMessage = null
+                            coroutineScope.launch {
+                                val discovered = viewModel.discoverLanSyncPc()
+                                lanSyncBusy = false
+                                discovered.onSuccess { peer ->
+                                    lanSyncUrl = peer.url
+                                    lanSyncMessage = context.getString(R.string.lan_sync_detected_pc, peer.deviceName)
+                                }.onFailure {
+                                    lanSyncMessage = context.getString(R.string.lan_sync_not_found)
+                                }
                             }
                         }
                     },

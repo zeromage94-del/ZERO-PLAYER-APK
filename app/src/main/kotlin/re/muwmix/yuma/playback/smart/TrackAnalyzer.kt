@@ -11,6 +11,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import java.io.File
+import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToLong
 import kotlinx.coroutines.CoroutineScope
@@ -43,7 +44,16 @@ internal interface TrackAnalyzerEntryPoint {
 object TrackAnalyzer : AnalysisStore {
     private const val KICK_OFF_COOLDOWN_MS = 10_000L
     private val analyzerScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val memoryCache = ConcurrentHashMap<String, TrackAnalysisResult>()
+    private const val MAX_MEMORY_ENTRIES = 100
+
+    /** Só as faixas usadas por último: cada resultado carrega o JSON inteiro da análise, e o resto está no banco. */
+    private val memoryCache: MutableMap<String, TrackAnalysisResult> =
+        Collections.synchronizedMap(
+            object : LinkedHashMap<String, TrackAnalysisResult>(16, 0.75f, true) {
+                override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, TrackAnalysisResult>): Boolean =
+                    size > MAX_MEMORY_ENTRIES
+            },
+        )
     private val inFlight = ConcurrentHashMap<String, Deferred<TrackAnalysisResult?>>()
     private val lastKickTimestamps = ConcurrentHashMap<String, Long>()
     private val analysisSemaphore = Semaphore(2)
@@ -94,7 +104,7 @@ object TrackAnalyzer : AnalysisStore {
 
         if (cachedDb != null) {
             val result = toResult(cachedDb)
-            if (result.contentEndTime in 1.0..35.0 && result.mixOutTime in 1.0..35.0) {
+            if (result.isTruncated()) {
                 Timber.tag("TrackAnalyzer").w("Ignoring corrupted short analysis in Room for trackId=$trackId contentEnd=${result.contentEndTime}")
             } else if (result.rawJson.isBlank() || result.bpm <= 0.0) {
                 Timber.tag("TrackAnalyzer").w("Ignoring corrupted DB entry without rawJson or BPM")
@@ -107,6 +117,10 @@ object TrackAnalyzer : AnalysisStore {
         }
         return null
     }
+
+    /** Gravada quando só o começo da faixa tinha sido lido: o fim da música aparece nos primeiros segundos. */
+    private fun TrackAnalysisResult.isTruncated(): Boolean =
+        contentEndTime in 1.0..35.0 && mixOutTime in 1.0..35.0
 
     fun putCached(trackId: String, result: TrackAnalysisResult) {
         memoryCache[trackId] = result
@@ -322,8 +336,8 @@ object TrackAnalyzer : AnalysisStore {
                             }
                         }.getOrNull()
 
-                        if (cachedDb != null) {
-                            val result = toResult(cachedDb)
+                        val result = cachedDb?.let(::toResult)?.takeUnless { it.isTruncated() || it.rawJson.isBlank() }
+                        if (result != null) {
                             Timber.tag("TrackAnalyzer").d("Room hit trackId=$trackId bpm=${result.bpm} mixOut=${result.mixOutTime}")
                             memoryCache[trackId] = result
                             _analysisEvents.tryEmit(trackId to result)
@@ -336,7 +350,7 @@ object TrackAnalyzer : AnalysisStore {
                             Timber.tag("TrackAnalyzer").d("Analysing $trackId, PLAYBACK")
                         }
 
-                        Timber.tag("BPM_DEBUG").e("STARTING C++ ANALYSIS: track=$trackId")
+                        Timber.tag("BPM_DEBUG").d("STARTING C++ ANALYSIS: track=$trackId")
 
                         analysisSemaphore.withPermit {
                             memoryCache[trackId]?.let { cached ->
@@ -365,7 +379,7 @@ object TrackAnalyzer : AnalysisStore {
                                 return@withPermit null
                             }
 
-                            Timber.tag("BPM_DEBUG").e("C++ RETURNED: track=$trackId, bpm=${headResult.bpm}, jsonLength=${headResult.rawJson.length}")
+                            Timber.tag("BPM_DEBUG").d("C++ RETURNED: track=$trackId, bpm=${headResult.bpm}, jsonLength=${headResult.rawJson.length}")
 
                             val durationMs = if (durationSeconds != null && durationSeconds > 0.0) {
                                 (durationSeconds * 1000.0).roundToLong()
@@ -405,7 +419,7 @@ object TrackAnalyzer : AnalysisStore {
                                 finalResult
                             }
 
-                            Timber.tag("BPM_DEBUG").w("Track: $trackId, duration: $durationSeconds, isFullDurationKnown: $isFullDurationKnown, json length: ${sanitizedResult.rawJson.length}, has beats: ${sanitizedResult.rawJson.contains("\"beats\"")}")
+                            Timber.tag("BPM_DEBUG").d("Track: $trackId, duration: $durationSeconds, isFullDurationKnown: $isFullDurationKnown, json length: ${sanitizedResult.rawJson.length}, has beats: ${sanitizedResult.rawJson.contains("\"beats\"")}")
 
                             Timber.tag("TrackAnalyzer").d(
                                 "Analysed $trackId in ${System.currentTimeMillis() - startedMs}ms " +

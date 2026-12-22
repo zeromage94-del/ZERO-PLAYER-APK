@@ -35,6 +35,7 @@ import re.muwmix.yuma.playback.session.*
 import android.app.ActivityManager
 import android.app.NotificationManager
 import android.bluetooth.BluetoothDevice
+import android.content.ComponentName
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -1133,7 +1134,11 @@ class MusicService :
                 isFloatOutput = !proc.dithered && (decoderFloat || audioOutputs.floatAllowed),
             )
             else -> {
-                val mixerRate = mixer?.sampleRate ?: audioOutputs.fixedOutputRate ?: 0
+                val mixerRate =
+                    mixer?.sampleRate
+                        ?: audioOutputs.fixedOutputRate
+                        ?: phoneMixerRate(route.devices.firstOrNull { it.isActive }?.kind, audioOutputs.systemMixerRate)
+                        ?: 0
                 val androidResampling = mixerRate > 0 && decoderRate > 0 && mixerRate != decoderRate
                 AudioSignalPathState.ResamplerStage(
                     isActive = androidResampling,
@@ -1613,6 +1618,20 @@ class MusicService :
     override fun saveFinalQueueDetached() {
         queuePersistenceStore.saveFinalQueueDetached(App.applicationScopeOrNull() ?: finalSaveFallbackScope)
     }
+    // O app e a Media3 iniciam este serviço de novo a cada play ou aviso. Com o app fechado, o Android 17 trata
+    // esse início como vindo do segundo plano, tira a permissão "em uso" dada pelo toque no widget e corta o som.
+    override fun startService(service: Intent): ComponentName? =
+        if (isRedundantSelfStart(service)) service.component else super.startService(service)
+
+    override fun startForegroundService(service: Intent): ComponentName? =
+        if (isRedundantSelfStart(service)) service.component else super.startForegroundService(service)
+
+    private fun isRedundantSelfStart(intent: Intent): Boolean =
+        android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q &&
+            intent.component?.className == MusicService::class.java.name &&
+            serviceLifecycle.isStarted &&
+            foregroundServiceType != android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_NONE
+
     override fun startForegroundPlaybackService(): Boolean = serviceSessionHolder.startForegroundPlaybackService(this)
     override fun stopForegroundService() = serviceSessionHolder.stopForegroundService(this)
     override fun stopSelfService() = stopSelf()

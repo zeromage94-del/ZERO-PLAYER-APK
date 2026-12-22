@@ -177,6 +177,8 @@ private fun MusicResponsiveListItemRenderer.watchEndpoint(): WatchEndpoint? =
 
 private fun List<Run>?.toArtists(): List<Artist> =
     this
+        // Embaixo do cartão de um artista a linha é só "Música • 5:02": a duração não é um artista.
+        ?.takeUnless { it.singleOrNull()?.run { navigationEndpoint == null && text.parseTime() != null } == true }
         ?.oddElements()
         ?.map {
             Artist(

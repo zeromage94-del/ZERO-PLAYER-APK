@@ -212,7 +212,8 @@ object BotGuardTokenGenerator {
 
     /**
      * Release the WebView to free memory (~50 MB).
-     * Call from `onTrimMemory(TRIM_MEMORY_UI_HIDDEN)` or similar.
+     * Called from `App.onTrimMemory` at `TRIM_MEMORY_BACKGROUND`: never while music plays, because a
+     * foreground service keeps the process out of the background list.
      * The engine is recreated on the next [mintToken] call.
      */
     suspend fun onAppBackgrounded() {
@@ -354,7 +355,8 @@ object BotGuardTokenGenerator {
             )
         private lateinit var expiry: Instant
 
-        val isExpired: Boolean get() = Instant.now().isAfter(expiry)
+        /** Fechado (renderizador do WebView morto) conta como vencido: não responde mais e só um motor novo serve. */
+        val isExpired: Boolean get() = closed.get() || Instant.now().isAfter(expiry)
 
         fun startBootstrap() {
             scope.launch(exceptionHandler) {

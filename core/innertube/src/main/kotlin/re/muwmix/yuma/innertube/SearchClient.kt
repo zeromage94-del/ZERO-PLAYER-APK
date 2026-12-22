@@ -87,12 +87,7 @@ object SearchClient : YouTubeSearchFacade {
                 content.musicCardShelfRenderer?.let { renderer ->
                     topItems +=
                         listOfNotNull(SearchSummaryPage.fromMusicCardShelfRenderer(renderer))
-                            .plus(
-                                renderer.contents
-                                    ?.mapNotNull { it.musicResponsiveListItemRenderer }
-                                    ?.mapNotNull { SearchSummaryPage.fromMusicResponsiveListItemRenderer(it) }
-                                    .orEmpty(),
-                            )
+                            .plus(SearchSummaryPage.cardShelfItems(renderer))
                     return@forEach
                 }
 

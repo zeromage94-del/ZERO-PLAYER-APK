@@ -41,7 +41,6 @@
     <string name="search_yt_music">யூடியூப் மியூசிக்கில் தேடு</string>
     <string name="search_library">தேடல் லைப்ரரி</string>
     <string name="filter_library">லைப்ரரி</string>
-    <string name="filter_liked">விருப்பமானவை</string>
     <string name="filter_downloaded">பதிவிறக்கப்பட்டவை</string>
     <string name="filter_all">அனைத்தும்</string>
     <string name="filter_songs">பாடல்கள்</string>
@@ -53,10 +52,7 @@
     <string name="filter_featured_playlists">சிறப்புப் பிளேலிஸ்ட்கள்</string>
     <string name="no_results_found">முடிவுகள் எதுவும் காணப்படவில்லை</string>
     <string name="top_results">சிறந்த முடிவுகள்</string>
-    <string name="library_title">உங்கள் லைப்ரரி</string>
-    <string name="library_subtitle">உங்கள் இசை, உங்களுக்காக தொகுக்கப்பட்டது</string>
     <string name="library_playlists_subtitle">உங்கள் பிளேலிஸ்ட்கள் அனைத்தும் உங்களுக்காக தொகுக்கப்பட்டுள்ளன</string>
-    <string name="library_songs_subtitle">உங்கள் பாடல்கள் அனைத்தும், உங்களுக்காகத் தொகுக்கப்பட்டுள்ளன.</string>
     <string name="library_artists_subtitle">உங்கள் கலைஞர்கள் அனைவரும் ஒரே இடத்தில்</string>
     <string name="library_albums_subtitle">உங்கள் ஆல்பங்கள் அனைத்தும், நேர்த்தியாக தொகுக்கப்பட்டுள்ளன</string>
     <string name="most_played_badge">அதிகம் இசைக்கப்பட்டவை</string>
@@ -81,7 +77,6 @@
     <string name="your_playlists">உங்கள் பிளேலிஸ்ட்கள்</string>
     <string name="see_all">அனைத்தையும் காண்க</string>
     <string name="your_artists">உங்கள் கலைஞர்கள்</string>
-    <string name="all_songs">அனைத்துப் பாடல்கள்</string>
     <string name="newest_first">புதியவை முதலில்</string>
     <string name="oldest_first">பழையவை முதலில்</string>
     <string name="sort_a_to_z">A → Z</string>
@@ -91,10 +86,6 @@
     <string name="recently_added">சமீபத்தில் சேர்க்கப்பட்டவை</string>
     <string name="sort_descending">இறங்குவரிசையில் வரிசைப்படுத்து</string>
     <string name="sort_ascending">ஏறுவரிசையில் வரிசைப்படுத்து</string>
-    <string name="your_collection">உங்கள் தொகுப்பு</string>
-    <string name="playing_desc">ஒலிக்கப்படுவது</string>
-    <string name="tracks_label">பாடல்கள்</string>
-    <string name="song_singular">பாடல்</string>
     <string name="more_playlists_desc">மேலும் பிளேலிஸ்ட்கள்</string>
     <string name="more_label">மேலும்</string>
     <string name="tracks_count_label">பாடல்களின் எண்ணிக்கை</string>

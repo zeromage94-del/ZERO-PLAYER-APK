@@ -79,6 +79,7 @@ fun YouTubeAlbumMenu(
     val context = LocalContext.current
     val database = LocalDatabase.current
     val downloadUtil = LocalDownloadUtil.current
+    val downloads by downloadUtil.downloads.collectAsStateWithLifecycle()
     val playerConnection = LocalPlayerConnection.current ?: return
     val album by database.albumWithSongs(albumItem.id).collectAsStateWithLifecycle(initialValue = null)
     val coroutineScope = rememberCoroutineScope()
@@ -191,7 +192,7 @@ fun YouTubeAlbumMenu(
         album = album,
         isInSpeedDial = isInSpeedDial,
         downloadState = downloadState,
-        downloads = downloadUtil.downloads.value,
+        downloads = downloads,
         playerConnection = playerConnection,
         context = context,
         onDismiss = onDismiss,

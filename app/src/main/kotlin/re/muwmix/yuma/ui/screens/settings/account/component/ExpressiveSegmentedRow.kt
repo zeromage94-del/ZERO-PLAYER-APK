@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import re.muwmix.yuma.LocalMarqueeEnabled
 import re.muwmix.yuma.R
@@ -170,7 +171,7 @@ fun ExpressiveSegmentedRow(
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
                             .size(width = tabWidth, height = 36.dp)
-                            .offset(x = tabWidth * indicatorOffset)
+                            .offset { IntOffset((tabWidth * indicatorOffset).roundToPx(), 0) }
                     ) {}
 
                     Row(modifier = Modifier.fillMaxWidth()) {

@@ -8,7 +8,6 @@
 
 package re.muwmix.yuma.playback.session
 
-import android.app.ForegroundServiceStartNotAllowedException
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
@@ -155,12 +154,6 @@ class ServiceSessionHolder {
                 service.startForeground(MusicServiceNotification.NOTIFICATION_ID, notification)
             }
             true
-        } catch (e: ForegroundServiceStartNotAllowedException) {
-            reportException(e)
-            false
-        } catch (e: IllegalStateException) {
-            reportException(e)
-            false
         } catch (e: Exception) {
             reportException(e)
             false

@@ -290,8 +290,9 @@ internal class MediaLibrarySearchController
             if (cachedIds.isEmpty()) return emptyList()
 
             val normalizedQuery = query.lowercase(Locale.getDefault())
-            return database
-                .getSongsByIds(cachedIds)
+            return cachedIds
+                .chunked(500)
+                .flatMap { database.getSongsByIds(it) }
                 .asSequence()
                 .filter { it.song.inLibrary == null }
                 .filterNot { it.id in excludeIds }

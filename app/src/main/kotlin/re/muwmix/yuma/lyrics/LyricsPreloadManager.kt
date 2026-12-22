@@ -194,6 +194,8 @@ class LyricsPreloadManager
         private suspend fun fetchLyricsForSong(song: MediaMetadata): String? =
             try {
                 lyricsHelper.getLyrics(song)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Error fetching lyrics for ${song.title}: ${e.message}")
                 null

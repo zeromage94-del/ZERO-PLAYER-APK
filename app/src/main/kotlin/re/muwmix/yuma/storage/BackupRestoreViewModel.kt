@@ -871,6 +871,8 @@ class BackupRestoreViewModel
                             errorMessage = null,
                         )
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     reportException(e)
                     BackupValidationResult(

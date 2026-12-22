@@ -193,5 +193,23 @@ data class SearchSummaryPage(
         }
 
         fun fromMusicResponsiveListItemRenderer(renderer: MusicResponsiveListItemRenderer): YTItem? = SearchPage.toYTItem(renderer)
+
+        /** Itens embaixo do cartão do topo. No cartão de um artista o YouTube omite o artista de cada música: vale o do cartão. */
+        fun cardShelfItems(renderer: MusicCardShelfRenderer): List<YTItem> {
+            val cardArtist =
+                renderer.onTap.browseEndpoint?.takeIf { it.isArtistEndpoint }?.let { endpoint ->
+                    renderer.title.runs?.firstOrNull()?.text?.let { Artist(name = it, id = endpoint.browseId) }
+                }
+            return renderer.contents
+                ?.mapNotNull { it.musicResponsiveListItemRenderer }
+                ?.mapNotNull(::fromMusicResponsiveListItemRenderer)
+                ?.map { item ->
+                    if (cardArtist != null && item is SongItem && item.artists.isEmpty()) {
+                        item.copy(artists = listOf(cardArtist))
+                    } else {
+                        item
+                    }
+                }.orEmpty()
+        }
     }
 }

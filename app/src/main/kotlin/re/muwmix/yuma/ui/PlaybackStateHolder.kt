@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
 import re.muwmix.yuma.db.entities.codecLabel
 import re.muwmix.yuma.db.entities.formattedBitrate
 import re.muwmix.yuma.db.entities.formattedQuality
+import re.muwmix.yuma.extensions.togglePlayPause
 import re.muwmix.yuma.playback.PlayerConnection
 import re.muwmix.yuma.playback.smart.TrackAnalyzer
 import re.muwmix.yuma.ui.player.findCause
@@ -270,9 +271,7 @@ class PlaybackStateHolder(
 
     fun togglePlayPause() {
         val player = audioPlayerProvider() ?: return
-        if (player.playbackState == Player.STATE_ENDED) {
-            player.seekTo(0)
-        } else if (player.playbackState == Player.STATE_BUFFERING) {
+        if (player.playbackState == Player.STATE_BUFFERING) {
             if (player.playWhenReady) {
                 player.pause()
             } else {
@@ -280,7 +279,7 @@ class PlaybackStateHolder(
             }
             return
         }
-        if (player.playWhenReady) player.pause() else player.play()
+        player.togglePlayPause()
     }
 
     fun playNext() {

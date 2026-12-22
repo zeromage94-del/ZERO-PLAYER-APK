@@ -181,6 +181,10 @@ class App :
                 clearCache = { memoryCache?.clear() },
                 clearCoverCache = { re.muwmix.yuma.download.FlacDownloadWorker.clearCoverCache() },
             )
+        // O WebView do BotGuard ocupa um processo inteiro; em segundo plano ele só apressa o sistema a matar o app.
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
+            applicationScope.launch { BotGuardTokenGenerator.onAppBackgrounded() }
+        }
         if (action != TrimMemoryAction.NONE) {
             Timber.i("onTrimMemory level=%d action=%s", level, action)
         }
