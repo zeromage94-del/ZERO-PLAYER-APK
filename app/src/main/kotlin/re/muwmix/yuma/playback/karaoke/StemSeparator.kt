@@ -164,7 +164,12 @@ internal class StemSeparator(private val shared: SharedVocalNet) {
 
     /** How many frames [pull] would give now. */
     fun readyFrames(): Int = synchronized(lock) {
-        val until = if (broken) received else minOf(vocReady, received)
+        val until = when {
+            broken -> received
+            ending -> minOf(vocReady, received)
+            // The rest stays held, or every block that runs late is heard as a gap.
+            else -> minOf(vocReady, received - targetLatencyFrames)
+        }
         (until - given).toInt().coerceAtLeast(0)
     }
 

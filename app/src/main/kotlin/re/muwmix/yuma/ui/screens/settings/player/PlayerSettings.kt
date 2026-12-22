@@ -65,6 +65,7 @@ import re.muwmix.yuma.constants.FlacStreamingQualityKey
 import re.muwmix.yuma.constants.LowDataModeKey
 import re.muwmix.yuma.constants.MemoryCacheToggleKey
 import re.muwmix.yuma.constants.PauseOnDeviceMuteKey
+import re.muwmix.yuma.constants.ScreenOffVolumeSkipKey
 import re.muwmix.yuma.constants.PlaybackSource
 import re.muwmix.yuma.constants.PlaybackSourceKey
 import re.muwmix.yuma.constants.TransitionMode
@@ -140,6 +141,7 @@ fun PlayerSettings(navController: NavController) {
         PauseOnDeviceMuteKey,
         defaultValue = false,
     )
+    val (screenOffVolumeSkip, onScreenOffVolumeSkipChange) = rememberPreference(ScreenOffVolumeSkipKey, defaultValue = false)
     val (autoStartOnBluetooth, onAutoStartOnBluetoothChange) = rememberPreference(
         AutoStartOnBluetoothKey,
         defaultValue = false,
@@ -227,6 +229,7 @@ fun PlayerSettings(navController: NavController) {
         audioNormalization = audioNormalization,
         autoSkipNextOnError = autoSkipNextOnError,
         pauseOnDeviceMute = pauseOnDeviceMute,
+        screenOffVolumeSkip = screenOffVolumeSkip,
         autoStartOnBluetooth = autoStartOnBluetooth,
         stopMusicOnTaskClear = stopMusicOnTaskClear,
         wakelockEnabled = wakelockEnabled,
@@ -265,6 +268,7 @@ fun PlayerSettings(navController: NavController) {
             onAudioNormalizationChange = onAudioNormalizationChange,
             onAutoSkipNextOnErrorChange = onAutoSkipNextOnErrorChange,
             onPauseOnDeviceMuteChange = onPauseOnDeviceMuteChange,
+            onScreenOffVolumeSkipChange = onScreenOffVolumeSkipChange,
             onAutoStartOnBluetoothChange = onAutoStartOnBluetoothChange,
             onStopMusicOnTaskClearChange = onStopMusicOnTaskClearChange,
             onWakelockChange = onWakelockChange,

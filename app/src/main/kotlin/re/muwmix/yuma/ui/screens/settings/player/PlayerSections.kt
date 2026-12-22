@@ -54,6 +54,15 @@ internal fun PlayerBehaviorSection(
         }
         item {
             SwitchPreference(
+                title = { Text(stringResource(R.string.screen_off_volume_skip)) },
+                description = stringResource(R.string.screen_off_volume_skip_desc),
+                icon = { Icon(painterResource(R.drawable.volume_up), null) },
+                checked = state.screenOffVolumeSkip,
+                onCheckedChange = actions.onScreenOffVolumeSkipChange,
+            )
+        }
+        item {
+            SwitchPreference(
                 title = { Text(stringResource(R.string.auto_skip_next_on_error)) },
                 icon = { Icon(painterResource(R.drawable.skip_next), null) },
                 checked = state.autoSkipNextOnError,

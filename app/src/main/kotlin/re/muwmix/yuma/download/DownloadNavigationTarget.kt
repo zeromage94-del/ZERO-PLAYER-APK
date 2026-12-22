@@ -86,6 +86,11 @@ fun resolveDownloadCollectionRoute(jobId: String): String? {
 
         trimmed == "spotify_liked" -> "spotify_liked_songs"
 
+        trimmed.startsWith("songs:artist:") || trimmed.startsWith("songs:artist_top:") -> {
+            val id = trimmed.substringAfter(':').substringAfter(':')
+            if (id.isNotBlank()) "artist/$id" else null
+        }
+
         trimmed.startsWith("spotify_tracks:") || trimmed.startsWith("spotify_artist_top:") -> null
 
         ':' !in trimmed -> "spotify_playlist/$trimmed"

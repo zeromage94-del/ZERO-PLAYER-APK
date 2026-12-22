@@ -67,6 +67,10 @@ import re.muwmix.yuma.ui.scaffold.HeaderHazeBackdrop
 import re.muwmix.yuma.ui.scaffold.rememberHeaderScrollProgress
 import re.muwmix.yuma.ui.screens.artist.ArtistItemsViewModel
 import re.muwmix.yuma.ui.theme.yumaClickable
+import re.muwmix.yuma.download.DownloadTrackSeed
+import re.muwmix.yuma.ui.screens.playlist.download.DownloadAllButton
+import re.muwmix.yuma.ui.screens.playlist.download.DownloadAllPanel
+import re.muwmix.yuma.ui.screens.playlist.download.artistSongsDownloadJobId
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -145,6 +149,9 @@ fun ArtistItemsScreen(
                 contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
                 modifier = Modifier.fillMaxSize().hazeSource(hazeState),
             ) {
+                item(key = "download_panel") {
+                    DownloadAllPanel(artistSongsDownloadJobId(viewModel.artistId))
+                }
                 items(
                     items = itemsPage?.items.orEmpty().distinctBy { it.id },
                     key = { "artist_items_${it.contentKey}" },
@@ -306,6 +313,13 @@ fun ArtistItemsScreen(
             actions = {
                 val songs = itemsPage?.items.orEmpty().filterIsInstance<SongItem>()
                 if (songs.isNotEmpty()) {
+                    DownloadAllButton(
+                        jobId = artistSongsDownloadJobId(viewModel.artistId),
+                        name = title,
+                        shownIds = remember(songs) { songs.map { it.id } },
+                        loadSeeds = { viewModel.allSongs().map { DownloadTrackSeed.of(it) } },
+                        showsWholeList = itemsPage?.continuation == null,
+                    )
                     IconButton(
                         onClick = {
                             playerConnection.playQueue(

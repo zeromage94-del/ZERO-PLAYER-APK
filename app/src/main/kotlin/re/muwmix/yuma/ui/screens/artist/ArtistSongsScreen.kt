@@ -61,6 +61,10 @@ import re.muwmix.yuma.ui.scaffold.rememberHeaderScrollProgress
 import re.muwmix.yuma.utils.rememberEnumPreference
 import re.muwmix.yuma.utils.rememberPreference
 import re.muwmix.yuma.ui.screens.library.ArtistSongsViewModel
+import re.muwmix.yuma.download.DownloadTrackSeed
+import re.muwmix.yuma.ui.screens.playlist.download.DownloadAllButton
+import re.muwmix.yuma.ui.screens.playlist.download.DownloadAllPanel
+import re.muwmix.yuma.ui.screens.playlist.download.artistSongsDownloadJobId
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -105,6 +109,10 @@ fun ArtistSongsScreen(
             contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
             modifier = Modifier.hazeSource(fabHazeState),
         ) {
+            item(key = "download_panel") {
+                DownloadAllPanel(artistSongsDownloadJobId(viewModel.artistId))
+            }
+
             item(
                 key = "header",
                 contentType = CONTENT_TYPE_HEADER,
@@ -203,6 +211,16 @@ fun ArtistSongsScreen(
                 scrolledContainerColor = Color.Transparent,
             ),
             scrollBehavior = scrollBehavior,
+            actions = {
+                if (songs.isNotEmpty()) {
+                    DownloadAllButton(
+                        jobId = artistSongsDownloadJobId(viewModel.artistId),
+                        name = artist?.artist?.name.orEmpty(),
+                        shownIds = remember(songs) { songs.map { it.id } },
+                        loadSeeds = { songs.map { DownloadTrackSeed.of(it) } },
+                    )
+                }
+            },
         )
 
         HideOnScrollFAB(

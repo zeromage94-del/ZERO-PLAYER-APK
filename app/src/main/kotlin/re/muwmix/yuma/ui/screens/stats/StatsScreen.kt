@@ -56,6 +56,9 @@ import re.muwmix.yuma.extensions.togglePlayPause
 import re.muwmix.yuma.innertube.models.WatchEndpoint
 import re.muwmix.yuma.playback.queues.YouTubeQueue
 import re.muwmix.yuma.playback.queues.ListQueue
+import re.muwmix.yuma.download.DownloadTrackSeed
+import re.muwmix.yuma.ui.screens.playlist.download.DownloadAllButton
+import re.muwmix.yuma.ui.screens.playlist.download.songListDownloadJobId
 import re.muwmix.yuma.ui.component.HideOnScrollFAB
 import re.muwmix.yuma.ui.component.IconButton as AppIconButton
 import re.muwmix.yuma.ui.component.LocalMenuState
@@ -116,6 +119,15 @@ fun StatsScreen(
             onBackLongClick = navController::backToMain,
             progressProvider = { collapseProgressState.value },
             actions = {
+                if (mostPlayedSongs.isNotEmpty()) {
+                    val songs = remember(mostPlayedSongs) { mostPlayedSongs.map { DownloadTrackSeed.Resolved(it.toMediaMetadata()) } }
+                    DownloadAllButton(
+                        jobId = songListDownloadJobId("most_played"),
+                        name = stringResource(R.string.most_played_songs),
+                        shownIds = remember(songs) { songs.map { it.key } },
+                        loadSeeds = { songs },
+                    )
+                }
                 AppIconButton(
                     onClick = { isYearPickerOpen = true },
                     onLongClick = {},

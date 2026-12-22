@@ -2029,4 +2029,24 @@
     <string name="karaoke_model_light">Leve</string>
     <string name="karaoke_model_light_desc">Para qualquer celular; parte da banda sai junto com a voz · 39 MB</string>
     <string name="karaoke_hint">O modelo é baixado uma vez só. Com o karaokê ligado, o Áudio Puro e o Hi-Res ficam desligados e a bateria gasta mais.</string>
+    <string name="download_all_songs">Baixar todas as músicas</string>
+    <string name="download_all_done">Todas as músicas baixadas</string>
+    <string name="download_all_failed">Não deu para carregar a lista completa. Tente de novo.</string>
+    <string name="youtube_version_title">Versão do YouTube</string>
+    <string name="youtube_version_desc">Música errada? Escolha a certa ou cole um link</string>
+    <string name="youtube_version_hint">Esta versão passa a tocar no lugar da faixa do Spotify, em todas as playlists.</string>
+    <string name="youtube_version_search">Buscar ou colar link do YouTube</string>
+    <string name="youtube_version_automatic_desc">O app escolhe a mais parecida</string>
+    <string name="youtube_version_failed">O YouTube não respondeu. Confira a internet.</string>
+    <string name="youtube_version_bad_link">Esse link não é um vídeo do YouTube que dê para tocar.</string>
+    <string name="youtube_version_video">Vídeo</string>
+    <string name="best_part">Melhor parte</string>
+    <string name="best_part_not_found">Ainda não há uma melhor parte conhecida desta música.</string>
+    <string name="keep_playlist_downloaded">Manter baixada</string>
+    <string name="keep_playlist_downloaded_desc">As músicas novas desta playlist são baixadas sozinhas, só no Wi-Fi</string>
+    <string name="keep_playlist_downloaded_on">As músicas novas chegam em %1$s, só no Wi-Fi</string>
+    <string name="screen_off_volume_skip">Trocar de música pelo volume</string>
+    <string name="screen_off_volume_skip_desc">Com a tela apagada, segure volume + para a próxima ou volume − para a anterior. Não age com som por Bluetooth.</string>
+    <string name="spotify_from_listening_releases">Novidades de quem você ouve</string>
+    <string name="spotify_because_you_listen">Porque você ouve %1$s</string>
 </resources>

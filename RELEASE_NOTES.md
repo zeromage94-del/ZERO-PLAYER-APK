@@ -3,6 +3,15 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.45
+- Karaokê: corrigido o travamento em que a música parava e o botão de tocar e pausar ficava piscando sozinho.
+- Baixar tudo de uma vez: botão na página do artista, nas "Top músicas", em "ver tudo", no histórico e nas estatísticas, com escolha de FLAC, MP3 320 ou YouTube Music.
+- Melhor parte: o raio no player pula para o trecho mais repetido da música no YouTube ou, sem essa informação, para o refrão da letra. Só usa a internet quando você toca.
+- Versão no YouTube: quando uma faixa do Spotify toca a gravação errada, escolha a certa no menu do player ou da faixa, ou cole um link. A escolha fica guardada.
+- Manter baixada: numa playlist do Spotify, ligue para o app baixar sozinho as músicas novas que entrarem nela. Só no Wi-Fi, até 50 por vez, e nada é apagado.
+- Início do Spotify: novidades de quem você ouve aqui no app e artistas parecidos, a partir do seu histórico, que não sai do celular.
+- Volume com a tela apagada: segure volume + para a próxima música ou volume - para a anterior. Vem desligado; fica em Configurações > Player e áudio. Não age com som por Bluetooth.
+
 ## 2.0.44
 - Letras: a busca prefere a versão sincronizada da música certa, para não cair mais em letra parada quando existe uma com tempo.
 - Streaming: nova opção para usar o FLAC só nos downloads. O streaming passa a vir do YouTube Music, que começa mais rápido e gasta menos dados. Fica em Configurações > Player e áudio > Qualidade e fontes de áudio.

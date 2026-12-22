@@ -27,6 +27,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import re.muwmix.yuma.playback.service.reloadQobuzVersion
+import re.muwmix.yuma.playback.service.replaceSpotifyVersion
+import re.muwmix.yuma.ui.menu.YoutubeVersionMenuContent
+import re.muwmix.yuma.ui.menu.rememberSpotifyVersionTarget
 import re.muwmix.yuma.ui.main.LocalPlayerConnection
 import re.muwmix.yuma.ui.component.YumaPopupSheet
 import re.muwmix.yuma.ui.player.player_0.buttons.PlayerAction
@@ -37,7 +40,7 @@ import re.muwmix.yuma.ui.theme.LocalYumaColors
 import re.muwmix.yuma.ui.theme.darkYumaColorScheme
 import re.muwmix.yuma.ui.utils.ShowMediaInfoContent
 
-enum class PlayerMenuScreen { SETTINGS, CUSTOMIZATION, SLEEP_TIMER, ABOUT, DETAILS, DOWNLOAD, QOBUZ_VERSION, KARAOKE }
+enum class PlayerMenuScreen { SETTINGS, CUSTOMIZATION, SLEEP_TIMER, ABOUT, DETAILS, DOWNLOAD, QOBUZ_VERSION, YOUTUBE_VERSION, KARAOKE }
 
 @Composable
 fun FullPlayerOptionsMenu(
@@ -114,6 +117,7 @@ fun FullPlayerOptionsMenu(
                                     onNavigateToDetails = { currentScreen = PlayerMenuScreen.DETAILS },
                                     onNavigateToDownload = { currentScreen = PlayerMenuScreen.DOWNLOAD },
                                     onNavigateToQobuzVersion = { currentScreen = PlayerMenuScreen.QOBUZ_VERSION },
+                                    onNavigateToYoutubeVersion = { currentScreen = PlayerMenuScreen.YOUTUBE_VERSION },
                                     onNavigateToKaraoke = { currentScreen = PlayerMenuScreen.KARAOKE },
                                     onOpenEqualizer = onOpenEqualizer,
                                     onOpenPlaybackSpeed = onOpenPlaybackSpeed,
@@ -203,6 +207,25 @@ fun FullPlayerOptionsMenu(
                                         accent = Color(state.vibrantColor),
                                         onChosen = {
                                             playerConnection.service.reloadQobuzVersion(media.id)
+                                            onDismissRequest()
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                        PlayerMenuScreen.YOUTUBE_VERSION -> {
+                            val playerConnection = LocalPlayerConnection.current
+                            val target = rememberSpotifyVersionTarget()
+                            if (playerConnection != null && target != null) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .verticalScroll(rememberScrollState())
+                                ) {
+                                    YoutubeVersionMenuContent(
+                                        target = target,
+                                        onChosen = { song, previousId ->
+                                            playerConnection.service.replaceSpotifyVersion(target.spotifyId, previousId, song)
                                             onDismissRequest()
                                         },
                                     )

@@ -98,8 +98,13 @@ class SpotifyHomeFallbackTest {
     private val rejected = Spotify.SpotifyException(401, "expired")
 
     private suspend fun openHome(): SpotifyHomeScreenState.Error {
+        val fromListening =
+            mockk<SpotifyFromListening> {
+                coEvery { saved() } returns emptyList()
+                coEvery { refresh() } returns null
+            }
         val networkMonitor = mockk<NetworkMonitor>(relaxed = true) { every { isOnline } returns flowOf(true) }
-        val viewModel = SpotifyHomeViewModel(repository, profileCache, networkMonitor).also { this.viewModel = it }
+        val viewModel = SpotifyHomeViewModel(repository, profileCache, networkMonitor, fromListening).also { this.viewModel = it }
         return withTimeout(5_000) { viewModel.screenState.first { it is SpotifyHomeScreenState.Error } } as SpotifyHomeScreenState.Error
     }
 

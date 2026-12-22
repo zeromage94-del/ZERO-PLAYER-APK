@@ -107,6 +107,8 @@ object FlacDownloader {
         /** true quando chamado por um lote de playlist/álbum para preservar o destino da coleção. */
         fromBatch: Boolean = false,
         isrc: String? = null,
+        /** Espera o Wi-Fi mesmo que as configurações deixem usar os dados móveis. */
+        requireWifi: Boolean = false,
     ) {
         if (!fromBatch) {
             DownloadDestinationTracker.recordSingleTrack(
@@ -133,7 +135,7 @@ object FlacDownloader {
                 .build()
 
         // Preferências do usuário: só no Wi-Fi e/ou só carregando (cache em memória, sem travar a tela)
-        val wifiOnly = PreferenceStore.get(FlacDownloadWifiOnlyKey) ?: false
+        val wifiOnly = requireWifi || PreferenceStore.get(FlacDownloadWifiOnlyKey) ?: false
         val chargingOnly = PreferenceStore.get(FlacDownloadChargingOnlyKey) ?: false
         val constraints =
             Constraints.Builder()

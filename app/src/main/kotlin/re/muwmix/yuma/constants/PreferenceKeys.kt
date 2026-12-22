@@ -234,6 +234,7 @@ val AutoLoadMoreKey = booleanPreferencesKey("autoLoadMore")
 val AutoDownloadOnLikeKey = booleanPreferencesKey("autoDownloadOnLike")
 val AutoSkipNextOnErrorKey = booleanPreferencesKey("autoSkipNextOnError")
 val PauseOnDeviceMuteKey = booleanPreferencesKey("pauseOnDeviceMute")
+val ScreenOffVolumeSkipKey = booleanPreferencesKey("screenOffVolumeSkip")
 val DeviceMutePlaybackRecoveryVolumeKey = intPreferencesKey("deviceMutePlaybackRecoveryVolume")
 val AutoStartOnBluetoothKey = booleanPreferencesKey("autoStartOnBluetooth")
 

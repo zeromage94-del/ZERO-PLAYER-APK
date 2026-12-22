@@ -176,6 +176,43 @@ object SpotifyPlaybackResolver {
             candidateExplicit = song?.song?.explicit,
         )
 
+    /** A partir de agora [song] toca no lugar da faixa [spotifyId] do Spotify. A busca automática não desfaz. */
+    suspend fun chooseVersion(
+        spotifyId: String,
+        song: SongItem,
+        database: MusicDatabase,
+    ) = withContext(Dispatchers.IO) {
+        val key = LikeSourceResolver.extractCleanSpotifyId(spotifyId) ?: spotifyId
+        val isrc = database.getSpotifyMatch(key)?.isrc
+        database.withTransaction {
+            insert(song.toMediaMetadata())
+            insert(
+                SpotifyMatchEntity(
+                    spotifyId = key,
+                    youtubeId = song.id,
+                    title = song.title,
+                    artist = song.artists.joinToString(" ") { it.name },
+                    matchScore = 1.0,
+                    isManualOverride = true,
+                    isrc = isrc,
+                ),
+            )
+        }
+        forgetCached(key, spotifyId)
+    }
+
+    /** Volta para a versão que o app acha sozinho. */
+    suspend fun forgetVersion(
+        spotifyId: String,
+        database: MusicDatabase,
+    ) = withContext(Dispatchers.IO) {
+        val key = LikeSourceResolver.extractCleanSpotifyId(spotifyId) ?: spotifyId
+        database.forgetSpotifyMatch(key)
+        forgetCached(key, spotifyId)
+    }
+
+    private suspend fun forgetCached(vararg ids: String) = mutex.withLock { ids.forEach(cache::remove) }
+
     suspend fun resolveToMediaItem(
         track: SpotifyTrack,
         database: MusicDatabase? = null,
@@ -238,7 +275,13 @@ object SpotifyPlaybackResolver {
                                     ?: dbMetadata.artists.takeIf { it.isNotEmpty() }
                             dbMetadata.copy(
                                 thumbnailUrl = SpotifyEntityMapper.getTrackThumbnail(track) ?: dbSong.song.thumbnailUrl,
-                                duration = if (track.durationMs > 0) track.durationMs / 1000 else dbSong.song.duration,
+                                duration =
+                                    when {
+                                        // A versão escolhida pode ser a ao vivo ou a estendida: vale o tempo dela.
+                                        match.isManualOverride && dbSong.song.duration > 0 -> dbSong.song.duration
+                                        track.durationMs > 0 -> track.durationMs / 1000
+                                        else -> dbSong.song.duration
+                                    },
                                 artists = dbArtists ?: track.artists.map { MediaMetadata.Artist(id = it.id, name = it.name) },
                                 album =
                                     dbAlbum

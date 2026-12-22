@@ -1,6 +1,6 @@
 # ZERO PLAYER (Android): status e pendências
 
-Atualizado em 22/12/2026. Branch `main`, versão 2.0.44 (versionCode 73).
+Atualizado em 22/12/2026. Branch `main`, versão 2.0.45 (versionCode 74).
 O que mudou em cada versão está em `RELEASE_NOTES.md`. A seção 4 guarda o histórico até a 1.4.8.
 
 ## 1. Auditoria de 22/12/2026
@@ -59,6 +59,20 @@ O que mudou em cada versão está em `RELEASE_NOTES.md`. A seção 4 guarda o hi
   - Ligar e desligar rápido carregava o modelo mais de uma vez e a memória passava de 3 GB.
   - A troca de clipe não reconhecia " - Official Video" sem parênteses e só olhava os 5 primeiros resultados da busca.
 - Memória (versão debug): cerca de 550 MB sem karaokê, 1,4 GB com o modelo da placa gráfica e 840 MB com o leve. Ao desligar, volta para perto de 700 MB.
+
+### Versão 2.0.45 (versionCode 74)
+- Novo: baixar todas as músicas de uma vez (artista, "ver tudo", histórico e estatísticas), "Melhor parte", versão do YouTube para faixa do Spotify, "Manter baixada", linhas do início pelo que se ouve no app e volume com a tela apagada. As ideias vieram do Meld e do Echo (os dois GPL-3.0); a origem está no KDoc dos arquivos portados.
+- Erro corrigido: no karaokê a música parava e o botão de tocar ficava alternando sozinho. A fila de áudio esvaziava antes de o trecho seguinte ficar pronto.
+- Conferido no Galaxy S25+ (versão debug):
+  - Karaokê com o modelo "Melhor qualidade": 60 de 60 amostras tocando, sem parar.
+  - "Melhor parte" pulou de 2:37 para 0:48, no começo do refrão.
+  - "Manter baixada" com o app fechado e a tela apagada: 33 de 34 músicas baixadas pelo YouTube; a que não foi achada fica para a próxima passada.
+- Conferido no emulador: baixar as 5 "Top músicas" de um artista pelo YouTube, a linha "Porque você ouve" e a troca da versão do YouTube, com volta ao automático.
+- Erros achados nos testes e corrigidos antes do commit:
+  - "Manter baixada" punha as músicas do YouTube na fila, mas nada a soltava com o app fechado. A tarefa agora solta a fila e espera os downloads.
+  - O botão do topo do artista mostrava "concluído" com só as 5 primeiras baixadas.
+  - Um artista com dois IDs no Spotify tinha o tempo de escuta dividido.
+- Não testado em aparelho (só compila e, onde há, passa no teste unitário): volume com a tela apagada; karaokê com o modelo leve e trocando de faixa; o botão de baixar em "ver tudo", histórico e estatísticas; a correção do "concluído"; a linha de novidades; "Manter baixada" em FLAC e MP3. O emulador passou a cair ao abrir o app, com erro do próprio emulador (139).
 
 ## 2. Pendente (por prioridade)
 1. Baixar uma playlist inteira no aparelho e enviar alterações para o YouTube Music e o Spotify (curtir, editar playlist): não testado para não mexer nas contas.

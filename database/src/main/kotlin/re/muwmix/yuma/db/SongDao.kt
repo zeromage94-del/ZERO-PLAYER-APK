@@ -885,6 +885,9 @@ interface SongDao {
     @Query("SELECT * FROM song WHERE dateDownload IS NOT NULL ORDER BY dateDownload DESC")
     fun downloadedSongs(): Flow<List<Song>>
 
+    @Query("SELECT id FROM song WHERE dateDownload IS NOT NULL")
+    fun downloadedSongIds(): Flow<List<String>>
+
     @Transaction
     @Query("SELECT * FROM song_artist_map WHERE songId = :songId")
     fun songArtistMap(songId: String): List<SongArtistMap>

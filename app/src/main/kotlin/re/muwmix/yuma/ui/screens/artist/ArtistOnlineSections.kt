@@ -48,6 +48,10 @@ import re.muwmix.yuma.ui.screens.home.HomeLayoutConfig
 import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.utils.rememberPreference
 import timber.log.Timber
+import androidx.compose.runtime.remember
+import re.muwmix.yuma.download.DownloadTrackSeed
+import re.muwmix.yuma.ui.screens.playlist.download.DownloadAllButton
+import re.muwmix.yuma.ui.screens.playlist.download.artistTopSongsDownloadJobId
 
 @OptIn(ExperimentalFoundationApi::class)
 fun LazyListScope.artistOnlineSections(
@@ -67,8 +71,22 @@ fun LazyListScope.artistOnlineSections(
                 key = "youtube_section_header_${section.title}_${section.items.firstOrNull()?.id.orEmpty()}_${section.moreEndpoint?.browseId.orEmpty()}",
                 contentType = CONTENT_TYPE_HEADER,
             ) {
+                val songs = remember(section) { section.items.filterIsInstance<SongItem>().distinctBy { it.id } }
                 NavigationTitle(
                     title = section.title,
+                    action =
+                        if (section.layout == ArtistSectionLayout.LIST && songs.isNotEmpty()) {
+                            {
+                                DownloadAllButton(
+                                    jobId = artistTopSongsDownloadJobId(artistId),
+                                    name = "${artistPage.artist.title} · ${section.title}",
+                                    shownIds = remember(songs) { songs.map { it.id } },
+                                    loadSeeds = { songs.map { DownloadTrackSeed.of(it) } },
+                                )
+                            }
+                        } else {
+                            null
+                        },
                     onClick =
                         section.moreEndpoint?.let { endpoint ->
                             {

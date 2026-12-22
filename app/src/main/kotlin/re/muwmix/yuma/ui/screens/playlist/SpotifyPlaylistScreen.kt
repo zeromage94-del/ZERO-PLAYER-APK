@@ -77,6 +77,8 @@ import re.muwmix.yuma.constants.AppBarHeight
 import re.muwmix.yuma.constants.DisableBlurKey
 import re.muwmix.yuma.constants.PlaylistDownloadFormatKey
 import re.muwmix.yuma.download.FlacDownloader
+import re.muwmix.yuma.download.KeptPlaylist
+import re.muwmix.yuma.download.KeptPlaylists
 import re.muwmix.yuma.download.PlaylistDownloadCoordinator
 import re.muwmix.yuma.ui.screens.playlist.download.pendingYoutubeIds
 import re.muwmix.yuma.download.PlaylistDownloadFormat
@@ -111,6 +113,7 @@ import re.muwmix.yuma.ui.menu.PlaylistCopyDialog
 import re.muwmix.yuma.ui.screens.playlist.spotify.PlaylistDownloadFormatDialog
 import re.muwmix.yuma.ui.screens.playlist.spotify.SpotifyPlaylistDownloadPanel
 import re.muwmix.yuma.ui.screens.playlist.spotify.SpotifyPlaylistHeader
+import re.muwmix.yuma.ui.screens.playlist.spotify.KeepPlaylistDownloadedRow
 import re.muwmix.yuma.ui.screens.playlist.spotify.spotifyPlaylistTrackRows
 import re.muwmix.yuma.ui.screens.playlist.spotify.SpotifyPlaylistDownload
 import re.muwmix.yuma.ui.utils.backToMain
@@ -215,14 +218,14 @@ fun SpotifyPlaylistScreen(
         database?.downloadedSongs()?.map { list -> list.mapTo(hashSetOf()) { it.song.id } }
             ?: kotlinx.coroutines.flow.flowOf(emptySet<String>())
     }.collectAsStateWithLifecycle(initialValue = emptySet())
-    val newTracksToSyncCount =
+    val offlineDelta =
         remember(tracks, ytCompletedIds, dbDownloadedIds, offlineStatus) {
             val activeDownload =
                 offlineStatus == re.muwmix.yuma.download.PlaylistOfflineStatus.DOWNLOADING ||
                     offlineStatus == re.muwmix.yuma.download.PlaylistOfflineStatus.PROCESSING ||
                     offlineStatus == re.muwmix.yuma.download.PlaylistOfflineStatus.QUEUED
             if (activeDownload || tracks.isEmpty()) {
-                0
+                null
             } else {
                 val allOfflineIds = ytCompletedIds + dbDownloadedIds
                 val aliasGroups =
@@ -234,14 +237,28 @@ fun SpotifyPlaylistScreen(
                             re.muwmix.yuma.spotify.SpotifyPlaceholders.streamIdFor(placeholder),
                         )
                     }
-                val delta =
-                    re.muwmix.yuma.download.PlaylistDeltaCalculator.computeWithAliases(
-                        trackIdGroups = aliasGroups,
-                        downloadedIds = allOfflineIds,
-                    )
-                if (delta.hasNewTracksToSync) delta.missingCount else 0
+                re.muwmix.yuma.download.PlaylistDeltaCalculator.computeWithAliases(
+                    trackIdGroups = aliasGroups,
+                    downloadedIds = allOfflineIds,
+                )
             }
         }
+    val newTracksToSyncCount = offlineDelta?.takeIf { it.hasNewTracksToSync }?.missingCount ?: 0
+
+    // Manter baixada: o que falta agora passa pela escolha de formato; depois só entra o que for novo na playlist.
+    val keptPlaylists by KeptPlaylists.playlists.collectAsStateWithLifecycle()
+    val keptPlaylist = playlistIdKey?.let { keptPlaylists[it] }
+    var keepAfterChoice by rememberSaveable { mutableStateOf(false) }
+    val keepPlaylist: (PlaylistDownloadFormat) -> Unit = { format ->
+        playlist?.let { current ->
+            val kept = KeptPlaylist(current.id, current.name, format, tracks.mapTo(LinkedHashSet()) { it.id })
+            scope.launch { KeptPlaylists.keep(context, kept) }
+        }
+    }
+    LaunchedEffect(Unit) { KeptPlaylists.load(context) }
+    LaunchedEffect(keptPlaylist, tracks) {
+        if (keptPlaylist != null && KeptPlaylists.newTracks(tracks, keptPlaylist.known).isNotEmpty()) KeptPlaylists.updateNow(context)
+    }
     val systemBarsTopPadding = WindowInsets.systemBars.asPaddingValues().calculateTopPadding()
 
     val showTopBarTitle by remember {
@@ -366,6 +383,23 @@ fun SpotifyPlaylistScreen(
                             offlineStatus = offlineStatus,
                             newTracksToSyncCount = newTracksToSyncCount,
                             onSyncNewTracks = downloadPlaylist,
+                        )
+                    }
+                }
+                if (playlistIdKey != null && tracks.isNotEmpty() && database != null) {
+                    item(key = "keep_downloaded") {
+                        KeepPlaylistDownloadedRow(
+                            kept = keptPlaylist,
+                            onChange = { keep ->
+                                when {
+                                    !keep -> scope.launch { KeptPlaylists.forget(context, playlistIdKey) }
+                                    offlineDelta == null || offlineDelta.missingCount == 0 -> keepPlaylist(downloadJob?.format ?: savedFormat)
+                                    else -> {
+                                        keepAfterChoice = true
+                                        showDownloadFormatDialog = true
+                                    }
+                                }
+                            },
                         )
                     }
                 }
@@ -611,10 +645,15 @@ fun SpotifyPlaylistScreen(
                     trackCount = tracks.distinctBy { it.id }.size,
                     canDownloadQobuz = canDownloadFlac,
                     initialFormat = savedFormat,
-                    onDismiss = { showDownloadFormatDialog = false },
+                    onDismiss = {
+                        showDownloadFormatDialog = false
+                        keepAfterChoice = false
+                    },
                     onConfirm = { chosenFormat ->
                         showDownloadFormatDialog = false
                         setSavedFormatName(chosenFormat.name)
+                        if (keepAfterChoice) keepPlaylist(chosenFormat)
+                        keepAfterChoice = false
                         val db = database
                         if (db != null) {
                             PlaylistDownloadCoordinator.start(

@@ -9,7 +9,7 @@ Versão Android do Zero Player (baseado no [YumaPlayer](https://github.com/MuwMx
 **Qual APK baixar**
 - `app-gms-mobile-arm64-release.apk`: recomendado para celulares atuais.
 - `app-gms-mobile-universal-release.apk`: funciona em qualquer celular (arquivo maior).
-- `app-foss-*`: variante sem serviços do Google (sem Chromecast).
+- `app-foss-*`: variante sem serviços do Google.
 """
 
 # Versões anteriores mostradas abaixo da atual (o GitHub limita o tamanho do texto).

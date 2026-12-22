@@ -66,6 +66,9 @@ import re.muwmix.yuma.innertube.pages.HistoryPage
 import re.muwmix.yuma.innertube.utils.hasYouTubeLoginCookie
 import re.muwmix.yuma.models.toMediaMetadata
 import re.muwmix.yuma.playback.queues.ListQueue
+import re.muwmix.yuma.download.DownloadTrackSeed
+import re.muwmix.yuma.ui.screens.playlist.download.DownloadAllButton
+import re.muwmix.yuma.ui.screens.playlist.download.songListDownloadJobId
 import re.muwmix.yuma.playback.queues.YouTubeQueue
 import re.muwmix.yuma.ui.component.HideOnScrollFAB
 import re.muwmix.yuma.ui.component.IconButton as AppIconButton
@@ -438,6 +441,22 @@ fun HistoryScreen(
             progressProvider = { collapseProgressState.value },
             actions = {
                 if (selectionCount == 0) {
+                    val songs =
+                        remember(historySource, remoteVisibleSongs, localVisibleEvents) {
+                            if (historySource == HistorySource.REMOTE) {
+                                remoteVisibleSongs.map { DownloadTrackSeed.of(it) }
+                            } else {
+                                localVisibleEvents.map { DownloadTrackSeed.of(it.song) }
+                            }.distinctBy { it.key }
+                        }
+                    if (songs.isNotEmpty()) {
+                        DownloadAllButton(
+                            jobId = songListDownloadJobId("history"),
+                            name = stringResource(R.string.history),
+                            shownIds = remember(songs) { songs.map { it.key } },
+                            loadSeeds = { songs },
+                        )
+                    }
                     AppIconButton(
                         onClick = { isSearching = true },
                         onLongClick = {},

@@ -85,6 +85,8 @@ object SpotifyPlaylistDownload {
         alreadyDownloadedIds: Set<String> = emptySet(),
         format: PlaylistDownloadFormat = PlaylistDownloadFormat.YOUTUBE,
         pendingYoutubeIds: Set<String> = emptySet(),
+        wifiOnly: Boolean = false,
+        addYoutubeDownload: ((DownloadRequest) -> Unit)? = null,
         onEvent: (PlaylistTrackEvent) -> Unit = {},
     ): SpotifyPlaylistDownloadResult =
         startSeeds(
@@ -94,6 +96,8 @@ object SpotifyPlaylistDownload {
             alreadyDownloadedIds = alreadyDownloadedIds,
             format = format,
             pendingYoutubeIds = pendingYoutubeIds,
+            wifiOnly = wifiOnly,
+            addYoutubeDownload = addYoutubeDownload,
             onEvent = onEvent,
         )
 
@@ -104,6 +108,9 @@ object SpotifyPlaylistDownload {
         alreadyDownloadedIds: Set<String> = emptySet(),
         format: PlaylistDownloadFormat = PlaylistDownloadFormat.YOUTUBE,
         pendingYoutubeIds: Set<String> = emptySet(),
+        wifiOnly: Boolean = false,
+        /** Em segundo plano o Android não deixa iniciar o serviço de download: quem chama de lá diz como enfileirar. */
+        addYoutubeDownload: ((DownloadRequest) -> Unit)? = null,
         onEvent: (PlaylistTrackEvent) -> Unit = {},
     ): SpotifyPlaylistDownloadResult = withContext(Dispatchers.IO) {
         val appContext = context.applicationContext
@@ -175,6 +182,8 @@ object SpotifyPlaylistDownload {
                             pendingYoutubeIds = pendingYoutubeIds,
                             alreadyDownloadedIds = alreadyDownloadedIds,
                             insertedIds = inserted,
+                            wifiOnly = wifiOnly,
+                            addYoutubeDownload = addYoutubeDownload,
                         )
                         when (event) {
                             is PlaylistTrackEvent.NotFound -> notFound.incrementAndGet()
@@ -256,6 +265,8 @@ object SpotifyPlaylistDownload {
         pendingYoutubeIds: Set<String>,
         alreadyDownloadedIds: Set<String>,
         insertedIds: Set<String>,
+        wifiOnly: Boolean,
+        addYoutubeDownload: ((DownloadRequest) -> Unit)?,
     ): PlaylistTrackEvent {
         if (metadata == null) return PlaylistTrackEvent.NotFound(seed.displayTitle())
         val artistStr = metadata.artists.mapNotNull { it.name.takeIf(String::isNotBlank) }.joinToString(", ")
@@ -312,6 +323,7 @@ object SpotifyPlaylistDownload {
                     replacePending = metadata.id in pendingQobuz.otherFormat,
                     fromBatch = true,
                     isrc = metadata.isrc,
+                    requireWifi = wifiOnly,
                 )
                 PlaylistTrackEvent.Queued(metadata.id, metadata.title, artistStr, albumStr)
             }
@@ -324,7 +336,11 @@ object SpotifyPlaylistDownload {
                     .setCustomCacheKey(metadata.id)
                     .setData(metadata.title.toByteArray())
                     .build()
-                DownloadService.sendAddDownload(appContext, ExoDownloadService::class.java, request, false)
+                if (addYoutubeDownload != null) {
+                    withContext(Dispatchers.Main) { addYoutubeDownload(request) }
+                } else {
+                    DownloadService.sendAddDownload(appContext, ExoDownloadService::class.java, request, false)
+                }
                 PlaylistTrackEvent.Queued(metadata.id, metadata.title, artistStr, albumStr)
             }
         }

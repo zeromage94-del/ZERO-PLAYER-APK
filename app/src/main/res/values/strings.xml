@@ -2031,4 +2031,24 @@
     <string name="karaoke_model_light">Light</string>
     <string name="karaoke_model_light_desc">For any phone, some of the band goes with the voice · 39 MB</string>
     <string name="karaoke_hint">The model is downloaded once. While karaoke is on, Pure Audio and Hi-Res are off and the battery drains faster.</string>
+    <string name="download_all_songs">Download all songs</string>
+    <string name="download_all_done">All songs downloaded</string>
+    <string name="download_all_failed">Couldn\'t load the full list. Try again.</string>
+    <string name="youtube_version_title">YouTube version</string>
+    <string name="youtube_version_desc">Wrong song? Pick the right one or paste a link</string>
+    <string name="youtube_version_hint">This version plays for the Spotify track from now on, in every playlist.</string>
+    <string name="youtube_version_search">Search or paste a YouTube link</string>
+    <string name="youtube_version_automatic_desc">The app picks the closest match</string>
+    <string name="youtube_version_failed">YouTube did not answer. Check your connection.</string>
+    <string name="youtube_version_bad_link">That link is not a YouTube video that can be played.</string>
+    <string name="youtube_version_video">Video</string>
+    <string name="best_part">Best part</string>
+    <string name="best_part_not_found">No best part known for this song yet.</string>
+    <string name="keep_playlist_downloaded">Keep downloaded</string>
+    <string name="keep_playlist_downloaded_desc">New songs added to this playlist are downloaded on their own, on Wi-Fi only</string>
+    <string name="keep_playlist_downloaded_on">New songs come in %1$s, on Wi-Fi only</string>
+    <string name="screen_off_volume_skip">Skip songs with the volume keys</string>
+    <string name="screen_off_volume_skip_desc">With the screen off, hold volume up for the next song or volume down for the previous one. Not used over Bluetooth.</string>
+    <string name="spotify_from_listening_releases">New from artists you play</string>
+    <string name="spotify_because_you_listen">Because you listen to %1$s</string>
 </resources>

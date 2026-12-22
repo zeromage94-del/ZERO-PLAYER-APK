@@ -106,6 +106,7 @@ fun ArtistHeroContent(
     playerConnection: PlayerConnection,
     modifier: Modifier = Modifier,
     database: MusicDatabase = LocalDatabase.current,
+    downloadButton: @Composable () -> Unit = {},
 ) {
     val artistName = artistPage?.artist?.title ?: libraryArtist?.artist?.name
 
@@ -318,6 +319,8 @@ fun ArtistHeroContent(
                     )
                 }
             }
+
+            downloadButton()
 
             AnimatedVisibility(
                 visible = !showLocal,

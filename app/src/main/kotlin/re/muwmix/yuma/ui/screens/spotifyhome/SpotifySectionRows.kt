@@ -43,6 +43,7 @@ import re.muwmix.yuma.R
 import re.muwmix.yuma.innertube.models.AlbumItem
 import re.muwmix.yuma.innertube.models.Artist
 import re.muwmix.yuma.innertube.models.PlaylistItem
+import re.muwmix.yuma.spotify.SpotifyFromListening
 import re.muwmix.yuma.spotify.SpotifyHomeSection
 import re.muwmix.yuma.spotify.SpotifyMapper
 import re.muwmix.yuma.spotify.models.SpotifyAlbum
@@ -64,6 +65,9 @@ internal fun resolveSpotifySectionTitle(section: SpotifyHomeSection): String {
             val artistName = title.removePrefix("spotify_because_you_like:")
             stringResource(R.string.spotify_because_you_like, artistName)
         }
+        title.startsWith(SpotifyFromListening.SIMILAR_PREFIX) ->
+            stringResource(R.string.spotify_because_you_listen, title.removePrefix(SpotifyFromListening.SIMILAR_PREFIX))
+        title == SpotifyFromListening.NEW_RELEASES -> stringResource(R.string.spotify_from_listening_releases)
         title == "spotify_top_tracks" -> stringResource(R.string.spotify_top_tracks)
         title == "spotify_top_artists" -> stringResource(R.string.spotify_top_artists)
         title == "spotify_made_for_you" -> stringResource(R.string.spotify_made_for_you)

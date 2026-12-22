@@ -75,6 +75,13 @@ import re.muwmix.yuma.ui.haptics.rememberYumaHaptics
 import re.muwmix.yuma.ui.navigation.containerTransformCover
 import re.muwmix.yuma.ui.scaffold.HeaderHazeBackdrop
 import re.muwmix.yuma.utils.rememberPreference
+import androidx.compose.foundation.layout.Column
+import re.muwmix.yuma.artist.songsSection
+import re.muwmix.yuma.download.DownloadTrackSeed
+import re.muwmix.yuma.ui.screens.playlist.download.DownloadAllButton
+import re.muwmix.yuma.ui.screens.playlist.download.DownloadAllPanel
+import re.muwmix.yuma.ui.screens.playlist.download.artistSongsDownloadJobId
+import re.muwmix.yuma.ui.screens.playlist.download.artistTopSongsDownloadJobId
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -206,7 +213,39 @@ fun ArtistScreen(
                         topPadding = topPadding,
                         playerConnection = playerConnection,
                         database = database,
+                        downloadButton = {
+                            val shownIds =
+                                remember(uiState.showLocal, uiState.artistPage, uiState.librarySongs) {
+                                    if (uiState.showLocal) {
+                                        uiState.librarySongs.map { it.id }
+                                    } else {
+                                        uiState.artistPage?.songsSection()?.items.orEmpty().map { it.id }
+                                    }
+                                }
+                            if (shownIds.isNotEmpty()) {
+                                DownloadAllButton(
+                                    jobId = artistSongsDownloadJobId(viewModel.artistId),
+                                    name = uiState.artistPage?.artist?.title ?: uiState.libraryArtist?.artist?.name.orEmpty(),
+                                    shownIds = shownIds,
+                                    loadSeeds = {
+                                        if (uiState.showLocal) {
+                                            uiState.librarySongs.map { DownloadTrackSeed.of(it) }
+                                        } else {
+                                            viewModel.allSongs().map { DownloadTrackSeed.of(it) }
+                                        }
+                                    },
+                                    glass = true,
+                                    showsWholeList = uiState.showLocal || uiState.artistPage?.songsSection()?.moreEndpoint == null,
+                                )
+                            }
+                        },
                     )
+                }
+                item(key = "artist_download_panel") {
+                    Column {
+                        DownloadAllPanel(artistSongsDownloadJobId(viewModel.artistId))
+                        DownloadAllPanel(artistTopSongsDownloadJobId(viewModel.artistId))
+                    }
                 }
                 item(key = ARTIST_KEY_HERO_PAGER, contentType = "hero_pager") {
                     ArtistHeroPagerSection(

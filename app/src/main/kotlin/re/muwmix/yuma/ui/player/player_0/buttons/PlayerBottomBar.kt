@@ -29,7 +29,7 @@ import re.muwmix.yuma.ui.state.PlayerUiState
 
 private val ButtonClickAreaSize = 48.dp
 private val BottomBarIconSize = 28.dp
-private val ButtonSpacing= 120.dp
+private val ButtonSpacing = 36.dp
 
 @Composable
 fun PlayerBottomBar(
@@ -62,6 +62,15 @@ fun PlayerBottomBar(
             enabled = enabled
         ) {
             onAction(PlayerAction.Lyrics)
+        }
+        AiryIconButton(
+            iconRes = R.drawable.bolt,
+            contentDescription = stringResource(R.string.best_part),
+            tint = inactiveButtonColor,
+            size = BottomBarIconSize,
+            enabled = enabled
+        ) {
+            onAction(PlayerAction.BestPart)
         }
         AiryIconButton(
             iconRes = R.drawable.queue_music,

@@ -41,6 +41,7 @@ class SpotifyHomeViewModel @Inject constructor(
     private val repository: SpotifyLibraryRepository,
     private val profileCache: SpotifyProfileCache,
     private val networkMonitor: NetworkMonitor,
+    private val fromListening: SpotifyFromListening,
 ) : ViewModel() {
 
     private val _screenState = MutableStateFlow<SpotifyHomeScreenState>(SpotifyHomeScreenState.Loading)
@@ -286,7 +287,7 @@ class SpotifyHomeViewModel @Inject constructor(
                 } else {
                     val success =
                         SpotifyHomeScreenState.Success(
-                            sections = sections,
+                            sections = SpotifyFromListening.place(sections, fromListening.saved()),
                             recentItems = recentItems,
                             frequentArtists = frequentArtists,
                         )
@@ -301,6 +302,7 @@ class SpotifyHomeViewModel @Inject constructor(
                             )
                     }
                 }
+                if (!allNetworkCallsFailed) addListeningRows()
 
             } catch (e: CancellationException) {
                 throw e
@@ -316,6 +318,15 @@ class SpotifyHomeViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    /** Uma vez por dia, depois de a tela já estar pronta: estas linhas não atrasam as outras. */
+    private suspend fun addListeningRows() {
+        val rows = fromListening.refresh() ?: return
+        val current = _screenState.value as? SpotifyHomeScreenState.Success ?: return
+        val updated = current.copy(sections = SpotifyFromListening.place(current.sections, rows))
+        _screenState.value = updated
+        lastNetworkSuccess = lastNetworkSuccess?.let { NetworkSnapshot(it.loadedAtMs, it.tokenHash, updated) }
     }
 
     /** Esquece a sessão recusada e volta para a tela inicial padrão, que substitui esta na hora. */

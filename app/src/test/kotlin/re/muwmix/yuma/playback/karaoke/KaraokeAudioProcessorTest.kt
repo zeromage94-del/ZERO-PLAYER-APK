@@ -7,6 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import re.muwmix.yuma.playback.PlaybackConstants
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.PI
@@ -139,6 +140,31 @@ class KaraokeAudioProcessorTest {
         processor.feed(song, out)
         processor.finish(out)
         assertArrayEquals(song, out.toShortArray())
+    }
+
+    @Test
+    fun `while playing it keeps a second in hand for a block that runs late`() {
+        val net = SharedVocalNet(FakeNet(0f))
+        val target = StemSeparator(net).run { targetLatencyFrames.also { close() } }
+        val out = mutableListOf<Short>()
+        val processor = processor { net }
+        processor.feed(song, out)
+        val held = (song.size - out.size) / 2
+        assertTrue("held $held of $target frames", held >= target)
+        processor.finish(out)
+        assertArrayEquals(song, out.toShortArray())
+    }
+
+    @Test
+    fun `the player downloads again long before the karaoke runs out of music`() {
+        // O Spleeter é o que segura mais som. Com 2,5 s de reserva mínima a música travava de vez.
+        val spleeterSizes = object : VocalNet by FakeNet(0f) {
+            override val core = 96
+            override val context = 16
+        }
+        val heldMs = StemSeparator(SharedVocalNet(spleeterSizes)).run { targetLatencyFrames.also { close() } } * 1_000 / 44_100
+        assertTrue("held $heldMs ms", PlaybackConstants.PRIMARY_MIN_BUFFER_MS > 2 * heldMs)
+        assertTrue("held $heldMs ms", PlaybackConstants.CROSSFADE_MIN_BUFFER_MS > 2 * heldMs)
     }
 
     @Test

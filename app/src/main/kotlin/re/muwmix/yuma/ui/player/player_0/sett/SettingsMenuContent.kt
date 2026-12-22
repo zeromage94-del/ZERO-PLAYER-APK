@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.MutableStateFlow
 import re.muwmix.yuma.R
+import re.muwmix.yuma.ui.menu.rememberSpotifyVersionTarget
 import re.muwmix.yuma.car.CarMode
 import re.muwmix.yuma.constants.EnableLosslessKey
 import re.muwmix.yuma.constants.KaraokeKey
@@ -60,6 +61,7 @@ fun SettingsMenuContent(
     onNavigateToDetails: () -> Unit,
     onNavigateToDownload: () -> Unit,
     onNavigateToQobuzVersion: () -> Unit,
+    onNavigateToYoutubeVersion: () -> Unit,
     onNavigateToKaraoke: () -> Unit,
     onOpenEqualizer: () -> Unit,
     onOpenPlaybackSpeed: () -> Unit,
@@ -220,8 +222,10 @@ fun SettingsMenuContent(
 
         val (losslessEnabled) = rememberPreference(EnableLosslessKey, true)
         val (karaokeEnabled) = rememberPreference(KaraokeKey, false)
+        val playsForSpotify = rememberSpotifyVersionTarget() != null
         val totalRowCount = 10 +
             (if (losslessEnabled) 1 else 0) +
+            (if (playsForSpotify) 1 else 0) +
             (if (hasArtistId) 1 else 0) +
             (if (hasAlbumId) 1 else 0) +
             (if (hasMarkAiAction) 1 else 0)
@@ -296,6 +300,20 @@ fun SettingsMenuContent(
                 subtitle = stringResource(R.string.qobuz_version_desc),
                 iconResId = R.drawable.album,
                 onClick = onNavigateToQobuzVersion,
+                showArrow = true,
+                index = currentRow++,
+                count = totalRowCount,
+            )
+        }
+
+        if (playsForSpotify) {
+            Spacer(modifier = Modifier.height(SettingsDimensions.SegmentedItemGap))
+
+            CompactMenuRow(
+                title = stringResource(R.string.youtube_version_title),
+                subtitle = stringResource(R.string.youtube_version_desc),
+                iconResId = R.drawable.music_note,
+                onClick = onNavigateToYoutubeVersion,
                 showArrow = true,
                 index = currentRow++,
                 count = totalRowCount,

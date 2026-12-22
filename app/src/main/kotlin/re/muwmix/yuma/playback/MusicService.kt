@@ -130,7 +130,9 @@ import re.muwmix.yuma.constants.PureSoundKey
 import re.muwmix.yuma.playback.audio.PureSound
 import re.muwmix.yuma.playback.audio.applyPureSound
 import re.muwmix.yuma.constants.TransitionModeKey
+import re.muwmix.yuma.constants.ScreenOffVolumeSkipKey
 import re.muwmix.yuma.constants.UsbPassthroughKey
+import re.muwmix.yuma.playback.session.ScreenOffVolumeKeys
 import re.muwmix.yuma.db.MusicDatabase
 import re.muwmix.yuma.db.entities.FormatEntity
 import re.muwmix.yuma.db.entities.LyricsEntity
@@ -891,6 +893,12 @@ class MusicService :
                 })
             }
         playerInitialized.value = true
+        scope.launch {
+            dataStore.data.map { it[ScreenOffVolumeSkipKey] ?: false }.distinctUntilChanged().collect { enabled ->
+                screenOffVolumeKeys?.release()
+                screenOffVolumeKeys = if (enabled) ScreenOffVolumeKeys(this@MusicService, player) else null
+            }
+        }
         crossmixDirector = CrossmixDirector(scope = scope, host = CrossmixHost())
         observeTransitionSettings()
         queueManager
@@ -1386,6 +1394,8 @@ class MusicService :
 
     /** Ligado enquanto o despertador toca; ver [re.muwmix.yuma.playback.audio.setAlarmAudio]. */
     internal var isAlarmAudio = false
+    private var screenOffVolumeKeys: ScreenOffVolumeKeys? = null
+
     private val musicAlarmPlayer by lazy { MusicAlarmPlayer(this) }
 
     override fun startMusicAlarm(alarmId: String) {
@@ -1557,6 +1567,8 @@ class MusicService :
         re.muwmix.yuma.playback.resolvers.createTransientSongFromMedia(media)
 
     override fun onDestroy() {
+        screenOffVolumeKeys?.release()
+        screenOffVolumeKeys = null
         if (::mediaLibrarySessionCallback.isInitialized) {
             mediaLibrarySessionCallback.release()
         }

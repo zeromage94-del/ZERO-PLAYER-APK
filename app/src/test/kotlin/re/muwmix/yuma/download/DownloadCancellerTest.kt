@@ -134,8 +134,8 @@ class DownloadCancellerTest {
         format: PlaylistDownloadFormat,
         vararg queuedIds: String,
     ) {
-        coEvery { SpotifyPlaylistDownload.startSeeds(any(), any(), any(), any(), any(), any(), any()) } coAnswers {
-            val onEvent = arg<(PlaylistTrackEvent) -> Unit>(6)
+        coEvery { SpotifyPlaylistDownload.startSeeds(any(), any(), any(), any(), any(), any(), any(), any(), any()) } coAnswers {
+            val onEvent = arg<(PlaylistTrackEvent) -> Unit>(8)
             queuedIds.forEach { onEvent(PlaylistTrackEvent.Queued(it)) }
             awaitCancellation()
         }

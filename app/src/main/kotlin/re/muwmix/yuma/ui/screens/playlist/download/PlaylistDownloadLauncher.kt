@@ -136,7 +136,7 @@ fun PlaylistDownloadLauncherDialogs(
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     CircularProgressIndicator()
-                    Text("Carregando playlist completa…")
+                    Text("Carregando a lista completa…")
                 }
             },
             confirmButton = {},
@@ -154,6 +154,7 @@ fun PlaylistDownloadLauncherDialogs(
         initialFormat = PlaylistDownloadFormatOptions.fromSavedName(savedFormatName, canDownloadQobuz),
         isAlbum = request.jobId.startsWith("album:") || request.jobId.startsWith("spotify_album:"),
         isSelection = request.jobId.startsWith("selection:"),
+        isSongList = request.jobId.startsWith(SONG_LIST_JOB_PREFIX),
         onDismiss = state::clear,
         onConfirm = { format ->
             state.clear()

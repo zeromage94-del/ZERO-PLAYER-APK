@@ -346,8 +346,8 @@ internal fun artistAboutItemIndex(
     libraryAlbums: List<Album>,
     hideExplicit: Boolean,
 ): Int {
-    // Index 0 is the hero header, index 1 is the separate hero pager item.
-    var index = 2
+    // Index 0 is the hero header, index 1 is the download panel, index 2 is the separate hero pager item.
+    var index = 3
 
     if (showLocal) {
         if (librarySongs.isNotEmpty()) {

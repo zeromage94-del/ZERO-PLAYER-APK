@@ -29,6 +29,8 @@ import re.muwmix.yuma.innertube.models.BrowseEndpoint
 import re.muwmix.yuma.innertube.models.filterExplicit
 import re.muwmix.yuma.innertube.pages.ArtistItemsPageLayout
 import re.muwmix.yuma.models.ItemsPage
+import re.muwmix.yuma.artist.completeArtistSongs
+import re.muwmix.yuma.innertube.models.SongItem
 import re.muwmix.yuma.utils.dataStore
 import re.muwmix.yuma.utils.get
 import re.muwmix.yuma.utils.reportException
@@ -45,6 +47,7 @@ class ArtistItemsViewModel
         savedStateHandle: SavedStateHandle,
     ) : ViewModel() {
         private val browseId = savedStateHandle.get<String>("browseId")!!
+        val artistId = savedStateHandle.get<String>("artistId") ?: browseId
         private val params =
             savedStateHandle
                 .get<String>("params")
@@ -107,6 +110,15 @@ class ArtistItemsViewModel
                         reportException(it)
                         loadFailed.value = true
                     }
+            }
+        }
+
+        /** Todas as músicas da lista, inclusive as páginas que a tela ainda não mostrou. */
+        suspend fun allSongs(): List<SongItem> {
+            val page = itemsPage.value ?: return emptyList()
+            val hideExplicit = withContext(Dispatchers.IO) { context.dataStore.data.first()[HideExplicitKey] ?: false }
+            return completeArtistSongs(page.items, page.continuation, hideExplicit, database.getBlockedArtistIds().toSet()) {
+                YouTube.artistItemsContinuation(it).getOrThrow()
             }
         }
 

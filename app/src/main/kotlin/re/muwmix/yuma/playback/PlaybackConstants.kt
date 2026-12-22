@@ -24,7 +24,12 @@ object PlaybackConstants {
     const val CROSSFADE_MIN_BUFFER_BEFORE_START_MS = 2_000L
     const val CROSSFADE_MAX_BUFFER_BEFORE_START_MS = 2_000L
     const val CROSSFADE_BUFFERING_TIMEOUT_MS = 5_000L
-    const val PRIMARY_MIN_BUFFER_MS = 2_500
+
+    /**
+     * Abaixo disto o player volta a baixar. Precisa ser bem maior que o som que o karaokê segura (até 3,7 s):
+     * com menos, o player acha que ainda tem reserva, o karaokê espera mais som, e a música trava para sempre.
+     */
+    const val PRIMARY_MIN_BUFFER_MS = 15_000
     const val PRIMARY_MAX_BUFFER_MS = 30_000
     const val PRIMARY_BUFFER_FOR_PLAYBACK_MS = 750
     const val PRIMARY_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS = 1_500

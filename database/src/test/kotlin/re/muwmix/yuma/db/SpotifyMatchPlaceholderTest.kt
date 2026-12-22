@@ -45,6 +45,24 @@ class SpotifyMatchPlaceholderTest {
         )
 
     @Test
+    fun theVersionTheUserChoseSurvivesAutomaticMatches() =
+        runBlocking(Dispatchers.IO) {
+            val chosen = SpotifyMatchEntity(SPOTIFY_ID, "chosen", "Song (Live)", "Artist", 1.0, isManualOverride = true)
+            database.insert(chosen)
+
+            database.insert(chosen.copy(youtubeId = "found", isManualOverride = false))
+            database.withTransaction { insert(metadata("playedEarlier")) }
+            assertEquals("chosen", database.getSpotifyMatch(SPOTIFY_ID)?.youtubeId)
+
+            database.insert(chosen.copy(youtubeId = "other"))
+            assertEquals("other", database.getSpotifyMatch(SPOTIFY_ID)?.youtubeId)
+
+            database.forgetSpotifyMatch(SPOTIFY_ID)
+            database.insert(chosen.copy(youtubeId = "found", isManualOverride = false))
+            assertEquals("found", database.getSpotifyMatch(SPOTIFY_ID)?.youtubeId)
+        }
+
+    @Test
     fun savingAPlaceholderSongDoesNotCreateAMatch() =
         runBlocking(Dispatchers.IO) {
             val placeholder = metadata("spotify:$SPOTIFY_ID")

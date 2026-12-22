@@ -96,6 +96,11 @@ import re.muwmix.yuma.ui.screens.playlist.download.loadFullSpotifyAlbumSeeds
 import re.muwmix.yuma.ui.screens.playlist.download.loadFullSpotifyPlaylistSeeds
 import re.muwmix.yuma.ui.screens.playlist.download.loadSpotifyArtistTopSeeds
 import re.muwmix.yuma.ui.screens.playlist.download.rememberPlaylistDownloadLauncher
+import re.muwmix.yuma.playback.service.replaceSpotifyVersion
+import re.muwmix.yuma.viewmodels.SpotifyVersionTarget
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import re.muwmix.yuma.ui.screens.playlist.download.spotifyAlbumDownloadJobId
 import re.muwmix.yuma.ui.screens.playlist.download.spotifyArtistTopTracksDownloadJobId
 import re.muwmix.yuma.ui.utils.ShowMediaInfoContent
@@ -459,6 +464,40 @@ fun SpotifyTrackMenu(
                         },
                         index = 1,
                         count = 2,
+                    )
+                }
+            }
+        }
+
+        val versionId = LikeSourceResolver.extractCleanSpotifyId(track.id)
+        if (versionId != null) {
+            item {
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+            item {
+                MenuSurfaceSection {
+                    NewMenuItem(
+                        headlineContent = { Text(text = stringResource(R.string.youtube_version_title)) },
+                        supportingContent = { Text(text = stringResource(R.string.youtube_version_desc)) },
+                        leadingContent = {
+                            Icon(
+                                painter = painterResource(R.drawable.music_note),
+                                contentDescription = null,
+                            )
+                        },
+                        onClick = {
+                            menuState.show {
+                                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                                    YoutubeVersionMenuContent(
+                                        target = SpotifyVersionTarget(versionId, track.name, artistsText),
+                                        onChosen = { song, previousId ->
+                                            playerConnection?.service?.replaceSpotifyVersion(versionId, previousId, song)
+                                            menuState.dismiss()
+                                        },
+                                    )
+                                }
+                            }
+                        },
                     )
                 }
             }

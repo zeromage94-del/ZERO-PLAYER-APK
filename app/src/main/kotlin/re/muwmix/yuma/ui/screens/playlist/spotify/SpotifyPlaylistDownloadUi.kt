@@ -86,6 +86,8 @@ internal fun PlaylistDownloadFormatDialog(
     isSingleTrack: Boolean = false,
     /** Músicas avulsas escolhidas na seleção: não há playlist com nome para citar. */
     isSelection: Boolean = false,
+    /** Músicas de um artista, do histórico etc.: também não é uma playlist. */
+    isSongList: Boolean = false,
 ) {
     val safeInitial = PlaylistDownloadFormatOptions.initialSelection(initialFormat, canDownloadQobuz)
     var selected by remember(safeInitial) { mutableStateOf(safeInitial) }
@@ -121,6 +123,7 @@ internal fun PlaylistDownloadFormatDialog(
                         isSingleTrack -> stringResource(R.string.action_download)
                         isAlbum -> stringResource(R.string.album_download_title)
                         isSelection -> stringResource(R.string.selection_download_title)
+                        isSongList -> stringResource(R.string.download_all_songs)
                         else -> stringResource(R.string.playlist_download_title)
                     },
                 style = MaterialTheme.typography.titleLarge,
@@ -639,7 +642,7 @@ internal fun playlistStatusLabel(status: PlaylistOfflineStatus): String = string
  * Espaço livre do volume onde o download será gravado: a pasta SAF escolhida pelo usuário
  * quando houver (pode ser cartão SD), senão Music/ do armazenamento interno.
  */
-private suspend fun availableDownloadBytes(context: Context): Long? {
+internal suspend fun availableDownloadBytes(context: Context): Long? {
     val tree = context.dataStore.getAsync(DownloadLocationUriKey, "").takeIf { it.isNotEmpty() }?.let(Uri::parse)
     if (tree == null) {
         return runCatching {

@@ -41,12 +41,15 @@ import re.muwmix.yuma.artist.ArtistBlockRequest
 import re.muwmix.yuma.artist.ArtistItemsPrefetcher
 import re.muwmix.yuma.artist.ObserveArtistBlockedUseCase
 import re.muwmix.yuma.artist.SetArtistBlockedUseCase
+import re.muwmix.yuma.artist.loadArtistSongs
+import re.muwmix.yuma.artist.songsSection
 import re.muwmix.yuma.constants.HideExplicitKey
 import re.muwmix.yuma.db.MusicDatabase
 import re.muwmix.yuma.extensions.filterBlockedArtists
 import re.muwmix.yuma.extensions.filterExplicit
 import re.muwmix.yuma.extensions.filterExplicitAlbums
 import re.muwmix.yuma.innertube.YouTube
+import re.muwmix.yuma.innertube.models.SongItem
 import re.muwmix.yuma.innertube.models.filterExplicit
 import re.muwmix.yuma.innertube.pages.ArtistPage
 import re.muwmix.yuma.utils.dataStore
@@ -195,6 +198,14 @@ class ArtistViewModel
                         if (artistPage == null) loadFailed = true
                     }
             }
+        }
+
+        /** Músicas do "ver tudo" da primeira seção de músicas; sem ele, as que a página já mostra. */
+        suspend fun allSongs(): List<SongItem> {
+            val section = artistPage?.songsSection() ?: return emptyList()
+            val endpoint = section.moreEndpoint ?: return section.items.filterIsInstance<SongItem>()
+            val hideExplicit = withContext(Dispatchers.IO) { context.dataStore.data.first()[HideExplicitKey] ?: false }
+            return loadArtistSongs(endpoint, hideExplicit, database.getBlockedArtistIds().toSet())
         }
 
         fun onAction(action: ArtistAction) {

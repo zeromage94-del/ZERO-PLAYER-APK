@@ -37,6 +37,8 @@ fun NavigationTitle(
     label: String? = null,
     subtitle: String? = null,
     thumbnail: (@Composable () -> Unit)? = null,
+    /** Ação da seção, antes da seta. */
+    action: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
 ) {
     Row(
@@ -84,6 +86,8 @@ fun NavigationTitle(
                 )
             }
         }
+
+        action?.invoke()
 
         if (onClick != null) {
             Icon(

@@ -30,7 +30,17 @@ interface SpotifyDao {
     fun getSpotifyMatchByYouTubeId(youtubeId: String): SpotifyMatchEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    fun insert(spotifyMatch: SpotifyMatchEntity)
+    fun replaceSpotifyMatch(spotifyMatch: SpotifyMatchEntity)
+
+    /** A versão que o usuário escolheu só sai por outra escolha ou por [forgetSpotifyMatch]. */
+    fun insert(spotifyMatch: SpotifyMatchEntity) {
+        if (spotifyMatch.isManualOverride || getSpotifyMatch(spotifyMatch.spotifyId)?.isManualOverride != true) {
+            replaceSpotifyMatch(spotifyMatch)
+        }
+    }
+
+    @Query("DELETE FROM spotify_match WHERE spotifyId = :spotifyId")
+    fun forgetSpotifyMatch(spotifyId: String)
 
     @Query("DELETE FROM spotify_match WHERE spotifyId NOT GLOB '*[^0-9]*'")
     fun deleteLegacyLocalFileMatches(): Int
