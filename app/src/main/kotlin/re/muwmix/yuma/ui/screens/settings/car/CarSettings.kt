@@ -35,11 +35,13 @@ import re.muwmix.yuma.car.CarVoiceCommandParser
 import re.muwmix.yuma.constants.CarAutoplayKey
 import re.muwmix.yuma.constants.CarBluetoothAddressesKey
 import re.muwmix.yuma.constants.CarEqAutoEnabledKey
+import re.muwmix.yuma.constants.CarEqCustomCurvesJsonKey
 import re.muwmix.yuma.constants.CarEqDefaultProfileKey
 import re.muwmix.yuma.constants.CarEqDeviceMapJsonKey
 import re.muwmix.yuma.constants.CarOpenScreenKey
 import re.muwmix.yuma.constants.CarVoiceHandsFreeKey
 import re.muwmix.yuma.constants.CarVoiceWakeWordKey
+import re.muwmix.yuma.ui.main.LocalPlayerConnection
 import re.muwmix.yuma.ui.component.EditTextPreference
 import re.muwmix.yuma.ui.component.ListPreference
 import re.muwmix.yuma.ui.component.PreferenceEntry
@@ -63,7 +65,10 @@ fun CarSettings(navController: NavController) {
     val (carEqAuto, onCarEqAutoChange) = rememberPreference(CarEqAutoEnabledKey, true)
     val (carEqProfileId, onCarEqProfileChange) = rememberPreference(CarEqDefaultProfileKey, CarAudioProfiles.AUTO_DETECT_ID)
     val (carEqDeviceMapRaw, onCarEqDeviceMapRawChange) = rememberPreference(CarEqDeviceMapJsonKey, "")
+    val (customCurvesRaw, onCustomCurvesRawChange) = rememberPreference(CarEqCustomCurvesJsonKey, "")
     val deviceOverrides = remember(carEqDeviceMapRaw) { CarAudioProfiles.decodeDeviceMap(carEqDeviceMapRaw) }
+    val customCurves = remember(customCurvesRaw) { CarAudioProfiles.decodeCustomCurves(customCurvesRaw) }
+    val playerConnection = LocalPlayerConnection.current
     val (wakeWord, onWakeWordChange) = rememberPreference(CarVoiceWakeWordKey, CarVoiceCommandParser.DEFAULT_WAKE_WORD)
     val (waveVoice, onWaveVoiceChange) = rememberPreference(CarVoiceHandsFreeKey, true)
 
@@ -90,6 +95,8 @@ fun CarSettings(navController: NavController) {
     }
     val autoDetectLabel = stringResource(R.string.car_eq_profile_auto)
     val offLabel = stringResource(R.string.car_eq_profile_off)
+    val speakerLabel = stringResource(R.string.car_bt_speaker_device)
+    val wiredLabel = stringResource(R.string.car_bt_wired_device)
 
     YumaSettingsScaffold(
         title = { Text(stringResource(R.string.car_mode)) },
@@ -186,7 +193,45 @@ fun CarSettings(navController: NavController) {
                     onValueSelected = onCarEqProfileChange,
                 )
             }
-            if (carEqAuto && devices.isNotEmpty()) {
+            if (carEqAuto) {
+                val allBindableDevices =
+                    devices +
+                        listOf(
+                            PairedAudioDevice(CarAudioProfiles.PHONE_SPEAKER_KEY, speakerLabel),
+                            PairedAudioDevice(CarAudioProfiles.WIRED_HEADSET_KEY, wiredLabel),
+                        )
+                val connectedName = playerConnection?.connectedCarName?.value
+                val saveTargetDevice =
+                    devices.firstOrNull { connectedName != null && it.name.equals(connectedName, ignoreCase = true) }
+                        ?: PairedAudioDevice(CarAudioProfiles.PHONE_SPEAKER_KEY, speakerLabel)
+                if (playerConnection != null) {
+                    item {
+                        PreferenceEntry(
+                            title = { Text(stringResource(R.string.car_bt_save_current_eq_title, saveTargetDevice.name)) },
+                            description = stringResource(R.string.car_bt_save_current_eq_desc),
+                            icon = { Icon(painterResource(R.drawable.equalizer), null) },
+                            onClick = {
+                                val eqState = playerConnection.service.audioLabStore.state.value.eq
+                                val nextCurves = customCurves.toMutableMap()
+                                nextCurves[saveTargetDevice.address] =
+                                    CarAudioProfiles.SavedDeviceEqCurve(
+                                        label = saveTargetDevice.name,
+                                        preampDb = eqState.preampDb,
+                                        gainsDb = eqState.bandGainsDb,
+                                    )
+                                onCustomCurvesRawChange(CarAudioProfiles.encodeCustomCurves(nextCurves))
+                                val nextMap = deviceOverrides.toMutableMap()
+                                nextMap[saveTargetDevice.address] = CarAudioProfiles.CUSTOM_SAVED_ID
+                                onCarEqDeviceMapRawChange(CarAudioProfiles.encodeDeviceMap(nextMap))
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.car_bt_save_current_eq_done, saveTargetDevice.name),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            },
+                        )
+                    }
+                }
                 item {
                     PreferenceEntry(
                         title = { Text(stringResource(R.string.car_bt_bind_device_title)) },
@@ -194,17 +239,25 @@ fun CarSettings(navController: NavController) {
                         icon = { Icon(painterResource(R.drawable.bluetooth), null) },
                     )
                 }
-                devices.forEach { device ->
-                    val boundId = deviceOverrides[device.address] ?: CarAudioProfiles.AUTO_DETECT_ID
+                allBindableDevices.forEach { device ->
+                    val hasCustom = device.address in customCurves
+                    val boundId = deviceOverrides[device.address] ?: if (hasCustom) CarAudioProfiles.CUSTOM_SAVED_ID else CarAudioProfiles.AUTO_DETECT_ID
                     val autoDetected = CarAudioProfiles.detectFromDeviceName(device.name)
+                    val perDeviceOptions =
+                        if (hasCustom) {
+                            listOf(CarAudioProfiles.CUSTOM_SAVED_ID) + eqProfileOptions
+                        } else {
+                            eqProfileOptions
+                        }
                     item {
                         ListPreference(
                             title = { Text(device.name) },
                             icon = { Icon(painterResource(R.drawable.equalizer), null) },
                             selectedValue = boundId,
-                            values = eqProfileOptions,
+                            values = perDeviceOptions,
                             valueText = { id ->
                                 when (id) {
+                                    CarAudioProfiles.CUSTOM_SAVED_ID -> "${device.name} (Personalizado)"
                                     CarAudioProfiles.AUTO_DETECT_ID ->
                                         if (autoDetected != null) {
                                             "$autoDetectLabel (${autoDetected.shortName})"
@@ -219,6 +272,10 @@ fun CarSettings(navController: NavController) {
                                 val nextMap = deviceOverrides.toMutableMap()
                                 if (picked == CarAudioProfiles.AUTO_DETECT_ID) {
                                     nextMap.remove(device.address)
+                                    if (hasCustom) {
+                                        val nextCurves = customCurves.toMutableMap().apply { remove(device.address) }
+                                        onCustomCurvesRawChange(CarAudioProfiles.encodeCustomCurves(nextCurves))
+                                    }
                                 } else {
                                     nextMap[device.address] = picked
                                 }

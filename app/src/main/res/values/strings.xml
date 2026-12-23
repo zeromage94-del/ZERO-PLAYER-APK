@@ -2043,6 +2043,15 @@
     <string name="car_bt_bind_device_desc">Tap a paired Bluetooth device to bind a sound profile (or keep auto-detect)</string>
     <string name="download_promote_fallbacks_title">Upgrade YouTube fallbacks → FLAC (%1$d)</string>
     <string name="download_promote_fallbacks_queued">%1$d tracks re-queued to retry in FLAC</string>
+    <string name="backup_one_click_title">One-click full backup</string>
+    <string name="backup_one_click_desc">Exports everything at once: settings, EQ curves (car/earbuds), community servers, playlists, and manual Spotify version overrides</string>
+    <string name="car_bt_speaker_device">Phone speaker</string>
+    <string name="car_bt_wired_device">Wired / USB-C headset</string>
+    <string name="car_bt_save_current_eq_title">Save current EQ for %1$s</string>
+    <string name="car_bt_save_current_eq_desc">Stores your current 10-band AudioLab curve to apply automatically whenever this output connects</string>
+    <string name="car_bt_save_current_eq_done">Custom EQ saved for %1$s</string>
+    <string name="car_night_chip_auto">Night Auto</string>
+    <string name="download_batch_retry_failed">Retry failed</string>
     <string name="lyrics_offset_this_song">This song</string>
     <string name="lyrics_offset_this_output">All songs on: %1$s</string>
     <string name="lyrics_offset_output_hint">Lyrics ahead of the sound on Bluetooth? Move left. Each headphone keeps its own setting.</string>

@@ -12,6 +12,7 @@ import re.muwmix.yuma.audiodsp.AudioLabEqPreset
 enum class AudioProfileCategory {
     CAR,
     HEADPHONE,
+    SPEAKER,
 }
 
 /**
@@ -41,6 +42,9 @@ data class CarAudioProfile(
 object CarAudioProfiles {
     const val AUTO_DETECT_ID = "auto"
     const val OFF_ID = "off"
+    const val CUSTOM_SAVED_ID = "custom_saved"
+    const val PHONE_SPEAKER_KEY = "__phone_speaker__"
+    const val WIRED_HEADSET_KEY = "__wired_headset__"
 
     // ── Perfis Automotivos ──────────────────────────────────────────────
     val SentraBose = CarAudioProfile(
@@ -211,6 +215,17 @@ object CarAudioProfiles {
         category = AudioProfileCategory.HEADPHONE,
     )
 
+    val PhoneSpeaker = CarAudioProfile(
+        id = "phone_speaker",
+        displayName = "Alto-falante do Celular · Estéreo",
+        shortName = "Alto-falante",
+        description = "Encorpa médio-graves sem distorcer os micro-falantes do celular e abre clareza de voz.",
+        preampDb = -2.0f,
+        gainsDb = listOf(0.5f, 2.0f, 1.5f, 0.5f, -0.5f, 1.0f, 1.5f, 1.0f, 1.5f, 0.5f),
+        autoMatchKeywords = emptyList(),
+        category = AudioProfileCategory.SPEAKER,
+    )
+
     val CarProfiles: List<CarAudioProfile> = listOf(
         SentraBose,
         BoseAuto,
@@ -232,7 +247,11 @@ object CarAudioProfiles {
         OpenEarGeneric,
     )
 
-    val All: List<CarAudioProfile> = CarProfiles + HeadphoneProfiles
+    val SpeakerProfiles: List<CarAudioProfile> = listOf(
+        PhoneSpeaker,
+    )
+
+    val All: List<CarAudioProfile> = CarProfiles + HeadphoneProfiles + SpeakerProfiles
 
     /** Ordem de detecção automática: palavras específicas de fone (ex.: "jbl tune") antes de genéricas ("jbl"). */
     private val DetectionOrder: List<CarAudioProfile> = HeadphoneProfiles + CarProfiles
@@ -264,15 +283,28 @@ object CarAudioProfiles {
         autoEnabled: Boolean,
         defaultProfileId: String,
         deviceOverrides: Map<String, String> = emptyMap(),
+        customCurves: Map<String, SavedDeviceEqCurve> = emptyMap(),
     ): CarAudioProfile? {
         if (!autoEnabled) return null
 
-        val overrideId =
-            deviceAddress?.let { deviceOverrides[it] }
-                ?: deviceName?.let { deviceOverrides[it] }
+        val overrideKey =
+            deviceAddress?.takeIf { it in deviceOverrides || it in customCurves }
+                ?: deviceName?.takeIf { it in deviceOverrides || it in customCurves }
+        val overrideId = overrideKey?.let { deviceOverrides[it] }
         if (overrideId == OFF_ID) return null
+        if (overrideId == CUSTOM_SAVED_ID && overrideKey != null) {
+            customCurves[overrideKey]?.let { curve ->
+                return curve.toProfile(overrideKey, deviceName ?: curve.label)
+            }
+        }
         if (overrideId != null && overrideId != AUTO_DETECT_ID) {
             return byId(overrideId)
+        }
+        // Se o usuário salvou uma curva personalizada direta para este dispositivo (mesmo sem overrideId), aplica-a!
+        if (overrideKey != null) {
+            customCurves[overrideKey]?.let { curve ->
+                return curve.toProfile(overrideKey, deviceName ?: curve.label)
+            }
         }
 
         val detected = detectFromDeviceName(deviceName)
@@ -285,6 +317,55 @@ object CarAudioProfiles {
             AUTO_DETECT_ID -> OemCabin
             else -> byId(defaultProfileId) ?: OemCabin
         }
+    }
+
+    data class SavedDeviceEqCurve(
+        val label: String,
+        val preampDb: Float,
+        val gainsDb: List<Float>,
+    ) {
+        fun toProfile(deviceKey: String, displayLabel: String): CarAudioProfile =
+            CarAudioProfile(
+                id = "custom_${deviceKey.lowercase().filter { it.isLetterOrDigit() }}",
+                displayName = "$displayLabel (Personalizado)",
+                shortName = displayLabel.take(14),
+                description = "Curva de 10 bandas salva pelo usuário para $displayLabel.",
+                preampDb = preampDb,
+                gainsDb = if (gainsDb.size == 10) gainsDb else List(10) { gainsDb.getOrElse(it) { 0f } },
+                category = AudioProfileCategory.HEADPHONE,
+            )
+    }
+
+    fun decodeCustomCurves(raw: String?): Map<String, SavedDeviceEqCurve> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return runCatching {
+            val root = json.parseToJsonElement(raw).jsonObject
+            root.entries.mapNotNull { (key, value) ->
+                val obj = value as? JsonObject ?: return@mapNotNull null
+                val label = (obj["label"] as? JsonPrimitive)?.contentOrNull ?: key
+                val preamp = (obj["preampDb"] as? JsonPrimitive)?.contentOrNull?.toFloatOrNull() ?: 0f
+                val gainsStr = (obj["gains"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+                val gains = gainsStr.split(',').mapNotNull { it.trim().toFloatOrNull() }
+                if (gains.size != 10) return@mapNotNull null
+                key to SavedDeviceEqCurve(label = label, preampDb = preamp, gainsDb = gains)
+            }.toMap()
+        }.getOrDefault(emptyMap())
+    }
+
+    fun encodeCustomCurves(map: Map<String, SavedDeviceEqCurve>): String {
+        if (map.isEmpty()) return ""
+        return buildJsonObject {
+            map.forEach { (key, curve) ->
+                put(
+                    key,
+                    buildJsonObject {
+                        put("label", curve.label)
+                        put("preampDb", curve.preampDb)
+                        put("gains", curve.gainsDb.joinToString(","))
+                    },
+                )
+            }
+        }.toString()
     }
 
     private val json = Json { ignoreUnknownKeys = true }

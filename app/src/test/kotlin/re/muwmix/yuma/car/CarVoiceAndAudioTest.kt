@@ -149,4 +149,44 @@ class CarVoiceAndAudioTest {
         assertEquals(CarVoiceCommand.DownloadCurrent, CarVoiceCommandParser.parse("Sentra, baixar essa música"))
         assertEquals(CarVoiceCommand.DownloadCurrent, CarVoiceCommandParser.parse("baixar em flac"))
     }
+
+    @Test
+    fun `round-trips custom per-device EQ curves and resolves PhoneSpeaker`() {
+        val curve =
+            CarAudioProfiles.SavedDeviceEqCurve(
+                label = "HUAWEI FreeClip 2",
+                preampDb = -4.0f,
+                gainsDb = listOf(4.0f, 3.5f, 2.0f, 1.0f, 0.0f, 0.5f, 1.5f, 2.0f, 1.0f, -0.5f),
+            )
+        val encoded = CarAudioProfiles.encodeCustomCurves(mapOf("22:33:44:55:66:77" to curve))
+        val decoded = CarAudioProfiles.decodeCustomCurves(encoded)
+        assertEquals(1, decoded.size)
+        assertEquals(-4.0f, decoded["22:33:44:55:66:77"]!!.preampDb, 0.01f)
+        assertEquals(10, decoded["22:33:44:55:66:77"]!!.gainsDb.size)
+
+        val resolved =
+            CarAudioProfiles.resolveForDevice(
+                deviceName = "HUAWEI FreeClip 2",
+                deviceAddress = "22:33:44:55:66:77",
+                isKnownCar = false,
+                autoEnabled = true,
+                defaultProfileId = CarAudioProfiles.AUTO_DETECT_ID,
+                deviceOverrides = mapOf("22:33:44:55:66:77" to CarAudioProfiles.CUSTOM_SAVED_ID),
+                customCurves = decoded,
+            )
+        assertNotNull(resolved)
+        assertTrue(resolved!!.displayName.contains("Personalizado"))
+        assertEquals(4.0f, resolved.gainsDb[0], 0.01f)
+
+        val speaker =
+            CarAudioProfiles.resolveForDevice(
+                deviceName = "Alto-falante",
+                deviceAddress = CarAudioProfiles.PHONE_SPEAKER_KEY,
+                isKnownCar = false,
+                autoEnabled = true,
+                defaultProfileId = CarAudioProfiles.OFF_ID,
+                deviceOverrides = mapOf(CarAudioProfiles.PHONE_SPEAKER_KEY to CarAudioProfiles.PhoneSpeaker.id),
+            )
+        assertEquals(CarAudioProfiles.PhoneSpeaker.id, speaker?.id)
+    }
 }

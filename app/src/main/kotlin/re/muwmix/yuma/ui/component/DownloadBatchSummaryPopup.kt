@@ -100,6 +100,7 @@ fun DownloadBatchSummaryPopup(
     onCancelDownloads: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    onRetryFailed: (() -> Unit)? = null,
 ) {
     var lastState by remember { mutableStateOf<DownloadPopupState?>(null) }
     if (state != null) {
@@ -144,6 +145,7 @@ fun DownloadBatchSummaryPopup(
                 onOpenDownloads = onOpenDownloads,
                 onCancelDownloads = onCancelDownloads,
                 onDismiss = onDismiss,
+                onRetryFailed = onRetryFailed,
             )
         }
     }
@@ -156,6 +158,7 @@ private fun DownloadBatchBannerCard(
     onOpenDownloads: () -> Unit,
     onCancelDownloads: () -> Unit,
     onDismiss: () -> Unit,
+    onRetryFailed: (() -> Unit)? = null,
 ) {
     val hasFailures = state is DownloadPopupState.Summary && state.summary.failed > 0
     val cardShape = RoundedCornerShape(SettingsDimensions.SegmentedCornerLarge)
@@ -220,11 +223,21 @@ private fun DownloadBatchBannerCard(
             }
             is DownloadPopupState.Summary -> {
                 val summary = state.summary
+                val qualityParts = buildList {
+                    if (summary.hiRes24Bit > 0) add("${summary.hiRes24Bit} Hi-Res 24-bit")
+                    if (summary.cd16Bit > 0) add("${summary.cd16Bit} CD 16-bit")
+                    if (summary.youtubeFallback > 0) add("${summary.youtubeFallback} YouTube")
+                    if (summary.failed > 0) add("${summary.failed} falha${if (summary.failed == 1) "" else "s"}")
+                }
                 val baseText =
-                    when {
-                        summary.failed == 0 -> stringResource(R.string.download_batch_completed_only, summary.completed)
-                        summary.completed == 0 -> stringResource(R.string.download_batch_failed_only, summary.failed)
-                        else -> stringResource(R.string.download_batch_mixed_counts, summary.completed, summary.failed)
+                    if (qualityParts.isNotEmpty() && (summary.hiRes24Bit > 0 || summary.cd16Bit > 0 || summary.youtubeFallback > 0)) {
+                        qualityParts.joinToString(" · ")
+                    } else {
+                        when {
+                            summary.failed == 0 -> stringResource(R.string.download_batch_completed_only, summary.completed)
+                            summary.completed == 0 -> stringResource(R.string.download_batch_failed_only, summary.failed)
+                            else -> stringResource(R.string.download_batch_mixed_counts, summary.completed, summary.failed)
+                        }
                     }
                 if (summary.matchFailed > 0) {
                     "$baseText · ${stringResource(R.string.download_batch_match_failed_suffix, summary.matchFailed)}"
@@ -330,7 +343,8 @@ private fun DownloadBatchBannerCard(
                 onClick =
                     when (state) {
                         is DownloadPopupState.Active -> onCancelDownloads
-                        is DownloadPopupState.Summary -> onOpenDownloads
+                        is DownloadPopupState.Summary ->
+                            if (hasFailures && onRetryFailed != null) onRetryFailed else onOpenDownloads
                     },
                 shapes = ButtonDefaults.shapes(),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
@@ -349,7 +363,8 @@ private fun DownloadBatchBannerCard(
                         stringResource(
                             when (state) {
                                 is DownloadPopupState.Active -> R.string.download_batch_cancel
-                                is DownloadPopupState.Summary -> R.string.download_batch_open
+                                is DownloadPopupState.Summary ->
+                                    if (hasFailures && onRetryFailed != null) R.string.download_batch_retry_failed else R.string.download_batch_open
                             },
                         ),
                     style = MaterialTheme.typography.labelMedium,

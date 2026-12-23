@@ -90,7 +90,7 @@ import re.muwmix.yuma.car.CarProximityVoiceTrigger
 import re.muwmix.yuma.car.CarVoiceCommand
 import re.muwmix.yuma.car.CarVoiceCommandParser
 import re.muwmix.yuma.constants.CarAutoplayKey
-import re.muwmix.yuma.constants.CarNightDimKey
+import re.muwmix.yuma.constants.CarNightModeKey
 import re.muwmix.yuma.constants.CarVoiceHandsFreeKey
 import re.muwmix.yuma.constants.CarVoiceWakeWordKey
 import re.muwmix.yuma.db.entities.Playlist
@@ -110,12 +110,23 @@ fun CarModeHost() {
     // Reaproveita CarVoiceHandsFreeKey agora para o gesto sem toque (aceno no sensor de proximidade),
     // ligado por padrão para disparar voz sem encostar na tela e com ZERO engasgos no áudio!
     val (waveEnabled, onWaveEnabledChange) = rememberPreference(CarVoiceHandsFreeKey, true)
-    val (nightDim, onNightDimChange) = rememberPreference(CarNightDimKey, false)
+    // Modo noturno: "auto" (reduz brilho automaticamente 19h–06h), "on" (sempre escuro), "off" (desligado).
+    val (nightMode, onNightModeChange) = rememberPreference(CarNightModeKey, NIGHT_MODE_AUTO)
     val wakeWord = wakeWordRaw.trim().ifBlank { CarVoiceCommandParser.DEFAULT_WAKE_WORD }
 
     LaunchedEffect(autoplay) { CarConnectionReceiver.setEnabled(context, autoplay) }
 
     val isOpen by CarMode.isOpen.collectAsStateWithLifecycle()
+    val isNightActive = remember(nightMode, isOpen) {
+        when (nightMode) {
+            NIGHT_MODE_ON -> true
+            NIGHT_MODE_OFF -> false
+            else -> {
+                val hour = java.time.LocalTime.now().hour
+                hour >= 19 || hour < 6
+            }
+        }
+    }
     val playerConnection = LocalPlayerConnection.current ?: return
 
     var voiceStatus by remember { mutableStateOf<String?>(null) }
@@ -296,6 +307,12 @@ fun CarModeHost() {
             window ?: return@SideEffect
             window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            val attrs = window.attributes
+            val desiredBrightness = if (isNightActive) 0.22f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+            if (attrs.screenBrightness != desiredBrightness) {
+                attrs.screenBrightness = desiredBrightness
+                window.attributes = attrs
+            }
             WindowCompat.getInsetsController(window, window.decorView).run {
                 isAppearanceLightStatusBars = false
                 isAppearanceLightNavigationBars = false
@@ -304,7 +321,8 @@ fun CarModeHost() {
         CarModeScreen(
             playerConnection = playerConnection,
             waveEnabled = waveEnabled,
-            nightDim = nightDim,
+            nightMode = nightMode,
+            isNightActive = isNightActive,
             activeCarProfile = activeCarProfile,
             voiceStatus = voiceStatus,
             showPlaylists = showPlaylists,
@@ -316,8 +334,14 @@ fun CarModeHost() {
                         if (next) R.string.car_wave_enabled_banner else R.string.car_wave_disabled_banner,
                     )
             },
-            onToggleNightDim = {
-                onNightDimChange(!nightDim)
+            onCycleNightMode = {
+                val next =
+                    when (nightMode) {
+                        NIGHT_MODE_AUTO -> NIGHT_MODE_ON
+                        NIGHT_MODE_ON -> NIGHT_MODE_OFF
+                        else -> NIGHT_MODE_AUTO
+                    }
+                onNightModeChange(next)
             },
             onCycleCarProfile = {
                 val options: List<CarAudioProfile?> = CarAudioProfiles.CarProfiles + null
@@ -391,18 +415,22 @@ private fun vibrateShort(context: android.content.Context) {
 
 private const val QUICK_DOWNLOADS_FLAC_ID = "__car_downloads_flac__"
 private const val SWIPE_THRESHOLD_PX = 140f
+private const val NIGHT_MODE_AUTO = "auto"
+private const val NIGHT_MODE_ON = "on"
+private const val NIGHT_MODE_OFF = "off"
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CarModeScreen(
     playerConnection: PlayerConnection,
     waveEnabled: Boolean,
-    nightDim: Boolean,
+    nightMode: String,
+    isNightActive: Boolean,
     activeCarProfile: CarAudioProfile?,
     voiceStatus: String?,
     showPlaylists: Boolean,
     onToggleWave: () -> Unit,
-    onToggleNightDim: () -> Unit,
+    onCycleNightMode: () -> Unit,
     onCycleCarProfile: () -> Unit,
     onTogglePlaylists: () -> Unit,
     onSelectPlaylist: (playlistId: String, title: String) -> Unit,
@@ -512,11 +540,12 @@ private fun CarModeScreen(
             val statusBar: @Composable () -> Unit = {
                 CarTopStatusBar(
                     waveEnabled = waveEnabled,
-                    nightDim = nightDim,
+                    nightMode = nightMode,
+                    isNightActive = isNightActive,
                     activeCarProfile = activeCarProfile,
                     voiceStatus = voiceStatus,
                     onToggleWave = onToggleWave,
-                    onToggleNightDim = onToggleNightDim,
+                    onCycleNightMode = onCycleNightMode,
                     onCycleCarProfile = onCycleCarProfile,
                 )
             }
@@ -565,13 +594,13 @@ private fun CarModeScreen(
             )
         }
 
-        // Modo Noturno OLED: atenua o brilho visual à noite sem interferir no toque.
-        if (nightDim) {
+        // Modo Noturno OLED: atenua o brilho visual à noite (automático 19h–06h ou manual).
+        if (isNightActive) {
             Box(
                 modifier =
                     Modifier
                         .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.42f)),
+                        .background(Color.Black.copy(alpha = 0.36f)),
             )
         }
     }
@@ -697,11 +726,12 @@ private fun CarPlaylistBigCard(
 @Composable
 private fun CarTopStatusBar(
     waveEnabled: Boolean,
-    nightDim: Boolean,
+    nightMode: String,
+    isNightActive: Boolean,
     activeCarProfile: CarAudioProfile?,
     voiceStatus: String?,
     onToggleWave: () -> Unit,
-    onToggleNightDim: () -> Unit,
+    onCycleNightMode: () -> Unit,
     onCycleCarProfile: () -> Unit,
 ) {
     Column(
@@ -739,13 +769,13 @@ private fun CarTopStatusBar(
             CarStatusPill(
                 icon = R.drawable.dark_mode,
                 text =
-                    if (nightDim) {
-                        stringResource(R.string.car_night_chip_on)
-                    } else {
-                        stringResource(R.string.car_night_chip_off)
+                    when (nightMode) {
+                        NIGHT_MODE_ON -> stringResource(R.string.car_night_chip_on)
+                        NIGHT_MODE_OFF -> stringResource(R.string.car_night_chip_off)
+                        else -> stringResource(R.string.car_night_chip_auto)
                     },
-                highlighted = nightDim,
-                onClick = onToggleNightDim,
+                highlighted = isNightActive,
+                onClick = onCycleNightMode,
             )
         }
         if (!voiceStatus.isNullOrBlank()) {

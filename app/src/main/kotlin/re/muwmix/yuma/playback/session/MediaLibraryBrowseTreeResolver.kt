@@ -191,26 +191,34 @@ internal class MediaLibraryBrowseTreeResolver
 
         private fun rootChildren(): List<MediaItem> =
             listOf(
+                // Primeiras 4 abas exibidas diretamente na barra principal do Android Auto / multimídia do carro:
+                itemFactory.queueMediaItem(
+                    MediaLibraryTreeConstants.DOWNLOADED,
+                    context.getString(R.string.car_playlists_downloads_flac),
+                    null,
+                    itemFactory.drawableUri(R.drawable.download),
+                    MediaMetadata.MEDIA_TYPE_PLAYLIST,
+                ),
+                itemFactory.queueMediaItem(
+                    MediaLibraryTreeConstants.RECENT,
+                    context.getString(R.string.recently_played),
+                    null,
+                    itemFactory.drawableUri(R.drawable.history),
+                    MediaMetadata.MEDIA_TYPE_PLAYLIST,
+                ),
+                itemFactory.browsableMediaItem(
+                    MediaLibraryTreeConstants.PLAYLIST,
+                    context.getString(R.string.playlists),
+                    null,
+                    itemFactory.drawableUri(R.drawable.queue_music),
+                    MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS,
+                ),
                 itemFactory.browsableMediaItem(
                     MediaLibraryTreeConstants.HOME,
                     context.getString(R.string.home),
                     null,
                     itemFactory.drawableUri(R.drawable.ic_home),
                     MediaMetadata.MEDIA_TYPE_FOLDER_MIXED,
-                ),
-                itemFactory.queueMediaItem(
-                    MediaLibraryTreeConstants.QUICK_PICKS,
-                    context.getString(R.string.quick_picks),
-                    null,
-                    itemFactory.drawableUri(R.drawable.playlist_play),
-                    MediaMetadata.MEDIA_TYPE_PLAYLIST,
-                ),
-                itemFactory.queueMediaItem(
-                    MediaLibraryTreeConstants.RECENT,
-                    context.getString(R.string.history),
-                    null,
-                    itemFactory.drawableUri(R.drawable.history),
-                    MediaMetadata.MEDIA_TYPE_PLAYLIST,
                 ),
                 itemFactory.queueMediaItem(
                     MediaLibraryTreeConstants.LIKED,
@@ -220,10 +228,10 @@ internal class MediaLibraryBrowseTreeResolver
                     MediaMetadata.MEDIA_TYPE_PLAYLIST,
                 ),
                 itemFactory.queueMediaItem(
-                    MediaLibraryTreeConstants.DOWNLOADED,
-                    context.getString(R.string.downloaded_songs),
+                    MediaLibraryTreeConstants.QUICK_PICKS,
+                    context.getString(R.string.quick_picks),
                     null,
-                    itemFactory.drawableUri(R.drawable.download),
+                    itemFactory.drawableUri(R.drawable.playlist_play),
                     MediaMetadata.MEDIA_TYPE_PLAYLIST,
                 ),
                 itemFactory.browsableMediaItem(
@@ -246,13 +254,6 @@ internal class MediaLibraryBrowseTreeResolver
                     null,
                     itemFactory.drawableUri(R.drawable.album),
                     MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS,
-                ),
-                itemFactory.browsableMediaItem(
-                    MediaLibraryTreeConstants.PLAYLIST,
-                    context.getString(R.string.playlists),
-                    null,
-                    itemFactory.drawableUri(R.drawable.queue_music),
-                    MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS,
                 ),
             )
 

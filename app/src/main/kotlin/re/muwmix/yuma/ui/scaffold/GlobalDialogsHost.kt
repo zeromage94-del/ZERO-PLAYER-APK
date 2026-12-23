@@ -239,15 +239,47 @@ fun BoxScope.GlobalDialogsHost(
         } else if (qobuzTrackedIds.isNotEmpty() && identifyingJobs.isEmpty()) {
             val trackedSnapshot = qobuzTrackedIds
             val byId = qobuzWorkInfos.associateBy { it.id }
-            val completed = trackedSnapshot.count { byId[it]?.state == WorkInfo.State.SUCCEEDED }
-            val failed = trackedSnapshot.count { byId[it]?.state == WorkInfo.State.FAILED }
-            val cancelled = trackedSnapshot.count { byId[it]?.state == WorkInfo.State.CANCELLED }
-            if (completed + failed > 0 && cancelled < trackedSnapshot.size) {
+            var completed = 0
+            var failed = 0
+            var cancelled = 0
+            var hiRes24Bit = 0
+            var cd16Bit = 0
+            var youtubeFallback = 0
+            for (id in trackedSnapshot) {
+                val info = byId[id] ?: continue
+                when (info.state) {
+                    WorkInfo.State.SUCCEEDED -> {
+                        completed++
+                        val ext = info.outputData.getString(FlacDownloader.OUT_EXT).orEmpty()
+                        val bits = info.outputData.getInt(FlacDownloader.OUT_BITS_PER_SAMPLE, 16)
+                        val fallbackSrc = info.outputData.getString(FlacDownloader.OUT_FALLBACK_SOURCE)
+                        when {
+                            fallbackSrc == FlacDownloader.FALLBACK_SOURCE_YOUTUBE -> youtubeFallback++
+                            ext.equals("flac", ignoreCase = true) && bits >= 24 -> hiRes24Bit++
+                            ext.equals("flac", ignoreCase = true) -> cd16Bit++
+                        }
+                    }
+                    WorkInfo.State.FAILED -> {
+                        val fallbackSrc = info.outputData.getString(FlacDownloader.OUT_FALLBACK_SOURCE)
+                        if (fallbackSrc == FlacDownloader.FALLBACK_SOURCE_YOUTUBE) {
+                            youtubeFallback++
+                        } else {
+                            failed++
+                        }
+                    }
+                    WorkInfo.State.CANCELLED -> cancelled++
+                    else -> Unit
+                }
+            }
+            if (completed + failed + youtubeFallback > 0 && cancelled < trackedSnapshot.size) {
                 qobuzSummary =
                     DownloadBatchSummary(
                         completed = completed,
                         failed = failed,
                         timestampMs = System.currentTimeMillis(),
+                        hiRes24Bit = hiRes24Bit,
+                        cd16Bit = cd16Bit,
+                        youtubeFallback = youtubeFallback,
                     )
             }
             qobuzTrackedIds = emptySet()
@@ -697,6 +729,13 @@ fun BoxScope.GlobalDialogsHost(
                     qobuzSummary = null
                 }
                 null -> Unit
+            }
+        },
+        onRetryFailed = {
+            downloadUtil.dismissBatchSummary()
+            qobuzSummary = null
+            coroutineScope.launch(Dispatchers.IO) {
+                FlacDownloader.retryAllFailed(context)
             }
         },
         modifier =

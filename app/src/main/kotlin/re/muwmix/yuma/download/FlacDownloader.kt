@@ -50,6 +50,7 @@ object FlacDownloader {
     /** Saída do worker: bytes gravados, extensão real do arquivo (flac/mp3) e motivo específico de falha. */
     const val OUT_BYTES = "bytes"
     const val OUT_EXT = "ext"
+    const val OUT_BITS_PER_SAMPLE = "bitsPerSample"
     const val OUT_FINISHED_AT = "finishedAt"
     const val OUT_FAILURE_REASON = "failureReason"
     const val OUT_FAILURE_DETAIL = "failureDetail"

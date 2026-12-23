@@ -209,6 +209,20 @@ fun BackupAndRestore(
         PreferenceGroup(title = stringResource(R.string.internal_service)) {
                 item {
                     PreferenceEntry(
+                        title = { Text(stringResource(R.string.backup_one_click_title)) },
+                        description = stringResource(R.string.backup_one_click_desc),
+                        icon = { Icon(painterResource(R.drawable.backup), null) },
+                        onClick = {
+                            pendingBackupCategories = BackupCategory.entries.toSet()
+                            val formatter = DateTimeFormatter.ofPattern("yyyyMMdd_HHmm")
+                            val filename = "ZeroPlayer_Completo_${LocalDateTime.now().format(formatter)}.backup"
+                            backupLauncher.launch(filename)
+                        },
+                    )
+                }
+
+                item {
+                    PreferenceEntry(
                         title = { Text(stringResource(R.string.action_backup)) },
                         description = stringResource(R.string.backup_create_backup_desc),
                         icon = { Icon(painterResource(R.drawable.backup), null) },

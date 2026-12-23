@@ -140,7 +140,7 @@ object LibraryCheck {
     fun isFlacOf(title: String, fileName: String): Boolean =
         fileName.endsWith(".flac", ignoreCase = true) && sameTrack(title, fileName.substringBeforeLast('.'))
 
-    enum class Problem { OK, EMPTY, TOO_SMALL, NOT_FLAC, BAD_STREAMINFO }
+    enum class Problem { OK, EMPTY, TOO_SMALL, NOT_FLAC, BAD_STREAMINFO, TRUNCATED }
 
     data class FlacInfo(val sampleRate: Int, val bitsPerSample: Int, val channels: Int, val totalSamples: Long) {
         val seconds: Double get() = if (sampleRate > 0) totalSamples.toDouble() / sampleRate else 0.0
@@ -164,12 +164,20 @@ object LibraryCheck {
         return FlacInfo(sampleRate, bits, channels, total)
     }
 
-    fun classify(size: Long, header: ByteArray): Problem = when {
-        size <= 0L -> Problem.EMPTY
-        size < 64 * 1024 -> Problem.TOO_SMALL
-        header.size < 4 || String(header, 0, 4, Charsets.ISO_8859_1) != "fLaC" -> Problem.NOT_FLAC
-        parseStreamInfo(header) == null -> Problem.BAD_STREAMINFO
-        else -> Problem.OK
+    fun classify(size: Long, header: ByteArray): Problem {
+        if (size <= 0L) return Problem.EMPTY
+        if (size < 64 * 1024) return Problem.TOO_SMALL
+        if (header.size < 4 || String(header, 0, 4, Charsets.ISO_8859_1) != "fLaC") return Problem.NOT_FLAC
+        val info = parseStreamInfo(header) ?: return Problem.BAD_STREAMINFO
+        // Integridade profunda: detecta FLAC truncado quando o cabeçalho anuncia >= 30s mas o tamanho
+        // real fica abaixo do mínimo físico plausível (~120 kbps 16-bit / ~320 kbps 24-bit).
+        if (info.seconds >= 30.0) {
+            val minBytesPerSecond = if (info.bitsPerSample >= 24) 40_000.0 else 15_000.0
+            if (size.toDouble() / info.seconds < minBytesPerSecond) {
+                return Problem.TRUNCATED
+            }
+        }
+        return Problem.OK
     }
 
     /** Arquivo saudável já existente? Um arquivo quebrado não deve impedir um novo download. */

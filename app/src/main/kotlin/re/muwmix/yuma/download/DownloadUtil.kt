@@ -115,6 +115,9 @@ data class DownloadBatchSummary(
     val failed: Int,
     val timestampMs: Long,
     val matchFailed: Int = 0,
+    val hiRes24Bit: Int = 0,
+    val cd16Bit: Int = 0,
+    val youtubeFallback: Int = 0,
 )
 
 /** Percorre o índice e fecha o cursor sempre, inclusive quando a leitura falha no meio. */

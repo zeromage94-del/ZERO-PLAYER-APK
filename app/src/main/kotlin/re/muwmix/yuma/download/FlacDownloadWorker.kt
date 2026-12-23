@@ -763,6 +763,17 @@ class FlacDownloadWorker(
                 return failWithReason(FlacDownloader.FlacFailureReason.INVALID_FORMAT, title, "non-audio container")
             }
             val ext = if (container == "flac") "flac" else container
+            val actualBitsPerSample =
+                if (container == "flac") {
+                    runCatching {
+                        tmp.inputStream().use { inp ->
+                            val buf = ByteArray(42)
+                            if (inp.read(buf) == 42) LibraryCheck.parseStreamInfo(buf)?.bitsPerSample else null
+                        }
+                    }.getOrNull() ?: 16
+                } else {
+                    16
+                }
             val mime = when (ext) {
                 "flac" -> "audio/flac"
                 "m4a" -> "audio/mp4"
@@ -774,11 +785,44 @@ class FlacDownloadWorker(
             val artists = song.artists.map { it.name }.filter { it.isNotBlank() }.ifEmpty { listOf(artist) }
             val embeddedLyrics =
                 if (container == "flac") {
-                    runCatching {
-                        entryPoint.database().lyrics(song.song.id).first()?.lyrics?.takeIf {
-                            it.isNotBlank() && !it.equals("LYRICS_NOT_FOUND", ignoreCase = true)
+                    val cached =
+                        runCatching {
+                            entryPoint.database().lyrics(song.song.id).first()?.lyrics?.takeIf {
+                                FlacLyricsSidecar.isUsefulLyrics(it)
+                            }
+                        }.getOrNull()
+                    if (cached != null) {
+                        cached
+                    } else if (re.muwmix.yuma.utils.PreferenceStore.get(re.muwmix.yuma.constants.AutoDownloadLyricsWithFlacKey) ?: true) {
+                        // Busca rápida no LrcLib (timeout curto de 3,5 s) para já embutir a letra sincronizada
+                        // na tag LYRICS do .flac na primeira gravação (sem atrasar lotes longos).
+                        val fetched =
+                            runCatching {
+                                kotlinx.coroutines.withTimeoutOrNull(3_500L) {
+                                    re.muwmix.yuma.lrclib.LrcLib.getLyrics(
+                                        title = song.song.title.ifBlank { title },
+                                        artist = artists.firstOrNull().orEmpty(),
+                                        duration = song.song.duration.takeIf { it > 0 } ?: -1,
+                                    ).getOrNull()
+                                }
+                            }.getOrNull()?.trim()?.takeIf { FlacLyricsSidecar.isUsefulLyrics(it) }
+                        if (fetched != null) {
+                            runCatching {
+                                entryPoint.database().query {
+                                    upsert(
+                                        re.muwmix.yuma.db.entities.LyricsEntity(
+                                            id = song.song.id,
+                                            lyrics = fetched,
+                                            source = re.muwmix.yuma.db.entities.LyricsEntity.Source.REMOTE.value,
+                                        ),
+                                    )
+                                }
+                            }
                         }
-                    }.getOrNull()
+                        fetched
+                    } else {
+                        null
+                    }
                 } else {
                     null
                 }
@@ -953,7 +997,13 @@ class FlacDownloadWorker(
                 FlacBatchSummaryTracker.recordMp3(savedBytes)
             }
             maybeShowBatchSummary()
-            Result.success(androidx.work.workDataOf(FlacDownloader.OUT_BYTES to savedBytes, FlacDownloader.OUT_EXT to ext))
+            Result.success(
+                androidx.work.workDataOf(
+                    FlacDownloader.OUT_BYTES to savedBytes,
+                    FlacDownloader.OUT_EXT to ext,
+                    FlacDownloader.OUT_BITS_PER_SAMPLE to actualBitsPerSample,
+                ),
+            )
         } catch (e: IOException) {
             // Queda de conexão / disco: retenta (com backoff do WorkManager) até um limite,
             // em vez de falhar o download de vez no primeiro tropeço.

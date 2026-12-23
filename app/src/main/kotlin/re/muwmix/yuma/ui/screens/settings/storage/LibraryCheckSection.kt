@@ -269,6 +269,37 @@ fun LibraryCheckSection() {
                 Text(" ")
                 Text("Com problema: ${current.broken.size}", style = MaterialTheme.typography.titleSmall)
                 current.broken.take(30).forEach { Text("• ${it.path} — ${problemLabel(it.problem)}") }
+                if (current.broken.isNotEmpty()) {
+                    androidx.compose.material3.FilledTonalButton(
+                        onClick = {
+                            val brokenTracks = current.broken
+                            brokenTracks.forEach { track ->
+                                val parts = track.path.split('/').filter(String::isNotBlank)
+                                val fileTitle = parts.lastOrNull()?.substringBeforeLast('.')?.trim().orEmpty()
+                                val folderAlbum = if (parts.size >= 2) parts[parts.size - 2].trim() else ""
+                                val folderArtist = if (parts.size >= 3) parts[parts.size - 3].trim() else ""
+                                if (fileTitle.isNotBlank()) {
+                                    re.muwmix.yuma.download.FlacDownloader.downloadFlac(
+                                        context = context,
+                                        songId = "repair_${re.muwmix.yuma.download.LibraryCheck.normalizedKey("$folderArtist $fileTitle")}",
+                                        title = fileTitle,
+                                        artist = folderArtist,
+                                        album = folderAlbum,
+                                        replacePending = true,
+                                        allowFallback = false,
+                                    )
+                                }
+                            }
+                            Toast.makeText(
+                                context,
+                                "${brokenTracks.size} faixa(s) corrompida(s) reenfileirada(s) para rebaixar em FLAC",
+                                Toast.LENGTH_LONG,
+                            ).show()
+                        },
+                    ) {
+                        Text("Rebaixar ${current.broken.size} corrompido(s) em FLAC")
+                    }
+                }
                 if (current.spectralChecked > 0) {
                     Text(" ")
                     Text("Possível FLAC falso: ${current.suspicious.size} de ${current.spectralChecked}", style = MaterialTheme.typography.titleSmall)
@@ -290,5 +321,6 @@ private fun problemLabel(p: re.muwmix.yuma.download.LibraryCheck.Problem): Strin
     re.muwmix.yuma.download.LibraryCheck.Problem.TOO_SMALL -> "pequeno demais (download interrompido?)"
     re.muwmix.yuma.download.LibraryCheck.Problem.NOT_FLAC -> "não é FLAC de verdade"
     re.muwmix.yuma.download.LibraryCheck.Problem.BAD_STREAMINFO -> "cabeçalho FLAC inválido"
+    re.muwmix.yuma.download.LibraryCheck.Problem.TRUNCATED -> "truncado / incompleto (arquivo menor que a duração)"
     re.muwmix.yuma.download.LibraryCheck.Problem.OK -> "ok"
 }

@@ -2041,6 +2041,15 @@
     <string name="car_bt_bind_device_desc">Toque em um aparelho Bluetooth para fixar um perfil acústico (ou deixar em automático)</string>
     <string name="download_promote_fallbacks_title">Promover fallbacks YouTube → FLAC (%1$d)</string>
     <string name="download_promote_fallbacks_queued">%1$d faixas reenviadas para tentar em FLAC</string>
+    <string name="backup_one_click_title">Backup completo em 1 clique</string>
+    <string name="backup_one_click_desc">Exporta tudo de uma vez: configurações, curvas de EQ (Sentra/fones), servidores da comunidade, playlists e versões manuais do Spotify</string>
+    <string name="car_bt_speaker_device">Alto-falante do celular</string>
+    <string name="car_bt_wired_device">Fone cabeado / USB-C</string>
+    <string name="car_bt_save_current_eq_title">Salvar EQ atual para %1$s</string>
+    <string name="car_bt_save_current_eq_desc">Guarda suas 10 bandas atuais do AudioLab para aplicar automaticamente toda vez que conectar este dispositivo</string>
+    <string name="car_bt_save_current_eq_done">EQ personalizado salvo para %1$s</string>
+    <string name="car_night_chip_auto">Noite Auto</string>
+    <string name="download_batch_retry_failed">Tentar falhas</string>
     <string name="lyrics_offset_this_song">Só esta música</string>
     <string name="lyrics_offset_this_output">Todas as músicas em: %1$s</string>
     <string name="lyrics_offset_output_hint">A letra passa antes do som no Bluetooth? Arraste para a esquerda. Cada fone guarda o seu ajuste.</string>

@@ -13,6 +13,7 @@ import re.muwmix.yuma.car.isCarDevice
 import re.muwmix.yuma.constants.CarAutoplayKey
 import re.muwmix.yuma.constants.CarBluetoothAddressesKey
 import re.muwmix.yuma.constants.CarEqAutoEnabledKey
+import re.muwmix.yuma.constants.CarEqCustomCurvesJsonKey
 import re.muwmix.yuma.constants.CarEqDefaultProfileKey
 import re.muwmix.yuma.constants.CarEqDeviceMapJsonKey
 import re.muwmix.yuma.constants.CarOpenScreenKey
@@ -269,6 +270,7 @@ internal fun MusicService.syncCarAudioProfileForActiveOutput() {
     val autoEnabled = dataStore.get(CarEqAutoEnabledKey, true)
     val defaultProfileId = dataStore.get(CarEqDefaultProfileKey, CarAudioProfiles.AUTO_DETECT_ID)
     val deviceOverrides = CarAudioProfiles.decodeDeviceMap(dataStore.get(CarEqDeviceMapJsonKey, ""))
+    val customCurves = CarAudioProfiles.decodeCustomCurves(dataStore.get(CarEqCustomCurvesJsonKey, ""))
     val chosenAddresses = dataStore.get(CarBluetoothAddressesKey, emptySet())
     val active = audioOutputs.activeDevice()
     val activeKind = active?.let { AudioOutputs.kindOf(it.type) }
@@ -276,8 +278,28 @@ internal fun MusicService.syncCarAudioProfileForActiveOutput() {
 
     val wasConnectedCar = audioLabStore.connectedCarName.value != null
     if (activeKind != AudioOutputs.Kind.BLUETOOTH && !androidAuto) {
-        audioLabStore.applyCarProfile(null, null)
         if (wasConnectedCar) CarMode.onCarDisconnected()
+        val nonBtKey =
+            when (activeKind) {
+                AudioOutputs.Kind.WIRED, AudioOutputs.Kind.USB -> CarAudioProfiles.WIRED_HEADSET_KEY
+                else -> CarAudioProfiles.PHONE_SPEAKER_KEY
+            }
+        val nonBtLabel =
+            when (activeKind) {
+                AudioOutputs.Kind.WIRED, AudioOutputs.Kind.USB -> "Fone cabeado"
+                else -> "Alto-falante"
+            }
+        val nonBtProfile =
+            CarAudioProfiles.resolveForDevice(
+                deviceName = nonBtLabel,
+                deviceAddress = nonBtKey,
+                isKnownCar = false,
+                autoEnabled = autoEnabled,
+                defaultProfileId = CarAudioProfiles.OFF_ID,
+                deviceOverrides = deviceOverrides,
+                customCurves = customCurves,
+            )
+        audioLabStore.applyCarProfile(nonBtProfile, null)
         return
     }
 
@@ -311,6 +333,7 @@ internal fun MusicService.syncCarAudioProfileForActiveOutput() {
             autoEnabled = autoEnabled,
             defaultProfileId = defaultProfileId,
             deviceOverrides = deviceOverrides,
+            customCurves = customCurves,
         )
     Timber.tag("CarEq").i(
         "syncCarAudioProfile device=%s addr=%s knownCar=%s profile=%s",
@@ -319,7 +342,7 @@ internal fun MusicService.syncCarAudioProfileForActiveOutput() {
         isKnownCar,
         profile?.id ?: "none",
     )
-    audioLabStore.applyCarProfile(profile, if (isKnownCar) (deviceName ?: "Android Auto") else null)
+    audioLabStore.applyCarProfile(profile, if (isKnownCar) (deviceName ?: "Android Auto") else deviceName)
 
     // Autoplay + abertura automática do Modo Carro quando a saída Bluetooth do carro conecta com o serviço ativo.
     if (isKnownCar && !wasConnectedCar && dataStore.get(CarAutoplayKey, false)) {

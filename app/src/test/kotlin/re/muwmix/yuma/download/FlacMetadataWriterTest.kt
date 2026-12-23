@@ -133,4 +133,30 @@ class FlacMetadataWriterTest {
         // -20 LUFS quiet track -> ReplayGain +2.0 dB -> YouTube loudnessDb -6.0 dB
         assertEquals(-6.0f, FlacMetadataWriter.replayGainToYoutubeLoudnessDb(2.0f), 0.01f)
     }
+
+    @Test
+    fun `LibraryCheck classifies truncated FLAC whose size is far smaller than duration`() {
+        // Synthetic valid STREAMINFO header: 44100 Hz, 2ch, 16-bit, totalSamples = 44100 * 240s (4 min)
+        val header = ByteArray(42)
+        header[0] = 'f'.code.toByte(); header[1] = 'L'.code.toByte(); header[2] = 'a'.code.toByte(); header[3] = 'C'.code.toByte()
+        header[4] = 0x00 // STREAMINFO
+        val sr = 44100
+        val ch = 1 // 2 channels - 1
+        val bps = 15 // 16-bit - 1
+        val total = 44100L * 240L
+        val o = 18
+        header[o] = ((sr ushr 12) and 0xFF).toByte()
+        header[o + 1] = ((sr ushr 4) and 0xFF).toByte()
+        header[o + 2] = (((sr and 0x0F) shl 4) or (ch shl 1) or ((bps ushr 4) and 0x01)).toByte()
+        header[o + 3] = (((bps and 0x0F) shl 4) or ((total ushr 32) and 0x0FL).toInt()).toByte()
+        header[o + 4] = ((total ushr 24) and 0xFF).toByte()
+        header[o + 5] = ((total ushr 16) and 0xFF).toByte()
+        header[o + 6] = ((total ushr 8) and 0xFF).toByte()
+        header[o + 7] = (total and 0xFF).toByte()
+
+        // 500 KB for a 4-minute 16-bit FLAC (~2 KB/s) -> TRUNCATED
+        assertEquals(LibraryCheck.Problem.TRUNCATED, LibraryCheck.classify(500_000L, header))
+        // 25 MB for a 4-minute 16-bit FLAC (~104 KB/s) -> OK
+        assertEquals(LibraryCheck.Problem.OK, LibraryCheck.classify(25_000_000L, header))
+    }
 }
