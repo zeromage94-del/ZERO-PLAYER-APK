@@ -18,8 +18,11 @@ import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -33,6 +36,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -46,11 +51,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -69,7 +76,11 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import re.muwmix.yuma.R
 import re.muwmix.yuma.car.CarAudioProfile
 import re.muwmix.yuma.car.CarAudioProfiles
@@ -79,10 +90,14 @@ import re.muwmix.yuma.car.CarProximityVoiceTrigger
 import re.muwmix.yuma.car.CarVoiceCommand
 import re.muwmix.yuma.car.CarVoiceCommandParser
 import re.muwmix.yuma.constants.CarAutoplayKey
+import re.muwmix.yuma.constants.CarNightDimKey
 import re.muwmix.yuma.constants.CarVoiceHandsFreeKey
 import re.muwmix.yuma.constants.CarVoiceWakeWordKey
+import re.muwmix.yuma.db.entities.Playlist
+import re.muwmix.yuma.extensions.toMediaItem
 import re.muwmix.yuma.extensions.togglePlayPause
 import re.muwmix.yuma.playback.PlayerConnection
+import re.muwmix.yuma.playback.queues.ListQueue
 import re.muwmix.yuma.ui.main.LocalPlayerConnection
 import re.muwmix.yuma.utils.rememberPreference
 
@@ -95,6 +110,7 @@ fun CarModeHost() {
     // Reaproveita CarVoiceHandsFreeKey agora para o gesto sem toque (aceno no sensor de proximidade),
     // ligado por padrão para disparar voz sem encostar na tela e com ZERO engasgos no áudio!
     val (waveEnabled, onWaveEnabledChange) = rememberPreference(CarVoiceHandsFreeKey, true)
+    val (nightDim, onNightDimChange) = rememberPreference(CarNightDimKey, false)
     val wakeWord = wakeWordRaw.trim().ifBlank { CarVoiceCommandParser.DEFAULT_WAKE_WORD }
 
     LaunchedEffect(autoplay) { CarConnectionReceiver.setEnabled(context, autoplay) }
@@ -105,6 +121,8 @@ fun CarModeHost() {
     var voiceStatus by remember { mutableStateOf<String?>(null) }
     var voicePromptOpen by remember { mutableStateOf(false) }
     var wasPlayingBeforeVoice by remember { mutableStateOf(false) }
+    var showPlaylists by remember { mutableStateOf(false) }
+    val uiScope = rememberCoroutineScope()
 
     // Autoplay ao abrir o Modo Carro quando o autoplay estiver ativo e a fila estiver pausada.
     LaunchedEffect(isOpen, autoplay) {
@@ -155,6 +173,27 @@ fun CarModeHost() {
                     voiceStatus = context.getString(
                         if (nextShuffle) R.string.car_voice_feedback_shuffle_on else R.string.car_voice_feedback_shuffle_off,
                     )
+                }
+                CarVoiceCommand.StartRadio -> {
+                    playerConnection.startRadioSeamlessly()
+                    voiceStatus = context.getString(R.string.car_voice_feedback_radio)
+                }
+                CarVoiceCommand.DownloadCurrent -> {
+                    voiceStatus =
+                        playerConnection.downloadCurrentSongInFlac()
+                            ?: context.getString(R.string.car_nothing_playing)
+                }
+                is CarVoiceCommand.PlayPlaylist -> {
+                    voiceStatus = context.getString(R.string.car_voice_searching, command.query)
+                    playerConnection.playFromVoiceSearch(rawText) { feedback ->
+                        voiceStatus = feedback
+                    }
+                }
+                is CarVoiceCommand.PlayAlbum -> {
+                    voiceStatus = context.getString(R.string.car_voice_searching, command.query)
+                    playerConnection.playFromVoiceSearch(rawText) { feedback ->
+                        voiceStatus = feedback
+                    }
                 }
                 is CarVoiceCommand.PlayQuery -> {
                     voiceStatus = context.getString(R.string.car_voice_searching, command.query)
@@ -265,8 +304,10 @@ fun CarModeHost() {
         CarModeScreen(
             playerConnection = playerConnection,
             waveEnabled = waveEnabled,
+            nightDim = nightDim,
             activeCarProfile = activeCarProfile,
             voiceStatus = voiceStatus,
+            showPlaylists = showPlaylists,
             onToggleWave = {
                 val next = !waveEnabled
                 onWaveEnabledChange(next)
@@ -275,8 +316,11 @@ fun CarModeHost() {
                         if (next) R.string.car_wave_enabled_banner else R.string.car_wave_disabled_banner,
                     )
             },
+            onToggleNightDim = {
+                onNightDimChange(!nightDim)
+            },
             onCycleCarProfile = {
-                val options: List<CarAudioProfile?> = CarAudioProfiles.All + null
+                val options: List<CarAudioProfile?> = CarAudioProfiles.CarProfiles + null
                 val currentIdx = options.indexOfFirst { it?.id == activeCarProfile?.id }
                 val next = options[(currentIdx + 1) % options.size]
                 playerConnection.applyManualCarAudioProfile(next)
@@ -286,6 +330,46 @@ fun CarModeHost() {
                     } else {
                         context.getString(R.string.car_eq_off_banner)
                     }
+            },
+            onTogglePlaylists = { showPlaylists = !showPlaylists },
+            onSelectPlaylist = { playlistId, title ->
+                showPlaylists = false
+                uiScope.launch {
+                    val items =
+                        withContext(Dispatchers.IO) {
+                            if (playlistId == QUICK_DOWNLOADS_FLAC_ID) {
+                                val downloaded =
+                                    runCatching { playerConnection.database.downloadedSongs().first() }.getOrDefault(emptyList()) +
+                                        runCatching { playerConnection.database.localSongs().first() }.getOrDefault(emptyList())
+                                downloaded.distinctBy { it.song.id }.map { it.toMediaItem() }
+                            } else {
+                                runCatching { playerConnection.database.playlistSongs(playlistId).first() }
+                                    .getOrDefault(emptyList())
+                                    .map { it.song.toMediaItem() }
+                            }
+                        }
+                    if (items.isNotEmpty()) {
+                        playerConnection.playQueue(ListQueue(title = title, items = items))
+                        voiceStatus = "$title (${items.size})"
+                    } else {
+                        voiceStatus = context.getString(R.string.playlist_is_empty)
+                    }
+                }
+            },
+            onSwipeNext = {
+                vibrateShort(context)
+                playerConnection.seekToNext()
+                voiceStatus = context.getString(R.string.car_voice_feedback_next)
+            },
+            onSwipePrevious = {
+                vibrateShort(context)
+                playerConnection.seekToPrevious()
+                voiceStatus = context.getString(R.string.car_voice_feedback_previous)
+            },
+            onLongPressCover = {
+                vibrateShort(context)
+                playerConnection.toggleLike()
+                voiceStatus = context.getString(R.string.car_voice_feedback_liked)
             },
             onVoice = { launchVoice(false) },
         )
@@ -305,18 +389,34 @@ private fun vibrateShort(context: android.content.Context) {
     }
 }
 
+private const val QUICK_DOWNLOADS_FLAC_ID = "__car_downloads_flac__"
+private const val SWIPE_THRESHOLD_PX = 140f
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CarModeScreen(
     playerConnection: PlayerConnection,
     waveEnabled: Boolean,
+    nightDim: Boolean,
     activeCarProfile: CarAudioProfile?,
     voiceStatus: String?,
+    showPlaylists: Boolean,
     onToggleWave: () -> Unit,
+    onToggleNightDim: () -> Unit,
     onCycleCarProfile: () -> Unit,
+    onTogglePlaylists: () -> Unit,
+    onSelectPlaylist: (playlistId: String, title: String) -> Unit,
+    onSwipeNext: () -> Unit,
+    onSwipePrevious: () -> Unit,
+    onLongPressCover: () -> Unit,
     onVoice: () -> Unit,
 ) {
     val metadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
     val currentSong by playerConnection.currentSong.collectAsStateWithLifecycle(initialValue = null)
+    val sourceLabel by playerConnection.playbackSourceLabel.collectAsStateWithLifecycle(initialValue = "")
+    val quickPlaylists by remember(playerConnection) {
+        playerConnection.database.playlistsByUpdatedDateAsc()
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
     val noMusic = stringResource(R.string.car_nothing_playing)
 
     val artworkModel: Any? =
@@ -333,114 +433,275 @@ private fun CarModeScreen(
             ?: currentSong?.artists?.joinToString { it.name }?.takeIf(String::isNotBlank)
             ?: playerConnection.player.currentMediaItem?.mediaMetadata?.artist?.toString().orEmpty()
 
-    BoxWithConstraints(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .background(Color.Black)
-                .safeDrawingPadding()
-                .padding(24.dp),
-    ) {
-        // Tocar em qualquer ponto da capa gigante também chama o comando de voz — sem precisar mirar botão pequeno!
-        val cover: @Composable (Modifier) -> Unit = { modifier ->
-            Box(
-                modifier =
-                    modifier
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(Color.White.copy(alpha = 0.08f))
-                        .clickable(role = Role.Button, onClick = onVoice),
-                contentAlignment = Alignment.BottomEnd,
-            ) {
-                AsyncImage(
-                    model = artworkModel,
-                    contentDescription = stringResource(R.string.voice_search),
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
+    Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+        BoxWithConstraints(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .safeDrawingPadding()
+                    .padding(24.dp),
+        ) {
+            // Capa gigante interativa: toque = voz, deslizar = trocar faixa, segurar = curtir!
+            val cover: @Composable (Modifier) -> Unit = { modifier ->
                 Box(
                     modifier =
-                        Modifier
-                            .padding(12.dp)
-                            .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.58f))
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        modifier
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(Color.White.copy(alpha = 0.08f))
+                            .pointerInput(onSwipeNext, onSwipePrevious) {
+                                var totalDrag = 0f
+                                detectHorizontalDragGestures(
+                                    onDragStart = { totalDrag = 0f },
+                                    onHorizontalDrag = { _, dragAmount -> totalDrag += dragAmount },
+                                    onDragEnd = {
+                                        if (totalDrag <= -SWIPE_THRESHOLD_PX) {
+                                            onSwipeNext()
+                                        } else if (totalDrag >= SWIPE_THRESHOLD_PX) {
+                                            onSwipePrevious()
+                                        }
+                                        totalDrag = 0f
+                                    },
+                                )
+                            }
+                            .combinedClickable(
+                                role = Role.Button,
+                                onClick = onVoice,
+                                onLongClick = onLongPressCover,
+                            ),
+                    contentAlignment = Alignment.BottomCenter,
                 ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                    AsyncImage(
+                        model = artworkModel,
+                        contentDescription = stringResource(R.string.voice_search),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    Box(
+                        modifier =
+                            Modifier
+                                .padding(12.dp)
+                                .clip(CircleShape)
+                                .background(Color.Black.copy(alpha = 0.62f))
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
                     ) {
-                        Icon(
-                            painter = painterResource(R.drawable.mic),
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Text(
-                            text = stringResource(R.string.car_tap_cover_voice),
-                            color = Color.White,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.mic),
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                text = stringResource(R.string.car_gesture_hint),
+                                color = Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
             }
+            val details: @Composable () -> Unit = {
+                CarText(displayTitle, displayArtist, sourceLabel)
+            }
+            val statusBar: @Composable () -> Unit = {
+                CarTopStatusBar(
+                    waveEnabled = waveEnabled,
+                    nightDim = nightDim,
+                    activeCarProfile = activeCarProfile,
+                    voiceStatus = voiceStatus,
+                    onToggleWave = onToggleWave,
+                    onToggleNightDim = onToggleNightDim,
+                    onCycleCarProfile = onCycleCarProfile,
+                )
+            }
+
+            if (maxWidth > maxHeight) {
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.spacedBy(32.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    cover(Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true))
+                    Column(
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        verticalArrangement = Arrangement.SpaceEvenly,
+                    ) {
+                        statusBar()
+                        details()
+                        CarProgress(playerConnection)
+                        CarTransport(playerConnection, sideSize = 80.dp, playSize = 104.dp)
+                        CarExtras(playerConnection, onVoice, onTogglePlaylists, size = 64.dp)
+                    }
+                }
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    statusBar()
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        cover(Modifier.aspectRatio(1f))
+                    }
+                    details()
+                    CarProgress(playerConnection)
+                    CarTransport(playerConnection, sideSize = 96.dp, playSize = 128.dp)
+                    CarExtras(playerConnection, onVoice, onTogglePlaylists, size = 72.dp)
+                }
+            }
         }
-        val details: @Composable () -> Unit = {
-            CarText(displayTitle, displayArtist)
-        }
-        val statusBar: @Composable () -> Unit = {
-            CarTopStatusBar(
-                waveEnabled = waveEnabled,
-                activeCarProfile = activeCarProfile,
-                voiceStatus = voiceStatus,
-                onToggleWave = onToggleWave,
-                onCycleCarProfile = onCycleCarProfile,
+
+        if (showPlaylists) {
+            CarQuickPlaylistsOverlay(
+                playlists = quickPlaylists.asReversed().take(8),
+                onSelect = onSelectPlaylist,
+                onDismiss = onTogglePlaylists,
             )
         }
 
-        if (maxWidth > maxHeight) {
+        // Modo Noturno OLED: atenua o brilho visual à noite sem interferir no toque.
+        if (nightDim) {
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.42f)),
+            )
+        }
+    }
+}
+
+@Composable
+private fun CarQuickPlaylistsOverlay(
+    playlists: List<Playlist>,
+    onSelect: (playlistId: String, title: String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val downloadsTitle = stringResource(R.string.car_playlists_downloads_flac)
+    Box(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.94f))
+                .safeDrawingPadding()
+                .padding(24.dp),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
             Row(
-                modifier = Modifier.fillMaxSize(),
-                horizontalArrangement = Arrangement.spacedBy(32.dp),
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                cover(Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true))
-                Column(
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                    verticalArrangement = Arrangement.SpaceEvenly,
-                ) {
-                    statusBar()
-                    details()
-                    CarProgress(playerConnection)
-                    CarTransport(playerConnection, sideSize = 80.dp, playSize = 104.dp)
-                    CarExtras(playerConnection, onVoice, size = 64.dp)
-                }
+                Text(
+                    text = stringResource(R.string.car_playlists_quick),
+                    color = Color.White,
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                CarButton(R.drawable.close, stringResource(R.string.car_mode_close), size = 60.dp, onClick = onDismiss)
             }
-        } else {
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+            LazyColumn(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                statusBar()
-                Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    cover(Modifier.aspectRatio(1f))
+                item(key = QUICK_DOWNLOADS_FLAC_ID) {
+                    CarPlaylistBigCard(
+                        title = downloadsTitle,
+                        subtitle = "Offline · Lossless",
+                        highlighted = true,
+                        onClick = { onSelect(QUICK_DOWNLOADS_FLAC_ID, downloadsTitle) },
+                    )
                 }
-                details()
-                CarProgress(playerConnection)
-                CarTransport(playerConnection, sideSize = 96.dp, playSize = 128.dp)
-                CarExtras(playerConnection, onVoice, size = 76.dp)
+                if (playlists.isEmpty()) {
+                    item {
+                        Text(
+                            text = stringResource(R.string.car_playlists_empty),
+                            color = Color.White.copy(alpha = 0.6f),
+                            fontSize = 18.sp,
+                            modifier = Modifier.padding(top = 12.dp),
+                        )
+                    }
+                } else {
+                    items(playlists, key = { it.id }) { playlist ->
+                        CarPlaylistBigCard(
+                            title = playlist.title,
+                            subtitle = "${playlist.songCount} músicas",
+                            highlighted = false,
+                            onClick = { onSelect(playlist.id, playlist.title) },
+                        )
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
+private fun CarPlaylistBigCard(
+    title: String,
+    subtitle: String,
+    highlighted: Boolean,
+    onClick: () -> Unit,
+) {
+    val bg =
+        if (highlighted) {
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
+        } else {
+            Color.White.copy(alpha = 0.12f)
+        }
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(bg)
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(horizontal = 20.dp, vertical = 18.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                color = Color.White,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = subtitle,
+                color = Color.White.copy(alpha = 0.72f),
+                fontSize = 15.sp,
+                maxLines = 1,
+            )
+        }
+        Icon(
+            painter = painterResource(R.drawable.play),
+            contentDescription = null,
+            tint = if (highlighted) MaterialTheme.colorScheme.primary else Color.White,
+            modifier = Modifier.size(30.dp),
+        )
+    }
+}
+
+@Composable
 private fun CarTopStatusBar(
     waveEnabled: Boolean,
+    nightDim: Boolean,
     activeCarProfile: CarAudioProfile?,
     voiceStatus: String?,
     onToggleWave: () -> Unit,
+    onToggleNightDim: () -> Unit,
     onCycleCarProfile: () -> Unit,
 ) {
     Column(
@@ -450,7 +711,7 @@ private fun CarTopStatusBar(
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             CarStatusPill(
@@ -474,6 +735,17 @@ private fun CarTopStatusBar(
                     },
                 highlighted = waveEnabled,
                 onClick = onToggleWave,
+            )
+            CarStatusPill(
+                icon = R.drawable.dark_mode,
+                text =
+                    if (nightDim) {
+                        stringResource(R.string.car_night_chip_on)
+                    } else {
+                        stringResource(R.string.car_night_chip_off)
+                    },
+                highlighted = nightDim,
+                onClick = onToggleNightDim,
             )
         }
         if (!voiceStatus.isNullOrBlank()) {
@@ -543,13 +815,18 @@ private fun CarStatusPill(
 private fun CarText(
     title: String,
     artist: String,
+    sourceLabel: String = "",
 ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
         Text(
             text = title,
             color = Color.White,
-            fontSize = 32.sp,
-            lineHeight = 38.sp,
+            fontSize = 30.sp,
+            lineHeight = 36.sp,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
             maxLines = 2,
@@ -559,13 +836,37 @@ private fun CarText(
         Text(
             text = artist,
             color = Color.White.copy(alpha = 0.75f),
-            fontSize = 22.sp,
-            lineHeight = 28.sp,
+            fontSize = 21.sp,
+            lineHeight = 26.sp,
             textAlign = TextAlign.Center,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.fillMaxWidth(),
         )
+        if (sourceLabel.isNotBlank()) {
+            val isLossless = sourceLabel.contains("FLAC", ignoreCase = true)
+            Box(
+                modifier =
+                    Modifier
+                        .clip(CircleShape)
+                        .background(
+                            if (isLossless) {
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.24f)
+                            } else {
+                                Color.White.copy(alpha = 0.12f)
+                            },
+                        )
+                        .padding(horizontal = 10.dp, vertical = 3.dp),
+            ) {
+                Text(
+                    text = sourceLabel,
+                    color = if (isLossless) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.78f),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                )
+            }
+        }
     }
 }
 
@@ -628,6 +929,7 @@ private fun CarTransport(
 private fun CarExtras(
     playerConnection: PlayerConnection,
     onVoice: () -> Unit,
+    onTogglePlaylists: () -> Unit,
     size: Dp,
 ) {
     val song by playerConnection.currentSong.collectAsStateWithLifecycle(initialValue = null)
@@ -645,6 +947,12 @@ private fun CarExtras(
             size = size,
             tint = if (isLiked) active else Color.White,
             onClick = playerConnection::toggleLike,
+        )
+        CarButton(
+            icon = R.drawable.queue_music,
+            label = stringResource(R.string.car_playlists_quick),
+            size = size,
+            onClick = onTogglePlaylists,
         )
         CarButton(
             icon = R.drawable.shuffle,

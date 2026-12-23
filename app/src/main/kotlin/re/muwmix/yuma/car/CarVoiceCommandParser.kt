@@ -12,6 +12,18 @@ sealed interface CarVoiceCommand {
         val hadWakeWord: Boolean = false,
     ) : CarVoiceCommand
 
+    data class PlayPlaylist(
+        val query: String,
+        val hadWakeWord: Boolean = false,
+    ) : CarVoiceCommand
+
+    data class PlayAlbum(
+        val query: String,
+        val hadWakeWord: Boolean = false,
+    ) : CarVoiceCommand
+
+    data object StartRadio : CarVoiceCommand
+    data object DownloadCurrent : CarVoiceCommand
     data object Next : CarVoiceCommand
     data object Previous : CarVoiceCommand
     data object Pause : CarVoiceCommand
@@ -41,6 +53,75 @@ object CarVoiceCommandParser {
     private val RESUME_EXACT = setOf("continuar", "continua", "retomar", "retoma", "tocar", "toca", "play", "resume")
     private val LIKE_EXACT = setOf("curtir", "curte", "favoritar", "favorita", "gostei", "like")
     private val SHUFFLE_EXACT = setOf("aleatorio", "modo aleatorio", "embaralhar", "embaralha", "shuffle")
+    private val RADIO_EXACT = setOf(
+        "radio",
+        "iniciar radio",
+        "tocar radio",
+        "toca radio",
+        "radio dessa musica",
+        "radio desta musica",
+        "musicas parecidas",
+        "tocar parecidas",
+        "toca parecidas",
+        "start radio",
+        "play radio",
+    )
+    private val DOWNLOAD_EXACT = setOf(
+        "baixar",
+        "baixa",
+        "baixar musica",
+        "baixa musica",
+        "baixar essa musica",
+        "baixa essa musica",
+        "baixar esta musica",
+        "baixa esta musica",
+        "baixar em flac",
+        "baixa em flac",
+        "baixar flac",
+        "download",
+        "download song",
+        "download this song",
+    )
+
+    private val PLAYLIST_PREFIXES = listOf(
+        "tocar a playlist ",
+        "toca a playlist ",
+        "abrir a playlist ",
+        "abre a playlist ",
+        "colocar a playlist ",
+        "coloca a playlist ",
+        "botar a playlist ",
+        "bota a playlist ",
+        "tocar playlist ",
+        "toca playlist ",
+        "abrir playlist ",
+        "abre playlist ",
+        "colocar playlist ",
+        "coloca playlist ",
+        "botar playlist ",
+        "bota playlist ",
+        "tocar lista ",
+        "toca lista ",
+        "play playlist ",
+        "playlist ",
+    )
+
+    private val ALBUM_PREFIXES = listOf(
+        "tocar o album ",
+        "toca o album ",
+        "abrir o album ",
+        "abre o album ",
+        "colocar o album ",
+        "coloca o album ",
+        "tocar album ",
+        "toca album ",
+        "abrir album ",
+        "abre album ",
+        "colocar album ",
+        "coloca album ",
+        "play album ",
+        "album ",
+    )
 
     private val PLAY_NEXT_PREFIXES = listOf(
         "colocar na fila ",
@@ -149,6 +230,25 @@ object CarVoiceCommandParser {
             in RESUME_EXACT -> return CarVoiceCommand.Resume
             in LIKE_EXACT -> return CarVoiceCommand.Like
             in SHUFFLE_EXACT -> return CarVoiceCommand.ToggleShuffle
+            in RADIO_EXACT -> return CarVoiceCommand.StartRadio
+            in DOWNLOAD_EXACT -> return CarVoiceCommand.DownloadCurrent
+        }
+
+        for (prefix in PLAYLIST_PREFIXES) {
+            if (bodyNorm.startsWith(prefix)) {
+                val target = bodyNorm.removePrefix(prefix).trim()
+                if (target.isNotBlank()) {
+                    return CarVoiceCommand.PlayPlaylist(query = target, hadWakeWord = hadWake)
+                }
+            }
+        }
+        for (prefix in ALBUM_PREFIXES) {
+            if (bodyNorm.startsWith(prefix)) {
+                val target = bodyNorm.removePrefix(prefix).trim()
+                if (target.isNotBlank()) {
+                    return CarVoiceCommand.PlayAlbum(query = target, hadWakeWord = hadWake)
+                }
+            }
         }
 
         var working = bodyNorm

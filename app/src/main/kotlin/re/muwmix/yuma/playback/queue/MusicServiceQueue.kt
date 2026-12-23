@@ -190,6 +190,31 @@ private fun MusicService.createPlaybackQueueManager(): PlaybackQueueManager {
                     false,
                 )
             }
+            override fun downloadCurrentSongInFlac(): String? {
+                val meta = service.currentMediaMetadata.value ?: service.player.currentMetadata ?: return null
+                val song = service.currentSong.value
+                val title = meta.title.ifBlank { song?.song?.title.orEmpty() }.ifBlank { return null }
+                val artist =
+                    meta.artists.joinToString(", ") { it.name }.ifBlank {
+                        song?.artists?.joinToString(", ") { it.name }.orEmpty()
+                    }
+                val album = meta.album?.title.orEmpty().ifBlank { song?.song?.albumName.orEmpty() }
+                val wifiOnly = re.muwmix.yuma.utils.PreferenceStore.get(re.muwmix.yuma.constants.FlacDownloadWifiOnlyKey) ?: false
+                val isMetered = service.connectivityManager.isActiveNetworkMetered
+                re.muwmix.yuma.download.FlacDownloader.downloadFlac(
+                    context = service,
+                    songId = meta.id,
+                    title = title,
+                    artist = artist,
+                    album = album,
+                    isrc = meta.isrc ?: song?.song?.isrc,
+                )
+                return if (wifiOnly && isMetered) {
+                    "Na fila Wi-Fi (FLAC): $title"
+                } else {
+                    "Baixando em FLAC: $title"
+                }
+            }
             override suspend fun resolveVoiceMediaItems(query: String): List<MediaItem> =
                 service.mediaLibrarySessionCallback.resolveVoiceMediaItems(query)
             override fun triggerPagination(isPlaybackEnded: Boolean) {

@@ -36,6 +36,7 @@ object FlacMetadataWriter {
         val genre: String? = null,
         val isrc: String? = null,
         val comment: String? = null,
+        val lyrics: String? = null,
     ) {
         /** Pares (CHAVE, valor) não vazios, no padrão Vorbis Comment. Vários artistas = várias tags ARTIST. */
         fun toComments(): List<Pair<String, String>> {
@@ -55,6 +56,7 @@ object FlacMetadataWriter {
             add("GENRE", genre)
             add("ISRC", isrc?.uppercase()?.filter { it.isLetterOrDigit() }?.takeIf { ISRC_RE.matches(it) })
             add("COMMENT", comment)
+            add("LYRICS", lyrics)
             return out
         }
 
@@ -78,6 +80,31 @@ object FlacMetadataWriter {
     }
 
     private val ISRC_RE = Regex("^[A-Z]{2}[A-Z0-9]{3}\\d{7}$")
+    private val REPLAYGAIN_DB_RE = Regex("""([+-]?\d+(?:\.\d+)?)""")
+
+    /**
+     * Lê apenas o cabeçalho do FLAC (sem decodificar áudio) e extrai REPLAYGAIN_TRACK_GAIN (ou ALBUM_GAIN) em dB.
+     * Retorna null se o arquivo não for FLAC ou não possuir tags ReplayGain.
+     */
+    fun readReplayGainTrackDb(input: InputStream): Float? =
+        runCatching {
+            val blocks = readBlocks(input)
+            val vc = blocks.firstOrNull { it.type == TYPE_VORBIS_COMMENT } ?: return@runCatching null
+            val (_, comments) = parseVorbisComment(vc.data)
+            val raw =
+                comments.firstOrNull { it.first == "REPLAYGAIN_TRACK_GAIN" }?.second
+                    ?: comments.firstOrNull { it.first == "REPLAYGAIN_ALBUM_GAIN" }?.second
+                    ?: return@runCatching null
+            val parsed = REPLAYGAIN_DB_RE.find(raw.trim())?.groupValues?.getOrNull(1)?.toFloatOrNull()
+            parsed?.takeIf { it.isFinite() && it in -24f..24f }
+        }.getOrNull()
+
+    /**
+     * Converte REPLAYGAIN_TRACK_GAIN (referência -18 LUFS) para loudnessDb compatível com o YouTube (-14 LUFS):
+     * assim FLAC local e streaming do YouTube tocam no mesmo volume real sem sustos ao trocar de faixa.
+     */
+    fun replayGainToYoutubeLoudnessDb(replayGainTrackGainDb: Float): Float =
+        -(replayGainTrackGainDb + 4.0f)
 
     private class Block(val type: Int, val data: ByteArray)
 

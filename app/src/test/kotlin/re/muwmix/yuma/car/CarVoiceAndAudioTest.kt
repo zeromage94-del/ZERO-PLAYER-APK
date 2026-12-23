@@ -101,13 +101,52 @@ class CarVoiceAndAudioTest {
         )
         assertEquals(CarAudioProfiles.JblAuto.id, overridden?.id)
 
-        val headphones = CarAudioProfiles.resolveForDevice(
+        val galaxyBuds = CarAudioProfiles.resolveForDevice(
             deviceName = "Galaxy Buds3 Pro",
             deviceAddress = "11:22:33:44:55:66",
             isKnownCar = false,
             autoEnabled = true,
             defaultProfileId = CarAudioProfiles.SentraBose.id,
         )
-        assertNull(headphones)
+        assertEquals(CarAudioProfiles.GalaxyBudsPro.id, galaxyBuds?.id)
+
+        val freeClip2 = CarAudioProfiles.resolveForDevice(
+            deviceName = "HUAWEI FreeClip 2",
+            deviceAddress = "22:33:44:55:66:77",
+            isKnownCar = false,
+            autoEnabled = true,
+            defaultProfileId = CarAudioProfiles.AUTO_DETECT_ID,
+        )
+        assertNotNull(freeClip2)
+        assertEquals(CarAudioProfiles.HuaweiFreeClip2.id, freeClip2!!.id)
+        assertEquals(10, freeClip2.gainsDb.size)
+        assertTrue(freeClip2.preampDb <= -4.0f)
+
+        val jblTune = CarAudioProfiles.detectFromDeviceName("JBL Tune 770NC")
+        assertEquals(CarAudioProfiles.JblHeadphones.id, jblTune?.id)
+
+        val unknownNonCar = CarAudioProfiles.resolveForDevice(
+            deviceName = "Random BT Speaker",
+            deviceAddress = "99:88:77:66:55:44",
+            isKnownCar = false,
+            autoEnabled = true,
+            defaultProfileId = CarAudioProfiles.SentraBose.id,
+        )
+        assertNull(unknownNonCar)
+    }
+
+    @Test
+    fun `parses playlist, album, radio and download voice commands`() {
+        val playlist = CarVoiceCommandParser.parse("Sentra, tocar playlist Tudao", wakeWord = "Sentra")
+        assertTrue(playlist is CarVoiceCommand.PlayPlaylist)
+        assertEquals("tudao", (playlist as CarVoiceCommand.PlayPlaylist).query)
+
+        val album = CarVoiceCommandParser.parse("Sentra tocar álbum Pablo Honey", wakeWord = "Sentra")
+        assertTrue(album is CarVoiceCommand.PlayAlbum)
+        assertEquals("pablo honey", (album as CarVoiceCommand.PlayAlbum).query)
+
+        assertEquals(CarVoiceCommand.StartRadio, CarVoiceCommandParser.parse("Sentra, rádio dessa música"))
+        assertEquals(CarVoiceCommand.DownloadCurrent, CarVoiceCommandParser.parse("Sentra, baixar essa música"))
+        assertEquals(CarVoiceCommand.DownloadCurrent, CarVoiceCommandParser.parse("baixar em flac"))
     }
 }

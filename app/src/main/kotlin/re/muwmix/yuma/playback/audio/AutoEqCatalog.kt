@@ -42,13 +42,27 @@ class AutoEqCatalog @Inject constructor(
     /** Lança [IOException] só quando não há índice novo nem guardado. */
     suspend fun entries(): List<AutoEqEntry> =
         entries ?: lock.withLock {
-            entries ?: withContext(Dispatchers.IO) { parseIndex(loadIndex()) }
-                .also { if (it.isEmpty()) throw IOException("AutoEq index is empty") }
-                .also { entries = it }
+            entries ?: withContext(Dispatchers.IO) {
+                val remote = runCatching { parseIndex(loadIndex()) }.getOrDefault(emptyList())
+                val merged = BUILTIN_ENTRIES + remote
+                if (merged.isEmpty()) throw IOException("AutoEq index is empty")
+                merged
+            }.also { entries = it }
         }
 
     suspend fun load(entry: AutoEqEntry): AutoEqProfile? =
         withContext(Dispatchers.IO) {
+            if (entry.path.startsWith(BUILTIN_PATH_PREFIX)) {
+                val id = entry.path.removePrefix(BUILTIN_PATH_PREFIX)
+                val builtIn = re.muwmix.yuma.car.CarAudioProfiles.byId(id) ?: return@withContext null
+                return@withContext AutoEqProfile(
+                    id = "builtin_${builtIn.id}",
+                    name = builtIn.displayName,
+                    category = if (builtIn.category == re.muwmix.yuma.car.AudioProfileCategory.CAR) "Carro" else "Bluetooth / Fones",
+                    preampDb = builtIn.preampDb,
+                    bandGainsDb = builtIn.gainsDb,
+                )
+            }
             AutoEqParser.parseParametricText(download(fixedBandUrl(entry)), profileName = entry.name)
         }
 
@@ -75,6 +89,17 @@ class AutoEqCatalog @Inject constructor(
         private const val BASE_URL = "https://raw.githubusercontent.com/jaakkopasanen/AutoEq/master/results"
         private const val INDEX_TTL_MS = 30L * 24 * 60 * 60 * 1000
         private const val MAX_RESULTS = 60
+        private const val BUILTIN_PATH_PREFIX = "__builtin__/"
+
+        /** Perfis calibrados embutidos no app (funcionam offline e cobrem lançamentos recentes como Huawei FreeClip 2). */
+        private val BUILTIN_ENTRIES: List<AutoEqEntry> =
+            re.muwmix.yuma.car.CarAudioProfiles.All.map { profile ->
+                AutoEqEntry(
+                    name = profile.displayName,
+                    source = "Zero Player Calibrado",
+                    path = "$BUILTIN_PATH_PREFIX${profile.id}",
+                )
+            }
 
         private val IndexLine = Regex("""^- \[(.+)]\(\./(.+)\) by (.+)$""")
 

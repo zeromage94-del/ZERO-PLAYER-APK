@@ -83,6 +83,8 @@ internal class QueueLibraryToggles(
         fun getCurrentMetadata(): MediaMetadata?
         fun getActiveQueue(): Queue
         fun downloadSong(song: SongEntity)
+        fun downloadCurrentSongInFlac(): String? = null
+        fun startRadioFromVoice() {}
         fun getCurrentTimeline(): Timeline
         fun getMediaItemCount(): Int
         fun getCurrentMediaItemIndex(): Int
@@ -102,7 +104,11 @@ internal class QueueLibraryToggles(
         val trimmed = query.trim()
         if (trimmed.isBlank()) return
         val parsed = CarVoiceCommandParser.parse(trimmed)
-        if (parsed != null && parsed !is CarVoiceCommand.PlayQuery) {
+        if (parsed != null &&
+            parsed !is CarVoiceCommand.PlayQuery &&
+            parsed !is CarVoiceCommand.PlayPlaylist &&
+            parsed !is CarVoiceCommand.PlayAlbum
+        ) {
             when (parsed) {
                 CarVoiceCommand.Pause -> {
                     delegate.setPlayWhenReady(false)
@@ -119,15 +125,30 @@ internal class QueueLibraryToggles(
                     onFeedback?.invoke("Curtida alternada")
                     return
                 }
+                CarVoiceCommand.StartRadio -> {
+                    delegate.startRadioFromVoice()
+                    onFeedback?.invoke("Iniciando rádio…")
+                    return
+                }
+                CarVoiceCommand.DownloadCurrent -> {
+                    val status = delegate.downloadCurrentSongInFlac()
+                    onFeedback?.invoke(status ?: "Nenhuma música tocando para baixar")
+                    return
+                }
                 CarVoiceCommand.Next,
                 CarVoiceCommand.Previous,
                 CarVoiceCommand.ToggleShuffle,
                 -> return
-                is CarVoiceCommand.PlayQuery -> Unit
+                is CarVoiceCommand.PlayQuery,
+                is CarVoiceCommand.PlayPlaylist,
+                is CarVoiceCommand.PlayAlbum,
+                -> Unit
             }
         }
         val playCmd = parsed as? CarVoiceCommand.PlayQuery
-        val displayQuery = playCmd?.query ?: trimmed
+        val playlistCmd = parsed as? CarVoiceCommand.PlayPlaylist
+        val albumCmd = parsed as? CarVoiceCommand.PlayAlbum
+        val displayQuery = playCmd?.query ?: playlistCmd?.query ?: albumCmd?.query ?: trimmed
         delegate.ensureScopesActive()
         scope.launch(SilentHandler) {
             val mediaItems =
@@ -146,6 +167,12 @@ internal class QueueLibraryToggles(
             if (playCmd?.playNext == true) {
                 delegate.playNextVoiceItems(listOf(first))
                 onFeedback?.invoke("Na fila: $label")
+            } else if (playlistCmd != null) {
+                delegate.playQueue(ListQueue(title = playlistCmd.query, items = mediaItems))
+                onFeedback?.invoke("Playlist · ${playlistCmd.query} (${mediaItems.size} faixas)")
+            } else if (albumCmd != null) {
+                delegate.playQueue(ListQueue(title = albumCmd.query, items = mediaItems))
+                onFeedback?.invoke("Álbum · ${albumCmd.query} (${mediaItems.size} faixas)")
             } else {
                 delegate.playQueue(ListQueue(items = mediaItems))
                 val sourceTag = if (isLocal) "Download FLAC" else "YouTube"

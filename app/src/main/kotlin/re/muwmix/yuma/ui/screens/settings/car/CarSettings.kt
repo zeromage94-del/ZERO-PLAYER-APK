@@ -36,6 +36,7 @@ import re.muwmix.yuma.constants.CarAutoplayKey
 import re.muwmix.yuma.constants.CarBluetoothAddressesKey
 import re.muwmix.yuma.constants.CarEqAutoEnabledKey
 import re.muwmix.yuma.constants.CarEqDefaultProfileKey
+import re.muwmix.yuma.constants.CarEqDeviceMapJsonKey
 import re.muwmix.yuma.constants.CarOpenScreenKey
 import re.muwmix.yuma.constants.CarVoiceHandsFreeKey
 import re.muwmix.yuma.constants.CarVoiceWakeWordKey
@@ -61,6 +62,8 @@ fun CarSettings(navController: NavController) {
     val (chosen, onChosenChange) = rememberPreference(CarBluetoothAddressesKey, emptySet())
     val (carEqAuto, onCarEqAutoChange) = rememberPreference(CarEqAutoEnabledKey, true)
     val (carEqProfileId, onCarEqProfileChange) = rememberPreference(CarEqDefaultProfileKey, CarAudioProfiles.AUTO_DETECT_ID)
+    val (carEqDeviceMapRaw, onCarEqDeviceMapRawChange) = rememberPreference(CarEqDeviceMapJsonKey, "")
+    val deviceOverrides = remember(carEqDeviceMapRaw) { CarAudioProfiles.decodeDeviceMap(carEqDeviceMapRaw) }
     val (wakeWord, onWakeWordChange) = rememberPreference(CarVoiceWakeWordKey, CarVoiceCommandParser.DEFAULT_WAKE_WORD)
     val (waveVoice, onWaveVoiceChange) = rememberPreference(CarVoiceHandsFreeKey, true)
 
@@ -157,11 +160,11 @@ fun CarSettings(navController: NavController) {
             }
         }
 
-        PreferenceGroup(title = stringResource(R.string.car_eq_section)) {
+        PreferenceGroup(title = stringResource(R.string.car_bt_eq_section)) {
             item {
                 SwitchPreference(
-                    title = { Text(stringResource(R.string.car_eq_auto_title)) },
-                    description = stringResource(R.string.car_eq_auto_desc),
+                    title = { Text(stringResource(R.string.car_bt_eq_auto_title)) },
+                    description = stringResource(R.string.car_bt_eq_auto_desc),
                     icon = { Icon(painterResource(R.drawable.equalizer), null) },
                     checked = carEqAuto,
                     onCheckedChange = onCarEqAutoChange,
@@ -182,6 +185,48 @@ fun CarSettings(navController: NavController) {
                     },
                     onValueSelected = onCarEqProfileChange,
                 )
+            }
+            if (carEqAuto && devices.isNotEmpty()) {
+                item {
+                    PreferenceEntry(
+                        title = { Text(stringResource(R.string.car_bt_bind_device_title)) },
+                        description = stringResource(R.string.car_bt_bind_device_desc),
+                        icon = { Icon(painterResource(R.drawable.bluetooth), null) },
+                    )
+                }
+                devices.forEach { device ->
+                    val boundId = deviceOverrides[device.address] ?: CarAudioProfiles.AUTO_DETECT_ID
+                    val autoDetected = CarAudioProfiles.detectFromDeviceName(device.name)
+                    item {
+                        ListPreference(
+                            title = { Text(device.name) },
+                            icon = { Icon(painterResource(R.drawable.equalizer), null) },
+                            selectedValue = boundId,
+                            values = eqProfileOptions,
+                            valueText = { id ->
+                                when (id) {
+                                    CarAudioProfiles.AUTO_DETECT_ID ->
+                                        if (autoDetected != null) {
+                                            "$autoDetectLabel (${autoDetected.shortName})"
+                                        } else {
+                                            autoDetectLabel
+                                        }
+                                    CarAudioProfiles.OFF_ID -> offLabel
+                                    else -> CarAudioProfiles.byId(id)?.displayName ?: autoDetectLabel
+                                }
+                            },
+                            onValueSelected = { picked ->
+                                val nextMap = deviceOverrides.toMutableMap()
+                                if (picked == CarAudioProfiles.AUTO_DETECT_ID) {
+                                    nextMap.remove(device.address)
+                                } else {
+                                    nextMap[device.address] = picked
+                                }
+                                onCarEqDeviceMapRawChange(CarAudioProfiles.encodeDeviceMap(nextMap))
+                            },
+                        )
+                    }
+                }
             }
         }
 

@@ -355,6 +355,12 @@ internal class MediaLibrarySearchController
             previewSize: Int = 50,
         ): List<MediaItem> {
             val parsed = CarVoiceCommandParser.parse(query)
+            if (parsed is CarVoiceCommand.PlayPlaylist) {
+                return resolveVoicePlaylistItems(parsed.query, previewSize)
+            }
+            if (parsed is CarVoiceCommand.PlayAlbum) {
+                return resolveVoiceAlbumItems(parsed.query, previewSize)
+            }
             val playCmd = parsed as? CarVoiceCommand.PlayQuery
             val cleanQuery = playCmd?.query ?: query.trim()
             if (cleanQuery.isBlank()) return emptyList()
@@ -445,6 +451,119 @@ internal class MediaLibrarySearchController
                     else -> downloadedItems
                 }
             return ordered.take(previewSize)
+        }
+
+        private suspend fun resolveVoicePlaylistItems(
+            query: String,
+            previewSize: Int,
+        ): List<MediaItem> {
+            val normQuery = CarVoiceCommandParser.normalize(query)
+            if (normQuery.isBlank()) return emptyList()
+
+            // Atalho direto por voz: "Sentra, tocar playlist downloads / baixadas / flac".
+            if (normQuery in setOf("downloads", "download", "baixadas", "musicas baixadas", "flac", "offline", "locais")) {
+                val downloaded =
+                    runCatching { database.downloadedSongs().first() }.getOrDefault(emptyList()) +
+                        runCatching { database.localSongs().first() }.getOrDefault(emptyList())
+                val items = downloaded.distinctBy { it.song.id }.take(previewSize).map { it.toMediaItem() }
+                if (items.isNotEmpty()) return items
+            }
+
+            // 1) Busca nas playlists salvas na biblioteca (locais, sincronizadas e Spotify).
+            val allPlaylists =
+                runCatching {
+                    val direct = database.searchPlaylists(query, previewSize = 20).first()
+                    val library = database.playlistsByCreateDateAsc().first()
+                    (direct + library).distinctBy { it.id }
+                }.getOrDefault(emptyList())
+
+            val qTokens = normQuery.split(' ').filter { it.length >= 2 || normQuery.length <= 2 }
+            val matchedPlaylist =
+                allPlaylists
+                    .mapNotNull { playlist ->
+                        val titleNorm = CarVoiceCommandParser.normalize(playlist.title)
+                        val score =
+                            when {
+                                titleNorm == normQuery -> 300
+                                titleNorm.startsWith(normQuery) -> 220
+                                titleNorm.contains(normQuery) -> 180
+                                qTokens.isNotEmpty() && qTokens.all { titleNorm.contains(it) } -> 140
+                                else -> 0
+                            }
+                        if (score > 0) playlist to score else null
+                    }.maxByOrNull { it.second }
+                    ?.first
+
+            if (matchedPlaylist != null) {
+                val songs = runCatching { database.playlistSongs(matchedPlaylist.id).first() }.getOrDefault(emptyList())
+                val items = songs.take(previewSize).map { it.song.toMediaItem() }
+                if (items.isNotEmpty()) return items
+            }
+
+            // 2) Fallback: playlist da comunidade/destaque no YouTube Music.
+            val ytPlaylist =
+                withTimeoutOrNull(6_000L.milliseconds) {
+                    runCatching {
+                        YouTube
+                            .search(query, YouTube.SearchFilter.FILTER_COMMUNITY_PLAYLIST, useAccountContext = false)
+                            .getOrNull()
+                            ?.items
+                            .orEmpty()
+                            .filterIsInstance<re.muwmix.yuma.innertube.models.PlaylistItem>()
+                            .firstOrNull()
+                    }.getOrNull()
+                }
+            if (ytPlaylist != null) {
+                val page =
+                    withTimeoutOrNull(6_000L.milliseconds) {
+                        YouTube.playlist(ytPlaylist.id).getOrNull()
+                    }
+                val items = page?.songs.orEmpty().take(previewSize).map { it.toMediaItem() }
+                if (items.isNotEmpty()) return items
+            }
+            return emptyList()
+        }
+
+        private suspend fun resolveVoiceAlbumItems(
+            query: String,
+            previewSize: Int,
+        ): List<MediaItem> {
+            val normQuery = CarVoiceCommandParser.normalize(query)
+            if (normQuery.isBlank()) return emptyList()
+
+            // 1) Álbum já presente na biblioteca local.
+            val localAlbum =
+                runCatching { database.searchAlbums(query, previewSize = 10).first() }
+                    .getOrDefault(emptyList())
+                    .firstOrNull()
+            if (localAlbum != null) {
+                val withSongs = runCatching { database.albumWithSongs(localAlbum.id).first() }.getOrNull()
+                val items = withSongs?.songs.orEmpty().take(previewSize).map { it.toMediaItem() }
+                if (items.isNotEmpty()) return items
+            }
+
+            // 2) Álbum oficial no YouTube Music.
+            val ytAlbum =
+                withTimeoutOrNull(6_000L.milliseconds) {
+                    runCatching {
+                        YouTube
+                            .search(query, YouTube.SearchFilter.FILTER_ALBUM, useAccountContext = false)
+                            .getOrNull()
+                            ?.items
+                            .orEmpty()
+                            .filterIsInstance<AlbumItem>()
+                            .firstOrNull()
+                    }.getOrNull()
+                }
+            if (ytAlbum != null) {
+                val page =
+                    withTimeoutOrNull(6_000L.milliseconds) {
+                        YouTube.album(ytAlbum.browseId, withSongs = true).getOrNull()
+                    }
+                val items = page?.songs.orEmpty().take(previewSize).map { it.toMediaItem() }
+                if (items.isNotEmpty()) return items
+            }
+            return emptyList()
         }
 
         private suspend fun searchPlayableDownloadedSongsScored(

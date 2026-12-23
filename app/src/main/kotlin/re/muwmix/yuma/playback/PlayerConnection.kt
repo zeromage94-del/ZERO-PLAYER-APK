@@ -286,6 +286,28 @@ class PlayerConnection(
         }
     }
 
+    fun downloadCurrentSongInFlac(): String? {
+        val meta = mediaMetadata.value ?: player.currentMetadata ?: return null
+        val title = meta.title.ifBlank { return null }
+        val artist = meta.artists.joinToString(", ") { it.name }
+        val album = meta.album?.title.orEmpty()
+        val wifiOnly = re.muwmix.yuma.utils.PreferenceStore.get(re.muwmix.yuma.constants.FlacDownloadWifiOnlyKey) ?: false
+        val isMetered = service.connectivityManager.isActiveNetworkMetered
+        re.muwmix.yuma.download.FlacDownloader.downloadFlac(
+            context = appContext,
+            songId = meta.id,
+            title = title,
+            artist = artist,
+            album = album,
+            isrc = meta.isrc,
+        )
+        return if (wifiOnly && isMetered) {
+            "Na fila Wi-Fi (FLAC): $title"
+        } else {
+            "Baixando em FLAC: $title"
+        }
+    }
+
     fun toggleLike() {
         service.toggleLike()
     }

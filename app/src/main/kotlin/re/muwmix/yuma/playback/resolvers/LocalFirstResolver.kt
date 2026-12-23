@@ -51,9 +51,29 @@ internal fun MusicService.resolveLocalFirstDataSpec(
                 "Local-First hit: %s -> %s (%s-bit/%s Hz)",
                 mediaId, local.codec, local.bitsPerSample ?: "-", local.sampleRateHz ?: "-",
             )
+            // Lê ReplayGain do cabeçalho FLAC (< 1 ms) e alinha ao padrão -14 LUFS do YouTube
+            // para evitar saltos de volume entre FLAC local e streaming YouTube no som do carro.
+            val alignedLoudnessDb =
+                if (local.codec.equals("flac", ignoreCase = true)) {
+                    runCatching {
+                        contentResolver.openInputStream(local.uri)?.use { stream ->
+                            re.muwmix.yuma.download.FlacMetadataWriter.readReplayGainTrackDb(stream)
+                                ?.let { re.muwmix.yuma.download.FlacMetadataWriter.replayGainToYoutubeLoudnessDb(it).toDouble() }
+                        }
+                    }.getOrNull()
+                } else {
+                    null
+                }
             // Formato real lido do arquivo, para o selo "FLAC Offline / MP3 320 Offline" no Tocando Agora.
             database.transaction {
-                ids.forEach { id -> upsert(local.toFormatEntity(formatIdForSource(id, PlaybackSource.FLAC))) }
+                ids.forEach { id ->
+                    val format = local.toFormatEntity(formatIdForSource(id, PlaybackSource.FLAC), alignedLoudnessDb)
+                    upsert(format)
+                    if (alignedLoudnessDb != null && audioNormalizationEnabled) {
+                        re.muwmix.yuma.playback.audio.audioNormalizationFactorCache[id] =
+                            calculateAudioNormalizationFactor(format, normalizeAudio = true)
+                    }
+                }
             }
             dataSpec.buildUpon().setUri(local.uri).build()
         }
@@ -179,7 +199,10 @@ private fun MediaMetadata.toTransientSong(): Song = createTransientSongFromMedia
 private fun Song.artistFolderName(): String =
     artists.mapNotNull { it.name.takeIf(String::isNotBlank) }.joinToString(", ")
 
-private fun FlacDownloader.LocalAudioMatch.toFormatEntity(id: String): FormatEntity =
+private fun FlacDownloader.LocalAudioMatch.toFormatEntity(
+    id: String,
+    loudnessDb: Double? = null,
+): FormatEntity =
     FormatEntity(
         id = id,
         itag = 0,
@@ -188,7 +211,7 @@ private fun FlacDownloader.LocalAudioMatch.toFormatEntity(id: String): FormatEnt
         bitrate = if (codec == "mp3") 320_000 else 0,
         sampleRate = sampleRateHz,
         contentLength = sizeBytes,
-        loudnessDb = null,
+        loudnessDb = loudnessDb,
         playbackUrl = LOCAL_FILE_PLAYBACK_URL,
         bitsPerSample = bitsPerSample,
     )

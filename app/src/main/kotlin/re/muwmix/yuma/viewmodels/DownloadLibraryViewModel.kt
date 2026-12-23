@@ -227,6 +227,27 @@ class DownloadLibraryViewModel
                 .catch { emit(emptyList()) }
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+        /** Todas as faixas baixadas apenas no YouTube Music (mesmo sem badge de fallback) elegíveis para promoção a FLAC. */
+        val youtubeUpgradeIds =
+            combine(
+                libraryResults,
+                qobuzItemsShared,
+                manageDownloads.observeQobuzUnavailableIds(),
+            ) { result, qobuzItems, unavailableIds ->
+                val qobuzIds = qobuzItems.mapTo(hashSetOf()) { it.songId }
+                val youtubeSongIds =
+                    (result as? DownloadLibraryResult.Data)
+                        ?.library
+                        ?.downloadedSections
+                        ?.firstOrNull { it.mediaType == DownloadMediaType.SONG }
+                        ?.songIds
+                        .orEmpty()
+                youtubeSongIds.filter { id -> id !in qobuzIds && id !in unavailableIds }
+            }.distinctUntilChanged()
+                .flowOn(Dispatchers.Default)
+                .catch { emit(emptyList()) }
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
         private val actionJobs = ConcurrentHashMap<String, Job>()
         private val eventChannel = Channel<DownloadLibraryEvent>(Channel.BUFFERED)
         val events = eventChannel.receiveAsFlow()
@@ -513,7 +534,7 @@ class DownloadLibraryViewModel
 
         /** Reenfileira no Qobuz (sem loop de fallback) as faixas baixadas em YouTube por fallback automático. */
         fun upgradeFallbackToFlac() {
-            val ids = fallbackUpgradeIds.value
+            val ids = fallbackUpgradeIds.value.ifEmpty { youtubeUpgradeIds.value }
             if (ids.isEmpty()) return
             runAction("upgrade:fallback") {
                 val queued = manageDownloads.upgradeFallbackToFlac(ids)

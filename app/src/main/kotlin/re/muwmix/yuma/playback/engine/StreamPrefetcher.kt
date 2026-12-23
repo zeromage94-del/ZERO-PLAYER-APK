@@ -120,7 +120,30 @@ internal class StreamPrefetcher(
         val nextMediaItem = runCatching { delegate.getMediaItemAt(nextIndex) }.getOrNull() ?: return
         val mediaId = nextMediaItem.mediaId.ifBlank { nextMediaItem.metadata?.id.orEmpty() }
         if (mediaId.isBlank() || mediaId.isLocalMediaId() || mediaId.startsWith("/") || mediaId.contains(".m3u8", ignoreCase = true)) return
-        if (SpotifyPlaceholders.isPlaceholder(mediaId)) return
+        if (SpotifyPlaceholders.isPlaceholder(mediaId)) {
+            // Pré-resolve o próximo placeholder Spotify em segundo plano e já pré-carrega a URL/stream
+            // para eliminar pausa/buffering na troca de faixas em playlists Spotify (estradas / 4G fraco).
+            val targetGen = prefetchTimelineGeneration.get()
+            scope.launch(Dispatchers.IO) {
+                if (prefetchTimelineGeneration.get() != targetGen) return@launch
+                nextMediaItem.metadata?.let { meta ->
+                    if (SpotifyPlaceholders.metadataFor(mediaId) == null) {
+                        SpotifyPlaceholders.register(listOf(meta))
+                    }
+                }
+                val resolved =
+                    runCatching {
+                        SpotifyPlaceholders.resolve(
+                            placeholderId = mediaId,
+                            database = delegate.database,
+                            priority = re.muwmix.yuma.spotify.MatchPriority.UPCOMING,
+                        )
+                    }.getOrNull() ?: return@launch
+                if (prefetchTimelineGeneration.get() != targetGen || !delegate.isPlaying) return@launch
+                prefetchMedia(resolved.id, nextMediaItem)
+            }
+            return
+        }
         val directUri = nextMediaItem.localConfiguration?.uri
         if (directUri != null) {
             val scheme = directUri.scheme?.lowercase(Locale.US)

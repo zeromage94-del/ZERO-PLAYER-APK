@@ -321,10 +321,12 @@ private fun DownloadPager(
     val batch by viewModel.batch.collectAsStateWithLifecycle()
     val formatFilter by viewModel.formatFilter.collectAsStateWithLifecycle()
     val fallbackUpgradeIds by viewModel.fallbackUpgradeIds.collectAsStateWithLifecycle()
+    val youtubeUpgradeIds by viewModel.youtubeUpgradeIds.collectAsStateWithLifecycle()
+    val upgradeCandidateIds = fallbackUpgradeIds.ifEmpty { youtubeUpgradeIds }
     val canDownloadFlac = re.muwmix.yuma.utils.rememberCanDownloadFlac()
     var showUpgradeConfirm by remember { mutableStateOf(false) }
     val (removeYtAfterUpgrade, onRemoveYtAfterUpgrade) = rememberPreference(RemoveYoutubeCopyAfterFlacUpgradeKey, true)
-    if (showUpgradeConfirm && fallbackUpgradeIds.isNotEmpty()) {
+    if (showUpgradeConfirm && upgradeCandidateIds.isNotEmpty()) {
         AlertDialog(
             onDismissRequest = { showUpgradeConfirm = false },
             title = { Text(stringResource(R.string.downloads_upgrade_fallback_dialog_title)) },
@@ -333,8 +335,8 @@ private fun DownloadPager(
                     Text(
                         androidx.compose.ui.res.pluralStringResource(
                             R.plurals.downloads_upgrade_fallback_dialog_body,
-                            fallbackUpgradeIds.size,
-                            fallbackUpgradeIds.size,
+                            upgradeCandidateIds.size,
+                            upgradeCandidateIds.size,
                         ),
                     )
                     Spacer(Modifier.height(12.dp))
@@ -418,7 +420,7 @@ private fun DownloadPager(
             onSelectFormat = viewModel::selectFormat,
             onPlayAll = { viewModel.playAll(shuffle = false) },
             onShuffleAll = { viewModel.playAll(shuffle = true) },
-            fallbackUpgradeCount = if (canDownloadFlac) fallbackUpgradeIds.size else 0,
+            fallbackUpgradeCount = if (canDownloadFlac) upgradeCandidateIds.size else 0,
             onUpgradeFallbackToFlac = { showUpgradeConfirm = true },
         )
     }

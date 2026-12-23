@@ -772,6 +772,16 @@ class FlacDownloadWorker(
             val taggable = container == "flac" || container == "mp3"
             val cover = if (taggable) ready.prefetchedCover ?: fetchCover(ready.coverArtUrl) else null
             val artists = song.artists.map { it.name }.filter { it.isNotBlank() }.ifEmpty { listOf(artist) }
+            val embeddedLyrics =
+                if (container == "flac") {
+                    runCatching {
+                        entryPoint.database().lyrics(song.song.id).first()?.lyrics?.takeIf {
+                            it.isNotBlank() && !it.equals("LYRICS_NOT_FOUND", ignoreCase = true)
+                        }
+                    }.getOrNull()
+                } else {
+                    null
+                }
             val tags = FlacMetadataWriter.Tags(
                 title = song.song.title.ifBlank { title },
                 artists = artists,
@@ -781,6 +791,7 @@ class FlacDownloadWorker(
                 albumArtist = artist.takeIf { it.isNotBlank() } ?: artists.firstOrNull(),
                 trackNumber = inputData.getInt(FlacDownloader.KEY_TRACK_NUMBER, 0).takeIf { it > 0 }?.toString(),
                 discNumber = inputData.getInt(FlacDownloader.KEY_DISC_NUMBER, 0).takeIf { it > 0 }?.toString(),
+                lyrics = embeddedLyrics,
             ).completedWith(ready.trackInfo)
 
             // Substitui o arquivo existente da mesma faixa (FLAC quebrado/de qualidade menor por FLAC, MP3
@@ -1644,9 +1655,9 @@ class FlacDownloadWorker(
             coverCache.evictAll()
         }
 
-        // Concorrência anti-bloqueio para o Qobuz: começa em 1 faixa, sobe a 2 depois de 8 sucessos
-        // seguidos e volta a 1 no primeiro erro/timeout/429/5xx.
-        private val downloadLimiter = AdaptiveLimiter(min = 1, max = 2, initial = 1)
+        // Concorrência adaptativa (distribuída entre os 5 nós Monochrome em round-robin): começa em 2
+        // faixas simultâneas e recua automaticamente para 1 no primeiro erro/timeout/429/5xx.
+        private val downloadLimiter = AdaptiveLimiter(min = 1, max = 2, initial = 2)
 
         // Uma consulta de API por vez, espaçadas, com circuit breaker (ver [QobuzRequestGate]).
         private val qobuzGate = QobuzRequestGate()

@@ -113,4 +113,24 @@ class FlacMetadataWriterTest {
         assertEquals(listOf("ARTIST" to "A"), c)
         assertFalse(c.any { it.first == "ISRC" })
     }
+
+    @Test
+    fun `embeds lyrics vorbis comment and converts ReplayGain to YouTube -14 LUFS alignment`() {
+        val lrc = "[00:12.00] When you were here before"
+        val out = ByteArrayOutputStream().also {
+            FlacMetadataWriter.rewrite(
+                ByteArrayInputStream(res("tone_24bit.flac")),
+                it,
+                FlacMetadataWriter.Tags(title = "Creep", lyrics = lrc),
+            )
+        }.toByteArray()
+        val vc = blocks(out).first.first { it.first == 4 }.second
+        val (_, comments) = FlacMetadataWriter.parseVorbisComment(vc)
+        assertEquals(lrc, comments.firstOrNull { it.first == "LYRICS" }?.second)
+
+        // -8 LUFS track -> ReplayGain -10.0 dB (target -18 LUFS) -> YouTube loudnessDb +6.0 dB (target -14 LUFS)
+        assertEquals(6.0f, FlacMetadataWriter.replayGainToYoutubeLoudnessDb(-10.0f), 0.01f)
+        // -20 LUFS quiet track -> ReplayGain +2.0 dB -> YouTube loudnessDb -6.0 dB
+        assertEquals(-6.0f, FlacMetadataWriter.replayGainToYoutubeLoudnessDb(2.0f), 0.01f)
+    }
 }

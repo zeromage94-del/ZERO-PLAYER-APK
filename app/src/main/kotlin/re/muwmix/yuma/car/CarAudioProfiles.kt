@@ -9,9 +9,15 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import re.muwmix.yuma.audiodsp.AudioLabEqPreset
 
+enum class AudioProfileCategory {
+    CAR,
+    HEADPHONE,
+}
+
 /**
- * Assinatura acústica automotiva de 10 bandas (31, 62, 125, 250, 500, 1k, 2k, 4k, 8k, 16k Hz)
- * calibrada para compensar ressonância de cabine, ruído de rodagem e assinatura de fábrica do carro.
+ * Assinatura acústica Bluetooth de 10 bandas (31, 62, 125, 250, 500, 1k, 2k, 4k, 8k, 16k Hz)
+ * calibrada para carros (ressonância de cabine / som Bose/JBL/OEM) e fones Bluetooth
+ * (ex.: Huawei FreeClip 2 open-ear, Galaxy Buds, AirPods Pro, Sony XM5).
  */
 data class CarAudioProfile(
     val id: String,
@@ -21,10 +27,11 @@ data class CarAudioProfile(
     val preampDb: Float,
     val gainsDb: List<Float>,
     val autoMatchKeywords: List<String> = emptyList(),
+    val category: AudioProfileCategory = AudioProfileCategory.CAR,
 ) {
     fun toEqPreset(): AudioLabEqPreset =
         AudioLabEqPreset(
-            id = "car_$id",
+            id = "bt_$id",
             name = displayName,
             gainsDb = gainsDb,
             preampDb = preampDb,
@@ -35,6 +42,7 @@ object CarAudioProfiles {
     const val AUTO_DETECT_ID = "auto"
     const val OFF_ID = "off"
 
+    // ── Perfis Automotivos ──────────────────────────────────────────────
     val SentraBose = CarAudioProfile(
         id = "sentra_bose",
         displayName = "Nissan Sentra · Bose Premium",
@@ -44,6 +52,7 @@ object CarAudioProfiles {
         // 31, 62, 125, 250, 500, 1k, 2k, 4k, 8k, 16k Hz
         gainsDb = listOf(2.5f, 1.5f, -2.5f, -1.5f, 0.0f, 1.0f, 1.5f, 1.0f, 2.5f, 3.0f),
         autoMatchKeywords = listOf("sentra", "nissan", "my-car", "my car", "nissanconnect"),
+        category = AudioProfileCategory.CAR,
     )
 
     val BoseAuto = CarAudioProfile(
@@ -54,6 +63,7 @@ object CarAudioProfiles {
         preampDb = -2.5f,
         gainsDb = listOf(2.0f, 1.0f, -2.0f, -1.5f, 0.0f, 1.0f, 1.5f, 1.0f, 2.0f, 2.5f),
         autoMatchKeywords = listOf("bose"),
+        category = AudioProfileCategory.CAR,
     )
 
     val JblAuto = CarAudioProfile(
@@ -64,6 +74,7 @@ object CarAudioProfiles {
         preampDb = -1.5f,
         gainsDb = listOf(1.5f, 0.5f, -1.0f, -0.5f, 0.5f, 1.0f, 0.5f, -0.5f, 1.0f, 1.5f),
         autoMatchKeywords = listOf("jbl"),
+        category = AudioProfileCategory.CAR,
     )
 
     val HarmanKardon = CarAudioProfile(
@@ -74,6 +85,7 @@ object CarAudioProfiles {
         preampDb = -1.5f,
         gainsDb = listOf(1.0f, 0.5f, -1.0f, -0.5f, 0.0f, 0.5f, 1.0f, 0.5f, 1.0f, 1.5f),
         autoMatchKeywords = listOf("harman", "kardon"),
+        category = AudioProfileCategory.CAR,
     )
 
     val BeatsFender = CarAudioProfile(
@@ -84,6 +96,7 @@ object CarAudioProfiles {
         preampDb = -2.0f,
         gainsDb = listOf(-1.5f, -2.0f, -2.5f, -1.0f, 0.5f, 1.5f, 2.0f, 1.5f, 2.0f, 2.0f),
         autoMatchKeywords = listOf("beats", "fender"),
+        category = AudioProfileCategory.CAR,
     )
 
     val OemCabin = CarAudioProfile(
@@ -94,9 +107,111 @@ object CarAudioProfiles {
         preampDb = -3.0f,
         gainsDb = listOf(3.0f, 2.0f, -1.5f, -1.0f, 0.5f, 1.5f, 2.0f, 1.5f, 2.5f, 2.5f),
         autoMatchKeywords = emptyList(),
+        category = AudioProfileCategory.CAR,
     )
 
-    val All: List<CarAudioProfile> = listOf(
+    // ── Perfis para Fones Bluetooth ─────────────────────────────────────
+    val HuaweiFreeClip2 = CarAudioProfile(
+        id = "huawei_freeclip_2",
+        displayName = "Huawei FreeClip 2 · Punchy Equilibrado",
+        shortName = "FreeClip 2",
+        description = "Compensa a perda natural de sub-grave do design open-ear C-bridge (31–125 Hz) com pré-amp seguro (-4,5 dB) contra distorção, vocais nítidos e agudos suaves.",
+        preampDb = -4.5f,
+        // 31, 62, 125, 250, 500, 1k, 2k, 4k, 8k, 16k Hz
+        gainsDb = listOf(4.5f, 4.0f, 2.5f, 1.0f, 0.0f, 0.0f, 1.5f, 2.0f, 1.0f, -0.5f),
+        autoMatchKeywords = listOf("freeclip 2", "freeclip2", "freeclip", "huawei freeclip", "clips 2"),
+        category = AudioProfileCategory.HEADPHONE,
+    )
+
+    val HuaweiFreeClip2Vocal = CarAudioProfile(
+        id = "huawei_freeclip_2_vocal",
+        displayName = "Huawei FreeClip 2 · Voz & Podcast",
+        shortName = "FreeClip Voz",
+        description = "Reduz vento/estrondo externo no open-ear e projeta clareza de voz em podcasts, chamadas e acústicos.",
+        preampDb = -3.0f,
+        gainsDb = listOf(-2.0f, -2.0f, -2.0f, -1.0f, -1.0f, 1.5f, 3.0f, 2.5f, 1.0f, 0.0f),
+        autoMatchKeywords = emptyList(),
+        category = AudioProfileCategory.HEADPHONE,
+    )
+
+    val HuaweiFreeBudsPro = CarAudioProfile(
+        id = "huawei_freebuds_pro",
+        displayName = "Huawei FreeBuds Pro / 5i / 6i",
+        shortName = "FreeBuds",
+        description = "Limpa leve excesso em 125–250 Hz dos in-ear Huawei e destaca presença vocal e brilho.",
+        preampDb = -2.5f,
+        gainsDb = listOf(1.5f, 1.0f, -1.5f, -1.0f, 0.5f, 1.0f, 1.5f, 1.0f, 1.5f, 2.0f),
+        autoMatchKeywords = listOf("freebuds"),
+        category = AudioProfileCategory.HEADPHONE,
+    )
+
+    val GalaxyBudsPro = CarAudioProfile(
+        id = "galaxy_buds_pro",
+        displayName = "Samsung Galaxy Buds2 / Buds3 Pro",
+        shortName = "Galaxy Buds",
+        description = "Suaviza leve pico em 4 kHz, controla 125 Hz e preserva sub-grave e palco sonoro natural.",
+        preampDb = -2.0f,
+        gainsDb = listOf(1.0f, 0.5f, -1.0f, -0.5f, 0.5f, 1.0f, 1.5f, -0.5f, 1.5f, 1.0f),
+        autoMatchKeywords = listOf("galaxy buds", "buds2", "buds3", "buds fe", "buds pro", "buds live"),
+        category = AudioProfileCategory.HEADPHONE,
+    )
+
+    val AirPodsPro = CarAudioProfile(
+        id = "airpods_pro",
+        displayName = "Apple AirPods Pro / Max",
+        shortName = "AirPods",
+        description = "Reforça leve extensão de sub-grave e ar nos agudos mantendo médios equilibrados.",
+        preampDb = -2.0f,
+        gainsDb = listOf(1.5f, 1.0f, -0.5f, 0.0f, 0.5f, 0.5f, 1.5f, 1.0f, 1.5f, 1.5f),
+        autoMatchKeywords = listOf("airpods"),
+        category = AudioProfileCategory.HEADPHONE,
+    )
+
+    val SonyXm = CarAudioProfile(
+        id = "sony_xm",
+        displayName = "Sony WF / WH-1000XM4 · XM5",
+        shortName = "Sony XM",
+        description = "Reduz o grave quente típico da linha Sony XM (62–125 Hz) e abre clareza vocal e detalhes em 2–8 kHz.",
+        preampDb = -2.5f,
+        gainsDb = listOf(-1.5f, -2.0f, -2.0f, -1.0f, 0.5f, 1.0f, 2.0f, 2.5f, 2.0f, 1.5f),
+        autoMatchKeywords = listOf("wf-1000xm", "wh-1000xm", "1000xm", "linkbuds", "ult wear"),
+        category = AudioProfileCategory.HEADPHONE,
+    )
+
+    val JblHeadphones = CarAudioProfile(
+        id = "jbl_headphones",
+        displayName = "JBL Tune / Live / Tour (Fones)",
+        shortName = "JBL Fone",
+        description = "Equilibra o JBL Pure Bass em 62–125 Hz para entregar graves firmes sem abafar os médios.",
+        preampDb = -2.0f,
+        gainsDb = listOf(-1.0f, -1.5f, -1.5f, -0.5f, 0.5f, 1.0f, 1.5f, 1.0f, 1.5f, 1.5f),
+        autoMatchKeywords = listOf("jbl tune", "jbl live", "jbl tour", "jbl wave", "jbl vibe", "jbl endurance", "jbl reflect", "jbl club"),
+        category = AudioProfileCategory.HEADPHONE,
+    )
+
+    val Soundcore = CarAudioProfile(
+        id = "anker_soundcore",
+        displayName = "Anker Soundcore Liberty / Space",
+        shortName = "Soundcore",
+        description = "Controla assinatura em V da Soundcore, limpa médio-graves e equilibra vocais.",
+        preampDb = -2.5f,
+        gainsDb = listOf(-1.5f, -2.0f, -1.5f, -0.5f, 0.5f, 1.5f, 2.0f, 1.0f, 0.5f, 1.5f),
+        autoMatchKeywords = listOf("soundcore", "liberty 4", "space a40", "space q45"),
+        category = AudioProfileCategory.HEADPHONE,
+    )
+
+    val OpenEarGeneric = CarAudioProfile(
+        id = "open_ear_generic",
+        displayName = "Fone Open-Ear / Clip Genérico",
+        shortName = "Open-Ear",
+        description = "Compensa perda acústica de graves em fones abertos (clip/condução aérea) com pré-amp seguro.",
+        preampDb = -4.0f,
+        gainsDb = listOf(4.0f, 3.5f, 2.0f, 1.0f, 0.0f, 0.5f, 1.5f, 1.5f, 1.0f, 0.0f),
+        autoMatchKeywords = listOf("openfit", "openrun", "shokz", "openrock", "aerofit", "open ear", "open-ear"),
+        category = AudioProfileCategory.HEADPHONE,
+    )
+
+    val CarProfiles: List<CarAudioProfile> = listOf(
         SentraBose,
         BoseAuto,
         JblAuto,
@@ -105,6 +220,23 @@ object CarAudioProfiles {
         OemCabin,
     )
 
+    val HeadphoneProfiles: List<CarAudioProfile> = listOf(
+        HuaweiFreeClip2,
+        HuaweiFreeClip2Vocal,
+        HuaweiFreeBudsPro,
+        GalaxyBudsPro,
+        AirPodsPro,
+        SonyXm,
+        JblHeadphones,
+        Soundcore,
+        OpenEarGeneric,
+    )
+
+    val All: List<CarAudioProfile> = CarProfiles + HeadphoneProfiles
+
+    /** Ordem de detecção automática: palavras específicas de fone (ex.: "jbl tune") antes de genéricas ("jbl"). */
+    private val DetectionOrder: List<CarAudioProfile> = HeadphoneProfiles + CarProfiles
+
     fun byId(id: String?): CarAudioProfile? =
         id?.trim()?.takeIf(String::isNotEmpty)?.let { target ->
             All.firstOrNull { it.id.equals(target, ignoreCase = true) }
@@ -112,7 +244,7 @@ object CarAudioProfiles {
 
     fun detectFromDeviceName(deviceName: String?): CarAudioProfile? {
         val norm = deviceName?.trim()?.lowercase()?.takeIf(String::isNotEmpty) ?: return null
-        return All.firstOrNull { profile ->
+        return DetectionOrder.firstOrNull { profile ->
             profile.autoMatchKeywords.any { keyword -> norm.contains(keyword) }
         }
     }

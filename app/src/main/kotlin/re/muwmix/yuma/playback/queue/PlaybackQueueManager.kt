@@ -75,6 +75,7 @@ internal class PlaybackQueueManager(
         fun showToast(resId: Int)
         fun isCurrentSongLocal(): Boolean; fun isCurrentPlaybackItemLocal(metadata: MediaMetadata): Boolean
         fun getCurrentSong(): Song?; fun getCurrentMediaMetadata(): MediaMetadata?; fun downloadSong(song: SongEntity)
+        fun downloadCurrentSongInFlac(): String? = null
         suspend fun resolveVoiceMediaItems(query: String): List<MediaItem>
         fun triggerPagination(isPlaybackEnded: Boolean)
         fun isSuppressAutoPlayback(): Boolean
@@ -142,6 +143,8 @@ internal class PlaybackQueueManager(
         override fun getCurrentSong() = delegate.getCurrentSong()
         override fun getCurrentMediaMetadata() = delegate.getCurrentMediaMetadata()
         override fun downloadSong(song: SongEntity) = delegate.downloadSong(song)
+        override fun downloadCurrentSongInFlac(): String? = delegate.downloadCurrentSongInFlac()
+        override fun startRadioFromVoice() = this@PlaybackQueueManager.startRadioSeamlessly()
         override suspend fun resolveVoiceMediaItems(query: String) = delegate.resolveVoiceMediaItems(query)
         override fun isPlayWhenReady(): Boolean = delegate.isPlayWhenReady()
         override fun triggerPagination(isPlaybackEnded: Boolean) = delegate.triggerPagination(isPlaybackEnded)

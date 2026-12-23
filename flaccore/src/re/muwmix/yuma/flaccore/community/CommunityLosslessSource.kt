@@ -66,6 +66,7 @@ class CommunityLosslessSource(
 
     private val cooldownUntilMs = ConcurrentHashMap<CommunityBackend, Long>()
     private val monochromeMirrorCooldownUntilMs = ConcurrentHashMap<String, Long>()
+    private val monochromeMirrorCursor = java.util.concurrent.atomic.AtomicInteger(0)
     private val consecutiveFailures = ConcurrentHashMap<CommunityBackend, Int>()
     private val monochromeSessionMutex = Mutex()
     @Volatile
@@ -570,8 +571,17 @@ class CommunityLosslessSource(
         if (allMirrors.isEmpty()) return null
 
         val now = clockMs()
-        val healthyMirrors = allMirrors.filter { (monochromeMirrorCooldownUntilMs[it] ?: 0L) <= now }
+        val healthyRaw = allMirrors.filter { (monochromeMirrorCooldownUntilMs[it] ?: 0L) <= now }
             .ifEmpty { allMirrors }
+        // Round-robin entre os 5 nós saudáveis: com downloads paralelos (2x), cada worker atinge
+        // um espelho diferente reduzindo 429 e mantendo failover imediato para os demais.
+        val healthyMirrors =
+            if (healthyRaw.size > 1) {
+                val offset = Math.floorMod(monochromeMirrorCursor.getAndIncrement(), healthyRaw.size)
+                healthyRaw.drop(offset) + healthyRaw.take(offset)
+            } else {
+                healthyRaw
+            }
 
         // 1) Busca no catálogo usando o primeiro nó saudável; se um nó falhar (429/5xx/rede),
         // entra em cooldown individual e faz failover imediato para o próximo espelho.
