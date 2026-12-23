@@ -90,6 +90,14 @@ internal fun MusicService.resolvePlaybackDataSpec(
         }
     }
     if (SpotifyPlaceholders.isPlaceholder(mediaId)) {
+        // Garante que metadados da fila (ex.: Tocadas recentemente após reiniciar o app) estejam
+        // registrados antes de resolver o placeholder do Spotify.
+        if (SpotifyPlaceholders.metadataFor(mediaId) == null) {
+            val snapshotMeta = (dataSpec.customData as? re.muwmix.yuma.models.MediaMetadata) ?: queueMetadataSnapshot[mediaId]
+            if (snapshotMeta != null) {
+                SpotifyPlaceholders.register(listOf(snapshotMeta))
+            }
+        }
         val resolvedMetadata =
             try {
                 SpotifyPlaceholders.resolveBlocking(mediaId, database, force = true)
@@ -101,12 +109,38 @@ internal fun MusicService.resolvePlaybackDataSpec(
                 if (isNetworkConnected.value) {
                     SpotifyPlaceholders.markUnmatched(mediaId)
                 }
+                // Antes de falhar por erro de rede no YouTube, tenta tocar direto via Monochrome/Qobuz FLAC.
+                resolveFlacPlaybackDataSpec(
+                    dataSpec = dataSpec,
+                    mediaId = mediaId,
+                    shouldBypassFlac = false,
+                    currentSource = PlaybackSource.FLAC,
+                    lowDataEnabled = false,
+                    isMeteredConnection = false,
+                )?.let { flacDataSpec ->
+                    setActualPlaybackSource(mediaId, PlaybackSource.FLAC)
+                    return flacDataSpec
+                }
                 throw PlaybackException(
                     "Network error resolving $mediaId",
                     e,
                     PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
                 )
             } ?: run {
+                // Sem match no YouTube Music (ex.: remixes/Main Mix de playlists Spotify): tenta tocar
+                // direto via Monochrome / Qobuz FLAC antes de exibir erro ao usuário.
+                resolveFlacPlaybackDataSpec(
+                    dataSpec = dataSpec,
+                    mediaId = mediaId,
+                    shouldBypassFlac = false,
+                    currentSource = PlaybackSource.FLAC,
+                    lowDataEnabled = false,
+                    isMeteredConnection = false,
+                )?.let { flacDataSpec ->
+                    Timber.tag("PlaybackTiming").i("[$mediaId] No YouTube match; served directly via Lossless FLAC")
+                    setActualPlaybackSource(mediaId, PlaybackSource.FLAC)
+                    return flacDataSpec
+                }
                 SpotifyPlaceholders.markUnmatched(mediaId)
                 throw PlaybackException(
                     "No YouTube match for $mediaId",

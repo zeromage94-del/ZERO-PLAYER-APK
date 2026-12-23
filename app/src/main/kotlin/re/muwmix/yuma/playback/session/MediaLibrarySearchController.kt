@@ -362,37 +362,95 @@ internal class MediaLibrarySearchController
             val preferOnline = playCmd?.preferOnline == true
             val offlineOnly = playCmd?.offlineOnly == true
 
-            val downloadedItems = searchPlayableDownloadedSongs(cleanQuery, previewSize)
-            if (offlineOnly) return downloadedItems.take(previewSize)
+            val scoredDownloads = searchPlayableDownloadedSongsScored(cleanQuery, previewSize)
+            if (offlineOnly) return scoredDownloads.map { it.first }.take(previewSize)
 
-            val onlineItems =
+            // Usa a busca principal do YouTube Music (searchSummary deslogado = "Principal resultado" / maior referência)
+            // combinada com FILTER_SONG para sempre priorizar a música mais famosa (ex.: "Stronger" -> referência principal).
+            val onlineSongs =
                 runCatching {
                     withTimeoutOrNull(6_000L.milliseconds) {
-                        YouTube.search(cleanQuery, YouTube.SearchFilter.FILTER_SONG).getOrNull()?.items.orEmpty()
+                        coroutineScope {
+                            val summaryDeferred =
+                                async {
+                                    runCatching {
+                                        YouTube
+                                            .searchSummary(query = cleanQuery, useAccountContext = false)
+                                            .getOrNull()
+                                            ?.summaries
+                                            .orEmpty()
+                                            .flatMap { it.items }
+                                            .filterIsInstance<SongItem>()
+                                    }.getOrDefault(emptyList())
+                                }
+                            val filterSongsDeferred =
+                                async {
+                                    runCatching {
+                                        YouTube
+                                            .search(
+                                                query = cleanQuery,
+                                                filter = YouTube.SearchFilter.FILTER_SONG,
+                                                useAccountContext = false,
+                                            ).getOrNull()
+                                            ?.items
+                                            .orEmpty()
+                                            .filterIsInstance<SongItem>()
+                                    }.getOrDefault(emptyList())
+                                }
+                            val summaryHits = summaryDeferred.await()
+                            val songHits = filterSongsDeferred.await()
+                            (summaryHits + songHits).distinctBy { it.id }.take(previewSize)
+                        }
                     }.orEmpty()
                 }.getOrDefault(emptyList())
-                    .asSequence()
-                    .filterIsInstance<SongItem>()
-                    .distinctBy { it.id }
-                    .take(previewSize)
-                    .map { it.toMediaItem() }
-                    .toList()
-            onlineItems.forEach { onlineSearchItemCache[it.mediaId] = it }
+
+            val onlineMediaItems =
+                onlineSongs.map { songItem ->
+                    // Se o Principal Resultado do YouTube já está baixado em FLAC no aparelho,
+                    // o próprio MusicServicePlayback (Local-First) toca o FLAC local automaticamente,
+                    // mantendo capa HD e metadados oficiais!
+                    songItem.toMediaItem()
+                }
+            onlineMediaItems.forEach { onlineSearchItemCache[it.mediaId] = it }
+
+            val downloadedItems = scoredDownloads.map { it.first }
+            val topDownload = scoredDownloads.firstOrNull()
+            val topOnline = onlineSongs.firstOrNull()
+
+            // Se o Principal Resultado do YouTube já existe nos seus downloads, promove o download FLAC para #1.
+            val topOnlineDownloadedMatch =
+                if (!preferOnline && topOnline != null) {
+                    val ytKey = voiceTrackKey(topOnline.title, topOnline.artists.joinToString(", ") { it.name })
+                    downloadedItems.firstOrNull { item ->
+                        voiceTrackKey(
+                            item.mediaMetadata.title?.toString().orEmpty(),
+                            item.mediaMetadata.artist?.toString().orEmpty(),
+                        ) == ytKey
+                    }
+                } else {
+                    null
+                }
 
             val ordered =
-                if (preferOnline) {
-                    dedupeVoiceMediaItems(onlineItems + downloadedItems)
-                } else {
-                    // Prioridade Local-First nos downloads FLAC/MP3, seguidos pelo YouTube Music.
-                    dedupeVoiceMediaItems(downloadedItems + onlineItems)
+                when {
+                    preferOnline -> dedupeVoiceMediaItems(onlineMediaItems + downloadedItems)
+                    topOnlineDownloadedMatch != null ->
+                        dedupeVoiceMediaItems(listOf(topOnlineDownloadedMatch) + onlineMediaItems + downloadedItems)
+                    // Match exato/forte nos downloads (ex.: título exato ou título + artista baixados): toca FLAC offline em #1.
+                    topDownload != null && topDownload.second >= 260 ->
+                        dedupeVoiceMediaItems(downloadedItems + onlineMediaItems)
+                    // Busca genérica (ex.: só "Stronger") sem match exato nos downloads: prioriza a maior referência do YouTube!
+                    onlineMediaItems.isNotEmpty() ->
+                        dedupeVoiceMediaItems(onlineMediaItems + downloadedItems)
+                    else -> downloadedItems
                 }
             return ordered.take(previewSize)
         }
 
-        private suspend fun searchPlayableDownloadedSongs(
+        private suspend fun searchPlayableDownloadedSongsScored(
             query: String,
             limit: Int,
-        ): List<MediaItem> {
+        ): List<Pair<MediaItem, Int>> {
             val catalog =
                 downloadedTrackCatalog.tracks.value
                     ?: withTimeoutOrNull(1_500L.milliseconds) { downloadedTrackCatalog.current() }
@@ -442,31 +500,32 @@ internal class MediaLibrarySearchController
                         if (score <= 0) null else song to score
                     }.sortedByDescending { it.second }
 
-            val result = ArrayList<MediaItem>(limit)
+            val result = ArrayList<Pair<MediaItem, Int>>(limit)
             val seenKeys = HashSet<String>()
 
             // 1) Arquivos locais FLAC/MP3 reais do catálogo, enriquecidos com os metadados e capa do Room.
-            for ((track, _) in scoredCatalog) {
+            for ((track, score) in scoredCatalog) {
                 val uri = track.uri ?: continue
                 val uriStr = uri.toString()
                 val dedupeKey = voiceTrackKey(track.title, track.artist)
                 if (!seenKeys.add(dedupeKey)) continue
                 val roomSong = dbById[uriStr] ?: dbByTrackKey[dedupeKey]
-                result +=
+                val item =
                     if (roomSong != null) {
                         roomSong.toMediaItem()
                     } else {
                         track.toPlayableMediaItem(uriStr)
                     }
+                result += item to score
                 if (result.size >= limit) return result
             }
 
             // 2) Faixas do banco (downloads YouTube Music ou biblioteca local indexada).
-            for ((song, _) in scoredDb) {
+            for ((song, score) in scoredDb) {
                 val artist = song.artists.joinToString(", ") { it.name }
                 val dedupeKey = voiceTrackKey(song.song.title, artist)
                 if (!seenKeys.add(dedupeKey)) continue
-                result += song.toMediaItem()
+                result += song.toMediaItem() to score
                 if (result.size >= limit) return result
             }
             return result

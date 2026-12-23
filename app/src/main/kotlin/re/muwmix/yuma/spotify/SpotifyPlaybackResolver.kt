@@ -346,13 +346,19 @@ object SpotifyPlaybackResolver {
                 )
 
             val rawTitle = track.name.trim()
+            val cleanMixTitle = MIX_SUFFIX_REGEX.replace(rawTitle, "").trim()
             val artistAndTitle = "${artistsList.joinToString(" ")} $rawTitle".trim()
+            val artistAndCleanTitle = "${artistsList.joinToString(" ")} $cleanMixTitle".trim()
             val attempts =
                 buildList {
                     add(query to SearchMode.SONGS)
                     if (rawTitle.isNotBlank()) {
                         add(artistAndTitle to SearchMode.SUMMARY)
                         add(rawTitle to SearchMode.SONGS)
+                        if (cleanMixTitle.isNotBlank() && !cleanMixTitle.equals(rawTitle, ignoreCase = true)) {
+                            add(artistAndCleanTitle to SearchMode.SONGS)
+                        }
+                        add(artistAndTitle to SearchMode.VIDEOS)
                     }
                 }.distinct()
 
@@ -397,6 +403,14 @@ object SpotifyPlaybackResolver {
                     YouTube
                         .searchSummary(query = searchText, useAccountContext = useAccountContext)
                         .map { page -> page.summaries.flatMap { it.items } }
+                SearchMode.VIDEOS ->
+                    YouTube
+                        .search(
+                            query = searchText,
+                            filter = YouTube.SearchFilter.FILTER_VIDEO,
+                            useAccountContext = useAccountContext,
+                        )
+                        .map { it.items }
             }
 
             suspend fun search(
@@ -560,7 +574,10 @@ enum class MatchPriority {
     USER_BATCH,
 }
 
-private enum class SearchMode { SONGS, SUMMARY }
+private enum class SearchMode { SONGS, SUMMARY, VIDEOS }
+
+private val MIX_SUFFIX_REGEX =
+    Regex("""\s*[-–(\[]\s*(main|original|club|extended|radio|dub)\s*(mix|edit|version)\s*[)\]]?\s*$""", RegexOption.IGNORE_CASE)
 
 private val SPACED_LETTERS = Regex("(?<![\\p{L}\\p{N}])(?:[\\p{L}\\p{N}] ){2,}[\\p{L}\\p{N}](?![\\p{L}\\p{N}])")
 

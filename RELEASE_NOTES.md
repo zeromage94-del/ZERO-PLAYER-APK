@@ -3,6 +3,10 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.57
+- Busca por voz com motor principal do YouTube Music + preferência FLAC: o reconhecimento de voz do Modo Carro agora usa o modelo `WEB_SEARCH` do Google (muito mais preciso para nomes de músicas e artistas em inglês e português) e consulta a busca principal do YouTube Music (`searchSummary` / Principal Resultado) para trazer sempre a versão mais famosa/referência (ex.: `"Stronger"`), cruzando automaticamente com seus downloads para tocar a versão FLAC local quando você já a tiver baixada.
+- Corrigido o erro `"No YouTube match for spotify:..."` ao tocar faixas de playlists do Spotify (como remixes e versões `Main Mix` / `Club Mix` / `Extended Mix`): agora o app garante o registro dos metadados da fila antes de resolver o placeholder, amplia a busca no YouTube Music (título sem sufixo de mix + filtro de vídeos) e, se ainda assim não houver correspondência no YouTube, faz fallback direto para reprodução Lossless via Monochrome/Qobuz em vez de exibir erro.
+
 ## 2.0.56
 - Modo Carro sem engasgos na música: removido o loop contínuo do `SpeechRecognizer` do Google (que pedia `AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE` a cada poucos segundos e pausava/engasgava a reprodução). Agora o Modo Carro oferece **Aceno sem toque** (passe a mão na frente do topo da tela pelo sensor de proximidade para abrir automaticamente a tela de voz do Google com vibração tátil, fechando sozinha após 5 s de silêncio e retomando a música caso você não diga nada) + **toque em qualquer ponto da capa gigante** + `"Ok Google, tocar [música] no Zero Player"`.
 - Autoplay do carro corrigido: agora reconhece também o carro pelo nome Bluetooth (`MY-CAR`, `Nissan`, `Sentra`, `Bose`, `JBL`...) além da classe Bluetooth, inicia a reprodução automaticamente ao conectar ou abrir o Modo Carro (quando `Tocar ao conectar no carro` está ligado) e restaura tudo ao desconectar.

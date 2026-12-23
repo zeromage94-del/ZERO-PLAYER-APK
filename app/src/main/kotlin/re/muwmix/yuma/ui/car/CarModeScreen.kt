@@ -203,7 +203,10 @@ fun CarModeHost() {
                 if (vibrate) vibrateShort(context)
                 val intent =
                     Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                        // LANGUAGE_MODEL_WEB_SEARCH reconhece nomes de músicas e artistas em inglês + português
+                        // muito melhor que FREE_FORM (mesmo índice de busca do Google/YouTube).
+                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_WEB_SEARCH)
+                        .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
                         .putExtra(RecognizerIntent.EXTRA_PROMPT, voicePrompt)
                         .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 5_000L)
                         .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 5_000L)
