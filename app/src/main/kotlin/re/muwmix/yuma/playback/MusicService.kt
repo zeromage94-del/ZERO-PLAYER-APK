@@ -80,6 +80,7 @@ import timber.log.Timber
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
+import kotlinx.coroutines.CompletableJob
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -264,7 +265,7 @@ class MusicService :
         runCatching { equalizerService.release() }
     }
 
-    internal var scopeJob = Job()
+    internal var scopeJob = newScopeJob()
     internal var scope = CoroutineScope(Dispatchers.Main + scopeJob)
     internal var ioScope = CoroutineScope(Dispatchers.IO + scopeJob)
 
@@ -1283,6 +1284,13 @@ class MusicService :
     companion object {
         /** Só se o App ainda não existir: grava a fila final fora do escopo do serviço, que é cancelado. */
         private val finalSaveFallbackScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+        /**
+         * Supervisor: com um Job comum, a falha de uma única coroutine cancelava o escopo inteiro sem derrubar o
+         * app, e o serviço seguia vivo sem fila, widget nem karaokê até ser reiniciado.
+         */
+        internal fun newScopeJob(): CompletableJob = SupervisorJob()
+
         private val LosslessCodecs = setOf("FLAC", "ALAC", "WAV", "PCM", "AIFF")
         internal const val WAKELOCK_TAG = "ZeroPlayer:Playback"
         internal const val WAKELOCK_TIMEOUT_MS = 15 * 60 * 1000L
@@ -1311,7 +1319,7 @@ class MusicService :
         }
     }
     internal fun ensureScopesActive() {
-        if (!scopeJob.isActive) scopeJob = Job()
+        if (!scopeJob.isActive) scopeJob = newScopeJob()
         if (!scope.isActive) scope = CoroutineScope(Dispatchers.Main + scopeJob)
         if (!ioScope.isActive) ioScope = CoroutineScope(Dispatchers.IO + scopeJob)
     }

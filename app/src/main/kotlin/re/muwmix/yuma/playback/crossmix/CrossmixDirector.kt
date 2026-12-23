@@ -23,6 +23,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import re.muwmix.yuma.extensions.SilentHandler
 import re.muwmix.yuma.playback.TransitionMarker
 import re.muwmix.yuma.playback.smart.TrackAnalyzer
 import kotlin.math.abs
@@ -183,7 +184,8 @@ class CrossmixDirector(
         planningKey = key
         val jump = testJump
         testJump = false
-        planningJob = scope.launch { prepareTransition(player, item, next, nextIndex, duration, jump) }
+        // Uma análise que falha deixa a troca sem mixagem; não pode derrubar o app.
+        planningJob = scope.launch(SilentHandler) { prepareTransition(player, item, next, nextIndex, duration, jump) }
     }
 
     /** the listener moved the playhead: a planned transition is re-timed, a running one ends cleanly */

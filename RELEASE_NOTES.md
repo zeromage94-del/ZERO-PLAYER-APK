@@ -3,6 +3,9 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.47
+- Corrigida a falha em que, depois de um tempo de uso, o widget ficava em "Nenhuma faixa tocando", a fila ficava só com a música tocada e o karaokê não ligava, até fechar o app.
+
 ## 2.0.46
 - Limpar todos os downloads: o painel da playlist não fica mais em "Na fila" depois da limpeza.
 

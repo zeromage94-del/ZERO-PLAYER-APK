@@ -1,6 +1,6 @@
 # ZERO PLAYER (Android): status e pendências
 
-Atualizado em 22/12/2026. Branch `main`, versão 2.0.46 (versionCode 75).
+Atualizado em 23/12/2026. Branch `main`, versão 2.0.47 (versionCode 76).
 O que mudou em cada versão está em `RELEASE_NOTES.md`. A seção 4 guarda o histórico até a 1.4.8.
 
 ## 1. Auditoria de 22/12/2026
@@ -59,6 +59,11 @@ O que mudou em cada versão está em `RELEASE_NOTES.md`. A seção 4 guarda o hi
   - Ligar e desligar rápido carregava o modelo mais de uma vez e a memória passava de 3 GB.
   - A troca de clipe não reconhecia " - Official Video" sem parênteses e só olhava os 5 primeiros resultados da busca.
 - Memória (versão debug): cerca de 550 MB sem karaokê, 1,4 GB com o modelo da placa gráfica e 840 MB com o leve. Ao desligar, volta para perto de 700 MB.
+
+### Versão 2.0.47 (versionCode 76)
+- Erro corrigido: o escopo do `MusicService` usava um `Job()` comum, e a falha de uma única tarefa cancelava todas as outras sem crash e sem log. O serviço seguia vivo, mas o widget parava, a fila ficava só com a música tocada e o karaokê não carregava. Agora usa `SupervisorJob`, com teste em `ServiceScopeTest`.
+- Visto no Galaxy S25+ com a 2.0.46. A correção foi testada na versão debug com uma playlist do Spotify de 61 músicas (avançar 3 vezes).
+- Não identificado: qual tarefa falhou primeiro (o logcat já tinha sido sobrescrito).
 
 ### Versão 2.0.46 (versionCode 75)
 - Só a correção do painel da playlist, que ficava em "Na fila" depois de "Limpar todos os downloads" (detalhes na seção da 2.0.45).
