@@ -6,11 +6,13 @@
 
 package re.muwmix.yuma.ui.car
 
-import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.content.pm.PackageManager
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.speech.RecognizerIntent
 import android.view.WindowManager
 import android.widget.Toast
@@ -64,7 +66,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
@@ -74,9 +75,9 @@ import re.muwmix.yuma.car.CarAudioProfile
 import re.muwmix.yuma.car.CarAudioProfiles
 import re.muwmix.yuma.car.CarConnectionReceiver
 import re.muwmix.yuma.car.CarMode
+import re.muwmix.yuma.car.CarProximityVoiceTrigger
 import re.muwmix.yuma.car.CarVoiceCommand
 import re.muwmix.yuma.car.CarVoiceCommandParser
-import re.muwmix.yuma.car.CarVoiceWakeListener
 import re.muwmix.yuma.constants.CarAutoplayKey
 import re.muwmix.yuma.constants.CarVoiceHandsFreeKey
 import re.muwmix.yuma.constants.CarVoiceWakeWordKey
@@ -91,7 +92,9 @@ fun CarModeHost() {
     val context = LocalContext.current
     val (autoplay) = rememberPreference(CarAutoplayKey, false)
     val (wakeWordRaw) = rememberPreference(CarVoiceWakeWordKey, CarVoiceCommandParser.DEFAULT_WAKE_WORD)
-    val (handsFreeEnabled, onHandsFreeChange) = rememberPreference(CarVoiceHandsFreeKey, false)
+    // Reaproveita CarVoiceHandsFreeKey agora para o gesto sem toque (aceno no sensor de proximidade),
+    // ligado por padrão para disparar voz sem encostar na tela e com ZERO engasgos no áudio!
+    val (waveEnabled, onWaveEnabledChange) = rememberPreference(CarVoiceHandsFreeKey, true)
     val wakeWord = wakeWordRaw.trim().ifBlank { CarVoiceCommandParser.DEFAULT_WAKE_WORD }
 
     LaunchedEffect(autoplay) { CarConnectionReceiver.setEnabled(context, autoplay) }
@@ -100,7 +103,20 @@ fun CarModeHost() {
     val playerConnection = LocalPlayerConnection.current ?: return
 
     var voiceStatus by remember { mutableStateOf<String?>(null) }
-    var handsFreeListening by remember { mutableStateOf(false) }
+    var voicePromptOpen by remember { mutableStateOf(false) }
+    var wasPlayingBeforeVoice by remember { mutableStateOf(false) }
+
+    // Autoplay ao abrir o Modo Carro quando o autoplay estiver ativo e a fila estiver pausada.
+    LaunchedEffect(isOpen, autoplay) {
+        if (isOpen && autoplay) {
+            val player = playerConnection.player
+            if (player.mediaItemCount > 0 && !player.playWhenReady) {
+                if (player.playbackState == androidx.media3.common.Player.STATE_ENDED) player.seekToDefaultPosition()
+                if (player.playbackState == androidx.media3.common.Player.STATE_IDLE) player.prepare()
+                player.play()
+            }
+        }
+    }
 
     LaunchedEffect(voiceStatus) {
         if (voiceStatus != null) {
@@ -109,9 +125,9 @@ fun CarModeHost() {
         }
     }
 
-    val executeVoiceCommand: (String, CarVoiceCommand?) -> Unit = remember(playerConnection) {
-        { rawText, preParsed ->
-            val command = preParsed ?: CarVoiceCommandParser.parse(rawText, wakeWord = wakeWord, requireWakeWord = false)
+    val executeVoiceCommand: (String) -> Unit = remember(playerConnection, wakeWord) {
+        { rawText ->
+            val command = CarVoiceCommandParser.parse(rawText, wakeWord = wakeWord, requireWakeWord = false)
             when (command) {
                 CarVoiceCommand.Next -> {
                     playerConnection.seekToNext()
@@ -156,60 +172,72 @@ fun CarModeHost() {
         }
     }
 
+    val voicePrompt = stringResource(R.string.car_voice_prompt_hint, wakeWord)
+    val voiceUnavailable = stringResource(R.string.car_voice_unavailable)
+
     val voiceLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            if (result.resultCode != Activity.RESULT_OK) return@rememberLauncherForActivityResult
-            result.data
-                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
-                ?.firstOrNull { it.isNotBlank() }
-                ?.let { spoken -> executeVoiceCommand(spoken, null) }
+            voicePromptOpen = false
+            val spoken =
+                if (result.resultCode == Activity.RESULT_OK) {
+                    result.data
+                        ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                        ?.firstOrNull { it.isNotBlank() }
+                } else {
+                    null
+                }
+            if (spoken != null) {
+                executeVoiceCommand(spoken)
+            } else if (wasPlayingBeforeVoice) {
+                // Fechou após 5s sem falar nada ou cancelou: retoma a música automaticamente!
+                playerConnection.player.play()
+            }
+            wasPlayingBeforeVoice = false
         }
 
-    val micPermissionDenied = stringResource(R.string.car_voice_mic_permission)
-    val micPermissionLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted) {
-                onHandsFreeChange(true)
-            } else {
-                Toast.makeText(context, micPermissionDenied, Toast.LENGTH_LONG).show()
-            }
-        }
-
-    if (!isOpen) return
-
-    // Escuta contínua opcional por palavra de ativação ("Sentra, tocar ...") só enquanto o Modo Carro está aberto.
-    DisposableEffect(isOpen, handsFreeEnabled, wakeWord) {
-        val hasMicPerm =
-            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-        if (!handsFreeEnabled || !hasMicPerm) {
-            handsFreeListening = false
-            onDispose { }
-        } else {
-            val listener =
-                CarVoiceWakeListener(
-                    context = context,
-                    wakeWordProvider = { wakeWord },
-                    onStateChange = { listening, partial ->
-                        handsFreeListening = listening
-                        if (!partial.isNullOrBlank()) voiceStatus = "\"$partial\""
-                    },
-                    onCommandDetected = { raw, cmd ->
-                        executeVoiceCommand(raw, cmd)
-                    },
-                )
-            if (!listener.start()) {
-                handsFreeListening = false
-                Toast.makeText(context, context.getString(R.string.car_voice_unavailable), Toast.LENGTH_SHORT).show()
-            }
-            onDispose {
-                listener.stop()
-                handsFreeListening = false
+    val launchVoice: (Boolean) -> Unit = remember(voiceLauncher, voicePrompt, voiceUnavailable, playerConnection) {
+        { vibrate ->
+            if (!voicePromptOpen) {
+                voicePromptOpen = true
+                wasPlayingBeforeVoice = playerConnection.player.isPlaying || playerConnection.player.playWhenReady
+                if (vibrate) vibrateShort(context)
+                val intent =
+                    Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                        .putExtra(RecognizerIntent.EXTRA_PROMPT, voicePrompt)
+                        .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 5_000L)
+                        .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 5_000L)
+                        .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 1_500L)
+                try {
+                    voiceLauncher.launch(intent)
+                } catch (_: ActivityNotFoundException) {
+                    voicePromptOpen = false
+                    wasPlayingBeforeVoice = false
+                    Toast.makeText(context, voiceUnavailable, Toast.LENGTH_LONG).show()
+                }
             }
         }
     }
 
-    val voicePrompt = stringResource(R.string.car_voice_prompt_hint, wakeWord)
-    val voiceUnavailable = stringResource(R.string.car_voice_unavailable)
+    if (!isOpen) return
+
+    // Aceno sem toque (sensor de proximidade): passa a mão na frente da tela para chamar o comando de voz
+    // sem encostar em nada, sem microfone contínuo e sem jamais roubar AudioFocus / engasgar a música.
+    DisposableEffect(isOpen, waveEnabled) {
+        if (!waveEnabled) {
+            onDispose { }
+        } else {
+            val trigger =
+                CarProximityVoiceTrigger(context) {
+                    launchVoice(true)
+                }
+            trigger.start()
+            onDispose {
+                trigger.stop()
+            }
+        }
+    }
+
     val activeCarProfile by playerConnection.activeCarProfile.collectAsStateWithLifecycle()
 
     Dialog(
@@ -233,23 +261,16 @@ fun CarModeHost() {
         }
         CarModeScreen(
             playerConnection = playerConnection,
-            wakeWord = wakeWord,
-            handsFreeActive = handsFreeEnabled && handsFreeListening,
-            handsFreeEnabled = handsFreeEnabled,
+            waveEnabled = waveEnabled,
             activeCarProfile = activeCarProfile,
             voiceStatus = voiceStatus,
-            onToggleHandsFree = {
-                if (handsFreeEnabled) {
-                    onHandsFreeChange(false)
-                } else {
-                    val granted =
-                        ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-                    if (granted) {
-                        onHandsFreeChange(true)
-                    } else {
-                        micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                    }
-                }
+            onToggleWave = {
+                val next = !waveEnabled
+                onWaveEnabledChange(next)
+                voiceStatus =
+                    context.getString(
+                        if (next) R.string.car_wave_enabled_banner else R.string.car_wave_disabled_banner,
+                    )
             },
             onCycleCarProfile = {
                 val options: List<CarAudioProfile?> = CarAudioProfiles.All + null
@@ -263,35 +284,51 @@ fun CarModeHost() {
                         context.getString(R.string.car_eq_off_banner)
                     }
             },
-            onVoice = {
-                val intent =
-                    Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                        .putExtra(RecognizerIntent.EXTRA_PROMPT, voicePrompt)
-                try {
-                    voiceLauncher.launch(intent)
-                } catch (_: ActivityNotFoundException) {
-                    Toast.makeText(context, voiceUnavailable, Toast.LENGTH_LONG).show()
-                }
-            },
+            onVoice = { launchVoice(false) },
         )
+    }
+}
+
+private fun vibrateShort(context: android.content.Context) {
+    runCatching {
+        val vibrator =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                context.getSystemService(VibratorManager::class.java)?.defaultVibrator
+            } else {
+                @Suppress("DEPRECATION")
+                context.getSystemService(Vibrator::class.java)
+            }
+        vibrator?.vibrate(VibrationEffect.createOneShot(45L, VibrationEffect.DEFAULT_AMPLITUDE))
     }
 }
 
 @Composable
 private fun CarModeScreen(
     playerConnection: PlayerConnection,
-    wakeWord: String,
-    handsFreeActive: Boolean,
-    handsFreeEnabled: Boolean,
+    waveEnabled: Boolean,
     activeCarProfile: CarAudioProfile?,
     voiceStatus: String?,
-    onToggleHandsFree: () -> Unit,
+    onToggleWave: () -> Unit,
     onCycleCarProfile: () -> Unit,
     onVoice: () -> Unit,
 ) {
     val metadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
+    val currentSong by playerConnection.currentSong.collectAsStateWithLifecycle(initialValue = null)
     val noMusic = stringResource(R.string.car_nothing_playing)
+
+    val artworkModel: Any? =
+        metadata?.thumbnailUrl
+            ?: currentSong?.song?.thumbnailUrl
+            ?: playerConnection.player.currentMediaItem?.mediaMetadata?.artworkUri
+    val displayTitle =
+        metadata?.title?.takeIf(String::isNotBlank)
+            ?: currentSong?.song?.title?.takeIf(String::isNotBlank)
+            ?: playerConnection.player.currentMediaItem?.mediaMetadata?.title?.toString()?.takeIf(String::isNotBlank)
+            ?: noMusic
+    val displayArtist =
+        metadata?.artists?.joinToString { it.name }?.takeIf(String::isNotBlank)
+            ?: currentSong?.artists?.joinToString { it.name }?.takeIf(String::isNotBlank)
+            ?: playerConnection.player.currentMediaItem?.mediaMetadata?.artist?.toString().orEmpty()
 
     BoxWithConstraints(
         modifier =
@@ -301,28 +338,59 @@ private fun CarModeScreen(
                 .safeDrawingPadding()
                 .padding(24.dp),
     ) {
+        // Tocar em qualquer ponto da capa gigante também chama o comando de voz — sem precisar mirar botão pequeno!
         val cover: @Composable (Modifier) -> Unit = { modifier ->
-            AsyncImage(
-                model = metadata?.thumbnailUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
+            Box(
                 modifier =
                     modifier
                         .clip(RoundedCornerShape(24.dp))
-                        .background(Color.White.copy(alpha = 0.08f)),
-            )
+                        .background(Color.White.copy(alpha = 0.08f))
+                        .clickable(role = Role.Button, onClick = onVoice),
+                contentAlignment = Alignment.BottomEnd,
+            ) {
+                AsyncImage(
+                    model = artworkModel,
+                    contentDescription = stringResource(R.string.voice_search),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                Box(
+                    modifier =
+                        Modifier
+                            .padding(12.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.58f))
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.mic),
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = stringResource(R.string.car_tap_cover_voice),
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                }
+            }
         }
         val details: @Composable () -> Unit = {
-            CarText(metadata?.title ?: noMusic, metadata?.artists?.joinToString { it.name }.orEmpty())
+            CarText(displayTitle, displayArtist)
         }
         val statusBar: @Composable () -> Unit = {
             CarTopStatusBar(
-                wakeWord = wakeWord,
-                handsFreeActive = handsFreeActive,
-                handsFreeEnabled = handsFreeEnabled,
+                waveEnabled = waveEnabled,
                 activeCarProfile = activeCarProfile,
                 voiceStatus = voiceStatus,
-                onToggleHandsFree = onToggleHandsFree,
+                onToggleWave = onToggleWave,
                 onCycleCarProfile = onCycleCarProfile,
             )
         }
@@ -366,12 +434,10 @@ private fun CarModeScreen(
 
 @Composable
 private fun CarTopStatusBar(
-    wakeWord: String,
-    handsFreeActive: Boolean,
-    handsFreeEnabled: Boolean,
+    waveEnabled: Boolean,
     activeCarProfile: CarAudioProfile?,
     voiceStatus: String?,
-    onToggleHandsFree: () -> Unit,
+    onToggleWave: () -> Unit,
     onCycleCarProfile: () -> Unit,
 ) {
     Column(
@@ -398,13 +464,13 @@ private fun CarTopStatusBar(
             CarStatusPill(
                 icon = R.drawable.mic,
                 text =
-                    if (handsFreeEnabled) {
-                        stringResource(R.string.car_voice_chip_on, wakeWord)
+                    if (waveEnabled) {
+                        stringResource(R.string.car_wave_chip_on)
                     } else {
-                        stringResource(R.string.car_voice_chip_off, wakeWord)
+                        stringResource(R.string.car_wave_chip_off)
                     },
-                highlighted = handsFreeEnabled || handsFreeActive,
-                onClick = onToggleHandsFree,
+                highlighted = waveEnabled,
+                onClick = onToggleWave,
             )
         }
         if (!voiceStatus.isNullOrBlank()) {

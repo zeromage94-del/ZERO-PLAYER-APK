@@ -2018,6 +2018,15 @@
     <string name="car_eq_chip_off">EQ · Padrão</string>
     <string name="car_eq_active_banner">EQ do carro: %1$s</string>
     <string name="car_eq_off_banner">EQ do carro desligado</string>
+    <string name="car_wave_chip_on">Aceno: Voz ON</string>
+    <string name="car_wave_chip_off">Aceno: Voz OFF</string>
+    <string name="car_wave_enabled_banner">Passe a mão na frente da tela para falar</string>
+    <string name="car_wave_disabled_banner">Aceno para voz desligado</string>
+    <string name="car_tap_cover_voice">Toque na capa para falar</string>
+    <string name="car_wave_setting_title">Acenar na tela para ativar voz</string>
+    <string name="car_wave_setting_desc">Passe a mão na frente do topo da tela no Modo Carro para chamar a busca por voz sem encostar no celular e sem engasgar a música</string>
+    <string name="car_assistant_tip_title">100% sem mãos via Google Assistente</string>
+    <string name="car_assistant_tip_desc">Diga "Ok Google, tocar [música] no Zero Player" para ativar por voz pelo DSP do celular sem interferir na reprodução</string>
     <string name="lyrics_offset_this_song">Só esta música</string>
     <string name="lyrics_offset_this_output">Todas as músicas em: %1$s</string>
     <string name="lyrics_offset_output_hint">A letra passa antes do som no Bluetooth? Arraste para a esquerda. Cada fone guarda o seu ajuste.</string>

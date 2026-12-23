@@ -7,12 +7,15 @@ package re.muwmix.yuma.playback.audio
 
 import re.muwmix.yuma.utils.get
 import re.muwmix.yuma.car.CarAudioProfiles
+import re.muwmix.yuma.car.CarMode
 import re.muwmix.yuma.car.isAndroidAutoConnected
 import re.muwmix.yuma.car.isCarDevice
+import re.muwmix.yuma.constants.CarAutoplayKey
 import re.muwmix.yuma.constants.CarBluetoothAddressesKey
 import re.muwmix.yuma.constants.CarEqAutoEnabledKey
 import re.muwmix.yuma.constants.CarEqDefaultProfileKey
 import re.muwmix.yuma.constants.CarEqDeviceMapJsonKey
+import re.muwmix.yuma.constants.CarOpenScreenKey
 import re.muwmix.yuma.constants.PureSoundKey
 import re.muwmix.yuma.constants.DefaultPureSound
 import re.muwmix.yuma.playback.MusicService
@@ -271,8 +274,10 @@ internal fun MusicService.syncCarAudioProfileForActiveOutput() {
     val activeKind = active?.let { AudioOutputs.kindOf(it.type) }
     val androidAuto = isAndroidAutoConnected()
 
+    val wasConnectedCar = audioLabStore.connectedCarName.value != null
     if (activeKind != AudioOutputs.Kind.BLUETOOTH && !androidAuto) {
         audioLabStore.applyCarProfile(null, null)
+        if (wasConnectedCar) CarMode.onCarDisconnected()
         return
     }
 
@@ -296,8 +301,7 @@ internal fun MusicService.syncCarAudioProfileForActiveOutput() {
     val deviceClass = runCatching { matchedBonded?.bluetoothClass?.deviceClass }.getOrNull()
     val isKnownCar =
         androidAuto ||
-            isCarDevice(address, deviceClass, chosenAddresses) ||
-            CarAudioProfiles.detectFromDeviceName(deviceName) != null
+            isCarDevice(address, deviceClass, chosenAddresses, deviceName)
 
     val profile =
         CarAudioProfiles.resolveForDevice(
@@ -315,7 +319,24 @@ internal fun MusicService.syncCarAudioProfileForActiveOutput() {
         isKnownCar,
         profile?.id ?: "none",
     )
-    audioLabStore.applyCarProfile(profile, deviceName ?: if (androidAuto) "Android Auto" else null)
+    audioLabStore.applyCarProfile(profile, if (isKnownCar) (deviceName ?: "Android Auto") else null)
+
+    // Autoplay + abertura automática do Modo Carro quando a saída Bluetooth do carro conecta com o serviço ativo.
+    if (isKnownCar && !wasConnectedCar && dataStore.get(CarAutoplayKey, false)) {
+        if (dataStore.get(CarOpenScreenKey, true)) {
+            CarMode.onCarConnected()
+        }
+        if (isPlayerInitialized() && player.mediaItemCount > 0 && !player.playWhenReady) {
+            scope.launch {
+                delay(1_200.milliseconds)
+                if (isPlayerInitialized() && player.mediaItemCount > 0 && !player.playWhenReady) {
+                    if (player.playbackState == Player.STATE_ENDED) player.seekToDefaultPosition()
+                    if (player.playbackState == Player.STATE_IDLE) player.prepare()
+                    player.play()
+                }
+            }
+        }
+    }
 }
 
 internal fun MusicService.rebindAudioEffectsAfterRouteChange() {

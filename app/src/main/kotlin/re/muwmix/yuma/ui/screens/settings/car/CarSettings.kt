@@ -62,7 +62,7 @@ fun CarSettings(navController: NavController) {
     val (carEqAuto, onCarEqAutoChange) = rememberPreference(CarEqAutoEnabledKey, true)
     val (carEqProfileId, onCarEqProfileChange) = rememberPreference(CarEqDefaultProfileKey, CarAudioProfiles.AUTO_DETECT_ID)
     val (wakeWord, onWakeWordChange) = rememberPreference(CarVoiceWakeWordKey, CarVoiceCommandParser.DEFAULT_WAKE_WORD)
-    val (handsFree, onHandsFreeChange) = rememberPreference(CarVoiceHandsFreeKey, false)
+    val (waveVoice, onWaveVoiceChange) = rememberPreference(CarVoiceHandsFreeKey, true)
 
     var devices by remember { mutableStateOf(emptyList<PairedAudioDevice>()) }
     LifecycleResumeEffect(Unit) {
@@ -79,16 +79,6 @@ fun CarSettings(navController: NavController) {
                 onAutoplayChange(true)
             } else {
                 Toast.makeText(context, permissionDenied, Toast.LENGTH_LONG).show()
-            }
-        }
-
-    val micPermissionDenied = stringResource(R.string.car_voice_mic_permission)
-    val micPermissionLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
-            if (isGranted) {
-                onHandsFreeChange(true)
-            } else {
-                Toast.makeText(context, micPermissionDenied, Toast.LENGTH_LONG).show()
             }
         }
 
@@ -151,17 +141,18 @@ fun CarSettings(navController: NavController) {
             }
             item {
                 SwitchPreference(
-                    title = { Text(stringResource(R.string.car_voice_hands_free_title)) },
-                    description = stringResource(R.string.car_voice_hands_free_desc, wakeWord.ifBlank { CarVoiceCommandParser.DEFAULT_WAKE_WORD }),
+                    title = { Text(stringResource(R.string.car_wave_setting_title)) },
+                    description = stringResource(R.string.car_wave_setting_desc),
                     icon = { Icon(painterResource(R.drawable.mic), null) },
-                    checked = handsFree,
-                    onCheckedChange = { enabled ->
-                        if (enabled && ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                            micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                        } else {
-                            onHandsFreeChange(enabled)
-                        }
-                    },
+                    checked = waveVoice,
+                    onCheckedChange = onWaveVoiceChange,
+                )
+            }
+            item {
+                PreferenceEntry(
+                    title = { Text(stringResource(R.string.car_assistant_tip_title)) },
+                    description = stringResource(R.string.car_assistant_tip_desc),
+                    icon = { Icon(painterResource(R.drawable.mic), null) },
                 )
             }
         }

@@ -18,6 +18,11 @@ class CarVoiceAndAudioTest {
         assertFalse(play.preferOnline)
         assertFalse(play.offlineOnly)
         assertFalse(play.playNext)
+
+        // Variações fonéticas comuns do SODA pt-BR para "Sentra"
+        val phonetic = CarVoiceCommandParser.parse("centra tocar Sunsetz", wakeWord = "Sentra", requireWakeWord = true)
+        assertTrue(phonetic is CarVoiceCommand.PlayQuery)
+        assertEquals("sunsetz", (phonetic as CarVoiceCommand.PlayQuery).query)
     }
 
     @Test

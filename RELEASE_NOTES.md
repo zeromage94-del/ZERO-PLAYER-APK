@@ -3,6 +3,12 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.56
+- Modo Carro sem engasgos na música: removido o loop contínuo do `SpeechRecognizer` do Google (que pedia `AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE` a cada poucos segundos e pausava/engasgava a reprodução). Agora o Modo Carro oferece **Aceno sem toque** (passe a mão na frente do topo da tela pelo sensor de proximidade para abrir automaticamente a tela de voz do Google com vibração tátil, fechando sozinha após 5 s de silêncio e retomando a música caso você não diga nada) + **toque em qualquer ponto da capa gigante** + `"Ok Google, tocar [música] no Zero Player"`.
+- Autoplay do carro corrigido: agora reconhece também o carro pelo nome Bluetooth (`MY-CAR`, `Nissan`, `Sentra`, `Bose`, `JBL`...) além da classe Bluetooth, inicia a reprodução automaticamente ao conectar ou abrir o Modo Carro (quando `Tocar ao conectar no carro` está ligado) e restaura tudo ao desconectar.
+- Metadados e capa HD corrigidos na busca por voz: faixas encontradas nos downloads FLAC agora são enriquecidas com o registro completo do banco (capa HD, artistas, álbum, duração e curtida) com fallback para a capa do MediaStore, e a tela do Modo Carro usa fallback de capa/título do player ativo.
+- Reconhecimento fonético aprimorado para `"Sentra"` em português (`centra`, `centro`, `senta`, `sintra`).
+
 ## 2.0.55
 - Comando de voz inteligente no Modo Carro (downloads + YouTube): suporte à palavra de ativação configurável (padrão `"Sentra"`, ex.: `"Sentra, tocar Creep do Radiohead"`, `"Sentra, colocar na fila Tree Among Shrubs"`, `"Sentra, tocar X no YouTube"`, `"Sentra, próxima"`, `"pausar"`, `"curtir"`), escuta mãos livres opcional ativável com 1 toque no Modo Carro, feedback visual na tela e busca multi-palavra que prioriza seus downloads FLAC locais antes de recorrer ao YouTube Music (também corrigido o bug em que faixas offline vindas da busca por voz não traziam URI/metadados tocáveis).
 - Reconhecimento automático do carro conectado + assinaturas acústicas (EQ 10 bandas): perfis calibrados de fábrica para **Nissan Sentra · Bose Premium**, Bose Automotivo, JBL, Harman Kardon, Beats/Fender e Cabine OEM. Ao conectar no Bluetooth do carro, o app aplica automaticamente a curva do carro e restaura seu EQ anterior (fone/flat) ao desconectar, com chip rápido `EQ · Sentra Bose` no Modo Carro para alternar com 1 toque.

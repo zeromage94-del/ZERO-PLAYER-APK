@@ -396,10 +396,27 @@ internal class MediaLibrarySearchController
             val catalog =
                 downloadedTrackCatalog.tracks.value
                     ?: withTimeoutOrNull(1_500L.milliseconds) { downloadedTrackCatalog.current() }
+            val allDbSongs =
+                runCatching {
+                    val direct = database.searchSongs(query, previewSize = limit).first()
+                    val downloaded = database.downloadedSongs().first()
+                    val local = database.localSongs().first()
+                    (direct + downloaded + local).distinctBy { it.song.id }
+                }.getOrDefault(emptyList())
+
+            // Índices rápidos do Room para enriquecer os arquivos FLAC do catálogo com capa HD, duração e curtida.
+            val dbById = allDbSongs.associateBy { it.song.id }
+            val dbByTrackKey =
+                allDbSongs
+                    .sortedByDescending { if (!it.song.thumbnailUrl.isNullOrBlank()) 1 else 0 }
+                    .associateBy { song ->
+                        voiceTrackKey(song.song.title, song.artists.joinToString(", ") { it.name })
+                    }
+
             val scoredCatalog =
                 catalog?.localFiles.orEmpty()
                     .mapNotNull { track ->
-                        val uri = track.uri ?: return@mapNotNull null
+                        if (track.uri == null) return@mapNotNull null
                         val score =
                             CarVoiceCommandParser.matchDownloadedScore(
                                 query = query,
@@ -411,41 +428,41 @@ internal class MediaLibrarySearchController
                         if (score <= 0) null else track to score
                     }.sortedByDescending { it.second }
 
-            val dbMatches =
-                runCatching {
-                    val direct = database.searchSongs(query, previewSize = limit).first()
-                    val downloaded = database.downloadedSongs().first()
-                    val scoredDb =
-                        (direct + downloaded)
-                            .distinctBy { it.song.id }
-                            .mapNotNull { song ->
-                                val artist = song.artists.joinToString(", ") { it.name }
-                                val score =
-                                    CarVoiceCommandParser.matchDownloadedScore(
-                                        query = query,
-                                        title = song.song.title,
-                                        artist = artist,
-                                        album = song.song.albumName.orEmpty(),
-                                    )
-                                if (score <= 0) null else song to score
-                            }.sortedByDescending { it.second }
-                    scoredDb
-                }.getOrDefault(emptyList())
+            val scoredDb =
+                allDbSongs
+                    .mapNotNull { song ->
+                        val artist = song.artists.joinToString(", ") { it.name }
+                        val score =
+                            CarVoiceCommandParser.matchDownloadedScore(
+                                query = query,
+                                title = song.song.title,
+                                artist = artist,
+                                album = song.song.albumName.orEmpty(),
+                            )
+                        if (score <= 0) null else song to score
+                    }.sortedByDescending { it.second }
 
             val result = ArrayList<MediaItem>(limit)
             val seenKeys = HashSet<String>()
 
-            // 1) Arquivos locais FLAC/MP3 reais do catálogo (tocam offline instantaneamente).
+            // 1) Arquivos locais FLAC/MP3 reais do catálogo, enriquecidos com os metadados e capa do Room.
             for ((track, _) in scoredCatalog) {
                 val uri = track.uri ?: continue
+                val uriStr = uri.toString()
                 val dedupeKey = voiceTrackKey(track.title, track.artist)
                 if (!seenKeys.add(dedupeKey)) continue
-                result += track.toPlayableMediaItem(uri.toString())
+                val roomSong = dbById[uriStr] ?: dbByTrackKey[dedupeKey]
+                result +=
+                    if (roomSong != null) {
+                        roomSong.toMediaItem()
+                    } else {
+                        track.toPlayableMediaItem(uriStr)
+                    }
                 if (result.size >= limit) return result
             }
 
             // 2) Faixas do banco (downloads YouTube Music ou biblioteca local indexada).
-            for ((song, _) in dbMatches) {
+            for ((song, _) in scoredDb) {
                 val artist = song.artists.joinToString(", ") { it.name }
                 val dedupeKey = voiceTrackKey(song.song.title, artist)
                 if (!seenKeys.add(dedupeKey)) continue
@@ -455,14 +472,43 @@ internal class MediaLibrarySearchController
             return result
         }
 
-        private fun DownloadedTrack.toPlayableMediaItem(uriStr: String): MediaItem =
-            AppMediaMetadata(
+        private fun DownloadedTrack.toPlayableMediaItem(uriStr: String): MediaItem {
+            val albumArtFallback = resolveMediaStoreAlbumArt(uriStr)
+            return AppMediaMetadata(
                 id = uriStr,
                 title = title,
                 artists = listOfNotNull(artist.takeIf(String::isNotBlank)).map { AppMediaMetadata.Artist(id = null, name = it) },
                 duration = durationSec ?: -1,
+                thumbnailUrl = albumArtFallback,
                 album = album.takeIf(String::isNotBlank)?.let { AppMediaMetadata.Album(id = "", title = it) },
             ).toMediaItem()
+        }
+
+        private fun resolveMediaStoreAlbumArt(uriStr: String): String? =
+            runCatching {
+                val uri = uriStr.toUri()
+                if (uri.authority != android.provider.MediaStore.AUTHORITY) return@runCatching null
+                context.contentResolver.query(
+                    uri,
+                    arrayOf(android.provider.MediaStore.Audio.Media.ALBUM_ID),
+                    null,
+                    null,
+                    null,
+                )?.use { cursor ->
+                    if (cursor.moveToFirst() && !cursor.isNull(0)) {
+                        val albumId = cursor.getLong(0)
+                        if (albumId > 0L) {
+                            android.content.ContentUris
+                                .withAppendedId("content://media/external/audio/albumart".toUri(), albumId)
+                                .toString()
+                        } else {
+                            null
+                        }
+                    } else {
+                        null
+                    }
+                }
+            }.getOrNull()
 
         private fun dedupeVoiceMediaItems(items: List<MediaItem>): List<MediaItem> {
             val seen = HashSet<String>(items.size * 2)

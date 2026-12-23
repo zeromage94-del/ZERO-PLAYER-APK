@@ -2020,6 +2020,15 @@
     <string name="car_eq_chip_off">EQ · Default</string>
     <string name="car_eq_active_banner">Car EQ: %1$s</string>
     <string name="car_eq_off_banner">Car EQ disabled</string>
+    <string name="car_wave_chip_on">Wave: Voice ON</string>
+    <string name="car_wave_chip_off">Wave: Voice OFF</string>
+    <string name="car_wave_enabled_banner">Wave hand over screen to speak</string>
+    <string name="car_wave_disabled_banner">Wave gesture disabled</string>
+    <string name="car_tap_cover_voice">Tap cover to speak</string>
+    <string name="car_wave_setting_title">Wave hand to activate voice</string>
+    <string name="car_wave_setting_desc">Pass your hand over the top of the screen in Car Mode to call voice commands without touching the phone or interrupting audio quality</string>
+    <string name="car_assistant_tip_title">Hands-free with Google Assistant</string>
+    <string name="car_assistant_tip_desc">Say "Hey Google, play [song] on Zero Player" for true zero-touch voice control via hardware DSP with zero audio stuttering</string>
     <string name="lyrics_offset_this_song">This song</string>
     <string name="lyrics_offset_this_output">All songs on: %1$s</string>
     <string name="lyrics_offset_output_hint">Lyrics ahead of the sound on Bluetooth? Move left. Each headphone keeps its own setting.</string>

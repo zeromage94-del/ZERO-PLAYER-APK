@@ -245,12 +245,22 @@ object CarVoiceCommandParser {
         return score
     }
 
+    private val SENTRA_PHONETIC_ALIASES = listOf("sentra", "centra", "centro", "senta", "sintra", "sem tra")
+
     private fun stripWakeWord(normFull: String, normWake: String): Pair<Boolean, String> {
         if (normWake.isBlank()) return false to normFull
+        val wakeVariants =
+            if (normWake == "sentra") {
+                SENTRA_PHONETIC_ALIASES
+            } else {
+                listOf(normWake)
+            }
         val candidates = buildList {
-            add(normWake)
-            WAKE_GREETINGS.forEach { g -> add("$g $normWake") }
-            if (normWake != "zero") {
+            wakeVariants.forEach { variant ->
+                add(variant)
+                WAKE_GREETINGS.forEach { g -> add("$g $variant") }
+            }
+            if ("zero" !in wakeVariants) {
                 add("zero")
                 WAKE_GREETINGS.forEach { g -> add("$g zero") }
             }

@@ -20,12 +20,14 @@ internal fun isCarDevice(
     address: String?,
     deviceClass: Int?,
     chosenAddresses: Set<String>,
+    deviceName: String? = null,
 ): Boolean =
     if (chosenAddresses.isNotEmpty()) {
         address in chosenAddresses
     } else {
         deviceClass == BluetoothClass.Device.AUDIO_VIDEO_CAR_AUDIO ||
-            deviceClass == BluetoothClass.Device.AUDIO_VIDEO_HANDSFREE
+            deviceClass == BluetoothClass.Device.AUDIO_VIDEO_HANDSFREE ||
+            CarAudioProfiles.detectFromDeviceName(deviceName) != null
     }
 
 /** O som já sai pelo carro. Antes disso, tocar faria a música sair no alto-falante do celular. */

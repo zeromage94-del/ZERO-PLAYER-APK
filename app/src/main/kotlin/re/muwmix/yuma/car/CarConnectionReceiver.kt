@@ -45,13 +45,19 @@ class CarConnectionReceiver : BroadcastReceiver() {
             } catch (_: SecurityException) {
                 null
             }
+        val deviceName =
+            try {
+                device.name
+            } catch (_: SecurityException) {
+                null
+            }
         val appContext = context.applicationContext
         val pending = goAsync()
         CoroutineScope(Dispatchers.Default).launch {
             try {
                 val prefs = appContext.dataStore.data.first()
                 if (prefs[CarAutoplayKey] != true) return@launch
-                if (!isCarDevice(device.address, deviceClass, prefs[CarBluetoothAddressesKey].orEmpty())) return@launch
+                if (!isCarDevice(device.address, deviceClass, prefs[CarBluetoothAddressesKey].orEmpty(), deviceName)) return@launch
                 if (action == BluetoothDevice.ACTION_ACL_DISCONNECTED) {
                     CarMode.onCarDisconnected()
                     return@launch
