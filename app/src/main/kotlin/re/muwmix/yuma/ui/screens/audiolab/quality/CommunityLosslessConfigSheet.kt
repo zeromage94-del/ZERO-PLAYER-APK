@@ -42,12 +42,35 @@ internal fun CommunityLosslessConfigSheet(
     onRegionChange: (String) -> Unit,
     customServerUrl: String,
     onCustomServerUrlChange: (String) -> Unit,
+    monochromeSessionToken: String,
+    monochromeSessionExpiresSec: Long,
+    onMonochromeSessionChange: (session: String, expiresSec: Long) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val selectedBackend = remember(selectedBackendId) { CommunityBackend.fromId(selectedBackendId) }
     val scope = rememberCoroutineScope()
     var testing by remember { mutableStateOf(false) }
     var healthResults by remember { mutableStateOf<List<CommunityBackendHealthChecker.Result>>(emptyList()) }
+    var showMonochromeDialog by remember { mutableStateOf(false) }
+
+    val nowSec = System.currentTimeMillis() / 1000L
+    val sessionRemainingMin = if (monochromeSessionToken.isNotBlank() && monochromeSessionExpiresSec > nowSec + 60L) {
+        ((monochromeSessionExpiresSec - nowSec) / 60L).coerceAtLeast(1L)
+    } else {
+        0L
+    }
+    val sessionActive = monochromeSessionToken.isNotBlank() && (monochromeSessionExpiresSec == 0L || sessionRemainingMin > 0L)
+
+    if (showMonochromeDialog) {
+        MonochromeSessionDialog(
+            onSessionReady = { session, expiresSec ->
+                onMonochromeSessionChange(session, expiresSec)
+                if (!enabled) onEnabledChange(true)
+                showMonochromeDialog = false
+            },
+            onDismiss = { showMonochromeDialog = false },
+        )
+    }
 
     QualityConfigSheetShell(
         title = stringResource(R.string.community_config_title),
@@ -61,6 +84,23 @@ internal fun CommunityLosslessConfigSheet(
                     icon = { Icon(painterResource(R.drawable.graphic_eq), null) },
                     checked = enabled,
                     onCheckedChange = onEnabledChange,
+                )
+            }
+            item {
+                val sessionDesc = if (sessionActive) {
+                    if (sessionRemainingMin >= 60L) {
+                        stringResource(R.string.monochrome_session_active_hours, (sessionRemainingMin / 60L).toInt())
+                    } else {
+                        stringResource(R.string.monochrome_session_active_mins, sessionRemainingMin.toInt())
+                    }
+                } else {
+                    stringResource(R.string.monochrome_session_inactive_desc)
+                }
+                PreferenceEntry(
+                    title = { Text(stringResource(R.string.monochrome_session_title)) },
+                    description = sessionDesc,
+                    icon = { Icon(painterResource(if (sessionActive) R.drawable.check else R.drawable.lock), null) },
+                    onClick = { showMonochromeDialog = true },
                 )
             }
             item {
@@ -103,11 +143,16 @@ internal fun CommunityLosslessConfigSheet(
                             val icon =
                                 when (res.status) {
                                     CommunityBackendHealthChecker.Status.ONLINE -> "●"
-                                    CommunityBackendHealthChecker.Status.REACHABLE -> "◐"
+                                    CommunityBackendHealthChecker.Status.NEEDS_SESSION -> "◐"
                                     CommunityBackendHealthChecker.Status.OFFLINE -> "○"
                                 }
-                            val lat = res.latencyMs?.let { "${it}ms" } ?: res.message
-                            "$icon ${res.target.backend.displayName}: ${res.status.name} ($lat)"
+                            val label =
+                                when (res.status) {
+                                    CommunityBackendHealthChecker.Status.ONLINE -> "ONLINE (${res.message})"
+                                    CommunityBackendHealthChecker.Status.NEEDS_SESSION -> "SESSÃO (${res.message})"
+                                    CommunityBackendHealthChecker.Status.OFFLINE -> "OFFLINE (${res.message})"
+                                }
+                            "$icon ${res.target.backend.displayName}: $label"
                         }
                     }
                 PreferenceEntry(
@@ -118,7 +163,11 @@ internal fun CommunityLosslessConfigSheet(
                     onClick = {
                         testing = true
                         scope.launch {
-                            healthResults = CommunityBackendHealthChecker().checkAll(customServerUrl)
+                            healthResults = CommunityBackendHealthChecker().checkAll(
+                                customServerUrl = customServerUrl,
+                                monochromeSessionToken = monochromeSessionToken,
+                                monochromeSessionExpiresSec = monochromeSessionExpiresSec,
+                            )
                             testing = false
                         }
                     },

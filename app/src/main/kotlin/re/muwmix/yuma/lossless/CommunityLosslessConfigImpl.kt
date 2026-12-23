@@ -6,6 +6,8 @@ import re.muwmix.yuma.constants.CommunityLosslessBackendKey
 import re.muwmix.yuma.constants.CommunityLosslessRegionKey
 import re.muwmix.yuma.constants.EnableCommunityLosslessKey
 import re.muwmix.yuma.constants.EnableLosslessKey
+import re.muwmix.yuma.constants.MonochromeSessionExpiresKey
+import re.muwmix.yuma.constants.MonochromeSessionTokenKey
 import re.muwmix.yuma.constants.PlaybackSource
 import re.muwmix.yuma.constants.PlaybackSourceKey
 import re.muwmix.yuma.extensions.toEnum
@@ -35,4 +37,10 @@ class CommunityLosslessConfigImpl(private val context: Context) : CommunityLossl
 
     override suspend fun customServerUrl(): String =
         context.dataStore.getAsync(CommunityCustomServerUrlKey, "")
+
+    override suspend fun monochromeSessionToken(): String =
+        context.dataStore.getAsync(MonochromeSessionTokenKey, "")
+
+    override suspend fun monochromeSessionExpiresSec(): Long =
+        context.dataStore.getAsync(MonochromeSessionExpiresKey, 0L)
 }

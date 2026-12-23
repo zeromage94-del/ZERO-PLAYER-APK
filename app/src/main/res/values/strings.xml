@@ -1453,6 +1453,14 @@
     <string name="community_health_check_title">Test community servers</string>
     <string name="community_health_check_desc">Check live availability and latency of each backend</string>
     <string name="community_health_check_running">Testing servers…</string>
+    <string name="monochrome_session_title">Monochrome session (FLAC without account)</string>
+    <string name="monochrome_session_inactive_desc">Tap to complete the quick Monochrome check and enable FLAC downloads without an account</string>
+    <string name="monochrome_session_active_hours">Session active (~%1$dh remaining) · Tap to renew</string>
+    <string name="monochrome_session_active_mins">Session active (~%1$dm remaining) · Tap to renew</string>
+    <string name="monochrome_session_dialog_title">Monochrome session check</string>
+    <string name="monochrome_session_dialog_desc">Complete the quick verification below to unlock lossless FLAC downloads via Monochrome for several hours (no account needed).</string>
+    <string name="monochrome_session_exchanging">Activating session…</string>
+    <string name="monochrome_session_failed">Verification failed. Close and try again.</string>
     <string name="audio_quality_lossless_summary">FLAC · %1$s</string>
 
     <!-- Audio Pass -->

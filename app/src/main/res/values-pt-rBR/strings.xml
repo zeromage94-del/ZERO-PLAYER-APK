@@ -1475,6 +1475,14 @@
     <string name="community_health_check_title">Testar servidores da comunidade</string>
     <string name="community_health_check_desc">Verifica status online e latência de cada backend</string>
     <string name="community_health_check_running">Testando servidores…</string>
+    <string name="monochrome_session_title">Sessão Monochrome (FLAC sem conta)</string>
+    <string name="monochrome_session_inactive_desc">Toque para concluir a verificação rápida do Monochrome e liberar downloads FLAC sem conta</string>
+    <string name="monochrome_session_active_hours">Sessão ativa (~%1$dh restantes) · Toque para renovar</string>
+    <string name="monochrome_session_active_mins">Sessão ativa (~%1$dmin restantes) · Toque para renovar</string>
+    <string name="monochrome_session_dialog_title">Verificação de sessão Monochrome</string>
+    <string name="monochrome_session_dialog_desc">Conclua a verificação rápida abaixo para liberar downloads FLAC sem perdas pelo Monochrome por várias horas (sem precisar de conta).</string>
+    <string name="monochrome_session_exchanging">Ativando sessão…</string>
+    <string name="monochrome_session_failed">Falha na verificação. Feche e tente novamente.</string>
     <string name="audio_quality_lossless_summary">FLAC · %1$s</string>
     <string name="audiopass_hub_title">Audio Pass</string>
     <string name="audiopass_status_label">situação</string>

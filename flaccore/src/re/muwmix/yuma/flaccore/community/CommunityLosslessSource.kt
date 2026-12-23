@@ -15,8 +15,10 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import re.muwmix.yuma.flaccore.FlacLogger
 import re.muwmix.yuma.flaccore.model.TrackQuery
 import re.muwmix.yuma.flaccore.qobuz.QobuzCandidateMatcher
@@ -53,7 +55,7 @@ class CommunityLosslessSource(
     private val baseUrlOverrides: Map<CommunityBackend, String> = emptyMap(),
 ) {
     private val logger = FlacLogger(TAG)
-    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+    private val json = sharedJson
 
     internal var clockMs: () -> Long = { System.currentTimeMillis() }
 
@@ -92,6 +94,7 @@ class CommunityLosslessSource(
         val selected = config.selectedBackend()
         val region = config.region().trim().uppercase(Locale.US).ifBlank { "US" }
         val customUrl = sanitizeBaseUrl(config.customServerUrl())
+        val monoSession = activeMonochromeSession()
 
         val backendsToTry = buildBackendOrder(selected, customUrl)
         if (backendsToTry.isEmpty()) return null
@@ -109,7 +112,7 @@ class CommunityLosslessSource(
             val baseUrl = resolveBaseUrl(backend, customUrl) ?: continue
             val resolved =
                 try {
-                    resolveWithBackend(backend, baseUrl, query, requestedQuality, region)
+                    resolveWithBackend(backend, baseUrl, query, requestedQuality, region, monoSession)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: BackendTroubleException) {
@@ -151,26 +154,120 @@ class CommunityLosslessSource(
         return if (backend == CommunityBackend.CUSTOM) customUrl else backend.defaultBaseUrl.takeIf(String::isNotBlank)
     }
 
+    private suspend fun activeMonochromeSession(): String? {
+        val token = config.monochromeSessionToken().trim()
+        if (token.isEmpty()) return null
+        val expiresSec = config.monochromeSessionExpiresSec()
+        val nowSec = clockMs() / 1000L
+        if (expiresSec > 0L && expiresSec <= nowSec + 60L) return null
+        return token
+    }
+
     private suspend fun resolveWithBackend(
         backend: CommunityBackend,
         baseUrl: String,
         query: TrackQuery,
         requestedQuality: Int,
         region: String,
+        monochromeSession: String?,
     ): CommunityResolvedStream? = withContext(Dispatchers.IO) {
         when (backend) {
             CommunityBackend.MONOKENNY,
             CommunityBackend.TRYPT,
             CommunityBackend.SQUID,
             CommunityBackend.QOBUZ_DL,
-            CommunityBackend.CUSTOM,
             -> resolveQobuzDlStyle(backend, baseUrl, query, requestedQuality, region)
 
+            CommunityBackend.CUSTOM ->
+                resolveQobuzDlStyle(backend, baseUrl, query, requestedQuality, region)
+                    ?: resolveEchoAddonStyle(baseUrl, query, requestedQuality)
+
             CommunityBackend.JUMO -> resolveJumo(baseUrl, query, requestedQuality, region)
-            CommunityBackend.MONOCHROME -> resolveMonochrome(baseUrl, query)
+            CommunityBackend.MONOCHROME -> resolveMonochrome(baseUrl, query, monochromeSession)
             CommunityBackend.INSTABLE -> resolveInstable(baseUrl, query, requestedQuality)
             CommunityBackend.AUTO -> null
         }
+    }
+
+    /** Compatível com Echo lossless-extension (`/search` + `/stream/{id}`). */
+    private fun resolveEchoAddonStyle(
+        baseUrl: String,
+        query: TrackQuery,
+        requestedQuality: Int,
+    ): CommunityResolvedStream? {
+        val qualityParam = when (requestedQuality) {
+            5 -> "320"
+            6 -> "LOSSLESS"
+            else -> "HI_RES_LOSSLESS"
+        }
+        val track = findCandidate(CommunityBackend.CUSTOM, query) { term ->
+            val url = "$baseUrl/search".toHttpUrlOrNull()
+                ?.newBuilder()
+                ?.addQueryParameter("q", term)
+                ?.addQueryParameter("quality", qualityParam)
+                ?.build()
+                ?: return@findCandidate emptyList()
+            val req = Request.Builder()
+                .url(url)
+                .get()
+                .header("Accept", "application/json")
+                .header("User-Agent", BROWSER_USER_AGENT)
+                .build()
+            val root = executeJson(req, CommunityBackend.CUSTOM) ?: return@findCandidate emptyList()
+            val items = root.optArray("tracks") ?: return@findCandidate emptyList()
+            items.mapNotNull { elem ->
+                val obj = elem as? JsonObject ?: return@mapNotNull null
+                val id = obj.optString("id") ?: obj.optString("trackId") ?: return@mapNotNull null
+                val title = obj.optString("title")?.trim()?.takeIf(String::isNotEmpty) ?: return@mapNotNull null
+                val artist = obj.optString("artist")
+                    ?: obj.optObject("artist")?.optString("name")
+                    ?: obj.optArray("artistNames")?.mapNotNull { (it as? JsonPrimitive)?.content }?.joinToString(", ")
+                    ?: ""
+                val durationRaw = obj.optInt("duration") ?: 0
+                val durationSec = if (durationRaw > 3600) durationRaw / 1000 else durationRaw
+                ParsedCandidate(
+                    id = id,
+                    title = title,
+                    version = null,
+                    artist = artist,
+                    isrc = obj.optString("isrc"),
+                    durationSec = durationSec,
+                    streamable = true,
+                    bitDepth = 16,
+                    samplingRateKhz = 44.1,
+                    coverArtUrl = obj.optString("artworkURL") ?: obj.optString("artwork"),
+                    trackInfo = FlacTrackInfo(album = obj.optString("album"), isrc = obj.optString("isrc")),
+                )
+            }
+        } ?: return null
+
+        val streamReqUrl = "$baseUrl/stream/${track.id}".toHttpUrlOrNull()
+            ?.newBuilder()
+            ?.addQueryParameter("quality", qualityParam)
+            ?.build()
+            ?: return null
+        val req = Request.Builder()
+            .url(streamReqUrl)
+            .get()
+            .header("Accept", "application/json")
+            .header("User-Agent", BROWSER_USER_AGENT)
+            .build()
+        val body = executeJson(req, CommunityBackend.CUSTOM) ?: return null
+        val streamUrl = body.optString("url") ?: return null
+        if (!isAllowedStreamUrl(streamUrl)) return null
+        val fmt = body.optString("format").orEmpty().lowercase(Locale.US)
+        val codec = if (requestedQuality == 5 || fmt.contains("mp3")) "mp3" else "flac"
+        return CommunityResolvedStream(
+            backend = CommunityBackend.CUSTOM,
+            url = streamUrl,
+            codec = codec,
+            bitDepth = if (codec == "mp3") 16 else (track.bitDepth ?: 16),
+            sampleRateHz = 44_100,
+            confidence = track.confidence,
+            coverArtUrl = track.coverArtUrl,
+            sourceTrackId = track.id,
+            trackInfo = track.trackInfo,
+        )
     }
 
     private fun resolveQobuzDlStyle(
@@ -335,16 +432,24 @@ class CommunityLosslessSource(
     private fun resolveMonochrome(
         baseUrl: String,
         query: TrackQuery,
+        sessionToken: String?,
     ): CommunityResolvedStream? {
+        val isProtectedMonochromeHost = baseUrl.contains("monochrome.st", ignoreCase = true)
+        if (isProtectedMonochromeHost && sessionToken.isNullOrBlank()) {
+            logger.w("monochrome requires an active user session (apiv2.monochrome.st returns 401 SESSION_REQUIRED without ?s=)")
+            return null
+        }
         val track = findCandidate(CommunityBackend.MONOCHROME, query) { term ->
-            val url = "$baseUrl/search/tracks".toHttpUrlOrNull()
+            val urlBuilder = "$baseUrl/search/tracks".toHttpUrlOrNull()
                 ?.newBuilder()
                 ?.addQueryParameter("q", term)
                 ?.addQueryParameter("limit", "15")
-                ?.build()
                 ?: return@findCandidate emptyList()
+            if (!sessionToken.isNullOrBlank()) {
+                urlBuilder.addQueryParameter("s", sessionToken)
+            }
             val req = Request.Builder()
-                .url(url)
+                .url(urlBuilder.build())
                 .get()
                 .header("Accept", "application/json")
                 .header("User-Agent", BROWSER_USER_AGENT)
@@ -378,7 +483,12 @@ class CommunityLosslessSource(
             }
         } ?: return null
 
-        val streamUrl = "$baseUrl/track/${track.id}"
+        val streamUrl = "$baseUrl/track/${track.id}".toHttpUrlOrNull()
+            ?.newBuilder()
+            ?.apply { if (!sessionToken.isNullOrBlank()) addQueryParameter("s", sessionToken) }
+            ?.build()
+            ?.toString()
+            ?: return null
         if (!isAllowedStreamUrl(streamUrl)) return null
         return CommunityResolvedStream(
             backend = CommunityBackend.MONOCHROME,
@@ -587,8 +697,43 @@ class CommunityLosslessSource(
 
     companion object {
         private const val TAG = "CommunityLossless"
+        private val sharedJson = Json { ignoreUnknownKeys = true; isLenient = true }
+        const val MONOCHROME_SESSION_ENDPOINT = "https://apiv2.monochrome.st/session"
+        const val MONOCHROME_CHALLENGE_URL = "https://monochrome.st/challenge"
         const val BROWSER_USER_AGENT =
             "Mozilla/5.0 (Linux; Android 14; Pixel 8 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Mobile Safari/537.36"
+
+        data class MonochromeSession(val session: String, val expiresSec: Long)
+
+        /** Troca o token obtido pelo próprio usuário na verificação oficial do Monochrome por uma sessão `?s=`. */
+        suspend fun exchangeMonochromeSession(
+            httpClient: OkHttpClient,
+            challengeToken: String,
+            endpoint: String = MONOCHROME_SESSION_ENDPOINT,
+        ): MonochromeSession? = withContext(Dispatchers.IO) {
+            val clean = challengeToken.trim()
+            if (clean.isEmpty()) return@withContext null
+            val payload = """{"token":"${clean.replace("\\", "\\\\").replace("\"", "\\\"")}"}"""
+            val req = Request.Builder()
+                .url(endpoint)
+                .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
+                .header("Accept", "application/json")
+                .header("Origin", "https://monochrome.st")
+                .header("Referer", "https://monochrome.st/")
+                .header("User-Agent", BROWSER_USER_AGENT)
+                .build()
+            runCatching {
+                httpClient.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) return@use null
+                    val body = resp.body.string()
+                    val obj = sharedJson.parseToJsonElement(body).jsonObject
+                    val session = obj.optString("session")?.takeIf(String::isNotBlank) ?: return@use null
+                    val expires = (obj["expires"] as? JsonPrimitive)?.content?.toLongOrNull()
+                        ?: (System.currentTimeMillis() / 1000L + 6 * 3600L)
+                    MonochromeSession(session = session, expiresSec = expires)
+                }
+            }.getOrNull()
+        }
         private val JUMO_REGIONS = setOf("FR", "NL", "NZ", "JP")
         private val SAFE_TRACK_ID_REGEX = Regex("^[A-Za-z0-9_-]+$")
         private const val SEARCH_CACHE_MAX = 256

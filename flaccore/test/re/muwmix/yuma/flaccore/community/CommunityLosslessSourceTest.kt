@@ -33,12 +33,16 @@ class CommunityLosslessSourceTest {
         backend: CommunityBackend = CommunityBackend.MONOKENNY,
         region: String = "US",
         customUrl: String = "",
+        monochromeSessionToken: String = "",
+        monochromeSessionExpiresSec: Long = 0L,
     ) = object : CommunityLosslessConfig {
         override suspend fun losslessEnabled(): Boolean = true
         override suspend fun enabled(): Boolean = enabled
         override suspend fun selectedBackend(): CommunityBackend = backend
         override suspend fun region(): String = region
         override suspend fun customServerUrl(): String = customUrl
+        override suspend fun monochromeSessionToken(): String = monochromeSessionToken
+        override suspend fun monochromeSessionExpiresSec(): Long = monochromeSessionExpiresSec
     }
 
     @Test
@@ -144,13 +148,39 @@ class CommunityLosslessSourceTest {
         val secondServer = MockWebServer()
         secondServer.start()
         try {
-            // Backend 1 (Jumo) retorna 403
+            // Backend 1 na ordem AUTO (Monochrome) retorna 403
             server.enqueue(MockResponse().setResponseCode(403).setBody("""{"error":"Captcha required."}"""))
-            // Backend 2 (Monochrome) responde OK
+            // Backend 2 (Jumo) responde OK (search + fetch)
             secondServer.enqueue(
                 MockResponse().setResponseCode(200).setBody(
                     """
-                    {"tracks":[{"id":"track_failover_1","title":"Afterglow","artistNames":["Bob Moses"],"duration":269000}]}
+                    {
+                      "success": true,
+                      "data": {
+                        "tracks": {
+                          "items": [
+                            {
+                              "id": 998877,
+                              "title": "Afterglow",
+                              "duration": 269,
+                              "streamable": true,
+                              "performer": { "name": "Bob Moses" }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                    """.trimIndent(),
+                ),
+            )
+            secondServer.enqueue(
+                MockResponse().setResponseCode(200).setBody(
+                    """
+                    {
+                      "directUrl": "https://cdn.example.com/afterglow-jumo.flac",
+                      "bit_depth": 16,
+                      "sampling_rate": 44.1
+                    }
                     """.trimIndent(),
                 ),
             )
@@ -161,8 +191,8 @@ class CommunityLosslessSourceTest {
                 config = config(backend = CommunityBackend.AUTO),
                 rateLimiter = AggregatorRateLimiter(),
                 baseUrlOverrides = mapOf(
-                    CommunityBackend.JUMO to server.url("").toString().trimEnd('/'),
-                    CommunityBackend.MONOCHROME to secondBase,
+                    CommunityBackend.MONOCHROME to server.url("").toString().trimEnd('/'),
+                    CommunityBackend.JUMO to secondBase,
                 ),
             )
             val result = source.resolveImmediate(
@@ -171,11 +201,103 @@ class CommunityLosslessSourceTest {
             )
 
             assertNotNull(result)
-            assertEquals(CommunityBackend.MONOCHROME, result!!.backend)
-            assertEquals("$secondBase/track/track_failover_1", result.url)
+            assertEquals(CommunityBackend.JUMO, result!!.backend)
+            assertEquals("https://cdn.example.com/afterglow-jumo.flac", result.url)
         } finally {
             secondServer.shutdown()
         }
+    }
+
+    @Test
+    fun `monochrome appends session query parameter when fresh session token is configured`() = runTest {
+        val searchBody = """
+            {"tracks":[{"id":"track_sess_1","title":"Afterglow","artistNames":["Bob Moses"],"duration":269000}]}
+        """.trimIndent()
+        server.enqueue(MockResponse().setResponseCode(200).setBody(searchBody))
+
+        val baseUrl = server.url("").toString().trimEnd('/')
+        val source = CommunityLosslessSource(
+            httpClient = client,
+            config = config(
+                backend = CommunityBackend.MONOCHROME,
+                monochromeSessionToken = "tok_live_123",
+                monochromeSessionExpiresSec = (System.currentTimeMillis() / 1000L) + 3600L,
+            ),
+            rateLimiter = AggregatorRateLimiter(),
+            baseUrlOverrides = mapOf(CommunityBackend.MONOCHROME to baseUrl),
+        )
+        val result = source.resolveImmediate(
+            TrackQuery(artist = "Bob Moses", title = "Afterglow", durationMs = 269_000L),
+            requestedQuality = 6,
+        )
+
+        assertNotNull(result)
+        assertEquals("$baseUrl/track/track_sess_1?s=tok_live_123", result!!.url)
+        val recordedSearch = server.takeRequest()
+        assertEquals("tok_live_123", recordedSearch.requestUrl?.queryParameter("s"))
+    }
+
+    @Test
+    fun `monochrome skips monochrome st host cleanly without session token`() = runTest {
+        val source = CommunityLosslessSource(
+            httpClient = client,
+            config = config(
+                backend = CommunityBackend.MONOCHROME,
+                monochromeSessionToken = "",
+            ),
+            rateLimiter = AggregatorRateLimiter(),
+            baseUrlOverrides = mapOf(CommunityBackend.MONOCHROME to "https://apiv2.monochrome.st/default"),
+        )
+        val result = source.resolveImmediate(
+            TrackQuery(artist = "Bob Moses", title = "Afterglow", durationMs = 269_000L),
+            requestedQuality = 6,
+        )
+        assertNull(result)
+    }
+
+    @Test
+    fun `exchanges Monochrome challenge token for session and expiry`() = runTest {
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody("""{"session":"sess_abc_999","expires":1999999999}"""),
+        )
+        val res = CommunityLosslessSource.exchangeMonochromeSession(
+            httpClient = client,
+            challengeToken = "cf_turnstile_token_123",
+            endpoint = server.url("/session").toString(),
+        )
+        assertNotNull(res)
+        assertEquals("sess_abc_999", res!!.session)
+        assertEquals(1999999999L, res.expiresSec)
+    }
+
+    @Test
+    fun `custom server falls back to Echo lossless addon endpoints`() = runTest {
+        // /api/get-music returns 404 (not Qobuz-DL style) -> falls back to /search + /stream/{id}
+        server.enqueue(MockResponse().setResponseCode(404))
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """{"tracks":[{"id":"echo_77","title":"Afterglow","artist":"Bob Moses","duration":269}]}""",
+            ),
+        )
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """{"url":"https://cdn.example.com/echo-afterglow.flac","format":"flac"}""",
+            ),
+        )
+        val baseUrl = server.url("").toString().trimEnd('/')
+        val source = CommunityLosslessSource(
+            httpClient = client,
+            config = config(backend = CommunityBackend.CUSTOM, customUrl = baseUrl),
+            rateLimiter = AggregatorRateLimiter(),
+        )
+        val result = source.resolveImmediate(
+            TrackQuery(artist = "Bob Moses", title = "Afterglow", durationMs = 269_000L),
+            requestedQuality = 6,
+        )
+        assertNotNull(result)
+        assertEquals(CommunityBackend.CUSTOM, result!!.backend)
+        assertEquals("https://cdn.example.com/echo-afterglow.flac", result.url)
+        assertEquals("flac", result.codec)
     }
 
     @Test

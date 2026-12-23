@@ -49,6 +49,8 @@ import re.muwmix.yuma.constants.FlacQuality
 import re.muwmix.yuma.constants.FlacStreamingQualityKey
 import re.muwmix.yuma.constants.LosslessProviderOrderKey
 import re.muwmix.yuma.constants.MemoryCacheToggleKey
+import re.muwmix.yuma.constants.MonochromeSessionExpiresKey
+import re.muwmix.yuma.constants.MonochromeSessionTokenKey
 import re.muwmix.yuma.constants.PlaybackSource
 import re.muwmix.yuma.constants.PlaybackSourceKey
 import re.muwmix.yuma.constants.QobuzAppIdKey
@@ -78,6 +80,8 @@ fun AudioQualitySourcesScreen(
     val (communityBackendId, onCommunityBackendIdChange) = rememberPreference(CommunityLosslessBackendKey, CommunityBackend.AUTO.id)
     val (communityRegion, onCommunityRegionChange) = rememberPreference(CommunityLosslessRegionKey, "US")
     val (communityCustomUrl, onCommunityCustomUrlChange) = rememberPreference(CommunityCustomServerUrlKey, "")
+    val (monochromeSessionToken, onMonochromeSessionTokenChange) = rememberPreference(MonochromeSessionTokenKey, "")
+    val (monochromeSessionExpires, onMonochromeSessionExpiresChange) = rememberPreference(MonochromeSessionExpiresKey, 0L)
     val (providerOrderRaw, onProviderOrderRawChange) = rememberPreference(LosslessProviderOrderKey, "qbdlx,${CommunityStreamResolver.PROVIDER_ID}")
     val (audioQuality, onAudioQualityChange) = rememberEnumPreference(AudioQualityKey, AudioQuality.AUTO)
     val (flacStreamingQuality, onFlacStreamingQualityChange) = rememberEnumPreference(FlacStreamingQualityKey, FlacQuality.CD)
@@ -258,6 +262,12 @@ fun AudioQualitySourcesScreen(
                 onRegionChange = onCommunityRegionChange,
                 customServerUrl = communityCustomUrl,
                 onCustomServerUrlChange = onCommunityCustomUrlChange,
+                monochromeSessionToken = monochromeSessionToken,
+                monochromeSessionExpiresSec = monochromeSessionExpires,
+                onMonochromeSessionChange = { session, expiresSec ->
+                    onMonochromeSessionTokenChange(session)
+                    onMonochromeSessionExpiresChange(expiresSec)
+                },
                 onDismiss = { activeSheet = null },
             )
         }

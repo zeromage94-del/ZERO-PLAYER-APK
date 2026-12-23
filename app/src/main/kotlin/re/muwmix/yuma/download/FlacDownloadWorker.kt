@@ -36,9 +36,12 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import androidx.datastore.preferences.core.edit
 import re.muwmix.yuma.R
 import re.muwmix.yuma.constants.FlacQuality
 import re.muwmix.yuma.constants.FlacDownloadQualityKey
+import re.muwmix.yuma.constants.MonochromeSessionExpiresKey
+import re.muwmix.yuma.constants.MonochromeSessionTokenKey
 import re.muwmix.yuma.db.entities.ArtistEntity
 import re.muwmix.yuma.db.entities.Song
 import re.muwmix.yuma.db.entities.SongEntity
@@ -552,7 +555,15 @@ class FlacDownloadWorker(
                 }
                 DlResult.FAIL -> {
                     ParallelRangeState.deleteTempAndMeta(tmp)
-                    failOrFallback(FlacDownloader.FlacFailureReason.NETWORK_ERROR, "http failure").also {
+                    if (lastHttpError == 401 && streamUrl.origin.startsWith("community:monochrome")) {
+                        runCatching {
+                            context.dataStore.edit { prefs ->
+                                prefs.remove(MonochromeSessionTokenKey)
+                                prefs.remove(MonochromeSessionExpiresKey)
+                            }
+                        }
+                    }
+                    failOrFallback(FlacDownloader.FlacFailureReason.NETWORK_ERROR, "http failure (code=$lastHttpError, origin=${streamUrl.origin})").also {
                         if (it is NetworkOutcome.Done) showDownloadError()
                     }
                 }
@@ -659,11 +670,12 @@ class FlacDownloadWorker(
                 DownloadService.sendAddDownload(context, ExoDownloadService::class.java, request, false)
             }
             Timber.tag("FlacDownloadWorker").w(
-                "Fallback Qobuz -> YouTube Music para '%s' (songId=%s -> ytId=%s, motivo=%s)",
+                "Fallback Qobuz -> YouTube Music para '%s' (songId=%s -> ytId=%s, motivo=%s, detalhe=%s)",
                 outcome.title,
                 rawId,
                 youtubeId,
                 outcome.reason.name,
+                outcome.detail.orEmpty(),
             )
             FlacBatchSummaryTracker.recordYoutubeFallback()
             maybeShowBatchSummary()

@@ -164,6 +164,12 @@
     private *;
 }
 
+# WebView @JavascriptInterface callbacks (e.g. MonochromeSessionDialog)
+-keepattributes *Annotation*
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+
 ## Strip Timber debug/info logs in release builds
 -assumenosideeffects class timber.log.Timber {
     public static timber.log.Timber$Tree tag(java.lang.String);

@@ -552,6 +552,8 @@ val EnableCommunityLosslessKey = booleanPreferencesKey("enable_community_lossles
 val CommunityLosslessBackendKey = stringPreferencesKey("community_lossless_backend")
 val CommunityLosslessRegionKey = stringPreferencesKey("community_lossless_region")
 val CommunityCustomServerUrlKey = stringPreferencesKey("community_custom_server_url")
+val MonochromeSessionTokenKey = stringPreferencesKey("monochrome_session_token")
+val MonochromeSessionExpiresKey = longPreferencesKey("monochrome_session_expires")
 
 val WebClientPoTokenEnabledKey = booleanPreferencesKey("webClientPoTokenEnabled")
 val PoTokenGvsKey = stringPreferencesKey("poTokenGvs")

@@ -3,6 +3,11 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.49
+- FLAC sem conta (Monochrome): adicionada a opção "Sessão Monochrome (FLAC sem conta)" em Configurações > Player e áudio > Qualidade e fontes de áudio > Comunidade Lossless. Como o servidor público apiv2.monochrome.st exige uma sessão temporária (`?s=`) para liberar o download dos arquivos FLAC, o app agora abre a verificação oficial no WebView para você ativar a sessão em um toque e baixar em FLAC por várias horas sem precisar de conta Qobuz.
+- Motor comunitário: atualizado o endpoint direto do Monochrome (`apiv2.monochrome.st/default`), limpeza automática de sessão expirada (HTTP 401), suporte a servidores customizados estilo Echo (`/search` + `/stream/{id}`), e diagnóstico de status real (JSON válido + sessão ativa, sem falsos positivos em páginas HTML ou APIs com erro 400/401).
+- Diagnóstico de download: logs de fallback agora registram o código HTTP exato e a origem do stream para facilitar a depuração.
+
 ## 2.0.48
 - Motor de download híbrido: agora você pode usar sua conta própria do Qobuz, os servidores da comunidade sem conta (portados do MuSicX e do Echo lossless-extension: Jumo, Monochrome, Qobuz-DL, Instable, Monokenny BR, TrypT HiFi, Squid e servidor customizado) ou ambos na ordem de prioridade que arrastar em Configurações > Player e áudio > Qualidade e fontes de áudio, com teste ao vivo de latência e status.
 - Downloads já existentes: reconhecimento aprimorado entre playlists/IDs diferentes, MP3 320, pastas SAF, pastas planas, prefixos numéricos (01 - Título) e menus individuais.

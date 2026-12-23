@@ -17,7 +17,7 @@ enum class CommunityBackend(
     SQUID("squid", "Squid", "MuSicX", "https://qobuz.squid.wtf"),
     JUMO("jumo", "Jumo", "MuSicX", "https://jumo-dl.pages.dev"),
     QOBUZ_DL("qobuzdl", "Qobuz-DL", "Echo Music", "https://qobuz-dll.foreyou.workers.dev"),
-    MONOCHROME("monochrome", "Monochrome", "Echo Music", "https://tracks.monochrome.st"),
+    MONOCHROME("monochrome", "Monochrome", "Echo Music", "https://apiv2.monochrome.st/default"),
     INSTABLE("instable", "Instable", "Echo Music", "https://instable.arcod.xyz"),
     CUSTOM("custom", "Servidor Custom", "Echo Music", ""),
     ;
@@ -28,8 +28,8 @@ enum class CommunityBackend(
 
         /** Ordem padrão de failover no modo AUTO (prioriza servidores ativos verificados em produção). */
         val AUTO_FAILOVER_ORDER: List<CommunityBackend> = listOf(
-            JUMO,
             MONOCHROME,
+            JUMO,
             QOBUZ_DL,
             INSTABLE,
             MONOKENNY,
@@ -45,4 +45,6 @@ interface CommunityLosslessConfig {
     suspend fun selectedBackend(): CommunityBackend
     suspend fun region(): String
     suspend fun customServerUrl(): String
+    suspend fun monochromeSessionToken(): String = ""
+    suspend fun monochromeSessionExpiresSec(): Long = 0L
 }
