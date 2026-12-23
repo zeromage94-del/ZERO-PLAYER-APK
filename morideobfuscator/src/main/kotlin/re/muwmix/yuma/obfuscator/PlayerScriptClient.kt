@@ -30,84 +30,77 @@ internal enum class PlayerScriptFetchStage {
 internal class PlayerScriptClient(
     private val proxyProvider: () -> Proxy?,
 ) {
-    suspend fun fetch(
-        videoId: String?,
-        onStageChanged: (PlayerScriptFetchStage) -> Unit,
-    ): PlayerScript =
-        withContext(Dispatchers.IO) {
-            val client = createClient()
-            try {
-                println("PlayerScriptClient: 1. DISCOVERING...")
-                onStageChanged(PlayerScriptFetchStage.DISCOVERING)
-
-                println("PlayerScriptClient: 2. Fetching IFRAME_API_URL: $IFRAME_API_URL")
-                val iframeBody = client.fetchText(IFRAME_API_URL, MAX_DISCOVERY_BYTES)
-                println("PlayerScriptClient: 3. IFRAME fetched, len=${iframeBody.length}. Matching patterns...")
-
-                val discoveredPath =
-                    playerPathPatterns.firstNotNullOfOrNull { pattern ->
-                        pattern.find(iframeBody)?.groupValues?.getOrNull(1)
-                    } ?: playerIdPattern
-                        .find(iframeBody)
-                        ?.groupValues
-                        ?.getOrNull(1)
-                        ?.let { "/s/player/$it/player_es6.vflset/en_US/base.js" }
-                    ?: videoId
-                        ?.takeIf(VIDEO_ID_PATTERN::matches)
-                        ?.let { id ->
-                            println("PlayerScriptClient: 3a. Iframe failed, fetching embed for $id...")
-                            val embedBody = client.fetchText("$YOUTUBE_ORIGIN/embed/$id", MAX_DISCOVERY_BYTES)
-                            println("PlayerScriptClient: 3b. Embed fetched, matching...")
-                            playerPathPatterns.firstNotNullOfOrNull { pattern ->
-                                pattern.find(embedBody)?.groupValues?.getOrNull(1)
-                            } ?: playerIdPattern
-                                .find(embedBody)
-                                ?.groupValues
-                                ?.getOrNull(1)
-                                ?.let { "/s/player/$it/player_es6.vflset/en_US/base.js" }
-                        } ?: throw MoriCipherException("YouTube player URL was not found")
-
-                println("PlayerScriptClient: 4. Discovered path: $discoveredPath")
-                val unescapedPath = discoveredPath.replace("\\/", "/")
-                    .replace("/player_ias.vflset/", "/player_es6.vflset/")
-                val playerUrl =
-                    when {
-                        unescapedPath.startsWith("http") -> unescapedPath
-                        unescapedPath.startsWith("//") -> "https:$unescapedPath"
-                        else -> "$YOUTUBE_ORIGIN${if (unescapedPath.startsWith("/")) "" else "/"}$unescapedPath"
-                    }
-
-                val playerId =
-                    PLAYER_ID_PATTERN
-                        .find(playerUrl)
-                        ?.groupValues
-                        ?.getOrNull(1)
-                        ?: throw MoriCipherException("YouTube player identifier was invalid")
-
-                println("PlayerScriptClient: 5. DOWNLOADING playerUrl: $playerUrl")
-                onStageChanged(PlayerScriptFetchStage.DOWNLOADING)
-                val source = client.fetchText(playerUrl, MAX_PLAYER_BYTES)
-                println("PlayerScriptClient: 6. SUCCESS, script len=${source.length}")
-                PlayerScript(playerId = playerId, url = playerUrl, source = source)
-            } catch (e: Exception) {
-                println("PlayerScriptClient: ERROR -> ${e.javaClass.simpleName}: ${e.message}")
-                throw e
-            } finally {
-                client.connectionPool.evictAll()
-                client.dispatcher.executorService.shutdown()
-            }
-        }
-
-    private fun createClient(): OkHttpClient =
+    private val baseClient: OkHttpClient by lazy {
         OkHttpClient
             .Builder()
-            .proxy(proxyProvider() ?: Proxy.NO_PROXY)
             .retryOnConnectionFailure(true)
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .writeTimeout(15, TimeUnit.SECONDS)
             .callTimeout(45, TimeUnit.SECONDS)
             .build()
+    }
+
+    suspend fun fetch(
+        videoId: String?,
+        onStageChanged: (PlayerScriptFetchStage) -> Unit,
+    ): PlayerScript =
+        withContext(Dispatchers.IO) {
+            val client = createClient()
+            onStageChanged(PlayerScriptFetchStage.DISCOVERING)
+
+            val iframeBody = client.fetchText(IFRAME_API_URL, MAX_DISCOVERY_BYTES)
+
+            val discoveredPath =
+                playerPathPatterns.firstNotNullOfOrNull { pattern ->
+                    pattern.find(iframeBody)?.groupValues?.getOrNull(1)
+                } ?: playerIdPattern
+                    .find(iframeBody)
+                    ?.groupValues
+                    ?.getOrNull(1)
+                    ?.let { "/s/player/$it/player_es6.vflset/en_US/base.js" }
+                ?: videoId
+                    ?.takeIf(VIDEO_ID_PATTERN::matches)
+                    ?.let { id ->
+                        val embedBody = client.fetchText("$YOUTUBE_ORIGIN/embed/$id", MAX_DISCOVERY_BYTES)
+                        playerPathPatterns.firstNotNullOfOrNull { pattern ->
+                            pattern.find(embedBody)?.groupValues?.getOrNull(1)
+                        } ?: playerIdPattern
+                            .find(embedBody)
+                            ?.groupValues
+                            ?.getOrNull(1)
+                            ?.let { "/s/player/$it/player_es6.vflset/en_US/base.js" }
+                    } ?: throw MoriCipherException("YouTube player URL was not found")
+
+            val unescapedPath = discoveredPath.replace("\\/", "/")
+                .replace("/player_ias.vflset/", "/player_es6.vflset/")
+            val playerUrl =
+                when {
+                    unescapedPath.startsWith("http") -> unescapedPath
+                    unescapedPath.startsWith("//") -> "https:$unescapedPath"
+                    else -> "$YOUTUBE_ORIGIN${if (unescapedPath.startsWith("/")) "" else "/"}$unescapedPath"
+                }
+
+            val playerId =
+                PLAYER_ID_PATTERN
+                    .find(playerUrl)
+                    ?.groupValues
+                    ?.getOrNull(1)
+                    ?: throw MoriCipherException("YouTube player identifier was invalid")
+
+            onStageChanged(PlayerScriptFetchStage.DOWNLOADING)
+            val source = client.fetchText(playerUrl, MAX_PLAYER_BYTES)
+            PlayerScript(playerId = playerId, url = playerUrl, source = source)
+        }
+
+    private fun createClient(): OkHttpClient {
+        val proxy = proxyProvider() ?: Proxy.NO_PROXY
+        return if (proxy == Proxy.NO_PROXY) {
+            baseClient
+        } else {
+            baseClient.newBuilder().proxy(proxy).build()
+        }
+    }
 
     private fun OkHttpClient.fetchText(
         url: String,

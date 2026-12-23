@@ -3,11 +3,8 @@ package re.muwmix.yuma.playback.engine
 import re.muwmix.yuma.playback.MusicService
 import re.muwmix.yuma.playback.service.resolvePlaybackDataSpec
 
-import android.media.MediaCodecList
 import android.net.Uri
-import androidx.media3.common.MediaItem
 import androidx.media3.datasource.DataSource
-import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.cache.CacheDataSource
@@ -109,31 +106,6 @@ internal fun MusicService.createMediaSourceFactory() =
         DefaultExtractorsFactory(),
     )
 
-internal fun MusicService.resolveMediaItemForCast(mediaItem: MediaItem): MediaItem {
-    val uri = mediaItem.localConfiguration?.uri ?: return mediaItem
-    if (uri.shouldBypassYouTubeResolver()) return mediaItem
-    val dataSpec =
-        DataSpec
-            .Builder()
-            .setUri(uri)
-            .setKey(mediaItem.localConfiguration?.customCacheKey ?: mediaItem.mediaId)
-            .build()
-    val resolvedDataSpec =
-        resolvePlaybackDataSpec(
-            dataSpec = dataSpec,
-            allowCacheShortCircuit = false,
-            allowLocalFile = false, // O receptor do Cast não abre content:// nem file:// deste aparelho.
-        )
-    return if (resolvedDataSpec.uri == uri) {
-        mediaItem
-    } else {
-        mediaItem
-            .buildUpon()
-            .setUri(resolvedDataSpec.uri)
-            .build()
-    }
-}
-
 internal fun MusicService.isExtractorPlaybackUri(uri: Uri): Boolean {
     val url = uri.toString()
     return extractorPlaybackUrlCache.values.any { it.url == url } ||
@@ -146,11 +118,3 @@ internal fun Uri.shouldBypassPlayerCache(): Boolean {
         normalizedScheme == "file" ||
         normalizedScheme == "android.resource"
 }
-
-internal fun deviceSupportsMimeType(mimeType: String): Boolean =
-    runCatching {
-        val codecList = MediaCodecList(MediaCodecList.ALL_CODECS)
-        codecList.codecInfos.any { info ->
-            !info.isEncoder && info.supportedTypes.any { it.equals(mimeType, ignoreCase = true) }
-        }
-    }.getOrDefault(false)

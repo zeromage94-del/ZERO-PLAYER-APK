@@ -329,6 +329,14 @@ object SpotifyPlaylistDownload {
             }
             metadata.id in alreadyDownloadedIds ->
                 PlaylistTrackEvent.AlreadyDownloaded(metadata.id, metadata.title)
+            !qobuz && re.muwmix.yuma.download.ExistingDownloadLookup.hasAnyDownloadedTrack(
+                context = appContext,
+                title = metadata.title,
+                artist = artistStr,
+                durationSec = metadata.duration.takeIf { it > 0 },
+                album = albumStr,
+            ) ->
+                PlaylistTrackEvent.AlreadyDownloaded(metadata.id, metadata.title)
             else -> {
                 if (metadata.id !in insertedIds) database.withTransaction { insert(metadata) }
                 val request = DownloadRequest

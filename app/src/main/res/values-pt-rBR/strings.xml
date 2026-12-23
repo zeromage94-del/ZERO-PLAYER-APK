@@ -45,7 +45,6 @@
     <string name="library_playlists_subtitle">Todas as suas playlists, organizadas por você</string>
     <string name="library_artists_subtitle">Todos os seus artistas, em um só lugar</string>
     <string name="library_albums_subtitle">Todos os seus álbuns, lindamente organizados</string>
-    <string name="most_played_badge">MAIS TOCADAS</string>
     <string name="play_all">Tocar tudo</string>
     <string name="offline_shortcut">Offline</string>
     <string name="cached">Em cache</string>
@@ -336,7 +335,6 @@
     <string name="stream_bypass_proxy_desc">Usar seu IP direto para reprodução de streams e evitar incompatibilidade de IP</string>
     <string name="enable_unison_lyrics">Ativar letras do Unison</string>
     <string name="player_and_audio">Player e áudio</string>
-    <string name="audio_quality">Qualidade de áudio</string>
     <string name="audio_quality_auto">Automático</string>
     <string name="audio_quality_high">Alta</string>
     <string name="audio_quality_low">Baixa</string>
@@ -615,7 +613,6 @@
     <string name="no_hidden_playlists">Nenhuma playlist oculta</string>
     <string name="unhide">Reexibir</string>
     <string name="enable_youlyplus_lyrics">Ativar letras do YouLyPlus</string>
-    <string name="playback_source">Fonte</string>
     <string name="source_yt_music">YT Music</string>
     <string name="source_flac">FLAC</string>
     <string name="flac_quality_cd">CD (16-bit/44.1 kHz)</string>
@@ -880,9 +877,6 @@
     <string name="past_month">Último mês</string>
     <string name="past_year">Último ano</string>
     <string name="top_length">Tamanho da minha lista Top</string>
-    <string name="history_duration">Duração do histórico</string>
-    <string name="history_duration_desc">Tempo mínimo de reprodução para contar uma música como ouvida</string>
-    <string name="history_duration_seconds">%1$s s</string>
     <string name="information">Informações</string>
     <string name="description">Descrição</string>
     <string name="numbers">Números</string>
@@ -917,10 +911,6 @@
         <item quantity="many">%d segundos</item>
         <item quantity="other">%d segundos</item>
     </plurals>
-    <string name="audio_crossfade_title">Crossfade</string>
-    <string name="audio_crossfade_description">Sobrepor a próxima música enquanto a música atual desaparece.</string>
-    <string name="audio_crossfade_dialog_title">Duração do crossfade</string>
-    <string name="audio_crossfade_seconds">%1$s s</string>
     <string name="settings_section_player_content">Player e conteúdo</string>
     <string name="settings_appearance_subtitle">Temas, layout e estilos visuais</string>
     <string name="settings_behavior_title">Comportamento</string>
@@ -1469,9 +1459,22 @@
     <string name="provider_status_qobuz_ready">FLAC Hi-Res · Tokens</string>
     <string name="provider_status_qobuz_unconfigured">Não configurado</string>
     <string name="provider_status_yt_fallback">Opus / AAC · Reserva</string>
-    <string name="qobuz_config_title">Qobuz</string>
-    <string name="qobuz_config_subtitle">Configure as credenciais da API do Qobuz e os tokens de usuário.</string>
+    <string name="qobuz_config_title">Qobuz (Conta própria)</string>
+    <string name="qobuz_config_subtitle">Configure as credenciais da sua conta Qobuz e tokens de usuário.</string>
     <string name="qobuz_enable">Ativar Qobuz</string>
+    <string name="provider_community_lossless">Comunidade Lossless</string>
+    <string name="provider_status_community_disabled">Desativado</string>
+    <string name="provider_status_community_ready">MuSicX + Echo · %1$s</string>
+    <string name="community_config_title">Servidores da Comunidade</string>
+    <string name="community_config_subtitle">FLAC e MP3 320 via provedores comunitários (MuSicX + Echo lossless-extension), sem precisar de conta. Pode ser usado sozinho ou junto com sua conta própria Qobuz.</string>
+    <string name="community_enable">Ativar provedores da comunidade</string>
+    <string name="community_backend_title">Servidor / Modo</string>
+    <string name="community_region_title">Região</string>
+    <string name="community_custom_server_title">URL de servidor customizado (Echo / Qobuz-DL)</string>
+    <string name="community_custom_server_placeholder">https://seu-worker.workers.dev</string>
+    <string name="community_health_check_title">Testar servidores da comunidade</string>
+    <string name="community_health_check_desc">Verifica status online e latência de cada backend</string>
+    <string name="community_health_check_running">Testando servidores…</string>
     <string name="audio_quality_lossless_summary">FLAC · %1$s</string>
     <string name="audiopass_hub_title">Audio Pass</string>
     <string name="audiopass_status_label">situação</string>

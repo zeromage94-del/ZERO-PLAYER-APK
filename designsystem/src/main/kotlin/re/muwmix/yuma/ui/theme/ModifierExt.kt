@@ -7,7 +7,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Shadow
 
 /**
@@ -30,31 +29,6 @@ fun Modifier.transparentIconShadow(
         ),
         radius = radiusPx,
         center = center
-    )
-}
-
-/**
- * Кастомная линейная тень (Drop Shadow) для длинных горизонтальных элементов (сикбар, разделители).
- * Размывается строго вниз по всей ширине компонента.
- */
-fun Modifier.transparentLineShadow(
-    alpha: Float = 0.25f,       // Плотность тени под самой линией
-    shadowHeight: Dp = 12.dp    // Высота рассеивания тени вниз
-): Modifier = this.drawBehind {
-    val shadowHeightPx = shadowHeight.toPx()
-
-    // Рисуем теневой прямоугольник, который начинается от центра сикбара и уходит вниз
-    drawRect(
-        brush = Brush.verticalGradient(
-            colors = listOf(
-                Color.Black.copy(alpha = alpha),
-                Color.Transparent
-            ),
-            startY = size.height / 2,
-            endY = size.height / 2 + shadowHeightPx
-        ),
-        topLeft = Offset(0f, size.height / 2),
-        size = Size(size.width, shadowHeightPx)
     )
 }
 

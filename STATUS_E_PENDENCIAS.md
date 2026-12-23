@@ -1,6 +1,6 @@
 # ZERO PLAYER (Android): status e pendências
 
-Atualizado em 23/12/2026. Branch `main`, versão 2.0.47 (versionCode 76).
+Atualizado em 23/12/2026. Branch `main`, versão 2.0.48 (versionCode 77).
 O que mudou em cada versão está em `RELEASE_NOTES.md`. A seção 4 guarda o histórico até a 1.4.8.
 
 ## 1. Auditoria de 22/12/2026
@@ -59,6 +59,11 @@ O que mudou em cada versão está em `RELEASE_NOTES.md`. A seção 4 guarda o hi
   - Ligar e desligar rápido carregava o modelo mais de uma vez e a memória passava de 3 GB.
   - A troca de clipe não reconhecia " - Official Video" sem parênteses e só olhava os 5 primeiros resultados da busca.
 - Memória (versão debug): cerca de 550 MB sem karaokê, 1,4 GB com o modelo da placa gráfica e 840 MB com o leve. Ao desligar, volta para perto de 700 MB.
+
+### Versão 2.0.48 (versionCode 77)
+- Novo: motor de download comunitário (`CommunityLosslessSource`, `CommunityStreamResolver`, `CommunityBackendHealthChecker`) portado do MuSicX e Echo `lossless-extension`, convivendo com a conta própria do Qobuz na ordem arrastável de prioridade (com teste ao vivo de servidores).
+- Corrigido: reconhecimento de músicas já baixadas (MP3 320 cross-folder, tags MediaStore + SAF + prefixo numérico `01 - `, qualidade da fonte indexada por faixa além de `songId`, lotes YouTube consultando o catálogo local e menus individuais consultando o disco).
+- Desempenho/logs: leitura de corrente de bateria em µA corrigida no `PerfTelemetry`, shader AGSL de `AvatarBackdropGlow` convertido para `float` puro, preload do `HeroCarousel` limitado em pixels, cache em disco do `base.js` no QuickJS sem `println`, cooldown de 10 min no REST `recently-played` 429, validação de YouTube ID nas legendas e filtro de posição em widgets sem barra de progresso.
 
 ### Versão 2.0.47 (versionCode 76)
 - Erro corrigido: o escopo do `MusicService` usava um `Job()` comum, e a falha de uma única tarefa cancelava todas as outras sem crash e sem log. O serviço seguia vivo, mas o widget parava, a fila ficava só com a música tocada e o karaokê não carregava. Agora usa `SupervisorJob`, com teste em `ServiceScopeTest`.

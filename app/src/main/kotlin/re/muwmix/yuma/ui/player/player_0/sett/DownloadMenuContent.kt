@@ -58,7 +58,22 @@ fun DownloadMenuContent(
         .getWorkInfosForUniqueWorkFlow("flac_download_${state.trackUrl}")
         .collectAsStateWithLifecycle(emptyList())
     val flacWorkState = flacWorkInfos.firstOrNull()?.state
-    val showMp3Row = hasFlac && flacWorkState != WorkInfo.State.RUNNING && flacWorkState != WorkInfo.State.ENQUEUED && flacWorkState != WorkInfo.State.SUCCEEDED
+    val hasLocalFlac by androidx.compose.runtime.produceState(
+        initialValue = false,
+        key1 = state.trackUrl,
+        key2 = flacWorkState,
+    ) {
+        value = flacWorkState == WorkInfo.State.SUCCEEDED ||
+            FlacDownloader.hasHealthyLocalFile(
+                context = context,
+                title = state.title,
+                artist = state.artist,
+                album = "",
+                wantsMp3 = false,
+                songId = state.trackUrl,
+            )
+    }
+    val showMp3Row = hasFlac && flacWorkState != WorkInfo.State.RUNNING && flacWorkState != WorkInfo.State.ENQUEUED && !hasLocalFlac
     val totalRows = 1 + (if (hasFlac) 1 else 0) + (if (showMp3Row) 1 else 0) + (if (externalDownloaderEnabled) 1 else 0)
     var currentRow = 0
 
@@ -147,8 +162,8 @@ fun DownloadMenuContent(
         if (hasFlac) {
             Spacer(modifier = Modifier.height(SettingsDimensions.SegmentedItemGap))
 
-            when (flacWorkState) {
-                WorkInfo.State.RUNNING, WorkInfo.State.ENQUEUED -> {
+            when {
+                flacWorkState == WorkInfo.State.RUNNING || flacWorkState == WorkInfo.State.ENQUEUED -> {
                     CompactMenuRow(
                         title = stringResource(R.string.downloading_flac_ellipsis),
                         subtitle = stringResource(R.string.tap_to_cancel),
@@ -165,7 +180,7 @@ fun DownloadMenuContent(
                         count = totalRows,
                     )
                 }
-                WorkInfo.State.SUCCEEDED -> {
+                hasLocalFlac -> {
                     CompactMenuRow(
                         title = stringResource(R.string.flac_downloaded),
                         subtitle = stringResource(R.string.flac_downloaded_desc),

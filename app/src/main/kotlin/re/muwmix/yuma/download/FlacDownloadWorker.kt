@@ -306,7 +306,7 @@ class FlacDownloadWorker(
                 // baixaria o MP3 e apagaria o FLAC do usuário na finalização.
                 if (wantsMp3 ||
                     LibraryCheck.existingIsAdequate(info, requestedBits, 44100) ||
-                    ExistingDownloadLookup.sourceKnownNoBetter(context, songId, info)
+                    ExistingDownloadLookup.sourceKnownNoBetter(context, songId, info, title, artist)
                 ) {
                     registerDownloaded(entryPoint, song, title, artist, album)
                     return Preparation.Done(Result.success(workDataOf(FlacDownloader.OUT_BYTES to flac.first.length, FlacDownloader.OUT_EXT to "flac")))
@@ -328,7 +328,7 @@ class FlacDownloadWorker(
                 .findFlac(context, title, artist, song.song.duration.takeIf { it > 0 }, folderAlbum)
                 ?.let { found ->
                     if (LibraryCheck.existingIsAdequate(found.info, requestedBits, 44100) ||
-                        ExistingDownloadLookup.sourceKnownNoBetter(context, songId, found.info)
+                        ExistingDownloadLookup.sourceKnownNoBetter(context, songId, found.info, title, artist)
                     ) {
                         FlacDownloader.markDownloaded(entryPoint.database(), song.song, null)
                         return Preparation.Done(Result.success(workDataOf(FlacDownloader.OUT_BYTES to found.bytes, FlacDownloader.OUT_EXT to "flac")))
@@ -461,7 +461,14 @@ class FlacDownloadWorker(
             // Com o FLAC 16-bit de recurso, o stream não diz o que a fonte tem de melhor: lembrar disso
             // faria pedidos Hi-Res futuros aceitarem o 16-bit para sempre.
             if (!cdQualityFallback && prepared.quality != FlacQuality.CD) {
-                ExistingDownloadLookup.rememberSourceQuality(context, song.song.id, streamUrl.bitsPerSample, streamUrl.sampleRateHz)
+                ExistingDownloadLookup.rememberSourceQuality(
+                    context,
+                    song.song.id,
+                    streamUrl.bitsPerSample,
+                    streamUrl.sampleRateHz,
+                    title = title,
+                    artist = artist,
+                )
             }
             registerDownloaded(entryPoint, song, title, artist, album)
             return NetworkOutcome.Done(
@@ -509,7 +516,14 @@ class FlacDownloadWorker(
                 // Baixado o melhor que o Qobuz tem: a próxima vez não precisa perguntar de novo.
                 // O FLAC 16-bit de recurso (CDN falhando no arquivo Hi-Res) não conta: um próximo
                 // pedido Hi-Res deve tentar o 24-bit de novo.
-                ExistingDownloadLookup.rememberSourceQuality(context, song.song.id, streamUrl.bitsPerSample, streamUrl.sampleRateHz)
+                ExistingDownloadLookup.rememberSourceQuality(
+                    context,
+                    song.song.id,
+                    streamUrl.bitsPerSample,
+                    streamUrl.sampleRateHz,
+                    title = title,
+                    artist = artist,
+                )
             }
             when (dlResult) {
                 DlResult.OK -> NetworkOutcome.ReadyToFinalize(

@@ -6,8 +6,6 @@
 
 package re.muwmix.yuma.ui.utils
 
-private const val PlayerArtworkHighResPx = 1080
-
 enum class YTThumbQuality(
     val value: String,
 ) {
@@ -65,12 +63,3 @@ fun String.resize(
 
     return this
 }
-
-fun String.highRes(): String = resize(PlayerArtworkHighResPx, PlayerArtworkHighResPx)
-
-fun getMusicVideoYTThumbnail(
-    videoId: String?,
-    ytmUrl: String?,
-    isMusicVideo: Boolean,
-    quality: YTThumbQuality = YTThumbQuality.HQ,
-): String? = if (videoId != null && isMusicVideo) buildYTThumbnailUrl(videoId, quality) else ytmUrl

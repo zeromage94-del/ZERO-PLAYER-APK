@@ -103,16 +103,3 @@ fun SearchFilterHeader(
         }
     }
 }
-
-@Composable
-fun OnlineSearchHeader(
-    searchFilter: SearchFilter?,
-    onFilterChange: (SearchFilter?) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    SearchFilterHeader(
-        searchFilter = searchFilter,
-        onFilterChange = onFilterChange,
-        modifier = modifier,
-    )
-}

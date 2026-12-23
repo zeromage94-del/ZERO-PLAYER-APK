@@ -43,7 +43,6 @@
     <string name="library_playlists_subtitle">เพลย์ลิสต์ทั้งหมดของคุณ จัดระเบียบเพื่อคุณ</string>
     <string name="library_artists_subtitle">ศิลปินทั้งหมดของคุณ ในที่เดียว</string>
     <string name="library_albums_subtitle">ทุกอัลบั้มของคุณ จัดระเบียบอย่างสวยงาม</string>
-    <string name="most_played_badge">ยอดนิยม</string>
     <string name="play_all">เล่นทั้งหมด</string>
     <string name="offline_shortcut">ออฟไลน์</string>
     <string name="cached">แคช</string>

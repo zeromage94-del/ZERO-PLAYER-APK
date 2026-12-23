@@ -94,8 +94,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.unit.IntOffset
-import re.muwmix.yuma.ui.component.LocalBottomSheetPageState
-import re.muwmix.yuma.ui.component.YumaPopupSheet
 import re.muwmix.yuma.ui.main.LocalDatabase
 import re.muwmix.yuma.ui.main.LocalPlayerConnection
 import re.muwmix.yuma.ui.theme.LocalArchiveTuneFontFamily
@@ -131,27 +129,6 @@ private data class MediaInfoExternalLink(
     val label: String,
     val url: String,
 )
-
-@Composable
-fun ShowMediaInfo(
-    videoId: String,
-    onDismiss: (() -> Unit)? = null,
-) {
-    if (videoId.isBlank()) return
-    val bottomSheetPageState = LocalBottomSheetPageState.current
-    val dismissAction: () -> Unit = {
-        if (onDismiss != null) onDismiss() else bottomSheetPageState.dismiss()
-    }
-    YumaPopupSheet(
-        visible = true,
-        onDismiss = dismissAction,
-    ) {
-        ShowMediaInfoContent(
-            videoId = videoId,
-            onDismiss = dismissAction,
-        )
-    }
-}
 
 @Composable
 fun ShowMediaInfoContent(

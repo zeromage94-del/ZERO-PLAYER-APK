@@ -31,7 +31,6 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import re.muwmix.yuma.R
-import re.muwmix.yuma.ui.component.GlassDefaults
 import re.muwmix.yuma.ui.component.IconButton
 
 @OptIn(ExperimentalMaterial3Api::class)

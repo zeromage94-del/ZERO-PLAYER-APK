@@ -40,25 +40,6 @@ import coil3.compose.AsyncImage
 import re.muwmix.yuma.R
 import re.muwmix.yuma.db.entities.Artist
 import re.muwmix.yuma.ui.navigation.containerTransformSource
-import re.muwmix.yuma.ui.screens.library.MostPlayedAlbumUiState
-
-fun LazyListScope.spotlightSection(
-    albumUiState: MostPlayedAlbumUiState,
-    onOpenAlbum: () -> Unit,
-    onPlayAll: () -> Unit,
-    onShuffle: () -> Unit,
-) {
-    item(key = "most_played_album_spotlight", contentType = "spotlight") {
-        if (albumUiState is MostPlayedAlbumUiState.Success) {
-            MostPlayedAlbumSpotlightCard(
-                album = albumUiState.album,
-                onOpenAlbum = onOpenAlbum,
-                onPlayAll = onPlayAll,
-                onShuffle = onShuffle,
-            )
-        }
-    }
-}
 
 fun LazyListScope.artistsRowSection(
     artists: List<Artist>,

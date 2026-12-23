@@ -13,10 +13,8 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.Density
 import androidx.core.view.HapticFeedbackConstantsCompat
@@ -187,28 +185,5 @@ internal class QueueItemDismissGestureHandler(
                     ),
             )
         }
-    }
-}
-
-@Composable
-internal fun rememberQueueItemDismissGestureHandler(
-    scope: CoroutineScope,
-    density: Density,
-    hapticView: View,
-    hapticFeedbackEnabled: Boolean,
-    offsetAnimatable: Animatable<Float, AnimationVector1D>,
-    itemWidthPx: Float,
-    onDismiss: () -> Unit,
-): QueueItemDismissGestureHandler {
-    return remember(scope, density, hapticView, hapticFeedbackEnabled, offsetAnimatable, itemWidthPx, onDismiss) {
-        QueueItemDismissGestureHandler(
-            scope = scope,
-            density = density,
-            hapticView = hapticView,
-            hapticFeedbackEnabled = hapticFeedbackEnabled,
-            offsetAnimatable = offsetAnimatable,
-            itemWidthPx = itemWidthPx,
-            onDismiss = onDismiss,
-        )
     }
 }

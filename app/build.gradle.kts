@@ -43,8 +43,8 @@ android {
     applicationId = "com.zeromage.zeroplayer"
         minSdk = 26
         targetSdk = 37
-        versionCode = 76
-        versionName = "2.0.47"
+        versionCode = 77
+        versionName = "2.0.48"
 
         manifestPlaceholders["appName"] = "@string/app_name"
 
@@ -253,7 +253,6 @@ dependencies {
     //    implementation(libs.app.update.ktx)
     implementation(libs.guava)
     implementation(libs.coroutines.guava)
-    implementation(libs.concurrent.futures)
 
     implementation(libs.activity)
     implementation(libs.core.splashscreen)
@@ -263,7 +262,6 @@ dependencies {
     implementation(libs.work.runtime)
     // Instala o Baseline Profile (src/main/baseline-prof.txt) também em APK fora da Play Store.
     implementation(libs.profileinstaller)
-    implementation("androidx.browser:browser:1.10.0")
 
     implementation(libs.compose.runtime)
     implementation(libs.compose.foundation)
@@ -299,10 +297,8 @@ dependencies {
     implementation(libs.coil.network.okhttp)
 
     implementation(libs.shimmer)
-    implementation(libs.lottie.compose)
     implementation(libs.haze)
     implementation(libs.haze.blur)
-    implementation(libs.graphics.shapes)
 
     implementation(libs.google.material)
 
@@ -318,8 +314,6 @@ dependencies {
     // FFmpeg software decoder (FLAC 24/32-bit bit-exact, independente do MediaCodec do fabricante)
     implementation(libs.nextlib.media3ext)
     implementation("androidx.media3:media3-ui:${libs.versions.media3.get()}")
-    implementation("androidx.media3:media3-ui-compose:${libs.versions.media3.get()}")
-    implementation(libs.squigglyslider)
 
     implementation(libs.room.runtime)
     implementation(libs.kuromoji.ipadic)
@@ -329,7 +323,6 @@ dependencies {
     implementation(libs.apache.lang3)
 
     implementation(libs.hilt)
-    implementation(libs.re2j)
     ksp(libs.hilt.compiler)
     ksp(libs.kotlin.metadata.jvm)
 

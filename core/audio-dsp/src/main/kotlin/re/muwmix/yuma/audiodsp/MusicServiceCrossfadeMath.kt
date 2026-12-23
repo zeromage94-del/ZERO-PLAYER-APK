@@ -16,20 +16,8 @@ import kotlin.math.log10
 import kotlin.math.pow
 import kotlin.math.sin
 
-@Deprecated("Use CrossfadeConstants.DEFAULT_MS directly", ReplaceWith("CrossfadeConstants.DEFAULT_MS", "re.muwmix.yuma.audiodsp.CrossfadeConstants"))
-const val FADE_DEFAULT_MS = CrossfadeConstants.DEFAULT_MS
-
 @Deprecated("Use CrossfadeConstants.MIN_FADE_MS directly", ReplaceWith("CrossfadeConstants.MIN_FADE_MS", "re.muwmix.yuma.audiodsp.CrossfadeConstants"))
 const val MIN_FADE_MS = CrossfadeConstants.MIN_FADE_MS
-
-@Deprecated("Use CrossfadeConstants.END_GUARD_MS directly", ReplaceWith("CrossfadeConstants.END_GUARD_MS", "re.muwmix.yuma.audiodsp.CrossfadeConstants"))
-const val GUARD_WINDOW_MS = CrossfadeConstants.END_GUARD_MS
-
-@Deprecated("Use CrossfadeConstants.CLAMP_MIN_S directly", ReplaceWith("CrossfadeConstants.CLAMP_MIN_S", "re.muwmix.yuma.audiodsp.CrossfadeConstants"))
-const val FADE_CLAMP_MIN_S = CrossfadeConstants.CLAMP_MIN_S
-
-@Deprecated("Use CrossfadeConstants.CLAMP_MAX_S directly", ReplaceWith("CrossfadeConstants.CLAMP_MAX_S", "re.muwmix.yuma.audiodsp.CrossfadeConstants"))
-const val FADE_CLAMP_MAX_S = CrossfadeConstants.CLAMP_MAX_S
 
 // --- НАСТРОЙКИ DJ-ФИЛЬТРА «ПОД ВОДОЙ» ---
 // 1. Точки прогресса (от 0.0 до 1.0)
@@ -177,4 +165,3 @@ fun isGaplessAlbumTransition(
     currentAlbum: String?,
     targetAlbum: String?,
 ): Boolean = currentAlbum != null && currentAlbum == targetAlbum
-

@@ -2,19 +2,15 @@ package re.muwmix.yuma.ui.theme
 
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
 import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.NonRestartableComposable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
@@ -54,11 +50,3 @@ object YdsInsets {
         return safeBottomPadding() + SettingsDimensions.FloatingBarBottomSpacing
     }
 }
-
-@Composable
-fun Modifier.ydsSafeBottomPadding(): Modifier =
-    windowInsetsPadding(YdsInsets.ydsSafeBottom.only(WindowInsetsSides.Bottom))
-
-@Composable
-fun Modifier.ydsSafeContentPadding(): Modifier =
-    windowInsetsPadding(YdsInsets.ydsSafeContent)

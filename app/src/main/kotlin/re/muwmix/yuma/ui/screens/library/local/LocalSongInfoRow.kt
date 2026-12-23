@@ -81,21 +81,6 @@ internal fun ScanSheetInfoRow(
     }
 }
 
-@Composable
-internal fun LocalSongInfoRow(
-    iconRes: Int,
-    title: String,
-    description: String,
-    trailing: (@Composable () -> Unit)? = null,
-) {
-    ScanSheetInfoRow(
-        iconRes = iconRes,
-        title = title,
-        description = description,
-        trailing = trailing,
-    )
-}
-
 internal fun Uri.toFolderEntry(): String? {
     if (!DocumentsContract.isTreeUri(this)) return null
     val treeDocumentId =

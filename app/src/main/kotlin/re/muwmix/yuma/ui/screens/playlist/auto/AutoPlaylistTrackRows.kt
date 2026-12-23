@@ -33,7 +33,6 @@ import androidx.media3.exoplayer.offline.Download
 import androidx.navigation.NavController
 import re.muwmix.yuma.LocalPlayerAwareWindowInsets
 import re.muwmix.yuma.R
-import re.muwmix.yuma.constants.AutoPlaylistSongSortType
 import re.muwmix.yuma.db.entities.Song
 import re.muwmix.yuma.extensions.togglePlayPause
 import re.muwmix.yuma.models.MediaMetadata
@@ -161,56 +160,6 @@ internal fun LazyListScope.autoPlaylistTrackRows(
                     songWrapper.isSelected = !songWrapper.isSelected
                 }
             },
-        )
-    }
-}
-
-internal fun LazyListScope.songListSection(
-    songs: List<Song>,
-    filteredSongs: List<ItemWrapper<Song>>,
-    wrappedSongs: List<ItemWrapper<Song>>,
-    sortType: AutoPlaylistSongSortType,
-    sortDescending: Boolean,
-    onSortTypeChange: (AutoPlaylistSongSortType) -> Unit,
-    onSortDescendingChange: (Boolean) -> Unit,
-    mediaMetadata: MediaMetadata?,
-    isPlaying: Boolean,
-    selection: Boolean,
-    selectedCount: Int,
-    onSelectionChange: (Boolean) -> Unit,
-    playlist: String,
-    playerConnection: PlayerConnection,
-    navController: NavController,
-    menuState: MenuState,
-    haptics: YumaHaptics,
-    downloads: Map<String, Download> = emptyMap(),
-    onSongClick: (String) -> Unit = {},
-    onToggleLike: ((Song) -> Unit)? = null,
-) {
-    if (songs.isEmpty()) {
-        autoPlaylistEmptyState()
-    } else {
-        autoPlaylistRuleCards(
-            sortType = sortType,
-            sortDescending = sortDescending,
-            onSortTypeChange = onSortTypeChange,
-            onSortDescendingChange = onSortDescendingChange,
-        )
-        autoPlaylistTrackRows(
-            filteredSongs = filteredSongs,
-            wrappedSongs = wrappedSongs,
-            mediaMetadata = mediaMetadata,
-            isPlaying = isPlaying,
-            selection = selection,
-            selectedCount = selectedCount,
-            onSelectionChange = onSelectionChange,
-            playerConnection = playerConnection,
-            navController = navController,
-            menuState = menuState,
-            haptics = haptics,
-            downloads = downloads,
-            onSongClick = onSongClick,
-            onToggleLike = onToggleLike,
         )
     }
 }

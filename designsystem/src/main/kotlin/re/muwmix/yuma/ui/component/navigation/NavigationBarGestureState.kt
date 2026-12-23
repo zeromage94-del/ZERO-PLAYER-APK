@@ -196,18 +196,3 @@ internal fun Modifier.navigationTabDragGestures(
             onDragCancel = { gestureState.onDragCancel() },
         )
     }
-
-@Deprecated(
-    message = "Use rememberNavigationBarGestureState instead",
-    replaceWith = ReplaceWith("rememberNavigationBarGestureState(items, isSelected, onItemClick, coroutineScope, haptics)"),
-)
-@Composable
-internal fun rememberNavigationTabDragState(
-    items: List<Screens>,
-    isSelected: (Screens) -> Boolean,
-    onItemClick: (Screens, Boolean) -> Unit,
-    coroutineScope: CoroutineScope = rememberCoroutineScope(),
-    haptics: YumaHaptics = LocalYumaHaptics.current,
-): NavigationBarGestureState = rememberNavigationBarGestureState(items, isSelected, onItemClick, coroutineScope, haptics)
-
-internal typealias NavigationTabDragState = NavigationBarGestureState

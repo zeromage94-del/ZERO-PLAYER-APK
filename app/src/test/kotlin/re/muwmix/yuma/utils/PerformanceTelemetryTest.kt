@@ -102,6 +102,15 @@ class PerformanceTelemetryTest {
     }
 
     @Test
+    fun `battery current in microamps below 20mA is not misread as amps`() {
+        assertEquals(-14.843, normalizeBatteryCurrentMa(-14843, sdkInt = 35, seenMicroAmps = false), 0.001)
+        assertEquals(12.5, normalizeBatteryCurrentMa(12500, sdkInt = 35, seenMicroAmps = false), 0.001)
+        assertEquals(-7.812, normalizeBatteryCurrentMa(-7812, sdkInt = 28, seenMicroAmps = true), 0.001)
+        assertEquals(806.0, normalizeBatteryCurrentMa(806_000, sdkInt = 35, seenMicroAmps = false), 0.001)
+        assertEquals(450.0, normalizeBatteryCurrentMa(450, sdkInt = 28, seenMicroAmps = false), 0.001)
+    }
+
+    @Test
     fun `performance lines survive a full log and appear once`() {
         val sample = snapshot(5_000L)
         val duplicate = LogEntry(5_001L, Log.INFO, PerformanceTelemetry.TAG, sample.formatLogLine())

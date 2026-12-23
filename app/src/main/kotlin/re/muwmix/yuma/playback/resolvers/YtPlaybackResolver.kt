@@ -7,7 +7,6 @@
 package re.muwmix.yuma.playback.resolvers
 
 import androidx.media3.common.PlaybackException
-import androidx.media3.datasource.DataSpec
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import re.muwmix.yuma.R
@@ -114,26 +113,4 @@ internal fun MusicService.resolveYtPlaybackResponse(
     return requireNotNull(playbackData) {
         getString(R.string.error_unknown)
     }
-}
-
-internal fun MusicService.resolveYtPlaybackDataSpec(
-    dataSpec: DataSpec,
-    mediaId: String,
-    networkCacheKey: String,
-    shouldBypassFlac: Boolean,
-    isMeteredConnection: Boolean,
-    knownContentLength: Long?,
-): DataSpec {
-    val playbackData = resolveYtPlaybackResponse(
-        mediaId = mediaId,
-        shouldBypassFlac = shouldBypassFlac,
-        isMeteredConnection = isMeteredConnection,
-    )
-    return persistPlaybackFormat(
-        dataSpec = dataSpec,
-        mediaId = mediaId,
-        networkCacheKey = networkCacheKey,
-        knownContentLength = knownContentLength,
-        playbackData = playbackData,
-    )
 }

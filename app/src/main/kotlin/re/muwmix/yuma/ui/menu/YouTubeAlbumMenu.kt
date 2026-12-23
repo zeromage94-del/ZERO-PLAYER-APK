@@ -58,8 +58,6 @@ import re.muwmix.yuma.ui.menu.youtube.album.YouTubeAlbumArtistSelectDialog
 import re.muwmix.yuma.ui.menu.youtube.album.YouTubeAlbumErrorPlaylistAddDialog
 import re.muwmix.yuma.ui.menu.youtube.album.YouTubeAlbumMenuContent
 import re.muwmix.yuma.ui.menu.youtube.album.rememberYouTubeAlbumSplitArtists
-import re.muwmix.yuma.ui.utils.HeaderDownloadItem
-import re.muwmix.yuma.ui.utils.sendAddMissingDownloads
 import re.muwmix.yuma.utils.SpeedDialPin
 import re.muwmix.yuma.utils.SpeedDialPinType
 import re.muwmix.yuma.utils.parseSpeedDialPins

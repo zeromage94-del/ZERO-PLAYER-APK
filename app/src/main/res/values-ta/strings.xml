@@ -10,7 +10,6 @@
     <string name="last_week">கடந்த வாரம்</string>
     <string name="most_played_songs">அதிகம் கேட்கப்பட்ட பாடல்கள்</string>
     <string name="search">தேடு</string>
-    <string name="playback_source">மூலம்</string>
     <string name="source_yt_music">YT Music</string>
     <string name="source_flac">FLAC</string>
     <string name="flac_quality_cd">CD (16-பிட்/44.1 kHz)</string>
@@ -55,7 +54,6 @@
     <string name="library_playlists_subtitle">உங்கள் பிளேலிஸ்ட்கள் அனைத்தும் உங்களுக்காக தொகுக்கப்பட்டுள்ளன</string>
     <string name="library_artists_subtitle">உங்கள் கலைஞர்கள் அனைவரும் ஒரே இடத்தில்</string>
     <string name="library_albums_subtitle">உங்கள் ஆல்பங்கள் அனைத்தும், நேர்த்தியாக தொகுக்கப்பட்டுள்ளன</string>
-    <string name="most_played_badge">அதிகம் இசைக்கப்பட்டவை</string>
     <string name="play_all">அனைத்தையும் இயக்கவும்</string>
     <string name="offline_shortcut">ஆஃப்லைன்</string>
     <string name="cached">தற்காலிக சேமிப்பு</string>

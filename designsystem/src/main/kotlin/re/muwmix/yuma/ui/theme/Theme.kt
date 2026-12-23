@@ -206,19 +206,6 @@ private object DisabledMotionScheme : MotionScheme {
 
 private fun Int.toComposeColor(): Color = Color(this.toLong() and 0xFFFFFFFFL)
 
-fun Bitmap.extractThemeColor(): Color {
-    val palette = Palette.from(this).maximumColorCount(16).generate()
-    val swatch = palette.vibrantSwatch
-        ?: palette.dominantSwatch
-        ?: palette.mutedSwatch
-        ?: palette.lightVibrantSwatch
-        ?: palette.darkVibrantSwatch
-        ?: palette.lightMutedSwatch
-        ?: palette.darkMutedSwatch
-
-    return swatch?.rgb?.toComposeColor() ?: DefaultThemeColor
-}
-
 fun Bitmap.extractGradientColors(): List<Color> {
     val palette = Palette.from(this).maximumColorCount(48).generate()
     val swatches = palette.swatches.filter { it.population > 0 }.sortedByDescending { it.population }

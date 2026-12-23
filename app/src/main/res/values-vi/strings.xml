@@ -41,7 +41,6 @@
     <string name="library_playlists_subtitle">Tất cả danh sách phát của bạn, được sắp xếp gọn gàng</string>
     <string name="library_artists_subtitle">Tất cả nghệ sĩ của bạn, tập trung một chỗ</string>
     <string name="library_albums_subtitle">Tất cả album của bạn, được sắp xếp đẹp mắt</string>
-    <string name="most_played_badge">NGHE NHIỀU NHẤT</string>
     <string name="play_all">Phát tất cả</string>
     <string name="offline_shortcut">Ngoại tuyến</string>
     <string name="cached">Đã lưu bộ nhớ đệm</string>
@@ -242,7 +241,6 @@
     <string name="proxy_connection_success">Kết nối proxy thành công!</string>
     <string name="proxy_connection_failed">Kết nối proxy thất bại: %s</string>
     <string name="player_and_audio">Trình phát và âm thanh</string>
-    <string name="audio_quality">Chất lượng âm thanh</string>
     <string name="audio_quality_auto">Tự động</string>
     <string name="audio_quality_high">Cao</string>
     <string name="audio_quality_low">Thấp</string>
@@ -682,7 +680,6 @@
     <string name="past_month">Tháng trước</string>
     <string name="past_year">Năm trước</string>
     <string name="top_length">Độ dài danh sách Hàng đầu của tôi</string>
-    <string name="history_duration">Thời lượng lịch sử</string>
     <string name="information">Thông tin</string>
     <string name="description">Mô tả</string>
     <string name="numbers">Số</string>
@@ -714,9 +711,6 @@
     <string name="restore_step_restarting">Đang khởi động lại ứng dụng</string>
     <string name="playlist_private_title">Danh sách phát này là riêng tư</string>
     <string name="playlist_private_desc">Bạn không có quyền truy cập vào danh sách phát này.</string>
-    <string name="audio_crossfade_title">Crossfade</string>
-    <string name="audio_crossfade_description">Chồng âm bài hát sau lên bài trước trong khi bài trước tắt dần.</string>
-    <string name="audio_crossfade_dialog_title">Thời lượng Crossfade</string>
     <string name="show_home_category_chips">Hiển thị danh mục chip ở trang chủ</string>
     <string name="show_home_category_chips_desc">Hiển thị các chip lọc danh mục trên màn hình chính</string>
     <string name="lyrics_romanize_chinese">Romanize lời bài hát Trung Quốc</string>
@@ -739,7 +733,6 @@
     <string name="lyrics_share_show_cover_desc">Bao gồm ảnh bìa trong tiêu đề ảnh xuất ra.</string>
     <string name="lyrics_share_export_failed">Không thể tạo ảnh: %1$s</string>
     <string name="lyrics_share_export_not_supported">Chia sẻ ảnh cần Android 6.0 hoặc mới hơn</string>
-    <string name="audio_crossfade_seconds">%1$s giây</string>
     <string name="history_local_summary">Phát ở trên thiết bị này</string>
     <string name="history_remote_summary">Đã đồng bộ từ YouTube Music</string>
     <string name="history_local_empty_title">Chưa có lịch sử cục bộ</string>
@@ -931,8 +924,6 @@
     <string name="about_contributor_translation">Bản dịch của người đóng góp</string>
     <string name="about_license">GIẤY PHÉP</string>
     <string name="about_license_unknown">Giấy phép không xác định</string>
-    <string name="history_duration_desc">Thời gian phát tối thiểu để tính là đã nghe</string>
-    <string name="history_duration_seconds">%1$s giây</string>
     <string name="top_albums">Album hàng đầu</string>
     <string name="about_position_developers">Nhà phát triển | Nhóm</string>
     <string name="low_data_mode_description">Giảm sử dụng dữ liệu di động bằng cách sử dụng luồng chất lượng thấp và tắt bộ nhớ đệm phát lại, canvas và tải trước lời bài hát nền trên mạng có đồng hồ</string>

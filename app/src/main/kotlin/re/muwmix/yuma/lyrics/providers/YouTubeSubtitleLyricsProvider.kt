@@ -38,7 +38,14 @@ object YouTubeSubtitleLyricsProvider : LyricsProvider {
         transcript(id).onSuccess(callback)
     }
 
+    private val youtubeVideoIdRegex = Regex("^[A-Za-z0-9_-]{11}$")
+
     private suspend fun transcript(id: String): Result<String> {
+        // get_transcript exige um YouTube videoId de 11 caracteres (protobuf length=11).
+        // IDs do Spotify (spotify:...), locais (content://...) ou vazios sempre geram HTTP 400.
+        if (!youtubeVideoIdRegex.matches(id)) {
+            return Result.failure(IllegalStateException("Transcript unavailable (non-YouTube id)"))
+        }
         if (id in unavailable) return Result.failure(IllegalStateException("Transcript unavailable (cached)"))
         return YouTube.transcript(id).onFailure { error ->
             if (isHttp400(error)) unavailable += id

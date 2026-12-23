@@ -70,11 +70,9 @@ import re.muwmix.yuma.ui.screens.playlist.auto.autoPlaylistTrackRows
 import re.muwmix.yuma.ui.screens.playlist.auto.playlistScrollbar
 import re.muwmix.yuma.ui.screens.playlist.auto.rememberAutoPlaylistDownloadState
 import re.muwmix.yuma.ui.screens.playlist.auto.rememberAutoPlaylistSearchState
-import re.muwmix.yuma.ui.utils.HeaderDownloadItem
 import re.muwmix.yuma.ui.utils.HeaderDownloadState
 import re.muwmix.yuma.ui.utils.activeDownloadIds
 import re.muwmix.yuma.ui.utils.backToMain
-import re.muwmix.yuma.ui.utils.sendAddMissingDownloads
 import re.muwmix.yuma.ui.utils.sendRemoveDownloads
 import re.muwmix.yuma.utils.rememberEnumPreference
 import re.muwmix.yuma.utils.rememberPreference

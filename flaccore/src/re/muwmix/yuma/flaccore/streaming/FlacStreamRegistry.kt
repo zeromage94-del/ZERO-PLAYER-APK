@@ -17,6 +17,8 @@ class FlacStreamRegistry(
     private val qbdlxForDownload: suspend (TrackQuery, Int) -> FlacStreamUrl? = qbdlx,
     private val providerOrder: suspend () -> List<String> = { listOf("qbdlx") },
     private val dynamicResolvers: suspend () -> Map<String, suspend (TrackQuery, Int) -> FlacStreamUrl?> = { emptyMap() },
+    /** Mesmos provedores dinâmicos, pelo caminho de download (com rate limit). Padrão: [dynamicResolvers]. */
+    private val dynamicDownloadResolvers: suspend () -> Map<String, suspend (TrackQuery, Int) -> FlacStreamUrl?> = dynamicResolvers,
 ) {
     private val logger = FlacLogger(TAG)
     var timeoutMs = 35_000L
@@ -27,7 +29,7 @@ class FlacStreamRegistry(
     var downloadTimeoutMs = 30_000L
 
     suspend fun resolve(query: TrackQuery, requestedQuality: Int, forDownload: Boolean = false): FlacStreamUrl? {
-        val dynamic = dynamicResolvers()
+        val dynamic = if (forDownload) dynamicDownloadResolvers() else dynamicResolvers()
         val available = buildMap<String, suspend (TrackQuery, Int) -> FlacStreamUrl?> {
             put("qbdlx", if (forDownload) qbdlxForDownload else qbdlx)
             putAll(dynamic)

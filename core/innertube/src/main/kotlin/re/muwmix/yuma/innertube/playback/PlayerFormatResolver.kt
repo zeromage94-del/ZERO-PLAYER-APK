@@ -54,6 +54,3 @@ object PlayerFormatResolver {
 
 fun PlayerResponse.audioFormats(): List<Format> =
     PlayerFormatResolver.getAdaptiveAudioFormats(streamingData)
-
-fun PlayerResponse.findAudioFormat(itag: Int): Format? =
-    PlayerFormatResolver.findAudioFormatByItag(streamingData, itag)

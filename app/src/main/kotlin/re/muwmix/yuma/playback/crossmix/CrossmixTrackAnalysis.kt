@@ -152,8 +152,6 @@ data class CrossmixTrackAnalysis(
     }
 }
 
-typealias TrackAnalysis = CrossmixTrackAnalysis
-
 private const val AudibleEnergy = 0.35f
 
 /** a stretch of steady beats: beat n of the stretch falls at firstBeatMs + n * periodMs */

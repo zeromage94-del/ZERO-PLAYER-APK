@@ -28,7 +28,6 @@ val NavigationBarHeight = 56.dp
 val NavigationBarMaxWidth = 392.dp
 val NavigationBarCornerRadius = 28.dp
 val NavigationBarInnerPaddingHorizontal = 4.dp
-val NavigationBarInnerPaddingVertical = 0.dp
 
 // Bar shadow
 val NavigationBarShadowDy = 0.85.dp
@@ -62,23 +61,16 @@ const val NavigationTabContentDurationMs = 250
 
 val MiniPlayerHeight = 64.dp
 val MiniPlayerBottomSpacing = 4.dp // Space between MiniPlayer and NavigationBar
-val QueuePeekHeight = 64.dp
 val AppBarHeight = 64.dp
 
 val ListItemHeight = 72.dp
-val SuggestionItemHeight = 56.dp
-val SearchFilterHeight = 48.dp
 val ListThumbnailSize = 56.dp
-val SmallGridThumbnailHeight = 104.dp
 val GridThumbnailHeight = 128.dp
-val AlbumThumbnailSize = 144.dp
 
 val ThumbnailCornerRadius = 10.dp
 val GridThumbnailCornerRadius = 8.dp
 val YumaThumbnailCornerRadius = 12.dp
 val YumaTrackFlatCornerRadius = 14.dp
-
-val PlayerHorizontalPadding = 32.dp
 
 val NavigationBarAnimationSpec =
     spring<Dp>(

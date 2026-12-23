@@ -25,8 +25,6 @@ data class FormatEntity(
     val bitsPerSample: Int? = null,
 )
 
-fun FormatEntity.containerLabel(): String = mimeType.substringAfter("/").substringBefore(";").uppercase()
-
 fun FormatEntity.codecLabel(): String {
     val rawCodec = codecs.ifBlank { mimeType.substringAfter("/") }.uppercase()
     val rawMime = mimeType.substringAfter("/").substringBefore(";").uppercase()
@@ -50,8 +48,6 @@ fun FormatEntity.formattedSampleRate(): String? =
     sampleRate?.takeIf { it > 0 }?.let {
         "${(it / 100.0).roundToInt() / 10.0} kHz"
     }
-
-fun FormatEntity.formattedFileSize(): String = if (contentLength > 0) "${(contentLength / 1024.0 / 1024.0).roundToInt()} MB" else ""
 
 fun FormatEntity.formattedQuality(): String {
     val sr = formattedSampleRate()

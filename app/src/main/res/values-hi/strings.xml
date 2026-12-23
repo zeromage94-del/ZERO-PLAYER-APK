@@ -40,7 +40,6 @@
     <string name="filter_community_playlists">सामुदायिक प्लेलिस्ट</string>
     <string name="filter_featured_playlists">विशेष रुप से प्रदर्शित प्लेलिस्ट</string>
     <string name="no_results_found">कोई परिणाम नहीं मिला</string>
-    <string name="playback_source">स्रोत</string>
     <string name="source_yt_music">वाईटी संगीत</string>
     <string name="source_flac">एफएलएसी</string>
     <string name="flac_quality_cd">CD (16-बिट/44.1 kHz)</string>
@@ -53,7 +52,6 @@
     <string name="library_playlists_subtitle">सभी प्लेलिस्ट, व्यवस्थित रूप में</string>
     <string name="library_artists_subtitle">आपके सभी कलाकार, एक ही जगह</string>
     <string name="library_albums_subtitle">आपके सभी एल्बम, खूबसूरती से व्यवस्थित</string>
-    <string name="most_played_badge">सबसे ज़्यादा सुने गए</string>
     <string name="play_all">सभी चलाएँ</string>
     <string name="offline_shortcut">ऑफलाइन</string>
     <string name="cached">कैश में संग्रहीत</string>

@@ -46,7 +46,7 @@ private const val GLOW_SPEED = GLOW_LOOP_DISTANCE / GLOW_LOOP_DURATION_MS
 private const val AVATAR_WARP_SHADER = """
 uniform float2 resolution;
 uniform float time;
-layout(color) uniform half4 baseColor;
+layout(color) uniform float4 baseColor;
 uniform float hasAvatar;
 uniform shader avatarTex;
 
@@ -173,8 +173,8 @@ half4 main(float2 fragCoord) {
     float d = length(domeUv * vec2(GLOW_WIDTH, GLOW_HEIGHT));
     float edge = exp(-GLOW_FALLOFF * d * d) * OPACITY;
 
-    // Bottom edge fade-out
-    float bottomFade = smoothstep(FADE_END, FADE_START, uv.y);
+    // Bottom edge fade-out (edge0 < edge1 para evitar UB no compilador SPIR-V/AdrenoVK)
+    float bottomFade = 1.0 - smoothstep(FADE_START, FADE_END, uv.y);
 
     // Dithering
     float dither = (fract(dot(fragCoord, vec2(0.7548776662, 0.5698402909))) - 0.5) / 255.0;
@@ -182,15 +182,15 @@ half4 main(float2 fragCoord) {
     float rawAlpha = edge * bottomFade;
     float alpha = clamp(rawAlpha + (rawAlpha > 0.01 ? dither : 0.0), 0.0, 1.0);
 
-    half3 color;
+    float3 color;
     if (hasAvatar > 0.5) {
         vec2 sampleUv = clamp((domeUv * 0.85) + 0.5, 0.0, 1.0);
-        color = avatarTex.eval(sampleUv * resolution).rgb + dither;
+        color = float3(avatarTex.eval(sampleUv * resolution).rgb) + dither;
     } else {
         color = baseColor.rgb;
     }
 
-    return half4(color * alpha, alpha);
+    return half4(float4(color * alpha, alpha));
 }
 """
 
@@ -224,7 +224,7 @@ private fun AgslBackdropGlow(
     isPaused: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    var currentTime by rememberSaveable { mutableFloatStateOf(0f) }
+    val currentTimeState = rememberSaveable { mutableFloatStateOf(0f) }
 
     LaunchedEffect(isPaused) {
         if (isPaused) return@LaunchedEffect
@@ -234,7 +234,7 @@ private fun AgslBackdropGlow(
             withInfiniteAnimationFrameMillis { frameMs ->
                 val delta = (frameMs - lastFrameMs).coerceAtLeast(0L)
                 lastFrameMs = frameMs
-                currentTime = (currentTime + delta * GLOW_SPEED) % GLOW_LOOP_DISTANCE
+                currentTimeState.floatValue = (currentTimeState.floatValue + delta * GLOW_SPEED) % GLOW_LOOP_DISTANCE
             }
         }
     }
@@ -272,7 +272,7 @@ private fun AgslBackdropGlow(
         if (size.width < 1f || size.height < 1f) return@Canvas
         val configured = runCatching {
             shader.setFloatUniform("resolution", size.width, size.height)
-            shader.setFloatUniform("time", currentTime)
+            shader.setFloatUniform("time", currentTimeState.floatValue)
             shader.setColorUniform(
                 "baseColor",
                 android.graphics.Color.valueOf(

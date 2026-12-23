@@ -3,6 +3,11 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.48
+- Motor de download híbrido: agora você pode usar sua conta própria do Qobuz, os servidores da comunidade sem conta (portados do MuSicX e do Echo lossless-extension: Jumo, Monochrome, Qobuz-DL, Instable, Monokenny BR, TrypT HiFi, Squid e servidor customizado) ou ambos na ordem de prioridade que arrastar em Configurações > Player e áudio > Qualidade e fontes de áudio, com teste ao vivo de latência e status.
+- Downloads já existentes: reconhecimento aprimorado entre playlists/IDs diferentes, MP3 320, pastas SAF, pastas planas, prefixos numéricos (01 - Título) e menus individuais.
+- Desempenho e correções: corrigida a leitura de corrente/potência da bateria na telemetria, corrigido shader AGSL no Adreno/Vulkan, preload de capas no carrossel limitado para reduzir picos de GC/RAM, cache em disco do script do player no QuickJS (sem baixar 3 MB em todo cold start), menos chamadas 429/400 redundantes no Spotify e nas legendas do YouTube, e menos atualizações redundantes de widgets.
+
 ## 2.0.47
 - Corrigida a falha em que, depois de um tempo de uso, o widget ficava em "Nenhuma faixa tocando", a fila ficava só com a música tocada e o karaokê não ligava, até fechar o app.
 

@@ -38,8 +38,6 @@ import re.muwmix.yuma.ui.component.MenuSurfaceSection
 import re.muwmix.yuma.ui.component.NewAction
 import re.muwmix.yuma.ui.component.NewActionGrid
 import re.muwmix.yuma.ui.component.NewMenuItem
-import re.muwmix.yuma.ui.utils.HeaderDownloadItem
-import re.muwmix.yuma.ui.utils.sendAddMissingDownloads
 
 @Composable
 internal fun YouTubePlaylistActionGrid(

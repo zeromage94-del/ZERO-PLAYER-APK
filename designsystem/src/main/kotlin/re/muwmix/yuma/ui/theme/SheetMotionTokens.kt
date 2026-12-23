@@ -28,4 +28,3 @@ const val BackdropRecessionScale: Float = SheetMotionTokens.BackdropRecessionSca
 const val BackdropRecessionDelta: Float = SheetMotionTokens.BackdropRecessionDelta
 val BackdropMaxCornerRadius: Dp = SheetMotionTokens.BackdropMaxCornerRadius
 const val ScrimMaxAlpha: Float = SheetMotionTokens.ScrimMaxAlpha
-val SheetMotionSpring: SpringSpec<Float> = SheetMotionTokens.MotionSpring

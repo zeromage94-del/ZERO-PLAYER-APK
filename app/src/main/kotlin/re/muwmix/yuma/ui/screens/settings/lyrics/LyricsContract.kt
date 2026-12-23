@@ -78,8 +78,6 @@ data class LyricsSettingsUiState(
     val preTranslateNextLyrics: Boolean = false,
 )
 
-typealias LyricsUiState = LyricsSettingsUiState
-
 @Immutable
 data class LyricsSettingsUiActions(
     val onNavigateUp: () -> Unit = {},
@@ -105,7 +103,3 @@ data class LyricsSettingsUiActions(
     val onPreTranslateNextLyricsChange: (Boolean) -> Unit = {},
     val onClearLyricsCacheClick: () -> Unit = {},
 )
-
-typealias LyricsUiActions = LyricsSettingsUiActions
-typealias LyricsActions = LyricsSettingsUiActions
-typealias LyricsSettingsActions = LyricsSettingsUiActions

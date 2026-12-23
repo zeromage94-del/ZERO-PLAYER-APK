@@ -166,19 +166,6 @@ internal fun LazyListScope.homeRemoteSections(
     }
 }
 
-@OptIn(
-    ExperimentalFoundationApi::class,
-    ExperimentalMaterial3ExpressiveApi::class,
-)
-internal fun LazyListScope.homeSimilarAndRemoteSections(
-    uiState: HomeUiState,
-    mediaContext: HomeFeedMediaContext,
-) {
-    homeSimilarRecommendationsSection(uiState, mediaContext)
-    homeCommunitySection(uiState, mediaContext)
-    homeRemoteSections(uiState, mediaContext)
-}
-
 internal fun LazyListScope.homeLoadingMoreItem(
     isLoadingMore: Boolean,
 ) {

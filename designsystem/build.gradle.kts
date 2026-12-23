@@ -42,7 +42,6 @@ dependencies {
     implementation(libs.compose.ui.util)
     implementation(libs.compose.animation)
     implementation(libs.material3)
-    implementation(libs.graphics.shapes)
     implementation(libs.haze)
     implementation(libs.haze.blur)
 

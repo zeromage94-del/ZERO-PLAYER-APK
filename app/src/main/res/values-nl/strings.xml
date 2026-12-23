@@ -40,7 +40,6 @@
     <string name="library_playlists_subtitle">Al je afspeellijsten, netjes voor je geordend</string>
     <string name="library_artists_subtitle">Al je artiesten, op één plek</string>
     <string name="library_albums_subtitle">Al je albums, overzichtelijk geordend</string>
-    <string name="most_played_badge">MEEST GESPEELD</string>
     <string name="play_all">Alles afspelen</string>
     <string name="offline_shortcut">Offline</string>
     <string name="cached">Bewaard</string>

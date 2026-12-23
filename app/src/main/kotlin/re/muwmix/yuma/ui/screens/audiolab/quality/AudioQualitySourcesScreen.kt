@@ -37,7 +37,11 @@ import kotlinx.coroutines.launch
 import re.muwmix.yuma.R
 import re.muwmix.yuma.constants.AudioQuality
 import re.muwmix.yuma.constants.AudioQualityKey
+import re.muwmix.yuma.constants.CommunityCustomServerUrlKey
+import re.muwmix.yuma.constants.CommunityLosslessBackendKey
+import re.muwmix.yuma.constants.CommunityLosslessRegionKey
 import re.muwmix.yuma.constants.DownloadLocationUriKey
+import re.muwmix.yuma.constants.EnableCommunityLosslessKey
 import re.muwmix.yuma.constants.EnableLosslessKey
 import re.muwmix.yuma.constants.EnableQobuzKey
 import re.muwmix.yuma.constants.FlacDownloadQualityKey
@@ -50,6 +54,8 @@ import re.muwmix.yuma.constants.PlaybackSourceKey
 import re.muwmix.yuma.constants.QobuzAppIdKey
 import re.muwmix.yuma.constants.QobuzAppSecretKey
 import re.muwmix.yuma.constants.QobuzUserAuthTokenKey
+import re.muwmix.yuma.flaccore.community.CommunityBackend
+import re.muwmix.yuma.flaccore.community.CommunityStreamResolver
 import re.muwmix.yuma.ui.component.EnumListPreference
 import re.muwmix.yuma.ui.component.PreferenceEntry
 import re.muwmix.yuma.ui.component.PreferenceGroup
@@ -68,7 +74,11 @@ fun AudioQualitySourcesScreen(
     val (enableLossless, onEnableLosslessChange) = rememberPreference(EnableLosslessKey, false)
     val (playbackSource, onPlaybackSourceChange) = rememberEnumPreference(PlaybackSourceKey, PlaybackSource.YT_MUSIC)
     val (enableQobuz, onEnableQobuzChange) = rememberPreference(EnableQobuzKey, true)
-    val (providerOrderRaw, onProviderOrderRawChange) = rememberPreference(LosslessProviderOrderKey, "qbdlx")
+    val (enableCommunity, onEnableCommunityChange) = rememberPreference(EnableCommunityLosslessKey, false)
+    val (communityBackendId, onCommunityBackendIdChange) = rememberPreference(CommunityLosslessBackendKey, CommunityBackend.AUTO.id)
+    val (communityRegion, onCommunityRegionChange) = rememberPreference(CommunityLosslessRegionKey, "US")
+    val (communityCustomUrl, onCommunityCustomUrlChange) = rememberPreference(CommunityCustomServerUrlKey, "")
+    val (providerOrderRaw, onProviderOrderRawChange) = rememberPreference(LosslessProviderOrderKey, "qbdlx,${CommunityStreamResolver.PROVIDER_ID}")
     val (audioQuality, onAudioQualityChange) = rememberEnumPreference(AudioQualityKey, AudioQuality.AUTO)
     val (flacStreamingQuality, onFlacStreamingQualityChange) = rememberEnumPreference(FlacStreamingQualityKey, FlacQuality.CD)
     val (flacDownloadQuality, onFlacDownloadQualityChange) = rememberEnumPreference(FlacDownloadQualityKey, FlacQuality.HI_RES)
@@ -97,15 +107,26 @@ fun AudioQualitySourcesScreen(
     val qobuzReady = qobuzAppId.isNotBlank() && qobuzAppSecret.isNotBlank() && qobuzUserAuthToken.isNotBlank()
     val flacFolderPath = remember(downloadLocationUri, context) { resolveFolderPath(context, downloadLocationUri) }
 
+    val communityBackend = remember(communityBackendId) { CommunityBackend.fromId(communityBackendId) }
     val qobuzUi = ProviderItemUi(
         id = "qbdlx",
-        name = stringResource(R.string.provider_qobuz),
+        name = stringResource(R.string.qobuz_config_title),
         status = when {
             !enableQobuz -> stringResource(R.string.provider_status_qobuz_disabled)
             qobuzReady -> stringResource(R.string.provider_status_qobuz_ready)
             else -> stringResource(R.string.provider_status_qobuz_unconfigured)
         },
         active = losslessEnabled && enableQobuz && qobuzReady,
+    )
+    val communityUi = ProviderItemUi(
+        id = CommunityStreamResolver.PROVIDER_ID,
+        name = stringResource(R.string.provider_community_lossless),
+        status = if (enableCommunity) {
+            stringResource(R.string.provider_status_community_ready, communityBackend.displayName)
+        } else {
+            stringResource(R.string.provider_status_community_disabled)
+        },
+        active = losslessEnabled && enableCommunity,
     )
     val ytMusicFallback = ProviderItemUi("yt_music", stringResource(R.string.provider_yt_music), stringResource(R.string.provider_status_yt_fallback), true)
 
@@ -120,6 +141,7 @@ fun AudioQualitySourcesScreen(
             providerUi = { id ->
                 when (id) {
                     "qbdlx" -> qobuzUi
+                    CommunityStreamResolver.PROVIDER_ID -> communityUi
                     else -> ProviderItemUi(id, id, "", losslessEnabled)
                 }
             },
@@ -220,6 +242,24 @@ fun AudioQualitySourcesScreen(
 
         if (activeSheet == "qbdlx") {
             QobuzConfigSheet(enableQobuz, onEnableQobuzChange, qobuzAppId, onQobuzAppIdChange, qobuzAppSecret, onQobuzAppSecretChange, qobuzUserAuthToken, onQobuzUserAuthTokenChange) { activeSheet = null }
+        }
+        if (activeSheet == CommunityStreamResolver.PROVIDER_ID) {
+            CommunityLosslessConfigSheet(
+                enabled = enableCommunity,
+                onEnabledChange = { on ->
+                    onEnableCommunityChange(on)
+                    if (on && !losslessEnabled) {
+                        onEnableLosslessChange(true)
+                    }
+                },
+                selectedBackendId = communityBackendId,
+                onSelectedBackendChange = onCommunityBackendIdChange,
+                region = communityRegion,
+                onRegionChange = onCommunityRegionChange,
+                customServerUrl = communityCustomUrl,
+                onCustomServerUrlChange = onCommunityCustomUrlChange,
+                onDismiss = { activeSheet = null },
+            )
         }
     }
 }

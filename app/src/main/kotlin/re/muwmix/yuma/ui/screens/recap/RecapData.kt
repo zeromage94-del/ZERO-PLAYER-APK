@@ -414,12 +414,6 @@ internal fun formatHoursMinutes(ms: Long): String {
     return "${minutes / 60}h ${(minutes % 60).toString().padStart(2, '0')}m"
 }
 
-/** Hours with one decimal ("3.4"), for the receipt and the Stats rows. */
-internal fun formatHoursDecimal(ms: Long): String {
-    val tenths = (ms / 360_000L).coerceAtLeast(0L)
-    return "${tenths / 10}.${tenths % 10}"
-}
-
 /** Compact duration for receipt lines: "<1m", "42m", or "3.4h". */
 internal fun formatReceiptDuration(ms: Long): String {
     val safe = ms.coerceAtLeast(0L)

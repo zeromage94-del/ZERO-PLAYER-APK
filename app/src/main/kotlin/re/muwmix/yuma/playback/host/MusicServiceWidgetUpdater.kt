@@ -125,7 +125,7 @@ internal class MusicServiceWidgetUpdater(
 
         installed.forEach { (target, ids) ->
             val previous = lastPushed[target.widgetClass]
-            if (previous != null && previous.first == ids && previous.second.looksLike(snapshot)) return@forEach
+            if (previous != null && previous.first == ids && previous.second.looksLike(snapshot, target.showsProgress)) return@forEach
             updateWidget(target, ids, snapshot)
             lastPushed[target.widgetClass] = ids to snapshot
         }
@@ -340,10 +340,10 @@ internal class MusicServiceWidgetUpdater(
         val dominantColor: Int?,
         val insights: WidgetInsightsSnapshot,
     ) {
-        /** Same content on the widget: only the position moved, and not enough to notice. */
-        fun looksLike(other: WidgetSnapshot): Boolean =
+        /** Same content on the widget: only the position moved, and not enough to notice (or widget has no progress bar). */
+        fun looksLike(other: WidgetSnapshot, showsProgress: Boolean = true): Boolean =
             copy(playbackPosition = other.playbackPosition) == other &&
-                !isVisibleWidgetProgress(playbackPosition, other.playbackPosition)
+                (!showsProgress || !isVisibleWidgetProgress(playbackPosition, other.playbackPosition))
     }
 
     private data class WidgetTarget(

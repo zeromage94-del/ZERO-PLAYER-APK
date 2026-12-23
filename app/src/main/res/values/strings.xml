@@ -1,6 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="playback_source">Source</string>
     <string name="source_yt_music">YT Music</string>
     <string name="source_flac">FLAC</string>
 <string name="flac_quality_cd">CD (16-bit/44.1 kHz)</string>
@@ -65,7 +64,6 @@
     <string name="library_playlists_subtitle">All your playlists, organized for you</string>
     <string name="library_artists_subtitle">All your artists, in one place</string>
     <string name="library_albums_subtitle">All your albums, beautifully organized</string>
-    <string name="most_played_badge">MOST PLAYED</string>
     <string name="play_all">Play all</string>
     <string name="offline_shortcut">Offline</string>
     <string name="cached">Cached</string>
@@ -434,7 +432,6 @@
     <string name="settings_section_appearance">Interface &amp; Appearance</string>
     <string name="settings_section_network">Network &amp; Services</string>
     <string name="settings_section_about">About &amp; System</string>
-    <string name="audio_quality">Audio quality</string>
     <string name="audio_quality_auto">Auto</string>
     <string name="audio_quality_highest">Maximum (up to ~160 kbps; 256 kbps with Premium)</string>
     <string name="audio_quality_high">High (128 kbps)</string>
@@ -1158,9 +1155,6 @@
     <string name="past_month">Past month</string>
     <string name="past_year">Past year</string>
     <string name="top_length">My Top list length</string>
-    <string name="history_duration">History duration</string>
-    <string name="history_duration_desc">Minimum playback time to count a song as listened</string>
-    <string name="history_duration_seconds">%1$s s</string>
     <string name="information">Information</string>
     <string name="description">Description</string>
     <string name="numbers">Numbers</string>
@@ -1194,10 +1188,6 @@
         <item quantity="one">1 second</item>
         <item quantity="other">%d seconds</item>
     </plurals>
-    <string name="audio_crossfade_title">Crossfade</string>
-    <string name="audio_crossfade_description">Overlap the next song while the current song fades out.</string>
-    <string name="audio_crossfade_dialog_title">Crossfade duration</string>
-    <string name="audio_crossfade_seconds">%1$s s</string>
     <string name="not_informed">Not informed</string>
     <string name="media_info_album">Album</string>
     <string name="media_info_released">Year / Released</string>
@@ -1447,9 +1437,22 @@
     <string name="provider_status_qobuz_ready">Hi-Res FLAC · Tokens</string>
     <string name="provider_status_qobuz_unconfigured">Not configured</string>
     <string name="provider_status_yt_fallback">Opus / AAC · Fallback</string>
-    <string name="qobuz_config_title">Qobuz</string>
-    <string name="qobuz_config_subtitle">Configure Qobuz API credentials and user auth token pool.</string>
+    <string name="qobuz_config_title">Qobuz (Own Account)</string>
+    <string name="qobuz_config_subtitle">Configure your own Qobuz API credentials and user auth token pool.</string>
     <string name="qobuz_enable">Enable Qobuz</string>
+    <string name="provider_community_lossless">Community Lossless</string>
+    <string name="provider_status_community_disabled">Disabled</string>
+    <string name="provider_status_community_ready">MuSicX + Echo · %1$s</string>
+    <string name="community_config_title">Community Lossless</string>
+    <string name="community_config_subtitle">FLAC &amp; MP3 320 via community backends (MuSicX + Echo lossless-extension), no account required. Can be used alone or alongside your own Qobuz account.</string>
+    <string name="community_enable">Enable community servers</string>
+    <string name="community_backend_title">Server / Mode</string>
+    <string name="community_region_title">Region</string>
+    <string name="community_custom_server_title">Custom Server URL (Echo / Qobuz-DL)</string>
+    <string name="community_custom_server_placeholder">https://your-worker.workers.dev</string>
+    <string name="community_health_check_title">Test community servers</string>
+    <string name="community_health_check_desc">Check live availability and latency of each backend</string>
+    <string name="community_health_check_running">Testing servers…</string>
     <string name="audio_quality_lossless_summary">FLAC · %1$s</string>
 
     <!-- Audio Pass -->

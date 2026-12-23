@@ -129,7 +129,13 @@ internal fun HeroCarousel(
             val nextItem = displayItems[(pagerState.currentPage + 1).mod(displayItems.size)]
             if (nextItem is HeroDisplayItem.Track) {
                 nextItem.item.thumbnailUrl?.let { url ->
-                    context.imageLoader.enqueue(ImageRequest.Builder(context).data(url).build())
+                    val maxPx = context.resources.displayMetrics.widthPixels.coerceIn(480, 1080)
+                    context.imageLoader.enqueue(
+                        ImageRequest.Builder(context)
+                            .data(url)
+                            .size(maxPx)
+                            .build(),
+                    )
                 }
             }
         }

@@ -43,7 +43,6 @@
     <string name="library_playlists_subtitle">プレイリストをまとめて整理</string>
     <string name="library_artists_subtitle">すべてのアーティストをここにまとめる</string>
     <string name="library_albums_subtitle">すべてのアルバムをきれいに整理</string>
-    <string name="most_played_badge">最も再生された</string>
     <string name="play_all">すべて再生</string>
     <string name="offline_shortcut">オフライン</string>
     <string name="cached">キャッシュ済み</string>
@@ -333,7 +332,6 @@
     <string name="enable_youlyplus_lyrics">YouLyPlus歌詞を有効化</string>
     <string name="enable_unison_lyrics">Unison歌詞を有効化</string>
     <string name="player_and_audio">プレイヤーと音声</string>
-    <string name="audio_quality">音質</string>
     <string name="audio_quality_auto">自動</string>
     <string name="audio_quality_high">高 (128 kbps)</string>
     <string name="audio_quality_low">低 (48 kbps)</string>
@@ -598,7 +596,6 @@
     <string name="hidden_playlists_description">ライブラリから非表示にしたプレイリストがここに表示される</string>
     <string name="no_hidden_playlists">非表示のプレイリストはない</string>
     <string name="unhide">再表示</string>
-    <string name="playback_source">ソース</string>
     <string name="splash_shape_preference">スプラッシュコンステレーション形状</string>
     <string name="splash_shape_preference_desc">起動時に表示される星形を選択</string>
     <string name="splash_shape_logo">ロゴ</string>
@@ -1006,9 +1003,6 @@
     <string name="past_month">過去1か月</string>
     <string name="past_year">過去1年</string>
     <string name="top_length">自分のトップリストの長さ</string>
-    <string name="history_duration">履歴に含める長さ</string>
-    <string name="history_duration_desc">曲を聴いたとカウントする最小再生時間</string>
-    <string name="history_duration_seconds">%1$s秒</string>
     <string name="information">情報</string>
     <string name="description">説明</string>
     <string name="numbers">数値</string>
@@ -1042,10 +1036,6 @@
         <item quantity="one">1秒</item>
         <item quantity="other">%d秒</item>
     </plurals>
-    <string name="audio_crossfade_title">クロスフェード</string>
-    <string name="audio_crossfade_description">現在の曲がフェードアウトする間に次の曲を重ねる。</string>
-    <string name="audio_crossfade_dialog_title">クロスフェード時間</string>
-    <string name="audio_crossfade_seconds">%1$s秒</string>
     <string name="settings_section_player_content">プレイヤーとコンテンツ</string>
     <string name="settings_appearance_subtitle">テーマ、レイアウト、ビジュアルスタイル</string>
     <string name="settings_behavior_title">動作</string>

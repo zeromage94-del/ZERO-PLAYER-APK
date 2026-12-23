@@ -34,7 +34,6 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,31 +43,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import re.muwmix.yuma.ui.component.YumaDropdownMenu
 import re.muwmix.yuma.ui.component.YumaDropdownMenuItem
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.ColorUtils
 import androidx.navigation.NavController
-import androidx.palette.graphics.Palette
 import coil3.compose.AsyncImage
-import coil3.imageLoader
-import coil3.request.ImageRequest
-import coil3.request.allowHardware
-import coil3.toBitmap
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import re.muwmix.yuma.R
 import re.muwmix.yuma.constants.PlaylistSortType
-import re.muwmix.yuma.constants.PureBlackKey
 import re.muwmix.yuma.db.entities.Playlist
 import re.muwmix.yuma.innertube.models.PlaylistItem
 import re.muwmix.yuma.innertube.models.WatchEndpoint
@@ -81,12 +69,10 @@ import re.muwmix.yuma.ui.navigation.containerTransformSource
 import re.muwmix.yuma.ui.settings.SettingsAnimations
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.LocalYumaColors
-import re.muwmix.yuma.ui.theme.PlayerColorExtractor
 import re.muwmix.yuma.ui.theme.YumaSegmentPosition
 import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.ui.theme.yumaCombinedClickable
 import re.muwmix.yuma.ui.theme.yumaGlassCard
-import re.muwmix.yuma.utils.rememberPreference
 
 @Composable
 fun ControlRow(
@@ -380,37 +366,6 @@ fun ControlRow(
     }
 }
 
-@Composable
-fun PlaylistsControlRow(
-    sortType: PlaylistSortType,
-    sortDescending: Boolean,
-    isGridView: Boolean,
-    locked: Boolean,
-    showHidden: Boolean,
-    onSortTypeChange: (PlaylistSortType) -> Unit,
-    onSortDescendingChange: (Boolean) -> Unit,
-    onLockedChange: (Boolean) -> Unit,
-    onGridViewChange: (Boolean) -> Unit,
-    onShowHiddenChange: (Boolean) -> Unit,
-    onCreatePlaylistClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    filterContent: (@Composable () -> Unit)? = null,
-) = ControlRow(
-    sortType = sortType,
-    sortDescending = sortDescending,
-    isGridView = isGridView,
-    locked = locked,
-    showHidden = showHidden,
-    onSortTypeChange = onSortTypeChange,
-    onSortDescendingChange = onSortDescendingChange,
-    onLockedChange = onLockedChange,
-    onGridViewChange = onGridViewChange,
-    onShowHiddenChange = onShowHiddenChange,
-    onCreatePlaylistClick = onCreatePlaylistClick,
-    modifier = modifier,
-    filterContent = filterContent,
-)
-
 fun mergeVisiblePlaylistOrder(
     currentOrder: List<Playlist>,
     visibleOrder: List<Playlist>,
@@ -481,91 +436,6 @@ fun triggerPlaylistMenu(
                 coroutineScope = coroutineScope,
                 onDismiss = menuState::dismiss,
             )
-        }
-    }
-}
-
-@Composable
-fun rememberArtworkGradient(
-    thumbnailUrl: String?,
-    fallbackColor: Color = MaterialTheme.colorScheme.surfaceVariant,
-): List<Color> {
-    val context = LocalContext.current
-    var colors by remember(thumbnailUrl) { mutableStateOf(listOf(fallbackColor, fallbackColor.copy(alpha = 0.5f))) }
-
-    LaunchedEffect(thumbnailUrl) {
-        if (thumbnailUrl == null) return@LaunchedEffect
-        val request =
-            ImageRequest
-                .Builder(context)
-                .data(thumbnailUrl)
-                .size(PlayerColorExtractor.Config.IMAGE_SIZE, PlayerColorExtractor.Config.IMAGE_SIZE)
-                .allowHardware(false)
-                .build()
-
-        val result =
-            runCatching {
-                context.imageLoader.execute(request)
-            }.getOrNull()
-
-        if (result != null) {
-            val bitmap = result.image?.toBitmap()
-            if (bitmap != null) {
-                val palette =
-                    withContext(Dispatchers.Default) {
-                        Palette
-                            .from(bitmap)
-                            .maximumColorCount(PlayerColorExtractor.Config.MAX_COLOR_COUNT)
-                            .resizeBitmapArea(PlayerColorExtractor.Config.BITMAP_AREA)
-                            .generate()
-                    }
-
-                val extractedColors =
-                    PlayerColorExtractor.extractGradientColors(
-                        palette = palette,
-                        fallbackColor = fallbackColor.toArgb(),
-                    )
-                if (extractedColors.size >= 2) {
-                    colors = extractedColors
-                } else if (extractedColors.isNotEmpty()) {
-                    colors = listOf(extractedColors[0], extractedColors[0].copy(alpha = 0.5f))
-                }
-            }
-        }
-    }
-    return colors
-}
-
-@Composable
-fun rememberArtworkCardColor(
-    thumbnailUrl: String?,
-    fallbackColor: Color = MaterialTheme.colorScheme.surfaceVariant,
-): Color {
-    val gradientColors =
-        rememberArtworkGradient(
-            thumbnailUrl = thumbnailUrl,
-            fallbackColor = fallbackColor,
-        )
-    val surfaceColor = MaterialTheme.colorScheme.surface
-    val useDarkTheme = remember(surfaceColor) { ColorUtils.calculateLuminance(surfaceColor.toArgb()) < 0.5 }
-    val pureBlack by rememberPreference(PureBlackKey, defaultValue = false)
-
-    return remember(gradientColors, useDarkTheme, pureBlack) {
-        val baseColor = gradientColors.firstOrNull() ?: fallbackColor
-        val baseArgb = baseColor.toArgb()
-        val hsv = FloatArray(3)
-        android.graphics.Color.colorToHSV(baseArgb, hsv)
-        val hue = hsv[0]
-
-        if (useDarkTheme) {
-            // Issue 6/3 fix: increased brightness for visibility in pure black mode
-            val s = (hsv[1] * 0.45f).coerceIn(0.06f, 0.20f)
-            val v = if (pureBlack) 0.18f else 0.12f
-            Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, s, v)))
-        } else {
-            val s = (hsv[1] * 0.30f).coerceIn(0.03f, 0.12f)
-            val v = 0.95f
-            Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, s, v)))
         }
     }
 }

@@ -123,12 +123,6 @@ internal fun easeInCubic(t: Float): Float = t * t * t
 internal fun easeInOutCubic(t: Float): Float =
     if (t < 0.5f) 4f * t * t * t else 1f - (-2f * t + 2f).let { it * it * it } / 2f
 
-internal fun easeOutBack(t: Float, overshoot: Float = 1.5f): Float {
-    val c3 = overshoot + 1f
-    val x = t - 1f
-    return 1f + c3 * x * x * x + overshoot * x * x
-}
-
 internal fun lerpF(a: Float, b: Float, t: Float): Float = a + (b - a) * t
 
 /** Item [index] of [count]'s share of a staggered 0..1 [progress]; each item runs for [length] of it. */

@@ -9,17 +9,14 @@
 
 package re.muwmix.yuma.playback.crossfade
 
-import re.muwmix.yuma.playback.PlaybackConstants
 
 import androidx.media3.common.C
 import androidx.media3.common.Player
-import androidx.media3.exoplayer.ExoPlayer
 import kotlin.math.roundToLong
 import re.muwmix.yuma.audiodsp.AutomixPlan
 import re.muwmix.yuma.audiodsp.CrossfadeTarget
 import re.muwmix.yuma.audiodsp.TrackAnalysisResult
 import re.muwmix.yuma.audiodsp.TransitionPlanner
-import re.muwmix.yuma.audiodsp.advanceCueForElapsed
 import re.muwmix.yuma.playback.MusicService
 import re.muwmix.yuma.playback.crossfadePlanGeneration
 import re.muwmix.yuma.playback.crossfade.isGaplessAlbumTransition
@@ -132,21 +129,6 @@ internal fun MusicService.resolveCrossfadeTarget(): CrossfadeTarget? {
         index = targetIndex,
         mediaId = targetItem.mediaId,
     )
-}
-
-internal fun advanceCueForLateStart(
-    incomingPlayer: ExoPlayer,
-    cueInMs: Long,
-    elapsedBeforeStartMs: Long,
-): Long {
-    if (cueInMs <= 0L || elapsedBeforeStartMs <= 0L) return cueInMs
-    val incomingDuration = incomingPlayer.duration
-    val maxPositionMs = if (incomingDuration != C.TIME_UNSET && incomingDuration > 0L) {
-        incomingDuration - PlaybackConstants.CROSSFADE_END_GUARD_MS
-    } else {
-        null
-    }
-    return advanceCueForElapsed(cueInMs, elapsedBeforeStartMs, maxPositionMs)
 }
 
 internal fun MusicService.resolveCrossfadeTargetIndex(target: CrossfadeTarget): Int {

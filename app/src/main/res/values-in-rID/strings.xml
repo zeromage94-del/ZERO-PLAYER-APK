@@ -223,7 +223,6 @@
     <string name="stream_bypass_proxy_desc">Gunakan IP langsung Anda untuk pemutaran streaming guna menghindari ketidakcocokan IP</string>
     <string name="enable_unison_lyrics">Aktifkan lirik Unison</string>
     <string name="player_and_audio">Pemutar dan audio</string>
-    <string name="audio_quality">Kualitas audio</string>
     <string name="audio_quality_auto">Otomatis</string>
     <string name="audio_quality_high">Tinggi (128 kbps)</string>
     <string name="audio_quality_low">Rendah (48 kbps)</string>
@@ -438,7 +437,6 @@
     <string name="library_playlists_subtitle">Semua playlist Anda, diatur untuk Anda</string>
     <string name="library_artists_subtitle">Semua artis Anda, di satu tempat</string>
     <string name="library_albums_subtitle">Semua album Anda, tersusun rapi</string>
-    <string name="most_played_badge">PALING SERING DIPUTAR</string>
     <string name="play_all">Putar semua</string>
     <string name="sort_ascending">Urutkan menaik</string>
     <string name="shortest_duration">Durasi tersingkat</string>
@@ -478,7 +476,6 @@
     <string name="library_top_mixes_no_recent_history_title">Belum ada histori mix</string>
     <string name="library_top_mixes_no_recent_history">Dengarkan lagu lainnya, kemudian segarkan untuk membuat mix AI dari histori mendengarkan Anda.</string>
     <string name="library_top_mixes_failed">Gagal membuat mix teratas</string>
-    <string name="playback_source">Sumber</string>
     <string name="source_yt_music">YT Music</string>
     <string name="source_flac">FLAC</string>
     <string name="flac_quality_cd">CD (16-bit/44.1 kHz)</string>
@@ -1068,9 +1065,6 @@
     <string name="past_month">Sebulan terakhir</string>
     <string name="past_year">Setahun terakhir</string>
     <string name="top_length">Panjang daftar Teratas Saya</string>
-    <string name="history_duration">Durasi histori</string>
-    <string name="history_duration_desc">Waktu pemutaran minimum agar lagu dihitung sebagai sudah didengarkan</string>
-    <string name="history_duration_seconds">%1$s dtk</string>
     <string name="information">Informasi</string>
     <string name="description">Deskripsi</string>
     <string name="numbers">Angka</string>
@@ -1103,10 +1097,6 @@
     <plurals name="seconds">
         <item quantity="other">%d detik</item>
     </plurals>
-    <string name="audio_crossfade_title">Crossfade</string>
-    <string name="audio_crossfade_description">Tumpang tindihkan lagu berikutnya saat lagu saat ini memudar.</string>
-    <string name="audio_crossfade_dialog_title">Durasi crossfade</string>
-    <string name="audio_crossfade_seconds">%1$s dtk</string>
     <string name="settings_section_player_content">Pemutar &amp; Konten</string>
     <string name="settings_appearance_subtitle">Tema, tata letak, dan gaya visual</string>
     <string name="settings_behavior_title">Perilaku</string>

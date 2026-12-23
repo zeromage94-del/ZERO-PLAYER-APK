@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="playback_source">Źródło</string>
     <string name="source_yt_music">YT Music</string>
     <string name="source_flac">FLAC</string>
     <string name="flac_quality_cd">CD (16-bit/44.1 kHz)</string>
@@ -55,7 +54,6 @@
     <string name="library_playlists_subtitle">Wszystkie twoje playlisty w jednym miejscu</string>
     <string name="library_artists_subtitle">Wszyscy twoi wykonawcy w jednym miejscu</string>
     <string name="library_albums_subtitle">Wszystkie albumy, pod twoją ręką</string>
-    <string name="most_played_badge">NAJCZĘŚCIEJ ODTWARZANE</string>
     <string name="play_all">Odtwórz wszystkie</string>
     <string name="offline_shortcut">Offline</string>
     <string name="cached">W pamięci podręcznej</string>
@@ -444,7 +442,6 @@
     <string name="settings_section_appearance">Interfejs oraz wygląd</string>
     <string name="settings_section_network">Sieć i usługi</string>
     <string name="settings_section_about">O nas i system</string>
-    <string name="audio_quality">Jakość audio</string>
     <string name="audio_quality_auto">Automatyczna</string>
     <string name="audio_quality_highest">Maksymalna (256kbps)</string>
     <string name="audio_quality_high">Wysoka (128 kbps)</string>

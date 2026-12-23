@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="playback_source">ഉറവിടം</string>
     <string name="source_yt_music">യൂട്യൂബ് മ്യൂസിക്</string>
     <string name="source_flac">FLAC</string>
     <string name="flac_quality_cd">സിഡി (16-bit/44.1 kHz)</string>
@@ -53,7 +52,6 @@
     <string name="library_playlists_subtitle">നിങ്ങളുടെ എല്ലാ പ്ലേലിസ്റ്റുകളും, നിങ്ങൾക്കായി ക്രമീകരിച്ചത്</string>
     <string name="library_artists_subtitle">നിങ്ങളുടെ എല്ലാ ആർട്ടിസ്റ്റുകളും, ഒരിടത്ത്</string>
     <string name="library_albums_subtitle">നിങ്ങളുടെ എല്ലാ ആൽബങ്ങളും, മനോഹരമായി ക്രമീകരിച്ചത്</string>
-    <string name="most_played_badge">ഏറ്റവും കൂടുതൽ കേട്ടവ</string>
     <string name="play_all">എല്ലാം പ്ലേ ചെയ്യുക</string>
     <string name="offline_shortcut">ഓഫ്‌ലൈൻ</string>
     <string name="cached">കാഷെ ചെയ്തവ</string>

@@ -6,6 +6,7 @@
 package re.muwmix.yuma.utils
 
 import androidx.compose.runtime.Composable
+import re.muwmix.yuma.constants.EnableCommunityLosslessKey
 import re.muwmix.yuma.constants.EnableLosslessKey
 import re.muwmix.yuma.constants.EnableQobuzKey
 import re.muwmix.yuma.constants.PlaybackSource
@@ -22,10 +23,14 @@ fun rememberCanDownloadFlac(): Boolean {
     val (qobuzAppId) = rememberPreference(QobuzAppIdKey, "")
     val (qobuzAppSecret) = rememberPreference(QobuzAppSecretKey, "")
     val (qobuzUserAuthToken) = rememberPreference(QobuzUserAuthTokenKey, "")
+    val (enableCommunity) = rememberPreference(EnableCommunityLosslessKey, false)
 
-    return (enableLossless || playbackSource == PlaybackSource.FLAC) &&
+    val losslessOn = enableLossless || playbackSource == PlaybackSource.FLAC
+    val ownQobuzReady =
         enableQobuz &&
-        qobuzAppId.isNotBlank() &&
-        qobuzAppSecret.isNotBlank() &&
-        qobuzUserAuthToken.isNotBlank()
+            qobuzAppId.isNotBlank() &&
+            qobuzAppSecret.isNotBlank() &&
+            qobuzUserAuthToken.isNotBlank()
+
+    return losslessOn && (ownQobuzReady || enableCommunity)
 }

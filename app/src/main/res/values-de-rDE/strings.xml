@@ -173,7 +173,6 @@
     <string name="enable_proxy">Proxy aktivieren</string>
     <string name="proxy_type">Proxy-Typ</string>
     <string name="player_and_audio">Player und Audio</string>
-    <string name="audio_quality">Audioqualität</string>
     <string name="audio_quality_auto">Auto</string>
     <string name="audio_quality_high">Hoch</string>
     <string name="audio_quality_low">Niedrig</string>
@@ -310,7 +309,6 @@
     <string name="stream_bypass_proxy">Proxy für Streams umgehen</string>
     <string name="stream_bypass_proxy_desc">Verwendt direkte IP-Adresse für die Stream-Wiedergabe, um eine IP-Diskrepanz zu vermeiden</string>
     <string name="remove_account">Konto entfernen</string>
-    <string name="most_played_badge">MEIST GESPIELT</string>
     <string name="play_all">Spiele alle</string>
     <string name="offline_shortcut">Offline</string>
     <string name="local_files">Lokale Dateien</string>
@@ -448,7 +446,6 @@
     <string name="token_copied">Token in Zwischenablage kopiert</string>
     <string name="saved_accounts">Gespeicherte Konten</string>
     <string name="save_current_account">Aktuelles Konto speichern</string>
-    <string name="playback_source">Quelle</string>
     <string name="source_yt_music">YT Music</string>
     <string name="flac_streaming_quality">FLAC Qualität (Streaming)</string>
     <string name="flac_download_quality">FLAC Qualität (Herunterladen)</string>
@@ -627,7 +624,6 @@
     <string name="past_month">Letzten Monat</string>
     <string name="past_year">Letztes Jahr</string>
     <string name="top_length">Die Länge meiner Topliste</string>
-    <string name="history_duration">Verlaufsdauer</string>
     <string name="information">Information</string>
     <string name="description">Beschreibung</string>
     <string name="numbers">Zahlen</string>
@@ -663,9 +659,6 @@
     <string name="resume_autoscroll">Autoscrollen fortsetzen</string>
     <string name="playlist_private_title">Diese playlist war privat</string>
     <string name="playlist_private_desc">Sie haben auf dies playlist keinen Zugriff.</string>
-    <string name="audio_crossfade_title">Überblendung</string>
-    <string name="audio_crossfade_description">Gestaltet den Übergänge zwischen Liedern durch Überblenden sanfter.</string>
-    <string name="audio_crossfade_dialog_title">Überblendungsdauer</string>
     <string name="history_local_summary">Auf diesem Gerät abgespielt</string>
     <string name="history_remote_summary">Von YouTube Music synchronisiert</string>
     <string name="history_local_empty_title">Kein lokaler Wiedergabeverlauf</string>
@@ -756,7 +749,6 @@
     <string name="android_auto_sort_option_format">%1$s - %2$s</string>
     <string name="empty_album">Leeres Album</string>
     <string name="empty_album_desc">Dieses Album hat keine Songs</string>
-    <string name="audio_crossfade_seconds">%1$s s</string>
     <string name="settings_appearance_subtitle">Themen, Layout und visuelle Stile</string>
     <string name="settings_behavior_title">Verhalten</string>
     <string name="settings_behavior_subtitle">Verlauf, Standardeinstellungen und Datenschutzverhalten</string>

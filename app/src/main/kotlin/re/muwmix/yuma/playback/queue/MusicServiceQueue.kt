@@ -229,9 +229,6 @@ internal fun MusicService.buildPlayNextShuffleOrder(
 internal fun MusicService.startRadioSeamlesslyInternal() =
     queueManager.startRadioSeamlessly()
 
-internal fun MusicService.clearAutomixInternal() =
-    queueManager.clearAutomix()
-
 internal fun MusicService.clearQueueInternal() =
     queueManager.clearQueue()
 

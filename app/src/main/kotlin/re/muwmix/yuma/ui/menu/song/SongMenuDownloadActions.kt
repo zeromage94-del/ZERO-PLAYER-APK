@@ -179,9 +179,26 @@ internal fun SongMenuDownloadItems(
             .getWorkInfosForUniqueWorkFlow("flac_download_${song.id}")
             .collectAsStateWithLifecycle(emptyList())
         val flacWorkState = flacWorkInfos.firstOrNull()?.state
+        val artistStr = song.artists.mapNotNull { it.name.takeIf(String::isNotBlank) }.joinToString(", ")
+        val hasLocalFlac by androidx.compose.runtime.produceState(
+            initialValue = false,
+            key1 = song.id,
+            key2 = flacWorkState,
+        ) {
+            value = flacWorkState == WorkInfo.State.SUCCEEDED ||
+                FlacDownloader.hasHealthyLocalFile(
+                    context = context,
+                    title = song.song.title,
+                    artist = artistStr,
+                    album = song.song.albumName.orEmpty(),
+                    wantsMp3 = false,
+                    songId = song.id,
+                    durationSec = song.song.duration.takeIf { it > 0 },
+                )
+        }
 
-        when (flacWorkState) {
-            WorkInfo.State.RUNNING, WorkInfo.State.ENQUEUED -> {
+        when {
+            flacWorkState == WorkInfo.State.RUNNING || flacWorkState == WorkInfo.State.ENQUEUED -> {
                 NewMenuItem(
                     headlineContent = { Text(text = stringResource(R.string.downloading)) },
                     leadingContent = {
@@ -196,7 +213,7 @@ internal fun SongMenuDownloadItems(
                     count = mutationItemCount,
                 )
             }
-            WorkInfo.State.SUCCEEDED -> {
+            hasLocalFlac -> {
                 NewMenuItem(
                     headlineContent = { Text(text = stringResource(R.string.remove_download)) },
                     leadingContent = {
@@ -210,7 +227,7 @@ internal fun SongMenuDownloadItems(
                             context,
                             song.id,
                             song.song.title,
-                            song.artists.mapNotNull { it.name.takeIf(String::isNotBlank) }.joinToString(", "),
+                            artistStr,
                             song.song.albumName.orEmpty(),
                         )
                     },
@@ -232,7 +249,7 @@ internal fun SongMenuDownloadItems(
                             context,
                             song.id,
                             song.song.title,
-                            song.artists.mapNotNull { it.name.takeIf(String::isNotBlank) }.joinToString(", "),
+                            artistStr,
                             song.song.albumName.orEmpty(),
                         )
                     },

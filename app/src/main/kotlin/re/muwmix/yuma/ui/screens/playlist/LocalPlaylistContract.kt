@@ -23,8 +23,6 @@ internal const val CONTENT_TYPE_LOCAL_PLAYLIST_EMPTY = "empty"
 internal const val CONTENT_TYPE_LOCAL_PLAYLIST_SONG = "local_playlist_song"
 internal const val CONTENT_TYPE_LOCAL_PLAYLIST_SUGGESTIONS = "suggestions"
 
-fun localPlaylistSongKey(mapId: Int, index: Int): Any = "${mapId}_$index"
-fun localPlaylistSongKey(song: PlaylistSong, index: Int): Any = "${song.map.id}_$index"
 
 @Immutable
 data class LocalPlaylistUiState(

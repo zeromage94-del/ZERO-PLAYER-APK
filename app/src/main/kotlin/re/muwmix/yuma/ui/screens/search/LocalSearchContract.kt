@@ -10,9 +10,7 @@ import re.muwmix.yuma.R
 import re.muwmix.yuma.constants.CONTENT_TYPE_LIST
 import re.muwmix.yuma.ui.screens.search.LocalFilter
 
-internal const val CONTENT_TYPE_LOCAL_SEARCH_HEADER = "header"
 internal const val CONTENT_TYPE_LOCAL_SEARCH_ITEM = CONTENT_TYPE_LIST
-internal const val CONTENT_TYPE_LOCAL_SEARCH_EMPTY = "empty"
 
 internal const val KEY_LOCAL_SEARCH_EMPTY = "no_result"
 

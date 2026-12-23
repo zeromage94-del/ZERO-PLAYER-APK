@@ -284,7 +284,6 @@
     <string name="lyrics_text_size">Laulusõnade teksti suurus</string>
     <string name="settings_section_player_content">Pleier ja sisu</string>
     <string name="default_style">Vaikimisi</string>
-    <string name="history_duration">Ajaloo kestus</string>
     <string name="information">Teave</string>
     <string name="description">Kirjeldus</string>
     <string name="numbers">Numbrid</string>
@@ -327,9 +326,6 @@
     <string name="default_lib_chips">Muuda muusikakogu vaikimisi nupukest</string>
     <string name="playlist_private_title">See esitusloend oli privaatne</string>
     <string name="playlist_private_desc">Sul puudub ligipääs sellele esitusloendile.</string>
-    <string name="audio_crossfade_title">Ristsulatus</string>
-    <string name="audio_crossfade_description">Lugude vahetamisek kasutaja sujuvat üleminekut ühelt loolt teisele.</string>
-    <string name="audio_crossfade_dialog_title">Ristsulatuse kestus</string>
     <string name="year_in_music">Aasta muusikas</string>
     <string name="copy">Kopeeri</string>
     <string name="backup_in_progress">Varundamine on töös</string>

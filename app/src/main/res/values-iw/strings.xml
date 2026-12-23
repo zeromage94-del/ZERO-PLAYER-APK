@@ -38,7 +38,6 @@
     <string name="library_playlists_subtitle">כל הפלייליסטים שלך, מאורגנים בשבילך</string>
     <string name="library_artists_subtitle">כל האמנים שלך, במקום אחד</string>
     <string name="library_albums_subtitle">כל האלבומים שלך, מאורגנים פיקס</string>
-    <string name="most_played_badge">המושמע ביותר</string>
     <string name="play_all">נגן הכל</string>
     <string name="offline_shortcut">לא מקוון</string>
     <string name="cached">מאוחסן במטמון</string>
@@ -102,7 +101,6 @@
     <string name="view_album">ראה אלבום</string>
     <string name="repeat_mode_off">מצב חזרה כבוי</string>
     <string name="audio_normalization">נרמול אודיו</string>
-    <string name="audio_quality">איכות השמע</string>
     <string name="change_playlist_cover">שנה את עטיפת הפלייליסט</string>
     <string name="testing_proxy_connection">בודק את חיבור הפרוקסי</string>
     <string name="sort_order_descending">סדר יורד</string>
@@ -812,9 +810,6 @@
     <string name="past_month">בחודש האחרון</string>
     <string name="past_year">בשנה האחרונה</string>
     <string name="top_length">אורך רשימת המובילים שלי</string>
-    <string name="history_duration">משך ההיסטוריה</string>
-    <string name="history_duration_desc">זמן השמעה מינימלי כדי לספור שיר כמושמע</string>
-    <string name="history_duration_seconds">%1$s שניות</string>
     <string name="information">מידע כללי</string>
     <string name="description">תיאור</string>
     <string name="numbers">מספרים</string>

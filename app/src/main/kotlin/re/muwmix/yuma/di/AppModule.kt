@@ -319,15 +319,61 @@ object AppModule {
 
     @Singleton
     @Provides
+    fun provideCommunityLosslessConfig(
+        @ApplicationContext context: Context,
+    ): re.muwmix.yuma.flaccore.community.CommunityLosslessConfig =
+        re.muwmix.yuma.lossless.CommunityLosslessConfigImpl(context)
+
+    @Singleton
+    @Provides
+    fun provideCommunityLosslessSource(
+        baseOkHttpClient: okhttp3.OkHttpClient,
+        config: re.muwmix.yuma.flaccore.community.CommunityLosslessConfig,
+        rateLimiter: re.muwmix.yuma.flaccore.ratelimit.AggregatorRateLimiter,
+    ): re.muwmix.yuma.flaccore.community.CommunityLosslessSource {
+        val client = baseOkHttpClient.newBuilder()
+            .connectTimeout(12, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(25, java.util.concurrent.TimeUnit.SECONDS)
+            .build()
+        return re.muwmix.yuma.flaccore.community.CommunityLosslessSource(
+            httpClient = client,
+            config = config,
+            rateLimiter = rateLimiter,
+        )
+    }
+
+    @Singleton
+    @Provides
+    fun provideCommunityStreamResolver(
+        source: re.muwmix.yuma.flaccore.community.CommunityLosslessSource,
+    ): re.muwmix.yuma.flaccore.community.CommunityStreamResolver =
+        re.muwmix.yuma.flaccore.community.CommunityStreamResolver(source)
+
+    @Singleton
+    @Provides
     fun provideFlacStreamRegistry(
         qbdlxResolver: re.muwmix.yuma.flaccore.streaming.QbdlxStreamResolver,
+        communityResolver: re.muwmix.yuma.flaccore.community.CommunityStreamResolver,
         @ApplicationContext context: Context,
     ): re.muwmix.yuma.flaccore.streaming.FlacStreamRegistry {
         return re.muwmix.yuma.flaccore.streaming.FlacStreamRegistry(
             qbdlx = { q, ql -> qbdlxResolver.resolve(q, ql) },
             qbdlxForDownload = { q, ql -> qbdlxResolver.resolve(q, ql, forDownload = true) },
             providerOrder = { re.muwmix.yuma.lossless.losslessProviderOrder(context) },
-            dynamicResolvers = { emptyMap() },
+            dynamicResolvers = {
+                mapOf(
+                    re.muwmix.yuma.flaccore.community.CommunityStreamResolver.PROVIDER_ID to { q, ql ->
+                        communityResolver.resolve(q, ql, forDownload = false)
+                    },
+                )
+            },
+            dynamicDownloadResolvers = {
+                mapOf(
+                    re.muwmix.yuma.flaccore.community.CommunityStreamResolver.PROVIDER_ID to { q, ql ->
+                        communityResolver.resolve(q, ql, forDownload = true)
+                    },
+                )
+            },
         )
     }
 

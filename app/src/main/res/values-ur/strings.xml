@@ -44,7 +44,6 @@
     <string name="library_playlists_subtitle">آپکے سارے مجموعہ گیت، آپکے لئے منظم کردہ</string>
     <string name="library_artists_subtitle">آپکے سارے کلاکار، اک مرکز پر</string>
     <string name="library_albums_subtitle">آپکے سارے مجموعہ گیت،خوبصورتی سے منظم کردہ</string>
-    <string name="most_played_badge">سب سے زیادہ سنا گیا</string>
     <string name="play_all">سب سنیں</string>
     <string name="offline_shortcut">غیر منسلک</string>
     <string name="cached">کیش شدہ</string>
@@ -327,7 +326,6 @@
     <string name="stream_bypass_proxy_desc">IP کے بے میل سے بچنے کے لئے اپنی سیدھی IP استعمال کریں</string>
     <string name="enable_unison_lyrics">Unison کے بول کو فاعل کریں</string>
     <string name="enable_youlyplus_lyrics">YouLyPlus کے بول کو فاعل کریں</string>
-    <string name="audio_quality">معیار سامعہ</string>
     <string name="audio_quality_auto">خودکار</string>
     <string name="audio_quality_high">اعلیٰ</string>
     <string name="audio_quality_low">کم</string>

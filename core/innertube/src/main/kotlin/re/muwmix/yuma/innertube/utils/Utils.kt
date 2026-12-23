@@ -207,6 +207,4 @@ private fun Char.isIgnorableDurationChar(): Boolean =
     isWhitespace() ||
         Character.getType(this) == Character.FORMAT.toInt()
 
-fun isPrivateId(browseId: String): Boolean = browseId.contains("privately")
-
 private fun String?.normalizedContinuation(): String? = this?.takeUnless(String::isBlank)

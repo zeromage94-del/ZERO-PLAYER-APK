@@ -133,10 +133,6 @@
 -dontwarn java.awt.**
 -dontwarn javax.imageio.**
 -dontwarn javax.swing.**
--keep class org.jaudiotagger.audio.flac.** { *; }
--keep class org.jaudiotagger.tag.flac.** { *; }
--keep class org.jaudiotagger.tag.vorbiscomment.** { *; }
--dontwarn org.jaudiotagger.**
 
 ## Jetpack Glance
 # Keep ActionCallback implementations and their no-arg constructors

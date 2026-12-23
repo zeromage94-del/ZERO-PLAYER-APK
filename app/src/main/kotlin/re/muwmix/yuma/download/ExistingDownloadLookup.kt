@@ -77,22 +77,64 @@ internal object ExistingDownloadLookup {
         songId: String,
         bits: Int?,
         rate: Int?,
+        title: String? = null,
+        artist: String? = null,
     ) {
-        if (songId.isBlank() || bits == null || rate == null || bits <= 0 || rate <= 0) return
-        prefs(context).edit().putString(songId, "$bits:$rate").apply()
+        if (bits == null || rate == null || bits <= 0 || rate <= 0) return
+        val value = "$bits:$rate"
+        val editor = prefs(context).edit()
+        var changed = false
+        if (songId.isNotBlank()) {
+            editor.putString(songId, value)
+            changed = true
+        }
+        val identity = trackKey(title, artist)
+        if (identity != null) {
+            editor.putString(identity, value)
+            changed = true
+        }
+        if (changed) editor.apply()
     }
 
-    /** O arquivo existente já é o melhor que o Qobuz oferece para [songId]. */
+    /** O arquivo existente já é o melhor que o Qobuz oferece para [songId] ou para a mesma faixa ([title]/[artist]). */
     fun sourceKnownNoBetter(
         context: Context,
         songId: String?,
         existing: LibraryCheck.FlacInfo?,
+        title: String? = null,
+        artist: String? = null,
     ): Boolean {
-        if (songId.isNullOrBlank() || existing == null) return false
-        val stored = prefs(context).getString(songId, null) ?: return false
+        if (existing == null) return false
+        val p = prefs(context)
+        val stored =
+            songId?.takeIf(String::isNotBlank)?.let { p.getString(it, null) }
+                ?: trackKey(title, artist)?.let { p.getString(it, null) }
+                ?: return false
         val bits = stored.substringBefore(':').toIntOrNull()
         val rate = stored.substringAfter(':').toIntOrNull()
         return LibraryCheck.sourceIsNoBetter(existing, bits, rate)
+    }
+
+    private fun trackKey(title: String?, artist: String?): String? {
+        if (title.isNullOrBlank() || artist.isNullOrBlank()) return null
+        return LibraryCheck.trackIdentity(title, artist)?.let { "track:$it" }
+    }
+
+    /** Verifica se já existe QUALQUER download equivalente (FLAC, MP3 ou YouTube) no catálogo do aparelho. */
+    suspend fun hasAnyDownloadedTrack(
+        context: Context,
+        title: String,
+        artist: String,
+        durationSec: Int?,
+        album: String?,
+    ): Boolean {
+        val app = context.applicationContext
+        val catalog =
+            runCatching {
+                EntryPointAccessors.fromApplication(app, DownloadedTrackCatalogEntryPoint::class.java).downloadedTrackCatalog()
+            }.getOrNull() ?: return false
+        val tracks = withTimeoutOrNull(CATALOG_WAIT_MS) { catalog.current() } ?: return false
+        return tracks.find(title, artist, durationSec, album) != null
     }
 
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

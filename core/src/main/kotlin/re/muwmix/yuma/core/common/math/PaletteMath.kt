@@ -5,8 +5,6 @@ const val FALLBACK_COLOR_ARGB = 0xFF1DB954.toInt()
 const val MIN_VISIBLE_RGB_SUM = 36
 const val MIN_VISIBLE_PIXEL_ALPHA = 28
 const val ACCURATE_CUTOFF_CHROMA = 3.5
-const val ACCURATE_MIN_HUE_DIFFERENCE = 10
-const val ACCURATE_MAX_HUE_DIFFERENCE = 64
 const val ACCURATE_REPRESENTATIVE_PIXEL_CHROMA_THRESHOLD = 6.0
 const val ACCURATE_CHROMA_ABOVE_WEIGHT = 0.14
 const val ACCURATE_CHROMA_BELOW_WEIGHT = 0.04
@@ -26,8 +24,6 @@ const val MIN_REFINEMENT_PIXEL_RATIO = 0.08
 
 const val GREYSCALE_SATURATION_THRESHOLD = 0.22f
 
-val MESH_HUE_TARGETS = floatArrayOf(25f, -25f, 55f, -55f, 120f, -120f, 180f, 150f, -150f)
-val MESH_VALUE_TARGETS = floatArrayOf(0.82f, 0.74f, 0.68f, 0.6f, 0.86f, 0.7f)
 
 fun hueShift(hue: Float, degrees: Float): Float {
     return ((hue + degrees) % 360f + 360f) % 360f
@@ -49,19 +45,6 @@ fun tuneColorForMesh(
     hsv[2] = (hsv[2] * 0.85f + valueTarget * 0.15f).coerceIn(valueMin, valueMax)
 }
 
-fun tuneColorForMeshSaturation(
-    saturation: Float,
-    saturationMin: Float,
-    saturationBoost: Float,
-): Float = (kotlin.math.max(saturation, saturationMin) * saturationBoost).coerceIn(0f, 1f)
-
-fun tuneColorForMeshValue(
-    value: Float,
-    valueTarget: Float,
-    valueMin: Float,
-    valueMax: Float,
-): Float = (value * 0.85f + valueTarget * 0.15f).coerceIn(valueMin, valueMax)
-
 fun enhanceColorVividness(
     hsv: FloatArray,
     saturationFactor: Float = 1.4f,
@@ -69,12 +52,6 @@ fun enhanceColorVividness(
     hsv[1] = (hsv[1] * saturationFactor).coerceAtMost(1.0f)
     hsv[2] = (hsv[2] * 1.02f).coerceIn(0.32f, 0.88f)
 }
-
-fun enhanceSaturation(saturation: Float, saturationFactor: Float = 1.4f): Float =
-    (saturation * saturationFactor).coerceAtMost(1.0f)
-
-fun enhanceValue(value: Float): Float =
-    (value * 1.02f).coerceIn(0.32f, 0.88f)
 
 fun calculateSaturationFactor(saturation: Float): Float =
     if (saturation > 0.3f) 1.25f else 1.05f

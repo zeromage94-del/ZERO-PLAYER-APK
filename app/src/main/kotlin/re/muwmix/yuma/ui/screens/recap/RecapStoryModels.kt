@@ -116,7 +116,6 @@ internal const val P_ALBUMS = 20
 internal const val P_GENRES = 21
 
 internal val StoryDark = Color(0xFF0C0C0C)
-internal val StoryTextDark = Color(0xFF111111)
 internal val StoryDots = Color(0xFF171717)
 
 internal val Emphasized: Easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)

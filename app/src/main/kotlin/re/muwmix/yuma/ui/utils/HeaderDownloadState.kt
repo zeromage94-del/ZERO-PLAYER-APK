@@ -8,9 +8,7 @@ package re.muwmix.yuma.ui.utils
 
 import android.content.Context
 import androidx.compose.runtime.Immutable
-import androidx.core.net.toUri
 import androidx.media3.exoplayer.offline.Download
-import androidx.media3.exoplayer.offline.DownloadRequest
 import androidx.media3.exoplayer.offline.DownloadService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -23,7 +21,6 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import re.muwmix.yuma.download.DownloadUtil
 import re.muwmix.yuma.playback.ExoDownloadService
-import re.muwmix.yuma.spotify.SpotifyPlaceholders
 
 @Immutable
 sealed interface HeaderDownloadState {
@@ -36,12 +33,6 @@ sealed interface HeaderDownloadState {
         val progress: Float,
     ) : HeaderDownloadState
 }
-
-@Immutable
-data class HeaderDownloadItem(
-    val id: String,
-    val title: String,
-)
 
 /**
  * Downloads e estado do cabeçalho de uma lista, calculados fora da main thread. O mapa é o mesmo enquanto nenhum
@@ -121,41 +112,6 @@ fun headerDownloadState(
 
 private val downloadDispatchScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-fun sendAddMissingDownloads(
-    context: Context,
-    songs: List<HeaderDownloadItem>,
-    downloads: Map<String, Download>,
-) {
-    val itemsToAdd =
-        songs
-            .distinctBy { it.id }
-            .filter { item -> downloads[item.id]?.state.shouldRequestDownload() }
-    if (itemsToAdd.isEmpty()) return
-
-    val appContext = context.applicationContext
-    downloadDispatchScope.launch {
-        itemsToAdd.chunked(30).forEachIndexed { index, batch ->
-            if (index > 0) {
-                delay(40L)
-            }
-            batch.forEach { item ->
-                val downloadRequest =
-                    DownloadRequest
-                        .Builder(item.id, item.id.toUri())
-                        .setCustomCacheKey(item.id)
-                        .setData(item.title.toByteArray())
-                        .build()
-                DownloadService.sendAddDownload(
-                    appContext,
-                    ExoDownloadService::class.java,
-                    downloadRequest,
-                    false,
-                )
-            }
-        }
-    }
-}
-
 fun sendRemoveDownloads(
     context: Context,
     songIds: List<String>,
@@ -181,55 +137,6 @@ fun sendRemoveDownloads(
     }
 }
 
-fun sendPauseDownloads(
-    context: Context,
-    songIds: List<String>,
-) {
-    songIds.distinct().forEach { songId ->
-        DownloadService.sendSetStopReason(
-            context,
-            ExoDownloadService::class.java,
-            songId,
-            COLLECTION_PAUSE_STOP_REASON,
-            false,
-        )
-    }
-}
-
-fun sendResumeDownloads(
-    context: Context,
-    songIds: List<String>,
-    downloads: Map<String, Download>,
-) {
-    songIds.distinct().forEach { songId ->
-        val download = downloads[songId]
-        when (download?.state) {
-            Download.STATE_FAILED -> {
-                SpotifyPlaceholders.clearUnmatched(songId)
-                DownloadService.sendAddDownload(
-                    context,
-                    ExoDownloadService::class.java,
-                    download.request,
-                    false,
-                )
-            }
-
-            Download.STATE_STOPPED,
-            null,
-            ->
-                DownloadService.sendSetStopReason(
-                    context,
-                    ExoDownloadService::class.java,
-                    songId,
-                    DOWNLOAD_STOP_REASON_NONE,
-                    false,
-                )
-
-            else -> Unit
-        }
-    }
-}
-
 fun activeDownloadIds(
     songIds: List<String>,
     downloads: Map<String, Download>,
@@ -247,21 +154,4 @@ fun activeDownloadIds(
         }
     }
 
-fun hasActiveDownloads(
-    songIds: List<String>,
-    downloads: Map<String, Download>,
-): Boolean = activeDownloadIds(songIds, downloads).isNotEmpty()
-
-private fun Int?.shouldRequestDownload(): Boolean =
-    when (this) {
-        Download.STATE_COMPLETED,
-        Download.STATE_QUEUED,
-        Download.STATE_DOWNLOADING,
-        Download.STATE_RESTARTING,
-        -> false
-
-        else -> true
-    }
-
 private const val DOWNLOAD_STOP_REASON_NONE = 0
-private const val COLLECTION_PAUSE_STOP_REASON = 1

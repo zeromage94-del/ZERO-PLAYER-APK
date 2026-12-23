@@ -182,21 +182,6 @@ fun NewMenuItem(
 }
 
 @Composable
-fun NewMenuSectionHeader(
-    text: String,
-    modifier: Modifier = Modifier,
-) {
-    val colors = LocalYumaColors.current
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight.Bold,
-        color = colors.textSecondary,
-        modifier = modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-    )
-}
-
-@Composable
 fun NewActionGrid(
     actions: List<NewAction>,
     modifier: Modifier = Modifier,
@@ -258,67 +243,6 @@ data class NewAction(
     val backgroundColor: Color = Color.Unspecified,
     val contentColor: Color = Color.Unspecified,
 )
-
-@Composable
-fun NewMenuContent(
-    headerContent: @Composable (() -> Unit)? = null,
-    actionGrid: @Composable (() -> Unit)? = null,
-    menuItems: @Composable (() -> Unit)? = null,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        headerContent?.invoke()
-        actionGrid?.invoke()
-        menuItems?.invoke()
-    }
-}
-
-@Composable
-fun NewIconButton(
-    icon: @Composable () -> Unit,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    backgroundColor: Color = Color.Unspecified,
-    contentColor: Color = Color.Unspecified,
-) {
-    val colors = LocalYumaColors.current
-    val containerColor = if (backgroundColor.isSpecified) backgroundColor else colors.glassBorder.copy(alpha = 0.10f)
-    val iconContentColor = if (contentColor.isSpecified) contentColor else colors.textPrimary
-
-    Box(
-        modifier = modifier
-            .size(40.dp)
-            .yumaClickable(enabled = enabled, onClick = onClick)
-            .yumaGlassCard(
-                shape = RoundedCornerShape(12.dp),
-                backgroundColor = containerColor,
-                borderColor = Color.Transparent,
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        icon()
-    }
-}
-
-@Composable
-fun NewMenuContainer(
-    content: @Composable () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 32.dp),
-    ) {
-        content()
-    }
-}
 
 @Composable
 fun MenuSurfaceSection(

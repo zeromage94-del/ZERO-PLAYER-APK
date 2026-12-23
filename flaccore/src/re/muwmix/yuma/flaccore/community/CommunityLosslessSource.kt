@@ -1,0 +1,627 @@
+package re.muwmix.yuma.flaccore.community
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import re.muwmix.yuma.flaccore.FlacLogger
+import re.muwmix.yuma.flaccore.model.TrackQuery
+import re.muwmix.yuma.flaccore.qobuz.QobuzCandidateMatcher
+import re.muwmix.yuma.flaccore.ratelimit.AggregatorRateLimiter
+import re.muwmix.yuma.flaccore.streaming.FlacTrackInfo
+import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+
+data class CommunityResolvedStream(
+    val backend: CommunityBackend,
+    val url: String,
+    val codec: String,
+    val bitDepth: Int,
+    val sampleRateHz: Int,
+    val confidence: Float,
+    val coverArtUrl: String?,
+    val sourceTrackId: String,
+    val trackInfo: FlacTrackInfo? = null,
+)
+
+/**
+ * Motor comunitário lossless/MP3 320 sem conta própria, reunindo os adaptadores de:
+ * - MuSicX (`Monokenny`, `TrypT HiFi`, `Squid`, `Jumo`)
+ * - Echo Music `lossless-extension` (`Qobuz-DL`, `Monochrome`, `Instable`, `Custom Server`)
+ *
+ * Mantém circuit breaker / cooldown automático por backend após 403/captcha/429/5xx, usa o mesmo
+ * [QobuzCandidateMatcher] rigoroso do Zero Player (ISRC + título + artista + duração) e funciona em
+ * conjunto com a conta própria do usuário (Qobuz Direto) via [re.muwmix.yuma.flaccore.streaming.FlacStreamRegistry].
+ */
+class CommunityLosslessSource(
+    private val httpClient: OkHttpClient,
+    private val config: CommunityLosslessConfig,
+    private val rateLimiter: AggregatorRateLimiter,
+    private val baseUrlOverrides: Map<CommunityBackend, String> = emptyMap(),
+) {
+    private val logger = FlacLogger(TAG)
+    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+
+    internal var clockMs: () -> Long = { System.currentTimeMillis() }
+
+    private val cooldownUntilMs = ConcurrentHashMap<CommunityBackend, Long>()
+    private val consecutiveFailures = ConcurrentHashMap<CommunityBackend, Int>()
+
+    private val searchCacheLock = Any()
+    private val searchCache = object : LinkedHashMap<String, CandidateTrack>(256, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, CandidateTrack>?): Boolean =
+            size > SEARCH_CACHE_MAX
+    }
+
+    suspend fun isEnabled(): Boolean = config.losslessEnabled() && config.enabled()
+
+    suspend fun resolveImmediate(query: TrackQuery, requestedQuality: Int): CommunityResolvedStream? {
+        if (!isEnabled()) return null
+        return resolveInternal(query, requestedQuality, bypassRateLimit = true)
+    }
+
+    suspend fun resolveForDownload(query: TrackQuery, requestedQuality: Int): CommunityResolvedStream? {
+        if (!isEnabled()) return null
+        return resolveInternal(query, requestedQuality, bypassRateLimit = false)
+    }
+
+    /** Limpa cooldowns manualmente (ex.: após usuário testar servidores). */
+    fun resetCooldowns() {
+        cooldownUntilMs.clear()
+        consecutiveFailures.clear()
+    }
+
+    private suspend fun resolveInternal(
+        query: TrackQuery,
+        requestedQuality: Int,
+        bypassRateLimit: Boolean,
+    ): CommunityResolvedStream? {
+        val selected = config.selectedBackend()
+        val region = config.region().trim().uppercase(Locale.US).ifBlank { "US" }
+        val customUrl = sanitizeBaseUrl(config.customServerUrl())
+
+        val backendsToTry = buildBackendOrder(selected, customUrl)
+        if (backendsToTry.isEmpty()) return null
+
+        val now = clockMs()
+        for (backend in backendsToTry) {
+            val blockedUntil = cooldownUntilMs[backend] ?: 0L
+            if (blockedUntil > now) {
+                logger.d("skipping ${backend.id} (cooldown ${(blockedUntil - now) / 1000}s)")
+                continue
+            }
+            if (!bypassRateLimit && !rateLimiter.acquireWaiting(rateLimitKey(backend))) {
+                continue
+            }
+            val baseUrl = resolveBaseUrl(backend, customUrl) ?: continue
+            val resolved =
+                try {
+                    resolveWithBackend(backend, baseUrl, query, requestedQuality, region)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: BackendTroubleException) {
+                    recordTrouble(backend, e.cooldownMs, e.message ?: "error")
+                    rateLimiter.reportFailure(rateLimitKey(backend))
+                    null
+                } catch (e: Exception) {
+                    recordTrouble(backend, DEFAULT_ERROR_COOLDOWN_MS, e.message ?: e.javaClass.simpleName)
+                    rateLimiter.reportFailure(rateLimitKey(backend))
+                    null
+                }
+
+            if (resolved != null) {
+                consecutiveFailures.remove(backend)
+                cooldownUntilMs.remove(backend)
+                rateLimiter.reportSuccess(rateLimitKey(backend))
+                logger.i("${backend.id} served '${query.title}' (${resolved.codec} ${resolved.bitDepth}b/${resolved.sampleRateHz}Hz)")
+                return resolved
+            }
+        }
+        return null
+    }
+
+    internal fun buildBackendOrder(
+        selected: CommunityBackend,
+        customUrl: String?,
+    ): List<CommunityBackend> =
+        when (selected) {
+            CommunityBackend.AUTO -> buildList {
+                if (!customUrl.isNullOrBlank()) add(CommunityBackend.CUSTOM)
+                addAll(CommunityBackend.AUTO_FAILOVER_ORDER)
+            }
+            CommunityBackend.CUSTOM -> if (!customUrl.isNullOrBlank()) listOf(CommunityBackend.CUSTOM) else emptyList()
+            else -> listOf(selected)
+        }
+
+    private fun resolveBaseUrl(backend: CommunityBackend, customUrl: String?): String? {
+        baseUrlOverrides[backend]?.let { return sanitizeBaseUrl(it) }
+        return if (backend == CommunityBackend.CUSTOM) customUrl else backend.defaultBaseUrl.takeIf(String::isNotBlank)
+    }
+
+    private suspend fun resolveWithBackend(
+        backend: CommunityBackend,
+        baseUrl: String,
+        query: TrackQuery,
+        requestedQuality: Int,
+        region: String,
+    ): CommunityResolvedStream? = withContext(Dispatchers.IO) {
+        when (backend) {
+            CommunityBackend.MONOKENNY,
+            CommunityBackend.TRYPT,
+            CommunityBackend.SQUID,
+            CommunityBackend.QOBUZ_DL,
+            CommunityBackend.CUSTOM,
+            -> resolveQobuzDlStyle(backend, baseUrl, query, requestedQuality, region)
+
+            CommunityBackend.JUMO -> resolveJumo(baseUrl, query, requestedQuality, region)
+            CommunityBackend.MONOCHROME -> resolveMonochrome(baseUrl, query)
+            CommunityBackend.INSTABLE -> resolveInstable(baseUrl, query, requestedQuality)
+            CommunityBackend.AUTO -> null
+        }
+    }
+
+    private fun resolveQobuzDlStyle(
+        backend: CommunityBackend,
+        baseUrl: String,
+        query: TrackQuery,
+        requestedQuality: Int,
+        region: String,
+    ): CommunityResolvedStream? {
+        val track = findCandidate(backend, query) { term ->
+            val url = "$baseUrl/api/get-music".toHttpUrlOrNull()
+                ?.newBuilder()
+                ?.addQueryParameter("q", term)
+                ?.addQueryParameter("offset", "0")
+                ?.build()
+                ?: return@findCandidate emptyList()
+            val req = Request.Builder()
+                .url(url)
+                .get()
+                .header("Accept", "application/json")
+                .header("User-Agent", BROWSER_USER_AGENT)
+                .header("Referer", "$baseUrl/")
+                .apply {
+                    if (backend == CommunityBackend.SQUID || backend == CommunityBackend.TRYPT) {
+                        header("Token-Country", region)
+                    }
+                }
+                .build()
+            val root = executeJson(req, backend) ?: return@findCandidate emptyList()
+            if (root.optBoolean("success") == false) {
+                val err = root.optString("error").orEmpty()
+                if (err.contains("captcha", ignoreCase = true)) {
+                    throw BackendTroubleException("captcha required", CAPTCHA_COOLDOWN_MS)
+                }
+                return@findCandidate emptyList()
+            }
+            val items = root.optObject("data")?.optObject("tracks")?.optArray("items") ?: return@findCandidate emptyList()
+            parseQobuzItems(items)
+        } ?: return null
+
+        for (quality in qualityFallbackOrder(requestedQuality)) {
+            val url = "$baseUrl/api/download-music".toHttpUrlOrNull()
+                ?.newBuilder()
+                ?.addQueryParameter("track_id", track.id)
+                ?.addQueryParameter("quality", quality.toString())
+                ?.build()
+                ?: continue
+            val req = Request.Builder()
+                .url(url)
+                .get()
+                .header("Accept", "application/json")
+                .header("Accept-Language", "en-US,en;q=0.9")
+                .header("User-Agent", BROWSER_USER_AGENT)
+                .header("Origin", baseUrl)
+                .header("Referer", "$baseUrl/")
+                .apply {
+                    if (backend == CommunityBackend.SQUID || backend == CommunityBackend.TRYPT) {
+                        header("Token-Country", region)
+                    }
+                }
+                .build()
+            val root = executeJson(req, backend) ?: continue
+            if (root.optBoolean("success") == false) {
+                val err = root.optString("error").orEmpty()
+                if (err.contains("captcha", ignoreCase = true)) {
+                    throw BackendTroubleException("captcha required", CAPTCHA_COOLDOWN_MS)
+                }
+                continue
+            }
+            val data = root.optObject("data")
+            val streamUrl = data?.optString("url") ?: root.optString("url")
+            if (streamUrl.isNullOrBlank() || !isAllowedStreamUrl(streamUrl)) continue
+            val bitDepth = data?.optInt("bit_depth") ?: root.optInt("bit_depth") ?: track.bitDepth ?: if (quality >= 7) 24 else 16
+            val samplingRateKhz = data?.optDouble("sampling_rate") ?: root.optDouble("sampling_rate") ?: track.samplingRateKhz
+            val sampleRateHz = samplingRateKhz?.takeIf { it > 0.0 }?.let { (it * 1000.0).toInt() } ?: 44_100
+            val codec = if (quality == 5) "mp3" else "flac"
+            return CommunityResolvedStream(
+                backend = backend,
+                url = streamUrl,
+                codec = codec,
+                bitDepth = if (codec == "mp3") 16 else bitDepth,
+                sampleRateHz = sampleRateHz,
+                confidence = track.confidence,
+                coverArtUrl = track.coverArtUrl,
+                sourceTrackId = track.id,
+                trackInfo = track.trackInfo,
+            )
+        }
+        return null
+    }
+
+    private fun resolveJumo(
+        baseUrl: String,
+        query: TrackQuery,
+        requestedQuality: Int,
+        region: String,
+    ): CommunityResolvedStream? {
+        val jumoRegion = if (region in JUMO_REGIONS) region else "FR"
+        val track = findCandidate(CommunityBackend.JUMO, query) { term ->
+            val url = "$baseUrl/search".toHttpUrlOrNull()
+                ?.newBuilder()
+                ?.addQueryParameter("query", term)
+                ?.addQueryParameter("offset", "0")
+                ?.addQueryParameter("limit", "25")
+                ?.addQueryParameter("region", jumoRegion)
+                ?.build()
+                ?: return@findCandidate emptyList()
+            val req = Request.Builder()
+                .url(url)
+                .get()
+                .header("Accept", "application/json")
+                .header("User-Agent", BROWSER_USER_AGENT)
+                .build()
+            val root = executeJson(req, CommunityBackend.JUMO) ?: return@findCandidate emptyList()
+            if (root.optBoolean("success") == false) return@findCandidate emptyList()
+            val items = root.optObject("data")?.optObject("tracks")?.optArray("items") ?: return@findCandidate emptyList()
+            parseQobuzItems(items)
+        } ?: return null
+
+        for (quality in qualityFallbackOrder(requestedQuality)) {
+            val url = "$baseUrl/fetch".toHttpUrlOrNull()
+                ?.newBuilder()
+                ?.addQueryParameter("track_id", track.id)
+                ?.addQueryParameter("format_id", quality.toString())
+                ?.addQueryParameter("region", jumoRegion)
+                ?.build()
+                ?: continue
+            val req = Request.Builder()
+                .url(url)
+                .get()
+                .header("Accept", "application/json,text/plain,*/*")
+                .header("Origin", baseUrl)
+                .header("Referer", "$baseUrl/")
+                .header("User-Agent", BROWSER_USER_AGENT)
+                .build()
+            val root = executeJson(req, CommunityBackend.JUMO) ?: continue
+            if (root.optBoolean("previewDetected") == true) continue
+            if (!root.optString("error").isNullOrBlank()) continue
+            val streamUrl = root.optString("directUrl") ?: root.optString("url")
+            if (streamUrl.isNullOrBlank() || !isAllowedStreamUrl(streamUrl)) continue
+            val bitDepth = root.optInt("bit_depth") ?: track.bitDepth ?: if (quality >= 7) 24 else 16
+            val sampleRateHz = root.optDouble("sampling_rate")?.takeIf { it > 0.0 }?.let { (it * 1000.0).toInt() }
+                ?: track.samplingRateKhz?.takeIf { it > 0.0 }?.let { (it * 1000.0).toInt() }
+                ?: 44_100
+            val mime = root.optString("mime_type").orEmpty().lowercase(Locale.US)
+            val codec = if (quality == 5 || mime.contains("mpeg") || mime.contains("mp3")) "mp3" else "flac"
+            return CommunityResolvedStream(
+                backend = CommunityBackend.JUMO,
+                url = streamUrl,
+                codec = codec,
+                bitDepth = if (codec == "mp3") 16 else bitDepth,
+                sampleRateHz = sampleRateHz,
+                confidence = track.confidence,
+                coverArtUrl = track.coverArtUrl,
+                sourceTrackId = root.optString("resolvedTrackId") ?: track.id,
+                trackInfo = track.trackInfo,
+            )
+        }
+        return null
+    }
+
+    private fun resolveMonochrome(
+        baseUrl: String,
+        query: TrackQuery,
+    ): CommunityResolvedStream? {
+        val track = findCandidate(CommunityBackend.MONOCHROME, query) { term ->
+            val url = "$baseUrl/search/tracks".toHttpUrlOrNull()
+                ?.newBuilder()
+                ?.addQueryParameter("q", term)
+                ?.addQueryParameter("limit", "15")
+                ?.build()
+                ?: return@findCandidate emptyList()
+            val req = Request.Builder()
+                .url(url)
+                .get()
+                .header("Accept", "application/json")
+                .header("User-Agent", BROWSER_USER_AGENT)
+                .build()
+            val root = executeJson(req, CommunityBackend.MONOCHROME) ?: return@findCandidate emptyList()
+            val items = root.optArray("tracks") ?: return@findCandidate emptyList()
+            items.mapNotNull { elem ->
+                val obj = elem as? JsonObject ?: return@mapNotNull null
+                val id = obj.optString("id") ?: obj.optString("trackId") ?: return@mapNotNull null
+                if (!SAFE_TRACK_ID_REGEX.matches(id)) return@mapNotNull null
+                val title = obj.optString("title")?.trim()?.takeIf(String::isNotEmpty) ?: return@mapNotNull null
+                val artists = obj.optArray("artistNames")
+                    ?.mapNotNull { (it as? JsonPrimitive)?.content?.takeIf(String::isNotBlank) }
+                    ?.joinToString(", ")
+                    .orEmpty()
+                val durationSec = obj.optInt("duration")?.let { raw -> if (raw > 3600) raw / 1000 else raw } ?: 0
+                val cover = obj.optString("artwork")
+                ParsedCandidate(
+                    id = id,
+                    title = title,
+                    version = null,
+                    artist = artists,
+                    isrc = obj.optString("isrc"),
+                    durationSec = durationSec,
+                    streamable = true,
+                    bitDepth = 16,
+                    samplingRateKhz = 44.1,
+                    coverArtUrl = cover,
+                    trackInfo = FlacTrackInfo(album = obj.optString("album"), isrc = obj.optString("isrc")),
+                )
+            }
+        } ?: return null
+
+        val streamUrl = "$baseUrl/track/${track.id}"
+        if (!isAllowedStreamUrl(streamUrl)) return null
+        return CommunityResolvedStream(
+            backend = CommunityBackend.MONOCHROME,
+            url = streamUrl,
+            codec = "flac",
+            bitDepth = 16,
+            sampleRateHz = 44_100,
+            confidence = track.confidence,
+            coverArtUrl = track.coverArtUrl,
+            sourceTrackId = track.id,
+            trackInfo = track.trackInfo,
+        )
+    }
+
+    private fun resolveInstable(
+        baseUrl: String,
+        query: TrackQuery,
+        requestedQuality: Int,
+    ): CommunityResolvedStream? {
+        val track = findCandidate(CommunityBackend.INSTABLE, query) { term ->
+            val url = "$baseUrl/api/search".toHttpUrlOrNull()
+                ?.newBuilder()
+                ?.addQueryParameter("q", term)
+                ?.build()
+                ?: return@findCandidate emptyList()
+            val req = Request.Builder()
+                .url(url)
+                .get()
+                .header("Accept", "application/json")
+                .header("User-Agent", BROWSER_USER_AGENT)
+                .header("Origin", baseUrl)
+                .header("Referer", "$baseUrl/")
+                .build()
+            val root = executeJson(req, CommunityBackend.INSTABLE) ?: return@findCandidate emptyList()
+            if (root.optBoolean("success") == false) return@findCandidate emptyList()
+            val items = root.optObject("data")?.optObject("tracks")?.optArray("items") ?: return@findCandidate emptyList()
+            parseQobuzItems(items)
+        } ?: return null
+
+        for (quality in qualityFallbackOrder(requestedQuality)) {
+            val url = "$baseUrl/api/player/stream/${track.id}".toHttpUrlOrNull()
+                ?.newBuilder()
+                ?.addQueryParameter("quality", quality.toString())
+                ?.build()
+                ?: continue
+            val req = Request.Builder()
+                .url(url)
+                .get()
+                .header("Accept", "application/json")
+                .header("User-Agent", BROWSER_USER_AGENT)
+                .header("Origin", baseUrl)
+                .header("Referer", "$baseUrl/")
+                .build()
+            val root = executeJson(req, CommunityBackend.INSTABLE) ?: continue
+            val streamUrl = root.optString("url")
+            if (streamUrl.isNullOrBlank() || !isAllowedStreamUrl(streamUrl)) continue
+            val mime = root.optString("mimeType").orEmpty().lowercase(Locale.US)
+            val codec = if (quality == 5 || mime.contains("mpeg") || mime.contains("mp3")) "mp3" else "flac"
+            return CommunityResolvedStream(
+                backend = CommunityBackend.INSTABLE,
+                url = streamUrl,
+                codec = codec,
+                bitDepth = if (codec == "mp3") 16 else (track.bitDepth ?: if (quality >= 7) 24 else 16),
+                sampleRateHz = track.samplingRateKhz?.takeIf { it > 0.0 }?.let { (it * 1000.0).toInt() } ?: 44_100,
+                confidence = track.confidence,
+                coverArtUrl = track.coverArtUrl,
+                sourceTrackId = track.id,
+                trackInfo = track.trackInfo,
+            )
+        }
+        return null
+    }
+
+    private fun parseQobuzItems(items: JsonArray): List<ParsedCandidate> =
+        items.mapNotNull { elem ->
+            val obj = elem as? JsonObject ?: return@mapNotNull null
+            val id = obj.optString("id") ?: return@mapNotNull null
+            val title = obj.optString("title")?.trim()?.takeIf(String::isNotEmpty) ?: return@mapNotNull null
+            val version = obj.optString("version")?.takeIf(String::isNotBlank)
+            val artist = obj.optObject("performer")?.optString("name")
+                ?: obj.optObject("artist")?.optString("name")
+                ?: obj.optObject("album")?.optObject("artist")?.optString("name")
+                ?: ""
+            val albumObj = obj.optObject("album")
+            val imageObj = albumObj?.optObject("image")
+            val cover = imageObj?.optString("large") ?: imageObj?.optString("thumbnail") ?: imageObj?.optString("small")
+            val streamable = obj.optBoolean("streamable") ?: obj.optBoolean("downloadable") ?: true
+            val duration = obj.optInt("duration") ?: 0
+            ParsedCandidate(
+                id = id,
+                title = title,
+                version = version,
+                artist = artist,
+                isrc = obj.optString("isrc"),
+                durationSec = duration,
+                streamable = streamable,
+                bitDepth = obj.optInt("maximum_bit_depth"),
+                samplingRateKhz = obj.optDouble("maximum_sampling_rate"),
+                coverArtUrl = cover,
+                trackInfo = FlacTrackInfo(
+                    album = albumObj?.optString("title"),
+                    trackNumber = obj.optInt("track_number"),
+                    discNumber = obj.optInt("media_number"),
+                    releaseDate = albumObj?.optString("release_date_original"),
+                    genre = albumObj?.optObject("genre")?.optString("name"),
+                    isrc = obj.optString("isrc"),
+                ),
+            )
+        }
+
+    private fun findCandidate(
+        backend: CommunityBackend,
+        query: TrackQuery,
+        searchFn: (String) -> List<ParsedCandidate>,
+    ): CandidateTrack? {
+        val cacheKey = "${backend.id}|${query.isrc?.uppercase(Locale.US).orEmpty()}|${query.artist.lowercase(Locale.US)}|${query.title.lowercase(Locale.US)}|${query.durationMs?.div(1000) ?: 0}"
+        synchronized(searchCacheLock) {
+            searchCache[cacheKey]?.let { return it }
+        }
+        for (term in query.searchTerms().take(2)) {
+            val candidates = searchFn(term)
+            val best = candidates
+                .map { cand ->
+                    val score = QobuzCandidateMatcher.confidence(
+                        query = query,
+                        candTitle = cand.title,
+                        candVersion = cand.version,
+                        candArtist = cand.artist,
+                        candIsrc = cand.isrc,
+                        candDurationSec = cand.durationSec,
+                        candStreamable = cand.streamable,
+                    )
+                    cand to score
+                }
+                .filter { it.second >= QobuzCandidateMatcher.MIN_CONFIDENCE }
+                .maxByOrNull { it.second }
+            if (best != null) {
+                val matched = CandidateTrack(
+                    id = best.first.id,
+                    confidence = best.second,
+                    bitDepth = best.first.bitDepth,
+                    samplingRateKhz = best.first.samplingRateKhz,
+                    coverArtUrl = best.first.coverArtUrl,
+                    trackInfo = best.first.trackInfo,
+                )
+                synchronized(searchCacheLock) { searchCache[cacheKey] = matched }
+                return matched
+            }
+        }
+        return null
+    }
+
+    private fun executeJson(request: Request, backend: CommunityBackend): JsonObject? {
+        httpClient.newCall(request).execute().use { response ->
+            val code = response.code
+            val body = response.body.string()
+            if (code == 403 || code == 429) {
+                throw BackendTroubleException("${backend.id} HTTP $code", CAPTCHA_COOLDOWN_MS)
+            }
+            if (code >= 500) {
+                throw BackendTroubleException("${backend.id} HTTP $code", DEFAULT_ERROR_COOLDOWN_MS)
+            }
+            if (!response.isSuccessful || body.isBlank()) return null
+            return runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull()
+        }
+    }
+
+    private fun recordTrouble(backend: CommunityBackend, cooldownMs: Long, reason: String) {
+        val count = consecutiveFailures.merge(backend, 1) { a, b -> a + b } ?: 1
+        if (cooldownMs >= CAPTCHA_COOLDOWN_MS || count >= FAILURE_THRESHOLD) {
+            val until = clockMs() + cooldownMs
+            cooldownUntilMs[backend] = until
+            consecutiveFailures.remove(backend)
+            logger.w("${backend.id} entered cooldown (${cooldownMs / 1000}s): $reason")
+        } else {
+            logger.w("${backend.id} failure #$count: $reason")
+        }
+    }
+
+    private fun rateLimitKey(backend: CommunityBackend): String = "community_${backend.id}"
+
+    private class BackendTroubleException(message: String, val cooldownMs: Long) : RuntimeException(message)
+
+    private data class ParsedCandidate(
+        val id: String,
+        val title: String,
+        val version: String?,
+        val artist: String,
+        val isrc: String?,
+        val durationSec: Int,
+        val streamable: Boolean,
+        val bitDepth: Int?,
+        val samplingRateKhz: Double?,
+        val coverArtUrl: String?,
+        val trackInfo: FlacTrackInfo?,
+    )
+
+    private data class CandidateTrack(
+        val id: String,
+        val confidence: Float,
+        val bitDepth: Int?,
+        val samplingRateKhz: Double?,
+        val coverArtUrl: String?,
+        val trackInfo: FlacTrackInfo?,
+    )
+
+    companion object {
+        private const val TAG = "CommunityLossless"
+        const val BROWSER_USER_AGENT =
+            "Mozilla/5.0 (Linux; Android 14; Pixel 8 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Mobile Safari/537.36"
+        private val JUMO_REGIONS = setOf("FR", "NL", "NZ", "JP")
+        private val SAFE_TRACK_ID_REGEX = Regex("^[A-Za-z0-9_-]+$")
+        private const val SEARCH_CACHE_MAX = 256
+        private const val FAILURE_THRESHOLD = 2
+        private const val DEFAULT_ERROR_COOLDOWN_MS = 2 * 60_000L
+        private const val CAPTCHA_COOLDOWN_MS = 5 * 60_000L
+
+        internal fun qualityFallbackOrder(requestedQuality: Int): List<Int> =
+            when (requestedQuality) {
+                5 -> listOf(5)
+                6 -> listOf(6)
+                7 -> listOf(7, 6)
+                else -> listOf(27, 7, 6)
+            }
+
+        internal fun sanitizeBaseUrl(raw: String?): String? {
+            val trimmed = raw?.trim()?.trimEnd('/')?.takeIf(String::isNotEmpty) ?: return null
+            val parsed = trimmed.toHttpUrlOrNull() ?: return null
+            if (parsed.scheme != "https" && parsed.scheme != "http") return null
+            return trimmed
+        }
+
+        internal fun isAllowedStreamUrl(url: String): Boolean {
+            val parsed = url.toHttpUrlOrNull() ?: return false
+            return parsed.scheme == "https" || parsed.scheme == "http"
+        }
+    }
+}
+
+private fun JsonObject.optObject(key: String): JsonObject? = this[key] as? JsonObject
+private fun JsonObject.optArray(key: String): JsonArray? = this[key] as? JsonArray
+private fun JsonObject.optString(key: String): String? =
+    (this[key] as? JsonPrimitive)?.takeIf { it.isString || it.content != "null" }?.content?.takeIf { it != "null" }
+private fun JsonObject.optInt(key: String): Int? = (this[key] as? JsonPrimitive)?.intOrNull
+private fun JsonObject.optDouble(key: String): Double? = (this[key] as? JsonPrimitive)?.doubleOrNull
+private fun JsonObject.optBoolean(key: String): Boolean? = (this[key] as? JsonPrimitive)?.booleanOrNull

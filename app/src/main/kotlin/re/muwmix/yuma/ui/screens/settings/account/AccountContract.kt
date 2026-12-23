@@ -7,44 +7,11 @@
 package re.muwmix.yuma.ui.screens.settings
 
 import androidx.compose.runtime.Immutable
-import re.muwmix.yuma.constants.AccountChannelHandleKey
-import re.muwmix.yuma.constants.AccountEmailKey
-import re.muwmix.yuma.constants.AccountNameKey
-import re.muwmix.yuma.constants.DataSyncIdKey
-import re.muwmix.yuma.constants.ForceSyncOnAccountSwitchKey
-import re.muwmix.yuma.constants.HideYtmLikedSongsKey
-import re.muwmix.yuma.constants.InnerTubeCookieKey
-import re.muwmix.yuma.constants.SavedAccountsKey
-import re.muwmix.yuma.constants.SelectedYtmPlaylistsKey
-import re.muwmix.yuma.constants.ShowSpotifyPlaylistsKey
-import re.muwmix.yuma.constants.SpotifySyncLikesKey
-import re.muwmix.yuma.constants.UseLoginForBrowse
-import re.muwmix.yuma.constants.UseSpotifyHomeKey
-import re.muwmix.yuma.constants.VisitorDataKey
-import re.muwmix.yuma.constants.YtmSyncKey
 import re.muwmix.yuma.spotify.SpotifyAccountUiState
 import re.muwmix.yuma.utils.SavedAccount
 import re.muwmix.yuma.utils.SavedAccountCollection
 import re.muwmix.yuma.home.state.AccountChannelUiModel
 import re.muwmix.yuma.home.state.AccountChannelsState
-
-internal object AccountContract {
-    val NameKey = AccountNameKey
-    val EmailKey = AccountEmailKey
-    val ChannelHandleKey = AccountChannelHandleKey
-    val CookieKey = InnerTubeCookieKey
-    val VisitorData = VisitorDataKey
-    val SyncIdKey = DataSyncIdKey
-    val LoginForBrowse = UseLoginForBrowse
-    val YtmSync = YtmSyncKey
-    val ForceSyncOnSwitch = ForceSyncOnAccountSwitchKey
-    val SelectedYtmPlaylists = SelectedYtmPlaylistsKey
-    val SavedAccounts = SavedAccountsKey
-    val ShowSpotifyPlaylists = ShowSpotifyPlaylistsKey
-    val SpotifyHome = UseSpotifyHomeKey
-    val SpotifySyncLikes = SpotifySyncLikesKey
-    val HideYtmLikedSongs = HideYtmLikedSongsKey
-}
 
 @Immutable
 data class TokenEditorDialogState(
@@ -154,13 +121,6 @@ data class AccountDialogsActions(
     val onNoThanksUnsavedAccount: () -> Unit = {},
     val onSaveYesUnsavedAccount: () -> Unit = {},
 )
-
-fun hasVisibleSecureDetails(
-    innerTubeCookie: String,
-    visitorData: String,
-    dataSyncId: String,
-    poToken: String,
-): Boolean = innerTubeCookie.isNotBlank() || visitorData.isNotBlank() || dataSyncId.isNotBlank() || poToken.isNotBlank()
 
 /** Prévia de um segredo (cookie/token): nunca mostra o conteúdo, só o tamanho e os 4 últimos caracteres. */
 fun previewSecureValue(value: String): String {

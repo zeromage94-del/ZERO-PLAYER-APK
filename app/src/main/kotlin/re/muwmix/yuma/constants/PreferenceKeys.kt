@@ -61,7 +61,6 @@ val SwipeToSongKey = booleanPreferencesKey("SwipeToSong")
 val PlayerDesignStyleKey = stringPreferencesKey("playerDesignStyle")
 val CropThumbnailToSquareKey = booleanPreferencesKey("cropThumbnailToSquare")
 
-val SeekExtraSeconds = booleanPreferencesKey("seekExtraSeconds")
 val DisableBlurKey = booleanPreferencesKey("disableBlur")
 val BlurRadiusKey = floatPreferencesKey("blurRadius")
 val BlurNavBarKey = booleanPreferencesKey("blurNavBar")
@@ -75,14 +74,6 @@ val HomeBackgroundParallaxStrengthKey = floatPreferencesKey("homeBackgroundParal
 val HomeBackgroundBrightnessKey = floatPreferencesKey("homeBackgroundBrightness")
 val GraphicsPresetAppliedKey = booleanPreferencesKey("graphicsPresetApplied")
 val RecapDismissedYearKey = intPreferencesKey("recapDismissedYear")
-
-enum class SliderStyle {
-    Standard,
-    Wavy,
-    Thick,
-    Circular,
-    Simple,
-}
 
 const val SYSTEM_DEFAULT = "SYSTEM_DEFAULT"
 
@@ -207,7 +198,6 @@ val CrossmixAlwaysMixKey = booleanPreferencesKey("crossmixAlwaysMix")
 val CrossmixStartLatencyMsKey = longPreferencesKey("crossmixStartLatencyMs")
 
 const val CrossmixStyleAuto = "AUTO"
-const val SkipBlendAheadMax = 4
 
 enum class CrossmixLength(val scale: Float) {
     SHORT(0.6f),
@@ -324,7 +314,6 @@ val PlaylistSortDescendingKey = booleanPreferencesKey("playlistSortDescending")
 val ArtistSongSortTypeKey = stringPreferencesKey("artistSongSortType")
 val ArtistSongSortDescendingKey = booleanPreferencesKey("artistSongSortDescending")
 
-val SongFilterKey = stringPreferencesKey("songFilter")
 val ArtistFilterKey = stringPreferencesKey("artistFilter")
 val AlbumFilterKey = stringPreferencesKey("albumFilter")
 
@@ -338,18 +327,6 @@ val SpeedDialSongIdsKey = stringPreferencesKey("speedDialSongIds")
 val PreferredLyricsProviderKey = stringPreferencesKey("lyricsProvider")
 val LyricsProviderOrderKey = stringPreferencesKey("lyricsProviderOrder")
 
-enum class LibraryViewType {
-    LIST,
-    GRID,
-    ;
-
-    fun toggle() =
-        when (this) {
-            LIST -> GRID
-            GRID -> LIST
-        }
-}
-
 enum class QuickPicksDisplayMode {
     HERO,
     CARD,
@@ -357,12 +334,6 @@ enum class QuickPicksDisplayMode {
 }
 
 val QuickPicksDisplayModeKey = stringPreferencesKey("quickPicksDisplayMode")
-
-enum class SongFilter {
-    LIBRARY,
-    LIKED,
-    DOWNLOADED,
-}
 
 enum class ArtistFilter {
     LIBRARY,
@@ -381,17 +352,6 @@ enum class AutoPlaylistSongSortType {
     NAME,
     ARTIST,
     PLAY_TIME,
-}
-
-enum class MixSortType {
-    CREATE_DATE,
-    NAME,
-    LAST_UPDATED,
-}
-
-enum class GridItemSize {
-    BIG,
-    SMALL,
 }
 
 enum class MyTopFilter {
@@ -475,11 +435,6 @@ fun deserializeLyricsProviderOrder(orderStr: String?): List<PreferredLyricsProvi
     return parsed + missing
 }
 
-enum class PlayerButtonsStyle {
-    DEFAULT,
-    SECONDARY,
-}
-
 enum class PlayerDesignStyle {
     V1,
     V2,
@@ -503,12 +458,6 @@ enum class PlayerBackgroundStyle {
     GLOW_ANIMATED,
 }
 
-enum class MiniPlayerBackgroundStyle {
-    THEME,
-    GRADIENT,
-    GLOW,
-}
-
 enum class HomeBackgroundStyle {
     OFF,
     TONAL,
@@ -516,15 +465,6 @@ enum class HomeBackgroundStyle {
 }
 
 
-
-enum class LyricsAnimationStyle {
-    NONE,
-    FADE,
-    GLOW,
-    SLIDE,
-    KARAOKE,
-    APPLE,
-}
 
 val LyricsTextSizeKey = floatPreferencesKey("lyricsTextSize")
 val LyricsLineSpacingKey = floatPreferencesKey("lyricsLineSpacing")
@@ -608,6 +548,10 @@ val DownloadLocationUriKey = stringPreferencesKey("download_location_uri")
 val QobuzAppIdKey = stringPreferencesKey("qobuz_app_id")
 val QobuzAppSecretKey = stringPreferencesKey("qobuz_app_secret")
 val QobuzUserAuthTokenKey = stringPreferencesKey("qobuz_user_auth_token")
+val EnableCommunityLosslessKey = booleanPreferencesKey("enable_community_lossless")
+val CommunityLosslessBackendKey = stringPreferencesKey("community_lossless_backend")
+val CommunityLosslessRegionKey = stringPreferencesKey("community_lossless_region")
+val CommunityCustomServerUrlKey = stringPreferencesKey("community_custom_server_url")
 
 val WebClientPoTokenEnabledKey = booleanPreferencesKey("webClientPoTokenEnabled")
 val PoTokenGvsKey = stringPreferencesKey("poTokenGvs")

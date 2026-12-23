@@ -53,8 +53,6 @@ import re.muwmix.yuma.ui.component.MenuSurfaceSection
 import re.muwmix.yuma.ui.component.NewMenuItem
 import re.muwmix.yuma.ui.menu.selection.SelectionMenuRemoveDownloadDialog
 import re.muwmix.yuma.ui.menu.selection.SelectionSongMenuContent
-import re.muwmix.yuma.ui.utils.HeaderDownloadItem
-import re.muwmix.yuma.ui.utils.sendAddMissingDownloads
 
 @SuppressLint("MutableCollectionMutableState")
 @Composable

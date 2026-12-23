@@ -193,7 +193,6 @@
     <string name="enable_proxy">Activar proxy</string>
     <string name="proxy_type">Tipo de proxy</string>
     <string name="player_and_audio">Reproductor y audio</string>
-    <string name="audio_quality">Calidad de audio</string>
     <string name="audio_quality_auto">Automático</string>
     <string name="audio_quality_high">Alta</string>
     <string name="audio_quality_low">Baja</string>
@@ -438,7 +437,6 @@
     <string name="library_playlists_subtitle">Todas tus listas de reproducción, organizadas para ti</string>
     <string name="library_artists_subtitle">Todos tus artistas, en un solo lugar</string>
     <string name="library_albums_subtitle">Todos tus álbumes, perfectamente organizados</string>
-    <string name="most_played_badge">MÁS REPRODUCIDOS</string>
     <string name="play_all">Reproducir todo</string>
     <string name="offline_shortcut">Sin conexión</string>
     <string name="cached">En caché</string>
@@ -546,7 +544,6 @@
     <string name="app_icon_available">Iconos disponibles</string>
     <string name="app_icon_current">Icono actual</string>
     <string name="app_icon_default">Por defecto</string>
-    <string name="playback_source">Origen del audio</string>
     <string name="flac_quality_hi_res">Alta resolución (24 bits/96 kHz)</string>
     <string name="source_yt_music">YouTube Music</string>
     <string name="source_flac">FLAC</string>
@@ -934,7 +931,6 @@
     <string name="past_month">Mes pasado</string>
     <string name="past_year">Año pasado</string>
     <string name="top_length">Longitud de mi lista Top</string>
-    <string name="history_duration">Duración del historial</string>
     <plurals name="seconds">
         <item quantity="one">%d segundo</item>
         <item quantity="many">%d segundos</item>
@@ -955,9 +951,6 @@
     <string name="playlist_private_desc">No tienes acceso a esta lista de reproducción.</string>
     <string name="empty_playlist">Lista de reproducción vacía</string>
     <string name="empty_playlist_desc">Esta lista de reproducción no contiene canciones</string>
-    <string name="audio_crossfade_title">Fundido cruzado</string>
-    <string name="audio_crossfade_description">Transición fluida entre canciones mediante efectos de desvanecimiento.</string>
-    <string name="audio_crossfade_dialog_title">Duración del fundido cruzado</string>
     <string name="remote_history">Remoto</string>
     <string name="show_tags_in_library_desc">Mostrar el filtro de etiquetas en la pestaña de la biblioteca</string>
     <string name="settings_section_player_content">Reproductor y contenido</string>
@@ -995,7 +988,6 @@
     <string name="lyrics_share_show_cover_desc">Incluye la imagen en el encabezado de la imagen exportada.</string>
     <string name="lyrics_share_export_failed">Error al crear la imagen: %1$s</string>
     <string name="lyrics_share_export_not_supported">Para compartir imágenes se requiere Android 6.0 o superior</string>
-    <string name="audio_crossfade_seconds">%1$s seg</string>
     <string name="history_local_summary">Reproducido en este dispositivo</string>
     <string name="history_remote_summary">Sincronizado desde YouTube Music</string>
     <string name="history_local_empty_title">Todavía no hay historial local</string>

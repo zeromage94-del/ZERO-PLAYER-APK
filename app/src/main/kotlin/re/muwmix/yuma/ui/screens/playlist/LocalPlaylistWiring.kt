@@ -87,12 +87,10 @@ import re.muwmix.yuma.ui.component.MenuState
 import re.muwmix.yuma.ui.haptics.YumaHaptics
 import re.muwmix.yuma.ui.menu.SelectionSongMenu
 import re.muwmix.yuma.ui.menu.removeSongFromRemotePlaylist
-import re.muwmix.yuma.ui.utils.HeaderDownloadItem
 import re.muwmix.yuma.ui.utils.HeaderDownloadState
 import re.muwmix.yuma.ui.utils.activeDownloadIds
 import re.muwmix.yuma.ui.utils.backToMain
 import re.muwmix.yuma.ui.utils.observeHeaderDownload
-import re.muwmix.yuma.ui.utils.sendAddMissingDownloads
 import re.muwmix.yuma.ui.utils.sendRemoveDownloads
 import re.muwmix.yuma.utils.LikeSourceResolver
 import sh.calvin.reorderable.ReorderableLazyListState
@@ -452,18 +450,6 @@ fun removeLocalPlaylistDownloads(
     sendRemoveDownloads(
         context = context,
         songIds = songs.map { it.song.id },
-    )
-}
-
-fun startLocalPlaylistDownloads(
-    context: Context,
-    songs: List<PlaylistSong>,
-    downloads: Map<String, Download>,
-) {
-    sendAddMissingDownloads(
-        context = context,
-        songs = songs.map { HeaderDownloadItem(id = it.song.id, title = it.song.song.title) },
-        downloads = downloads,
     )
 }
 

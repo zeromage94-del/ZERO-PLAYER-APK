@@ -18,7 +18,6 @@ dependencies {
     implementation(libs.newpipe.extractor)
     implementation(project(":cipher-api"))
     implementation(project(":morideobfuscator"))
-    implementation(libs.re2j)
     implementation(libs.rhino)
     testImplementation(libs.junit)
 }

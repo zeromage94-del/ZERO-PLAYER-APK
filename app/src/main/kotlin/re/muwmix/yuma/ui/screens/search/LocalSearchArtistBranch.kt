@@ -36,40 +36,6 @@ import re.muwmix.yuma.ui.component.YumaTrackRow
 import re.muwmix.yuma.ui.menu.SongMenu
 import re.muwmix.yuma.ui.navigation.containerTransformSource
 
-internal fun LazyListScope.localSearchArtistBranch(
-    artists: List<Artist>,
-    navController: NavController,
-    onDismiss: () -> Unit,
-) {
-    items(
-        items = artists.distinctBy { it.id },
-        key = { it.id },
-        contentType = { CONTENT_TYPE_LOCAL_SEARCH_ITEM },
-    ) { artist ->
-        LocalSearchArtistItem(
-            artist = artist,
-            navController = navController,
-            onDismiss = onDismiss,
-        )
-    }
-}
-internal fun LazyListScope.localSearchPlaylistBranch(
-    playlists: List<Playlist>,
-    navController: NavController,
-    onDismiss: () -> Unit,
-) {
-    items(
-        items = playlists.distinctBy { it.id },
-        key = { it.id },
-        contentType = { CONTENT_TYPE_LOCAL_SEARCH_ITEM },
-    ) { playlist ->
-        LocalSearchPlaylistItem(
-            playlist = playlist,
-            navController = navController,
-            onDismiss = onDismiss,
-        )
-    }
-}
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun LazyItemScope.LocalSearchSongItem(

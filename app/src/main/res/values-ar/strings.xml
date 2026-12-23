@@ -210,7 +210,6 @@
     <string name="enable_proxy">تمكين الوكيل</string>
     <string name="proxy_type">نوع الوكيل</string>
     <string name="player_and_audio">المشغل و الصوت</string>
-    <string name="audio_quality">جودة الصوت</string>
     <string name="audio_quality_auto">تلقائي</string>
     <string name="audio_quality_high">عالي</string>
     <string name="audio_quality_low">منخفض</string>
@@ -343,7 +342,6 @@
     <string name="library_playlists_subtitle">كل قوائم التشغيل الخاصة بك ، مرتبة لأجلك</string>
     <string name="library_artists_subtitle">كل فنانيك المفضلين ، في مكان واحد</string>
     <string name="library_albums_subtitle">كل ألبوماتك ، مرتبة لأجلك</string>
-    <string name="most_played_badge">الأكثر تشغيلًا</string>
     <string name="play_all">تشغيل الكل</string>
     <string name="offline_shortcut">غير متصل بالإنترنت</string>
     <string name="cached">مخزن مؤقتًا</string>
@@ -456,7 +454,6 @@
     <string name="past_month">الشهر الماضي</string>
     <string name="past_year">السنة الماضية</string>
     <string name="top_length">طول قائمة الأغاني المفضلة الخاصة بي</string>
-    <string name="history_duration">مدة التاريخ</string>
     <string name="information">معلومات</string>
     <string name="description">الوصف</string>
     <string name="numbers">الأرقام</string>
@@ -487,7 +484,6 @@
     <string name="album_not_found_desc">تعذر تحميل الألبوم المطلوب</string>
     <string name="empty_album">ألبوم فارغ</string>
     <string name="empty_album_desc">هذا الألبوم لا يحتوى على أغاني</string>
-    <string name="playback_source">المصدر</string>
     <string name="source_yt_music">YT الموسيقى</string>
     <string name="source_flac">FLAC</string>
     <string name="flac_quality_cd">قرص مضغوط (16 بت/44.1 كيلوهرتز)</string>

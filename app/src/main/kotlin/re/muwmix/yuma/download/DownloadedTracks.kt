@@ -128,9 +128,13 @@ class DownloadedTracks(tracks: List<DownloadedTrack> = emptyList()) {
         private val OTHER_VERSION = Regex("""\b(sped\s*up|slowed|nightcore|reverb|8d|karaoke|extended|edit|version|vers[aã]o)\b""", RegexOption.IGNORE_CASE)
         private val ARTIST_SEPARATORS = Regex("""[,;•/&]|\s(?:e|and|x|feat\.?|ft\.?|with|com)\s""", RegexOption.IGNORE_CASE)
 
+        /** Prefixo numérico comum em arquivos locais/exportados ("01 - Song", "02. Song"). */
+        private val LEADING_TRACK_NUMBER = Regex("""^\s*\d{1,3}\s*[-._)]\s+""")
+
         /** Numa versão diferente o que está entre parênteses conta ("X (Fulano Remix)"), senão não. */
         fun titleKey(title: String): String {
-            val clean = REMASTER.replace(title.replace('_', ' '), "")
+            val withoutNumber = LEADING_TRACK_NUMBER.replace(title.replace('_', ' '), "")
+            val clean = REMASTER.replace(withoutNumber, "")
             val versions = LibraryCheck.versionTags(clean) - SAME_RECORDING_TAGS
             return if (versions.isEmpty() && !OTHER_VERSION.containsMatchIn(clean)) {
                 LibraryCheck.normalizedKey(clean)
@@ -270,19 +274,74 @@ class DownloadedTrackCatalog
                 )
             }
 
-        private suspend fun files(): List<DownloadedTrack> =
-            try {
-                queryFiles(
-                    (listOf(DownloadStorage.ROOT_DIR, DownloadStorage.LEGACY_ROOT_DIR).map { "Music/$it/" } +
-                        DownloadStorage.LEGACY_DOWNLOAD_ROOTS + listOfNotNull(chosenFolder())).distinct(),
-                )
-            } catch (error: SecurityException) {
-                Timber.tag(TAG).w(error, "Sem acesso aos arquivos baixados")
-                emptyList()
-            } catch (error: RuntimeException) {
-                Timber.tag(TAG).w(error, "Não deu para listar os arquivos baixados")
-                emptyList()
+        private suspend fun files(): List<DownloadedTrack> {
+            val fromMediaStore =
+                try {
+                    queryFiles(
+                        (listOf(DownloadStorage.ROOT_DIR, DownloadStorage.LEGACY_ROOT_DIR).map { "Music/$it/" } +
+                            DownloadStorage.LEGACY_DOWNLOAD_ROOTS + listOfNotNull(chosenFolder())).distinct(),
+                    )
+                } catch (error: SecurityException) {
+                    Timber.tag(TAG).w(error, "Sem acesso aos arquivos baixados")
+                    emptyList()
+                } catch (error: RuntimeException) {
+                    Timber.tag(TAG).w(error, "Não deu para listar os arquivos baixados")
+                    emptyList()
+                }
+            val fromSaf = querySafFiles()
+            if (fromSaf.isEmpty()) return fromMediaStore
+            val knownKeys =
+                fromMediaStore.mapTo(HashSet()) { t ->
+                    "${DownloadedTracks.titleKey(t.title)}|${t.sizeBytes}|${t.codec.orEmpty()}"
+                }
+            val merged = ArrayList<DownloadedTrack>(fromMediaStore.size + fromSaf.size)
+            merged.addAll(fromMediaStore)
+            for (t in fromSaf) {
+                val key = "${DownloadedTracks.titleKey(t.title)}|${t.sizeBytes}|${t.codec.orEmpty()}"
+                if (knownKeys.add(key)) merged.add(t)
             }
+            return merged
+        }
+
+        /** Varre a pasta SAF escolhida pelo usuário para reconhecer arquivos não indexados pelo MediaStore (ex.: cartão SD). */
+        private suspend fun querySafFiles(): List<DownloadedTrack> {
+            val treeUriStr = context.dataStore.getAsync(DownloadLocationUriKey, "").takeIf(String::isNotEmpty) ?: return emptyList()
+            val root = runCatching { androidx.documentfile.provider.DocumentFile.fromTreeUri(context, treeUriStr.toUri()) }.getOrNull()
+                ?: return emptyList()
+            if (!root.isDirectory) return emptyList()
+            val out = ArrayList<DownloadedTrack>()
+            fun walk(dir: androidx.documentfile.provider.DocumentFile, pathParts: List<String>, depth: Int) {
+                if (depth > 4) return
+                val children = runCatching { dir.listFiles() }.getOrNull() ?: return
+                for (child in children) {
+                    val name = child.name ?: continue
+                    if (child.isDirectory) {
+                        if (name == "_Revisar (Zero Player)") continue
+                        walk(child, pathParts + name, depth + 1)
+                    } else if (child.isFile) {
+                        val codec = name.substringAfterLast('.', "").lowercase()
+                        if (codec !in PLAYABLE_FILES) continue
+                        val size = child.length()
+                        if (size < LibraryCheck.MIN_AUDIO_BYTES) continue
+                        val artist = pathParts.getOrNull(0).orEmpty()
+                        val album = pathParts.getOrNull(1).orEmpty()
+                        if (artist.isEmpty()) continue
+                        out += DownloadedTrack(
+                            title = name.substringBeforeLast('.'),
+                            artist = artist,
+                            album = album,
+                            durationSec = null,
+                            sizeBytes = size,
+                            uri = child.uri,
+                            codec = codec,
+                        )
+                    }
+                }
+            }
+            runCatching { walk(root, emptyList(), 0) }
+                .onFailure { Timber.tag(TAG).w(it, "Falha ao varrer pasta SAF no catálogo") }
+            return out
+        }
 
         /** Caminho da pasta escolhida pelo usuário, quando ela fica no armazenamento que o Android indexa. */
         private suspend fun chosenFolder(): String? {
@@ -311,6 +370,9 @@ class DownloadedTrackCatalog
                     MediaStore.MediaColumns.SIZE,
                     MediaStore.Audio.Media.DURATION,
                     pathColumn,
+                    MediaStore.Audio.Media.ARTIST,
+                    MediaStore.Audio.Media.ALBUM,
+                    MediaStore.Audio.Media.TITLE,
                 ),
                 roots.joinToString(" OR ") { "$pathColumn LIKE ?" },
                 roots.map { if (modern) "$it%" else "%/$it%" }.toTypedArray(),
@@ -319,18 +381,25 @@ class DownloadedTrackCatalog
                 while (cursor.moveToNext()) {
                     val name = cursor.getString(1) ?: continue
                     val path = cursor.getString(4) ?: continue
-                    // <pasta>/<Artista>/<Álbum>/<Título>.<ext>: vale até para arquivos sem etiquetas.
+                    val tagArtist = cursor.getString(5)?.takeIf { it.isNotBlank() && !it.equals("<unknown>", ignoreCase = true) }
+                    val tagAlbum = cursor.getString(6)?.takeIf { it.isNotBlank() && !it.equals("<unknown>", ignoreCase = true) }
+                    val tagTitle = cursor.getString(7)?.takeIf { it.isNotBlank() }
+                    // <pasta>/<Artista>/<Álbum>/<Título>.<ext>, com fallback para tags MediaStore em pastas planas.
                     val root = roots.filter { if (modern) path.startsWith(it, ignoreCase = true) else "/$it" in path }.maxByOrNull { it.length } ?: continue
                     val folders = (if (modern) path.substring(root.length) else path.substringAfter(root)).split('/')
-                    val artist = folders.first().takeIf { folders.size > 1 }.orEmpty()
+                    val folderArtist = folders.first().takeIf { folders.size > 1 }.orEmpty()
+                    val artist = folderArtist.ifBlank { tagArtist.orEmpty() }
+                    val album = folders.getOrNull(1).takeIf { folders.size > 2 }.orEmpty().ifBlank { tagAlbum.orEmpty() }
                     val codec = name.substringAfterLast('.', "").lowercase()
                     if (artist.isEmpty() || codec !in PLAYABLE_FILES) continue
                     val uri = ContentUris.withAppendedId(collection, cursor.getLong(0))
+                    val fileTitle = name.substringBeforeLast('.')
+                    val effectiveTitle = tagTitle?.takeIf { it.isNotBlank() } ?: fileTitle
                     found +=
                         DownloadedTrack(
-                            title = name.substringBeforeLast('.'),
+                            title = effectiveTitle,
                             artist = artist,
-                            album = folders[1].takeIf { folders.size > 2 }.orEmpty(),
+                            album = album,
                             durationSec = cursor.getLong(3).takeIf { it > 0L }?.let { ((it + 500L) / 1000L).toInt() },
                             sizeBytes = cursor.getLong(2),
                             uri = uri,
@@ -346,7 +415,7 @@ class DownloadedTrackCatalog
             const val REFRESH_INTERVAL_MS = 2_000L
             const val OBSERVER_DEBOUNCE_MS = 1_000L
             const val RECONCILE_MIN_INTERVAL_MS = 30_000L
-            val PLAYABLE_FILES = setOf("flac", "mp3")
+            val PLAYABLE_FILES = setOf("flac", "mp3", "m4a", "ogg")
 
         }
     }

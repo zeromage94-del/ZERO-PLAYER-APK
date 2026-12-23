@@ -14,21 +14,11 @@ import re.muwmix.yuma.R
 import re.muwmix.yuma.constants.AudioQuality
 import re.muwmix.yuma.constants.FlacQuality
 
-internal fun isValidRelayUrl(url: String): Boolean {
-    if (url.contains(",")) return false
-    val afterScheme = when {
-        url.startsWith("https://") -> url.removePrefix("https://")
-        url.startsWith("http://") -> url.removePrefix("http://")
-        else -> return false
-    }
-    return afterScheme.isNotBlank() && !afterScheme.contains(" ")
-}
-
 internal fun normalizeProviderOrder(
     raw: String,
     addonIds: List<String> = emptyList(),
 ): List<String> {
-    val allowed = listOf("qbdlx") + addonIds
+    val allowed = listOf("qbdlx", re.muwmix.yuma.flaccore.community.CommunityStreamResolver.PROVIDER_ID) + addonIds
     val allowedSet = allowed.toSet()
     val saved = raw.split(",").map { it.trim() }.filter { it in allowedSet }.distinct()
     return saved + allowed.filterNot { it in saved }

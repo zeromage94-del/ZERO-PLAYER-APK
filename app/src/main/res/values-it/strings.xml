@@ -185,7 +185,6 @@
     <string name="enable_proxy">Abilita proxy</string>
     <string name="proxy_type">Tipo di Proxy</string>
     <string name="player_and_audio">Lettore e audio</string>
-    <string name="audio_quality">Qualità audio</string>
     <string name="audio_quality_auto">Automatica</string>
     <string name="audio_quality_high">Alta (128 kbps)</string>
     <string name="audio_quality_low">Bassa (48 kbps)</string>
@@ -349,7 +348,6 @@
     <string name="library_playlists_subtitle">Le tue playlist, organizzate per te</string>
     <string name="library_artists_subtitle">I tuoi artisti preferiti, in un unico posto</string>
     <string name="library_albums_subtitle">I tuoi album, perfettamente organizzati</string>
-    <string name="most_played_badge">PIÙ ASCOLTATI</string>
     <string name="play_all">Riproduci tutto</string>
     <string name="offline_shortcut">Offline</string>
     <string name="cached">Memorizzato</string>
@@ -359,7 +357,6 @@
     <string name="recently_played">Riprodotti di recente</string>
     <string name="top_mixes">I migliori mix per te</string>
     <string name="library_top_mixes_loading">Preparando i tuoi mix AI…</string>
-    <string name="playback_source">Sorgente</string>
     <string name="source_yt_music">YT Music</string>
     <string name="flac_streaming_quality">Qualità FLAC (Streaming)</string>
     <string name="flac_download_quality">Qualità FLAC (Download)</string>
@@ -992,7 +989,6 @@
     <string name="past_month">Scorso mese</string>
     <string name="past_year">Scorso anno</string>
     <string name="top_length">Lunghezza della mia lista Top</string>
-    <string name="history_duration">Durata della cronologia</string>
     <string name="information">Informazioni</string>
     <string name="description">Descrizione</string>
     <string name="numbers">Numeri</string>
@@ -1072,10 +1068,6 @@
     <string name="playlist_private_desc">Non hai accesso a questa playlist.</string>
     <string name="empty_album">Album vuoto</string>
     <string name="empty_album_desc">Questo album non contiene alcun brano</string>
-    <string name="audio_crossfade_title">Sfumatura</string>
-    <string name="audio_crossfade_description">Passa da un brano all\'altro sfumando tra i due.</string>
-    <string name="audio_crossfade_dialog_title">Durata sfumatura</string>
-    <string name="audio_crossfade_seconds">%1$s s</string>
     <string name="backup_in_progress">Backup in corso</string>
     <string name="restore_in_progress">Ripristino in corso</string>
     <string name="backup_step_export_settings">Backup delle impostazioni in corso</string>
@@ -1164,8 +1156,6 @@
     <string name="storage_clear_image_cache_progress">Eliminando la cache delle immagini...%1$d%%</string>
     <string name="storage_cache_clear_warning">Tieni Zero PlayerPLayer aperto mentre elimini la cache dei file.</string>
     <string name="storage_size_ratio">%1$s / %2$s</string>
-    <string name="history_duration_desc">Tempo minimo trascorso per contare un brano come ascoltato</string>
-    <string name="history_duration_seconds">%1$s s</string>
     <string name="monthly_listeners">Ascoltatori mensili</string>
     <string name="new_releases">Nuove uscite</string>
     <string name="total_releases">Pubblicazioni totali</string>

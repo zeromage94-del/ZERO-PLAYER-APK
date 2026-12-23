@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,37 +23,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import androidx.navigation.NavController
 import re.muwmix.yuma.R
-import re.muwmix.yuma.innertube.models.SongItem
-import re.muwmix.yuma.ui.component.LocalMenuState
 import re.muwmix.yuma.ui.component.shimmer.ShimmerHost
 import re.muwmix.yuma.ui.component.shimmer.TextPlaceholder
-import re.muwmix.yuma.ui.menu.YouTubeSongMenu
 
-@Composable
-internal fun YouTubeSongMenuButton(
-    song: SongItem,
-    navController: NavController,
-) {
-    val menuState = LocalMenuState.current
-    IconButton(
-        onClick = {
-            menuState.show {
-                YouTubeSongMenu(
-                    song = song,
-                    navController = navController,
-                    onDismiss = menuState::dismiss,
-                )
-            }
-        },
-    ) {
-        Icon(
-            painter = painterResource(R.drawable.more_vert),
-            contentDescription = null,
-        )
-    }
-}
 @Composable
 internal fun SearchDiscoveryLoading(modifier: Modifier = Modifier) {
     ShimmerHost(

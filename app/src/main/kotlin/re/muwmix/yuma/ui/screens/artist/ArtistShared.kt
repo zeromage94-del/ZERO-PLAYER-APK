@@ -47,12 +47,6 @@ fun TopAppBarBackButton(
     )
 }
 
-@Composable
-fun ArtistBackButton(
-    navController: NavController,
-    modifier: Modifier = Modifier,
-) = TopAppBarBackButton(navController = navController, modifier = modifier)
-
 val YTItem.contentKey: String
     get() {
         val type =
@@ -80,11 +74,6 @@ fun YTItem.isActive(mediaMetadata: MediaMetadata?): Boolean =
         is AlbumItem -> mediaMetadata?.album?.id == id
         else -> false
     }
-
-fun isYTItemActive(
-    item: YTItem,
-    mediaMetadata: MediaMetadata?,
-): Boolean = item.isActive(mediaMetadata)
 
 @Composable
 fun YTItemMenu(

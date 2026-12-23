@@ -182,7 +182,6 @@
     <string name="enable_proxy">Activer le proxy</string>
     <string name="proxy_type">Type de proxy</string>
     <string name="player_and_audio">Lecteur &amp; Audio</string>
-    <string name="audio_quality">Qualité audio</string>
     <string name="audio_quality_auto">Auto</string>
     <string name="audio_quality_high">Haute</string>
     <string name="audio_quality_low">Basse</string>
@@ -434,7 +433,6 @@
     <string name="library_playlists_subtitle">Toutes vos playlists, classées pour vous</string>
     <string name="library_artists_subtitle">Tous vos artistes, réunis au même endroit</string>
     <string name="library_albums_subtitle">Tous vos albums, parfaitement classés</string>
-    <string name="most_played_badge">LES PLUS JOUÉS</string>
     <string name="play_all">Tout lire</string>
     <string name="offline_shortcut">Hors Ligne</string>
     <string name="cached">En Cache</string>
@@ -703,7 +701,6 @@
     <string name="past_month">Mois dernier</string>
     <string name="past_year">Année dernière</string>
     <string name="top_length">Longueur de la liste Mon Top</string>
-    <string name="history_duration">Durée de l\'historique</string>
     <string name="information">Information</string>
     <string name="description">Description</string>
     <string name="numbers">Nombres</string>
@@ -750,9 +747,6 @@
     <string name="restore_step_restarting">Redémarrer l\'application</string>
     <string name="playlist_private_title">Cette playlist était privée</string>
     <string name="playlist_private_desc">Vous n\'avez pas accès à cette playlist.</string>
-    <string name="audio_crossfade_title">Fondu enchaîné</string>
-    <string name="audio_crossfade_description">Assurez une transition fluide entre les titres en atténuant progressivement la fin de chaque titre.</string>
-    <string name="audio_crossfade_dialog_title">Durée du fondu enchaîné</string>
     <string name="show_home_category_chips_desc">Afficher les icônes de filtrage par catégorie sur l\'écran d\'accueil</string>
     <string name="show_home_category_chips">Afficher les icônes de catégorie d\'accueil</string>
     <string name="album_not_found">Album introuvable</string>
@@ -775,7 +769,6 @@
     <string name="lyrics_share_show_cover_desc">Intégrez l\'illustration dans l\'en-tête de l\'image exportée.</string>
     <string name="lyrics_share_export_failed">Échec de la création de l\'image : %1$s</string>
     <string name="lyrics_share_export_not_supported">Le partage d\'images nécessite Android 6.0 ou une version plus récente</string>
-    <string name="audio_crossfade_seconds">%1$s s</string>
     <string name="history_local_summary">Joué sur cet appareil</string>
     <string name="history_remote_summary">Synchronisé depuis YouTube Music</string>
     <string name="history_local_empty_title">Il n\'y a pas encore d\'historique local</string>
@@ -972,8 +965,6 @@
     <string name="storage_clear_downloads_progress">Suppression des téléchargements... %1$d %%</string>
     <string name="storage_clear_image_cache_progress">Effacement du cache d\'images... %1$d %%</string>
     <string name="storage_cache_clear_warning">Laissez Zero Player ouvert pendant la suppression des fichiers de cache.</string>
-    <string name="history_duration_desc">Durée minimale d\'écoute pour qu\'un morceau soit considéré comme écouté</string>
-    <string name="history_duration_seconds">%1$s s</string>
     <string name="top_albums">Meilleurs Albums</string>
     <string name="restore_invalid_file">Le fichier sélectionné n\'est pas une archive de sauvegarde valide.</string>
     <string name="about_contributor_translation">Traduction par un Contributeur</string>

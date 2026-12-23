@@ -223,7 +223,6 @@
     <string name="stream_bypass_proxy_desc">Gunakan IP langsung Kowe untuk pemutaran streaming guna menghindari ketidakcocokan IP</string>
     <string name="enable_unison_lyrics">Aktifkan lirik Unison</string>
     <string name="player_and_audio">Pemutar dan audio</string>
-    <string name="audio_quality">Kualitas audio</string>
     <string name="audio_quality_auto">Otomatis</string>
     <string name="audio_quality_high">Tinggi</string>
     <string name="audio_quality_low">Rendah</string>
@@ -438,7 +437,6 @@
     <string name="library_playlists_subtitle">Kabeh playlist Kowe, diatur untuk Kowe</string>
     <string name="library_artists_subtitle">Kabeh artis Kowe, di satu tempat</string>
     <string name="library_albums_subtitle">Kabeh album Kowe, tersusun rapi</string>
-    <string name="most_played_badge">PALING SERING DIPUTAR</string>
     <string name="play_all">Setel kabeh</string>
     <string name="explore">Jelajah</string>
     <string name="local_history">Lokal</string>
@@ -612,7 +610,6 @@
     <string name="past_month">Wulan wingi</string>
     <string name="past_year">Taun wingi</string>
     <string name="top_length">Panjang daftar teratas saya</string>
-    <string name="history_duration">Durasi riwayat</string>
     <string name="information">Informasi</string>
     <string name="description">Deskripsi</string>
     <string name="numbers">Angka</string>
@@ -645,10 +642,6 @@
     <plurals name="seconds">
         <item quantity="other">%d detik</item>
     </plurals>
-    <string name="audio_crossfade_title">Crossfade</string>
-    <string name="audio_crossfade_description">Memudar keluar lagu saat ini seiring lagu sabanjure memudar masuk.</string>
-    <string name="audio_crossfade_dialog_title">Durasi crossfade</string>
-    <string name="audio_crossfade_seconds">%1$s dtk</string>
     <string name="settings_section_player_content">Pemutar &amp; Konten</string>
     <string name="settings_appearance_subtitle">Tema, tata letak, dan gaya visual</string>
     <string name="settings_behavior_title">Perilaku</string>

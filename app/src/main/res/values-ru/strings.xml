@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="playback_source">Источник</string>
     <string name="source_yt_music">YT Music</string>
     <string name="source_flac">FLAC</string>
     <string name="flac_quality_cd">CD (16-bit/44.1 kHz)</string>
@@ -220,7 +219,6 @@
     <string name="enable_proxy">Включить прокси</string>
     <string name="proxy_type">Тип прокси</string>
     <string name="player_and_audio">Плеер и аудио</string>
-    <string name="audio_quality">Качество аудио</string>
     <string name="audio_quality_auto">Авто</string>
     <string name="audio_quality_highest">Максимальное (256 kbps)</string>
     <string name="audio_quality_high">Высокое (128 kbps)</string>
@@ -660,7 +658,6 @@
     <string name="app_icon_change_failed">Не удалось сменить значок приложения</string>
     <string name="personal_label">Личное</string>
     <string name="onboarding_finish">Начать слушать</string>
-    <string name="most_played_badge">ЧАЩЕ ВСЕГО</string>
     <string name="spotify_made_for_you">Сделано для вас</string>
     <plurals name="widget_total_plays">
         <item quantity="one">%d прослушивание</item>
@@ -987,7 +984,6 @@
     <string name="past_month">Последний месяц</string>
     <string name="past_year">Последний год</string>
     <string name="top_length">Длина моего списка топов</string>
-    <string name="history_duration">Длительность истории</string>
     <string name="information">Информация</string>
     <string name="description">Описание</string>
     <string name="numbers">Цифры</string>
@@ -1005,9 +1001,6 @@
     <string name="year_in_music">Год в Музыке</string>
     <string name="playlist_private_title">Этот плейлист был приватным</string>
     <string name="playlist_private_desc">У вас нет доступа к этому плейлисту.</string>
-    <string name="audio_crossfade_title">Кроссфейд</string>
-    <string name="audio_crossfade_description">Плавный переход между песнями за счет затухания и появления звука в конце каждого трека.</string>
-    <string name="audio_crossfade_dialog_title">Длительность кроссфейда</string>
     <string name="copy">Скопировать</string>
     <string name="backup_in_progress">Создаётся резервная копия</string>
     <string name="restore_in_progress">Восстановление с резервной копии</string>
@@ -1075,7 +1068,6 @@
     <string name="lyrics_romanize_hindi">Романизировать текст на хинди</string>
     <string name="lyrics_romanize_other_languages">Романизировать остальной не латинский текст</string>
     <string name="dont_show">Не показывать</string>
-    <string name="audio_crossfade_seconds">%1$s сек</string>
     <string name="about_position_mo_agamy">Базовая структура | Metrolist</string>
     <string name="about_position_zion_huang">Создатель InnerTune · Основатель проектов Metrolist, Yuma и других форков</string>
     <string name="about_content_desc_github">GitHub</string>

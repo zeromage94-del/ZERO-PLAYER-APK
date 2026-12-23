@@ -99,6 +99,23 @@ internal class PerformanceHistory(private val capacity: Int) {
 }
 
 /**
+ * Converte a leitura de `BATTERY_PROPERTY_CURRENT_NOW` para mA.
+ * O contrato do Android (API 21+) especifica microamperes (µA). Em dispositivos modernos (Android 10+)
+ * ou quando o aparelho já reportou valores em µA (> 20.000), divide sempre por 1000 — evitando que
+ * correntes baixas de carga lenta (ex.: -14.843 µA = -14,8 mA) sejam interpretadas como -14,8 A (63 W).
+ */
+internal fun normalizeBatteryCurrentMa(
+    rawCurrent: Int,
+    sdkInt: Int,
+    seenMicroAmps: Boolean,
+): Double =
+    if (seenMicroAmps || sdkInt >= android.os.Build.VERSION_CODES.Q || kotlin.math.abs(rawCurrent) > 20_000) {
+        rawCurrent / 1000.0
+    } else {
+        rawCurrent.toDouble()
+    }
+
+/**
  * Quadro mais longo do que isto conta como jank. O orçamento é um período da tela (8,33 ms a 120 Hz) e a margem de
  * meio período separa a variação normal do vsync de um quadro realmente perdido.
  */
@@ -194,6 +211,8 @@ object PerformanceTelemetry {
     private val sampleLock = Any()
     private var lastWallMs = 0L
     private var lastCpuMs = 0L
+    @Volatile
+    private var deviceReportsMicroAmps = false
 
     private val samples = PerformanceHistory(HISTORY_SIZE)
     val history: StateFlow<List<PerformanceSnapshot>> = samples.flow
@@ -359,12 +378,14 @@ object PerformanceTelemetry {
         val voltageMv = batteryIntent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0) ?: 0
 
         val bm = appContext.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
-        val rawCurrentUa = runCatching {
+        val rawCurrent = runCatching {
             bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
         }.getOrNull()?.takeIf { it != Int.MIN_VALUE && it != 0 }
-        // Alguns OEMs reportam em uA, outros em mA
-        val currentMa: Double? = rawCurrentUa?.let {
-            if (kotlin.math.abs(it) > 20_000) it / 1000.0 else it.toDouble()
+        if (rawCurrent != null && kotlin.math.abs(rawCurrent) > 20_000) {
+            deviceReportsMicroAmps = true
+        }
+        val currentMa: Double? = rawCurrent?.let {
+            normalizeBatteryCurrentMa(it, android.os.Build.VERSION.SDK_INT, deviceReportsMicroAmps)
         }
         val powerW: Double? = if (currentMa != null && voltageMv > 0) {
             kotlin.math.abs(currentMa) * (voltageMv / 1000.0) / 1000.0

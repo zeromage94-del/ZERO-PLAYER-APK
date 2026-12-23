@@ -139,14 +139,6 @@ internal fun SummarySketchCard(
 }
 
 @Composable
-internal fun StatusPill(active: Boolean) {
-    StatusBadgePill(
-        label = stringResource(if (active) R.string.enabled else R.string.disabled),
-        active = active,
-    )
-}
-
-@Composable
 internal fun StatusBadgePill(
     label: String,
     active: Boolean,

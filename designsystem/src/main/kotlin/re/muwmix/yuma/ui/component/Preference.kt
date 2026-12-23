@@ -48,7 +48,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.LocalContentColor
@@ -56,10 +55,7 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ProvideTextStyle
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SheetState
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
@@ -90,8 +86,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
@@ -104,12 +98,6 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import re.muwmix.yuma.designsystem.R
-import re.muwmix.yuma.constants.CROSSFADE_SLIDER_DEFAULT_SECONDS
-import re.muwmix.yuma.constants.CROSSFADE_SLIDER_RANGE
-import re.muwmix.yuma.constants.CROSSFADE_SLIDER_STEPS
-import re.muwmix.yuma.constants.CROSSFADE_SLIDER_STEP_SECONDS
-import re.muwmix.yuma.constants.HISTORY_DURATION_DEFAULT
-import re.muwmix.yuma.constants.HISTORY_DURATION_RANGE
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.LocalYumaColors
 import re.muwmix.yuma.ui.theme.YumaSegmentPosition
@@ -126,9 +114,6 @@ val LocalPreferenceGroupPosition = compositionLocalOf<PreferenceGroupPosition?> 
 val LocalPreferenceItemIndex = compositionLocalOf { 0 }
 
 private val PreferenceGroupHorizontalPadding = SettingsDimensions.ScreenHorizontalPadding
-private val PreferenceEntryMinHeight = 0.dp
-private val PreferenceEntryHorizontalPadding = SettingsDimensions.RowHorizontalPadding
-private val PreferenceEntryVerticalPadding = SettingsDimensions.RowVerticalPadding
 
 @Composable
 fun rememberPreferenceIconShape(key: Any? = LocalPreferenceItemIndex.current): Shape {
@@ -332,83 +317,6 @@ fun PreferenceEntry(
             }
         }
     }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun <T> SegmentedPreference(
-    modifier: Modifier = Modifier,
-    title: @Composable () -> Unit,
-    description: String? = null,
-    icon: (@Composable () -> Unit)? = null,
-    selectedValue: T,
-    values: List<T>,
-    valueText: @Composable (T) -> String,
-    onValueSelected: (T) -> Unit,
-    isEnabled: Boolean = true,
-) {
-    PreferenceEntry(
-        modifier = modifier,
-        title = title,
-        description = description,
-        icon = icon,
-        isEnabled = isEnabled,
-        content = {
-            Spacer(Modifier.height(12.dp))
-            SingleChoiceSegmentedButtonRow(
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                values.forEachIndexed { index, value ->
-                    SegmentedButton(
-                        shape = SegmentedButtonDefaults.itemShape(index = index, count = values.size),
-                        onClick = { onValueSelected(value) },
-                        selected = value == selectedValue,
-                        enabled = isEnabled,
-                        colors =
-                            SegmentedButtonDefaults.colors(
-                                activeContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                activeContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                                inactiveContainerColor = MaterialTheme.colorScheme.surface,
-                                inactiveContentColor = MaterialTheme.colorScheme.onSurface,
-                            ),
-                    ) {
-                        Text(
-                            text = valueText(value),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.labelLarge,
-                        )
-                    }
-                }
-            }
-        },
-    )
-}
-
-@Composable
-inline fun <reified T : Enum<T>> EnumSegmentedPreference(
-    modifier: Modifier = Modifier,
-    noinline title: @Composable () -> Unit,
-    description: String? = null,
-    noinline icon: (@Composable () -> Unit)? = null,
-    selectedValue: T,
-    noinline valueText: @Composable (T) -> String,
-    noinline onValueSelected: (T) -> Unit,
-    isEnabled: Boolean = true,
-) {
-    val values = remember { enumValues<T>().toList() }
-
-    SegmentedPreference(
-        modifier = modifier,
-        title = title,
-        description = description,
-        icon = icon,
-        selectedValue = selectedValue,
-        values = values,
-        valueText = valueText,
-        onValueSelected = onValueSelected,
-        isEnabled = isEnabled,
-    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -876,235 +784,6 @@ fun NumberEditTextPreference(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun SliderPreference(
-    modifier: Modifier = Modifier,
-    title: @Composable () -> Unit,
-    icon: (@Composable () -> Unit)? = null,
-    value: Int,
-    onValueChange: (Int) -> Unit,
-    isEnabled: Boolean = true,
-) {
-    var showDialog by remember {
-        mutableStateOf(false)
-    }
-
-    var sliderValue by remember(value) {
-        mutableFloatStateOf(value.toFloat())
-    }
-
-    if (showDialog) {
-        ActionPromptDialog(
-            titleBar = {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                ) {
-                    Text(
-                        text = stringResource(R.string.history_duration),
-                        overflow = TextOverflow.Ellipsis,
-                        maxLines = 1,
-                        style = MaterialTheme.typography.headlineSmall,
-                    )
-                }
-            },
-            onDismiss = { showDialog = false },
-            onConfirm = {
-                showDialog = false
-                onValueChange.invoke(sliderValue.roundToInt())
-            },
-            onCancel = {
-                sliderValue = value.toFloat()
-                showDialog = false
-            },
-            onReset = {
-                sliderValue = HISTORY_DURATION_DEFAULT.toFloat()
-            },
-            content = {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text =
-                            pluralStringResource(
-                                R.plurals.seconds,
-                                sliderValue.roundToInt(),
-                                sliderValue.roundToInt(),
-                            ),
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-
-                    Spacer(Modifier.height(12.dp))
-
-                    Text(
-                        text = stringResource(R.string.history_duration_desc),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.secondary,
-                    )
-
-                    Spacer(Modifier.height(16.dp))
-
-                    val sliderState =
-                        rememberSliderState(
-                            value = sliderValue,
-                            steps = 10,
-                            valueRange = HISTORY_DURATION_RANGE,
-                            onValueChangeFinished = {},
-                        )
-                    sliderState.onValueChange = { sliderValue = it }
-                    sliderState.value = sliderValue
-
-                    Slider(
-                        state = sliderState,
-                        modifier = Modifier.fillMaxWidth(),
-                        track = {
-                            SliderDefaults.Track(
-                                sliderState = sliderState,
-                                trackCornerSize = 12.dp,
-                            )
-                        },
-                    )
-                }
-            },
-        )
-    }
-
-    PreferenceEntry(
-        modifier = modifier,
-        title = title,
-        description = stringResource(R.string.history_duration_seconds, value),
-        icon = icon,
-        onClick = { showDialog = true },
-        isEnabled = isEnabled,
-    )
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun CrossfadeSliderPreference(
-    modifier: Modifier = Modifier,
-    valueSeconds: Float,
-    onValueChange: (Float) -> Unit,
-    isEnabled: Boolean = true,
-) {
-    var showDialog by remember {
-        mutableStateOf(false)
-    }
-
-    fun snapToStep(value: Float): Float =
-        ((value / CROSSFADE_SLIDER_STEP_SECONDS).roundToInt() * CROSSFADE_SLIDER_STEP_SECONDS)
-            .coerceIn(CROSSFADE_SLIDER_RANGE)
-
-    var sliderValue by remember {
-        mutableFloatStateOf(valueSeconds.coerceIn(CROSSFADE_SLIDER_RANGE))
-    }
-
-    if (showDialog) {
-        ActionPromptDialog(
-            titleBar = {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                ) {
-                    Text(
-                        text = stringResource(R.string.audio_crossfade_dialog_title),
-                        overflow = TextOverflow.Ellipsis,
-                        maxLines = 1,
-                        style = MaterialTheme.typography.headlineSmall,
-                    )
-                }
-            },
-            onDismiss = { showDialog = false },
-            onConfirm = {
-                val rounded = snapToStep(sliderValue)
-                sliderValue = rounded
-                showDialog = false
-                onValueChange.invoke(rounded)
-            },
-            onCancel = {
-                sliderValue = valueSeconds.coerceIn(CROSSFADE_SLIDER_RANGE)
-                showDialog = false
-            },
-            onReset = {
-                sliderValue = CROSSFADE_SLIDER_DEFAULT_SECONDS
-            },
-            content = {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    val rounded = snapToStep(sliderValue)
-                    val isWhole =
-                        (rounded - rounded.roundToInt().toFloat()).let { delta ->
-                            kotlin.math.abs(delta) < 0.001f
-                        }
-                    val displayValue =
-                        if (isWhole) rounded.roundToInt().toString() else String.format(java.util.Locale.getDefault(), "%.1f", rounded)
-                    Text(
-                        text =
-                            if (rounded <= 0f) {
-                                stringResource(R.string.dark_theme_off)
-                            } else {
-                                stringResource(R.string.audio_crossfade_seconds, displayValue)
-                            },
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-
-                    Spacer(Modifier.height(12.dp))
-
-                    Text(
-                        text = stringResource(R.string.audio_crossfade_description),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.secondary,
-                    )
-
-                    Spacer(Modifier.height(16.dp))
-
-                    val crossfadeSliderState =
-                        rememberSliderState(
-                            value = sliderValue,
-                            steps = CROSSFADE_SLIDER_STEPS,
-                            valueRange = CROSSFADE_SLIDER_RANGE,
-                            onValueChangeFinished = {},
-                        )
-                    crossfadeSliderState.onValueChange = { sliderValue = it.coerceIn(CROSSFADE_SLIDER_RANGE) }
-                    crossfadeSliderState.value = sliderValue
-
-                    Slider(
-                        state = crossfadeSliderState,
-                        modifier = Modifier.fillMaxWidth(),
-                        track = {
-                            SliderDefaults.Track(
-                                sliderState = crossfadeSliderState,
-                                trackCornerSize = 12.dp,
-                            )
-                        },
-                    )
-                }
-            },
-        )
-    }
-
-    val rounded = snapToStep(valueSeconds)
-    val isWhole =
-        (rounded - rounded.roundToInt().toFloat()).let { delta ->
-            kotlin.math.abs(delta) < 0.001f
-        }
-    val displayValue =
-        if (isWhole) rounded.roundToInt().toString() else String.format(java.util.Locale.getDefault(), "%.1f", rounded)
-    val descriptionText =
-        if (rounded <= 0f) {
-            stringResource(R.string.dark_theme_off)
-        } else {
-            stringResource(R.string.audio_crossfade_seconds, displayValue)
-        }
-
-    PreferenceEntry(
-        modifier = modifier,
-        title = { Text(stringResource(R.string.audio_crossfade_title)) },
-        description = descriptionText,
-        icon = { Icon(painterResource(R.drawable.graphic_eq), null) },
-        onClick = { if (isEnabled) showDialog = true },
-        isEnabled = isEnabled,
-    )
-}
-
 @Composable
 fun NumberPickerPreference(
     modifier: Modifier = Modifier,
@@ -1252,15 +931,6 @@ fun PreferenceGroup(
             }
         }
     }
-}
-
-@Composable
-fun PreferenceGroupDivider(modifier: Modifier = Modifier) {
-    HorizontalDivider(
-        modifier = modifier.padding(start = SettingsDimensions.DividerStartIndent),
-        thickness = SettingsDimensions.DividerThickness,
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = SettingsDimensions.DividerAlpha),
-    )
 }
 
 @Composable

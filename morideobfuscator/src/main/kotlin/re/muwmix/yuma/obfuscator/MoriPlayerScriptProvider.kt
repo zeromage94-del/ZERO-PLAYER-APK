@@ -21,6 +21,7 @@ import java.net.Proxy
 class MoriPlayerScriptProvider internal constructor(
     private val client: PlayerScriptClient,
     private val store: CipherArtifactStore,
+    private val rawCacheDirectory: File? = null,
     private val refreshIntervalMillis: Long = MORI_CIPHER_REFRESH_INTERVAL_MILLIS,
     private val clock: () -> Long = System::currentTimeMillis,
     private val fetcher: suspend (String?) -> PlayerScript = { vid -> client.fetch(vid) {} },
@@ -34,6 +35,7 @@ class MoriPlayerScriptProvider internal constructor(
     ) : this(
         client = PlayerScriptClient(proxyProvider),
         store = CipherArtifactStore(cacheDirectory),
+        rawCacheDirectory = cacheDirectory,
         refreshIntervalMillis = refreshIntervalMillis,
         clock = clock,
     )
@@ -69,8 +71,14 @@ class MoriPlayerScriptProvider internal constructor(
             }
 
             try {
-                val artifact = store.read()
                 val diskNow = clock()
+                readRawDiskCache(diskNow)?.let { cached ->
+                    memoryEntry = cached
+                    deferred.complete(cached.script)
+                    return@withContext cached.script
+                }
+
+                val artifact = store.read()
                 if (
                     artifact != null &&
                     artifact.playerJavaScript.isNotBlank() &&
@@ -87,12 +95,14 @@ class MoriPlayerScriptProvider internal constructor(
                 }
 
                 val fetched = fetcher(videoId)
+                val fetchedAt = clock()
                 val script = RawPlayerScript(
                     playerId = fetched.playerId,
                     source = fetched.source,
                     url = fetched.url,
                 )
-                memoryEntry = CachedEntry(script, clock())
+                writeRawDiskCache(script, fetchedAt)
+                memoryEntry = CachedEntry(script, fetchedAt)
                 deferred.complete(script)
                 script
             } catch (throwable: Throwable) {
@@ -108,4 +118,47 @@ class MoriPlayerScriptProvider internal constructor(
                 }
             }
         }
+
+    private fun readRawDiskCache(nowMillis: Long): CachedEntry? {
+        val dir = rawCacheDirectory ?: return null
+        val metaFile = File(dir, RAW_SCRIPT_META_FILE)
+        val jsFile = File(dir, RAW_SCRIPT_JS_FILE)
+        if (!metaFile.isFile || !jsFile.isFile) return null
+        return runCatching {
+            val lines = metaFile.readLines(Charsets.UTF_8)
+            if (lines.size < 3) return null
+            val fetchedAt = lines[0].toLongOrNull() ?: return null
+            if (nowMillis - fetchedAt >= refreshIntervalMillis) return null
+            val playerId = lines[1].takeIf(String::isNotBlank) ?: return null
+            val url = lines[2].takeIf(String::isNotBlank) ?: return null
+            val source = jsFile.readText(Charsets.UTF_8).takeIf(String::isNotBlank) ?: return null
+            CachedEntry(RawPlayerScript(playerId = playerId, source = source, url = url), fetchedAt)
+        }.getOrNull()
+    }
+
+    private fun writeRawDiskCache(script: RawPlayerScript, fetchedAtMillis: Long) {
+        val dir = rawCacheDirectory ?: return
+        runCatching {
+            if (!dir.exists()) dir.mkdirs()
+            val jsTmp = File(dir, "$RAW_SCRIPT_JS_FILE.tmp")
+            val jsTarget = File(dir, RAW_SCRIPT_JS_FILE)
+            jsTmp.writeText(script.source, Charsets.UTF_8)
+            if (!jsTmp.renameTo(jsTarget)) {
+                jsTarget.writeText(script.source, Charsets.UTF_8)
+                jsTmp.delete()
+            }
+            val metaTmp = File(dir, "$RAW_SCRIPT_META_FILE.tmp")
+            val metaTarget = File(dir, RAW_SCRIPT_META_FILE)
+            metaTmp.writeText("$fetchedAtMillis\n${script.playerId}\n${script.url}\n", Charsets.UTF_8)
+            if (!metaTmp.renameTo(metaTarget)) {
+                metaTarget.writeText("$fetchedAtMillis\n${script.playerId}\n${script.url}\n", Charsets.UTF_8)
+                metaTmp.delete()
+            }
+        }
+    }
+
+    private companion object {
+        const val RAW_SCRIPT_META_FILE = "quickjs_player_script.meta"
+        const val RAW_SCRIPT_JS_FILE = "quickjs_player_script.js"
+    }
 }

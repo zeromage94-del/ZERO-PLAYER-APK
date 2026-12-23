@@ -222,7 +222,9 @@ object SpotifyLibraryQueryApi {
         }.onFailure { error ->
             val spotifyError = error as? SpotifyException
             if (spotifyError?.statusCode == 429) {
-                val waitSec = spotifyError.retryAfterSec.takeIf { it > 0 } ?: 30L
+                // A Web API REST recusa sistematicamente tokens do Web Player com 429 (Retry-After: 3s).
+                // Evita bater novamente a cada abertura da Home aplicando cooldown mínimo de 10 minutos.
+                val waitSec = maxOf(spotifyError.retryAfterSec.takeIf { it > 0 } ?: 30L, 600L)
                 recentlyPlayedBlockedUntilMs = System.currentTimeMillis() + waitSec * 1000L
             }
         }

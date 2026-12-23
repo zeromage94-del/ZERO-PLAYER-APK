@@ -8,7 +8,6 @@
         <item>пользовател</item>
         <item>користувач</item>
     </string-array>
-    <string name="playback_source">Sursă</string>
     <string name="source_yt_music">YT Music</string>
     <string name="source_flac">FLAC</string>
     <string name="flac_quality_cd">CD (16-bit/44.1 kHz)</string>
@@ -66,7 +65,6 @@
     <string name="library_playlists_subtitle">Toate playlisturile tale, organizate pentru tine</string>
     <string name="library_artists_subtitle">Toți artiștii tăi, într-un singur loc</string>
     <string name="library_albums_subtitle">Toate albumele tale, organizate frumos</string>
-    <string name="most_played_badge">CELE MAI ASCULTATE</string>
     <string name="play_all">Ascultă tot</string>
     <string name="offline_shortcut">Offline</string>
     <string name="cached">Stocate în cache</string>

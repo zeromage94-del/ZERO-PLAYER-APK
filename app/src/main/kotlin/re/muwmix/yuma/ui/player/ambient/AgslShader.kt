@@ -5,7 +5,6 @@
 
 package re.muwmix.yuma.ui.player.ambient
 
-import android.graphics.RenderEffect
 import android.graphics.RuntimeShader
 import androidx.annotation.RequiresApi
 
@@ -48,13 +47,4 @@ internal fun Any.setAgslColorUniform(name: String, color: Int) {
 }
 
 @RequiresApi(33)
-internal fun Any.setAgslInputShader(name: String, input: android.graphics.Shader) {
-    (this as RuntimeShader).setInputShader(name, input)
-}
-
-@RequiresApi(33)
 internal fun Any.asAgslPaintShader(): android.graphics.Shader = this as RuntimeShader
-
-@RequiresApi(33)
-internal fun agslRenderEffect(shader: Any, inputName: String): RenderEffect =
-    RenderEffect.createRuntimeShaderEffect(shader as RuntimeShader, inputName)

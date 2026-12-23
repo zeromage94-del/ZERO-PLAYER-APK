@@ -234,17 +234,19 @@ object FlacDownloader {
         val requestedBits = if (quality == FlacQuality.CD) 16 else 24
         fun adequate(info: LibraryCheck.FlacInfo?): Boolean =
             LibraryCheck.existingIsAdequate(info, requestedBits, 44100) ||
-                ExistingDownloadLookup.sourceKnownNoBetter(appContext, songId, info)
+                ExistingDownloadLookup.sourceKnownNoBetter(appContext, songId, info, title, artist)
         val saf = safDirectoryManager ?: safManager(appContext)
         val folders = DownloadStorage.readFolders(appContext, saf, artist, folderAlbumName(album, null))
         for (folder in folders) {
             val entries = folder.entries()
             val flac = DownloadStorage.findHealthyFlac(entries, title)
-            if (flac != null && adequate(LibraryCheck.parseStreamInfo(flac.second))) return true
+            if (flac != null && (wantsMp3 || adequate(LibraryCheck.parseStreamInfo(flac.second)))) return true
             if (wantsMp3 && DownloadStorage.findHealthyMp3(entries, title) != null) return true
         }
         // Mesma música em outro álbum, em outra raiz ou gravada por uma versão anterior do app.
-        if (!wantsMp3) {
+        if (wantsMp3) {
+            if (ExistingDownloadLookup.findForMp3(appContext, title, artist, durationSec, album) != null) return true
+        } else {
             val found = ExistingDownloadLookup.findFlac(appContext, title, artist, durationSec, album)
             if (found != null && adequate(found.info)) return true
         }

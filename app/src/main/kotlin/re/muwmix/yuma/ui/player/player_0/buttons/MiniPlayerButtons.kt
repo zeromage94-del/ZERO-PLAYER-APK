@@ -48,7 +48,6 @@ private val CenterBorderAlpha = 0.25f
 private val ButtonSpacing  = 8.dp
 
 private val PressedScale   = 0.88f   // heavier shrink for small buttons
-private val PressedAlpha   = 0.65f
 // ─────────────────────────────────────────────────────────────────────────────
 
 @Composable

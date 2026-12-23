@@ -7,60 +7,11 @@
 package re.muwmix.yuma.ui.screens.settings.player
 
 import androidx.compose.runtime.Immutable
-import re.muwmix.yuma.constants.AudioNormalizationKey
 import re.muwmix.yuma.constants.AudioQuality
-import re.muwmix.yuma.constants.AudioQualityKey
-import re.muwmix.yuma.constants.AutoSkipNextOnErrorKey
-import re.muwmix.yuma.constants.AutoStartOnBluetoothKey
-import re.muwmix.yuma.constants.AutomixEnabledKey
 import re.muwmix.yuma.constants.AutomixTransitionDuration
-import re.muwmix.yuma.constants.AutomixTransitionDurationKey
-import re.muwmix.yuma.constants.CrossfadeDurationKey
-import re.muwmix.yuma.constants.CrossfadeEnabledKey
-import re.muwmix.yuma.constants.CrossfadeGaplessKey
-import re.muwmix.yuma.constants.DownloadLocationUriKey
-import re.muwmix.yuma.constants.EnableLosslessKey
-import re.muwmix.yuma.constants.FlacDownloadQualityKey
 import re.muwmix.yuma.constants.FlacQuality
-import re.muwmix.yuma.constants.FlacStreamingQualityKey
-import re.muwmix.yuma.constants.LowDataModeKey
-import re.muwmix.yuma.constants.MemoryCacheToggleKey
-import re.muwmix.yuma.constants.PauseOnDeviceMuteKey
 import re.muwmix.yuma.constants.PlaybackSource
-import re.muwmix.yuma.constants.PlaybackSourceKey
-import re.muwmix.yuma.constants.QobuzAppIdKey
-import re.muwmix.yuma.constants.QobuzAppSecretKey
-import re.muwmix.yuma.constants.QobuzUserAuthTokenKey
-import re.muwmix.yuma.constants.SkipSilenceKey
-import re.muwmix.yuma.constants.StopMusicOnTaskClearKey
 import re.muwmix.yuma.constants.TransitionMode
-import re.muwmix.yuma.constants.WakelockKey
-
-internal object PlayerContract {
-    val PlaybackSource = PlaybackSourceKey
-    val FlacStreamingQuality = FlacStreamingQualityKey
-    val FlacDownloadQuality = FlacDownloadQualityKey
-    val AudioQuality = AudioQualityKey
-    val LowDataMode = LowDataModeKey
-    val SkipSilence = SkipSilenceKey
-    val AudioNormalization = AudioNormalizationKey
-    val AutoSkipNextOnError = AutoSkipNextOnErrorKey
-    val PauseOnDeviceMute = PauseOnDeviceMuteKey
-    val AutoStartOnBluetooth = AutoStartOnBluetoothKey
-    val StopMusicOnTaskClear = StopMusicOnTaskClearKey
-    val Wakelock = WakelockKey
-    val CrossfadeEnabled = CrossfadeEnabledKey
-    val CrossfadeDuration = CrossfadeDurationKey
-    val CrossfadeGapless = CrossfadeGaplessKey
-    val AutomixEnabled = AutomixEnabledKey
-    val AutomixTransitionDuration = AutomixTransitionDurationKey
-    val EnableLossless = EnableLosslessKey
-    val MemoryCacheToggle = MemoryCacheToggleKey
-    val DownloadLocationUri = DownloadLocationUriKey
-    val QobuzAppId = QobuzAppIdKey
-    val QobuzAppSecret = QobuzAppSecretKey
-    val QobuzUserAuthToken = QobuzUserAuthTokenKey
-}
 
 @Immutable
 data class PlayerSettingsUiState(
@@ -125,5 +76,3 @@ data class PlayerSettingsUiActions(
     val onAudioQualitySourcesClick: () -> Unit = {},
     val onTransitionsClick: () -> Unit = {},
 )
-
-typealias PlayerSettingsActions = PlayerSettingsUiActions

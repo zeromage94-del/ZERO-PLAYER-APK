@@ -10,8 +10,6 @@ package re.muwmix.yuma.ui.screens.library
 
 import android.content.Context
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -56,25 +54,14 @@ import re.muwmix.yuma.constants.ArtistSortDescendingKey
 import re.muwmix.yuma.constants.ArtistSortType
 import re.muwmix.yuma.constants.ArtistSortTypeKey
 import re.muwmix.yuma.constants.HideExplicitKey
-import re.muwmix.yuma.constants.HideVideoKey
-import re.muwmix.yuma.constants.HideYtmLikedSongsKey
-import re.muwmix.yuma.constants.LikeSource
-import re.muwmix.yuma.constants.LibraryFilter
 import re.muwmix.yuma.constants.PlaylistSortDescendingKey
 import re.muwmix.yuma.constants.PlaylistSortType
 import re.muwmix.yuma.constants.PlaylistSortTypeKey
-import re.muwmix.yuma.constants.SongFilter
-import re.muwmix.yuma.constants.SongFilterKey
-import re.muwmix.yuma.constants.SongSortDescendingKey
-import re.muwmix.yuma.constants.SongSortType
-import re.muwmix.yuma.constants.SongSortTypeKey
 import re.muwmix.yuma.constants.TopSize
 import re.muwmix.yuma.db.MusicDatabase
 import re.muwmix.yuma.db.entities.Playlist
-import re.muwmix.yuma.db.entities.Song
 import re.muwmix.yuma.extensions.filterExplicit
 import re.muwmix.yuma.extensions.filterExplicitAlbums
-import re.muwmix.yuma.extensions.reversed
 import re.muwmix.yuma.extensions.toEnum
 import re.muwmix.yuma.innertube.YouTube
 import re.muwmix.yuma.library.LibraryTopMix
@@ -89,143 +76,12 @@ import re.muwmix.yuma.utils.SyncUtils
 import re.muwmix.yuma.utils.dataStore
 import re.muwmix.yuma.utils.get
 import re.muwmix.yuma.utils.reportException
-import java.text.Collator
 import java.time.Duration
 import java.time.LocalDateTime
-import java.util.Locale
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 
 private const val MOST_PLAYED_ALBUM_WINDOW_MILLIS = 14L * 24L * 60L * 60L * 1000L
-
-@HiltViewModel
-class LibrarySongsViewModel
-    @Inject
-    constructor(
-        @ApplicationContext context: Context,
-        database: MusicDatabase,
-        downloadUtil: DownloadUtil,
-        private val syncUtils: SyncUtils,
-        private val localSongScanner: re.muwmix.yuma.localmedia.LocalSongScanner,
-        private val downloadedTrackCatalog: re.muwmix.yuma.download.DownloadedTrackCatalog,
-    ) : ViewModel() {
-        private val _isRefreshing = MutableStateFlow(false)
-        val isRefreshing = _isRefreshing.asStateFlow()
-
-        val allSongs =
-            context.dataStore.data
-                .map {
-                    Pair(
-                        listOf(
-                            it[SongFilterKey].toEnum(SongFilter.LIKED),
-                            it[SongSortTypeKey].toEnum(SongSortType.CREATE_DATE),
-                            it[SongSortDescendingKey] ?: true,
-                            it[HideYtmLikedSongsKey] ?: false,
-                        ),
-                        Pair(
-                            it[HideExplicitKey] ?: false,
-                            it[HideVideoKey] ?: false,
-                        ),
-                    )
-                }.distinctUntilChanged()
-                .flatMapLatest { (configs, hideFlags) ->
-                    val filter = configs[0] as SongFilter
-                    val sortType = configs[1] as SongSortType
-                    val descending = configs[2] as Boolean
-                    val hideYtmLikedSongs = configs[3] as Boolean
-                    val (hideExplicit, hideVideo) = hideFlags
-                    when (filter) {
-                        SongFilter.LIBRARY -> {
-                            database.songs(sortType, descending, hideVideo).map { songs ->
-                                val list = if (hideYtmLikedSongs) {
-                                    songs.filterNot { it.song.likedYtm && !it.song.likedSpotify }
-                                } else {
-                                    songs
-                                }
-                                list.filterExplicit(hideExplicit)
-                            }
-                        }
-
-                        SongFilter.LIKED -> {
-                            val source = if (hideYtmLikedSongs) LikeSource.SPOTIFY else LikeSource.YTM
-                            database.likedSongs(sortType, descending, hideVideo, source = source).map { it.filterExplicit(hideExplicit) }
-                        }
-
-                        SongFilter.DOWNLOADED -> {
-                            downloadUtil.completedDownloadIds.flatMapLatest { completedIds ->
-                                database
-                                    .allSongs()
-                                    .flowOn(Dispatchers.IO)
-                                    .map { songs ->
-                                        songs.filter { song: Song ->
-                                            (completedIds.contains(song.id) || song.song.dateDownload != null) &&
-                                                (!hideYtmLikedSongs || !(song.song.likedYtm && !song.song.likedSpotify))
-                                        }
-                                    }.map { songs ->
-                                        when (sortType) {
-                                            SongSortType.CREATE_DATE -> {
-                                                songs.sortedBy { song: Song ->
-                                                    downloadUtil.downloads.value[song.id]?.updateTimeMs ?: 0L
-                                                }
-                                            }
-
-                                            SongSortType.NAME -> {
-                                                songs.sortedBy { song: Song -> song.song.title }
-                                            }
-
-                                            SongSortType.ARTIST -> {
-                                                val collator =
-                                                    Collator.getInstance(Locale.getDefault())
-                                                collator.strength = Collator.PRIMARY
-                                                songs.sortedWith(
-                                                    compareBy<Song, String>(collator) { song ->
-                                                        song.artists.joinToString("") { artist -> artist.name }
-                                                    },
-                                                )
-                                            }
-
-                                            SongSortType.PLAY_TIME -> {
-                                                songs.sortedBy { song: Song -> song.song.totalPlayTime }
-                                            }
-                                        }.reversed(descending).filterExplicit(hideExplicit)
-                                    }
-                            }
-                        }
-                    }
-                }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
-
-        fun refresh(filter: SongFilter) {
-            if (_isRefreshing.value) return
-            viewModelScope.launch(Dispatchers.IO) {
-                _isRefreshing.value = true
-                try {
-                    when (filter) {
-                        SongFilter.LIKED -> syncUtils.syncLikedSongs()
-                        SongFilter.LIBRARY -> {
-                            runCatching { localSongScanner.scanIfPermitted(force = true) }
-                            syncUtils.syncLibrarySongs()
-                        }
-                        SongFilter.DOWNLOADED -> {
-                            runCatching { localSongScanner.scanIfPermitted(force = true) }
-                            downloadedTrackCatalog.reconcile(force = true)
-                        }
-                    }
-                } catch (e: Exception) {
-                    reportException(e)
-                } finally {
-                    _isRefreshing.value = false
-                }
-            }
-        }
-
-        fun syncLikedSongs() {
-            refresh(SongFilter.LIKED)
-        }
-
-        fun syncLibrarySongs() {
-            refresh(SongFilter.LIBRARY)
-        }
-    }
 
 @HiltViewModel
 class LibraryArtistsViewModel
@@ -882,11 +738,3 @@ data class MostPlayedAlbumUiModel(
     val trackCount: Int,
     val tracks: ImmutableList<MediaMetadata>,
 )
-
-@HiltViewModel
-class LibraryViewModel
-    @Inject
-    constructor() : ViewModel() {
-        private val curScreen = mutableStateOf(LibraryFilter.LIBRARY)
-        val filter: MutableState<LibraryFilter> = curScreen
-    }

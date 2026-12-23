@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -52,106 +51,6 @@ import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.LocalYumaColors
 import re.muwmix.yuma.ui.theme.yumaGlassCard
 import re.muwmix.yuma.ui.theme.yumaSegmentPosition
-
-@Composable
-fun SettingsRow(
-    item: SettingsItem,
-    showDivider: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val effectiveAccent = if (item.accentColor.isSpecified) item.accentColor else MaterialTheme.colorScheme.primary
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) SettingsAnimations.PressScale else 1f,
-        animationSpec = SettingsAnimations.pressSpring(),
-        label = "rowScale",
-    )
-
-    Column(modifier = modifier) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .graphicsLayer { scaleX = scale; scaleY = scale }
-                .focusable()
-                .clickable(interactionSource = interactionSource, indication = null, onClick = item.onClick)
-                .padding(horizontal = SettingsDimensions.RowHorizontalPadding, vertical = SettingsDimensions.RowVerticalPadding),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val iconShape = rememberPreferenceIconShape(item.title)
-            Box(
-                modifier = Modifier
-                    .size(SettingsDimensions.RowIconSize)
-                    .clip(iconShape)
-                    .background(color = effectiveAccent.copy(alpha = SettingsDimensions.RowIconBgAlpha), shape = iconShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                val iconModifier = Modifier.size(SettingsDimensions.RowIconInnerSize)
-                if (item.showUpdateIndicator) {
-                    BadgedBox(
-                        badge = { Badge(containerColor = MaterialTheme.colorScheme.error, modifier = Modifier.size(SettingsDimensions.BadgeSize)) },
-                    ) {
-                        Icon(painter = item.icon, contentDescription = null, tint = effectiveAccent, modifier = iconModifier)
-                    }
-                } else {
-                    Icon(painter = item.icon, contentDescription = null, tint = effectiveAccent, modifier = iconModifier)
-                }
-            }
-
-            Spacer(modifier = Modifier.width(SettingsDimensions.RowIconSpacing))
-
-            Column(modifier = Modifier.weight(1f)) {
-                MarqueeText(
-                    text = item.title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                )
-                item.subtitle?.let { subtitle ->
-                    Spacer(modifier = Modifier.height(SettingsDimensions.RowTextSpacing))
-                    MarqueeText(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (item.showUpdateIndicator) effectiveAccent else MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                    )
-                }
-            }
-
-            item.badge?.let { badge ->
-                Spacer(modifier = Modifier.width(SettingsDimensions.BadgeSpacing))
-                Surface(
-                    shape = RoundedCornerShape(SettingsDimensions.BadgeCornerRadius),
-                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                ) {
-                    Text(
-                        text = badge,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = SettingsDimensions.BadgePaddingH, vertical = SettingsDimensions.BadgePaddingV),
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.width(SettingsDimensions.RowChevronSpacing))
-            Icon(
-                painter = painterResource(R.drawable.ic_arrow_right),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = SettingsDimensions.RowChevronAlpha),
-                modifier = Modifier.size(SettingsDimensions.ChevronSize),
-            )
-        }
-
-        if (showDivider) {
-            HorizontalDivider(
-                modifier = Modifier.padding(start = SettingsDimensions.DividerStartIndent),
-                thickness = SettingsDimensions.DividerThickness,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = SettingsDimensions.DividerAlpha),
-            )
-        }
-    }
-}
 
 @Composable
 fun SettingsSectionLabel(
