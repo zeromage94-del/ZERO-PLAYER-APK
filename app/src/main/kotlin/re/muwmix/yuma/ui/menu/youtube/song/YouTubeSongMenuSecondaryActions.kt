@@ -18,11 +18,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -35,6 +39,10 @@ import androidx.media3.exoplayer.offline.DownloadService
 import androidx.navigation.NavController
 import re.muwmix.yuma.R
 import re.muwmix.yuma.db.MusicDatabase
+import re.muwmix.yuma.download.DownloadedTrack
+import re.muwmix.yuma.download.ExistingDownloadLookup
+import re.muwmix.yuma.download.FlacDownloader
+import re.muwmix.yuma.download.PlaylistDownloadFormat
 import re.muwmix.yuma.innertube.models.Album
 import re.muwmix.yuma.innertube.models.SongItem
 import re.muwmix.yuma.models.toMediaMetadata
@@ -42,6 +50,7 @@ import re.muwmix.yuma.playback.ExoDownloadService
 import re.muwmix.yuma.ui.component.MenuSurfaceSection
 import re.muwmix.yuma.ui.component.NewMenuItem
 import re.muwmix.yuma.ui.trackLink
+import re.muwmix.yuma.utils.rememberCanDownloadFlac
 
 @Composable
 internal fun YouTubeSongDownloadSection(
@@ -53,9 +62,26 @@ internal fun YouTubeSongDownloadSection(
     context: Context,
     onDismiss: () -> Unit,
 ) {
-    val downloadItemCount = 1 + (if (externalDownloaderEnabled) 1 else 0)
     val scope = rememberCoroutineScope()
     var showFormatDialog by remember { mutableStateOf(false) }
+    val canDownloadFlac = rememberCanDownloadFlac()
+    val artistStr = remember(song.artists) { song.artists.joinToString(", ") { it.name } }
+    val albumStr = song.album?.name.orEmpty()
+    val flacWorks by remember(song.id) {
+        WorkManager.getInstance(context).getWorkInfosByTagFlow(FlacDownloader.SONG_TAG_PREFIX + song.id)
+    }.collectAsState(initial = emptyList())
+    val flacActive = flacWorks.any { it.state == WorkInfo.State.ENQUEUED || it.state == WorkInfo.State.RUNNING }
+    val localAudio by produceState<DownloadedTrack?>(initialValue = null, song.id, song.title, artistStr, flacWorks) {
+        value = ExistingDownloadLookup.findLocalAudioForUi(
+            context = context,
+            title = song.title,
+            artist = artistStr,
+            durationSec = song.duration?.takeIf { it > 0 },
+            album = albumStr.takeIf { it.isNotBlank() },
+        )
+    }
+    val showUpgradeToFlac = localAudio == null && !flacActive && download?.state == Download.STATE_COMPLETED && canDownloadFlac
+    val downloadItemCount = 1 + (if (showUpgradeToFlac) 1 else 0) + (if (externalDownloaderEnabled) 1 else 0)
 
     if (showFormatDialog) {
         re.muwmix.yuma.ui.screens.playlist.download.SingleTrackFormatDialog(
@@ -77,8 +103,102 @@ internal fun YouTubeSongDownloadSection(
         )
     }
     MenuSurfaceSection {
-        when (download?.state) {
-            Download.STATE_COMPLETED -> {
+        var nextIndex = 0
+        when {
+            localAudio != null -> {
+                val codecLabel = localAudio?.codec?.uppercase().orEmpty()
+                NewMenuItem(
+                    headlineContent = {
+                        Text(
+                            text = if (codecLabel.isNotBlank()) {
+                                "${stringResource(R.string.remove_download)} ($codecLabel)"
+                            } else {
+                                stringResource(R.string.remove_download)
+                            },
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    },
+                    leadingContent = {
+                        Icon(
+                            painter = painterResource(R.drawable.offline),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                        )
+                    },
+                    onClick = {
+                        onDismiss()
+                        FlacDownloader.deleteFlac(
+                            context = context,
+                            songId = song.id,
+                            title = localAudio?.title ?: song.title,
+                            artist = localAudio?.artist?.ifBlank { artistStr } ?: artistStr,
+                            album = localAudio?.album?.ifBlank { albumStr } ?: albumStr,
+                        )
+                        if (download?.state == Download.STATE_COMPLETED) {
+                            DownloadService.sendRemoveDownload(
+                                context,
+                                ExoDownloadService::class.java,
+                                song.id,
+                                false,
+                            )
+                        }
+                    },
+                    index = nextIndex++,
+                    count = downloadItemCount,
+                )
+            }
+
+            flacActive || download?.state == Download.STATE_QUEUED || download?.state == Download.STATE_DOWNLOADING -> {
+                NewMenuItem(
+                    headlineContent = { Text(text = stringResource(R.string.downloading)) },
+                    leadingContent = {
+                        CircularWavyProgressIndicator(
+                            modifier = Modifier.size(24.dp),
+                        )
+                    },
+                    onClick = {
+                        if (flacActive) {
+                            FlacDownloader.cancelTrack(context, song.id)
+                        } else {
+                            DownloadService.sendRemoveDownload(
+                                context,
+                                ExoDownloadService::class.java,
+                                song.id,
+                                false,
+                            )
+                        }
+                    },
+                    index = nextIndex++,
+                    count = downloadItemCount,
+                )
+            }
+
+            download?.state == Download.STATE_COMPLETED -> {
+                if (showUpgradeToFlac) {
+                    NewMenuItem(
+                        headlineContent = { Text(text = stringResource(R.string.download_flac)) },
+                        leadingContent = {
+                            Icon(
+                                painter = painterResource(R.drawable.download),
+                                contentDescription = null,
+                            )
+                        },
+                        onClick = {
+                            onDismiss()
+                            val appContext = context.applicationContext
+                            scope.launch {
+                                re.muwmix.yuma.ui.screens.playlist.download.enqueueSingleTrackDownload(
+                                    context = appContext,
+                                    database = database,
+                                    metadata = song.toMediaMetadata(),
+                                    format = PlaylistDownloadFormat.FLAC,
+                                )
+                            }
+                        },
+                        index = nextIndex++,
+                        count = downloadItemCount,
+                    )
+                }
                 NewMenuItem(
                     headlineContent = {
                         Text(
@@ -101,28 +221,7 @@ internal fun YouTubeSongDownloadSection(
                             false,
                         )
                     },
-                    index = 0,
-                    count = downloadItemCount,
-                )
-            }
-
-            Download.STATE_QUEUED, Download.STATE_DOWNLOADING -> {
-                NewMenuItem(
-                    headlineContent = { Text(text = stringResource(R.string.downloading)) },
-                    leadingContent = {
-                        CircularWavyProgressIndicator(
-                            modifier = Modifier.size(24.dp),
-                        )
-                    },
-                    onClick = {
-                        DownloadService.sendRemoveDownload(
-                            context,
-                            ExoDownloadService::class.java,
-                            song.id,
-                            false,
-                        )
-                    },
-                    index = 0,
+                    index = nextIndex++,
                     count = downloadItemCount,
                 )
             }
@@ -137,7 +236,7 @@ internal fun YouTubeSongDownloadSection(
                         )
                     },
                     onClick = { showFormatDialog = true },
-                    index = 0,
+                    index = nextIndex++,
                     count = downloadItemCount,
                 )
             }
@@ -181,7 +280,7 @@ internal fun YouTubeSongDownloadSection(
                             ).show()
                     }
                 },
-                index = 1,
+                index = nextIndex,
                 count = downloadItemCount,
             )
         }

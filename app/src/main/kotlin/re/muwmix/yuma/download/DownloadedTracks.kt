@@ -108,6 +108,30 @@ class DownloadedTracks(tracks: List<DownloadedTrack> = emptyList()) {
             }.filter(accept)
     }
 
+    /**
+     * Busca Local-First para reprodução e menus (ex.: resultados da Busca do YouTube sem duração/álbum
+     * ou videoclipes com introdução de até [maxRelaxedDriftSec] s). Continua exigindo mesmo título,
+     * mesmas marcas de versão (live/remix/acústica/sped up) e artista em comum.
+     */
+    fun findBestByTitleAndArtist(
+        title: String,
+        artist: String,
+        durationSec: Int? = null,
+        album: String? = null,
+        maxRelaxedDriftSec: Int = RELAXED_PLAYBACK_TOLERANCE_SEC,
+        accept: (DownloadedTrack) -> Boolean = { true },
+    ): DownloadedTrack? {
+        find(title, artist, durationSec, album, accept)?.let { return it }
+        val duration = durationSec?.takeIf { it > 0 }
+        return candidates(title, artist)
+            .distinct()
+            .filter(accept)
+            .filter { track ->
+                duration == null || track.durationSec == null || abs(track.durationSec - duration) <= maxRelaxedDriftSec
+            }
+            .maxWithOrNull(compareBy({ it.rank }, { it.sizeBytes }))
+    }
+
     /** Há uma música baixada com este título e artista, mas falta a duração para ter certeza. */
     fun mayHave(
         title: String,
@@ -135,6 +159,7 @@ class DownloadedTracks(tracks: List<DownloadedTrack> = emptyList()) {
 
     internal companion object {
         const val DURATION_TOLERANCE_SEC = 6
+        const val RELAXED_PLAYBACK_TOLERANCE_SEC = 20
 
         /** Um remaster é a mesma gravação; as outras versões (ao vivo, remix, acústica...) não são. */
         private val REMASTER =

@@ -16,7 +16,6 @@ import re.muwmix.yuma.db.entities.FormatEntity
 import re.muwmix.yuma.db.entities.Song
 import re.muwmix.yuma.download.DownloadedTrack
 import re.muwmix.yuma.download.FlacDownloader
-import re.muwmix.yuma.innertube.YouTube
 import re.muwmix.yuma.models.MediaMetadata
 import re.muwmix.yuma.playback.MusicService
 import re.muwmix.yuma.playback.crossfade.isSourceFullyCached
@@ -30,7 +29,7 @@ import java.io.InterruptedIOException
 internal const val LOCAL_FILE_PLAYBACK_URL = "local_offline"
 
 /** Procurar a música entre as baixadas é rápido; se demorar, toca por streaming em vez de travar. */
-private const val LookupWaitMs = 1_500L
+private const val LookupWaitMs = 3_500L
 
 /**
  * Local-First: toca o FLAC/MP3 já baixado (0 ms de rede, funciona offline), antes de procurar o par no
@@ -141,11 +140,15 @@ private suspend fun MusicService.downloadedTrack(
     val title = song.song.title
     val artist = song.artistFolderName()
     tracks.find(title, artist, song.song.duration, song.song.albumName, accept)?.let { return it }
-    if (song.song.duration > 0 || SpotifyPlaceholders.isPlaceholder(id) || !tracks.mayHave(title, artist)) return null
-    // A página do artista e o Início do YouTube Music não mandam a duração: pergunta só quando pode ser a mesma.
-    val duration =
-        withTimeoutOrNull(LookupWaitMs) { YouTube.queue(listOf(id)).getOrNull()?.firstOrNull { it.id == id }?.duration }
-    return tracks.find(title, artist, duration, accept = accept)
+    // Resultados da Busca do YouTube muitas vezes vêm sem duração/álbum ou com introdução de clipe:
+    // usa o casamento por título+versão+artista para tocar o FLAC baixado em vez de streaming do YouTube.
+    return tracks.findBestByTitleAndArtist(
+        title = title,
+        artist = artist,
+        durationSec = song.song.duration.takeIf { it > 0 },
+        album = song.song.albumName,
+        accept = accept,
+    )
 }
 
 /** ID do YouTube com que esta música já foi baixada, quando não é o que vai tocar. */

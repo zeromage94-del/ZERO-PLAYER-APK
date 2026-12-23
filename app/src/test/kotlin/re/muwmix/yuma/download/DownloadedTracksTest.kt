@@ -118,4 +118,26 @@ class DownloadedTracksTest {
         assertTrue(mp3 in all)
         assertTrue(yt in all)
     }
+
+    @Test
+    fun localFirstPlaybackMatchesSearchResultWithoutDurationOrWithVideoIntro() {
+        val flac24 = DownloadedTrack(
+            title = "Tree Among Shrubs",
+            artist = "Men I Trust",
+            durationSec = 188,
+            album = "Untourable Album",
+            sizeBytes = 60_700_000L,
+            uri = mockk(),
+            codec = "flac",
+        )
+        val tracks = DownloadedTracks(listOf(flac24))
+
+        // Resultado de busca do YouTube sem duração nem álbum
+        assertEquals(flac24, tracks.findBestByTitleAndArtist("Tree Among Shrubs", "Men I Trust", durationSec = null, album = null))
+        // Videoclipe oficial do YouTube com 12s de introdução extra
+        assertEquals(flac24, tracks.findBestByTitleAndArtist("Tree Among Shrubs (Official Video)", "Men I Trust", durationSec = 200))
+        // Versão diferente (ao vivo / remix) continua rejeitada
+        assertNull(tracks.findBestByTitleAndArtist("Tree Among Shrubs (Live)", "Men I Trust", durationSec = null))
+        assertNull(tracks.findBestByTitleAndArtist("Tree Among Shrubs (Remix)", "Men I Trust", durationSec = 188))
+    }
 }

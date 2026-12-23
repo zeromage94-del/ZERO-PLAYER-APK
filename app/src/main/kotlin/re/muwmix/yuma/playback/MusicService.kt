@@ -776,6 +776,8 @@ class MusicService :
         } else 0L
         ProxyAuth.init()
         ensureScopesActive()
+        // Aquece o catálogo de FLAC/MP3 baixados em segundo plano para o Local-First responder em <1 ms na Busca.
+        scope.launch(Dispatchers.IO) { runCatching { downloadedTrackCatalog.get().current() } }
 
         try {
             MusicServiceNotification.createNotificationChannels(

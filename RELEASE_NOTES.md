@@ -3,6 +3,11 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.52
+- Reprodução Local-First em FLAC pela Busca (mesmo com "Streaming em FLAC" desligado): ao buscar uma música e tocar nela, o app agora aquece o catálogo offline na inicialização do serviço e casa músicas da busca mesmo sem duração/álbum ou com introdução de clipe, tocando o FLAC já baixado no aparelho em vez de fazer streaming do YouTube.
+- Menu da Busca reconhece downloads FLAC/MP3: o menu ⋮ nos resultados de busca agora exibe "Remover download (FLAC)" quando a música já está baixada no celular, acompanha downloads FLAC em andamento e oferece "Baixar em FLAC" para atualizar faixas baixadas apenas no YouTube Music.
+- Interface e Downloads: adicionada rolagem vertical nas telas de configuração de fontes (corrigindo o corte do botão "Testar servidores da comunidade") e corrigida a ordenação da lista `Downloads > Baixadas` para mostrar os FLACs mais recentes no topo sem ocultar faixas atualizadas do YouTube.
+
 ## 2.0.51
 - Limpeza automática ao baixar/atualizar para FLAC: quando uma faixa é salva em FLAC (ou atualizada de 16-bit para Hi-Res 24-bit), o app agora remove automaticamente versões inferiores da mesma música — incluindo arquivos FLAC 16-bit em outras pastas/álbuns, arquivos MP3 antigos e a cópia do YouTube Music (também corrigido o mapeamento de IDs de playlists do Spotify para remover a cópia certa do YouTube, agora ligado por padrão).
 - Reconhecimento de faixas já baixadas: o catálogo agora indexa tanto a tag `TITLE` quanto o nome do arquivo (evitando rebaixar faixas como `I Hope to Be Around` vs `I Hope to Be Around (Album V)`) e amplia a tolerância de duração de 3s para 6s entre Spotify, Monochrome e YouTube.

@@ -126,6 +126,8 @@ internal object LocalAudioIndex {
                 FlacDownloader.LocalAudioMatch(uri, "mp3", null, 44100, track.sizeBytes)
             }
         hits[mediaId] = found
+        misses.remove(mediaId)
+        runCatching { preferences(context).edit().putString(mediaId, encode(found)).apply() }
         return found
     }
 

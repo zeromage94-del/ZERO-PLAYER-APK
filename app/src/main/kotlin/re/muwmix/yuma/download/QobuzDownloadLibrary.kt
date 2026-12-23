@@ -39,6 +39,8 @@ data class QobuzDownloadedItem(
     val durationSec: Int = 0,
     /** [LibraryCheck.qualityRank] do arquivo: entre cópias da mesma faixa fica a de maior valor. */
     val qualityRank: Int = 0,
+    /** Instante aproximado do download (ms desde epoch) para listar mais recentes primeiro. */
+    val downloadedAtMs: Long = 0L,
 )
 
 /** Resultado real da exclusão de downloads Qobuz, preservando integridade sob Scoped Storage. */
@@ -122,8 +124,14 @@ internal fun dedupeDownloadedItems(items: List<QobuzDownloadedItem>): List<Qobuz
         if (same == null) {
             slots += kept.size
             kept += item
-        } else if (item.qualityRank > (kept[same]?.qualityRank ?: 0)) {
-            kept[same] = item
+        } else {
+            val prev = kept[same]
+            val newestAt = maxOf(prev?.downloadedAtMs ?: 0L, item.downloadedAtMs)
+            if (item.qualityRank > (prev?.qualityRank ?: 0)) {
+                kept[same] = item.copy(downloadedAtMs = newestAt)
+            } else if (prev != null && newestAt > prev.downloadedAtMs) {
+                kept[same] = prev.copy(downloadedAtMs = newestAt)
+            }
         }
     }
     return kept.filterNotNull()
@@ -160,17 +168,17 @@ class QobuzDownloadLibrary internal constructor(
             downloadUtil.completedDownloadIds,
             // Arquivo apagado fora do app não muda o banco: sem descartar o cache, a faixa morta continuava clicável.
             fileChanges.distinctUntilChanged().onEach { cache.clear() },
-        ) { songs, localSongs, youtubeIds, tick ->
-            // Arquivos FLAC/MP3 do aparelho entram também, mesmo sem a marca de baixado (pastas de
-            // downloads antigos ou de outro app), para a seção listar tudo que Arquivos locais lista.
+        ) { songs, localSongs, _, tick ->
+            // Inclui todas as faixas com download registrado (mesmo que também tenham cópia antiga no
+            // YouTube) + arquivos locais: `resolve()` só mantém quem tem arquivo FLAC/MP3 real no disco.
             val downloadedIds = songs.mapTo(HashSet()) { it.song.id }
-            (songs.filter { it.song.id !in youtubeIds } + localSongs.filter { it.song.id !in downloadedIds }) to tick
+            (songs + localSongs.filter { it.song.id !in downloadedIds }) to tick
         }.distinctUntilChanged()
             .mapLatest { (songs, _) ->
-                // Arquivos locais primeiro: a entrada sincronizada acha o arquivo por outro caminho (pasta,
-                // não content://), então o URI não a casa com o arquivo local e a faixa aparecia duas vezes.
+                // Arquivos locais primeiro na deduplicação, depois ordena do download mais recente ao mais antigo.
                 val ordered = songs.sortedBy { if (it.song.isLocal) 0 else 1 }
                 dedupeDownloadedItems(ordered.mapNotNull { resolve(it) })
+                    .sortedByDescending { it.downloadedAtMs }
             }
             .distinctUntilChanged()
             .flowOn(Dispatchers.IO)
@@ -195,6 +203,16 @@ class QobuzDownloadLibrary internal constructor(
         if (local != null) {
             persistLocalFormatIfNeeded(song, local)
         }
+        val downloadedAtMs =
+            song.song.dateDownload
+                ?.atZone(java.time.ZoneId.systemDefault())
+                ?.toInstant()
+                ?.toEpochMilli()
+                ?: song.song.inLibrary
+                    ?.atZone(java.time.ZoneId.systemDefault())
+                    ?.toInstant()
+                    ?.toEpochMilli()
+                ?: 0L
         val item = local?.let {
             QobuzDownloadedItem(
                 songId = key,
@@ -207,6 +225,7 @@ class QobuzDownloadLibrary internal constructor(
                 fileUri = it.uri,
                 durationSec = song.song.duration.coerceAtLeast(0),
                 qualityRank = LibraryCheck.qualityRank(it.codec, it.bitsPerSample),
+                downloadedAtMs = downloadedAtMs,
             )
         }
         cache[key] = stamp to item

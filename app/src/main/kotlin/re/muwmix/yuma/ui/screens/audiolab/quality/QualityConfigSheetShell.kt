@@ -5,8 +5,11 @@
 
 package re.muwmix.yuma.ui.screens.audiolab.quality
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
@@ -28,26 +31,28 @@ internal fun QualityConfigSheetShell(
         onDismiss = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
-        ProvideTextStyle(
-            MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-        ) {
-            Text(
-                text = title,
-                modifier = Modifier.padding(
-                    bottom = if (subtitle != null) SettingsDimensions.SegmentGap else SettingsDimensions.BottomSheetTitleBottomPadding,
-                ),
-            )
-        }
+        Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+            ProvideTextStyle(
+                MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+            ) {
+                Text(
+                    text = title,
+                    modifier = Modifier.padding(
+                        bottom = if (subtitle != null) SettingsDimensions.SegmentGap else SettingsDimensions.BottomSheetTitleBottomPadding,
+                    ),
+                )
+            }
 
-        if (subtitle != null) {
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = SettingsDimensions.BottomSheetTitleBottomPadding),
-            )
-        }
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = SettingsDimensions.BottomSheetTitleBottomPadding),
+                )
+            }
 
-        content()
+            content()
+        }
     }
 }

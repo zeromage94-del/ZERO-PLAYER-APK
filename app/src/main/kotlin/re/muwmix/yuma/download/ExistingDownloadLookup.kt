@@ -188,6 +188,29 @@ internal object ExistingDownloadLookup {
         return LibraryCheck.trackIdentity(title, artist)?.let { "track:$it" }
     }
 
+    /** Localiza arquivo local (FLAC ou MP3) para exibição em menus (incluindo resultados de busca sem duração/álbum). */
+    suspend fun findLocalAudioForUi(
+        context: Context,
+        title: String,
+        artist: String,
+        durationSec: Int?,
+        album: String?,
+    ): DownloadedTrack? {
+        val app = context.applicationContext
+        val catalog =
+            runCatching {
+                EntryPointAccessors.fromApplication(app, DownloadedTrackCatalogEntryPoint::class.java).downloadedTrackCatalog()
+            }.getOrNull() ?: return null
+        val tracks = withTimeoutOrNull(CATALOG_WAIT_MS) { catalog.current() } ?: return null
+        return tracks.findBestByTitleAndArtist(
+            title = title,
+            artist = artist,
+            durationSec = durationSec,
+            album = album,
+            accept = { it.uri != null },
+        )
+    }
+
     /** Verifica se já existe QUALQUER download equivalente (FLAC, MP3 ou YouTube) no catálogo do aparelho. */
     suspend fun hasAnyDownloadedTrack(
         context: Context,
