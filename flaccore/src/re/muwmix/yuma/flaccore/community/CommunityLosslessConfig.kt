@@ -39,6 +39,10 @@ enum class CommunityBackend(
     }
 }
 
+fun interface MonochromeWebCheck {
+    suspend fun run(url: String, tokenField: String): String?
+}
+
 interface CommunityLosslessConfig {
     suspend fun losslessEnabled(): Boolean
     suspend fun enabled(): Boolean
@@ -47,4 +51,6 @@ interface CommunityLosslessConfig {
     suspend fun customServerUrl(): String
     suspend fun monochromeSessionToken(): String = ""
     suspend fun monochromeSessionExpiresSec(): Long = 0L
+    suspend fun saveMonochromeSession(session: String, expiresSec: Long) {}
+    suspend fun clearMonochromeSession() {}
 }

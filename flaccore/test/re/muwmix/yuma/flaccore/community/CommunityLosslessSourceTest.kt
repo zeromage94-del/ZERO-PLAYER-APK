@@ -4,6 +4,7 @@ import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okio.Buffer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -107,6 +108,21 @@ class CommunityLosslessSourceTest {
         assertEquals(96_000, result.sampleRateHz)
     }
 
+    private fun flacHeaderResponse(sampleRateHz: Int = 44_100, bitsPerSample: Int = 16): MockResponse {
+        val bytes = ByteArray(42)
+        bytes[0] = 'f'.code.toByte()
+        bytes[1] = 'L'.code.toByte()
+        bytes[2] = 'a'.code.toByte()
+        bytes[3] = 'C'.code.toByte()
+        // STREAMINFO block at offset 8..25: sampleRate (20 bits) in b[10..12], bits-1 (5 bits) in b[12..13]
+        val bps = bitsPerSample - 1
+        bytes[8 + 10] = ((sampleRateHz shr 12) and 0xFF).toByte()
+        bytes[8 + 11] = ((sampleRateHz shr 4) and 0xFF).toByte()
+        bytes[8 + 12] = (((sampleRateHz and 0x0F) shl 4) or ((bps shr 4) and 0x01)).toByte()
+        bytes[8 + 13] = ((bps and 0x0F) shl 4).toByte()
+        return MockResponse().setResponseCode(206).setBody(Buffer().write(bytes))
+    }
+
     @Test
     fun `resolves track via Monochrome backend (Echo lossless-extension)`() = runTest {
         val searchBody = """
@@ -123,6 +139,7 @@ class CommunityLosslessSourceTest {
             }
         """.trimIndent()
         server.enqueue(MockResponse().setResponseCode(200).setBody(searchBody))
+        server.enqueue(flacHeaderResponse(sampleRateHz = 96_000, bitsPerSample = 24))
 
         val baseUrl = server.url("").toString().trimEnd('/')
         val source = CommunityLosslessSource(
@@ -133,14 +150,15 @@ class CommunityLosslessSourceTest {
         )
         val result = source.resolveImmediate(
             TrackQuery(artist = "Bob Moses", title = "Afterglow", durationMs = 269_000L),
-            requestedQuality = 6,
+            requestedQuality = 27,
         )
 
         assertNotNull(result)
         assertEquals(CommunityBackend.MONOCHROME, result!!.backend)
         assertEquals("$baseUrl/track/track_abc_99", result.url)
         assertEquals("flac", result.codec)
-        assertEquals(16, result.bitDepth)
+        assertEquals(24, result.bitDepth)
+        assertEquals(96_000, result.sampleRateHz)
     }
 
     @Test
@@ -214,6 +232,7 @@ class CommunityLosslessSourceTest {
             {"tracks":[{"id":"track_sess_1","title":"Afterglow","artistNames":["Bob Moses"],"duration":269000}]}
         """.trimIndent()
         server.enqueue(MockResponse().setResponseCode(200).setBody(searchBody))
+        server.enqueue(flacHeaderResponse(sampleRateHz = 44_100, bitsPerSample = 16))
 
         val baseUrl = server.url("").toString().trimEnd('/')
         val source = CommunityLosslessSource(
@@ -233,12 +252,73 @@ class CommunityLosslessSourceTest {
 
         assertNotNull(result)
         assertEquals("$baseUrl/track/track_sess_1?s=tok_live_123", result!!.url)
-        val recordedSearch = server.takeRequest()
-        assertEquals("tok_live_123", recordedSearch.requestUrl?.queryParameter("s"))
+        server.takeRequest() // search
+        val recordedStream = server.takeRequest()
+        assertEquals("tok_live_123", recordedStream.requestUrl?.queryParameter("s"))
+        assertEquals("bytes=0-41", recordedStream.getHeader("Range"))
     }
 
     @Test
-    fun `monochrome skips monochrome st host cleanly without session token`() = runTest {
+    fun `monochrome refreshes session automatically on 401 via web check`() = runTest {
+        val searchBody = """
+            {"tracks":[{"id":"track_retry_1","title":"Afterglow","artistNames":["Bob Moses"],"duration":269000}]}
+        """.trimIndent()
+        server.enqueue(MockResponse().setResponseCode(200).setBody(searchBody))
+        // 1st probe returns 401 (expired session)
+        server.enqueue(MockResponse().setResponseCode(401).setBody("""{"error":"SESSION_REQUIRED"}"""))
+        // Session exchange endpoint returns fresh session
+        val futureExp = (System.currentTimeMillis() / 1000L) + 7200L
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"session":"fresh_sess_777","expires":$futureExp}"""))
+        // 2nd probe succeeds with valid FLAC header
+        server.enqueue(flacHeaderResponse(sampleRateHz = 44_100, bitsPerSample = 16))
+
+        var savedSession = "old_expired_token"
+        var savedExpires = futureExp
+        val mutableConfig = object : CommunityLosslessConfig {
+            override suspend fun losslessEnabled(): Boolean = true
+            override suspend fun enabled(): Boolean = true
+            override suspend fun selectedBackend(): CommunityBackend = CommunityBackend.MONOCHROME
+            override suspend fun region(): String = "US"
+            override suspend fun customServerUrl(): String = ""
+            override suspend fun monochromeSessionToken(): String = savedSession
+            override suspend fun monochromeSessionExpiresSec(): Long = savedExpires
+            override suspend fun saveMonochromeSession(session: String, expiresSec: Long) {
+                savedSession = session
+                savedExpires = expiresSec
+            }
+            override suspend fun clearMonochromeSession() {
+                savedSession = ""
+                savedExpires = 0L
+            }
+        }
+
+        val baseUrl = server.url("").toString().trimEnd('/')
+        val source = CommunityLosslessSource(
+            httpClient = client,
+            config = mutableConfig,
+            rateLimiter = AggregatorRateLimiter(),
+            baseUrlOverrides = mapOf(CommunityBackend.MONOCHROME to baseUrl),
+            monochromeWebCheck = MonochromeWebCheck { _, _ -> "cf_token_fresh" },
+            monochromeSessionEndpoint = "$baseUrl/session",
+        )
+        val result = source.resolveImmediate(
+            TrackQuery(artist = "Bob Moses", title = "Afterglow", durationMs = 269_000L),
+            requestedQuality = 6,
+        )
+
+        assertNotNull(result)
+        assertEquals("fresh_sess_777", savedSession)
+        assertEquals("$baseUrl/track/track_retry_1?s=fresh_sess_777", result!!.url)
+    }
+
+    @Test
+    fun `monochrome skips monochrome st host cleanly without session token or webCheck`() = runTest {
+        val searchBody = """
+            {"tracks":[{"id":"track_no_sess","title":"Afterglow","artistNames":["Bob Moses"],"duration":269000}]}
+        """.trimIndent()
+        server.enqueue(MockResponse().setResponseCode(200).setBody(searchBody))
+        server.enqueue(MockResponse().setResponseCode(401).setBody("""{"error":"SESSION_REQUIRED"}"""))
+        val baseUrl = server.url("").toString().trimEnd('/')
         val source = CommunityLosslessSource(
             httpClient = client,
             config = config(
@@ -246,7 +326,8 @@ class CommunityLosslessSourceTest {
                 monochromeSessionToken = "",
             ),
             rateLimiter = AggregatorRateLimiter(),
-            baseUrlOverrides = mapOf(CommunityBackend.MONOCHROME to "https://apiv2.monochrome.st/default"),
+            baseUrlOverrides = mapOf(CommunityBackend.MONOCHROME to baseUrl),
+            monochromeWebCheck = null,
         )
         val result = source.resolveImmediate(
             TrackQuery(artist = "Bob Moses", title = "Afterglow", durationMs = 269_000L),

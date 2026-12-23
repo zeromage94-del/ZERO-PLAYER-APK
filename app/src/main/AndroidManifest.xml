@@ -200,6 +200,13 @@
         </activity>
 
         <activity
+            android:name=".lossless.MonochromeWebCheckActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <activity
             android:name=".RestoreBackupFileActivity"
             android:exported="true"
             android:theme="@style/Theme.ArchiveTune"

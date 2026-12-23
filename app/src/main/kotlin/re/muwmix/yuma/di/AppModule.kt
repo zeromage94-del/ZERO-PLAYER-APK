@@ -327,6 +327,7 @@ object AppModule {
     @Singleton
     @Provides
     fun provideCommunityLosslessSource(
+        @ApplicationContext context: Context,
         baseOkHttpClient: okhttp3.OkHttpClient,
         config: re.muwmix.yuma.flaccore.community.CommunityLosslessConfig,
         rateLimiter: re.muwmix.yuma.flaccore.ratelimit.AggregatorRateLimiter,
@@ -339,6 +340,7 @@ object AppModule {
             httpClient = client,
             config = config,
             rateLimiter = rateLimiter,
+            monochromeWebCheck = re.muwmix.yuma.lossless.MonochromeWebCheckImpl(context),
         )
     }
 

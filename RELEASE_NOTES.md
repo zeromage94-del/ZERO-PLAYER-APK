@@ -3,6 +3,10 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.50
+- Sessão Monochrome (FLAC sem conta) corrigida com o motor do YumaPlayer upstream: agora a verificação abre `https://monochrome.st/challenge` diretamente numa janela nativa dedicada (sem iframe em branco), com indicador de carregamento, leitura automática do campo `cf-turnstile-response`, disparo automático quando um download/reprodução precisar de sessão e renovação automática em caso de HTTP 401.
+- Verificação real de cabeçalho FLAC (`Range: bytes=0-41`) no Monochrome: lê a profundidade de bits e taxa de amostragem reais (16-bit/44,1 kHz ou Hi-Res 24-bit/96+ kHz) e valida o arquivo antes de iniciar o download.
+
 ## 2.0.49
 - FLAC sem conta (Monochrome): adicionada a opção "Sessão Monochrome (FLAC sem conta)" em Configurações > Player e áudio > Qualidade e fontes de áudio > Comunidade Lossless. Como o servidor público apiv2.monochrome.st exige uma sessão temporária (`?s=`) para liberar o download dos arquivos FLAC, o app agora abre a verificação oficial no WebView para você ativar a sessão em um toque e baixar em FLAC por várias horas sem precisar de conta Qobuz.
 - Motor comunitário: atualizado o endpoint direto do Monochrome (`apiv2.monochrome.st/default`), limpeza automática de sessão expirada (HTTP 401), suporte a servidores customizados estilo Echo (`/search` + `/stream/{id}`), e diagnóstico de status real (JSON válido + sessão ativa, sem falsos positivos em páginas HTML ou APIs com erro 400/401).

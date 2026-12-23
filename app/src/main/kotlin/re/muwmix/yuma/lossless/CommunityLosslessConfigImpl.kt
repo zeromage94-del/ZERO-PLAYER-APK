@@ -1,6 +1,7 @@
 package re.muwmix.yuma.lossless
 
 import android.content.Context
+import androidx.datastore.preferences.core.edit
 import re.muwmix.yuma.constants.CommunityCustomServerUrlKey
 import re.muwmix.yuma.constants.CommunityLosslessBackendKey
 import re.muwmix.yuma.constants.CommunityLosslessRegionKey
@@ -43,4 +44,18 @@ class CommunityLosslessConfigImpl(private val context: Context) : CommunityLossl
 
     override suspend fun monochromeSessionExpiresSec(): Long =
         context.dataStore.getAsync(MonochromeSessionExpiresKey, 0L)
+
+    override suspend fun saveMonochromeSession(session: String, expiresSec: Long) {
+        context.dataStore.edit { prefs ->
+            prefs[MonochromeSessionTokenKey] = session
+            prefs[MonochromeSessionExpiresKey] = expiresSec
+        }
+    }
+
+    override suspend fun clearMonochromeSession() {
+        context.dataStore.edit { prefs ->
+            prefs.remove(MonochromeSessionTokenKey)
+            prefs.remove(MonochromeSessionExpiresKey)
+        }
+    }
 }

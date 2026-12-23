@@ -5,6 +5,7 @@
 
 package re.muwmix.yuma.ui.screens.audiolab.quality
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Icon
@@ -16,19 +17,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import okhttp3.OkHttpClient
 import re.muwmix.yuma.R
 import re.muwmix.yuma.flaccore.community.CommunityBackend
 import re.muwmix.yuma.flaccore.community.CommunityBackendHealthChecker
+import re.muwmix.yuma.flaccore.community.CommunityLosslessSource
+import re.muwmix.yuma.lossless.MonochromeWebCheckImpl
 import re.muwmix.yuma.ui.component.EditTextPreference
 import re.muwmix.yuma.ui.component.ListPreference
 import re.muwmix.yuma.ui.component.PreferenceEntry
 import re.muwmix.yuma.ui.component.PreferenceGroup
 import re.muwmix.yuma.ui.component.SwitchPreference
 import re.muwmix.yuma.ui.settings.SettingsDimensions
+import java.util.concurrent.TimeUnit
 
 private val COMMUNITY_REGIONS = listOf("US", "BR", "FR", "NL", "NZ", "JP", "GB", "DE")
 
@@ -47,11 +53,12 @@ internal fun CommunityLosslessConfigSheet(
     onMonochromeSessionChange: (session: String, expiresSec: Long) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val context = LocalContext.current
     val selectedBackend = remember(selectedBackendId) { CommunityBackend.fromId(selectedBackendId) }
     val scope = rememberCoroutineScope()
     var testing by remember { mutableStateOf(false) }
+    var verifyingSession by remember { mutableStateOf(false) }
     var healthResults by remember { mutableStateOf<List<CommunityBackendHealthChecker.Result>>(emptyList()) }
-    var showMonochromeDialog by remember { mutableStateOf(false) }
 
     val nowSec = System.currentTimeMillis() / 1000L
     val sessionRemainingMin = if (monochromeSessionToken.isNotBlank() && monochromeSessionExpiresSec > nowSec + 60L) {
@@ -60,17 +67,6 @@ internal fun CommunityLosslessConfigSheet(
         0L
     }
     val sessionActive = monochromeSessionToken.isNotBlank() && (monochromeSessionExpiresSec == 0L || sessionRemainingMin > 0L)
-
-    if (showMonochromeDialog) {
-        MonochromeSessionDialog(
-            onSessionReady = { session, expiresSec ->
-                onMonochromeSessionChange(session, expiresSec)
-                if (!enabled) onEnabledChange(true)
-                showMonochromeDialog = false
-            },
-            onDismiss = { showMonochromeDialog = false },
-        )
-    }
 
     QualityConfigSheetShell(
         title = stringResource(R.string.community_config_title),
@@ -87,20 +83,54 @@ internal fun CommunityLosslessConfigSheet(
                 )
             }
             item {
-                val sessionDesc = if (sessionActive) {
-                    if (sessionRemainingMin >= 60L) {
+                val sessionDesc = when {
+                    verifyingSession -> stringResource(R.string.monochrome_session_exchanging)
+                    sessionActive -> if (sessionRemainingMin >= 60L) {
                         stringResource(R.string.monochrome_session_active_hours, (sessionRemainingMin / 60L).toInt())
                     } else {
                         stringResource(R.string.monochrome_session_active_mins, sessionRemainingMin.toInt())
                     }
-                } else {
-                    stringResource(R.string.monochrome_session_inactive_desc)
+                    else -> stringResource(R.string.monochrome_session_inactive_desc)
                 }
                 PreferenceEntry(
                     title = { Text(stringResource(R.string.monochrome_session_title)) },
                     description = sessionDesc,
                     icon = { Icon(painterResource(if (sessionActive) R.drawable.check else R.drawable.lock), null) },
-                    onClick = { showMonochromeDialog = true },
+                    isEnabled = !verifyingSession,
+                    onClick = {
+                        verifyingSession = true
+                        scope.launch {
+                            val token = MonochromeWebCheckImpl(context).run(
+                                CommunityLosslessSource.MONOCHROME_CHALLENGE_URL,
+                                CommunityLosslessSource.TURNSTILE_FIELD,
+                            )
+                            val exchanged = if (!token.isNullOrBlank()) {
+                                val client = OkHttpClient.Builder()
+                                    .connectTimeout(10, TimeUnit.SECONDS)
+                                    .readTimeout(15, TimeUnit.SECONDS)
+                                    .build()
+                                CommunityLosslessSource.exchangeMonochromeSession(client, token)
+                            } else {
+                                null
+                            }
+                            verifyingSession = false
+                            if (exchanged != null) {
+                                onMonochromeSessionChange(exchanged.session, exchanged.expiresSec)
+                                if (!enabled) onEnabledChange(true)
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.monochrome_session_active_hours, ((exchanged.expiresSec - System.currentTimeMillis() / 1000L) / 3600L).toInt().coerceAtLeast(1)),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            } else if (token != null) {
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.monochrome_session_failed),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            }
+                        }
+                    },
                 )
             }
             item {
