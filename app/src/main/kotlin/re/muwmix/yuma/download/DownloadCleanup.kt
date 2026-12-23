@@ -150,10 +150,22 @@ class DownloadCleaner(
     suspend fun inferiorCopies(): List<InferiorCopies> =
         withContext(Dispatchers.IO) {
             val files = list()
-            // Ler o cabeçalho custa: só de quem divide o nome com outro arquivo da pasta.
-            val shared =
-                files.groupBy(DownloadCleanupPlanner::copyKey).values.filter { it.size > 1 }.flatten()
-            DownloadCleanupPlanner.inferiorCopies(shared.map(::withQuality))
+            // Ler o cabeçalho custa: só de quem divide o nome da pasta OU a identidade (título + artista) entre álbuns.
+            val sharedByFolder = files.groupBy(DownloadCleanupPlanner::copyKey).values.filter { it.size > 1 }.flatten()
+            val sharedAcrossAlbums =
+                files
+                    .groupBy { LibraryCheck.trackIdentity(it.title ?: it.stem, it.artist.orEmpty()) }
+                    .filter { (key, group) -> key != null && group.size > 1 }
+                    .values
+                    .flatten()
+            val candidates = (sharedByFolder + sharedAcrossAlbums).distinctBy { it.uri.toString() }.map(::withQuality)
+            val sameFolder = DownloadCleanupPlanner.inferiorCopies(candidates)
+            val crossFolder = DownloadCleanupPlanner.crossFolderCopies(candidates)
+            val seenExtras = HashSet<String>()
+            (sameFolder + crossFolder).mapNotNull { group ->
+                val freshExtras = group.extras.filter { seenExtras.add(it.uri.toString()) }
+                if (freshExtras.isEmpty()) null else InferiorCopies(group.keep, freshExtras)
+            }
         }
 
     /** Faixas ao vivo/acústicas das pastas do app (não olha música de fora do app). */

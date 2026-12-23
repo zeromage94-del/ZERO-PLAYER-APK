@@ -122,14 +122,28 @@ fun AudioQualitySourcesScreen(
         },
         active = losslessEnabled && enableQobuz && qobuzReady,
     )
+    val nowSec = System.currentTimeMillis() / 1000L
+    val monoRemainingMin = if (monochromeSessionToken.isNotBlank() && monochromeSessionExpires > nowSec + 60L) {
+        ((monochromeSessionExpires - nowSec) / 60L).coerceAtLeast(1L)
+    } else {
+        0L
+    }
+    val monoSessionActive = monochromeSessionToken.isNotBlank() && (monochromeSessionExpires == 0L || monoRemainingMin > 0L)
+    val usesMonochrome = communityBackend == CommunityBackend.AUTO || communityBackend == CommunityBackend.MONOCHROME
+    val communityStatusText = when {
+        !enableCommunity -> stringResource(R.string.provider_status_community_disabled)
+        usesMonochrome && monoSessionActive -> {
+            val rem = if (monoRemainingMin >= 60L) "${monoRemainingMin / 60L}h" else "${monoRemainingMin}m"
+            "${communityBackend.displayName} · Sessão ativa (~$rem)"
+        }
+        usesMonochrome && communityCustomUrl.isBlank() ->
+            "${communityBackend.displayName} · Toque para ativar sessão Monochrome"
+        else -> stringResource(R.string.provider_status_community_ready, communityBackend.displayName)
+    }
     val communityUi = ProviderItemUi(
         id = CommunityStreamResolver.PROVIDER_ID,
         name = stringResource(R.string.provider_community_lossless),
-        status = if (enableCommunity) {
-            stringResource(R.string.provider_status_community_ready, communityBackend.displayName)
-        } else {
-            stringResource(R.string.provider_status_community_disabled)
-        },
+        status = communityStatusText,
         active = losslessEnabled && enableCommunity,
     )
     val ytMusicFallback = ProviderItemUi("yt_music", stringResource(R.string.provider_yt_music), stringResource(R.string.provider_status_yt_fallback), true)

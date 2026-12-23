@@ -1470,8 +1470,8 @@
     <string name="community_enable">Ativar provedores da comunidade</string>
     <string name="community_backend_title">Servidor / Modo</string>
     <string name="community_region_title">Região</string>
-    <string name="community_custom_server_title">URL de servidor customizado (Echo / Qobuz-DL)</string>
-    <string name="community_custom_server_placeholder">https://seu-worker.workers.dev</string>
+    <string name="community_custom_server_title">URLs de servidor customizado (Relay / Echo / Qobuz-DL)</string>
+    <string name="community_custom_server_placeholder">https://servidor1.com, https://servidor2.com</string>
     <string name="community_health_check_title">Testar servidores da comunidade</string>
     <string name="community_health_check_desc">Verifica status online e latência de cada backend</string>
     <string name="community_health_check_running">Testando servidores…</string>

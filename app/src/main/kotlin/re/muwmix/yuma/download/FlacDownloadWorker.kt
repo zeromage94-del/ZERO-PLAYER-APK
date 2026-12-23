@@ -287,7 +287,8 @@ class FlacDownloadWorker(
         val folderAlbum = FlacDownloader.folderAlbumName(album, song.song.albumName)
         val quality =
             context.dataStore.getAsync(FlacDownloadQualityKey, FlacQuality.HI_RES.name).toEnum(FlacQuality.HI_RES)
-        val requestedBits = if (quality == FlacQuality.CD) 16 else 24
+        val keepExisting16Bit = context.dataStore.getAsync(re.muwmix.yuma.constants.KeepExisting16BitFlacKey, false)
+        val requestedBits = if (quality == FlacQuality.CD || keepExisting16Bit) 16 else 24
 
         val target = when (val t = DownloadStorage.writeTarget(context, saf, artist, folderAlbum)) {
             is DownloadStorage.Target.Ready -> t.folder

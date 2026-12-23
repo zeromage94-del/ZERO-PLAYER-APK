@@ -48,8 +48,8 @@ class CommunityBackendHealthChecker(
         customServerUrl: String? = null,
         monochromeSessionToken: String? = null,
     ): List<Target> = buildList {
-        CommunityLosslessSource.sanitizeBaseUrl(customServerUrl)?.let { custom ->
-            add(Target(CommunityBackend.CUSTOM, "$custom/api/get-music?q=test&offset=0"))
+        CommunityLosslessSource.parseCustomServerUrls(customServerUrl).forEach { custom ->
+            add(Target(CommunityBackend.CUSTOM, custom))
         }
         val monoQuery = if (!monochromeSessionToken.isNullOrBlank()) "&s=$monochromeSessionToken" else ""
         add(Target(CommunityBackend.MONOCHROME, "${CommunityBackend.MONOCHROME.defaultBaseUrl}/search/tracks?q=Creep&limit=1$monoQuery"))
@@ -75,17 +75,46 @@ class CommunityBackendHealthChecker(
     }
 
     suspend fun check(target: Target, hasFreshMonoSession: Boolean = false): Result = withContext(Dispatchers.IO) {
+        if (target.backend == CommunityBackend.CUSTOM) {
+            return@withContext checkCustomServer(target)
+        }
+        checkEndpoint(target, target.endpoint, hasFreshMonoSession)
+    }
+
+    private fun checkCustomServer(target: Target): Result {
+        val base = target.endpoint.trimEnd('/')
+        val probes = listOf(
+            "$base/search?q=Creep&n=1" to mapOf("X-Relay-Client" to "relay/2"),
+            "$base/api/get-music?q=Creep&offset=0" to emptyMap(),
+            "$base/search?q=Creep" to emptyMap(),
+        )
+        var lastResult: Result? = null
+        for ((url, extraHeaders) in probes) {
+            val res = checkEndpoint(target, url, hasFreshMonoSession = true, extraHeaders = extraHeaders)
+            if (res.status == Status.ONLINE) return res
+            lastResult = res
+        }
+        return lastResult ?: Result(target, Status.OFFLINE, null, "inacessível")
+    }
+
+    private fun checkEndpoint(
+        target: Target,
+        endpoint: String,
+        hasFreshMonoSession: Boolean,
+        extraHeaders: Map<String, String> = emptyMap(),
+    ): Result {
         val started = System.nanoTime()
         val request = Request.Builder()
-            .url(target.endpoint)
+            .url(endpoint)
             .get()
             .header("Accept", "application/json")
-            .header("User-Agent", CommunityLosslessSource.BROWSER_USER_AGENT)
+            .header("User-Agent", CommunityLosslessSource.DESKTOP_USER_AGENT)
             .apply {
                 target.tokenCountry?.let { header("Token-Country", it) }
+                extraHeaders.forEach { (k, v) -> header(k, v) }
             }
             .build()
-        runCatching {
+        return runCatching {
             client.newCall(request).execute().use { response ->
                 val elapsed = (System.nanoTime() - started) / 1_000_000L
                 val body = response.body.string()

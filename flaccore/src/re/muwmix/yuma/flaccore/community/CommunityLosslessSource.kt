@@ -105,9 +105,9 @@ class CommunityLosslessSource(
     ): CommunityResolvedStream? {
         val selected = config.selectedBackend()
         val region = config.region().trim().uppercase(Locale.US).ifBlank { "US" }
-        val customUrl = sanitizeBaseUrl(config.customServerUrl())
+        val customUrls = parseCustomServerUrls(config.customServerUrl())
 
-        val backendsToTry = buildBackendOrder(selected, customUrl)
+        val backendsToTry = buildBackendOrder(selected, customUrls.firstOrNull())
         if (backendsToTry.isEmpty()) return null
 
         val now = clockMs()
@@ -120,10 +120,10 @@ class CommunityLosslessSource(
             if (!bypassRateLimit && !rateLimiter.acquireWaiting(rateLimitKey(backend))) {
                 continue
             }
-            val baseUrl = resolveBaseUrl(backend, customUrl) ?: continue
+            val baseUrl = resolveBaseUrl(backend, customUrls.firstOrNull()) ?: continue
             val resolved =
                 try {
-                    resolveWithBackend(backend, baseUrl, query, requestedQuality, region)
+                    resolveWithBackend(backend, baseUrl, customUrls, query, requestedQuality, region)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: BackendTroubleException) {
@@ -213,6 +213,7 @@ class CommunityLosslessSource(
     private suspend fun resolveWithBackend(
         backend: CommunityBackend,
         baseUrl: String,
+        customUrls: List<String>,
         query: TrackQuery,
         requestedQuality: Int,
         region: String,
@@ -224,9 +225,16 @@ class CommunityLosslessSource(
             CommunityBackend.QOBUZ_DL,
             -> resolveQobuzDlStyle(backend, baseUrl, query, requestedQuality, region)
 
-            CommunityBackend.CUSTOM ->
-                resolveQobuzDlStyle(backend, baseUrl, query, requestedQuality, region)
-                    ?: resolveEchoAddonStyle(baseUrl, query, requestedQuality)
+            CommunityBackend.CUSTOM -> {
+                val urls = customUrls.ifEmpty { listOf(baseUrl) }
+                for (url in urls) {
+                    runCatching {
+                        resolveQobuzDlStyle(backend, url, query, requestedQuality, region)
+                            ?: resolveRelayOrEchoCustom(url, query, requestedQuality)
+                    }.getOrNull()?.let { return@withContext it }
+                }
+                null
+            }
 
             CommunityBackend.JUMO -> resolveJumo(baseUrl, query, requestedQuality, region)
             CommunityBackend.MONOCHROME -> resolveMonochrome(baseUrl, query)
@@ -235,21 +243,29 @@ class CommunityLosslessSource(
         }
     }
 
-    /** Compatível com Echo lossless-extension (`/search` + `/stream/{id}`). */
-    private fun resolveEchoAddonStyle(
+    /**
+     * Compatível com servidores customizados Monochrome Relay (`X-Relay-Client: relay/2`,
+     * `/search` -> `data` + `/s/{id}?q=flac`) e Echo lossless-extension (`/search` -> `tracks` + `/stream/{id}`)
+     * numa única chamada `/search` por URL.
+     */
+    private fun resolveRelayOrEchoCustom(
         baseUrl: String,
         query: TrackQuery,
         requestedQuality: Int,
     ): CommunityResolvedStream? {
+        val origin = baseUrl.toHttpUrlOrNull()?.let { "${it.scheme}://${it.host}${if (it.port != 80 && it.port != 443) ":${it.port}" else ""}" }
+            ?: return null
         val qualityParam = when (requestedQuality) {
             5 -> "320"
             6 -> "LOSSLESS"
             else -> "HI_RES_LOSSLESS"
         }
+        var detectedRelay = false
         val track = findCandidate(CommunityBackend.CUSTOM, query) { term ->
             val url = "$baseUrl/search".toHttpUrlOrNull()
                 ?.newBuilder()
                 ?.addQueryParameter("q", term)
+                ?.addQueryParameter("n", "8")
                 ?.addQueryParameter("quality", qualityParam)
                 ?.build()
                 ?: return@findCandidate emptyList()
@@ -257,11 +273,39 @@ class CommunityLosslessSource(
                 .url(url)
                 .get()
                 .header("Accept", "application/json")
-                .header("User-Agent", BROWSER_USER_AGENT)
+                .header("User-Agent", DESKTOP_USER_AGENT)
+                .header("X-Relay-Client", "relay/2")
                 .build()
             val root = executeJson(req, CommunityBackend.CUSTOM) ?: return@findCandidate emptyList()
-            val items = root.optArray("tracks") ?: return@findCandidate emptyList()
-            items.mapNotNull { elem ->
+            val relayRows = root.optArray("data")
+            if (relayRows != null) {
+                detectedRelay = true
+                return@findCandidate relayRows.mapNotNull { elem ->
+                    val obj = elem as? JsonObject ?: return@mapNotNull null
+                    val id = obj.optString("id") ?: return@mapNotNull null
+                    val title = obj.optString("title")?.trim()?.takeIf(String::isNotEmpty) ?: return@mapNotNull null
+                    val artist = obj.optString("artist").orEmpty()
+                        .split(RELAY_ARTIST_JOIN)
+                        .joinToString(", ") { it.trim() }
+                    val durationRaw = obj.optInt("duration") ?: 0
+                    val durationSec = if (durationRaw > 10_000) durationRaw / 1000 else durationRaw
+                    ParsedCandidate(
+                        id = id,
+                        title = title,
+                        version = null,
+                        artist = artist,
+                        isrc = obj.optString("isrc"),
+                        durationSec = durationSec,
+                        streamable = true,
+                        bitDepth = 16,
+                        samplingRateKhz = 44.1,
+                        coverArtUrl = null,
+                        trackInfo = FlacTrackInfo(album = obj.optString("album")?.takeIf(String::isNotBlank), isrc = obj.optString("isrc")),
+                    )
+                }
+            }
+            val echoItems = root.optArray("tracks") ?: return@findCandidate emptyList()
+            echoItems.mapNotNull { elem ->
                 val obj = elem as? JsonObject ?: return@mapNotNull null
                 val id = obj.optString("id") ?: obj.optString("trackId") ?: return@mapNotNull null
                 val title = obj.optString("title")?.trim()?.takeIf(String::isNotEmpty) ?: return@mapNotNull null
@@ -286,6 +330,40 @@ class CommunityLosslessSource(
                 )
             }
         } ?: return null
+
+        if (detectedRelay) {
+            val probeUrl = "$baseUrl/s/${track.id}".toHttpUrlOrNull()
+                ?.newBuilder()
+                ?.addQueryParameter("q", "flac")
+                ?.build()
+                ?: return null
+            val probeReq = Request.Builder()
+                .url(probeUrl)
+                .get()
+                .header("User-Agent", DESKTOP_USER_AGENT)
+                .header("X-Relay-Client", "relay/2")
+                .header("Range", "bytes=0-41")
+                .build()
+            return runCatching {
+                httpClient.newCall(probeReq).execute().use { resp ->
+                    if (!resp.isSuccessful) return@use null
+                    val streamLink = resp.header("X-Relay-Stream")?.takeIf { it.startsWith("$origin/") } ?: return@use null
+                    val head = resp.body.bytes()
+                    val flacInfo = FlacStreamHeaderInfo.parse(head) ?: return@use null
+                    CommunityResolvedStream(
+                        backend = CommunityBackend.CUSTOM,
+                        url = streamLink,
+                        codec = "flac",
+                        bitDepth = flacInfo.bitsPerSample,
+                        sampleRateHz = flacInfo.sampleRateHz,
+                        confidence = track.confidence,
+                        coverArtUrl = track.coverArtUrl,
+                        sourceTrackId = track.id,
+                        trackInfo = track.trackInfo,
+                    )
+                }
+            }.getOrNull()
+        }
 
         val streamReqUrl = "$baseUrl/stream/${track.id}".toHttpUrlOrNull()
             ?.newBuilder()
@@ -827,10 +905,18 @@ class CommunityLosslessSource(
         }
         private val JUMO_REGIONS = setOf("FR", "NL", "NZ", "JP")
         private val SAFE_TRACK_ID_REGEX = Regex("^[A-Za-z0-9_-]+$")
+        private val RELAY_ARTIST_JOIN = Regex("""(?<! )&(?! )""")
+        private val CUSTOM_URL_SPLIT = Regex("""[,;\n]+""")
         private const val SEARCH_CACHE_MAX = 256
         private const val FAILURE_THRESHOLD = 2
         private const val DEFAULT_ERROR_COOLDOWN_MS = 2 * 60_000L
         private const val CAPTCHA_COOLDOWN_MS = 5 * 60_000L
+
+        internal fun parseCustomServerUrls(raw: String?): List<String> =
+            raw.orEmpty()
+                .split(CUSTOM_URL_SPLIT)
+                .mapNotNull(::sanitizeBaseUrl)
+                .distinct()
 
         internal fun qualityFallbackOrder(requestedQuality: Int): List<Int> =
             when (requestedQuality) {

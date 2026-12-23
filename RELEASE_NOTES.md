@@ -3,6 +3,12 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.53
+- Protocolo Monochrome Relay e failover multi-URL: o servidor customizado da Comunidade Lossless agora suporta protocolo Monochrome Relay (`X-Relay-Client: relay/2` com `X-Relay-Stream`) além de Qobuz-DL e Echo, aceitando múltiplas URLs separadas por vírgula ou quebra de linha com failover automático, e identifica claramente os backends comunitários legados no seletor.
+- Sessão Monochrome mais transparente: o cartão `Comunidade Lossless` em `Qualidade e fontes de áudio` exibe o status da sessão ao vivo (ex.: `Sessão ativa (~Xh)` ou aviso para ativar), e downloads em lote de playlists agora verificam/renovam a sessão em primeiro plano antes de iniciar a fila.
+- Selo visual `FLAC` nas listas: resultados da Busca, playlists do Spotify, álbuns e faixas recomendadas agora exibem o selo `FLAC` ao lado do ícone offline sempre que houver um arquivo FLAC local correspondente no aparelho.
+- Armazenamento e biblioteca offline unificados: nova opção `"Manter FLAC 16-bit já baixado"` em `Configurações > Armazenamento` (para economizar dados/espaço sem rebaixar em 24-bit), limpeza cruzada entre pastas para cópias inferiores em `Verificar biblioteca` (incluindo arquivos sob Scoped Storage), e contagem de `Downloads > Baixadas` unificada com todos os arquivos FLAC/MP3 reais no disco.
+
 ## 2.0.52
 - Reprodução Local-First em FLAC pela Busca (mesmo com "Streaming em FLAC" desligado): ao buscar uma música e tocar nela, o app agora aquece o catálogo offline na inicialização do serviço e casa músicas da busca mesmo sem duração/álbum ou com introdução de clipe, tocando o FLAC já baixado no aparelho em vez de fazer streaming do YouTube.
 - Menu da Busca reconhece downloads FLAC/MP3: o menu ⋮ nos resultados de busca agora exibe "Remover download (FLAC)" quando a música já está baixada no celular, acompanha downloads FLAC em andamento e oferece "Baixar em FLAC" para atualizar faixas baixadas apenas no YouTube Music.

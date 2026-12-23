@@ -191,11 +191,15 @@ fun YouTubeListItem(
             ItemLibraryBadge()
         }
         if (item is SongItem) {
+            val artistStr = item.artists.joinToString { it.name }
             val state = downloadState ?: if (isDownloaded) Download.STATE_COMPLETED else null
             ItemDownloadBadge(
-                rememberDownloadState(state, item.title, item.artists.joinToString { it.name }, item.duration, item.album?.name),
+                rememberDownloadState(state, item.title, artistStr, item.duration, item.album?.name),
                 percent = downloadProgress,
             )
+            if (rememberDownloadedCodec(item.title, artistStr, item.duration, item.album?.name).equals("flac", ignoreCase = true)) {
+                ItemFlacBadge()
+            }
         }
     },
 ) {
@@ -289,11 +293,15 @@ fun YouTubeGridItem(
         if (item.explicit) ItemExplicitBadge()
         if (item is SongItem && inLibrary) ItemLibraryBadge()
         if (item is SongItem) {
+            val artistStr = item.artists.joinToString { it.name }
             val state = downloadState ?: if (isDownloaded) Download.STATE_COMPLETED else null
             ItemDownloadBadge(
-                rememberDownloadState(state, item.title, item.artists.joinToString { it.name }, item.duration, item.album?.name),
+                rememberDownloadState(state, item.title, artistStr, item.duration, item.album?.name),
                 percent = downloadProgress,
             )
+            if (rememberDownloadedCodec(item.title, artistStr, item.duration, item.album?.name).equals("flac", ignoreCase = true)) {
+                ItemFlacBadge()
+            }
         }
     },
     thumbnailRatio: Float = if (item is SongItem) 16f / 9 else 1f,

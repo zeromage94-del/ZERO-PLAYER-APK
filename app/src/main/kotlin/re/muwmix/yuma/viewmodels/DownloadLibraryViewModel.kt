@@ -462,7 +462,7 @@ class DownloadLibraryViewModel
                 id = songId,
                 title = title,
                 artists = listOfNotNull(artist.takeIf(String::isNotBlank)).map { MediaMetadata.Artist(id = null, name = it) },
-                duration = -1,
+                duration = durationSec.takeIf { it > 0 } ?: -1,
                 thumbnailUrl = thumbnailUrl,
             )
 

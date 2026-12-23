@@ -15,12 +15,25 @@ import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import androidx.datastore.preferences.core.edit
+import re.muwmix.yuma.constants.CommunityCustomServerUrlKey
+import re.muwmix.yuma.constants.CommunityLosslessBackendKey
+import re.muwmix.yuma.constants.EnableCommunityLosslessKey
+import re.muwmix.yuma.constants.EnableQobuzKey
+import re.muwmix.yuma.constants.MonochromeSessionExpiresKey
+import re.muwmix.yuma.constants.MonochromeSessionTokenKey
+import re.muwmix.yuma.constants.QobuzUserAuthTokenKey
 import re.muwmix.yuma.db.MusicDatabase
 import re.muwmix.yuma.db.entities.SpotifyMatchEntity
 import re.muwmix.yuma.download.DownloadTrackSeed
 import re.muwmix.yuma.download.FlacDownloader
 import re.muwmix.yuma.download.PlaylistDownloadFormat
 import re.muwmix.yuma.download.SafDirectoryManager
+import re.muwmix.yuma.flaccore.community.CommunityBackend
+import re.muwmix.yuma.flaccore.community.CommunityLosslessSource
+import re.muwmix.yuma.lossless.MonochromeWebCheckImpl
+import re.muwmix.yuma.utils.dataStore
+import re.muwmix.yuma.utils.getAsync
 import re.muwmix.yuma.models.MediaMetadata
 import re.muwmix.yuma.playback.ExoDownloadService
 import re.muwmix.yuma.playback.resolvers.LocalAudioIndex
@@ -123,6 +136,11 @@ object SpotifyPlaylistDownload {
         val qobuz = format != PlaylistDownloadFormat.YOUTUBE
         val directQobuz = qobuz && !SpotifyPlaybackResolver.legacyBatchForBenchmark
         val wantsMp3 = format == PlaylistDownloadFormat.MP3_320
+        // Se vai baixar em lote usando Monochrome sem conta própria Qobuz e a sessão expirou, renova
+        // proativamente agora (enquanto o app está em primeiro plano) para não travar com a tela apagada.
+        if (qobuz && !wantsMp3 && addYoutubeDownload == null) {
+            ensureMonochromeSessionForBatchIfNeeded(appContext)
+        }
         val safManager = if (qobuz) FlacDownloader.safManager(appContext) else null
         // Carrega em lote todos os casamentos Spotify→YouTube já salvos no banco (1 consulta por bloco de 500)
         // para reutilizar o mesmo ID de biblioteca sem fazer busca no YouTube.
@@ -383,6 +401,38 @@ object SpotifyPlaylistDownload {
         return track.toPlaceholderMetadata()?.copy(
             spotifyTrackId = track.id.takeIf(String::isNotBlank),
         )
+    }
+
+    private suspend fun ensureMonochromeSessionForBatchIfNeeded(appContext: Context) {
+        runCatching {
+            val communityEnabled = appContext.dataStore.getAsync(EnableCommunityLosslessKey, false)
+            if (!communityEnabled) return
+            val qobuzEnabled = appContext.dataStore.getAsync(EnableQobuzKey, true)
+            val qobuzReady = qobuzEnabled && appContext.dataStore.getAsync(QobuzUserAuthTokenKey, "").isNotBlank()
+            if (qobuzReady) return
+            val backend = CommunityBackend.fromId(appContext.dataStore.getAsync(CommunityLosslessBackendKey, CommunityBackend.AUTO.id))
+            val usesMono = backend == CommunityBackend.AUTO || backend == CommunityBackend.MONOCHROME
+            if (!usesMono) return
+            val customUrl = appContext.dataStore.getAsync(CommunityCustomServerUrlKey, "")
+            if (backend == CommunityBackend.AUTO && customUrl.isNotBlank()) return
+            val token = appContext.dataStore.getAsync(MonochromeSessionTokenKey, "")
+            val expires = appContext.dataStore.getAsync(MonochromeSessionExpiresKey, 0L)
+            val nowSec = System.currentTimeMillis() / 1000L
+            if (token.isNotBlank() && (expires == 0L || expires > nowSec + 180L)) return
+            val cfToken = MonochromeWebCheckImpl(appContext).run(
+                CommunityLosslessSource.MONOCHROME_CHALLENGE_URL,
+                CommunityLosslessSource.TURNSTILE_FIELD,
+            ) ?: return
+            val client = okhttp3.OkHttpClient.Builder()
+                .connectTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
+                .readTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+                .build()
+            val exchanged = CommunityLosslessSource.exchangeMonochromeSession(client, cfToken) ?: return
+            appContext.dataStore.edit { prefs ->
+                prefs[MonochromeSessionTokenKey] = exchanged.session
+                prefs[MonochromeSessionExpiresKey] = exchanged.expiresSec
+            }
+        }
     }
 
     /** Estado de cada download Qobuz desta lista, pelo tag da música. */

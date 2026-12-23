@@ -55,6 +55,7 @@ data class DownloadedTrack(
     val codec: String? = null,
     val youtubeId: String? = null,
     val alternateTitle: String? = null,
+    val dateModifiedMs: Long = 0L,
 )
 
 /**
@@ -63,6 +64,9 @@ data class DownloadedTrack(
  */
 class DownloadedTracks(tracks: List<DownloadedTrack> = emptyList()) {
     private class Entry(val track: DownloadedTrack, val artists: Set<String>)
+
+    /** Todos os arquivos locais reais (FLAC/MP3/etc.) encontrados no MediaStore e na pasta SAF. */
+    val localFiles: List<DownloadedTrack> = tracks.filter { it.uri != null }
 
     private val byTitle: Map<String, List<Entry>> =
         tracks.flatMap { track ->
@@ -374,6 +378,7 @@ class DownloadedTrackCatalog
                             sizeBytes = size,
                             uri = child.uri,
                             codec = codec,
+                            dateModifiedMs = child.lastModified().takeIf { it > 0L } ?: 0L,
                         )
                     }
                 }
@@ -413,6 +418,7 @@ class DownloadedTrackCatalog
                     MediaStore.Audio.Media.ARTIST,
                     MediaStore.Audio.Media.ALBUM,
                     MediaStore.Audio.Media.TITLE,
+                    MediaStore.MediaColumns.DATE_MODIFIED,
                 ),
                 roots.joinToString(" OR ") { "$pathColumn LIKE ?" },
                 roots.map { if (modern) "$it%" else "%/$it%" }.toTypedArray(),
@@ -445,6 +451,7 @@ class DownloadedTrackCatalog
                             uri = uri,
                             codec = codec,
                             alternateTitle = fileTitle.takeIf { !it.equals(effectiveTitle, ignoreCase = true) },
+                            dateModifiedMs = cursor.getLong(8).takeIf { it > 0L }?.times(1000L) ?: 0L,
                         )
                 }
             }

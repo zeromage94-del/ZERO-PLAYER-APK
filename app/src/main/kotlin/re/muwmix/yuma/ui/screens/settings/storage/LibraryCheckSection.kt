@@ -38,6 +38,7 @@ import re.muwmix.yuma.ui.component.SwitchPreference
 import re.muwmix.yuma.constants.AutoDownloadLyricsWithFlacKey
 import re.muwmix.yuma.constants.FlacDownloadChargingOnlyKey
 import re.muwmix.yuma.constants.FlacDownloadWifiOnlyKey
+import re.muwmix.yuma.constants.KeepExisting16BitFlacKey
 import re.muwmix.yuma.constants.RemoveYoutubeCopyAfterFlacUpgradeKey
 import re.muwmix.yuma.utils.rememberPreference
 import re.muwmix.yuma.utils.runCatchingCancellable
@@ -74,6 +75,7 @@ fun LibraryCheckSection() {
     val (chargingOnly, onChargingOnly) = rememberPreference(FlacDownloadChargingOnlyKey, false)
     val (autoLyrics, onAutoLyrics) = rememberPreference(AutoDownloadLyricsWithFlacKey, true)
     val (removeYtAfterUpgrade, onRemoveYtAfterUpgrade) = rememberPreference(RemoveYoutubeCopyAfterFlacUpgradeKey, true)
+    val (keep16BitFlac, onKeep16BitFlac) = rememberPreference(KeepExisting16BitFlacKey, false)
     PreferenceGroup(title = "Downloads FLAC") {
         item {
             SwitchPreference(
@@ -109,6 +111,15 @@ fun LibraryCheckSection() {
                 icon = { Icon(painterResource(R.drawable.delete), contentDescription = null) },
                 checked = removeYtAfterUpgrade,
                 onCheckedChange = onRemoveYtAfterUpgrade,
+            )
+        }
+        item {
+            SwitchPreference(
+                title = { Text("Manter FLAC 16-bit já baixado") },
+                description = "No modo Hi-Res, pula faixas que já estão em FLAC 16-bit sem rebaixar para 24-bit.",
+                icon = { Icon(painterResource(R.drawable.offline), contentDescription = null) },
+                checked = keep16BitFlac,
+                onCheckedChange = onKeep16BitFlac,
             )
         }
     }

@@ -22,6 +22,7 @@ import re.muwmix.yuma.constants.FlacDownloadChargingOnlyKey
 import re.muwmix.yuma.constants.FlacDownloadQualityKey
 import re.muwmix.yuma.constants.FlacDownloadWifiOnlyKey
 import re.muwmix.yuma.constants.FlacQuality
+import re.muwmix.yuma.constants.KeepExisting16BitFlacKey
 import re.muwmix.yuma.db.MusicDatabase
 import re.muwmix.yuma.db.entities.SongEntity
 import re.muwmix.yuma.extensions.toEnum
@@ -231,7 +232,8 @@ object FlacDownloader {
         val appContext = context.applicationContext
         val quality = appContext.dataStore.getAsync(FlacDownloadQualityKey, FlacQuality.HI_RES.name)
             .toEnum(FlacQuality.HI_RES)
-        val requestedBits = if (quality == FlacQuality.CD) 16 else 24
+        val keepExisting16Bit = appContext.dataStore.getAsync(KeepExisting16BitFlacKey, false)
+        val requestedBits = if (quality == FlacQuality.CD || keepExisting16Bit) 16 else 24
         fun adequate(info: LibraryCheck.FlacInfo?): Boolean =
             LibraryCheck.existingIsAdequate(info, requestedBits, 44100) ||
                 ExistingDownloadLookup.sourceKnownNoBetter(appContext, songId, info, title, artist)

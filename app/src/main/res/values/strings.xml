@@ -1448,8 +1448,8 @@
     <string name="community_enable">Enable community servers</string>
     <string name="community_backend_title">Server / Mode</string>
     <string name="community_region_title">Region</string>
-    <string name="community_custom_server_title">Custom Server URL (Echo / Qobuz-DL)</string>
-    <string name="community_custom_server_placeholder">https://your-worker.workers.dev</string>
+    <string name="community_custom_server_title">Custom Server URLs (Relay / Echo / Qobuz-DL)</string>
+    <string name="community_custom_server_placeholder">https://server1.example, https://server2.example</string>
     <string name="community_health_check_title">Test community servers</string>
     <string name="community_health_check_desc">Check live availability and latency of each backend</string>
     <string name="community_health_check_running">Testing servers…</string>

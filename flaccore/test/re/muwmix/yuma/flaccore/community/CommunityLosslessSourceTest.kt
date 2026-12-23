@@ -382,6 +382,49 @@ class CommunityLosslessSourceTest {
     }
 
     @Test
+    fun `custom server supports Monochrome Relay protocol and multi-URL failover`() = runTest {
+        val relayServer = MockWebServer()
+        relayServer.start()
+        try {
+            // 1st custom URL fails both probes (503 for Qobuz-DL + 503 for Relay/Echo)
+            server.enqueue(MockResponse().setResponseCode(503))
+            server.enqueue(MockResponse().setResponseCode(503))
+            // 2nd custom URL returns 404 for Qobuz-DL, then answers Monochrome Relay (/search?q=&n=8 + /s/{id}?q=flac)
+            val relayBase = relayServer.url("").toString().trimEnd('/')
+            relayServer.enqueue(MockResponse().setResponseCode(404))
+            relayServer.enqueue(
+                MockResponse().setResponseCode(200).setBody(
+                    """{"data":[{"id":"rel_99","title":"Afterglow","artist":"Bob Moses","album":"The Silence in Between","duration":269}]}""",
+                ),
+            )
+            relayServer.enqueue(
+                flacHeaderResponse(sampleRateHz = 96_000, bitsPerSample = 24)
+                    .addHeader("X-Relay-Stream", "$relayBase/stream/rel_99.flac"),
+            )
+            val multiUrl = "${server.url("").toString().trimEnd('/')}, $relayBase"
+            val source = CommunityLosslessSource(
+                httpClient = client,
+                config = config(backend = CommunityBackend.CUSTOM, customUrl = multiUrl),
+                rateLimiter = AggregatorRateLimiter(),
+            )
+            val result = source.resolveImmediate(
+                TrackQuery(artist = "Bob Moses", title = "Afterglow", durationMs = 269_000L),
+                requestedQuality = 27,
+            )
+            assertNotNull(result)
+            assertEquals(CommunityBackend.CUSTOM, result!!.backend)
+            assertEquals("$relayBase/stream/rel_99.flac", result.url)
+            assertEquals(24, result.bitDepth)
+            assertEquals(96_000, result.sampleRateHz)
+            relayServer.takeRequest() // /api/get-music (404)
+            val searchReq = relayServer.takeRequest()
+            assertEquals("relay/2", searchReq.getHeader("X-Relay-Client"))
+        } finally {
+            relayServer.shutdown()
+        }
+    }
+
+    @Test
     fun `disabled community source returns null without network calls`() = runTest {
         val source = CommunityLosslessSource(
             httpClient = client,

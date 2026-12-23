@@ -149,6 +149,7 @@ class QobuzDownloadLibrary internal constructor(
     private val downloadUtil: DownloadUtil,
     private val fileOps: QobuzFileOps,
     private val fileChanges: Flow<Long> = flowOf(0L),
+    private val catalogTracks: Flow<DownloadedTracks?> = flowOf(null),
 ) {
     @Inject
     constructor(
@@ -156,9 +157,10 @@ class QobuzDownloadLibrary internal constructor(
         database: MusicDatabase,
         downloadUtil: DownloadUtil,
         catalog: DownloadedTrackCatalog,
-    ) : this(context, database, downloadUtil, AndroidQobuzFileOps(context), catalog.changes)
+    ) : this(context, database, downloadUtil, AndroidQobuzFileOps(context), catalog.changes, catalog.tracks)
 
     private val cache = ConcurrentHashMap<String, Pair<LocalDateTime?, QobuzDownloadedItem?>>()
+    private val catalogCache = ConcurrentHashMap<String, QobuzDownloadedItem?>()
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     fun observe(): Flow<List<QobuzDownloadedItem>> =
@@ -167,21 +169,88 @@ class QobuzDownloadLibrary internal constructor(
             database.localSongs(),
             downloadUtil.completedDownloadIds,
             // Arquivo apagado fora do app não muda o banco: sem descartar o cache, a faixa morta continuava clicável.
-            fileChanges.distinctUntilChanged().onEach { cache.clear() },
-        ) { songs, localSongs, _, tick ->
+            fileChanges.distinctUntilChanged().onEach {
+                cache.clear()
+                catalogCache.clear()
+            },
+            catalogTracks,
+        ) { songs, localSongs, _, tick, catalog ->
             // Inclui todas as faixas com download registrado (mesmo que também tenham cópia antiga no
-            // YouTube) + arquivos locais: `resolve()` só mantém quem tem arquivo FLAC/MP3 real no disco.
+            // YouTube) + arquivos locais + catálogo em disco para manter contagem 100% unificada.
             val downloadedIds = songs.mapTo(HashSet()) { it.song.id }
-            (songs + localSongs.filter { it.song.id !in downloadedIds }) to tick
+            Triple(songs + localSongs.filter { it.song.id !in downloadedIds }, tick, catalog)
         }.distinctUntilChanged()
-            .mapLatest { (songs, _) ->
-                // Arquivos locais primeiro na deduplicação, depois ordena do download mais recente ao mais antigo.
+            .mapLatest { (songs, _, catalog) ->
+                // Arquivos locais primeiro na deduplicação, depois inclui arquivos órfãos do disco,
+                // e ordena do download mais recente ao mais antigo.
                 val ordered = songs.sortedBy { if (it.song.isLocal) 0 else 1 }
-                dedupeDownloadedItems(ordered.mapNotNull { resolve(it) })
+                val fromDb = ordered.mapNotNull { resolve(it) }
+                val knownUris = fromDb.mapNotNullTo(HashSet()) { it.fileUri?.toString()?.let(LibraryCheck::canonicalMediaKey) }
+                val fromCatalog =
+                    catalog?.localFiles.orEmpty().mapNotNull { track ->
+                        val uri = track.uri ?: return@mapNotNull null
+                        val codec = track.codec?.lowercase() ?: return@mapNotNull null
+                        if (codec != "flac" && codec != "mp3") return@mapNotNull null
+                        if (LibraryCheck.canonicalMediaKey(uri.toString()) in knownUris) return@mapNotNull null
+                        resolveCatalogTrack(track, uri, codec)
+                    }
+                dedupeDownloadedItems(fromDb + fromCatalog)
                     .sortedByDescending { it.downloadedAtMs }
             }
             .distinctUntilChanged()
             .flowOn(Dispatchers.IO)
+
+    private fun resolveCatalogTrack(
+        track: DownloadedTrack,
+        uri: Uri,
+        codec: String,
+    ): QobuzDownloadedItem? {
+        val key = uri.toString()
+        if (catalogCache.containsKey(key)) return catalogCache[key]
+        val bitsPerSample: Int? =
+            if (codec == "flac") {
+                val header =
+                    runCatching {
+                        context.contentResolver.openInputStream(uri)?.use { stream ->
+                            val buf = ByteArray(42)
+                            var read = 0
+                            while (read < buf.size) {
+                                val n = stream.read(buf, read, buf.size - read)
+                                if (n <= 0) break
+                                read += n
+                            }
+                            if (read == buf.size) buf else buf.copyOf(read)
+                        }
+                    }.getOrNull() ?: ByteArray(0)
+                if (!LibraryCheck.isHealthy(track.sizeBytes, header)) {
+                    catalogCache[key] = null
+                    return null
+                }
+                LibraryCheck.parseStreamInfo(header)?.bitsPerSample
+            } else {
+                if (track.sizeBytes < LibraryCheck.MIN_AUDIO_BYTES) {
+                    catalogCache[key] = null
+                    return null
+                }
+                null
+            }
+        val item =
+            QobuzDownloadedItem(
+                songId = key,
+                title = track.title,
+                artist = track.artist,
+                album = track.album,
+                thumbnailUrl = null,
+                badge = qobuzBadge(codec, bitsPerSample),
+                sizeBytes = track.sizeBytes,
+                fileUri = uri,
+                durationSec = (track.durationSec ?: 0).coerceAtLeast(0),
+                qualityRank = LibraryCheck.qualityRank(codec, bitsPerSample),
+                downloadedAtMs = track.dateModifiedMs,
+            )
+        catalogCache[key] = item
+        return item
+    }
 
     private suspend fun resolve(song: Song): QobuzDownloadedItem? {
         val key = song.song.id
@@ -312,6 +381,7 @@ class QobuzDownloadLibrary internal constructor(
                 is FlacDownloader.DeleteFlacOutcome.Deleted -> {
                     removed += item
                     cache.remove(item.songId)
+                    item.fileUri?.toString()?.let { catalogCache.remove(it) }
                 }
                 is FlacDownloader.DeleteFlacOutcome.PendingSystemDelete -> {
                     pendingItems += item
@@ -349,6 +419,7 @@ class QobuzDownloadLibrary internal constructor(
         for (item in items) {
             if (!fileOps.stillExists(item)) {
                 cache.remove(item.songId)
+                item.fileUri?.toString()?.let { catalogCache.remove(it) }
                 confirmedRemovedIds += item.songId
             }
         }

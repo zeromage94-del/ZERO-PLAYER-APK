@@ -11,15 +11,15 @@ enum class CommunityBackend(
     val originProject: String,
     val defaultBaseUrl: String,
 ) {
-    AUTO("auto", "Automático (Failover)", "MuSicX + Echo", ""),
-    MONOKENNY("monokenny", "Monokenny (BR)", "MuSicX", "https://qobuz.kennyy.com.br"),
-    TRYPT("trypt", "TrypT HiFi", "MuSicX", "https://trypt-hifi-dl-456461932686.us-west1.run.app"),
-    SQUID("squid", "Squid", "MuSicX", "https://qobuz.squid.wtf"),
-    JUMO("jumo", "Jumo", "MuSicX", "https://jumo-dl.pages.dev"),
-    QOBUZ_DL("qobuzdl", "Qobuz-DL", "Echo Music", "https://qobuz-dll.foreyou.workers.dev"),
-    MONOCHROME("monochrome", "Monochrome", "Echo Music", "https://apiv2.monochrome.st/default"),
-    INSTABLE("instable", "Instable", "Echo Music", "https://instable.arcod.xyz"),
-    CUSTOM("custom", "Servidor Custom", "Echo Music", ""),
+    AUTO("auto", "Automático (Failover)", "Monochrome + Custom", ""),
+    MONOCHROME("monochrome", "Monochrome", "YumaPlayer / Echo", "https://apiv2.monochrome.st/default"),
+    CUSTOM("custom", "Servidores Custom (Relay/Echo/Qobuz-DL)", "Multi-URL", ""),
+    JUMO("jumo", "Jumo (Legado)", "MuSicX", "https://jumo-dl.pages.dev"),
+    QOBUZ_DL("qobuzdl", "Qobuz-DL (Legado)", "Echo Music", "https://qobuz-dll.foreyou.workers.dev"),
+    INSTABLE("instable", "Instable (Legado)", "Echo Music", "https://instable.arcod.xyz"),
+    MONOKENNY("monokenny", "Monokenny BR (Legado)", "MuSicX", "https://qobuz.kennyy.com.br"),
+    TRYPT("trypt", "TrypT HiFi (Legado)", "MuSicX", "https://trypt-hifi-dl-456461932686.us-west1.run.app"),
+    SQUID("squid", "Squid (Legado)", "MuSicX", "https://qobuz.squid.wtf"),
     ;
 
     companion object {

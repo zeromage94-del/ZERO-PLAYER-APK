@@ -310,10 +310,14 @@ fun YumaTrackRow(
                             ItemLibraryBadge()
                         }
                         if (showDownloadIcon) {
+                            val durSec = (durationMs / 1000L).toInt().takeIf { it > 0 }
                             ItemDownloadBadge(
-                                rememberDownloadState(downloadState, title, subtitle, (durationMs / 1000L).toInt(), album),
+                                rememberDownloadState(downloadState, title, subtitle, durSec, album),
                                 percent = downloadProgress,
                             )
+                            if (rememberDownloadedCodec(title, subtitle, durSec, album).equals("flac", ignoreCase = true)) {
+                                ItemFlacBadge()
+                            }
                         }
                     }
                     Text(
