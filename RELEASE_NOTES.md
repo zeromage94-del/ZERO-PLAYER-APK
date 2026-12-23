@@ -3,6 +3,10 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.54
+- Failover automático entre os 5 nós espelhos do Monochrome (`apiv2.monochrome.st/default`, `tracks.monochrome.st`, `apiv2n2.monochrome.st`, `senl.monochrome.st` e `search-api.monochrome.st`): em caso de limite de taxa (HTTP 429), erro 5xx ou falha de rede em um nó, o motor aplica cooldown apenas no nó afetado e gira imediatamente para o próximo espelho reutilizando a mesma sessão `?s=`. O teste de servidores agora mostra quantos nós Monochrome estão ativos (ex.: `5/5 nós`).
+- Notificações de download no Android 17: corrigida a notificação `Baixando` que podia ficar presa após o término de lotes em segundo plano com a tela bloqueada (`ForegroundServiceStartNotAllowedException`), com cancelamento garantido assim que a fila zera.
+
 ## 2.0.53
 - Protocolo Monochrome Relay e failover multi-URL: o servidor customizado da Comunidade Lossless agora suporta protocolo Monochrome Relay (`X-Relay-Client: relay/2` com `X-Relay-Stream`) além de Qobuz-DL e Echo, aceitando múltiplas URLs separadas por vírgula ou quebra de linha com failover automático, e identifica claramente os backends comunitários legados no seletor.
 - Sessão Monochrome mais transparente: o cartão `Comunidade Lossless` em `Qualidade e fontes de áudio` exibe o status da sessão ao vivo (ex.: `Sessão ativa (~Xh)` ou aviso para ativar), e downloads em lote de playlists agora verificam/renovam a sessão em primeiro plano antes de iniciar a fila.

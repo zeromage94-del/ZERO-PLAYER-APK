@@ -78,7 +78,33 @@ class CommunityBackendHealthChecker(
         if (target.backend == CommunityBackend.CUSTOM) {
             return@withContext checkCustomServer(target)
         }
+        if (target.backend == CommunityBackend.MONOCHROME) {
+            return@withContext checkMonochromeMirrors(target, hasFreshMonoSession)
+        }
         checkEndpoint(target, target.endpoint, hasFreshMonoSession)
+    }
+
+    private suspend fun checkMonochromeMirrors(
+        target: Target,
+        hasFreshMonoSession: Boolean,
+    ): Result = coroutineScope {
+        val results = CommunityLosslessSource.MONOCHROME_MIRROR_URLS.map { base ->
+            async(Dispatchers.IO) {
+                checkEndpoint(target, "$base/search/tracks?q=Creep&limit=1", hasFreshMonoSession)
+            }
+        }.awaitAll()
+        val reachable = results.filter { it.status == Status.ONLINE || it.status == Status.NEEDS_SESSION }
+        val total = results.size
+        if (reachable.isEmpty()) {
+            return@coroutineScope results.firstOrNull() ?: Result(target, Status.OFFLINE, null, "0/$total nós")
+        }
+        val fastest = reachable.minByOrNull { it.latencyMs ?: Long.MAX_VALUE } ?: reachable.first()
+        val nodesLabel = "${reachable.size}/$total nós"
+        if (!hasFreshMonoSession) {
+            Result(target, Status.NEEDS_SESSION, fastest.latencyMs, "ative a sessão acima · $nodesLabel")
+        } else {
+            Result(target, Status.ONLINE, fastest.latencyMs, "${fastest.latencyMs ?: 0}ms · $nodesLabel")
+        }
     }
 
     private fun checkCustomServer(target: Target): Result {

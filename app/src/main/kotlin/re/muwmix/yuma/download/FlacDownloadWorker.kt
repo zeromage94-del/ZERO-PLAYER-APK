@@ -80,9 +80,18 @@ class FlacDownloadWorker(
     override suspend fun doWork(): Result {
         val trackKey =
             LibraryCheck.trackIdentity(inputData.getString("title").orEmpty(), inputData.getString("artist").orEmpty())
-        val result = InFlightDownloads.shared.withTrack(trackKey) {
-            doDownload().also { if (it is Result.Success) onTrackFinished(trackKey, it) }
-        }
+        val result =
+            try {
+                InFlightDownloads.shared.withTrack(trackKey) {
+                    doDownload().also { if (it is Result.Success) onTrackFinished(trackKey, it) }
+                }
+            } finally {
+                // No Android 12+/17 em background, a notificação foreground pode ficar presa se o último
+                // worker não puder iniciar SystemForegroundService: cancela quando a fila zera.
+                if (countQueuedOthersFresh() == 0) {
+                    runCatching { NotificationManagerCompat.from(context).cancel(FLAC_DOWNLOAD_NOTIFICATION_ID) }
+                }
+            }
         // Falha devolve os dados de entrada + motivo específico: a ação "Tentar de novo" e a fila usam isso.
         return if (result is Result.Failure) {
             val merged =
@@ -170,7 +179,7 @@ class FlacDownloadWorker(
                 // Mesmo intervalo global das atualizações de progresso: várias faixas começando juntas
                 // faziam o Android descartar notificações ("Package enqueue rate ... Shedding").
                 awaitNotificationSlot()
-                runCatching { setForeground(createForegroundInfo(title)) }
+                updateProgressNotification(createForegroundInfo(title))
                 // A busca no Qobuz roda DENTRO do slot de download e pelo portão serializado: antes
                 // dezenas de workers buscavam ao mesmo tempo e a fila estourava o teto de 180 s.
                 val resolved = qobuzGate.run { resolveStream(prepared, wantsMp3) }
@@ -993,7 +1002,7 @@ class FlacDownloadWorker(
                     lastForegroundNotifyNs.compareAndSet(lastGlobal, now)
                 ) {
                     lastFgAt = now
-                    runCatching { setForeground(createForegroundInfo(currentTitle, done, total, speed)) }
+                    updateProgressNotification(createForegroundInfo(currentTitle, done, total, speed))
                 }
             }
         }
@@ -1025,6 +1034,7 @@ class FlacDownloadWorker(
         val summary = FlacBatchSummaryTracker.consumeIfBatchFinished(remaining) ?: return
         createNotificationChannel()
         val nm = NotificationManagerCompat.from(context)
+        runCatching { nm.cancel(FLAC_DOWNLOAD_NOTIFICATION_ID) }
         if (!nm.areNotificationsEnabled()) return
         val detail =
             FlacBatchSummaryTracker.formatLine(
@@ -1209,7 +1219,7 @@ class FlacDownloadWorker(
                                                         lastForegroundNotifyNs.compareAndSet(lastGlobal, now)
                                                     ) {
                                                         lastFgNs.set(now)
-                                                        runCatching { setForeground(createForegroundInfo(currentTitle, doneTotal, totalBytes, speed)) }
+                                                        updateProgressNotification(createForegroundInfo(currentTitle, doneTotal, totalBytes, speed))
                                                     }
                                                 }
                                             }
@@ -1486,6 +1496,29 @@ class FlacDownloadWorker(
                 .build()
         awaitNotificationSlot()
         nm.notify(FAILED_SUMMARY_ID, summary)
+    }
+
+    @Volatile
+    private var foregroundBlocked: Boolean = false
+
+    @SuppressLint("MissingPermission")
+    private suspend fun updateProgressNotification(info: ForegroundInfo) {
+        if (!foregroundBlocked) {
+            try {
+                setForeground(info)
+                return
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // No Android 12+/17 com tela bloqueada, iniciar SystemForegroundService em background
+                // lança ForegroundServiceStartNotAllowedException: para de insistir e usa notify() direto.
+                foregroundBlocked = true
+            }
+        }
+        runCatching {
+            val nm = NotificationManagerCompat.from(context)
+            if (nm.areNotificationsEnabled()) nm.notify(FLAC_DOWNLOAD_NOTIFICATION_ID, info.notification)
+        }
     }
 
     private fun createForegroundInfo(

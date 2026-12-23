@@ -1,6 +1,6 @@
 # ZERO PLAYER (Android): status e pendências
 
-Atualizado em 23/12/2026. Branch `main`, versão 2.0.53 (versionCode 82).
+Atualizado em 23/12/2026. Branch `main`, versão 2.0.54 (versionCode 83).
 O que mudou em cada versão está em `RELEASE_NOTES.md`. A seção 4 guarda o histórico até a 1.4.8.
 
 ## 1. Auditoria de 22/12/2026

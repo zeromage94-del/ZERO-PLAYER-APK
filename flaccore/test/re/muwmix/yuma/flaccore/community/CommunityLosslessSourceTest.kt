@@ -9,6 +9,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import re.muwmix.yuma.flaccore.model.TrackQuery
@@ -421,6 +422,44 @@ class CommunityLosslessSourceTest {
             assertEquals("relay/2", searchReq.getHeader("X-Relay-Client"))
         } finally {
             relayServer.shutdown()
+        }
+    }
+
+    @Test
+    fun `monochrome rotates across mirror nodes on 429 or 503 reusing session`() = runTest {
+        val mirror2 = MockWebServer()
+        mirror2.start()
+        try {
+            // 1st mirror returns 429 on search -> rotates automatically to 2nd mirror
+            server.enqueue(MockResponse().setResponseCode(429).addHeader("Retry-After", "60"))
+            // 2nd mirror answers search + stream probe reusing the same session token
+            val searchBody = """
+                {"tracks":[{"id":"mono_rot_1","title":"Afterglow","artistNames":["Bob Moses"],"duration":269000}]}
+            """.trimIndent()
+            mirror2.enqueue(MockResponse().setResponseCode(200).setBody(searchBody))
+            mirror2.enqueue(flacHeaderResponse(sampleRateHz = 96_000, bitsPerSample = 24))
+
+            val mirrorsOverride = "${server.url("").toString().trimEnd('/')}, ${mirror2.url("").toString().trimEnd('/')}"
+            val source = CommunityLosslessSource(
+                httpClient = client,
+                config = config(
+                    backend = CommunityBackend.MONOCHROME,
+                    monochromeSessionToken = "shared_sess_42",
+                ),
+                rateLimiter = AggregatorRateLimiter(),
+                baseUrlOverrides = mapOf(CommunityBackend.MONOCHROME to mirrorsOverride),
+            )
+            val result = source.resolveImmediate(
+                TrackQuery(artist = "Bob Moses", title = "Afterglow", durationMs = 269_000L),
+                requestedQuality = 27,
+            )
+            assertNotNull(result)
+            assertEquals(CommunityBackend.MONOCHROME, result!!.backend)
+            assertTrue(result.url.contains("s=shared_sess_42"))
+            assertEquals(24, result.bitDepth)
+            assertEquals(96_000, result.sampleRateHz)
+        } finally {
+            mirror2.shutdown()
         }
     }
 
