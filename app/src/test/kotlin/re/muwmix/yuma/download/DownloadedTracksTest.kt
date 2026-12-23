@@ -82,4 +82,40 @@ class DownloadedTracksTest {
         assertEquals(youtube, tracks.find("Hello", "Adele", 295) { it.youtubeId != null })
         assertEquals(mp3, DownloadedTracks(listOf(youtube, mp3)).find("Hello", "Adele", 295))
     }
+
+    @Test
+    fun matchesAlternateFileTitleAndReturnsAllSupersededCopies() {
+        val flac16 = DownloadedTrack(
+            title = "I Hope to Be Around (Album V)",
+            artist = "Men I Trust",
+            durationSec = 206,
+            album = "Oncle Jazz",
+            sizeBytes = 25_000_000L,
+            uri = mockk(),
+            codec = "flac",
+            alternateTitle = "I Hope to Be Around",
+        )
+        val mp3 = DownloadedTrack(
+            title = "I Hope to Be Around",
+            artist = "Men I Trust",
+            durationSec = 211, // 5s de diferença entre fontes (dentro da tolerância de 6s)
+            album = "Singles",
+            sizeBytes = 8_000_000L,
+            uri = mockk(),
+            codec = "mp3",
+        )
+        val yt = DownloadedTrack(
+            title = "I Hope to Be Around",
+            artist = "Men I Trust",
+            durationSec = 207,
+            youtubeId = "dQw4w9WgXcQ",
+        )
+        val tracks = DownloadedTracks(listOf(flac16, mp3, yt))
+
+        val all = tracks.findAll("I Hope to Be Around", "Men I Trust", 206)
+        assertEquals(3, all.size)
+        assertTrue(flac16 in all)
+        assertTrue(mp3 in all)
+        assertTrue(yt in all)
+    }
 }

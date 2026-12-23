@@ -3,6 +3,10 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.51
+- Limpeza automática ao baixar/atualizar para FLAC: quando uma faixa é salva em FLAC (ou atualizada de 16-bit para Hi-Res 24-bit), o app agora remove automaticamente versões inferiores da mesma música — incluindo arquivos FLAC 16-bit em outras pastas/álbuns, arquivos MP3 antigos e a cópia do YouTube Music (também corrigido o mapeamento de IDs de playlists do Spotify para remover a cópia certa do YouTube, agora ligado por padrão).
+- Reconhecimento de faixas já baixadas: o catálogo agora indexa tanto a tag `TITLE` quanto o nome do arquivo (evitando rebaixar faixas como `I Hope to Be Around` vs `I Hope to Be Around (Album V)`) e amplia a tolerância de duração de 3s para 6s entre Spotify, Monochrome e YouTube.
+
 ## 2.0.50
 - Sessão Monochrome (FLAC sem conta) corrigida com o motor do YumaPlayer upstream: agora a verificação abre `https://monochrome.st/challenge` diretamente numa janela nativa dedicada (sem iframe em branco), com indicador de carregamento, leitura automática do campo `cf-turnstile-response`, disparo automático quando um download/reprodução precisar de sessão e renovação automática em caso de HTTP 401.
 - Verificação real de cabeçalho FLAC (`Range: bytes=0-41`) no Monochrome: lê a profundidade de bits e taxa de amostragem reais (16-bit/44,1 kHz ou Hi-Res 24-bit/96+ kHz) e valida o arquivo antes de iniciar o download.

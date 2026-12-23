@@ -323,7 +323,7 @@ private fun DownloadPager(
     val fallbackUpgradeIds by viewModel.fallbackUpgradeIds.collectAsStateWithLifecycle()
     val canDownloadFlac = re.muwmix.yuma.utils.rememberCanDownloadFlac()
     var showUpgradeConfirm by remember { mutableStateOf(false) }
-    val (removeYtAfterUpgrade, onRemoveYtAfterUpgrade) = rememberPreference(RemoveYoutubeCopyAfterFlacUpgradeKey, false)
+    val (removeYtAfterUpgrade, onRemoveYtAfterUpgrade) = rememberPreference(RemoveYoutubeCopyAfterFlacUpgradeKey, true)
     if (showUpgradeConfirm && fallbackUpgradeIds.isNotEmpty()) {
         AlertDialog(
             onDismissRequest = { showUpgradeConfirm = false },

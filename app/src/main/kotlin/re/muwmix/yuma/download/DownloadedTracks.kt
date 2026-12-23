@@ -54,6 +54,7 @@ data class DownloadedTrack(
     val uri: Uri? = null,
     val codec: String? = null,
     val youtubeId: String? = null,
+    val alternateTitle: String? = null,
 )
 
 /**
@@ -64,9 +65,12 @@ class DownloadedTracks(tracks: List<DownloadedTrack> = emptyList()) {
     private class Entry(val track: DownloadedTrack, val artists: Set<String>)
 
     private val byTitle: Map<String, List<Entry>> =
-        tracks.mapNotNull { track ->
-            val key = titleKey(track.title).takeIf(String::isNotEmpty) ?: return@mapNotNull null
-            key to Entry(track, artistKeys(track.artist))
+        tracks.flatMap { track ->
+            val artists = artistKeys(track.artist)
+            val entry = Entry(track, artists)
+            val primaryKey = titleKey(track.title).takeIf(String::isNotEmpty)
+            val altKey = track.alternateTitle?.let(::titleKey)?.takeIf { it.isNotEmpty() && it != primaryKey }
+            listOfNotNull(primaryKey?.let { it to entry }, altKey?.let { it to entry })
         }.groupBy({ it.first }, { it.second })
 
     /**
@@ -79,10 +83,22 @@ class DownloadedTracks(tracks: List<DownloadedTrack> = emptyList()) {
         durationSec: Int?,
         album: String? = null,
         accept: (DownloadedTrack) -> Boolean = { true },
-    ): DownloadedTrack? {
+    ): DownloadedTrack? =
+        findAll(title, artist, durationSec, album, accept)
+            .maxWithOrNull(compareBy({ it.rank }, { it.sizeBytes }))
+
+    /** Todas as cópias equivalentes desta faixa presentes no catálogo (FLACs, MP3s e downloads do YouTube). */
+    fun findAll(
+        title: String,
+        artist: String,
+        durationSec: Int?,
+        album: String? = null,
+        accept: (DownloadedTrack) -> Boolean = { true },
+    ): List<DownloadedTrack> {
         val duration = durationSec?.takeIf { it > 0 }
         val albumKey = album?.let(LibraryCheck::wordsKey).orEmpty()
         return candidates(title, artist)
+            .distinct()
             .filter { track ->
                 if (duration != null && track.durationSec != null) {
                     abs(track.durationSec - duration) <= DURATION_TOLERANCE_SEC
@@ -90,7 +106,6 @@ class DownloadedTracks(tracks: List<DownloadedTrack> = emptyList()) {
                     albumKey.isNotEmpty() && LibraryCheck.wordsKey(track.album) == albumKey
                 }
             }.filter(accept)
-            .maxWithOrNull(compareBy({ it.rank }, { it.sizeBytes }))
     }
 
     /** Há uma música baixada com este título e artista, mas falta a duração para ter certeza. */
@@ -119,7 +134,7 @@ class DownloadedTracks(tracks: List<DownloadedTrack> = emptyList()) {
             }
 
     internal companion object {
-        const val DURATION_TOLERANCE_SEC = 3
+        const val DURATION_TOLERANCE_SEC = 6
 
         /** Um remaster é a mesma gravação; as outras versões (ao vivo, remix, acústica...) não são. */
         private val REMASTER =
@@ -404,6 +419,7 @@ class DownloadedTrackCatalog
                             sizeBytes = cursor.getLong(2),
                             uri = uri,
                             codec = codec,
+                            alternateTitle = fileTitle.takeIf { !it.equals(effectiveTitle, ignoreCase = true) },
                         )
                 }
             }

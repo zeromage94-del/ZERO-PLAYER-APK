@@ -206,7 +206,7 @@ class FlacDownloadWorker(
     }
 
     /** FLAC íntegro já no aparelho, com menos qualidade do que a pedida nas configurações. */
-    private data class ExistingFlac(val bytes: Long, val info: LibraryCheck.FlacInfo)
+    private data class ExistingFlac(val bytes: Long, val info: LibraryCheck.FlacInfo, val uri: Uri? = null)
 
     private sealed interface NetworkOutcome {
         data class Done(val result: Result) : NetworkOutcome
@@ -231,6 +231,7 @@ class FlacDownloadWorker(
             val prefetchedCover: ByteArray?,
             val trackInfo: FlacTrackInfo?,
             val entryPoint: FlacDownloaderEntryPoint,
+            val supersededFlacUri: Uri? = null,
         ) : NetworkOutcome
     }
 
@@ -315,7 +316,7 @@ class FlacDownloadWorker(
                     return Preparation.Done(Result.success(workDataOf(FlacDownloader.OUT_BYTES to flac.first.length, FlacDownloader.OUT_EXT to "flac")))
                 }
                 // Abaixo do pedido, mas pode ser o melhor que a fonte tem: decide depois de consultá-la.
-                if (lowerQuality == null && info != null) lowerQuality = ExistingFlac(flac.first.length, info)
+                if (lowerQuality == null && info != null) lowerQuality = ExistingFlac(flac.first.length, info, flac.first.uri)
             }
             // 1b) MP3 320 pedido e o MP3 já está na pasta (um FLAC íntegro já foi aceito acima).
             if (wantsMp3) {
@@ -336,7 +337,7 @@ class FlacDownloadWorker(
                         FlacDownloader.markDownloaded(entryPoint.database(), song.song, null)
                         return Preparation.Done(Result.success(workDataOf(FlacDownloader.OUT_BYTES to found.bytes, FlacDownloader.OUT_EXT to "flac")))
                     }
-                    lowerQuality = ExistingFlac(found.bytes, found.info)
+                    lowerQuality = ExistingFlac(found.bytes, found.info, found.uri)
                 }
         }
         if (wantsMp3) {
@@ -541,6 +542,7 @@ class FlacDownloadWorker(
                     prefetchedCover = prefetchedCover,
                     trackInfo = streamUrl.trackInfo,
                     entryPoint = entryPoint,
+                    supersededFlacUri = prepared.lowerQuality?.uri,
                 )
                 DlResult.RETRY -> {
                     if (runAttemptCount < MAX_NETWORK_ATTEMPTS) {
@@ -807,20 +809,92 @@ class FlacDownloadWorker(
 
             registerDownloaded(entryPoint, song, title, artist, album, tags)
             if (ext == "flac") {
-                val wasFallback = DownloadFallbackGuard.hasFallbackBadge(song.song.id, context)
-                DownloadFallbackGuard.clearBadge(song.song.id, context)
-                if (wasFallback && (re.muwmix.yuma.utils.PreferenceStore.get(
-                        re.muwmix.yuma.constants.RemoveYoutubeCopyAfterFlacUpgradeKey,
-                    ) ?: false)
-                ) {
-                    runCatching {
-                        DownloadService.sendRemoveDownload(context, ExoDownloadService::class.java, song.song.id, false)
-                        Timber.tag("FlacDownloadWorker").i(
-                            "Cópia YouTube de fallback removida após upgrade para FLAC: '%s' (%s)",
-                            title,
-                            song.song.id,
-                        )
+                val newFlacInfo = LibraryCheck.parseStreamInfo(header)
+                val savedCanonical = LibraryCheck.canonicalMediaKey(saved.uri.toString())
+                val folderAlbum = FlacDownloader.folderAlbumName(album, song.song.albumName)
+                var removedAnySuperseded = false
+
+                // 1) Remove qualquer MP3 antigo da mesma faixa na pasta de destino e pastas legadas.
+                val readFolders =
+                    (listOf(target) + DownloadStorage.readFolders(context, entryPoint.safDirectoryManager(), artist, folderAlbum))
+                        .distinctBy { it.key() }
+                for (folder in readFolders) {
+                    val mp3Matches = folder.entries().filter { LibraryCheck.isMp3Of(title, it.name) }
+                    for (mp3 in mp3Matches) {
+                        if (folder.delete(mp3)) {
+                            removedAnySuperseded = true
+                            Timber.tag("FlacDownloadWorker").i("MP3 antigo removido após upgrade para FLAC: '%s'", mp3.name)
+                        }
                     }
+                }
+
+                // 2) Remove FLAC 16-bit/qualidade inferior e MP3 da mesma música em OUTRAS pastas (ex.: outro álbum/raiz).
+                val superseded =
+                    ExistingDownloadLookup.findSupersededCopies(
+                        context = context,
+                        title = title,
+                        artist = artist,
+                        durationSec = song.song.duration.takeIf { it > 0 },
+                        album = folderAlbum,
+                        newFlacInfo = newFlacInfo,
+                        savedUri = saved.uri,
+                    )
+                val urisToDelete = LinkedHashSet<Uri>().apply {
+                    ready.supersededFlacUri
+                        ?.takeIf { LibraryCheck.canonicalMediaKey(it.toString()) != savedCanonical }
+                        ?.let(::add)
+                    addAll(superseded.lowerFlacUris)
+                    addAll(superseded.mp3Uris)
+                }
+                for (oldUri in urisToDelete) {
+                    if (FlacDownloader.deleteUriDirectly(context, oldUri)) {
+                        removedAnySuperseded = true
+                        Timber.tag("FlacDownloadWorker").i("Cópia inferior (16-bit/MP3) removida após upgrade para FLAC: %s", oldUri)
+                    }
+                }
+
+                // 3) Remove cópia antiga do YouTube Music (tanto por song.id quanto pelo youtubeId mapeado do Spotify/catálogo).
+                val candidateYtIds = LinkedHashSet<String>().apply {
+                    if (DownloadFallbackPolicy.isDirectYouTubeId(song.song.id)) add(song.song.id)
+                    if (SpotifyPlaceholders.isPlaceholder(song.song.id)) {
+                        val cleanSpId = re.muwmix.yuma.utils.LikeSourceResolver.extractCleanSpotifyId(song.song.id)
+                        val lookupKeys = listOfNotNull(cleanSpId, song.song.id).distinct()
+                        runCatching { entryPoint.database().getSpotifyMatches(lookupKeys) }
+                            .getOrNull()
+                            ?.forEach { match ->
+                                if (DownloadFallbackPolicy.isDirectYouTubeId(match.youtubeId)) add(match.youtubeId)
+                            }
+                    }
+                    addAll(superseded.youtubeIds)
+                }
+                val hadFallbackBadge =
+                    DownloadFallbackGuard.hasFallbackBadge(song.song.id, context) ||
+                        candidateYtIds.any { DownloadFallbackGuard.hasFallbackBadge(it, context) }
+                DownloadFallbackGuard.clearBadge(song.song.id, context)
+                candidateYtIds.forEach { DownloadFallbackGuard.clearBadge(it, context) }
+
+                val removeYoutubeOnUpgrade =
+                    re.muwmix.yuma.utils.PreferenceStore.get(
+                        re.muwmix.yuma.constants.RemoveYoutubeCopyAfterFlacUpgradeKey,
+                    ) ?: true
+                if (removeYoutubeOnUpgrade && candidateYtIds.isNotEmpty()) {
+                    val completedYt = entryPoint.downloadUtil().completedDownloadIds.value
+                    for (ytId in candidateYtIds) {
+                        if (ytId in completedYt || hadFallbackBadge) {
+                            runCatching {
+                                DownloadService.sendRemoveDownload(context, ExoDownloadService::class.java, ytId, false)
+                                removedAnySuperseded = true
+                                Timber.tag("FlacDownloadWorker").i(
+                                    "Cópia YouTube removida após upgrade para FLAC: '%s' (ytId=%s)",
+                                    title,
+                                    ytId,
+                                )
+                            }
+                        }
+                    }
+                }
+                if (removedAnySuperseded) {
+                    ExistingDownloadLookup.refreshCatalog(context)
                 }
                 FlacLyricsSidecar.fetchAndSave(
                     database = entryPoint.database(),

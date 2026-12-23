@@ -329,7 +329,7 @@ object FlacDownloader {
                 }.getOrDefault(false)
         }
 
-    private fun deleteUriDirectly(context: Context, uri: Uri): Boolean =
+    internal fun deleteUriDirectly(context: Context, uri: Uri): Boolean =
         when {
             uri.scheme == "file" ->
                 uri.path?.let { path ->

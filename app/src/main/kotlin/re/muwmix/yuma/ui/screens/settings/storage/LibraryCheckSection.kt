@@ -73,7 +73,7 @@ fun LibraryCheckSection() {
     val (wifiOnly, onWifiOnly) = rememberPreference(FlacDownloadWifiOnlyKey, false)
     val (chargingOnly, onChargingOnly) = rememberPreference(FlacDownloadChargingOnlyKey, false)
     val (autoLyrics, onAutoLyrics) = rememberPreference(AutoDownloadLyricsWithFlacKey, true)
-    val (removeYtAfterUpgrade, onRemoveYtAfterUpgrade) = rememberPreference(RemoveYoutubeCopyAfterFlacUpgradeKey, false)
+    val (removeYtAfterUpgrade, onRemoveYtAfterUpgrade) = rememberPreference(RemoveYoutubeCopyAfterFlacUpgradeKey, true)
     PreferenceGroup(title = "Downloads FLAC") {
         item {
             SwitchPreference(
@@ -105,7 +105,7 @@ fun LibraryCheckSection() {
         item {
             SwitchPreference(
                 title = { Text("Remover cópia YouTube após upgrade FLAC") },
-                description = "Quando uma faixa fallback é baixada em FLAC, apaga a cópia antiga do YouTube para economizar espaço.",
+                description = "Ao baixar em FLAC, apaga automaticamente cópias antigas do YouTube, MP3 e FLAC 16-bit substituídas por 24-bit.",
                 icon = { Icon(painterResource(R.drawable.delete), contentDescription = null) },
                 checked = removeYtAfterUpgrade,
                 onCheckedChange = onRemoveYtAfterUpgrade,
