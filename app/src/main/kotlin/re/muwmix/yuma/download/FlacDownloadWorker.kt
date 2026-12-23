@@ -90,6 +90,11 @@ class FlacDownloadWorker(
                 // worker não puder iniciar SystemForegroundService: cancela quando a fila zera.
                 if (countQueuedOthersFresh() == 0) {
                     runCatching { NotificationManagerCompat.from(context).cancel(FLAC_DOWNLOAD_NOTIFICATION_ID) }
+                    // Mantém "Biblioteca > Arquivos locais" sempre sincronizado com os FLACs/MP3s salvos no disco.
+                    runCatching {
+                        val ep = EntryPointAccessors.fromApplication(context.applicationContext, FlacDownloaderEntryPoint::class.java)
+                        ep.localSongScanner().scanIfPermitted(force = true)
+                    }
                 }
             }
         // Falha devolve os dados de entrada + motivo específico: a ação "Tentar de novo" e a fila usam isso.

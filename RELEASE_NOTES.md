@@ -3,6 +3,11 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.55
+- Comando de voz inteligente no Modo Carro (downloads + YouTube): suporte à palavra de ativação configurável (padrão `"Sentra"`, ex.: `"Sentra, tocar Creep do Radiohead"`, `"Sentra, colocar na fila Tree Among Shrubs"`, `"Sentra, tocar X no YouTube"`, `"Sentra, próxima"`, `"pausar"`, `"curtir"`), escuta mãos livres opcional ativável com 1 toque no Modo Carro, feedback visual na tela e busca multi-palavra que prioriza seus downloads FLAC locais antes de recorrer ao YouTube Music (também corrigido o bug em que faixas offline vindas da busca por voz não traziam URI/metadados tocáveis).
+- Reconhecimento automático do carro conectado + assinaturas acústicas (EQ 10 bandas): perfis calibrados de fábrica para **Nissan Sentra · Bose Premium**, Bose Automotivo, JBL, Harman Kardon, Beats/Fender e Cabine OEM. Ao conectar no Bluetooth do carro, o app aplica automaticamente a curva do carro e restaura seu EQ anterior (fone/flat) ao desconectar, com chip rápido `EQ · Sentra Bose` no Modo Carro para alternar com 1 toque.
+- Sincronização automática de `Biblioteca > Arquivos locais`: ao concluir downloads/lotes FLAC, o scanner local atualiza automaticamente em segundo plano para manter a contagem alinhada aos arquivos reais no disco.
+
 ## 2.0.54
 - Failover automático entre os 5 nós espelhos do Monochrome (`apiv2.monochrome.st/default`, `tracks.monochrome.st`, `apiv2n2.monochrome.st`, `senl.monochrome.st` e `search-api.monochrome.st`): em caso de limite de taxa (HTTP 429), erro 5xx ou falha de rede em um nó, o motor aplica cooldown apenas no nó afetado e gira imediatamente para o próximo espelho reutilizando a mesma sessão `?s=`. O teste de servidores agora mostra quantos nós Monochrome estão ativos (ex.: `5/5 nós`).
 - Notificações de download no Android 17: corrigida a notificação `Baixando` que podia ficar presa após o término de lotes em segundo plano com a tela bloqueada (`ForegroundServiceStartNotAllowedException`), com cancelamento garantido assim que a fila zera.

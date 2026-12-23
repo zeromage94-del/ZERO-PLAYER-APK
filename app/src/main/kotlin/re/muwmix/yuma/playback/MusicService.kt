@@ -107,6 +107,7 @@ import kotlinx.serialization.encodeToString
 import re.muwmix.yuma.audiodsp.AudioDeck
 import re.muwmix.yuma.audiodsp.AutomixPlan
 import re.muwmix.yuma.audiodsp.shouldUseLegacyPath
+import re.muwmix.yuma.playback.audio.syncCarAudioProfileForActiveOutput
 import re.muwmix.yuma.playback.crossmix.TransitionSettings
 import re.muwmix.yuma.playback.crossmix.transitionSettings
 import re.muwmix.yuma.audiodsp.CrossfadeTarget
@@ -118,6 +119,10 @@ import re.muwmix.yuma.constants.AudioPassMode
 import re.muwmix.yuma.constants.AudioPassModeKey
 import re.muwmix.yuma.constants.AudioPassRestoreKey
 import re.muwmix.yuma.constants.AudioQuality
+import re.muwmix.yuma.constants.CarBluetoothAddressesKey
+import re.muwmix.yuma.constants.CarEqAutoEnabledKey
+import re.muwmix.yuma.constants.CarEqDefaultProfileKey
+import re.muwmix.yuma.constants.CarEqDeviceMapJsonKey
 import re.muwmix.yuma.constants.HiFiResamplerKey
 import re.muwmix.yuma.constants.HiResOutputKey
 import re.muwmix.yuma.constants.SleepTimerFadeKey
@@ -794,6 +799,18 @@ class MusicService :
         audioOutputs.resampler = dataStore.get(HiFiResamplerKey, false)
         audioOutputs.start()
         audioPass.start()
+        scope.launch {
+            dataStore.data
+                .map { prefs ->
+                    listOf(
+                        prefs[CarEqAutoEnabledKey] ?: true,
+                        prefs[CarEqDefaultProfileKey] ?: re.muwmix.yuma.car.CarAudioProfiles.AUTO_DETECT_ID,
+                        prefs[CarEqDeviceMapJsonKey].orEmpty(),
+                        prefs[CarBluetoothAddressesKey].orEmpty(),
+                    )
+                }.distinctUntilChanged()
+                .collect { syncCarAudioProfileForActiveOutput() }
+        }
 
         val localDjFilter = DjFilterAudioProcessor()
         val localCrossmixProcessor = CrossmixTransitionAudioProcessor()
@@ -1430,7 +1447,10 @@ class MusicService :
     fun stopAndClearPlayback(clearPersistentState: Boolean = false) = stopAndClearPlaybackInternal(clearPersistentState)
     fun playNext(items: List<MediaItem>) = playNextInternal(items)
     fun addToQueue(items: List<MediaItem>) = addToQueueInternal(items)
-    fun playFromVoiceSearch(query: String) = playFromVoiceSearchInternal(query)
+    fun playFromVoiceSearch(
+        query: String,
+        onFeedback: ((String) -> Unit)? = null,
+    ) = playFromVoiceSearchInternal(query, onFeedback)
     internal fun toggleLibrary() = toggleLibraryInternal()
     fun toggleLike() = toggleLikeInternal()
     fun toggleDislike(songId: String) = toggleDislikeInternal(songId)

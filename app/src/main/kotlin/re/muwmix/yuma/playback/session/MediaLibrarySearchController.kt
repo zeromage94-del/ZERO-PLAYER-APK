@@ -35,13 +35,19 @@ import kotlinx.coroutines.plus
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import re.muwmix.yuma.R
+import re.muwmix.yuma.car.CarVoiceCommand
+import re.muwmix.yuma.car.CarVoiceCommandParser
 import re.muwmix.yuma.db.MusicDatabase
 import re.muwmix.yuma.db.entities.Song
 import re.muwmix.yuma.download.DownloadUtil
+import re.muwmix.yuma.download.DownloadedTrack
+import re.muwmix.yuma.download.DownloadedTrackCatalog
+import re.muwmix.yuma.extensions.toMediaItem
 import re.muwmix.yuma.innertube.YouTube
 import re.muwmix.yuma.innertube.models.AlbumItem
 import re.muwmix.yuma.innertube.models.ArtistItem
 import re.muwmix.yuma.innertube.models.SongItem
+import re.muwmix.yuma.models.MediaMetadata as AppMediaMetadata
 import re.muwmix.yuma.playback.engine.extractMediaIdFromCacheKey
 import timber.log.Timber
 import java.util.Locale
@@ -63,6 +69,7 @@ internal class MediaLibrarySearchController
         private val database: MusicDatabase,
         private val downloadUtil: DownloadUtil,
         private val itemFactory: MediaLibraryItemFactory,
+        private val downloadedTrackCatalog: DownloadedTrackCatalog,
     ) {
         private val scope = CoroutineScope(Dispatchers.Main) + SupervisorJob()
 
@@ -347,17 +354,130 @@ internal class MediaLibrarySearchController
             query: String,
             previewSize: Int = 50,
         ): List<MediaItem> {
-            val q = query.trim()
-            if (q.isBlank()) return emptyList()
-            val offlineSongs = searchOfflineSongs(q, previewSize)
-            val existingIds = offlineSongs.items.mapTo(HashSet(offlineSongs.items.size * 2), ::searchSongIdentity)
-            val onlineSongs =
-                searchOnlineSongs(q, previewSize).filter { onlineItem ->
-                    existingIds.add(searchSongIdentity(onlineItem))
+            val parsed = CarVoiceCommandParser.parse(query)
+            val playCmd = parsed as? CarVoiceCommand.PlayQuery
+            val cleanQuery = playCmd?.query ?: query.trim()
+            if (cleanQuery.isBlank()) return emptyList()
+
+            val preferOnline = playCmd?.preferOnline == true
+            val offlineOnly = playCmd?.offlineOnly == true
+
+            val downloadedItems = searchPlayableDownloadedSongs(cleanQuery, previewSize)
+            if (offlineOnly) return downloadedItems.take(previewSize)
+
+            val onlineItems =
+                runCatching {
+                    withTimeoutOrNull(6_000L.milliseconds) {
+                        YouTube.search(cleanQuery, YouTube.SearchFilter.FILTER_SONG).getOrNull()?.items.orEmpty()
+                    }.orEmpty()
+                }.getOrDefault(emptyList())
+                    .asSequence()
+                    .filterIsInstance<SongItem>()
+                    .distinctBy { it.id }
+                    .take(previewSize)
+                    .map { it.toMediaItem() }
+                    .toList()
+            onlineItems.forEach { onlineSearchItemCache[it.mediaId] = it }
+
+            val ordered =
+                if (preferOnline) {
+                    dedupeVoiceMediaItems(onlineItems + downloadedItems)
+                } else {
+                    // Prioridade Local-First nos downloads FLAC/MP3, seguidos pelo YouTube Music.
+                    dedupeVoiceMediaItems(downloadedItems + onlineItems)
                 }
-            onlineSongs.forEach { onlineSearchItemCache[it.mediaId] = it }
-            return interleaveMediaItems(offlineSongs.items, onlineSongs).take(previewSize)
+            return ordered.take(previewSize)
         }
+
+        private suspend fun searchPlayableDownloadedSongs(
+            query: String,
+            limit: Int,
+        ): List<MediaItem> {
+            val catalog =
+                downloadedTrackCatalog.tracks.value
+                    ?: withTimeoutOrNull(1_500L.milliseconds) { downloadedTrackCatalog.current() }
+            val scoredCatalog =
+                catalog?.localFiles.orEmpty()
+                    .mapNotNull { track ->
+                        val uri = track.uri ?: return@mapNotNull null
+                        val score =
+                            CarVoiceCommandParser.matchDownloadedScore(
+                                query = query,
+                                title = track.title,
+                                artist = track.artist,
+                                album = track.album,
+                                codec = track.codec,
+                            )
+                        if (score <= 0) null else track to score
+                    }.sortedByDescending { it.second }
+
+            val dbMatches =
+                runCatching {
+                    val direct = database.searchSongs(query, previewSize = limit).first()
+                    val downloaded = database.downloadedSongs().first()
+                    val scoredDb =
+                        (direct + downloaded)
+                            .distinctBy { it.song.id }
+                            .mapNotNull { song ->
+                                val artist = song.artists.joinToString(", ") { it.name }
+                                val score =
+                                    CarVoiceCommandParser.matchDownloadedScore(
+                                        query = query,
+                                        title = song.song.title,
+                                        artist = artist,
+                                        album = song.song.albumName.orEmpty(),
+                                    )
+                                if (score <= 0) null else song to score
+                            }.sortedByDescending { it.second }
+                    scoredDb
+                }.getOrDefault(emptyList())
+
+            val result = ArrayList<MediaItem>(limit)
+            val seenKeys = HashSet<String>()
+
+            // 1) Arquivos locais FLAC/MP3 reais do catálogo (tocam offline instantaneamente).
+            for ((track, _) in scoredCatalog) {
+                val uri = track.uri ?: continue
+                val dedupeKey = voiceTrackKey(track.title, track.artist)
+                if (!seenKeys.add(dedupeKey)) continue
+                result += track.toPlayableMediaItem(uri.toString())
+                if (result.size >= limit) return result
+            }
+
+            // 2) Faixas do banco (downloads YouTube Music ou biblioteca local indexada).
+            for ((song, _) in dbMatches) {
+                val artist = song.artists.joinToString(", ") { it.name }
+                val dedupeKey = voiceTrackKey(song.song.title, artist)
+                if (!seenKeys.add(dedupeKey)) continue
+                result += song.toMediaItem()
+                if (result.size >= limit) return result
+            }
+            return result
+        }
+
+        private fun DownloadedTrack.toPlayableMediaItem(uriStr: String): MediaItem =
+            AppMediaMetadata(
+                id = uriStr,
+                title = title,
+                artists = listOfNotNull(artist.takeIf(String::isNotBlank)).map { AppMediaMetadata.Artist(id = null, name = it) },
+                duration = durationSec ?: -1,
+                album = album.takeIf(String::isNotBlank)?.let { AppMediaMetadata.Album(id = "", title = it) },
+            ).toMediaItem()
+
+        private fun dedupeVoiceMediaItems(items: List<MediaItem>): List<MediaItem> {
+            val seen = HashSet<String>(items.size * 2)
+            val out = ArrayList<MediaItem>(items.size)
+            for (item in items) {
+                val title = item.mediaMetadata.title?.toString().orEmpty()
+                val artist = item.mediaMetadata.artist?.toString().orEmpty()
+                val key = voiceTrackKey(title, artist).ifBlank { item.mediaId }
+                if (seen.add(key)) out += item
+            }
+            return out
+        }
+
+        private fun voiceTrackKey(title: String, artist: String): String =
+            "${CarVoiceCommandParser.normalize(title)}|${CarVoiceCommandParser.normalize(artist.substringBefore(','))}"
 
         fun searchSongIdentity(item: MediaItem): String = item.mediaId.removePrefix("${MediaLibraryTreeConstants.SONG}/")
 

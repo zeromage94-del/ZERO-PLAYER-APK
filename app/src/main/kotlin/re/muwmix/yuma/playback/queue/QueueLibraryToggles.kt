@@ -23,6 +23,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import re.muwmix.yuma.aicontentfilter.AiMarkedArtistsStore
 import re.muwmix.yuma.aicontentfilter.normalizeChannelKey
+import re.muwmix.yuma.car.CarVoiceCommand
+import re.muwmix.yuma.car.CarVoiceCommandParser
 import re.muwmix.yuma.constants.AutoDownloadOnLikeKey
 import re.muwmix.yuma.extensions.metadata
 import re.muwmix.yuma.db.MusicDatabase
@@ -75,6 +77,7 @@ internal class QueueLibraryToggles(
         fun ensureScopesActive()
         suspend fun resolveVoiceMediaItems(query: String): List<MediaItem>
         fun playQueue(queue: Queue)
+        fun playNextVoiceItems(items: List<MediaItem>) {}
         fun getCurrentSong(): Song?
         fun getCurrentMediaMetadata(): MediaMetadata?
         fun getCurrentMetadata(): MediaMetadata?
@@ -92,17 +95,62 @@ internal class QueueLibraryToggles(
 
     private val toggleLikeMutex = Mutex()
 
-    fun playFromVoiceSearch(query: String) {
+    fun playFromVoiceSearch(
+        query: String,
+        onFeedback: ((String) -> Unit)? = null,
+    ) {
         val trimmed = query.trim()
         if (trimmed.isBlank()) return
+        val parsed = CarVoiceCommandParser.parse(trimmed)
+        if (parsed != null && parsed !is CarVoiceCommand.PlayQuery) {
+            when (parsed) {
+                CarVoiceCommand.Pause -> {
+                    delegate.setPlayWhenReady(false)
+                    onFeedback?.invoke("Pausado")
+                    return
+                }
+                CarVoiceCommand.Resume -> {
+                    delegate.setPlayWhenReady(true)
+                    onFeedback?.invoke("Continuando reprodução")
+                    return
+                }
+                CarVoiceCommand.Like -> {
+                    toggleLike()
+                    onFeedback?.invoke("Curtida alternada")
+                    return
+                }
+                CarVoiceCommand.Next,
+                CarVoiceCommand.Previous,
+                CarVoiceCommand.ToggleShuffle,
+                -> return
+                is CarVoiceCommand.PlayQuery -> Unit
+            }
+        }
+        val playCmd = parsed as? CarVoiceCommand.PlayQuery
+        val displayQuery = playCmd?.query ?: trimmed
         delegate.ensureScopesActive()
         scope.launch(SilentHandler) {
             val mediaItems =
                 withContext(ioDispatcher) {
                     delegate.resolveVoiceMediaItems(trimmed)
                 }
-            if (mediaItems.isEmpty()) return@launch
-            delegate.playQueue(ListQueue(items = mediaItems))
+            if (mediaItems.isEmpty()) {
+                onFeedback?.invoke("Nada encontrado para \"$displayQuery\"")
+                return@launch
+            }
+            val first = mediaItems.first()
+            val title = first.mediaMetadata.title?.toString().orEmpty().ifBlank { displayQuery }
+            val artist = first.mediaMetadata.artist?.toString().orEmpty()
+            val label = if (artist.isNotBlank()) "$title — $artist" else title
+            val isLocal = first.mediaId.isLocalMediaId()
+            if (playCmd?.playNext == true) {
+                delegate.playNextVoiceItems(listOf(first))
+                onFeedback?.invoke("Na fila: $label")
+            } else {
+                delegate.playQueue(ListQueue(items = mediaItems))
+                val sourceTag = if (isLocal) "Download FLAC" else "YouTube"
+                onFeedback?.invoke("$sourceTag · $label")
+            }
         }
     }
 

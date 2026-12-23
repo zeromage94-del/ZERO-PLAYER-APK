@@ -877,6 +877,7 @@ class CachePlaylistViewModelTest {
             context = context,
             database = database,
             downloadUtil = downloadUtil,
+            downloadedTrackCatalog = mockk(relaxed = true),
         )
 
         val ids = callback.cachedSongIds()

@@ -1,0 +1,177 @@
+package re.muwmix.yuma.car
+
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
+import re.muwmix.yuma.audiodsp.AudioLabEqPreset
+
+/**
+ * Assinatura acústica automotiva de 10 bandas (31, 62, 125, 250, 500, 1k, 2k, 4k, 8k, 16k Hz)
+ * calibrada para compensar ressonância de cabine, ruído de rodagem e assinatura de fábrica do carro.
+ */
+data class CarAudioProfile(
+    val id: String,
+    val displayName: String,
+    val shortName: String,
+    val description: String,
+    val preampDb: Float,
+    val gainsDb: List<Float>,
+    val autoMatchKeywords: List<String> = emptyList(),
+) {
+    fun toEqPreset(): AudioLabEqPreset =
+        AudioLabEqPreset(
+            id = "car_$id",
+            name = displayName,
+            gainsDb = gainsDb,
+            preampDb = preampDb,
+        )
+}
+
+object CarAudioProfiles {
+    const val AUTO_DETECT_ID = "auto"
+    const val OFF_ID = "off"
+
+    val SentraBose = CarAudioProfile(
+        id = "sentra_bose",
+        displayName = "Nissan Sentra · Bose Premium",
+        shortName = "Sentra Bose",
+        description = "Controla ressonância de porta (125–250 Hz), abre clareza vocal e recupera brilho/ar dos tweeters Bose.",
+        preampDb = -3.0f,
+        // 31, 62, 125, 250, 500, 1k, 2k, 4k, 8k, 16k Hz
+        gainsDb = listOf(2.5f, 1.5f, -2.5f, -1.5f, 0.0f, 1.0f, 1.5f, 1.0f, 2.5f, 3.0f),
+        autoMatchKeywords = listOf("sentra", "nissan", "my-car", "my car", "nissanconnect"),
+    )
+
+    val BoseAuto = CarAudioProfile(
+        id = "bose_auto",
+        displayName = "Bose Automotivo",
+        shortName = "Bose Auto",
+        description = "Assinatura equilibrada para sistemas Bose automotivos: grave limpo, médios claros e agudos estendidos.",
+        preampDb = -2.5f,
+        gainsDb = listOf(2.0f, 1.0f, -2.0f, -1.5f, 0.0f, 1.0f, 1.5f, 1.0f, 2.0f, 2.5f),
+        autoMatchKeywords = listOf("bose"),
+    )
+
+    val JblAuto = CarAudioProfile(
+        id = "jbl_auto",
+        displayName = "JBL Automotivo",
+        shortName = "JBL Auto",
+        description = "Suaviza pico em 4 kHz típico de tweeters JBL e mantém sub-grave encorpado na cabine.",
+        preampDb = -1.5f,
+        gainsDb = listOf(1.5f, 0.5f, -1.0f, -0.5f, 0.5f, 1.0f, 0.5f, -0.5f, 1.0f, 1.5f),
+        autoMatchKeywords = listOf("jbl"),
+    )
+
+    val HarmanKardon = CarAudioProfile(
+        id = "harman_kardon",
+        displayName = "Harman Kardon Auto",
+        shortName = "Harman Auto",
+        description = "Ajuste fino de cabine para sistemas Harman Kardon com leve controle em 125 Hz e brilho sutil.",
+        preampDb = -1.5f,
+        gainsDb = listOf(1.0f, 0.5f, -1.0f, -0.5f, 0.0f, 0.5f, 1.0f, 0.5f, 1.0f, 1.5f),
+        autoMatchKeywords = listOf("harman", "kardon"),
+    )
+
+    val BeatsFender = CarAudioProfile(
+        id = "beats_fender",
+        displayName = "Beats / Fender Auto",
+        shortName = "Beats/Fender",
+        description = "Doma o excesso de médio-grave e traz vozes e instrumentos para frente.",
+        preampDb = -2.0f,
+        gainsDb = listOf(-1.5f, -2.0f, -2.5f, -1.0f, 0.5f, 1.5f, 2.0f, 1.5f, 2.0f, 2.0f),
+        autoMatchKeywords = listOf("beats", "fender"),
+    )
+
+    val OemCabin = CarAudioProfile(
+        id = "oem_cabin",
+        displayName = "Som Original de Fábrica (Cabine)",
+        shortName = "Cabine OEM",
+        description = "Compensa ruído de rodagem, limpa o grave abafado das portas e dá definição a falantes originais.",
+        preampDb = -3.0f,
+        gainsDb = listOf(3.0f, 2.0f, -1.5f, -1.0f, 0.5f, 1.5f, 2.0f, 1.5f, 2.5f, 2.5f),
+        autoMatchKeywords = emptyList(),
+    )
+
+    val All: List<CarAudioProfile> = listOf(
+        SentraBose,
+        BoseAuto,
+        JblAuto,
+        HarmanKardon,
+        BeatsFender,
+        OemCabin,
+    )
+
+    fun byId(id: String?): CarAudioProfile? =
+        id?.trim()?.takeIf(String::isNotEmpty)?.let { target ->
+            All.firstOrNull { it.id.equals(target, ignoreCase = true) }
+        }
+
+    fun detectFromDeviceName(deviceName: String?): CarAudioProfile? {
+        val norm = deviceName?.trim()?.lowercase()?.takeIf(String::isNotEmpty) ?: return null
+        return All.firstOrNull { profile ->
+            profile.autoMatchKeywords.any { keyword -> norm.contains(keyword) }
+        }
+    }
+
+    /**
+     * Resolve qual perfil acústico aplicar para a saída Bluetooth ativa:
+     * 1) Se auto-EQ estiver desligado -> null.
+     * 2) Mapeamento explícito por endereço/nome salvo pelo usuário.
+     * 3) Auto-detecção por nome do carro/sistema de som (ex.: Sentra, Nissan, MY-CAR, Bose...).
+     * 4) Se for um carro reconhecido (Android Auto, Bluetooth CAR_AUDIO/HANDSFREE ou marcado em Meu carro):
+     *    usa o perfil padrão escolhido pelo usuário (ou OemCabin se o perfil padrão for AUTO).
+     */
+    fun resolveForDevice(
+        deviceName: String?,
+        deviceAddress: String?,
+        isKnownCar: Boolean,
+        autoEnabled: Boolean,
+        defaultProfileId: String,
+        deviceOverrides: Map<String, String> = emptyMap(),
+    ): CarAudioProfile? {
+        if (!autoEnabled) return null
+
+        val overrideId =
+            deviceAddress?.let { deviceOverrides[it] }
+                ?: deviceName?.let { deviceOverrides[it] }
+        if (overrideId == OFF_ID) return null
+        if (overrideId != null && overrideId != AUTO_DETECT_ID) {
+            return byId(overrideId)
+        }
+
+        val detected = detectFromDeviceName(deviceName)
+        if (detected != null) return detected
+
+        if (!isKnownCar) return null
+
+        return when (defaultProfileId) {
+            OFF_ID -> null
+            AUTO_DETECT_ID -> OemCabin
+            else -> byId(defaultProfileId) ?: OemCabin
+        }
+    }
+
+    private val json = Json { ignoreUnknownKeys = true }
+
+    fun decodeDeviceMap(raw: String?): Map<String, String> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return runCatching {
+            val obj = json.parseToJsonElement(raw).jsonObject
+            obj.entries.mapNotNull { (k, v) ->
+                val value = (v as? JsonPrimitive)?.contentOrNull?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+                k to value
+            }.toMap()
+        }.getOrDefault(emptyMap())
+    }
+
+    fun encodeDeviceMap(map: Map<String, String>): String {
+        if (map.isEmpty()) return ""
+        return buildJsonObject {
+            map.forEach { (k, v) -> put(k, v) }
+        }.toString()
+    }
+}

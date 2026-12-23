@@ -29,6 +29,7 @@ import re.muwmix.yuma.audiodsp.EightDParams
 import re.muwmix.yuma.audiodsp.LoudnessParams
 import re.muwmix.yuma.audiodsp.ReverbParams
 import re.muwmix.yuma.audiodsp.SpatialParams
+import re.muwmix.yuma.car.CarAudioProfile
 import re.muwmix.yuma.constants.AudioLabStateJsonKey
 import re.muwmix.yuma.utils.reportException
 import javax.inject.Inject
@@ -48,6 +49,18 @@ class AudioLabStore @Inject constructor(
 
     private val _bypassed = MutableStateFlow(false)
     val bypassed: StateFlow<Boolean> = _bypassed.asStateFlow()
+
+    private val _activeCarProfile = MutableStateFlow<CarAudioProfile?>(null)
+    val activeCarProfile: StateFlow<CarAudioProfile?> = _activeCarProfile.asStateFlow()
+
+    private val _connectedCarName = MutableStateFlow<String?>(null)
+    val connectedCarName: StateFlow<String?> = _connectedCarName.asStateFlow()
+
+    @Volatile
+    private var eqBeforeCar: AudioLabEqSettings? = null
+
+    @Volatile
+    private var bypassedBeforeCar: Boolean? = null
 
     val isDspEqActive: StateFlow<Boolean> = equalizerService.isActiveFlow
 
@@ -69,7 +82,14 @@ class AudioLabStore @Inject constructor(
                 .debounce(350L)
                 .collect { currentState ->
                     try {
-                        val encoded = AudioLabStateCodec.encode(currentState)
+                        // Nunca sobrescreve o EQ salvo do fone com o EQ temporário aplicado ao conectar no carro.
+                        val stateToPersist =
+                            if (_activeCarProfile.value != null && eqBeforeCar != null) {
+                                currentState.copy(eq = eqBeforeCar!!)
+                            } else {
+                                currentState
+                            }
+                        val encoded = AudioLabStateCodec.encode(stateToPersist)
                         dataStore.edit { prefs ->
                             prefs[AudioLabStateJsonKey] = encoded
                         }
@@ -128,6 +148,46 @@ class AudioLabStore @Inject constructor(
         _state.update { current ->
             current.copy(
                 eq = current.eq.copy(
+                    presetId = preset.id,
+                    preampDb = preset.preampDb,
+                    bandGainsDb = preset.gainsDb,
+                ),
+            )
+        }
+        pushToDsp(_state.value)
+    }
+
+    fun applyCarProfile(
+        profile: CarAudioProfile?,
+        deviceName: String? = null,
+    ) {
+        _connectedCarName.value = deviceName?.takeIf(String::isNotBlank)
+        if (profile == null) {
+            if (_activeCarProfile.value == null) return
+            val restoreEq = eqBeforeCar
+            val restoreBypass = bypassedBeforeCar
+            _activeCarProfile.value = null
+            eqBeforeCar = null
+            bypassedBeforeCar = null
+            if (restoreBypass != null) _bypassed.value = restoreBypass
+            if (restoreEq != null) {
+                _state.update { it.copy(eq = restoreEq) }
+            }
+            pushToDsp(_state.value)
+            return
+        }
+        if (_activeCarProfile.value?.id == profile.id && _state.value.eq.enabled) return
+        if (_activeCarProfile.value == null) {
+            eqBeforeCar = _state.value.eq
+            bypassedBeforeCar = _bypassed.value
+        }
+        _activeCarProfile.value = profile
+        _bypassed.value = false
+        val preset = profile.toEqPreset()
+        _state.update { current ->
+            current.copy(
+                eq = current.eq.copy(
+                    enabled = true,
                     presetId = preset.id,
                     preampDb = preset.preampDb,
                     bandGainsDb = preset.gainsDb,

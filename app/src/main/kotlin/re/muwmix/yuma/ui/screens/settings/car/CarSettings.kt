@@ -29,10 +29,18 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.navigation.NavController
 import re.muwmix.yuma.R
+import re.muwmix.yuma.car.CarAudioProfiles
 import re.muwmix.yuma.car.CarMode
+import re.muwmix.yuma.car.CarVoiceCommandParser
 import re.muwmix.yuma.constants.CarAutoplayKey
 import re.muwmix.yuma.constants.CarBluetoothAddressesKey
+import re.muwmix.yuma.constants.CarEqAutoEnabledKey
+import re.muwmix.yuma.constants.CarEqDefaultProfileKey
 import re.muwmix.yuma.constants.CarOpenScreenKey
+import re.muwmix.yuma.constants.CarVoiceHandsFreeKey
+import re.muwmix.yuma.constants.CarVoiceWakeWordKey
+import re.muwmix.yuma.ui.component.EditTextPreference
+import re.muwmix.yuma.ui.component.ListPreference
 import re.muwmix.yuma.ui.component.PreferenceEntry
 import re.muwmix.yuma.ui.component.PreferenceGroup
 import re.muwmix.yuma.ui.component.SwitchPreference
@@ -51,6 +59,11 @@ fun CarSettings(navController: NavController) {
     val (autoplay, onAutoplayChange) = rememberPreference(CarAutoplayKey, false)
     val (openScreen, onOpenScreenChange) = rememberPreference(CarOpenScreenKey, true)
     val (chosen, onChosenChange) = rememberPreference(CarBluetoothAddressesKey, emptySet())
+    val (carEqAuto, onCarEqAutoChange) = rememberPreference(CarEqAutoEnabledKey, true)
+    val (carEqProfileId, onCarEqProfileChange) = rememberPreference(CarEqDefaultProfileKey, CarAudioProfiles.AUTO_DETECT_ID)
+    val (wakeWord, onWakeWordChange) = rememberPreference(CarVoiceWakeWordKey, CarVoiceCommandParser.DEFAULT_WAKE_WORD)
+    val (handsFree, onHandsFreeChange) = rememberPreference(CarVoiceHandsFreeKey, false)
+
     var devices by remember { mutableStateOf(emptyList<PairedAudioDevice>()) }
     LifecycleResumeEffect(Unit) {
         // Volta aqui depois de parear o carro nos ajustes do Android.
@@ -68,6 +81,22 @@ fun CarSettings(navController: NavController) {
                 Toast.makeText(context, permissionDenied, Toast.LENGTH_LONG).show()
             }
         }
+
+    val micPermissionDenied = stringResource(R.string.car_voice_mic_permission)
+    val micPermissionLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
+            if (isGranted) {
+                onHandsFreeChange(true)
+            } else {
+                Toast.makeText(context, micPermissionDenied, Toast.LENGTH_LONG).show()
+            }
+        }
+
+    val eqProfileOptions = remember {
+        listOf(CarAudioProfiles.AUTO_DETECT_ID) + CarAudioProfiles.All.map { it.id } + listOf(CarAudioProfiles.OFF_ID)
+    }
+    val autoDetectLabel = stringResource(R.string.car_eq_profile_auto)
+    val offLabel = stringResource(R.string.car_eq_profile_off)
 
     YumaSettingsScaffold(
         title = { Text(stringResource(R.string.car_mode)) },
@@ -109,7 +138,63 @@ fun CarSettings(navController: NavController) {
             }
         }
 
-        if (autoplay) {
+        PreferenceGroup(title = stringResource(R.string.car_voice_section)) {
+            item {
+                EditTextPreference(
+                    title = { Text(stringResource(R.string.car_voice_wake_word_title)) },
+                    icon = { Icon(painterResource(R.drawable.mic), null) },
+                    value = wakeWord.ifBlank { CarVoiceCommandParser.DEFAULT_WAKE_WORD },
+                    onValueChange = { raw ->
+                        onWakeWordChange(raw.trim().ifBlank { CarVoiceCommandParser.DEFAULT_WAKE_WORD })
+                    },
+                )
+            }
+            item {
+                SwitchPreference(
+                    title = { Text(stringResource(R.string.car_voice_hands_free_title)) },
+                    description = stringResource(R.string.car_voice_hands_free_desc, wakeWord.ifBlank { CarVoiceCommandParser.DEFAULT_WAKE_WORD }),
+                    icon = { Icon(painterResource(R.drawable.mic), null) },
+                    checked = handsFree,
+                    onCheckedChange = { enabled ->
+                        if (enabled && ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                            micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                        } else {
+                            onHandsFreeChange(enabled)
+                        }
+                    },
+                )
+            }
+        }
+
+        PreferenceGroup(title = stringResource(R.string.car_eq_section)) {
+            item {
+                SwitchPreference(
+                    title = { Text(stringResource(R.string.car_eq_auto_title)) },
+                    description = stringResource(R.string.car_eq_auto_desc),
+                    icon = { Icon(painterResource(R.drawable.equalizer), null) },
+                    checked = carEqAuto,
+                    onCheckedChange = onCarEqAutoChange,
+                )
+            }
+            item(visible = carEqAuto) {
+                ListPreference(
+                    title = { Text(stringResource(R.string.car_eq_profile_title)) },
+                    icon = { Icon(painterResource(R.drawable.graphic_eq), null) },
+                    selectedValue = carEqProfileId.ifBlank { CarAudioProfiles.AUTO_DETECT_ID },
+                    values = eqProfileOptions,
+                    valueText = { id ->
+                        when (id) {
+                            CarAudioProfiles.AUTO_DETECT_ID -> autoDetectLabel
+                            CarAudioProfiles.OFF_ID -> offLabel
+                            else -> CarAudioProfiles.byId(id)?.displayName ?: autoDetectLabel
+                        }
+                    },
+                    onValueSelected = onCarEqProfileChange,
+                )
+            }
+        }
+
+        if (autoplay || carEqAuto) {
             PreferenceGroup(title = stringResource(R.string.car_my_car)) {
                 item {
                     PreferenceEntry(
@@ -126,9 +211,11 @@ fun CarSettings(navController: NavController) {
                     )
                 }
                 devices.forEach { device ->
+                    val detectedEq = CarAudioProfiles.detectFromDeviceName(device.name)
                     item {
                         SwitchPreference(
                             title = { Text(device.name) },
+                            description = detectedEq?.let { stringResource(R.string.car_eq_detected_device, it.displayName) },
                             icon = { Icon(painterResource(R.drawable.bluetooth), null) },
                             checked = device.address in chosen,
                             onCheckedChange = { isCar ->

@@ -6,15 +6,27 @@
 package re.muwmix.yuma.playback.audio
 
 import re.muwmix.yuma.utils.get
+import re.muwmix.yuma.car.CarAudioProfiles
+import re.muwmix.yuma.car.isAndroidAutoConnected
+import re.muwmix.yuma.car.isCarDevice
+import re.muwmix.yuma.constants.CarBluetoothAddressesKey
+import re.muwmix.yuma.constants.CarEqAutoEnabledKey
+import re.muwmix.yuma.constants.CarEqDefaultProfileKey
+import re.muwmix.yuma.constants.CarEqDeviceMapJsonKey
 import re.muwmix.yuma.constants.PureSoundKey
 import re.muwmix.yuma.constants.DefaultPureSound
 import re.muwmix.yuma.playback.MusicService
 import re.muwmix.yuma.playback.PlaybackConstants
 import re.muwmix.yuma.playback.crossfade.cancelCrossfade
 
+import android.Manifest
+import android.bluetooth.BluetoothManager
+import android.content.pm.PackageManager
 import android.database.ContentObserver
 import android.media.AudioManager
+import android.os.Build
 import android.os.Handler
+import androidx.core.content.ContextCompat
 import androidx.media3.common.Player
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -242,7 +254,68 @@ internal fun MusicService.onAudioOutputDeviceChanged() {
         // O Bluetooth anuncia A2DP e BLE em sequência: uma recriação só para a rajada inteira.
         delay(AudioPolicyConstants.AUDIO_ROUTE_CHANGE_DEBOUNCE_MS.milliseconds)
         rebindAudioEffectsAfterRouteChange()
+        syncCarAudioProfileForActiveOutput()
     }
+}
+
+/**
+ * Reconhece automaticamente o carro conectado (Bluetooth / Android Auto) e aplica a assinatura
+ * acústica configurada (ex.: Nissan Sentra Bose), restaurando o EQ anterior ao desconectar.
+ */
+internal fun MusicService.syncCarAudioProfileForActiveOutput() {
+    val autoEnabled = dataStore.get(CarEqAutoEnabledKey, true)
+    val defaultProfileId = dataStore.get(CarEqDefaultProfileKey, CarAudioProfiles.AUTO_DETECT_ID)
+    val deviceOverrides = CarAudioProfiles.decodeDeviceMap(dataStore.get(CarEqDeviceMapJsonKey, ""))
+    val chosenAddresses = dataStore.get(CarBluetoothAddressesKey, emptySet())
+    val active = audioOutputs.activeDevice()
+    val activeKind = active?.let { AudioOutputs.kindOf(it.type) }
+    val androidAuto = isAndroidAutoConnected()
+
+    if (activeKind != AudioOutputs.Kind.BLUETOOTH && !androidAuto) {
+        audioLabStore.applyCarProfile(null, null)
+        return
+    }
+
+    val deviceName = active?.productName?.toString()?.trim()?.takeIf(String::isNotEmpty)
+    val canReadBt =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+    val matchedBonded =
+        if (canReadBt && deviceName != null) {
+            runCatching {
+                getSystemService(BluetoothManager::class.java)
+                    ?.adapter
+                    ?.bondedDevices
+                    .orEmpty()
+                    .firstOrNull { it.name?.trim().equals(deviceName, ignoreCase = true) }
+            }.getOrNull()
+        } else {
+            null
+        }
+    val address = matchedBonded?.address
+    val deviceClass = runCatching { matchedBonded?.bluetoothClass?.deviceClass }.getOrNull()
+    val isKnownCar =
+        androidAuto ||
+            isCarDevice(address, deviceClass, chosenAddresses) ||
+            CarAudioProfiles.detectFromDeviceName(deviceName) != null
+
+    val profile =
+        CarAudioProfiles.resolveForDevice(
+            deviceName = deviceName,
+            deviceAddress = address,
+            isKnownCar = isKnownCar,
+            autoEnabled = autoEnabled,
+            defaultProfileId = defaultProfileId,
+            deviceOverrides = deviceOverrides,
+        )
+    Timber.tag("CarEq").i(
+        "syncCarAudioProfile device=%s addr=%s knownCar=%s profile=%s",
+        deviceName ?: "(none)",
+        address ?: "(none)",
+        isKnownCar,
+        profile?.id ?: "none",
+    )
+    audioLabStore.applyCarProfile(profile, deviceName ?: if (androidAuto) "Android Auto" else null)
 }
 
 internal fun MusicService.rebindAudioEffectsAfterRouteChange() {

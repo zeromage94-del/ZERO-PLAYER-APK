@@ -4,6 +4,7 @@ import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import re.muwmix.yuma.db.MusicDatabase
+import re.muwmix.yuma.localmedia.LocalSongScanner
 import re.muwmix.yuma.playback.resolvers.LosslessStreamResolver
 
 @EntryPoint
@@ -16,4 +17,6 @@ interface FlacDownloaderEntryPoint {
     fun safDirectoryManager(): SafDirectoryManager
 
     fun downloadUtil(): DownloadUtil
+
+    fun localSongScanner(): LocalSongScanner
 }

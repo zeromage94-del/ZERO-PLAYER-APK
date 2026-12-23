@@ -25,6 +25,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import re.muwmix.yuma.constants.MediaSessionConstants
 import re.muwmix.yuma.db.MusicDatabase
 import re.muwmix.yuma.download.DownloadUtil
+import re.muwmix.yuma.download.DownloadedTrackCatalog
 import re.muwmix.yuma.extensions.toggleRepeatMode
 import re.muwmix.yuma.playback.session.browse.MediaLibraryHomeBrowseResolver
 import re.muwmix.yuma.playback.session.browse.MediaLibraryPlaylistBrowseResolver
@@ -37,10 +38,11 @@ class MediaLibrarySessionCallback
         @ApplicationContext val context: Context,
         val database: MusicDatabase,
         val downloadUtil: DownloadUtil,
+        val downloadedTrackCatalog: DownloadedTrackCatalog,
     ) : MediaLibrarySession.Callback {
         private val itemFactory = MediaLibraryItemFactory(context)
         private val searchController =
-            MediaLibrarySearchController(context, database, downloadUtil, itemFactory)
+            MediaLibrarySearchController(context, database, downloadUtil, itemFactory, downloadedTrackCatalog)
         private val playlistBrowseResolver =
             MediaLibraryPlaylistBrowseResolver(context, database, downloadUtil, itemFactory)
         private val homeBrowseResolver =

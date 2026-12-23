@@ -269,10 +269,20 @@ class PlayerConnection(
         }
     }
 
-    fun playFromVoiceSearch(query: String) {
+    val activeCarProfile get() = service.audioLabStore.activeCarProfile
+    val connectedCarName get() = service.audioLabStore.connectedCarName
+
+    fun applyManualCarAudioProfile(profile: re.muwmix.yuma.car.CarAudioProfile?) {
+        service.audioLabStore.applyCarProfile(profile, service.audioLabStore.connectedCarName.value)
+    }
+
+    fun playFromVoiceSearch(
+        query: String,
+        onFeedback: ((String) -> Unit)? = null,
+    ) {
         synchronized(this) {
             playRequestGeneration++
-            service.playFromVoiceSearch(query)
+            service.playFromVoiceSearch(query, onFeedback)
         }
     }
 

@@ -138,6 +138,7 @@ internal class PlaybackQueueManager(
             delegate.setMediaItems(items, index, positionMs)
         override fun onInfiniteQueueEnabled() = this@PlaybackQueueManager.onInfiniteQueueEnabled()
         override fun playQueue(queue: Queue) = this@PlaybackQueueManager.playQueue(queue)
+        override fun playNextVoiceItems(items: List<MediaItem>) = this@PlaybackQueueManager.playNext(items)
         override fun getCurrentSong() = delegate.getCurrentSong()
         override fun getCurrentMediaMetadata() = delegate.getCurrentMediaMetadata()
         override fun downloadSong(song: SongEntity) = delegate.downloadSong(song)
@@ -234,7 +235,10 @@ internal class PlaybackQueueManager(
         queueMutationCommands.performAddToQueueHostInsert(filtered)
     }
 
-    fun playFromVoiceSearch(query: String) = libraryToggles.playFromVoiceSearch(query)
+    fun playFromVoiceSearch(
+        query: String,
+        onFeedback: ((String) -> Unit)? = null,
+    ) = libraryToggles.playFromVoiceSearch(query, onFeedback)
     fun toggleLibrary() = libraryToggles.toggleLibrary()
     fun toggleLike() = libraryToggles.toggleLike()
     fun toggleDislike(songId: String) = libraryToggles.toggleDislike(songId)

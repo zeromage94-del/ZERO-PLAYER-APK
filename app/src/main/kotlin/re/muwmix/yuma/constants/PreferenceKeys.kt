@@ -234,6 +234,11 @@ val CarOpenScreenKey = booleanPreferencesKey("carOpenScreen")
 
 /** Endereços Bluetooth marcados como carro; vazio = o app reconhece pelo tipo do aparelho. */
 val CarBluetoothAddressesKey = stringSetPreferencesKey("carBluetoothAddresses")
+val CarEqAutoEnabledKey = booleanPreferencesKey("carEqAutoEnabled")
+val CarEqDefaultProfileKey = stringPreferencesKey("carEqDefaultProfile")
+val CarEqDeviceMapJsonKey = stringPreferencesKey("carEqDeviceMapJson")
+val CarVoiceWakeWordKey = stringPreferencesKey("carVoiceWakeWord")
+val CarVoiceHandsFreeKey = booleanPreferencesKey("carVoiceHandsFree")
 val StopMusicOnTaskClearKey = booleanPreferencesKey("stopMusicOnTaskClear")
 val WakelockKey = booleanPreferencesKey("wakelock")
 val ArtistSeparatorsKey = stringPreferencesKey("artistSeparators")

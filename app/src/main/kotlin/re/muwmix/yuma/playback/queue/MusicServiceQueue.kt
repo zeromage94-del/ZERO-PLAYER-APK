@@ -261,8 +261,10 @@ internal fun MusicService.playNextInternal(items: List<MediaItem>) =
 internal fun MusicService.addToQueueInternal(items: List<MediaItem>) =
     queueManager.addToQueue(items)
 
-internal fun MusicService.playFromVoiceSearchInternal(query: String) =
-    queueManager.playFromVoiceSearch(query)
+internal fun MusicService.playFromVoiceSearchInternal(
+    query: String,
+    onFeedback: ((String) -> Unit)? = null,
+) = queueManager.playFromVoiceSearch(query, onFeedback)
 
 internal fun MusicService.toggleLibraryInternal() =
     queueManager.toggleLibrary()
