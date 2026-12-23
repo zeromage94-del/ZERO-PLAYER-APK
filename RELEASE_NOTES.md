@@ -3,6 +3,9 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.58
+- Correção definitiva do erro `"No YouTube match for spotify:..."` em faixas com sufixo de mix/versão no Spotify (como `Work - Main Mix` na playlist `Work`): o normalizador de títulos (`TrackMatcher`) agora trata sufixos com hífen do Spotify (`- Main Mix`, `- Original Mix`, `- Club Mix`, `- Extended Mix`, `- Radio Edit`) de forma simétrica aos parênteses do YouTube Music (`(Main Mix)`), mantendo intacta a proteção contra covers, karaokê e versões incompatíveis, e adiciona busca de fallback em vídeos com título limpo.
+
 ## 2.0.57
 - Busca por voz com motor principal do YouTube Music + preferência FLAC: o reconhecimento de voz do Modo Carro agora usa o modelo `WEB_SEARCH` do Google (muito mais preciso para nomes de músicas e artistas em inglês e português) e consulta a busca principal do YouTube Music (`searchSummary` / Principal Resultado) para trazer sempre a versão mais famosa/referência (ex.: `"Stronger"`), cruzando automaticamente com seus downloads para tocar a versão FLAC local quando você já a tiver baixada.
 - Corrigido o erro `"No YouTube match for spotify:..."` ao tocar faixas de playlists do Spotify (como remixes e versões `Main Mix` / `Club Mix` / `Extended Mix`): agora o app garante o registro dos metadados da fila antes de resolver o placeholder, amplia a busca no YouTube Music (título sem sufixo de mix + filtro de vídeos) e, se ainda assim não houver correspondência no YouTube, faz fallback direto para reprodução Lossless via Monochrome/Qobuz em vez de exibir erro.
