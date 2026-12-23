@@ -31,6 +31,16 @@ class TrackMatcher {
         private val TRAILING_DECORATION_REGEX =
             Regex("""\s+[-–—|]\s*(?:\d{4}\s+)?(?:remaster(?:ed)?|official|lyrics?|audio|video)\b.*$|\s+(?:official\s+)?(?:lyrics?|audio|video)\s*$""")
 
+        // Spotify names club/mix variants with hyphens ("Work - Main Mix") while YouTube Music
+        // puts the exact same label in parentheses ("Work (Main Mix)"), which PARENTHETICAL_REGEX
+        // strips. Strip equivalent trailing hyphenated mix/version labels here so tokenSimilarity
+        // compares the core titles symmetrically (versionConflict still inspects the raw titles).
+        private val TRAILING_MIX_SUFFIX_REGEX =
+            Regex(
+                """\s+[-–—|]\s*(?:\d{4}\s+)?(?:main|original|club|extended|radio|dub|album|single|short|alternative|vocal|instrumental)\s+(?:mix|edit|version)\b.*$""",
+                RegexOption.IGNORE_CASE,
+            )
+
         private val NON_WORD_REGEX = Regex("""[^\p{L}\p{N}\s]+""")
         private val WHITESPACE_REGEX = Regex("""\s+""")
 
@@ -86,6 +96,7 @@ class TrackMatcher {
             .replace(PARENTHETICAL_REGEX, " ")
             .replace(FEAT_REGEX, " ")
             .replace(TRAILING_DECORATION_REGEX, " ")
+            .replace(TRAILING_MIX_SUFFIX_REGEX, " ")
             .replace(NON_WORD_REGEX, " ")
             .replace(WHITESPACE_REGEX, " ")
             .trim()

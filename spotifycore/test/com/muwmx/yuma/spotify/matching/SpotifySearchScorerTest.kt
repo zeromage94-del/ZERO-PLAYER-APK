@@ -411,4 +411,61 @@ class SpotifySearchScorerTest {
             )
         assertNull(decision.accepted)
     }
+
+    @Test
+    fun `token overlap matches hyphenated mix suffix against parenthetical mix suffix`() {
+        val query =
+            TrackQuery(
+                artist = "DJ Antoine, MC Roby Rob",
+                title = "Work - Main Mix",
+                durationMs = 377_000L,
+            )
+        val wrongMix =
+            SpotifyTrack(
+                id = "oxa",
+                name = "Oxa (Main Mix) (feat. MC Roby Rob)",
+                artists = listOf(SpotifySimpleArtist(name = "DJ Antoine & Mad Mark")),
+                durationMs = 417_000,
+            )
+        val exactWork =
+            SpotifyTrack(
+                id = "0c13QDsuGB8",
+                name = "Work (Main Mix)",
+                artists = listOf(SpotifySimpleArtist(name = "Player & Remady feat. MC Roby Rob")),
+                durationMs = 383_000,
+            )
+
+        val picked =
+            scorer.pickByTokenOverlap(
+                query,
+                listOf(wrongMix, exactWork),
+                titleOf = { it.name },
+                artistsOf = { it.artists.map { artist -> artist.name } },
+                durationMsOf = { it.durationMs.toLong() },
+            )
+        assertNotNull("Work (Main Mix) should match Work - Main Mix", picked?.accepted)
+        assertEquals("0c13QDsuGB8", picked?.accepted?.id)
+    }
+
+    @Test
+    fun `token overlap still rejects conflicting radio edit even with hyphen normalization`() {
+        val query = TrackQuery(artist = "DJ Antoine", title = "Work", durationMs = 377_000L)
+        val radioEdit =
+            SpotifyTrack(
+                id = "radio",
+                name = "Work - Radio Edit",
+                artists = listOf(SpotifySimpleArtist(name = "DJ Antoine")),
+                durationMs = 210_000,
+            )
+
+        val picked =
+            scorer.pickByTokenOverlap(
+                query,
+                listOf(radioEdit),
+                titleOf = { it.name },
+                artistsOf = { it.artists.map { artist -> artist.name } },
+                durationMsOf = { it.durationMs.toLong() },
+            )
+        assertNull(picked?.accepted)
+    }
 }

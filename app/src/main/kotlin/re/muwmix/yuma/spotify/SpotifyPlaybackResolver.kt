@@ -359,6 +359,9 @@ object SpotifyPlaybackResolver {
                             add(artistAndCleanTitle to SearchMode.SONGS)
                         }
                         add(artistAndTitle to SearchMode.VIDEOS)
+                        if (cleanMixTitle.isNotBlank() && !cleanMixTitle.equals(rawTitle, ignoreCase = true)) {
+                            add(artistAndCleanTitle to SearchMode.VIDEOS)
+                        }
                     }
                 }.distinct()
 
