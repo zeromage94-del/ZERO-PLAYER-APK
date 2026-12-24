@@ -8,7 +8,7 @@
 
   <p>
     <strong>A hybrid audiophile music client for Android focused on real 24-bit Hi-Res FLAC playback, lossless downloads, and dual YouTube Music + Spotify catalog integration.</strong><br>
-    <em>Real Qobuz FLAC Downloads + YouTube Music (Opus/AAC) + Spotify Playlist Conversion + 24-bit Pure Audio + OpenRouter Free AI Lyrics.</em>
+    <em>Current release: <strong>v2.0.68</strong> (<code>versionCode 97</code>) • Qobuz &amp; Community FLAC Downloads + YouTube Music (Opus/AAC) + Spotify Playlist Conversion + 24-bit Pure Audio + Car Mode + Gemini / OpenRouter Free AI.</em>
   </p>
 
   <p>
@@ -39,7 +39,7 @@
 
 The project builds upon the open-source foundations of **[YumaPlayer](https://github.com/MuwMx/YumaPlayer)** and **[ArchiveTune](https://github.com/rukamori/ArchiveTune)** (with inspiration from **Metrolist**, **Meld**, **Mochy Music**, **PixelPlayer**, **Stash**, and **QBDLX**), streamlined into a focused **15-module architecture** without bloatware, trackers, ads, or telemetry.
 
-All credentials stay on your device, sensitive keys (such as optional OpenRouter Free API keys) are protected with AES-256-GCM in Android Keystore, cloud endpoints enforce HTTPS via `network_security_config.xml`, and backup rules exclude tokens and preferences. Distributed under the **GNU General Public License v3.0 (GPL-3.0)**.
+All credentials stay on your device, sensitive keys (such as optional Gemini and OpenRouter Free API keys) are protected with AES-256-GCM in Android Keystore, cloud endpoints enforce HTTPS via `network_security_config.xml`, and backup rules exclude tokens and preferences. Distributed under the **GNU General Public License v3.0 (GPL-3.0)**.
 
 ---
 
@@ -99,22 +99,28 @@ All credentials stay on your device, sensitive keys (such as optional OpenRouter
 ### 🎛️ 24-bit Audiophile Audio Pipeline & Pure Audio
 - **Pure Audio Mode (24-bit / Hi-Res):** Disables DSP blockers and preserves 24-bit/32-bit PCM fidelity end-to-end via software FFmpeg FLAC decoding (`nextlib-media3ext`) and `PrecisionSink` without altering the original signal.
 - **Mid-Track Hi-Res Recovery:** Turning off 16-bit DSP effects or enabling Pure Audio mid-track cleanly restores 24-bit output preserving the exact playback position.
-- **Audio Lab & Per-Device Profiles:** Optional 5-band custom EQ, spatial/reverb/loudness/8D DSP effects, sinc resampling, USB DAC routing & bit-perfect mixer support (Android 14+), and automatic Pure Audio profiles per output device.
+- **Audio Lab & Per-Device Auto-EQ:** 10-band custom EQ, offline **AutoEQ** database (8,850+ headphone measurements), calibrated Bluetooth/car/earbud/speaker/USB-C Auto-EQ profiles (e.g., Nissan Sentra Bose, Huawei FreeClip 2, Sony XM4/XM5, AirPods Pro/Max), ReplayGain alignment between local FLAC and YouTube, sinc resampling, and USB DAC / bit-perfect routing (Android 14+).
 - **Dual-Deck Crossfade & Automix:** Smooth gapless and crossfade transitions with smart stall recovery and N+1 prefetching.
 
 ### ⬇️ Real Lossless FLAC Downloads & YouTube Music Offline
-- **Unified Playlist Downloader:** Download playlists from Spotify or YouTube Music with all 3 options always available: **FLAC (Qobuz)**, **MP3 320 (Qobuz)**, and **YouTube Music (Opus/AAC)**.
-- **Scoped Storage & SAF Support:** Saves directly to `Music/ZeroPlayer/` via MediaStore on Android 10+ (or user-selected SAF folder), reads legacy `Music/YumaPlayer/` libraries, and uses `MediaStore.createDeleteRequest` for safe cleanup/quarantine.
-- **Library Integrity & Cleanup:** Built-in FLAC header verification, duplicate detection, quarantine to `_Revisar (Zero Player)`, and offline database consistency auditing.
+- **Unified Playlist Downloader:** Download playlists from Spotify or YouTube Music choosing between **FLAC (Qobuz / Community Lossless)** and **YouTube Music (Opus/AAC)**, with direct ISRC matching and automatic fallback.
+- **Instant Offline Library & Local Files:** Single-query MediaStore catalog with persistent FLAC header caching, incremental local file scanning, and unified track counts across **Downloads** and **Local Files**.
+- **Scoped Storage & SAF Support:** Saves directly to `Music/ZeroPlayer/` via MediaStore on Android 10+ (or user-selected SAF folder), reads legacy `Music/YumaPlayer/` libraries, embeds synced LRC lyrics and artwork into `.flac` tags, and uses `MediaStore.createDeleteRequest` for safe cleanup/quarantine.
+- **Library Integrity & Cleanup:** Built-in FLAC header & truncation verification, duplicate detection, quarantine to `_Revisar (Zero Player)`, one-click full backup/restore, and offline database consistency auditing.
+
+### 🚗 Car Mode & Hands-Free Voice
+- **`"Sentra"` Wake-Word & Google Voice:** Optional hands-free `"Sentra"` listener (on-device SODA when available) that triggers Google Voice or plays songs/playlists directly (`"Sentra, tocar <música>"`, `"Sentra, tocar playlist <nome>"`).
+- **Music-Only Voice Filter:** Dedicated `CarVoiceMusicFilter` blocks podcasts, commentary/reacts, non-Latin shows on Latin queries, and unsolicited edits while prioritizing downloaded offline FLAC tracks and saved playlists.
+- **Lightweight Streaming & Smooth Controls:** Optional lightweight YouTube streaming (~128 kbps) in Car Mode for online tracks (keeping downloaded tracks 100% offline FLAC), unified cover swipe/tap/long-press gestures, touchless proximity/ambient-light wave trigger, automatic OLED Night Mode (19:00–06:00), and Android Auto `MediaLibraryService` support.
 
 ### 🔄 Dual Catalog (YouTube Music + Spotify)
-- **YouTube Music:** Full catalog search, charts, mood & genre exploration, radio stations, SponsorBlock segment skipping, and optional account sync.
+- **YouTube Music:** Full catalog search, charts, mood & genre exploration, radio stations, and optional account sync.
 - **Spotify Catalog:** Browse Spotify albums, Daily Mixes, Discover Weekly, and playlists with automatic matching to lossless FLAC or YouTube Music playback.
-- **Offline Resilience:** Local Room database (v42), offline Recap statistics, cached search discovery, and Jetpack Glance home screen widgets.
+- **Offline Resilience:** Local Room database (`v42`), cached search discovery, and Jetpack Glance home screen widgets.
 
-### 🎤 Synchronized Lyrics & OpenRouter Free AI Translation
+### 🎤 Synchronized Lyrics & Gemini / OpenRouter Free AI
 - **3 Active Lyrics Providers:** Synchronized lyrics (LRC/TTML) pulled from **LRCLIB**, **Unison**, and **YouLyPlus**, cached locally in Room for offline use.
-- **Optional OpenRouter Free AI:** Translate synced lyrics on demand using exclusively **OpenRouter Free** models with your own `sk-or-*` API key stored encrypted in Android Keystore.
+- **Optional Gemini & OpenRouter Free AI:** Translate synced lyrics and generate AI playlists/mixes on demand using **Google Gemini** or **OpenRouter Free** models with your own API key stored encrypted in Android Keystore.
 - **Lyrics Card Sharing:** Export formatted lyrics cards as images.
 
 ---
@@ -135,7 +141,7 @@ Zero Player is organized into **15 active Gradle modules** (declared in `setting
 | `:lyrics:unison` | Unison lyrics provider |
 | `:lyrics:youlyplus` | YouLyPlus word/line-synced lyrics provider |
 | `:spotifycore` | Spotify catalog, GraphQL executor, rate-limit handling, and playlist parsing |
-| `:flaccore` | Qobuz lossless FLAC / MP3 320 resolver and metadata handling |
+| `:flaccore` | Qobuz & Community lossless FLAC resolver and metadata handling |
 | `:moriextractor` | Stream extraction backend helpers |
 | `:morideobfuscator` | Signature deobfuscation core |
 | `:morideobfuscator-quickjs` | QuickJS-based signature cipher engine |
@@ -145,7 +151,7 @@ Zero Player is organized into **15 active Gradle modules** (declared in `setting
 
 ## 🛠️ Building from Source
 
-*Prerequisites:* JDK 21, Android SDK (`compileSdk = 37`, `targetSdk = 35`, `minSdk = 26`).
+*Prerequisites:* JDK 21, Android SDK (`compileSdk = 37`, `targetSdk = 37`, `minSdk = 26`). Current release: `v2.0.68` (`versionCode = 97`).
 
 ```bash
 git clone https://github.com/zeromage94-del/ZERO-PLAYER-APK.git
@@ -167,10 +173,10 @@ cd ZERO-PLAYER-APK
 
 Zero Player works out of the box for browsing and playback. Signing in is optional:
 
-- **Qobuz (FLAC Downloads):** Configure your Qobuz token/credentials in **Settings** → **Account / Lossless**.
+- **Qobuz / Community Lossless (FLAC):** Configure your Qobuz credentials or Community Lossless source in **Settings** → **Player & Audio** → **Audio Quality & Sources**.
 - **YouTube Music:** Sign in via **Settings** → **Account** → **YouTube** to sync playlists, likes, and history.
 - **Spotify:** Connect in **Settings** → **Account** → **Spotify** to browse personal playlists and convert them to FLAC or YouTube Music.
-- **OpenRouter Free (AI Lyrics):** Optionally add a free `sk-or-*` key in **Settings** → **AI / Lyrics** (stored encrypted in Android Keystore).
+- **Gemini / OpenRouter Free (AI):** Optionally add your **Google Gemini** (`AIza*`/`AQ.*`) or **OpenRouter Free** (`sk-or-*`) key in **Settings** → **AI / Lyrics** (stored encrypted in Android Keystore).
 
 ---
 

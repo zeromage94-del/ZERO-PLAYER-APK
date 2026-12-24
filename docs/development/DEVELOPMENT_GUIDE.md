@@ -6,7 +6,7 @@ This document provides standardized workflows for implementing common features, 
 
 ## 1. How to Add a New Lyrics Provider
 
-All lyrics provider implementations reside under the `:lyrics:*` submodule namespace (e.g., `:lyrics:lrclib`, `:lyrics:kugou`).
+All lyrics provider implementations reside under the `:lyrics:*` submodule namespace (e.g., `:lyrics:lrclib`, `:lyrics:unison`, `:lyrics:youlyplus`).
 
 1. **Create Submodule Directory:**
    Create a new module directory under `lyrics/<provider_name>/` containing a standard `build.gradle.kts` file that depends on `:core` shared contracts.

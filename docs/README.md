@@ -1,29 +1,29 @@
-# YumaPlayer Documentation
+# Zero Player Documentation
 
-This directory contains internal documentation for YumaPlayer.
+This directory contains internal documentation for **Zero Player** (current release: `v2.0.68` / `versionCode 97`, based on YumaPlayer / YDS).
 
 It is the primary entry point for contributors and AI assistants working on the project.
 
 ---
 
-## About YumaPlayer
+## About Zero Player
 
-YumaPlayer is a modular Android music player focused on maintainability, modularity, and a consistent user experience.
+Zero Player is a modular Android music player focused on audiophile 24-bit Hi-Res FLAC playback, lossless downloads, maintainability, modularity, and a consistent user experience.
 
-The project combines YouTube Music streaming, lossless FLAC streaming, local playback, synchronized lyrics, Spotify Canvas visualizers, Shazam track recognition, and multiple optional service integrations while keeping every subsystem isolated in dedicated modules.
+The project combines YouTube Music streaming/offline playback, real lossless FLAC downloads & streaming (Qobuz / Community Lossless), Spotify catalog & playlist conversion, local playback, Car Mode voice & Auto-EQ, synchronized lyrics, and optional Gemini / OpenRouter Free AI while keeping every subsystem isolated in dedicated modules.
 
-Originally evolved from ArchiveTune (with core dependencies traced back to Metrolist and SimpMusic), YumaPlayer has developed into an independent project with its own architecture, design system, and engineering standards.
+Built on the open-source foundations of YumaPlayer and ArchiveTune (with core dependencies traced back to Metrolist), Zero Player maintains its own streamlined 15-module architecture, design system (YDS 2.2), and engineering standards.
 
 ### Architecture Overview
 
-The codebase is organized into independent modules with clearly defined responsibilities. Each module has a single responsibility and communicates through well-defined interfaces:
+The codebase is organized into **15 active Gradle modules** with clearly defined responsibilities. Each module has a single responsibility and communicates through well-defined interfaces:
 
-- **`:app`** — Entry point, application class, and DI composition root (UI, playback, colocated domain).
+- **`:app`** — Entry point, application class, and DI composition root (UI, playback, Car Mode, download engine, colocated domain).
 - **`:designsystem`** — YDS tokens and Yuma UI Kit.
-- **`:database`** — Room persistence (v39; SSoT: `MusicDatabase.kt`).
+- **`:database`** — Room persistence (`v42`; SSoT: `MusicDatabase.kt`).
 - **`:core` / `:core:innertube` / `:core:audio-dsp`** — Shared logic, InnerTube API client, and playback DSP/math.
-- **`:lyrics:*`** — Isolated lyrics providers (`lrclib`, `kugou`, `simpmusic`, `betterlyrics`, `unison`, `youlyplus`).
-- **`:spotifycore` / `:shazamkit` / `:canvas` / `:lastfm` / `:flaccore` / `:addons`** — Dedicated third-party, recognition, visual, scrobbling, lossless, and JS addon integrations (see `architecture/MODULES.md` and `settings.gradle.kts` for the full module list).
+- **`:lyrics:*`** — Isolated lyrics providers (`lrclib`, `unison`, `youlyplus`).
+- **`:spotifycore` / `:flaccore`** — Dedicated Spotify catalog/playlist and lossless FLAC (Qobuz / Community) integrations (see `architecture/MODULES.md` and `settings.gradle.kts` for the full 15-module list; `desktop/` is a separate standalone JVM Compose Desktop project).
 
 ---
 

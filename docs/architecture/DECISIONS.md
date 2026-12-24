@@ -105,7 +105,7 @@ Each record captures the context, decision, rationale, and consequences of a key
 
 - **Status:** Accepted
 - **Context:** A monolithic application module leads to slow build times, tight coupling, and uncontrolled dependencies.
-- **Decision:** Split YumaPlayer into isolated Gradle modules (SSoT: `settings.gradle.kts` and `MODULES.md` — currently 22 modules: `:app`, `:designsystem`, `:database`, `:core`, `:core:innertube`, `:core:audio-dsp`, `:lyrics:*` ×6, `:canvas`, `:spotifycore`, `:shazamkit`, `:lastfm`, `:flaccore`, `:addons`, `:moriextractor`, `:morideobfuscator`, `:morideobfuscator-quickjs`, `:cipher-api`) with inward dependency rules toward domain core.
+- **Decision:** Split the app into isolated Gradle modules (SSoT: `settings.gradle.kts` and `MODULES.md` — currently **15 active modules**: `:app`, `:designsystem`, `:database`, `:core`, `:core:innertube`, `:core:audio-dsp`, `:lyrics:lrclib`, `:lyrics:unison`, `:lyrics:youlyplus`, `:spotifycore`, `:flaccore`, `:moriextractor`, `:morideobfuscator`, `:morideobfuscator-quickjs`, `:cipher-api`) with inward dependency rules toward domain core.
 - **Consequences:**
   - *Positive:* Parallel Gradle builds, strict feature isolation, modular provider system.
   - *Negative:* Requires managing build logic across multiple module definitions.
@@ -123,8 +123,8 @@ Each record captures the context, decision, rationale, and consequences of a key
   - Player settings expose user-selectable source/quality and the lossless-only fields (memory, folder, tokens) are shown only when `FLAC` is active; the FLAC folder picker persists the granted URI permission via `takePersistableUriPermission`.
   - FLAC downloads are enqueued as unique WorkManager jobs (`flac_download_<songId>`, `ExistingWorkPolicy.KEEP`); the URL is resolved inside `FlacDownloadWorker.doWork()` through `FlacDownloaderEntryPoint`, with HTTP headers/timeouts and `sanitizeFileName` applied via `SafDirectoryManager`.
 - **Consequences:**
-  - *Positive:* Lossless streaming works with public proxies (squid/kennyy) without filling in credentials; user-provided tokens take priority over built-in defaults; previously-cached URLs are reused without a new HTTP resolve until their expiry minus a safety margin.
-  - *Negative:* Direct Qobuz provider (qbdlx) still requires real tokens to function.
+  - *Positive:* Lossless streaming and downloads work with user-provided Qobuz credentials and configured Community Lossless sources (Monochrome / custom relay); downloaded offline FLAC tracks always take priority (Local-First); Car Mode optionally uses lightweight YouTube streaming for online tracks to save mobile data while preserving offline FLAC playback; previously-cached URLs are reused without a new HTTP resolve until their expiry minus a safety margin.
+  - *Negative:* Direct Qobuz provider (`qbdlx`) requires real user credentials to function.
 
 ---
 
@@ -165,7 +165,7 @@ Each record captures the context, decision, rationale, and consequences of a key
 
 - **Status:** Accepted
 - **Context:** The Room persistence layer (`MusicDatabase`, entity files under `db/entities/`, universal migration machinery) lived inside `:app` next to UI and playback code, coupling the user library to the composition root's build and lifecycle.
-- **Decision:** Extract persistence into a dedicated `:database` Android library module (`namespace re.muwmix.yuma.database`, KSP schema snapshots under `database/schemas/`; current `CURRENT_VERSION = 39` in `MusicDatabase.kt`). `:app` consumes it as a library dependency; entities and migrations evolve behind the module boundary.
+- **Decision:** Extract persistence into a dedicated `:database` Android library module (`namespace re.muwmix.yuma.database`, KSP schema snapshots under `database/schemas/`; current `CURRENT_VERSION = 42` in `MusicDatabase.kt`). `:app` consumes it as a library dependency; entities and migrations evolve behind the module boundary.
 - **Consequences:**
   - *Positive:* Library storage builds and versions independently of UI/playback; schema snapshots are pinned per Room version via KSP.
   - *Negative:* `fallbackToDestructiveMigration` and `UniversalMigration` reconciliation now span a module boundary, so schema mistakes surface as cross-module migration failures (see `LEGACY_WARNING.md` §B2).
@@ -196,7 +196,7 @@ Each record captures the context, decision, rationale, and consequences of a key
      - `playback/audio/ServiceAudioPolicyHolder`: Owns audio focus, noisy handling, audio device routing, device mute recovery, volume ramping, normalization, and EQ effects session.
      - `playback/engine/PlayerEngineHolder`: Owns ExoPlayer instances, Cast wrapper, audio decks, DJ filters, network OkHttp clients, URL/content length caches, and load control/renderers factories.
      - `playback/session/ServiceSessionHolder`: Owns `MediaLibrarySession`, `MusicBinder`, notification provider, and foreground service management.
-     - `playback/host/ServiceConfigCollector`: Owns DataStore preference subscriptions, metadata state flows, and Together room/session state.
+     - `playback/host/ServiceConfigCollector`: Owns DataStore preference subscriptions and metadata state flows.
   2. **Specialist Resolvers for Playback:** Decompose `MusicServicePlayback` into single-responsibility resolution components:
      - `DiskCacheDataSpecProbe`: Cache probing and content length inspection.
      - `MemoryPlaybackUrlPolicy`: In-memory URL caching and DataSpec building.
@@ -205,13 +205,11 @@ Each record captures the context, decision, rationale, and consequences of a key
      - `PlaybackFormatPersist`: Audio format entity construction, normalization, and cache storage.
      - `ArchiveTuneExtractorSpec`: Standalone stream extraction pipeline.
      - `PlaybackSpecSupport`: Pure token extraction, URL formatting, and network error classification.
-  3. **Lifecycle-Isolated Integrations:**
-     - Discord RPC moved into `playback/discord/` (`DiscordHoldController`, `DiscordPresenceApplier`, `DiscordSyncOrchestrator`).
-     - Playback history moved into `playback/history/` (`PlaybackHistoryStore`, `PlaybackHistoryTracker`).
+  3. **Lifecycle-Isolated History Integration:**
+     - Playback history moved into `playback/history/` (`PlaybackHistoryStore`, `PlaybackHistoryTracker`). *(Discord RPC and Together rooms were subsequently removed in Zero Player.)*
   4. **Queue Orchestration & Mutation Decoupling:**
      - `QueuePlayOrchestrator`: Owns timeline initialization, preload, status resolution, shuffling, and auto-load continuation.
-     - `QueueMutationCommands`: Encapsulates explicit mutations (`clearQueue`, `stopAndClearPlayback`, host track insertions).
-     - `TogetherGuestCoordinator`: Stateless Together guest gating logic.
+     - `QueueMutationCommands`: Encapsulates explicit mutations (`clearQueue`, `stopAndClearPlayback`, queue insertions).
   5. **Extension-Dump Ban:** Forbid untyped extension dumps of the form `fun MusicService.doSomething()`. Subsystems must be interfaced classes or holders with explicit dependency graphs and one-way downward dependencies.
 - **Consequences:**
   - *Positive:* Strict SRP compliance, isolation of mutable state into explicit owners, elimination of recursion risks, clear boundaries between service lifecycle and playback engine, significantly reduced cognitive load.

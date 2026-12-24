@@ -1,7 +1,22 @@
 # ZERO PLAYER (Android): status e pendências
 
-Atualizado em 23/12/2026. Branch `main`, versão 2.0.57 (versionCode 86).
+Atualizado em 24/12/2026. Branch `main`, versão 2.0.68 (versionCode 97).
 O que mudou em cada versão está em `RELEASE_NOTES.md`. A seção 4 guarda o histórico até a 1.4.8.
+
+## 0. Evolução recente: versões 2.0.58 a 2.0.68 (versionCode 87–97)
+
+Resumo consolidado (detalhes completos por versão em `RELEASE_NOTES.md`):
+
+- **2.0.58–2.0.60:** correção do matching Spotify (`- Main Mix` / `Club Mix` / `Extended Mix`), Modo Motorista com voz para playlists/álbuns/rádio/download FLAC + Modo Noturno OLED automático (19h–06h) + raiz otimizada para Android Auto, Auto-EQ calibrado para fones Bluetooth (Huawei FreeClip 2, Galaxy Buds, AirPods, Sony XM4/XM5, JBL, etc.), speaker e USB-C, ReplayGain real entre FLAC local e YouTube, backup completo em 1 clique, verificação de FLAC truncado e gravação de letras LRC no `.flac`.
+- **2.0.61–2.0.63 (desempenho extremo em RAM/GPU/120 Hz):** BotGuard WebView sob demanda com auto-liberação (corte de ~800 MB GPU no boot), leitor nativo de capas FLAC em Kotlin puro (`FlacMetadataWriter`), Coil `RGB_565` com cap de 36 MB, pool HTTP unificado (`SharedHttpClient`), efeitos AudioFlinger legados sob demanda, `Haze` estritamente sob demanda com qualidade `0.25x`, `yumaClickable`/`glassStroke` zero-recomposição e `drawWithCache` em letras/sombras.
+- **2.0.64–2.0.66 (estabilidade, offline instantâneo e fim do crash):** fim de re-downloads FLAC repetidos em playlists + selo `FLAC Offline` unificado; abertura instantânea de `Downloads` e `Arquivos locais` (`QobuzDownloadLibrary` em consulta única + cache de cabeçalho FLAC + `LocalSongScanner` incremental) com contagem unificada entre pastas; correção definitiva do fechamento sozinho `Player is accessed on the wrong thread` no `StreamPrefetcher` e vazamento de `MediaController`.
+- **2.0.67 (faxina geral + correção do Modo Carro):**
+  - Removidos recursos sem uso real e código morto no app Android: sincronização LAN com PC (pasta `desktop/` preservada), streaming/download **MP3 320 kbps**, 6 servidores comunitários mortos (`Jumo`, `Qobuz-DL`, `Instable`, `Monokenny`, `TrypT`, `Squid`), **Melhor parte (⚡)**, **Despertador musical**, **Karaokê DSP + LiteRT/OpenCL**, **SponsorBlock**, **Filtro de conteúdo IA**, **Recap/Estatísticas**, `IntegrationScreen`, `ExternalDownloader`, `ThemeCreator`, `IconScreen`, `SpeedDial`, 24 chaves de preferência e >1.100 strings órfãs.
+  - Modo Carro corrigido: `CarVoiceWakeListener` com `RECORD_AUDIO` e `<queries>` (`RecognitionService`/`RECOGNIZE_SPEECH`) para `"Sentra"` + Google Voz, gestos unificados na capa/título e aceno sem toque (`TYPE_PROXIMITY` + sombra em `TYPE_LIGHT` para Galaxy S21–S25+).
+- **2.0.68 (Modo Carro sem podcasts, streaming leve e sem engasgos):**
+  - `CarVoiceMusicFilter` bloqueia podcasts, episódios com data no artista, programas em alfabetos não-latinos em buscas latinas, comentários/reações e edições `slowed` não solicitadas, priorizando downloads offline FLAC e playlists salvas.
+  - Streaming leve do YouTube (~128 kbps) no Modo Carro ativo por padrão (faixas baixadas continuam 100% offline FLAC), pausa de letras em segundo plano no Modo Carro, janelas maiores no wake-word e debounce de 750 ms nos widgets Glance.
+  - Verificação local da `v2.0.68`: **1.485 testes unitários passando (0 falhas)**, `:app:lintGmsMobileUniversalDebug` limpo e `:app:assembleGmsMobileUniversalRelease` (53,94 MB) compilado; Release `v2.0.68` publicada no GitHub Releases com os 4 APKs assinados.
 
 ## 1. Auditoria de 22/12/2026
 
@@ -102,15 +117,16 @@ O que mudou em cada versão está em `RELEASE_NOTES.md`. A seção 4 guarda o hi
 4. Modo carro e reprodução automática por Bluetooth com o app fechado, no Android 17: o serviço pode começar sem a permissão "em uso", e o Android recusa ou corta o som. Fazer o teste do item 2 também com `cmd audio set-hardening enable`; depois, desfazer com `clear-hardening`.
 
 5. Ajuste da letra e troca de saída com fone Bluetooth e DAC USB ligados. O fade do timer de sono não age de forma gradual no modo USB exclusivo.
-6. Despertador: sem internet, com playlist de streaming e depois de reiniciar o celular (o toque de reserva após 30 s não foi testado no aparelho).
-7. Karaokê em celular com pouca memória ou com outra placa gráfica: testado só no Galaxy S25+.
+6. Validação em estrada do Modo Carro `v2.0.68` (palavra `"Sentra"`, filtro `CarVoiceMusicFilter`, streaming leve do YouTube e aceno por luz/proximidade no Galaxy S25+).
+
+*(Itens antigos de Despertador e Karaokê foram encerrados com a remoção desses recursos na `v2.0.67`.)*
 
 ## 3. Regras que valem para qualquer agente
-- Nunca contornar DRM, autenticação ou restrições. Só a conta Qobuz do próprio usuário.
+- Nunca contornar DRM ou burlar permissões de plataforma; manter FLAC real (Qobuz do usuário / fontes configuradas) e YouTube Music (Opus/AAC) sempre funcionais.
 - Nunca converter MP3/AAC/Opus em FLAC e chamar de original. Nunca usar prévia de 30 s como download.
-- Nunca mostrar ou gravar tokens, cookies, App ID/Secret em código, logs, commits ou tela.
+- Nunca mostrar ou gravar tokens, cookies, App ID/Secret ou chaves de IA em código, logs, commits ou tela.
 - Nunca inventar resultado de teste. Nunca esconder erro com catch genérico.
-- Preservar biblioteca, banco, playlists e logins do usuário.
+- Preservar biblioteca, banco (Room v42), playlists, logins do usuário e a pasta `desktop/`.
 
 ## 4. Histórico até a 1.4.8
 

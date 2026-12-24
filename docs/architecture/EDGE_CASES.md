@@ -40,11 +40,10 @@
 | Double / triple track taps | Rapid taps under 300ms | Debounce the intent; keep exactly one active load job per screen inside `viewModelScope` and cancel the stale one. Double stream starts are forbidden |
 | Fast queue swipe / sheet drag | Continuous `fraction` sweep across 0.0–1.0 | Zero fraction reads in the composition phase; reads only inside `graphicsLayer` / `drawWithContent`. `BackHandler` reacts only to `isQueueVisible` / `isLyricsVisible` (ADR-010) |
 | Shuffle or clear during playback | Shuffle pressed or queue cleared while a track plays | Player queue in `MediaSession` is the Single Source of Truth. UI only mirrors it; the current track index is never lost |
-| Offline launch | No network at startup | Cached YT tracks play; FLAC-offline is labeled in development; sync actions are deferred without WorkManager spam |
+| Offline launch | No network at startup | Cached YT tracks and offline local FLAC files play seamlessly with `FLAC Offline` badges; sync actions are deferred without WorkManager spam |
 
 ## 5. Empty and Degraded States
 
 - Empty playlist, history, or lyric result renders `UiState.Empty` with an explanation and a call to action, never a blank screen.
-- No lyric provider reachable (all 6+ sources down: LRCLIB, Kugou, BetterLyrics, and others): show the plain unsynced text without karaoke highlighting; keep the failure in logs only.
+- No lyric provider reachable (all 3 active sources down: LRCLIB, Unison, YouLyPlus): show the plain unsynced text (or embedded FLAC `LYRICS` tag when present) without karaoke highlighting; keep the failure in logs only.
 - AI translation unavailable: show the source text without blocking the player.
-- Last.fm / ListenBrainz scrobble unavailable: fire and forget, with no UI-thread retry.

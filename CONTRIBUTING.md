@@ -8,10 +8,10 @@ Thanks for considering contributing to **Zero Player** (`zeromage94-del/ZERO-PLA
 
 ## 💻 Code Contributions
 1. Fork the repository and create a branch from `main` (e.g., `feat/audio-profile` or `fix/scoped-storage-delete`).
-2. Respect the project's core boundaries and architecture (**15 active Gradle modules** defined in `settings.gradle.kts`, Compose + UDF, Hilt DI, Room v42):
-   - Preserve real **Qobuz FLAC** downloads and always keep **YouTube Music (Opus/AAC)** visible and functional.
+2. Respect the project's core boundaries and architecture (**15 active Gradle modules** defined in `settings.gradle.kts`, Compose + UDF, Hilt DI, Room `v42`, current release `v2.0.68` / `versionCode 97`):
+   - Preserve real **FLAC** downloads (Qobuz & Community Lossless) and always keep **YouTube Music (Opus/AAC)** visible and functional.
    - Keep **Pure Audio / 24-bit Hi-Res** faithful to the original source when DSP effects are off.
-   - Keep AI features strictly on **OpenRouter Free** (never reintroduce removed integrations such as Discord, Last.fm, ListenBrainz, Tidal, Shazam, Canvas, Together, Addons, Stage, or AOD).
+   - Keep AI features strictly on **Google Gemini** and **OpenRouter Free** with the user's own API key (never reintroduce removed integrations/features such as Discord, Last.fm, ListenBrainz, Tidal, Shazam, Canvas, Together, Addons, Stage, AOD, SponsorBlock, Alarm, Karaoke/LiteRT, Recap, Android LAN Sync, or MP3 320).
    - Preserve GPL-3.0 license headers and upstream credits (`MuwMx/YumaPlayer`, `ArchiveTune`, and `Zeromage94`).
 3. Keep `README.md`, `PRIVACY.md`, and `docs/` in sync when your change affects architecture, permissions, or modules.
 4. Run the official verification gate before opening a Pull Request (JDK 21, Android SDK 37):

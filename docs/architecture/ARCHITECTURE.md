@@ -51,18 +51,18 @@ To keep the codebase maintainable as it grows, all modules and layers must stric
 
 ### Data Layer (`:core:innertube`, `:database`, `:app` data sources)
 - **Responsibilities:** Fetching, caching, persisting, and transforming data from local databases and remote network APIs.
-- **Components:** Repository Implementations, Room Entities in `:database` (`db/entities/`, `MusicDatabase.kt` v39; SSoT: `MusicDatabase.kt`), InnerTube client in `:core:innertube`, Ktor Data Sources, Network DTOs, Mappers.
+- **Components:** Repository Implementations, Room Entities in `:database` (`db/entities/`, `MusicDatabase.kt` v42; SSoT: `MusicDatabase.kt`), InnerTube client in `:core:innertube`, Ktor Data Sources, Network DTOs, Mappers.
 
 ### Playback Subsystem (`:app` `playback/` + `:core:audio-dsp`)
-- **Responsibilities:** Android Media3 session lifecycle, audio focus and hardware effects, stream resolving (FLAC/YT/Extractor), queue orchestration, dual-engine crossfade, and background integrations.
+- **Responsibilities:** Android Media3 session lifecycle, audio focus and hardware effects, stream resolving (FLAC/YT/Extractor), queue orchestration, dual-engine crossfade, and playback history.
 - **Architecture (ADR-014):** Centered on `MusicService` as a thin coordinator delegating to four domain-isolated subsystem holders:
   - `playback/audio/ServiceAudioPolicyHolder`: Focus, audio device routing, mute recovery, normalization, and EQ effects.
   - `playback/engine/PlayerEngineHolder`: ExoPlayer instances, audio decks, connection pools, caches, load control, and renderers.
   - `playback/session/ServiceSessionHolder`: MediaLibrarySession, notifications, and foreground service management.
-  - `playback/host/ServiceConfigCollector`: DataStore preferences, metadata state flows, and Together room/session state.
+  - `playback/host/ServiceConfigCollector`: DataStore preferences and metadata state flows.
   - Stream resolving is isolated in specialist classes (`FlacPlaybackResolver`, `YtPlaybackResolver`, `DiskCacheDataSpecProbe`, `MemoryPlaybackUrlPolicy`, `PlaybackFormatPersist`, `ArchiveTuneExtractorSpec`, `PlaybackSpecSupport`). YouTube in-memory stream URLs are unified in `utils.StreamUrlCache` (keyed by `mediaId`, storing `url`, `itag`, expiry with 60s margin, and `authFingerprint`), shared between playback and prefetch pipelines.
-  - Queue management is decoupled into `QueuePlayOrchestrator`, `QueueMutationCommands`, and `TogetherGuestCoordinator`. Together room coordination behavior (`applyHostControl`, `applyHostAddTrack`, `buildTogetherRoomState`, `applyRemoteRoomState`) is encapsulated in `playback/together/ServiceTogetherCoordinator`.
-  - External integrations are isolated in `playback/discord/` and `playback/history/`. `ServicePlaybackHistoryCoordinator` owns the service-local history session state and pending jobs; `PlaybackHistoryTracker` and `PlaybackHistoryStore` retain tracking and persistence behavior.
+  - Queue management is decoupled into `QueuePlayOrchestrator` and `QueueMutationCommands`.
+  - Playback history is isolated in `playback/history/`: `ServicePlaybackHistoryCoordinator` owns the service-local history session state and pending jobs; `PlaybackHistoryTracker` and `PlaybackHistoryStore` retain tracking and persistence behavior.
 
 #### Spotify Queue Lazy Matching (forward + backward)
 

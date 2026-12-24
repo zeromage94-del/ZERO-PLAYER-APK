@@ -1,6 +1,6 @@
-# YumaPlayer Module Directory & Dependency Graph
+# Zero Player Module Directory & Dependency Graph
 
-This document serves as the official reference for the modular structure of YumaPlayer. It defines module categories, layer responsibilities, and explicit dependency rules to maintain architectural integrity and prevent circular dependencies.
+This document serves as the official reference for the modular structure of Zero Player (`v2.0.68`, based on YumaPlayer). It defines module categories, layer responsibilities, and explicit dependency rules to maintain architectural integrity and prevent circular dependencies.
 
 ---
 
@@ -16,7 +16,7 @@ This document serves as the official reference for the modular structure of Yuma
 
 ## 2. Architecture & Category Hierarchy
 
-YumaPlayer consists of **22 Gradle modules** (SSoT: `settings.gradle.kts` — `:app`, `:designsystem`, `:database`, `:core`, `:core:innertube`, `:core:audio-dsp`, `:lyrics:*` ×6, `:spotifycore`, `:shazamkit`, `:canvas`, `:lastfm`, `:flaccore`, `:addons`, `:moriextractor`, `:morideobfuscator`, `:morideobfuscator-quickjs`, `:cipher-api`). Dependencies point inward toward shared core abstractions. There are no `:feature:*`, `:service:*`, `:core:model`, `:core:domain`, `:core:data`, or `:data` modules — those names are reserved for a possible future split (see §6).
+Zero Player consists of **15 active Gradle modules** (SSoT: `settings.gradle.kts` — `:app`, `:designsystem`, `:database`, `:core`, `:core:innertube`, `:core:audio-dsp`, `:lyrics:lrclib`, `:lyrics:unison`, `:lyrics:youlyplus`, `:spotifycore`, `:flaccore`, `:moriextractor`, `:morideobfuscator`, `:morideobfuscator-quickjs`, `:cipher-api`; `desktop/` is a separate standalone Compose Desktop project). Dependencies point inward toward shared core abstractions. There are no `:feature:*`, `:service:*`, `:core:model`, `:core:domain`, `:core:data`, or `:data` modules — those names are reserved for a possible future split (see §6).
 
 ```
                  ┌──────────────┐
@@ -27,9 +27,9 @@ YumaPlayer consists of **22 Gradle modules** (SSoT: `settings.gradle.kts` — `:
  ▼                      ▼                                  ▼
 ┌──────────────┐ ┌──────────────┐ ┌───────────────────────────────────────┐
 │:designsystem │ │  :database   │ │ Integrations & Lyrics                 │
-│ (YDS tokens, │ │ (Room, v39)  │ │ (:lyrics:* ×6, :spotifycore,          │
-│  UI Kit)     │ │              │ │  :shazamkit, :canvas, :lastfm,        │
-└──────────────┘ └──────────────┘ │  :flaccore, :addons)                  │
+│ (YDS tokens, │ │ (Room, v42)  │ │ (:lyrics:lrclib, :lyrics:unison,      │
+│  UI Kit)     │ │              │ │  :lyrics:youlyplus, :spotifycore,     │
+└──────────────┘ └──────────────┘ │  :flaccore)                           │
                                   └───────────────────┬───────────────────┘
                                                       ▼
                           ┌────────────────────────────────────────────┐
@@ -51,7 +51,7 @@ YumaPlayer consists of **22 Gradle modules** (SSoT: `settings.gradle.kts` — `:
 
 ### 📱 Application Root
 - **`:app`**
-  - **Responsibility:** Application entry point, Hilt composition root (`di/AppModule.kt`, `di/NetworkModule.kt`, `di/RepositoryModule.kt`), navigation graph, all Compose screens (`ui/screens/`, `ui/player/player_0/`), background playback subsystem (`playback/MusicService.kt` coordinator + subsystem holders under `playback/audio/`, `engine/`, `session/`, `host/`, resolvers, queue orchestrator, `discord/`, `history/`), colocated domain packages (UseCases, repositories under `artist/`, `search/`, `library/`, `spotify/`, …), and ViewModels.
+  - **Responsibility:** Application entry point, Hilt composition root (`di/AppModule.kt`, `di/NetworkModule.kt`, `di/RepositoryModule.kt`), navigation graph, all Compose screens (`ui/screens/`, `ui/player/player_0/`), Car Mode (`car/`), download engine (`download/`), background playback subsystem (`playback/MusicService.kt` coordinator + subsystem holders under `playback/audio/`, `engine/`, `session/`, `host/`, resolvers, queue orchestrator, `history/`), colocated domain packages (UseCases, repositories under `artist/`, `search/`, `library/`, `spotify/`, `home/`, …), and ViewModels.
   - **Rule:** Composition root. No other module may depend on `:app`.
 
 ### 🎨 Design System
@@ -60,19 +60,14 @@ YumaPlayer consists of **22 Gradle modules** (SSoT: `settings.gradle.kts` — `:
   - **Rule:** Pure UI, no business logic, no dependency on `:app` or `:database`.
 
 ### 💾 Persistence
-- **`:database`** (`namespace re.muwmix.yuma.database`, Room `CURRENT_VERSION = 39`; SSoT: `MusicDatabase.kt`)
+- **`:database`** (`namespace re.muwmix.yuma.database`, Room `CURRENT_VERSION = 42`; SSoT: `MusicDatabase.kt`)
   - **Responsibility:** Room facade (`db/MusicDatabase.kt`), `db/entities/`, KSP schema snapshots (`schemas/`).
   - **Rule:** Entities must not leak into Composables unmapped (known debt, see `LEGACY_WARNING.md` §B6).
 
 ### 🔌 Integrations & Extensions
-- **`:lyrics:*`** — 6 standalone providers: `:lyrics:lrclib`, `:lyrics:kugou`, `:lyrics:simpmusic`, `:lyrics:betterlyrics`, `:lyrics:unison`, `:lyrics:youlyplus`. Each implements the shared domain provider contract.
-- **`:spotifycore`** — Spotify metadata, sync helpers, and video-loop asset pipeline inputs.
-- **`:shazamkit`** — Audio recognition engine integration.
-- **`:canvas`** — Resolves video artwork metadata/URLs (source selection across BetterLyrics, Apple Music with dynamic web token, and TIDAL with injected app token; rendering and nested settings screen under `settings/appearance/canvas` live in `:app`; Wi-Fi-only policy and Spotify provider are explicitly excluded from this stage).
-  - Canvas rendering in `:app` is organized under `ui/player/canvas/`: `network/` owns HTTP transport, cache access and media-source construction; `playback/` owns the player, source preparation, lifecycle synchronization and stall detection; `ui/` owns the Compose rendering entry point. Metadata providers remain in `:canvas`; disk-cache persistence remains outside these playback components.
-- **`:lastfm`** — Scrobbling integration and metadata synchronization.
-- **`:flaccore`** — Lossless FLAC domain (`FlacConfig`, `FlacKvStore`, `qbdlx/`: `QbdlxSigner`, `QbdlxCredentialStore`, `QbdlxPoolProvider`, `QbdlxQobuzSource`, `streaming/` resolvers). Implemented via `FlacConfigImpl` / `FlacKvStoreImpl` in `:app` (`lossless/`).
-- **`:addons`** — JS streaming addon runtime and repository manager (`AddonModels`, `BitChordIndexLoader`, `SharedCalls`, `QuickJsAddonRuntime`, `AddonManager`). Executes external streaming modules in a sandboxed QuickJS runtime with bounded TTL caching, integrating dynamic resolvers into `FlacStreamRegistry`.
+- **`:lyrics:*`** — 3 standalone providers: `:lyrics:lrclib`, `:lyrics:unison`, `:lyrics:youlyplus`. Each implements the shared domain provider contract.
+- **`:spotifycore`** — Spotify catalog, GraphQL executor, rate-limit handling, playlist parsing, and sync helpers.
+- **`:flaccore`** — Lossless FLAC domain (`FlacConfig`, `FlacKvStore`, `qbdlx/`: `QbdlxSigner`, `QbdlxCredentialStore`, `QbdlxPoolProvider`, `QbdlxQobuzSource`, Community Lossless / Monochrome resolvers, and FLAC metadata handling). Implemented via `FlacConfigImpl` / `FlacKvStoreImpl` in `:app` (`lossless/`).
 
 ### ⚙️ Core Infrastructure
 - **`:core`** — Shared pure-Kotlin logic: `core/common/math/` (`lerp3`, palette/color/image math), `core/model/packed/` models.
