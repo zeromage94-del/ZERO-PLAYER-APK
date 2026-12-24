@@ -53,6 +53,10 @@ fun rememberYumaLyricsPositionMs(
         var anchorFrameNanos = 0L
         var lastRawMs = anchorRawMs
         var lastEffectiveMs = (anchorRawMs + syncOffsetMs + leadMs).coerceAtLeast(0L)
+        var lastEmitNanos = 0L
+        // Em telas 120 Hz: karaokê palavra-a-palavra a ~60 fps (16 ms) e letra linha-a-linha a 25 Hz (40 ms).
+        // As transições de escala/scroll continuam em 120 Hz no loop dedicado do YumaKaraokeView.
+        val minEmitIntervalNanos = if (isWordSynced) 16_000_000L else 40_000_000L
         positionState.longValue = lastEffectiveMs
 
         while (isActive) {
@@ -61,6 +65,7 @@ fun rememberYumaLyricsPositionMs(
                 anchorRawMs = rawMs
                 anchorFrameNanos = 0L
                 lastRawMs = rawMs
+                lastEmitNanos = 0L
                 val nextEffective = (rawMs + syncOffsetMs + leadMs).coerceAtLeast(0L)
                 if (positionState.longValue != nextEffective) {
                     positionState.longValue = nextEffective
@@ -70,7 +75,13 @@ fun rememberYumaLyricsPositionMs(
                 continue
             }
 
+            if (!isWordSynced) {
+                delay(40L)
+            }
             val frameNanos = withFrameNanos { it }
+            if (isWordSynced && lastEmitNanos != 0L && (frameNanos - lastEmitNanos) < minEmitIntervalNanos) {
+                continue
+            }
             val rawMs = latestPositionProvider.value().coerceAtLeast(0L)
             if (anchorFrameNanos == 0L) {
                 anchorFrameNanos = frameNanos
@@ -107,6 +118,7 @@ fun rememberYumaLyricsPositionMs(
 
             val nextEffective = (smoothedRawMs + syncOffsetMs + leadMs).coerceAtLeast(0L)
             lastEffectiveMs = nextEffective
+            lastEmitNanos = frameNanos
             if (positionState.longValue != nextEffective) {
                 positionState.longValue = nextEffective
             }

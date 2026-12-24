@@ -104,8 +104,8 @@ class PlayerEngineHolder {
     val crossmixProcessorByPlayer = ConcurrentHashMap<ExoPlayer, CrossmixTransitionAudioProcessor>()
 
     val mediaOkHttpClient: OkHttpClient by lazy {
-        OkHttpClient
-            .Builder()
+        re.muwmix.yuma.innertube.network.SharedHttpClient
+            .newBuilder()
             .proxy(YouTube.streamOkHttpProxy)
             .proxyAuthenticator(ProxyAuth.proxyAuthenticator)
             .followRedirects(true)
@@ -136,8 +136,8 @@ class PlayerEngineHolder {
     }
 
     val extractorMediaOkHttpClient: OkHttpClient by lazy {
-        OkHttpClient
-            .Builder()
+        re.muwmix.yuma.innertube.network.SharedHttpClient
+            .newBuilder()
             .proxy(Proxy.NO_PROXY)
             .followRedirects(true)
             .followSslRedirects(true)

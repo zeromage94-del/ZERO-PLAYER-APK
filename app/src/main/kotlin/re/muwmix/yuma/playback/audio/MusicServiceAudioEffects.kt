@@ -80,8 +80,28 @@ internal fun MusicService.releaseAudioEffects() {
     releaseEqualizerService()
 }
 
-internal fun MusicService.ensureAudioEffects(sessionId: Int) {
+internal fun EqSettings.hasActivePlatformEffects(): Boolean =
+    enabled || bassBoostEnabled || virtualizerEnabled || outputGainEnabled
+
+internal fun MusicService.ensureAudioEffects(
+    sessionId: Int,
+    forceForUi: Boolean = false,
+) {
     if (sessionId <= 0) return
+    val settings = desiredEqSettings.value
+    val needsPlatformEffects =
+        forceForUi ||
+            (!isEqualizerServiceActive && !audioPass.engaged && settings.hasActivePlatformEffects())
+    if (!needsPlatformEffects) {
+        // Evita instanciar 4 efeitos nativos ociosos no AudioFlinger (Equalizer, BassBoost,
+        // Virtualizer, LoudnessEnhancer) quando desligados ou quando o DSP 64-bit / PureSound está ativo.
+        if (equalizer != null || bassBoost != null || virtualizer != null || loudnessEnhancer != null) {
+            audioEffectsInitializationJob?.cancel()
+            audioEffectsInitializationJob = null
+            releaseAudioEffectInstances()
+        }
+        return
+    }
     val hasAnyEffect = equalizer != null || bassBoost != null || virtualizer != null || loudnessEnhancer != null
     if (audioEffectsSessionId == sessionId && (hasAnyEffect || audioEffectsInitializationJob?.isActive == true)) return
     audioEffectsInitializationJob?.cancel()
@@ -117,14 +137,23 @@ internal inline fun <T> MusicService.createAudioEffect(
 }.getOrNull()
 
 internal fun MusicService.applyEqSettingsToEffects(settings: EqSettings) {
-    if (isEqualizerServiceActive || audioPass.engaged) {
-        equalizer?.enabled = false
-        bassBoost?.enabled = false
-        virtualizer?.enabled = false
-        loudnessEnhancer?.enabled = false
+    if (isEqualizerServiceActive || audioPass.engaged || !settings.hasActivePlatformEffects()) {
+        if (equalizer != null || bassBoost != null || virtualizer != null || loudnessEnhancer != null) {
+            audioEffectsInitializationJob?.cancel()
+            audioEffectsInitializationJob = null
+            releaseAudioEffectInstances()
+        }
         return
     }
-    val eq = equalizer ?: return
+    var eq = equalizer
+    if (eq == null) {
+        val sessionId = if (isPlayerInitialized()) localPlayer.audioSessionId else 0
+        if (sessionId > 0 && shouldKeepAudioEffectSessionOpen()) {
+            ensureAudioEffects(sessionId)
+            eq = equalizer
+        }
+    }
+    eq ?: return
     val caps = eqCapabilities.value
     val bandCount = caps?.bandCount ?: readAudioEffectValue("equalizer band count") { eq.numberOfBands.toInt() } ?: 0
     val minMb = caps?.minBandLevelMb ?: readAudioEffectValue("equalizer minimum band level") { eq.bandLevelRange.getOrNull(0)?.toInt() } ?: -1500

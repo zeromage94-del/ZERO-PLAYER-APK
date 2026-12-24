@@ -403,7 +403,7 @@ class MusicService :
             scope = scope,
             ioScope = ioScope,
             dataStore = dataStore,
-            ensureAudioEffects = { ensureAudioEffects(it) },
+            ensureAudioEffects = { ensureAudioEffects(it, forceForUi = true) },
             desiredEqSettings = configCollector.desiredEqSettings,
         )
     }
@@ -747,6 +747,14 @@ class MusicService :
     internal var isAudioEffectSessionOpened: Boolean get() = audioPolicyHolder.isAudioEffectSessionOpened; set(v) { audioPolicyHolder.isAudioEffectSessionOpened = v }
     internal var openedAudioSessionId: Int? get() = audioPolicyHolder.openedAudioSessionId; set(v) { audioPolicyHolder.openedAudioSessionId = v }
     val eqCapabilities: MutableStateFlow<EqCapabilities?> get() = audioPolicyHolder.eqCapabilities
+
+    fun ensureAudioEffectsForUi() {
+        if (!isPlayerInitialized()) return
+        val sessionId = localPlayer.audioSessionId
+        if (sessionId > 0) {
+            ensureAudioEffects(sessionId, forceForUi = true)
+        }
+    }
     override val desiredEqSettings: MutableStateFlow<EqSettings> get() = audioPolicyHolder.desiredEqSettings
     internal var audioEffectsSessionId: Int? get() = audioPolicyHolder.audioEffectsSessionId; set(v) { audioPolicyHolder.audioEffectsSessionId = v }
     internal var audioEffectsInitializationJob: Job? get() = audioPolicyHolder.audioEffectsInitializationJob; set(v) { audioPolicyHolder.audioEffectsInitializationJob = v }

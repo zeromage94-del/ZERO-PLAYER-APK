@@ -623,9 +623,16 @@ object BotGuardTokenGenerator {
                         lateinit var engine: BotGuardEngine
                         val wv =
                             WebView(context).apply {
+                                // WebView invisível só para executar JS do BotGuard: sem camada de hardware,
+                                // sem cache em disco e sem desenho na tela.
+                                setLayerType(android.view.View.LAYER_TYPE_SOFTWARE, null)
+                                setWillNotDraw(true)
                                 settings.javaScriptEnabled = true
                                 settings.userAgentString = WV_USER_AGENT
                                 settings.blockNetworkLoads = true
+                                settings.cacheMode = android.webkit.WebSettings.LOAD_NO_CACHE
+                                settings.domStorageEnabled = false
+                                settings.databaseEnabled = false
                                 webChromeClient =
                                     object : WebChromeClient() {
                                         override fun onConsoleMessage(m: ConsoleMessage): Boolean {

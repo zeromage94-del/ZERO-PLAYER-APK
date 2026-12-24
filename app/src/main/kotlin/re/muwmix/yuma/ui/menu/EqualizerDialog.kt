@@ -61,6 +61,9 @@ fun EqualizerDialog(
 ) {
     val context = LocalContext.current
     val playerConnection = LocalPlayerConnection.current ?: return
+    LaunchedEffect(playerConnection) {
+        playerConnection.service.ensureAudioEffectsForUi()
+    }
     val eqCapabilities by playerConnection.service.eqCapabilities.collectAsStateWithLifecycle()
 
     val eqState = rememberEqualizerState()

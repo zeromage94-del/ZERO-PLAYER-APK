@@ -160,22 +160,20 @@ internal fun App.initializeDeferredAsync() {
     }
 
     applicationScope.launch(Dispatchers.IO) {
+        var isInitialAuthEmission = true
         dataStore.data
             .map { it.toPlaybackAuthState() }
             .distinctUntilChanged()
             .collect { authState ->
                 val previousFingerprint = YouTube.currentPlaybackAuthState().fingerprint
                 YouTube.authState = authState
-                if (previousFingerprint != authState.fingerprint) {
+                if (isInitialAuthEmission) {
+                    isInitialAuthEmission = false
+                } else if (previousFingerprint != authState.fingerprint) {
                     YTPlayerUtils.clearPlaybackAuthCaches()
-                    val newSessionId = authState.sessionId
-                    if (!newSessionId.isNullOrBlank()) {
-                        applicationScope.launch(Dispatchers.IO) {
-                            SplashGate.awaitSplashDone(5000L)
-                            delay(2500L)
-                            BotGuardTokenGenerator.preWarm(newSessionId)
-                        }
-                    }
+                    // Apenas invalida tokens antigos; o WebView do BotGuard só sobe sob demanda
+                    // quando algum stream do YouTube realmente exigir PoToken (evita ~800 MB GPU/RAM no boot).
+                    BotGuardTokenGenerator.invalidateAll()
                 }
             }
     }

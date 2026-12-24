@@ -618,7 +618,17 @@ private class DatabaseCallback : RoomDatabase.Callback() {
     override fun onOpen(db: SupportSQLiteDatabase) {
         super.onOpen(db)
         deletePlaceholderSpotifyMatches(db)
-        // Aplica PRAGMAs direto na conexão aberta (síncrono, < 1 ms) para garantir cache_size e mmap ativos.
+        // Aplica PRAGMAs direto na conexão aberta (síncrono, < 1 ms) para garantir cache_size e mmap ativos,
+        // e aumenta o cache de prepared statements do Android SQLite (padrão 25 -> 100) para cortar cache misses.
+        runCatching {
+            val sqliteField = db.javaClass.declaredFields.firstOrNull {
+                SQLiteDatabase::class.java.isAssignableFrom(it.type)
+            }
+            if (sqliteField != null) {
+                sqliteField.isAccessible = true
+                (sqliteField.get(db) as? SQLiteDatabase)?.setMaxSqlCacheSize(SQLiteDatabase.MAX_SQL_CACHE_SIZE)
+            }
+        }
         runCatching {
             db.query("PRAGMA busy_timeout = 60000").close()
             db.query("PRAGMA cache_size = -4000").close()

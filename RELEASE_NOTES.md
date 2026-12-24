@@ -3,6 +3,13 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.62
+- **Otimização profunda de GPU/RAM, cadeia de áudio pura, letras sincronizadas e SQLite:**
+  - **Corte de ~800 MB de memória GPU no boot:** removido o último gatilho residual de `BotGuardTokenGenerator.preWarm()` na emissão inicial do DataStore (`AppAsyncInitializer`) que ainda subia o `Chrome_InProcGpu` logo após abrir o app, e configurado o WebView headless do BotGuard em camada software (`LAYER_TYPE_SOFTWARE`, sem cache em disco) para uso estritamente sob demanda.
+  - **Caminho de áudio mais limpo no AudioFlinger:** efeitos nativos legados (`Equalizer`, `BassBoost`, `Virtualizer`, `LoudnessEnhancer`) agora só são instanciados sob demanda quando realmente ativados (ou ao abrir o diálogo legado), liberando automaticamente os 4 efeitos HAL ociosos quando desligados ou quando o DSP 64-bit do AudioLab / Som Puro está ativo (`0 Effect Chains`).
+  - **Letras sincronizadas com zero recomposições de blur e menos carga na GPU:** `YumaKaraokeView` agora aplica blur via `RenderEffect` em cache direto no `graphicsLayer` (sem recompor linhas durante transições), evita reavaliar todas as linhas a cada tick quando não há backing vocals, e o `YumaLyricsClock` limita karaokê palavra-a-palavra a 60 fps e letras linha-a-linha a 25 Hz (mantendo scroll/escala suaves a 120 Hz).
+  - **Unificação final de pools de rede e banco mais rápido:** `PlayerEngineHolder` (`mediaOkHttpClient` e `extractorMediaOkHttpClient`) unificados no `SharedHttpClient`, `HomePremiumBackground` convertido para `drawWithCache` (zero alocação de shaders por frame) e cache de prepared statements do SQLite (`song.db`) elevado de 25 para 100 (`MAX_SQL_CACHE_SIZE`).
+
 ## 2.0.61
 - **Redução massiva de RAM, threads e consumo de bateria (sem recursos novos — 100% desempenho):**
   - **BotGuard WebView sob demanda + auto-liberação:** removido o pré-carregamento incondicional do WebView Chromium no boot (economizando ~150–180 MB de Native/GL RAM e ~15 threads ao abrir o app ou ouvir FLACs offline) e adicionada liberação automática após 2 min ocioso preservando os tokens em cache.

@@ -48,12 +48,16 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
+import android.graphics.Shader
+import android.os.Build
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
+import java.util.concurrent.ConcurrentHashMap
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -379,10 +383,15 @@ fun YumaKaraokeView(
                 }
         }
 
+        val hasAnyBgPhrases = remember(preparedLines) {
+            preparedLines.any { it.bgBlockHeightPx > 0f }
+        }
+
         val visibleLineRange by remember(
             lineTops,
             lineHeights,
             preparedLines,
+            hasAnyBgPhrases,
             viewportHeightPx,
             bottomOverlayPadding,
             cullMarginPx,
@@ -396,7 +405,9 @@ fun YumaKaraokeView(
                     scrollAnimVersion.intValue
                     val frameNanos = animFrameState.longValue
                     val nowNanos = if (frameNanos != 0L) frameNanos else System.nanoTime()
-                    val tSec = positionMsProvider() / 1000.0
+                    // Só observa o relógio de posição quando a letra realmente tem blocos de backing vocals;
+                    // em 99% das músicas evita reavaliar todas as linhas a cada tick de áudio.
+                    val tSec = if (hasAnyBgPhrases) positionMsProvider() / 1000.0 else 0.0
                     val currentScroll = scrollTop
                     val minVisY = -cullMarginPx
                     val bottomClearancePx = with(density) { bottomOverlayPadding.toPx() }.coerceIn(0f, viewportHeightPx)
@@ -411,7 +422,7 @@ fun YumaKaraokeView(
                             computeStaggerDy(i, nowNanos, scrollAnims, motion)
                         }
                         val prepared = preparedLines[i]
-                        val bgExpand = if (prepared.bgBlockHeightPx > 0f) {
+                        val bgExpand = if (hasAnyBgPhrases && prepared.bgBlockHeightPx > 0f) {
                             prepared.bgBlockHeightPx * backgroundPhraseFactor(prepared.words, tSec, tokens)
                         } else {
                             0f
@@ -436,6 +447,7 @@ fun YumaKaraokeView(
             viewportHeightPx,
             cullMarginPx,
             preparedLines,
+            hasAnyBgPhrases,
             motion,
             tokens,
         ) {
@@ -446,13 +458,17 @@ fun YumaKaraokeView(
                     scrollAnimVersion.intValue
                     val frameNanos = animFrameState.longValue
                     val nowNanos = if (frameNanos != 0L) frameNanos else System.nanoTime()
-                    val tSec = positionMsProvider() / 1000.0
+                    val tSec = if (hasAnyBgPhrases) positionMsProvider() / 1000.0 else 0.0
                     val dy = if (scrollAnims.isEmpty()) {
                         0f
                     } else {
                         computeStaggerDy(preparedLines.size, nowNanos, scrollAnims, motion)
                     }
-                    val bgShiftAbove = computeBgShiftAbove(preparedLines.size, preparedLines, tSec, tokens)
+                    val bgShiftAbove = if (hasAnyBgPhrases) {
+                        computeBgShiftAbove(preparedLines.size, preparedLines, tSec, tokens)
+                    } else {
+                        0f
+                    }
                     val visualTop = linesEndTop - scrollTop + dy + bgShiftAbove
                     val visualBottom = visualTop + footerHeightPx
                     visualBottom >= -cullMarginPx && visualTop <= viewportHeightPx + cullMarginPx
@@ -500,7 +516,9 @@ fun YumaKaraokeView(
                     } else {
                         0f
                     }
-                    val animatedBlurDp by animateFloatAsState(
+                    // Mantém o State sem delegar na composição: leitura adiada para graphicsLayer {}
+                    // elimina recomposições a cada quadro da transição de blur + reutiliza RenderEffect em cache.
+                    val animatedBlurDpState = animateFloatAsState(
                         targetValue = targetBlurDp,
                         animationSpec = tween(
                             durationMillis = (motion.blurTransitionSecs * 1000f).roundToInt(),
@@ -508,8 +526,6 @@ fun YumaKaraokeView(
                         ),
                         label = "yumaLineBlur",
                     )
-                    // Quantiza em passos de 0.5 dp para reduzir recriação de RenderEffect no RenderThread em 120 Hz.
-                    val quantizedBlurDp = (animatedBlurDp * 2f).roundToInt() / 2f
 
                     val transformOrigin = when (prepared.resolvedAlignment) {
                         YumaLyricsAlignment.Center -> TransformOrigin(0.5f, 0.5f)
@@ -550,8 +566,15 @@ fun YumaKaraokeView(
                                 scaleY = scale
                                 translationY = (lineTops[index] - scrollTop) +
                                     computeStaggerDy(index, nowNanos, scrollAnims, motion) +
-                                    computeBgShiftAbove(index, preparedLines, tSec, tokens)
+                                    if (hasAnyBgPhrases) computeBgShiftAbove(index, preparedLines, tSec, tokens) else 0f
                                 this.transformOrigin = transformOrigin
+                                val blurDp = animatedBlurDpState.value
+                                renderEffect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && blurDp >= 0.5f) {
+                                    val quantizedDp = blurDp.roundToInt().coerceAtLeast(1)
+                                    LyricsBlurEffectCache.get(quantizedDp.dp.toPx())
+                                } else {
+                                    null
+                                }
                             }
                             .clip(MaterialTheme.shapes.medium)
                             .combinedClickable(
@@ -584,14 +607,7 @@ fun YumaKaraokeView(
                                     Modifier
                                 },
                             )
-                            .padding(horizontal = visual.horizontalPaddingDp.dp)
-                            .then(
-                                if (quantizedBlurDp >= 0.5f) {
-                                    Modifier.blur(quantizedBlurDp.dp)
-                                } else {
-                                    Modifier
-                                },
-                            ),
+                            .padding(horizontal = visual.horizontalPaddingDp.dp),
                     ) {
                         YumaLyricsLineCanvas(
                             prepared = prepared,
@@ -624,10 +640,14 @@ fun YumaKaraokeView(
                             scrollAnimVersion.intValue
                             val frameNanos = animFrameState.longValue
                             val nowNanos = if (frameNanos != 0L) frameNanos else System.nanoTime()
-                            val tSec = positionMsProvider() / 1000.0
+                            val bgShift = if (hasAnyBgPhrases) {
+                                computeBgShiftAbove(preparedLines.size, preparedLines, positionMsProvider() / 1000.0, tokens)
+                            } else {
+                                0f
+                            }
                             translationY = (linesEndTop - scrollTop) +
                                 computeStaggerDy(preparedLines.size, nowNanos, scrollAnims, motion) +
-                                computeBgShiftAbove(preparedLines.size, preparedLines, tSec, tokens)
+                                bgShift
                         }
                         .padding(horizontal = visual.horizontalPaddingDp.dp, vertical = visual.footerVerticalPaddingDp.dp),
                 )
@@ -778,3 +798,19 @@ private fun maxScrollDurationSec(deltaPx: Float, baseSecs: Double): Double =
         scrollDurationSec(-MAX_SCROLL_STAGGER_REL, deltaPx, baseSecs),
         scrollDurationSec(MAX_SCROLL_STAGGER_REL, deltaPx, baseSecs),
     )
+
+/** Cache compacto de RenderEffect de blur das linhas de letra (evita recriar objetos GPU em 120 Hz). */
+private object LyricsBlurEffectCache {
+    private val cache = ConcurrentHashMap<Int, RenderEffect>()
+
+    fun get(radiusPx: Float): RenderEffect? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || radiusPx < 0.5f) return null
+        val key = radiusPx.roundToInt().coerceIn(1, 64)
+        return cache.getOrPut(key) {
+            val r = key.toFloat()
+            android.graphics.RenderEffect
+                .createBlurEffect(r, r, Shader.TileMode.DECAL)
+                .asComposeRenderEffect()
+        }
+    }
+}
