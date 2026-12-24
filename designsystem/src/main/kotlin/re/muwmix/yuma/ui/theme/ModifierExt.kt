@@ -1,7 +1,7 @@
 package re.muwmix.yuma.ui.theme
 
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -16,20 +16,24 @@ import androidx.compose.ui.graphics.Shadow
 fun Modifier.transparentIconShadow(
     alpha: Float = 0.35f,
     shadowRadius: Dp = 24.dp
-): Modifier = this.drawBehind {
-    val radiusPx = shadowRadius.toPx()
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(
-                Color.Black.copy(alpha = alpha),
-                Color.Transparent
-            ),
-            center = center,
-            radius = radiusPx
+): Modifier = this.drawWithCache {
+    val radiusPx = shadowRadius.toPx().coerceAtLeast(1f)
+    val brushCenter = Offset(size.width * 0.5f, size.height * 0.5f)
+    val brush = Brush.radialGradient(
+        colors = listOf(
+            Color.Black.copy(alpha = alpha),
+            Color.Transparent
         ),
-        radius = radiusPx,
-        center = center
+        center = brushCenter,
+        radius = radiusPx
     )
+    onDrawBehind {
+        drawCircle(
+            brush = brush,
+            radius = radiusPx,
+            center = brushCenter
+        )
+    }
 }
 
 /**

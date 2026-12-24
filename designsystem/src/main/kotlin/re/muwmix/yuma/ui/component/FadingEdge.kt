@@ -8,7 +8,10 @@ package re.muwmix.yuma.ui.component
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -26,7 +29,12 @@ fun Modifier.horizontalFadingEdge(
     length: Dp = 20.dp,
 ): Modifier = this
     .graphicsLayer {
-        compositingStrategy = CompositingStrategy.Offscreen
+        // Só aloca RenderTarget offscreen quando realmente existe overflow horizontal para aplicar fade.
+        compositingStrategy = if (scrollState.maxValue > 0) {
+            CompositingStrategy.Offscreen
+        } else {
+            CompositingStrategy.Auto
+        }
     }
     .drawWithContent {
         drawContent()
@@ -74,61 +82,66 @@ fun Modifier.smoothFadingEdge(
     bottom: Dp? = null,
     bottomClearance: Dp = 0.dp,
 ) = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-    .drawWithContent {
-        drawContent()
-        if (top != null) {
-            val topPx = top.toPx()
-            if (topPx > 0f) {
-                drawRect(
-                    brush =
-                        Brush.verticalGradient(
-                            colorStops =
-                                arrayOf(
-                                    0.0f to Color.Transparent,
-                                    0.3f to Color.Black.copy(alpha = 0.15f),
-                                    0.5f to Color.Black.copy(alpha = 0.4f),
-                                    0.7f to Color.Black.copy(alpha = 0.7f),
-                                    0.85f to Color.Black.copy(alpha = 0.9f),
-                                    1.0f to Color.Black,
-                                ),
-                            startY = 0f,
-                            endY = topPx,
-                        ),
-                    blendMode = BlendMode.DstIn,
-                )
-            }
+    .drawWithCache {
+        val topPx = top?.toPx()?.takeIf { it > 0f }
+        val topBrush = topPx?.let {
+            Brush.verticalGradient(
+                colorStops = arrayOf(
+                    0.0f to Color.Transparent,
+                    0.3f to Color.Black.copy(alpha = 0.15f),
+                    0.5f to Color.Black.copy(alpha = 0.4f),
+                    0.7f to Color.Black.copy(alpha = 0.7f),
+                    0.85f to Color.Black.copy(alpha = 0.9f),
+                    1.0f to Color.Black,
+                ),
+                startY = 0f,
+                endY = it,
+            )
         }
-        if (bottom != null || bottomClearance > 0.dp) {
-            val clearancePx = bottomClearance.toPx().coerceIn(0f, size.height)
-            val fadeEndY = (size.height - clearancePx).coerceAtLeast(0f)
-            val bottomPx = (bottom?.toPx() ?: 0f).coerceIn(0f, fadeEndY)
-            if (bottomPx > 0f) {
-                val fadeStartY = (fadeEndY - bottomPx).coerceAtLeast(0f)
+
+        val clearancePx = bottomClearance.toPx().coerceIn(0f, size.height)
+        val fadeEndY = (size.height - clearancePx).coerceAtLeast(0f)
+        val bottomPx = (bottom?.toPx() ?: 0f).coerceIn(0f, fadeEndY)
+        val fadeStartY = (fadeEndY - bottomPx).coerceAtLeast(0f)
+        val bottomBrush = if (bottomPx > 0f) {
+            Brush.verticalGradient(
+                colorStops = arrayOf(
+                    0.0f to Color.Black,
+                    0.15f to Color.Black.copy(alpha = 0.9f),
+                    0.3f to Color.Black.copy(alpha = 0.7f),
+                    0.5f to Color.Black.copy(alpha = 0.4f),
+                    0.7f to Color.Black.copy(alpha = 0.15f),
+                    1.0f to Color.Transparent,
+                ),
+                startY = fadeStartY,
+                endY = fadeEndY,
+            )
+        } else {
+            null
+        }
+        val bottomTopLeft = Offset(0f, fadeStartY)
+        val bottomSize = Size(size.width, fadeEndY - fadeStartY)
+        val clearanceTopLeft = Offset(0f, fadeEndY)
+        val clearanceSize = Size(size.width, size.height - fadeEndY)
+
+        onDrawWithContent {
+            drawContent()
+            if (topBrush != null) {
+                drawRect(brush = topBrush, blendMode = BlendMode.DstIn)
+            }
+            if (bottomBrush != null) {
                 drawRect(
-                    brush =
-                        Brush.verticalGradient(
-                            colorStops =
-                                arrayOf(
-                                    0.0f to Color.Black,
-                                    0.15f to Color.Black.copy(alpha = 0.9f),
-                                    0.3f to Color.Black.copy(alpha = 0.7f),
-                                    0.5f to Color.Black.copy(alpha = 0.4f),
-                                    0.7f to Color.Black.copy(alpha = 0.15f),
-                                    1.0f to Color.Transparent,
-                                ),
-                            startY = fadeStartY,
-                            endY = fadeEndY,
-                        ),
-                    topLeft = androidx.compose.ui.geometry.Offset(0f, fadeStartY),
-                    size = androidx.compose.ui.geometry.Size(size.width, fadeEndY - fadeStartY),
+                    brush = bottomBrush,
+                    topLeft = bottomTopLeft,
+                    size = bottomSize,
                     blendMode = BlendMode.DstIn,
                 )
             }
             if (clearancePx > 0f) {
                 drawRect(
                     color = Color.Transparent,
-                    topLeft = androidx.compose.ui.geometry.Offset(0f, fadeEndY),
-                    size = androidx.compose.ui.geometry.Size(size.width, size.height - fadeEndY),
+                    topLeft = clearanceTopLeft,
+                    size = clearanceSize,
                     blendMode = BlendMode.DstIn,
                 )
             }

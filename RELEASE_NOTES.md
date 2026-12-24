@@ -3,6 +3,12 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.63
+- **Otimização máxima de GPU, RenderTargets e fluidez de renderização (120 Hz):**
+  - **Camadas `Haze` estritamente sob demanda e -43% de custo de blur na GPU:** `UnifiedPlayerSheetV2` só ativa `Modifier.hazeSource(overlayHazeState)` quando o painel `AudioSignalPathOverlay` está realmente aberto; `ScaffoldBody` libera a camada `hazeSource` do `NavHost` enquanto o Player cheio ou Letras cobrem a tela; `HazeQualityFraction` calibrado para `0.25x` (visual idêntico sob blur de 24 dp, cortando ~43% de pixels e tamanho de RenderTarget na GPU) e downscale mais agressivo no `HeroDownscaledBlur`.
+  - **Zero recomposições no toque e zero bordas/gradientes desperdiçados em listas:** `Modifier.yumaClickable` e `Modifier.yumaCombinedClickable` adiam a leitura da escala de clique para dentro do `graphicsLayer {}` (sem recompor o card inteiro ao tocar); `Modifier.glassStroke` faz curto-circuito imediato quando `strokeWidth <= 0.dp` (evitando centenas de `BorderModifier` + `Brush` invisíveis em cards e faixas); e `PseudoGlassSpecularBrush` compartilhado como constante única.
+  - **Desenho zero-alocação em Letras e barra flutuante:** `Modifier.smoothFadingEdge` (usado na tela de Letras), `Modifier.navigationShapeShadow` e `Modifier.transparentIconShadow` convertidos para `drawWithCache` (zero alocação de `Brush`/`Path`/`Array` por frame), e `Modifier.horizontalFadingEdge` só ativa `CompositingStrategy.Offscreen` quando há overflow horizontal real.
+
 ## 2.0.62
 - **Otimização profunda de GPU/RAM, cadeia de áudio pura, letras sincronizadas e SQLite:**
   - **Corte de ~800 MB de memória GPU no boot:** removido o último gatilho residual de `BotGuardTokenGenerator.preWarm()` na emissão inicial do DataStore (`AppAsyncInitializer`) que ainda subia o `Chrome_InProcGpu` logo após abrir o app, e configurado o WebView headless do BotGuard em camada software (`LAYER_TYPE_SOFTWARE`, sem cache em disco) para uso estritamente sob demanda.

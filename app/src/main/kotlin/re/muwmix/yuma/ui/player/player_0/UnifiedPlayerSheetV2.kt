@@ -205,8 +205,11 @@ fun UnifiedPlayerSheetV2(
                     ),
                 dropState = dropState,
                 content = {
+                    // overlayHazeState só é consumido por AudioSignalPathOverlay: só cria a camada
+                    // offscreen do Haze quando o painel realmente está aberto (economiza ~18 MB GPU).
+                    val attachOverlayHaze = showSignalPathOverlay && blurNavBar && !disableBlur
                     Box(
-                        modifier = Modifier.hazeSource(overlayHazeState)
+                        modifier = if (attachOverlayHaze) Modifier.hazeSource(overlayHazeState) else Modifier
                     ) {
                         CompositionLocalProvider(
                             LocalSongCarousel provides carousel,

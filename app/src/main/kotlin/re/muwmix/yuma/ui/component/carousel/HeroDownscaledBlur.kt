@@ -43,8 +43,8 @@ internal fun heroGlassDownscale(
         else -> 1
     }
     BlurQuality.HIGH -> when {
-        effectiveRadius >= 64f -> 4
-        effectiveRadius >= 16f -> 2
+        effectiveRadius >= 32f -> 4
+        effectiveRadius >= 8f -> 2
         else -> 1
     }
 }

@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import re.muwmix.yuma.ui.haptics.LocalYumaHaptics
@@ -93,14 +94,17 @@ fun Modifier.glassStroke(
     bottomAlpha: Float = 0.08f,
     topColor: Color = Color.White,
     bottomColor: Color = Color.Black
-): Modifier = this.border(
-    width = strokeWidth,
-    brush = Brush.verticalGradient(
-        0.0f to topColor.copy(alpha = topAlpha),
-        1.0f to bottomColor.copy(alpha = bottomAlpha)
-    ),
-    shape = shape
-)
+): Modifier {
+    if (strokeWidth <= 0.dp) return this
+    return this.border(
+        width = strokeWidth,
+        brush = Brush.verticalGradient(
+            0.0f to topColor.copy(alpha = topAlpha),
+            1.0f to bottomColor.copy(alpha = bottomAlpha)
+        ),
+        shape = shape
+    )
+}
 
 fun Modifier.glassBorder(
     shape: Shape,
@@ -127,23 +131,21 @@ fun Modifier.coverBorder(
     shape = shape,
 )
 
+private val PseudoGlassSpecularBrush = Brush.verticalGradient(
+    0.0f to Color.White.copy(alpha = 0.06f),
+    0.4f to Color.Transparent,
+    1.0f to Color.Black.copy(alpha = 0.04f)
+)
+
 @Composable
 fun Modifier.pseudoGlass(
     shape: Shape = RoundedCornerShape(SettingsDimensions.GlassCornerRadius),
     pseudoBlur: PseudoBlur = PseudoBlur.default(),
 ): Modifier {
-    val specularBrush = remember {
-        Brush.verticalGradient(
-            0.0f to Color.White.copy(alpha = 0.06f),
-            0.4f to Color.Transparent,
-            1.0f to Color.Black.copy(alpha = 0.04f)
-        )
-    }
-
     return this
         .clip(shape)
         .background(pseudoBlur.backgroundColor, shape)
-        .background(specularBrush, shape)
+        .background(PseudoGlassSpecularBrush, shape)
         .glassStroke(
             shape = shape,
             strokeWidth = pseudoBlur.strokeWidth,
@@ -236,7 +238,7 @@ fun Modifier.yumaClickable(
     val interactionPressed by interactionSource.collectIsPressedAsState()
     val isPressed = if (immediatePress) isImmediatePressed else interactionPressed
 
-    val scale by animateFloatAsState(
+    val scaleState = animateFloatAsState(
         targetValue = if (isPressed) pressedScale else 1f,
         animationSpec = if (isPressed) {
             tween(durationMillis = 60, easing = CubicBezierEasing(0.25f, 0.1f, 0.25f, 1.0f))
@@ -274,8 +276,9 @@ fun Modifier.yumaClickable(
     }
 
     val scaled = pressModifier.graphicsLayer {
-        scaleX = scale
-        scaleY = scale
+        val s = scaleState.value
+        scaleX = s
+        scaleY = s
     }
 
     return if (onLongClick != null) {
@@ -338,7 +341,7 @@ fun Modifier.yumaCombinedClickable(
     }
 
     val isPressedState = interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
+    val scaleState = animateFloatAsState(
         targetValue = if (isPressedState.value) pressedScale else 1f,
         animationSpec = if (isPressedState.value) {
             tween(durationMillis = 60, easing = CubicBezierEasing(0.25f, 0.1f, 0.25f, 1.0f))
@@ -350,8 +353,9 @@ fun Modifier.yumaCombinedClickable(
 
     return this
         .graphicsLayer {
-            scaleX = scale
-            scaleY = scale
+            val s = scaleState.value
+            scaleX = s
+            scaleY = s
         }
         .combinedClickable(
             interactionSource = interactionSource,
