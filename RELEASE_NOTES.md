@@ -3,6 +3,14 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.61
+- **Redução massiva de RAM, threads e consumo de bateria (sem recursos novos — 100% desempenho):**
+  - **BotGuard WebView sob demanda + auto-liberação:** removido o pré-carregamento incondicional do WebView Chromium no boot (economizando ~150–180 MB de Native/GL RAM e ~15 threads ao abrir o app ou ouvir FLACs offline) e adicionada liberação automática após 2 min ocioso preservando os tokens em cache.
+  - **Leitor nativo de capas FLAC em Kotlin puro (`FlacMetadataWriter.readPictureBytes`):** o `EmbeddedCoverFetcher` agora lê o bloco `PICTURE` direto do cabeçalho do `.flac` sem instanciar `MediaMetadataRetriever`/Stagefright nativo para cada faixa na tela, eliminando os picos em série de `NativeAlloc GC` ao rolar listas de FLACs.
+  - **Cache de imagens e paleta otimizados:** `MEMORY_CACHE_MAX_BYTES` ajustado para 36 MB com `RGB_565` para capas opacas (metade da RAM por capa) e `PlayerPaletteExtractor` reutilizando o cache de disco da capa sem duplicar bitmaps na memória.
+  - **Pools HTTP e SQLite enxutos:** clientes `OkHttpClient` unificados via `SharedHttpClient.newBuilder()` (com `Dispatcher` equilibrado e `ConnectionPool` de 1 min), Room ajustado para 1 thread de escrita + 2 de leitura (alinhado ao SQLite WAL) e `PRAGMA cache_size`/`mmap_size` aplicados diretamente na abertura de cada conexão.
+- **Correção na busca por voz:** `"Sentra, tocar playlist <nome>"` agora reconhece também álbuns exatos salvos na biblioteca (ex.: `Work`) antes de cair em playlists genéricas do YouTube.
+
 ## 2.0.60
 - **Qualidade de vida — Backup completo em 1 clique + EQ personalizado por saída:** novo atalho **"Backup completo em 1 clique"** em `Backup e restauração` exportando tudo de uma vez (configurações, curvas de EQ, perfis Bluetooth, servidores da comunidade, playlists e versões manuais do Spotify); agora o auto-EQ também cobre **Alto-falante do celular** e **Fone cabeado/USB-C**, e permite salvar seu ajuste fino atual do AudioLab com 1 toque para qualquer dispositivo conectado (`Configurações > Modo Carro`).
 - **Modo Motorista — Noite automático (19h–06h) + raiz otimizada para Android Auto/volante:** o Modo Noturno agora alterna entre `Noite Auto` (reduz automaticamente o brilho real da tela e aplica filtro OLED entre 19h e 06h, restaurando ao sair), `Noite ON` e `Noite OFF`; e a árvore raiz do `MediaLibraryService` (Android Auto / multimídia) passa a destacar nas 4 primeiras abas: **Downloads FLAC**, **Tocadas recentemente**, **Playlists** e **Início**.

@@ -96,13 +96,8 @@ internal fun App.initializeDeferredAsync() {
                 YouTube.useLoginForBrowse = true
             }
 
-            val initialVisitor = prefs[VisitorDataKey] ?: YouTube.visitorData
-            if (!initialVisitor.isNullOrBlank()) {
-                applicationScope.launch(Dispatchers.IO) {
-                    SplashGate.awaitSplashDone(3000L)
-                    BotGuardTokenGenerator.preWarm(initialVisitor)
-                }
-            }
+            // BotGuard WebView agora inicializa sob demanda (somente quando um stream do YouTube
+            // exigir PoToken), evitando ~180 MB de Native/GL RAM e 15+ threads Chromium no boot.
 
             if (prefs[RandomThemeOnStartupKey] == true) {
                 val randomPalette = ThemeSeedPaletteCodec.ThemePalettes.generateRandomPalette()

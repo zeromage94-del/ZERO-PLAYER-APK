@@ -83,6 +83,36 @@ object FlacMetadataWriter {
     private val REPLAYGAIN_DB_RE = Regex("""([+-]?\d+(?:\.\d+)?)""")
 
     /**
+     * Extrai os bytes brutos da capa (bloco PICTURE tipo 6) lendo apenas o cabeçalho do FLAC,
+     * sem instanciar MediaMetadataRetriever / Stagefright nativo nem ler os quadros de áudio.
+     */
+    fun readPictureBytes(input: InputStream): ByteArray? =
+        runCatching {
+            val blocks = readBlocks(input)
+            val pic =
+                blocks.firstOrNull { it.type == TYPE_PICTURE && it.data.size > 32 && readBe32(it.data, 0) == 3 }
+                    ?: blocks.firstOrNull { it.type == TYPE_PICTURE && it.data.size > 32 }
+                    ?: return@runCatching null
+            val d = pic.data
+            var p = 4 // picture type (4 bytes)
+            if (p + 4 > d.size) return@runCatching null
+            val mimeLen = readBe32(d, p); p += 4 + mimeLen
+            if (mimeLen < 0 || p + 4 > d.size) return@runCatching null
+            val descLen = readBe32(d, p); p += 4 + descLen
+            if (descLen < 0 || p + 20 > d.size) return@runCatching null
+            p += 16 // width, height, depth, colors
+            val dataLen = readBe32(d, p); p += 4
+            if (dataLen <= 0 || p + dataLen > d.size) return@runCatching null
+            d.copyOfRange(p, p + dataLen)
+        }.getOrNull()
+
+    private fun readBe32(data: ByteArray, offset: Int): Int =
+        ((data[offset].toInt() and 0xFF) shl 24) or
+            ((data[offset + 1].toInt() and 0xFF) shl 16) or
+            ((data[offset + 2].toInt() and 0xFF) shl 8) or
+            (data[offset + 3].toInt() and 0xFF)
+
+    /**
      * Lê apenas o cabeçalho do FLAC (sem decodificar áudio) e extrai REPLAYGAIN_TRACK_GAIN (ou ALBUM_GAIN) em dB.
      * Retorna null se o arquivo não for FLAC ou não possuir tags ReplayGain.
      */

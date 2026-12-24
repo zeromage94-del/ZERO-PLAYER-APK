@@ -423,7 +423,7 @@ object SpotifyPlaylistDownload {
                 CommunityLosslessSource.MONOCHROME_CHALLENGE_URL,
                 CommunityLosslessSource.TURNSTILE_FIELD,
             ) ?: return
-            val client = okhttp3.OkHttpClient.Builder()
+            val client = re.muwmix.yuma.innertube.network.SharedHttpClient.newBuilder()
                 .connectTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
                 .readTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
                 .build()

@@ -149,8 +149,8 @@ class DownloadUtil
         private val downloadPreloads = HashMap<String, Job>()
 
         private val mediaOkHttpClient: OkHttpClient by lazy {
-            OkHttpClient
-                .Builder()
+            re.muwmix.yuma.innertube.network.SharedHttpClient
+                .newBuilder()
                 .proxy(YouTube.streamOkHttpProxy)
                 .proxyAuthenticator(ProxyAuth.proxyAuthenticator)
                 .followRedirects(true)
@@ -158,18 +158,7 @@ class DownloadUtil
                 .retryOnConnectionFailure(true)
                 .connectTimeout(30, TimeUnit.SECONDS)
                 .readTimeout(30, TimeUnit.SECONDS)
-                .dispatcher(
-                    okhttp3.Dispatcher().apply {
-                        maxRequests = MAX_DOWNLOAD_HTTP_REQUESTS
-                        maxRequestsPerHost = DEFAULT_MAX_PARALLEL_DOWNLOADS * 2
-                    },
-                ).connectionPool(
-                    ConnectionPool(
-                        MAX_IDLE_DOWNLOAD_CONNECTIONS,
-                        DOWNLOAD_CONNECTION_KEEP_ALIVE_MINUTES,
-                        TimeUnit.MINUTES,
-                    ),
-                ).addInterceptor { chain ->
+                .addInterceptor { chain ->
                     val request = chain.request()
                     val host = request.url.host
                     val isYouTubeMediaHost =

@@ -6,8 +6,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
 import coil3.imageLoader
+import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
+import coil3.request.allowRgb565
 import coil3.toBitmap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -31,10 +33,13 @@ private suspend fun extractAndCachePalette(
     val request =
         ImageRequest.Builder(context)
             .data(url)
-            .memoryCacheKey("palette:$url")
-            .diskCacheKey("palette:$url")
+            // Reusa o cache de disco da capa original e não duplica bitmap 128x128 no MemoryCache do Coil
+            // (as 3 cores já ficam em globalPaletteCache).
+            .memoryCachePolicy(CachePolicy.DISABLED)
+            .diskCacheKey(url)
             .size(128, 128)
             .allowHardware(false)
+            .allowRgb565(true)
             .build()
 
     val result = try {

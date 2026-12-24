@@ -14,6 +14,7 @@ import coil3.disk.directory
 import coil3.memory.MemoryCache
 import coil3.request.CachePolicy
 import coil3.request.allowHardware
+import coil3.request.allowRgb565
 import coil3.request.crossfade
 import coil3.size.Precision
 import kotlinx.coroutines.Dispatchers
@@ -36,12 +37,14 @@ internal fun App.createAppImageLoader(context: PlatformContext): ImageLoader {
         .crossfade(true)
         .precision(Precision.INEXACT)
         .allowHardware(Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
+        // RGB_565 corta pela metade a RAM de capas opacas (JPG/álbuns) mantendo transparência em PNGs.
+        .allowRgb565(true)
         // Capas grandes decodificadas várias ao mesmo tempo enchiam o Large Object Space e disparavam GCs
-        // em série (até 111 MB liberados de uma vez, com 224 ms de pausa). 2 decodes por vez e cache menor.
+        // em série (até 111 MB liberados de uma vez, com 224 ms de pausa). 2 decodes por vez e cache enxuto.
         .bitmapFactoryMaxParallelism(2)
         .memoryCache {
             // Com android:largeHeap uma fração do heap ainda deixava o Coil reter centenas de MB de
-            // bitmaps: fração menor e teto fixo de 64 MB.
+            // bitmaps: teto de 36 MB reduz pressão de NativeAlloc GC e memória gráfica.
             MemoryCache
                 .Builder()
                 .maxSizeBytes(minOf(MEMORY_CACHE_MAX_BYTES, memoryCacheBytesFor(this)))
@@ -68,8 +71,8 @@ internal fun App.createAppImageLoader(context: PlatformContext): ImageLoader {
         .build()
 }
 
-/** Teto do cache de bitmaps em memória. */
-internal const val MEMORY_CACHE_MAX_BYTES = 64L * 1024L * 1024L
+/** Teto do cache de bitmaps em memória (36 MB: reduz NativeAlloc GC e GL mtrack). */
+internal const val MEMORY_CACHE_MAX_BYTES = 36L * 1024L * 1024L
 
 /** 12% da memória que o Android dá ao app, como o Coil calcularia com maxSizePercent(0.12). */
 private fun memoryCacheBytesFor(context: PlatformContext): Long {

@@ -500,6 +500,17 @@ internal class MediaLibrarySearchController
                 if (items.isNotEmpty()) return items
             }
 
+            // 1b) Se não existe playlist com esse nome, verifica álbum exato salvo na biblioteca (ex.: "Work" do Spotify).
+            val matchedLocalAlbum =
+                runCatching { database.searchAlbums(query, previewSize = 10).first() }
+                    .getOrDefault(emptyList())
+                    .firstOrNull { album -> CarVoiceCommandParser.normalize(album.title) == normQuery }
+            if (matchedLocalAlbum != null) {
+                val withSongs = runCatching { database.albumWithSongs(matchedLocalAlbum.id).first() }.getOrNull()
+                val items = withSongs?.songs.orEmpty().take(previewSize).map { it.toMediaItem() }
+                if (items.isNotEmpty()) return items
+            }
+
             // 2) Fallback: playlist da comunidade/destaque no YouTube Music.
             val ytPlaylist =
                 withTimeoutOrNull(6_000L.milliseconds) {

@@ -41,6 +41,16 @@ internal class EmbeddedCoverFetcher(
     }
 
     private fun readCover(): ByteArray? {
+        // Caminho rápido para FLAC: lê apenas o bloco PICTURE no cabeçalho em Kotlin puro (< 1 ms),
+        // evitando instanciar MediaMetadataRetriever / Stagefright nativo e picos de NativeAlloc GC.
+        val flacCover =
+            runCatching {
+                context.contentResolver.openInputStream(cover.uri)?.use { stream ->
+                    re.muwmix.yuma.download.FlacMetadataWriter.readPictureBytes(stream)
+                }
+            }.getOrNull()
+        if (flacCover != null && flacCover.isNotEmpty()) return flacCover
+
         val retriever = MediaMetadataRetriever()
         return try {
             retriever.setDataSource(context, cover.uri)

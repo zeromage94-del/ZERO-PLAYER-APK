@@ -105,7 +105,7 @@ internal fun CommunityLosslessConfigSheet(
                                 CommunityLosslessSource.TURNSTILE_FIELD,
                             )
                             val exchanged = if (!token.isNullOrBlank()) {
-                                val client = OkHttpClient.Builder()
+                                val client = re.muwmix.yuma.innertube.network.SharedHttpClient.newBuilder()
                                     .connectTimeout(10, TimeUnit.SECONDS)
                                     .readTimeout(15, TimeUnit.SECONDS)
                                     .build()

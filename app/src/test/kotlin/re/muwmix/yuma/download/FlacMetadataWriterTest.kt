@@ -159,4 +159,18 @@ class FlacMetadataWriterTest {
         // 25 MB for a 4-minute 16-bit FLAC (~104 KB/s) -> OK
         assertEquals(LibraryCheck.Problem.OK, LibraryCheck.classify(25_000_000L, header))
     }
+
+    @Test
+    fun `readPictureBytes extracts embedded FLAC cover directly from header without decoding audio`() {
+        val tagged = ByteArrayOutputStream().also {
+            FlacMetadataWriter.rewrite(
+                ByteArrayInputStream(res("tone_24bit.flac")),
+                it,
+                FlacMetadataWriter.Tags(title = "CoverTest"),
+                jpeg,
+            )
+        }.toByteArray()
+        val extracted = FlacMetadataWriter.readPictureBytes(ByteArrayInputStream(tagged))
+        assertArrayEquals(jpeg, extracted)
+    }
 }

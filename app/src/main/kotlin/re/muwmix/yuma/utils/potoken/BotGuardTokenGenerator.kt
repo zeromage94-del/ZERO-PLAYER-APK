@@ -84,20 +84,27 @@ object BotGuardTokenGenerator {
     /** Maximum number of cached player tokens. */
     private const val PLAYER_TOKEN_CACHE_SIZE = 200
 
-    private val httpClient =
-        OkHttpClient
-            .Builder()
+    /** Libera o WebView após 2 min sem novos mints (~180 MB RAM/GPU livres) mantendo os tokens em cache. */
+    private const val ENGINE_IDLE_RELEASE_MS = 120_000L
+
+    private val httpClient by lazy {
+        re.muwmix.yuma.innertube.network.SharedHttpClient
+            .newBuilder()
             .callTimeout(20, TimeUnit.SECONDS)
             .build()
+    }
 
     // ── state ────────────────────────────────────────────────────────
     private var appContext: Context? = null
     private var permanentlyBroken = false
 
     private val mutex = Mutex()
+    private val idleScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+    private var idleReleaseJob: kotlinx.coroutines.Job? = null
     private var engine: BotGuardEngine? = null
     private var engineSessionId: String? = null
     private var cachedSessionToken: String? = null
+    private var cachedSessionExpiry: Instant? = null
     private var engineReady = false
 
     /**
@@ -169,7 +176,11 @@ object BotGuardTokenGenerator {
 
         val cachedResult =
             mutex.withLock {
-                if (!isEngineReadyForSession(sessionId)) return@withLock null
+                val validSession =
+                    engineSessionId == sessionId &&
+                        cachedSessionToken != null &&
+                        cachedSessionExpiry?.let { !Instant.now().isAfter(it) } == true
+                if (!validSession) return@withLock null
                 val cachedPlayer = playerTokenCache[videoId] ?: return@withLock null
                 val sessionToken = cachedSessionToken ?: return@withLock null
                 PoTokenResult(playerToken = cachedPlayer, sessionToken = sessionToken)
@@ -188,9 +199,10 @@ object BotGuardTokenGenerator {
         return try {
             withTimeout(timeout) {
                 val result = mintTokenInternal(ctx, videoId, sessionId, forceNewEngine = false)
-                // Cache the player token
+                // Cache the player token and schedule idle WebView release to save ~180 MB RAM/GPU.
                 mutex.withLock {
                     playerTokenCache[videoId] = result.playerToken
+                    scheduleIdleReleaseLocked()
                 }
                 result
             }
@@ -314,7 +326,9 @@ object BotGuardTokenGenerator {
                 engine = newEngine
                 engineSessionId = sessionId
                 cachedSessionToken = newSessionToken
+                cachedSessionExpiry = Instant.now().plus(50, ChronoUnit.MINUTES)
                 engineReady = true
+                scheduleIdleReleaseLocked()
             }
 
             Triple(
@@ -324,6 +338,24 @@ object BotGuardTokenGenerator {
             )
         }
 
+    private fun scheduleIdleReleaseLocked() {
+        idleReleaseJob?.cancel()
+        idleReleaseJob =
+            idleScope.launch {
+                kotlinx.coroutines.delay(ENGINE_IDLE_RELEASE_MS)
+                mutex.withLock {
+                    if (engine != null) {
+                        Timber.tag(TAG).i("Releasing idle BotGuard WebView (keeping cached tokens)")
+                        withContext(Dispatchers.Main) {
+                            engine?.close()
+                        }
+                        engine = null
+                        engineReady = false
+                    }
+                }
+            }
+    }
+
     private fun isEngineReadyForSession(sessionId: String): Boolean =
         engineReady &&
             engineSessionId == sessionId &&
@@ -331,12 +363,15 @@ object BotGuardTokenGenerator {
             engine?.isExpired == false
 
     private suspend fun destroyEngine() {
+        idleReleaseJob?.cancel()
+        idleReleaseJob = null
         withContext(Dispatchers.Main) {
             engine?.close()
         }
         engine = null
         engineSessionId = null
         cachedSessionToken = null
+        cachedSessionExpiry = null
         engineReady = false
     }
 

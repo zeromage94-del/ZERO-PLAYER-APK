@@ -493,12 +493,14 @@ abstract class InternalDatabase : RoomDatabase() {
                     .addMigrations(*migrations)
                     .addCallback(DatabaseCallback())
                     .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
+                    // SQLite WAL aceita apenas 1 escritor por vez: 1 thread de transação + 2 de leitura
+                    // evita contenção de lock e corta 5 threads permanentes + conexões extras.
                     .setTransactionExecutor(
                         java.util.concurrent.Executors
-                            .newFixedThreadPool(4),
+                            .newSingleThreadExecutor(),
                     ).setQueryExecutor(
                         java.util.concurrent.Executors
-                            .newFixedThreadPool(4),
+                            .newFixedThreadPool(2),
                     ).build()
 
             fun shouldResetDb(t: Throwable): Boolean {
@@ -616,21 +618,23 @@ private class DatabaseCallback : RoomDatabase.Callback() {
     override fun onOpen(db: SupportSQLiteDatabase) {
         super.onOpen(db)
         deletePlaceholderSpotifyMatches(db)
+        // Aplica PRAGMAs direto na conexão aberta (síncrono, < 1 ms) para garantir cache_size e mmap ativos.
+        runCatching {
+            db.query("PRAGMA busy_timeout = 60000").close()
+            db.query("PRAGMA cache_size = -4000").close()
+            db.query("PRAGMA wal_autocheckpoint = 1000").close()
+            db.query("PRAGMA synchronous = NORMAL").close()
+            db.query("PRAGMA temp_store = MEMORY").close()
+            db.query("PRAGMA mmap_size = 33554432").close()
+        }.onFailure { Log.e(TAG, "Failed to set PRAGMA settings", it) }
         val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
         // shutdown() lets the queued task finish, then releases the thread (no leak per onOpen).
         executor.execute {
             try {
-                db.query("PRAGMA busy_timeout = 60000").close()
-                db.query("PRAGMA cache_size = -16000").close()
-                db.query("PRAGMA wal_autocheckpoint = 1000").close()
-                db.query("PRAGMA synchronous = NORMAL").close()
-                db.query("PRAGMA temp_store = MEMORY").close()
-                db.query("PRAGMA mmap_size = 268435456").close()
-
                 cleanupDuplicatePlaylistsOnOpen(db)
                 ensurePlaylistBrowseIdIndex(db)
             } catch (e: Exception) {
-                Log.e(TAG, "Failed to set PRAGMA settings", e)
+                Log.e(TAG, "Failed to run post-open maintenance", e)
             }
         }
         executor.shutdown()
