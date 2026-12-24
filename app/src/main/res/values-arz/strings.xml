@@ -6,7 +6,6 @@
     <string name="albums">الألبومات</string>
     <string name="playlists">قايمات التشغيل</string>
     <string name="history">السجل</string>
-    <string name="stats">إحصائيات</string>
     <string name="mood_and_genres">المود والأنواع</string>
     <string name="account">الحساب</string>
     <string name="quick_picks">اختيارات سريعة</string>
@@ -14,7 +13,6 @@
         <item quantity="one">ولا عنصر مختار</item>
         <item quantity="other">%d عنصر مختار</item>
     </plurals>
-    <string name="speed_dial">اتصال سريع</string>
     <string name="forgotten_favorites">مفضلاتك المنسية</string>
     <string name="keep_listening">كمل سماع</string>
     <string name="your_youtube_playlists">قايمات تشغيل يوتيوب الخاصة بيك</string>
@@ -25,7 +23,6 @@
     <string name="yesterday">امبارح</string>
     <string name="this_week">الأسبوع ده</string>
     <string name="last_week">الأسبوع اللي فات</string>
-    <string name="most_played_songs">اكتر اغاني شغلتها</string>
     <string name="search">البحث</string>
     <string name="search_yt_music">دور في يوتيوب ميوزك…</string>
     <string name="search_library">دور في المكتبة…</string>
@@ -53,7 +50,6 @@
     <string name="more">اكتر</string>
     <string name="remove_from_library">شيل من المكتبة</string>
     <string name="add_to_playlist">ضيفها لقايمة التشغيل</string>
-    <string name="pin_to_speed_dial">ثبتها للتشغيل السريع</string>
     <string name="play_next">شغل اللي بعده</string>
     <string name="add_to_library">ضيف للمكتبة</string>
     <string name="edit">عدّل</string>
@@ -82,10 +78,6 @@
     <plurals name="n_song">
         <item quantity="one">ولا اغنية</item>
         <item quantity="other">أغنية</item>
-    </plurals>
-    <plurals name="n_artist">
-        <item quantity="one">ولا مغني</item>
-        <item quantity="other">مغني</item>
     </plurals>
     <plurals name="n_album">
         <item quantity="one">ولا ألبوم</item>

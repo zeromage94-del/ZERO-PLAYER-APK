@@ -180,18 +180,6 @@ private fun ZeroPaletteOption(selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-// Заглушка экрана создания темы, чтобы не ломать граф навигации в MainActivity
-@Composable
-fun ThemeCreatorScreen(navController: NavController) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val monetEngineToast = stringResource(R.string.monet_engine_active_toast)
-    LaunchedEffect(Unit) {
-        Toast.makeText(context, monetEngineToast, Toast.LENGTH_SHORT).show()
-        navController.navigateUp()
-    }
-    Box(modifier = Modifier.fillMaxSize())
-}
-
 @ThemePreviews
 @Composable
 private fun PalettePickerScreenPreview() {

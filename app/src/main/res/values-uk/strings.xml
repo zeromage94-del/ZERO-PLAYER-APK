@@ -12,7 +12,6 @@
         <item quantity="other">%d вибрано</item>
     </plurals>
     <string name="history">Історія</string>
-    <string name="stats">Статистика</string>
     <string name="mood_and_genres">Настрій та жанри</string>
     <string name="account">Акаунт</string>
     <string name="quick_picks">Швидкий вибір</string>
@@ -26,7 +25,6 @@
     <string name="yesterday">Вчора</string>
     <string name="this_week">Цього тижня</string>
     <string name="last_week">Минулого тижня</string>
-    <string name="most_played_songs">Топ прослуховувань</string>
     <string name="search">Пошук</string>
     <string name="search_yt_music">Пошук на YouTube Music…</string>
     <string name="search_library">Пошук у бібліотеці…</string>
@@ -97,12 +95,6 @@
         <item quantity="many">%d пісень</item>
         <item quantity="other">%d пісень</item>
     </plurals>
-    <plurals name="n_artist">
-        <item quantity="one">%d виконавець</item>
-        <item quantity="few">%d виконавці</item>
-        <item quantity="many">%d виконавців</item>
-        <item quantity="other">%d виконавців</item>
-    </plurals>
     <plurals name="n_album">
         <item quantity="one">%d альбом</item>
         <item quantity="few">%d альбоми</item>
@@ -114,24 +106,6 @@
         <item quantity="few">%d плейлісти</item>
         <item quantity="many">%d плейлістів</item>
         <item quantity="other">%d плейлістів</item>
-    </plurals>
-    <plurals name="n_week">
-        <item quantity="one">%d тиждень</item>
-        <item quantity="few">%d тижні</item>
-        <item quantity="many">%d тижнів</item>
-        <item quantity="other">%d тижнів</item>
-    </plurals>
-    <plurals name="n_month">
-        <item quantity="one">%d місяць</item>
-        <item quantity="few">%d місяці</item>
-        <item quantity="many">%d місяців</item>
-        <item quantity="other">%d місяців</item>
-    </plurals>
-    <plurals name="n_year">
-        <item quantity="one">%d рік</item>
-        <item quantity="few">%d роки</item>
-        <item quantity="many">%d років</item>
-        <item quantity="other">%d років</item>
     </plurals>
     <string name="added_to_playlist">Додано до %s</string>
     <string name="added_n_songs_to_playlist">Додано %1$d пісень до %2$s</string>
@@ -172,9 +146,6 @@
     <string name="repeat_mode_all">Повторити чергу відтворення</string>
     <string name="queue_all_songs">Усі пісні</string>
     <string name="queue_searched_songs">Пісні, які Ви шукали</string>
-    <string name="speed_dial">Швидкий набір</string>
-    <string name="pin_to_speed_dial">Додати до швидкого набору</string>
-    <string name="remove_from_speed_dial">Видалити зі швидкого набору</string>
     <string name="sort_by_most_played">Найбільш відтворювані</string>
     <string name="no_matching_playlists">Не знайдено відповідних плейлистів</string>
     <string name="music_player">Музичний плеєр</string>
@@ -225,10 +196,6 @@
     <string name="wakelock">Підтримувати активний режим процесора під час відтворення</string>
     <string name="wakelock_desc">Запобігає перериванню відтворення музики системою завдяки утриманню блокування пробудження процесора</string>
     <string name="auto_start_on_bluetooth">Автозапуск при підключенні через Bluetooth</string>
-    <string name="external_downloader">Програма для завантаження файлів із зовнішніх джерел</string>
-    <string name="open_with_downloader">Відкрити за допомогою програми-завантажувача</string>
-    <string name="external_downloader_not_installed">Додаток для завантаження ззовні не встановлено</string>
-    <string name="external_downloader_not_configured">Зовнішній завантажувач не налаштований. Налаштуйте його в меню Налаштування → Плеєр.</string>
     <string name="equalizer">Еквалайзер</string>
     <string name="eq_waiting_for_audio_session">Очікування аудіосесії…</string>
     <string name="eq_open_system_equalizer">Відкрити системний еквалайзер</string>
@@ -448,10 +415,6 @@
     <string name="album_cover_desc">Обкладинка альбому</string>
     <string name="top_music_videos">Топ музичних кліпів</string>
     <string name="trending">Тренди</string>
-    <string name="weeks">Тижні</string>
-    <string name="months">Місяці</string>
-    <string name="years">Роки</string>
-    <string name="continuous">Безперервний</string>
     <string name="liked">Сподобалося</string>
     <string name="offline">Завантажені</string>
     <string name="my_top">Мій топ</string>
@@ -498,12 +461,6 @@
         <item quantity="few">%d елементи</item>
         <item quantity="many">%d елементів</item>
         <item quantity="other">%d елементів</item>
-    </plurals>
-    <plurals name="n_time">
-        <item quantity="one">%d раз</item>
-        <item quantity="few">%d рази</item>
-        <item quantity="many">%d разів</item>
-        <item quantity="other">%d разів</item>
     </plurals>
     <string name="default_style">За замовчуванням</string>
     <string name="swipe_song_to_add">Проведіть пальцем по пісні вліво, щоб додати її до черги, або вправо, щоб відтворити її наступною</string>
@@ -573,7 +530,6 @@
         <item quantity="other">%d секунд</item>
     </plurals>
     <string name="settings_section_player_content">Плеєр і контент</string>
-    <string name="year_in_music">Рік у музиці</string>
     <string name="copy">Копіювати</string>
     <string name="backup_in_progress">Триває створення резервної копії</string>
     <string name="restore_in_progress">Відновлення триває</string>

@@ -6,11 +6,7 @@
 
 package re.muwmix.yuma.ui.menu.song
 
-import android.content.ActivityNotFoundException
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import android.widget.Toast
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -28,7 +24,6 @@ import kotlinx.coroutines.launch
 import re.muwmix.yuma.download.DownloadDestinationTracker
 import re.muwmix.yuma.models.toMediaMetadata
 import re.muwmix.yuma.ui.main.LocalDatabase
-import re.muwmix.yuma.ui.trackLink
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -51,11 +46,8 @@ internal fun SongMenuDownloadItems(
     song: Song,
     download: Download?,
     canDownloadFlac: Boolean,
-    externalDownloaderEnabled: Boolean,
-    externalDownloaderPackage: String,
     downloadIndex: Int,
     flacIndex: Int,
-    externalDownloaderIndex: Int,
     mutationItemCount: Int,
     context: Context,
     onDismiss: () -> Unit,
@@ -258,48 +250,5 @@ internal fun SongMenuDownloadItems(
                 )
             }
         }
-    }
-
-    if (externalDownloaderEnabled) {
-        NewMenuItem(
-            headlineContent = { Text(text = stringResource(R.string.open_with_downloader)) },
-            leadingContent = {
-                Icon(
-                    painter = painterResource(R.drawable.download),
-                    contentDescription = null,
-                )
-            },
-            onClick = {
-                onDismiss()
-                val url = trackLink(song.id) ?: return@NewMenuItem
-                if (externalDownloaderPackage.isBlank()) {
-                    Toast
-                        .makeText(
-                            context,
-                            context.getString(R.string.external_downloader_not_configured),
-                            Toast.LENGTH_LONG,
-                        ).show()
-                    return@NewMenuItem
-                }
-                val intent =
-                    Intent(Intent.ACTION_VIEW).apply {
-                        setPackage(externalDownloaderPackage)
-                        data = Uri.parse(url)
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-                try {
-                    context.startActivity(intent)
-                } catch (e: ActivityNotFoundException) {
-                    Toast
-                        .makeText(
-                            context,
-                            context.getString(R.string.external_downloader_not_installed),
-                            Toast.LENGTH_SHORT,
-                        ).show()
-                }
-            },
-            index = externalDownloaderIndex,
-            count = mutationItemCount,
-        )
     }
 }

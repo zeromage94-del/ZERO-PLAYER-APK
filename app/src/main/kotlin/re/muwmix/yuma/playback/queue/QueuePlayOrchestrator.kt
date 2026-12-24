@@ -26,8 +26,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import re.muwmix.yuma.aicontentfilter.FilterAiContentUseCase
-import re.muwmix.yuma.aicontentfilter.LoadAiContentFilterPolicyUseCase
 import re.muwmix.yuma.constants.AutoLoadMoreKey
 import re.muwmix.yuma.constants.HideExplicitKey
 import re.muwmix.yuma.constants.HideVideoKey
@@ -57,8 +55,6 @@ internal class QueuePlayOrchestrator(
     private val delegate: Delegate,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val database: MusicDatabase? = null,
-    private val loadAiContentFilterPolicy: LoadAiContentFilterPolicyUseCase? = null,
-    private val filterAiContent: FilterAiContentUseCase? = null,
 ) {
     interface Delegate : ReadOnlyTimelineDelegate {
         fun cancelIdleStop()
@@ -408,25 +404,12 @@ internal class QueuePlayOrchestrator(
                 if (re.muwmix.yuma.BuildConfig.DEBUG) {
                     PlaybackTiming.log("QUEUE_IO_START", attemptId = attemptId)
                 }
-                val aiPolicy =
-                    if (queue.isAutomaticStream && loadAiContentFilterPolicy != null && filterAiContent != null) {
-                        loadAiContentFilterPolicy()
-                    } else {
-                        null
-                    }
                 val initialStatus = withContext(ioDispatcher) {
                     queue
                         .getInitialStatus()
                         .filterExplicit(hideExplicit)
                         .filterVideo(hideVideo)
                         .filterBlockedArtists(blockedIds, blockedNames)
-                        .let { status ->
-                            if (aiPolicy != null && filterAiContent != null) {
-                                status.filterAiContent { metadata -> filterAiContent.matchesMediaMetadata(metadata, aiPolicy) }
-                            } else {
-                                status
-                            }
-                        }
                 }
                 if (re.muwmix.yuma.BuildConfig.DEBUG) {
                     PlaybackTiming.log(

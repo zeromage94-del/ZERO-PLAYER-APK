@@ -187,6 +187,81 @@ class CarVoiceAndAudioTest {
                 defaultProfileId = CarAudioProfiles.OFF_ID,
                 deviceOverrides = mapOf(CarAudioProfiles.PHONE_SPEAKER_KEY to CarAudioProfiles.PhoneSpeaker.id),
             )
+        assertNotNull(speaker)
         assertEquals(CarAudioProfiles.PhoneSpeaker.id, speaker?.id)
+    }
+
+    @Test
+    fun `detects wake word anywhere in noisy utterance, wake-word-only trigger, and natural playlist phrases`() {
+        // Ruído/letra de fundo antes de "Sentra" no carro
+        val noisy = CarVoiceCommandParser.parse("a musica tocando sentra tocar Creep do Radiohead", wakeWord = "Sentra", requireWakeWord = true)
+        assertTrue(noisy is CarVoiceCommand.PlayQuery)
+        assertEquals("creep radiohead", (noisy as CarVoiceCommand.PlayQuery).query)
+
+        // Apenas palavra de ativação -> dispara abertura do Google Voz
+        assertTrue(CarVoiceCommandParser.isWakeWordOnly("Sentra", wakeWord = "Sentra"))
+        assertTrue(CarVoiceCommandParser.isWakeWordOnly("Ei Centra", wakeWord = "Sentra"))
+        assertTrue(CarVoiceCommandParser.isWakeWordOnly("som de fundo sentra", wakeWord = "Sentra"))
+        assertFalse(CarVoiceCommandParser.isWakeWordOnly("Sentra tocar Creep", wakeWord = "Sentra"))
+        assertFalse(CarVoiceCommandParser.isWakeWordOnly("conversa normal no carro", wakeWord = "Sentra"))
+
+        // Frases naturais de playlist
+        val myPlaylist = CarVoiceCommandParser.parse("Sentra tocar minha playlist de rock", wakeWord = "Sentra", requireWakeWord = true)
+        assertTrue(myPlaylist is CarVoiceCommand.PlayPlaylist)
+        assertEquals("rock", (myPlaylist as CarVoiceCommand.PlayPlaylist).query)
+        assertEquals("tocar playlist rock", CarVoiceCommandParser.toPlaybackSearchText(myPlaylist))
+
+        // Comando de playlist sem nome abre seletor rápido de playlists
+        assertEquals(
+            CarVoiceCommand.ShowPlaylists,
+            CarVoiceCommandParser.parse("Sentra tocar playlist", wakeWord = "Sentra", requireWakeWord = true),
+        )
+
+        // Seleção do melhor candidato dentre alternativas do Google Voz
+        val picked = CarVoiceCommandParser.selectBestCandidate(
+            candidates = listOf("sentra tocar play list tudão", "sentra tocar playlist tudão"),
+            wakeWord = "Sentra",
+            requireWakeWord = true,
+        )
+        assertNotNull(picked)
+        assertTrue(picked!!.second is CarVoiceCommand.PlayPlaylist)
+        assertEquals("tudao", (picked.second as CarVoiceCommand.PlayPlaylist).query)
+    }
+
+    @Test
+    fun `wave detector triggers on both IR proximity wave and Galaxy S25 ambient light shadow wave without false positives`() {
+        val detector = CarWaveDetector()
+
+        // 1) Aceno no sensor de proximidade (5cm -> 0cm -> 5cm em 120ms) dispara
+        assertFalse(detector.onProximitySample(distanceCm = 5f, maxRangeCm = 5f, nowMs = 1_000L))
+        assertFalse(detector.onProximitySample(distanceCm = 0f, maxRangeCm = 5f, nowMs = 1_100L))
+        assertTrue(detector.onProximitySample(distanceCm = 5f, maxRangeCm = 5f, nowMs = 1_220L))
+
+        // Cooldown evita disparo duplicado logo em seguida
+        assertFalse(detector.onProximitySample(distanceCm = 0f, maxRangeCm = 5f, nowMs = 1_500L))
+        assertFalse(detector.onProximitySample(distanceCm = 5f, maxRangeCm = 5f, nowMs = 1_650L))
+
+        // 2) Cobertura prolongada (bolso / suporte por 2s) NÃO dispara
+        assertFalse(detector.onProximitySample(distanceCm = 0f, maxRangeCm = 5f, nowMs = 5_000L))
+        assertFalse(detector.onProximitySample(distanceCm = 5f, maxRangeCm = 5f, nowMs = 7_000L))
+
+        // 3) Aceno por sombra no sensor de luz (Galaxy S25+ com proximidade virtual): 120 lux -> 18 lux -> 115 lux em 180ms
+        val lightDetector = CarWaveDetector()
+        assertFalse(lightDetector.onLightSample(lux = 120f, nowMs = 1_000L))
+        assertFalse(lightDetector.onLightSample(lux = 120f, nowMs = 1_100L))
+        assertFalse(lightDetector.onLightSample(lux = 18f, nowMs = 1_200L))
+        assertTrue(lightDetector.onLightSample(lux = 115f, nowMs = 1_380L))
+
+        // 4) Entrar em túnel (escurece por >2s e só clareia depois) NÃO dispara
+        assertFalse(lightDetector.onLightSample(lux = 120f, nowMs = 5_000L))
+        assertFalse(lightDetector.onLightSample(lux = 8f, nowMs = 5_100L))
+        assertFalse(lightDetector.onLightSample(lux = 8f, nowMs = 7_000L))
+        assertFalse(lightDetector.onLightSample(lux = 120f, nowMs = 7_200L))
+
+        // 5) Cabine escura à noite (5 lux -> 1 lux -> 5 lux) NÃO gera falso positivo
+        val nightDetector = CarWaveDetector()
+        assertFalse(nightDetector.onLightSample(lux = 5f, nowMs = 1_000L))
+        assertFalse(nightDetector.onLightSample(lux = 1f, nowMs = 1_100L))
+        assertFalse(nightDetector.onLightSample(lux = 5f, nowMs = 1_250L))
     }
 }

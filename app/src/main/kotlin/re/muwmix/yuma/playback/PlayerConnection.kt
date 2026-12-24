@@ -89,8 +89,6 @@ class PlayerConnection(
         )
     val mediaMetadata = service.currentMediaMetadata
     val dislikedIds: StateFlow<Set<String>> = service.dislikeStore.dislikedIds
-    val markedAiArtists: StateFlow<List<re.muwmix.yuma.aicontentfilter.MarkedAiArtist>> =
-        service.aiMarkedArtistsStore.markedArtists
     val currentSong =
         mediaMetadata.flatMapLatest { metadata ->
             if (metadata == null) {
@@ -326,14 +324,6 @@ class PlayerConnection(
 
     fun setDislike(songId: String, disliked: Boolean) {
         service.setDislike(songId, disliked)
-    }
-
-    fun markArtistAsAi(artistId: String?, artistName: String) {
-        service.markArtistAsAi(artistId, artistName)
-    }
-
-    fun unmarkArtistAsAi(artistId: String?, artistName: String) {
-        service.unmarkArtistAsAi(artistId, artistName)
     }
 
     fun seekToNext() {

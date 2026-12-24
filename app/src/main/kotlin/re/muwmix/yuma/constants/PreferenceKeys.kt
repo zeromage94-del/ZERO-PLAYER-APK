@@ -73,7 +73,6 @@ val HomeBackgroundParallaxEnabledKey = booleanPreferencesKey("homeBackgroundPara
 val HomeBackgroundParallaxStrengthKey = floatPreferencesKey("homeBackgroundParallaxStrength")
 val HomeBackgroundBrightnessKey = floatPreferencesKey("homeBackgroundBrightness")
 val GraphicsPresetAppliedKey = booleanPreferencesKey("graphicsPresetApplied")
-val RecapDismissedYearKey = intPreferencesKey("recapDismissedYear")
 
 const val SYSTEM_DEFAULT = "SYSTEM_DEFAULT"
 
@@ -93,10 +92,6 @@ val EnableUnisonLyricsKey = booleanPreferencesKey("enableUnisonLyrics")
 val HideExplicitKey = booleanPreferencesKey("hideExplicit")
 val HideVideoKey = booleanPreferencesKey("hideVideo")
 val PreferSongOverVideoKey = booleanPreferencesKey("preferSongOverVideo")
-val AiContentFilterEnabledKey = booleanPreferencesKey("aiContentFilterEnabled")
-val AiContentFilterIncludeModerateKey = booleanPreferencesKey("aiContentFilterIncludeModerate")
-val AiContentFilterLastUpdatedKey = longPreferencesKey("aiContentFilterLastUpdated")
-val AiMarkedArtistEntriesKey = stringSetPreferencesKey("aiMarkedArtistEntries")
 val ProxyEnabledKey = booleanPreferencesKey("proxyEnabled")
 val ProxyHostKey = stringPreferencesKey("proxyHost")
 val ProxyPortKey = intPreferencesKey("proxyPort")
@@ -240,13 +235,11 @@ val CarEqDeviceMapJsonKey = stringPreferencesKey("carEqDeviceMapJson")
 val CarEqCustomCurvesJsonKey = stringPreferencesKey("carEqCustomCurvesJson")
 val CarVoiceWakeWordKey = stringPreferencesKey("carVoiceWakeWord")
 val CarVoiceHandsFreeKey = booleanPreferencesKey("carVoiceHandsFree")
-val CarNightDimKey = booleanPreferencesKey("carNightDim")
+val CarWaveGestureKey = booleanPreferencesKey("carWaveGesture")
 val CarNightModeKey = stringPreferencesKey("carNightMode")
 val StopMusicOnTaskClearKey = booleanPreferencesKey("stopMusicOnTaskClear")
 val WakelockKey = booleanPreferencesKey("wakelock")
 val ArtistSeparatorsKey = stringPreferencesKey("artistSeparators")
-val ExternalDownloaderEnabledKey = booleanPreferencesKey("externalDownloaderEnabled")
-val ExternalDownloaderPackageKey = stringPreferencesKey("externalDownloaderPackage")
 val PlaylistTagsFilterKey = stringPreferencesKey("playlistTagsFilter")
 val ShowHomeCategoryChipsKey = booleanPreferencesKey("showHomeCategoryChips")
 val ShowTagsInLibraryKey = booleanPreferencesKey("showTagsInLibrary")
@@ -332,7 +325,6 @@ val LastSpotifySyncKey = longPreferencesKey("lastSpotifySync")
 val QuickPicksKey = stringPreferencesKey("discover")
 
 val NewsLastReadTimestampKey = longPreferencesKey("news_last_read_timestamp")
-val SpeedDialSongIdsKey = stringPreferencesKey("speedDialSongIds")
 val PreferredLyricsProviderKey = stringPreferencesKey("lyricsProvider")
 val LyricsProviderOrderKey = stringPreferencesKey("lyricsProviderOrder")
 
@@ -546,7 +538,6 @@ val SpotifyProfileTopTracksKey = stringPreferencesKey("spotify_profile_top_track
 val SpotifyProfileArtistsKey = stringPreferencesKey("spotify_profile_artists_json")
 val SpotifyProfileSectionsKey = stringPreferencesKey("spotify_profile_sections_json")
 val SpotifyProfileCacheTsKey = longPreferencesKey("spotify_profile_cache_ts")
-val UseSpotifySearchKey = booleanPreferencesKey("use_spotify_search")
 val SpotifySyncLikesKey = booleanPreferencesKey("spotify_sync_likes")
 val HideYtmLikedSongsKey = booleanPreferencesKey("hide_ytm_liked_songs")
 val EnableLosslessKey = booleanPreferencesKey("enable_lossless")
@@ -695,13 +686,7 @@ enum class UpdateChannel {
     DAILY_NIGHTLY,
 }
 
-val SponsorBlockEnabledKey = booleanPreferencesKey("sponsorBlockEnabled")
-val SponsorBlockCategoriesKey = stringSetPreferencesKey("sponsorBlockCategories")
-val SponsorBlockApiUrlKey = stringPreferencesKey("sponsorBlockApiUrl")
-
 val DeviceAudioProfilesKey = stringPreferencesKey("deviceAudioProfiles")
 val DislikedSongIdsKey = stringSetPreferencesKey("dislikedSongIds")
 val SleepTimerFadeKey = booleanPreferencesKey("sleepTimerFade")
-val KaraokeKey = booleanPreferencesKey("karaoke")
-val KaraokeModelKey = stringPreferencesKey("karaokeModel")
 val QobuzPinnedTracksKey = stringPreferencesKey("qobuzPinnedTracks")

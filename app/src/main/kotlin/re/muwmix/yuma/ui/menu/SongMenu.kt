@@ -35,10 +35,7 @@ import re.muwmix.yuma.ui.main.LocalDownloadUtil
 import re.muwmix.yuma.ui.main.LocalPlayerConnection
 import re.muwmix.yuma.ui.main.LocalSyncUtils
 import re.muwmix.yuma.constants.ArtistSeparatorsKey
-import re.muwmix.yuma.constants.ExternalDownloaderEnabledKey
-import re.muwmix.yuma.constants.ExternalDownloaderPackageKey
 import re.muwmix.yuma.constants.LikeSource
-import re.muwmix.yuma.constants.SpeedDialSongIdsKey
 import re.muwmix.yuma.db.entities.ArtistEntity
 import re.muwmix.yuma.db.entities.Event
 import re.muwmix.yuma.db.entities.PlaylistSong
@@ -52,9 +49,6 @@ import re.muwmix.yuma.ui.menu.song.SongMenuHeader
 import re.muwmix.yuma.ui.menu.song.SongMenuSelectArtistDialog
 import re.muwmix.yuma.ui.menu.song.rememberSongMenuSplitArtists
 import re.muwmix.yuma.utils.LikeSourceResolver
-import re.muwmix.yuma.utils.SpeedDialPin
-import re.muwmix.yuma.utils.SpeedDialPinType
-import re.muwmix.yuma.utils.parseSpeedDialPins
 import re.muwmix.yuma.utils.rememberCanDownloadFlac
 import re.muwmix.yuma.utils.rememberPreference
 import re.muwmix.yuma.ui.screens.playlist.CachePlaylistViewModel
@@ -90,16 +84,7 @@ fun SongMenu(
     )
 
     val (artistSeparators) = rememberPreference(ArtistSeparatorsKey, defaultValue = ",;/&")
-    val (externalDownloaderEnabled) = rememberPreference(ExternalDownloaderEnabledKey, defaultValue = false)
-    val (externalDownloaderPackage) = rememberPreference(ExternalDownloaderPackageKey, defaultValue = "")
     val canDownloadFlac = rememberCanDownloadFlac()
-    val (speedDialSongIds, onSpeedDialSongIdsChange) = rememberPreference(SpeedDialSongIdsKey, "")
-    val speedDialPins = remember(speedDialSongIds) { parseSpeedDialPins(speedDialSongIds) }
-    val songPin = remember(song.id) { SpeedDialPin(type = SpeedDialPinType.SONG, id = song.id) }
-    val isInSpeedDial =
-        remember(speedDialPins, songPin) {
-            speedDialPins.any { it.type == songPin.type && it.id == songPin.id }
-        }
 
     val orderedArtists by produceState(initialValue = emptyList<ArtistEntity>(), song) {
         withContext(Dispatchers.IO) {
@@ -191,13 +176,8 @@ fun SongMenu(
         playlistBrowseId = playlistBrowseId,
         isFromCache = isFromCache,
         isLocalSong = isLocalSong,
-        isInSpeedDial = isInSpeedDial,
-        songPin = songPin,
-        speedDialPins = speedDialPins,
         download = download,
         canDownloadFlac = canDownloadFlac,
-        externalDownloaderEnabled = externalDownloaderEnabled,
-        externalDownloaderPackage = externalDownloaderPackage,
         rotationAnimation = rotationAnimation,
         splitArtists = splitArtists,
         cacheViewModel = cacheViewModel,
@@ -207,7 +187,6 @@ fun SongMenu(
         bottomSheetPageState = bottomSheetPageState,
         navController = navController,
         context = context,
-        onSpeedDialSongIdsChange = onSpeedDialSongIdsChange,
         onShowChoosePlaylistDialog = { showChoosePlaylistDialog = true },
         onShowEditDialog = { showEditDialog = true },
         onShowSelectArtistDialog = { showSelectArtistDialog = true },

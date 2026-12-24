@@ -24,8 +24,6 @@ import re.muwmix.yuma.ui.component.PreferenceGroup
 import re.muwmix.yuma.ui.component.SwitchPreference
 import re.muwmix.yuma.ui.screens.settings.components.playerAwareBottomPadding
 import re.muwmix.yuma.ui.settings.SettingsDimensions
-import re.muwmix.yuma.sponsorblock.SponsorBlockCategoryUiModel
-import re.muwmix.yuma.sponsorblock.SponsorBlockSettingsScreenState
 
 @Composable
 internal fun PlayerBehaviorSection(
@@ -104,14 +102,6 @@ internal fun PlayerSettingsContent(
     state: PlayerSettingsUiState,
     actions: PlayerSettingsUiActions,
     modifier: Modifier = Modifier,
-    sponsorBlockState: SponsorBlockSettingsScreenState = SponsorBlockSettingsScreenState.Loading,
-    onSponsorBlockEnabledChange: (Boolean) -> Unit = {},
-    onCategorySheetOpen: () -> Unit = {},
-    onCategorySheetDismiss: () -> Unit = {},
-    onCategoryCheckedChange: (SponsorBlockCategoryUiModel, Boolean) -> Unit = { _, _ -> },
-    onCategorySelectionConfirm: () -> Unit = {},
-    onApiUrlEditorOpen: () -> Unit = {},
-    onRetry: () -> Unit = {},
 ) {
     Column(
         modifier = modifier,
@@ -120,13 +110,10 @@ internal fun PlayerSettingsContent(
             item {
                 PreferenceEntry(
                     title = { Text(stringResource(R.string.audio_quality_sources_title)) },
-                    description = when {
-                        state.playbackSource == PlaybackSource.FLAC && state.flacStreamingQuality == FlacQuality.MP3_320 ->
-                            stringResource(R.string.source_mp3_320)
-                        state.playbackSource == PlaybackSource.FLAC ->
-                            stringResource(R.string.source_flac)
-                        else ->
-                            stringResource(R.string.source_yt_music)
+                    description = if (state.playbackSource == PlaybackSource.FLAC) {
+                        stringResource(R.string.source_flac)
+                    } else {
+                        stringResource(R.string.source_yt_music)
                     },
                     icon = { Icon(painterResource(R.drawable.graphic_eq), null) },
                     showChevron = true,
@@ -136,16 +123,6 @@ internal fun PlayerSettingsContent(
         }
         PlayerAudioSection(state = state, actions = actions)
         PlayerCrossfadeSection(state = state, actions = actions)
-        PlayerSponsorBlockSection(
-            state = sponsorBlockState,
-            onEnabledChange = onSponsorBlockEnabledChange,
-            onCategorySheetOpen = onCategorySheetOpen,
-            onCategorySheetDismiss = onCategorySheetDismiss,
-            onCategoryCheckedChange = onCategoryCheckedChange,
-            onCategorySelectionConfirm = onCategorySelectionConfirm,
-            onApiUrlEditorOpen = onApiUrlEditorOpen,
-            onRetry = onRetry,
-        )
         PlayerBehaviorSection(state = state, actions = actions)
     }
 }

@@ -18,11 +18,9 @@
         <item quantity="other">%d എണ്ണങ്ങൾ തിരഞ്ഞെടുത്തു</item>
     </plurals>
     <string name="history">ഹിസ്റ്ററി</string>
-    <string name="stats">കണക്കുകൾ</string>
     <string name="mood_and_genres">മൂഡും സംഗീത ശൈലികളും</string>
     <string name="account">അക്കൗണ്ട്</string>
     <string name="quick_picks">പെട്ടെന്നുള്ള തിരഞ്ഞെടുപ്പുകൾ</string>
-    <string name="speed_dial">സ്പീഡ് ഡയൽ</string>
     <string name="forgotten_favorites">മറന്നുപോയ പ്രിയപ്പെട്ടവ</string>
     <string name="keep_listening">കേൾക്കുന്നത് തുടരുക</string>
     <string name="your_youtube_playlists">നിങ്ങളുടെ യൂട്യൂബ് പ്ലേലിസ്റ്റുകൾ</string>
@@ -33,7 +31,6 @@
     <string name="yesterday">ഇന്നലെ</string>
     <string name="this_week">ഈ ആഴ്ച</string>
     <string name="last_week">കഴിഞ്ഞ ആഴ്ച</string>
-    <string name="most_played_songs">ഏറ്റവും കൂടുതൽ കേട്ട പാട്ടുകൾ</string>
     <string name="search">തിരയുക</string>
     <string name="search_yt_music">യൂട്യൂബ് മ്യൂസിക്കിൽ തിരയുക</string>
     <string name="search_library">ലൈബ്രറിയിൽ തിരയുക</string>

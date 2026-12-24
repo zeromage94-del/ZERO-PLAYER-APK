@@ -12,7 +12,6 @@ internal fun findTabForRoute(route: String?): Screens? {
         // Library sub-routes (e.g. Cache playlist, local library screens)
         route == "local_songs" ||
             route == "history" ||
-            route == "stats" ||
             route == "spotify_liked_songs" ||
             route.startsWith("cache_playlist") ||
             route.startsWith("local_playlist") ||
@@ -29,7 +28,6 @@ internal fun findTabForRoute(route: String?): Screens? {
         // Home sub-routes
         route == "account" ||
             route == "new_release" ||
-            route.startsWith("year_in_music") ||
             route == "news" ||
             route.startsWith("view_news") -> Screens.Home
 

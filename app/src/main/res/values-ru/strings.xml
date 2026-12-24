@@ -20,7 +20,6 @@
         <item quantity="other">%d выбрано</item>
     </plurals>
     <string name="history">История</string>
-    <string name="stats">Статистика</string>
     <string name="mood_and_genres">Настроения и Жанры</string>
     <string name="account">Аккаунт</string>
     <string name="quick_picks">Быстрый выбор</string>
@@ -34,7 +33,6 @@
     <string name="yesterday">Вчера</string>
     <string name="this_week">На этой неделе</string>
     <string name="last_week">На последней неделе</string>
-    <string name="most_played_songs">Самые прослушиваемые песни</string>
     <string name="search">Поиск</string>
     <string name="search_yt_music">Поиск на YouTube Music…</string>
     <string name="search_library">Поиск в библиотеке…</string>
@@ -121,12 +119,6 @@
         <item quantity="many">%d песен</item>
         <item quantity="other">%d песен</item>
     </plurals>
-    <plurals name="n_artist">
-        <item quantity="one">%d исполнитель</item>
-        <item quantity="few">%d исполнителя</item>
-        <item quantity="many">%d исполнителей</item>
-        <item quantity="other">%d исполнителей</item>
-    </plurals>
     <plurals name="n_album">
         <item quantity="one">%d альбом</item>
         <item quantity="few">%d альбома</item>
@@ -138,24 +130,6 @@
         <item quantity="few">%d плейлиста</item>
         <item quantity="many">%d плейлистов</item>
         <item quantity="other">%d плейлистов</item>
-    </plurals>
-    <plurals name="n_week">
-        <item quantity="one">%d неделя</item>
-        <item quantity="few">%d недели</item>
-        <item quantity="many">%d недель</item>
-        <item quantity="other">%d недель</item>
-    </plurals>
-    <plurals name="n_month">
-        <item quantity="one">%d месяц</item>
-        <item quantity="few">%d месяца</item>
-        <item quantity="many">%d месяцев</item>
-        <item quantity="other">%d месяцев</item>
-    </plurals>
-    <plurals name="n_year">
-        <item quantity="one">%d год</item>
-        <item quantity="few">%d года</item>
-        <item quantity="many">%d лет</item>
-        <item quantity="other">%d лет</item>
     </plurals>
     <string name="added_to_playlist">Добавлено в %s</string>
     <string name="added_n_songs_to_playlist">Добавлено %1$d песен в %2$s</string>
@@ -283,24 +257,6 @@
     <string name="enable_lrclib">Включить провайдера текста песен LrcLib</string>
     <string name="hide_explicit">Скрывать нецензурный контент</string>
     <string name="hide_video">Скрывать музыкальные клипы</string>
-    <string name="ai_content_filter">Фильтр ИИ-контента</string>
-    <string name="ai_content_filter_hide">Скрывать ИИ-контент</string>
-    <string name="ai_content_filter_hide_summary">Скрывать треки, видео, альбомы, исполнителей и плейлисты подтвержденных ИИ-каналов на главной и в поиске</string>
-    <string name="ai_content_filter_moderate">Включать каналы с умеренной вероятностью</string>
-    <string name="ai_content_filter_moderate_summary">Также скрывать каналы, которые с высокой вероятностью используют ИИ-контент</string>
-    <string name="ai_content_filter_update">Обновить списки каналов</string>
-    <string name="ai_content_filter_list_counts">Подтвержденные: %1$d · Умеренные: %2$d</string>
-    <string name="ai_content_filter_updated">Списки ИИ-каналов обновлены</string>
-    <string name="ai_content_filter_update_failed">Не удалось обновить списки ИИ-каналов. Предыдущие списки останутся активными.</string>
-    <string name="ai_content_filter_mark_artist">Пометить исполнителя как ИИ</string>
-    <string name="ai_content_filter_unmark_artist">Снять метку ИИ с исполнителя</string>
-    <string name="ai_content_filter_artist_marked">%1$s помечен как ИИ</string>
-    <string name="ai_content_filter_marked_artists">Исполнители, помеченные вручную</string>
-    <string name="ai_content_filter_marked_artists_count">Отмечено: %1$d</string>
-    <string name="ai_content_filter_marked_artists_empty">Нет отмеченных вручную ИИ-исполнителей</string>
-    <string name="ai_content_filter_remove_mark">Убрать метку ИИ</string>
-    <string name="ai_content_filter_not_downloaded">Списки еще не загружены</string>
-    <string name="ai_content_filter_last_updated">Обновлено: %1$s</string>
     <string name="backup_restore">Резервное копирование и восстановление</string>
     <string name="action_backup">Создать резервную копию</string>
     <string name="action_restore">Восстановить</string>
@@ -449,9 +405,6 @@
     <string name="open_account_before_extract">Откройте и войдите в аккаунт на youtube.com/account перед извлечением</string>
     <string name="token_copied">Токен скопирован в буфер обмена</string>
     <string name="extracting_from_url">Извлечение токенов по ссылке…</string>
-    <string name="speed_dial">Быстрый набор</string>
-    <string name="pin_to_speed_dial">Закрепить на быстром наборе</string>
-    <string name="remove_from_speed_dial">Убрать с быстрого набора</string>
     <string name="sort_by_most_played">Наиболее прослушиваемые</string>
     <string name="sort_order_ascending">По возрастанию</string>
     <string name="sort_order_descending">По убыванию</string>
@@ -488,10 +441,6 @@
     <string name="proxy_connection_failed">Подключение прокси провалилось: %s</string>
     <string name="wakelock">Держать ЦП в состоянии бодрствования во время воспроизведения</string>
     <string name="wakelock_desc">Не даёт системе прервать музыку блокируя бодрствование процессора</string>
-    <string name="external_downloader">Внешний загрузчик</string>
-    <string name="open_with_downloader">Открыть с помощью загрузчика</string>
-    <string name="external_downloader_not_installed">Внешнее приложение-загрузчик не установлено</string>
-    <string name="external_downloader_not_configured">Не настроено ни одного внешнего загрузчика. Настройте один в Настройки → Плеер.</string>
     <string name="tap_to_activate_equalizer">Нажмите для активации эквалайзера</string>
     <string name="updates_subtitle_stable">Стабильные релизы и заметки релиза</string>
     <string name="updates_subtitle_nightly">Ночные сборки и последние коммиты разработки</string>
@@ -527,20 +476,6 @@
     <string name="download_apk">Скачать APK</string>
     <string name="all_releases_github">Все релизы на GitHub</string>
     <string name="voice_search">Голосовой поиск</string>
-    <string name="sponsor_block_group">SponsorBlock</string>
-    <string name="sponsor_block_use">Использовать SponsorBlock</string>
-    <string name="sponsor_block_categories">Категории</string>
-    <string name="sponsor_block_categories_desc">Выберите категории для пропуска</string>
-    <string name="sponsor_block_api_url">URL API SponsorBlock</string>
-    <string name="sponsor_block_music_off_topic">Немузыкальные фрагменты</string>
-    <string name="sponsor_block_sponsors">Спонсорские интеграции</string>
-    <string name="sponsor_block_intro">Вступление (Intro)</string>
-    <string name="sponsor_block_outro">Концовка (Outro)</string>
-    <string name="sponsor_block_self_promotions">Самореклама</string>
-    <string name="sponsor_block_previews">Анонсы и превью</string>
-    <string name="sponsor_block_fillers">Филлеры</string>
-    <string name="sponsor_block_subscription_reminders">Напоминания о подписке</string>
-    <string name="sponsor_block_hooks">Хуки и приветствия</string>
     <string name="hide_playlist_confirm">Скрыть «%1$s» из библиотеки?</string>
     <string name="error_malformed_stream">Ошибка источника</string>
     <string name="sort_ascending">По возрастанию</string>
@@ -551,9 +486,6 @@
     <string name="onboarding_permission_audio_settings_title">Аудионастройки и вибрация</string>
     <string name="device_volume_zero_playback_paused">Воспроизведение на паузе: громкость устройства 0. Увеличьте её, чтобы продолжить.</string>
     <string name="home_screen_provider">Главный экран</string>
-    <string name="app_icon_identifier">ID %1$s</string>
-    <string name="app_icon_community_notice">Значки сообщества создаются пользователями и могут со временем меняться.</string>
-    <string name="app_icon_builtin">Встроенные</string>
     <string name="ip_rotation_loading">Загрузка списка прокси</string>
     <string name="hidden_playlists_description">Здесь появятся плейлисты, скрытые из библиотеки</string>
     <string name="more_label">Ещё</string>
@@ -561,7 +493,6 @@
     <string name="providers">Провайдеры</string>
     <string name="action_reset">СБРОС</string>
     <string name="selection_title">Выбор</string>
-    <string name="stats_axis_12pm">12:00</string>
     <string name="onboarding_permission_audio_settings_desc">Настраивать поведение аудио при воспроизведении и давать лёгкую тактильную отдачу.</string>
     <string name="debug_restart">Перезапустить</string>
     <string name="on_device">На устройстве</string>
@@ -594,7 +525,6 @@
     <string name="lossless_integration">Lossless / FLAC</string>
     <string name="library_top_mixes_failed">Не удалось создать топ-миксы</string>
     <string name="onboarding_permission_app_installation_desc">Устанавливать скачанные APK-обновления из Zero Player.</string>
-    <string name="unpin_track">Открепить трек</string>
     <string name="update_download_telegram">Нажмите, чтобы скачать из Telegram</string>
     <string name="edit_lyrics_desc">Вручную изменить строки текста этого трека</string>
     <string name="home_background_brightness">Яркость</string>
@@ -606,12 +536,10 @@
     <string name="sort_z_to_a">Я → А</string>
     <string name="home_provider_spotify">Spotify</string>
     <string name="oldest_first">Сначала старые</string>
-    <string name="pin_to_speed_dial_title">Закрепить в быстром наборе</string>
     <string name="font_preference_default">По умолчанию</string>
     <string name="theme_standard_desc">Текущая: Стандартная\nКомпактная карточка плеера.</string>
     <string name="next_track">Следующий трек</string>
     <string name="unsaved_account_dialog_cancel">Отменить вход</string>
-    <string name="stats_axis_12am">00:00</string>
     <string name="edit_lyrics">Редактировать текст</string>
     <string name="tap_to_delete_offline_cache">Нажмите, чтобы удалить оффлайн-кеш</string>
     <string name="import_failed_items_title">Элементы с ошибками:</string>
@@ -620,12 +548,10 @@
     <string name="haptics">Вибрация</string>
     <string name="unsaved_account_dialog_no_thanks">Нет, спасибо</string>
     <string name="play_time">Время прослушивания</string>
-    <string name="external_downloader_row_desc">Открыть во внешнем менеджере загрузок</string>
     <string name="mini_album_art">Мини-обложка альбома</string>
     <string name="widget_top_song_summary">Топ за последнее время: %1$s</string>
     <string name="about_and_support">О приложении и поддержка</string>
     <string name="enable_unison_lyrics">Включить тексты Unison</string>
-    <string name="app_icon_builtin_description">Оригинальный значок Zero Player</string>
     <string name="font_preference_desc">Выберите источник шрифта приложения</string>
     <string name="custom_order">Свой порядок</string>
     <string name="enable_lossless">Включить Lossless</string>
@@ -639,7 +565,6 @@
     <string name="updates_channel_warning_intro">Zero Player предлагает два канала загрузки сборок:</string>
     <string name="export">Экспорт</string>
     <string name="more_visual_effects_coming_soon">Скоро будет больше визуальных эффектов...</string>
-    <string name="app_icon_empty">Значки приложения недоступны</string>
     <string name="updates_daily_channel_confirmation">Переключитесь на канал Daily, чтобы получать обновления из репозитория daily-nightly.\n\nЕжедневные сборки публикуются автоматически каждый день из последней ветки разработки.\nОбратите внимание: загрузка напрямую с GitHub обходит дополнительную проверку магазина, из которого вы, возможно, изначально устанавливали приложение.</string>
     <string name="widget_listening_time_empty">Времени прослушивания пока нет</string>
     <string name="onboarding_permission_playback_service_title">Фоновое воспроизведение</string>
@@ -648,14 +573,12 @@
     <string name="error_with_message">Ошибка: %1$s</string>
     <string name="onboarding_version_label">Версия %1$s</string>
     <string name="library_artists_subtitle">Все ваши исполнители в одном месте</string>
-    <string name="app_icon">Значок приложения</string>
     <string name="import_total_processed">Всего обработано: %1$d</string>
     <string name="display">Отображение</string>
     <string name="spotify_top_artists">Топ исполнителей</string>
     <string name="youtube_synced">Синхр. с YouTube</string>
     <string name="tap_to_cancel">Нажмите, чтобы отменить</string>
     <string name="spotify_new_releases">Новые релизы</string>
-    <string name="app_icon_change_failed">Не удалось сменить значок приложения</string>
     <string name="personal_label">Личное</string>
     <string name="onboarding_finish">Начать слушать</string>
     <string name="spotify_made_for_you">Сделано для вас</string>
@@ -666,7 +589,6 @@
         <item quantity="other">%d прослушиваний</item>
     </plurals>
     <string name="action_go">Перейти</string>
-    <string name="app_icon_community">Значок от сообщества</string>
     <string name="repeat">Повтор</string>
     <string name="debug_share_logs">Поделиться журналами</string>
     <string name="select_language">Выбрать язык</string>
@@ -747,7 +669,6 @@
     <string name="ambient_glow">Фоновое свечение</string>
     <string name="live_background">Живой фон</string>
     <string name="live_background_desc">Мягкий переливающийся градиент обложки</string>
-    <string name="app_icon_default">По умолчанию</string>
     <string name="no_playlists_yet">Плейлистов пока нет</string>
     <string name="onboarding_welcome_title">Добро пожаловать в Zero Player</string>
     <string name="recently_played">Недавно прослушано</string>
@@ -809,9 +730,7 @@
     <string name="updates_channel_warning_nightly_title">Ночные сборки</string>
     <string name="sort_a_to_z">А → Я</string>
     <string name="library_top_mixes_refresh">Обновить миксы</string>
-    <string name="remove_from_speed_dial_title">Убрать из быстрого набора</string>
     <string name="import_success_count">Успешно импортировано: %1$d</string>
-    <string name="app_icon_available">Доступные значки</string>
     <string name="more_playlists_desc">Больше плейлистов</string>
     <string name="tracks_count_label">Количество треков</string>
     <string name="onboarding_permission_notifications_desc">Показывать управление воспроизведением и музыкальную активность в шторке уведомлений.</string>
@@ -826,13 +745,9 @@
     <string name="track_details_desc">Кодек, битрейт, сведения о файле</string>
     <string name="start_radio_title">Запустить радио</string>
     <string name="force_high_refresh_rate">Принудительно высокая частота обновления</string>
-    <string name="stats_axis_6am">06:00</string>
     <string name="ip_rotation_refreshing">Обновление IP</string>
     <string name="max_supported_refresh_rate">Максимум: %1$d Гц</string>
     <string name="longest_duration">Сначала длинные</string>
-    <string name="stats_axis_6pm">18:00</string>
-    <string name="pin_track">Закрепить трек</string>
-    <string name="app_icon_current">Текущий значок</string>
     <string name="system_equalizer_not_found">Системный эквалайзер не найден на этом устройстве</string>
     <string name="add">Добавить</string>
     <string name="add_another_account">Добавить другой аккаунт</string>
@@ -841,15 +756,8 @@
     <string name="spotify_integration">Spotify</string>
     <string name="show_hidden_playlists">Показать скрытые</string>
     <string name="sync_offset">Смещение синхронизации</string>
-    <plurals name="app_icon_count">
-        <item quantity="one">%d значок</item>
-        <item quantity="few">%d значка</item>
-        <item quantity="many">%d значков</item>
-        <item quantity="other">%d значков</item>
-    </plurals>
     <string name="onboarding_permission_unavailable">Недоступно</string>
     <string name="your_artists">Ваши исполнители</string>
-    <string name="app_icon_load_failed">Не удалось загрузить значки приложения</string>
     <string name="downloading_ellipsis">Загрузка...</string>
     <string name="custom_font_desc">Выберите шрифт .ttf</string>
     <string name="home_background_parallax_strength">Сила параллакса</string>
@@ -885,10 +793,6 @@
     <string name="album_cover_desc">Обложка</string>
     <string name="top_music_videos">Топ музыкальных клипов</string>
     <string name="trending">В тренде</string>
-    <string name="weeks">Недели</string>
-    <string name="months">Месяцы</string>
-    <string name="years">Годы</string>
-    <string name="continuous">По порядку</string>
     <string name="liked">Понравившиеся</string>
     <string name="offline">Скачанные</string>
     <string name="my_top">Мой топ</string>
@@ -930,12 +834,6 @@
         <item quantity="few">%d элементов</item>
         <item quantity="many">%d элементов</item>
         <item quantity="other">%d элементов</item>
-    </plurals>
-    <plurals name="n_time">
-        <item quantity="one">%d раз</item>
-        <item quantity="few">%d раза</item>
-        <item quantity="many">%d раз</item>
-        <item quantity="other">%d раз</item>
     </plurals>
     <string name="default_style">По умолчанию</string>
     <string name="assign_tags_to_playlists">Присвоить к плейлистам</string>
@@ -998,7 +896,6 @@
     <string name="empty_playlist">Пустой Плейлист</string>
     <string name="empty_playlist_desc">Этот плейлист не содержит никаких песен</string>
     <string name="settings_section_player_content">Плеер и контент</string>
-    <string name="year_in_music">Год в Музыке</string>
     <string name="playlist_private_title">Этот плейлист был приватным</string>
     <string name="playlist_private_desc">У вас нет доступа к этому плейлисту.</string>
     <string name="copy">Скопировать</string>
@@ -1348,6 +1245,5 @@
     <string name="qobuz_login_free">Требуется платная подписка Qobuz</string>
     <string name="qobuz_login_error">Не удалось войти в Qobuz</string>
     <string name="low_data_mode_description">Снижает расход мобильного трафика: низкокачественные потоки и отключение кеша воспроизведения, canvas и фоновой предзагрузки текстов в лимитных сетях.</string>
-    <string name="account_integrations_summary">Discord, Last.fm, Libre.fm, ListenBrainz</string>
     <string name="restore_options_title">Что восстановить?</string>
 </resources>

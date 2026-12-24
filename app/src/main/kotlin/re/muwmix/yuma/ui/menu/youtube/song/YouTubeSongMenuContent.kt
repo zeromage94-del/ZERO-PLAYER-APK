@@ -32,9 +32,6 @@ internal fun YouTubeSongMenuContent(
     librarySong: Song?,
     download: Download?,
     splitArtists: List<YouTubeSongSplitArtist>,
-    isInSpeedDial: Boolean,
-    externalDownloaderEnabled: Boolean,
-    externalDownloaderPackage: String,
     database: MusicDatabase,
     playerConnection: PlayerConnection,
     coroutineScope: CoroutineScope,
@@ -43,7 +40,6 @@ internal fun YouTubeSongMenuContent(
     context: Context,
     onDismiss: () -> Unit,
     onAddToPlaylist: () -> Unit,
-    onToggleSpeedDial: () -> Unit,
     onShowSelectArtistDialog: () -> Unit,
 ) {
     LazyColumn(
@@ -75,14 +71,12 @@ internal fun YouTubeSongMenuContent(
         }
 
         item {
-            YouTubeSongLibraryAndSpeedDialSection(
+            YouTubeSongLibrarySection(
                 song = song,
                 librarySong = librarySong,
-                isInSpeedDial = isInSpeedDial,
                 database = database,
                 coroutineScope = coroutineScope,
                 context = context,
-                onToggleSpeedDial = onToggleSpeedDial,
             )
         }
 
@@ -94,8 +88,6 @@ internal fun YouTubeSongMenuContent(
             YouTubeSongDownloadSection(
                 song = song,
                 download = download,
-                externalDownloaderEnabled = externalDownloaderEnabled,
-                externalDownloaderPackage = externalDownloaderPackage,
                 database = database,
                 context = context,
                 onDismiss = onDismiss,

@@ -22,6 +22,7 @@ sealed interface CarVoiceCommand {
         val hadWakeWord: Boolean = false,
     ) : CarVoiceCommand
 
+    data object ShowPlaylists : CarVoiceCommand
     data object StartRadio : CarVoiceCommand
     data object DownloadCurrent : CarVoiceCommand
     data object Next : CarVoiceCommand
@@ -34,7 +35,9 @@ sealed interface CarVoiceCommand {
 
 /**
  * Interpreta comandos de voz em português e inglês para o Modo Carro:
- * - Suporta palavra de ativação configurável (ex.: "Sentra, tocar Creep do Radiohead", "Ei Sentra, próxima").
+ * - Suporta palavra de ativação configurável (ex.: "Sentra, tocar Creep do Radiohead", "Sentra tocar playlist Tudão").
+ * - Reconhece a palavra de ativação mesmo com ruído/palavras antes dela (comum com música tocando no carro).
+ * - Detecta quando o usuário falou apenas a palavra de ativação ("Sentra") para abrir imediatamente o Google Voz.
  * - Extrai modificadores ("no YouTube", "nos downloads", "na fila / próxima música").
  * - Fornece pontuação multi-palavra para localizar faixas nos downloads locais mesmo quando título e artista vêm juntos.
  */
@@ -53,6 +56,21 @@ object CarVoiceCommandParser {
     private val RESUME_EXACT = setOf("continuar", "continua", "retomar", "retoma", "tocar", "toca", "play", "resume")
     private val LIKE_EXACT = setOf("curtir", "curte", "favoritar", "favorita", "gostei", "like")
     private val SHUFFLE_EXACT = setOf("aleatorio", "modo aleatorio", "embaralhar", "embaralha", "shuffle")
+    private val SHOW_PLAYLISTS_EXACT = setOf(
+        "playlist",
+        "playlists",
+        "tocar playlist",
+        "toca playlist",
+        "abrir playlist",
+        "abre playlist",
+        "abrir playlists",
+        "abre playlists",
+        "minhas playlists",
+        "ver playlists",
+        "mostrar playlists",
+        "open playlists",
+        "show playlists",
+    )
     private val RADIO_EXACT = setOf(
         "radio",
         "iniciar radio",
@@ -84,6 +102,32 @@ object CarVoiceCommandParser {
     )
 
     private val PLAYLIST_PREFIXES = listOf(
+        "tocar a minha playlist de ",
+        "toca a minha playlist de ",
+        "tocar a minha playlist ",
+        "toca a minha playlist ",
+        "tocar minha playlist de ",
+        "toca minha playlist de ",
+        "tocar minha playlist ",
+        "toca minha playlist ",
+        "abrir a minha playlist ",
+        "abre a minha playlist ",
+        "abrir minha playlist ",
+        "abre minha playlist ",
+        "colocar a minha playlist ",
+        "coloca a minha playlist ",
+        "colocar minha playlist ",
+        "coloca minha playlist ",
+        "botar a minha playlist ",
+        "bota a minha playlist ",
+        "botar minha playlist ",
+        "bota minha playlist ",
+        "tocar a playlist de ",
+        "toca a playlist de ",
+        "tocar a playlist do ",
+        "toca a playlist do ",
+        "tocar a playlist da ",
+        "toca a playlist da ",
         "tocar a playlist ",
         "toca a playlist ",
         "abrir a playlist ",
@@ -92,6 +136,12 @@ object CarVoiceCommandParser {
         "coloca a playlist ",
         "botar a playlist ",
         "bota a playlist ",
+        "tocar playlist de ",
+        "toca playlist de ",
+        "tocar playlist do ",
+        "toca playlist do ",
+        "tocar playlist da ",
+        "toca playlist da ",
         "tocar playlist ",
         "toca playlist ",
         "abrir playlist ",
@@ -102,6 +152,9 @@ object CarVoiceCommandParser {
         "bota playlist ",
         "tocar lista ",
         "toca lista ",
+        "a minha playlist ",
+        "minha playlist ",
+        "play my playlist ",
         "play playlist ",
         "playlist ",
     )
@@ -207,6 +260,86 @@ object CarVoiceCommandParser {
 
     private val CONNECTOR_REGEX = Regex("\\b(da banda|do artista|da|do|de|por|by)\\b")
 
+    private val SENTRA_PHONETIC_ALIASES = listOf(
+        "sentra",
+        "centra",
+        "central",
+        "centro",
+        "senta",
+        "sintra",
+        "sendra",
+        "cintra",
+        "sem tra",
+        "sem entrar",
+    )
+
+    /** Retorna `true` se a frase contém a palavra de ativação (mesmo com palavras de fundo antes). */
+    fun containsWakeWord(
+        rawText: String,
+        wakeWord: String = DEFAULT_WAKE_WORD,
+    ): Boolean {
+        val normFull = normalize(rawText)
+        if (normFull.isBlank()) return false
+        val normWake = normalize(wakeWord).ifBlank { normalize(DEFAULT_WAKE_WORD) }
+        return stripWakeWord(normFull, normWake).first
+    }
+
+    /**
+     * Retorna `true` quando o usuário disse apenas a palavra de ativação (ex.: "Sentra", "Ei Sentra")
+     * sem ainda dizer o comando — sinal para abrir o Google Voz imediatamente.
+     */
+    fun isWakeWordOnly(
+        rawText: String,
+        wakeWord: String = DEFAULT_WAKE_WORD,
+    ): Boolean {
+        val normFull = normalize(rawText)
+        if (normFull.isBlank()) return false
+        val normWake = normalize(wakeWord).ifBlank { normalize(DEFAULT_WAKE_WORD) }
+        val (hadWake, body) = stripWakeWord(normFull, normWake)
+        return hadWake && body.isBlank()
+    }
+
+    /**
+     * Escolhe o melhor candidato entre as hipóteses retornadas pelo Google Voz / SpeechRecognizer,
+     * priorizando comandos estruturados (playlist, álbum, transporte) em vez de apenas o 1º item.
+     */
+    fun selectBestCandidate(
+        candidates: List<String>,
+        wakeWord: String = DEFAULT_WAKE_WORD,
+        requireWakeWord: Boolean = false,
+    ): Pair<String, CarVoiceCommand>? {
+        val parsedList =
+            candidates
+                .asSequence()
+                .map { it.trim() }
+                .filter { it.isNotBlank() }
+                .mapNotNull { cand ->
+                    parse(cand, wakeWord = wakeWord, requireWakeWord = requireWakeWord)?.let { cand to it }
+                }.toList()
+        if (parsedList.isEmpty()) return null
+        return parsedList.firstOrNull { (_, cmd) -> cmd !is CarVoiceCommand.PlayQuery }
+            ?: parsedList.first()
+    }
+
+    /**
+     * Converte um [CarVoiceCommand] já interpretado em uma query limpa (sem palavra de ativação customizada)
+     * para ser executada pelo [re.muwmix.yuma.playback.queue.QueueLibraryToggles] e
+     * [re.muwmix.yuma.playback.session.MediaLibrarySearchController].
+     */
+    fun toPlaybackSearchText(command: CarVoiceCommand): String =
+        when (command) {
+            is CarVoiceCommand.PlayPlaylist -> "tocar playlist ${command.query}"
+            is CarVoiceCommand.PlayAlbum -> "tocar album ${command.query}"
+            is CarVoiceCommand.PlayQuery ->
+                buildString {
+                    if (command.playNext) append("colocar na fila ") else append("tocar ")
+                    append(command.query)
+                    if (command.preferOnline) append(" no youtube")
+                    else if (command.offlineOnly) append(" nos downloads")
+                }
+            else -> ""
+        }
+
     fun parse(
         rawText: String,
         wakeWord: String = DEFAULT_WAKE_WORD,
@@ -230,6 +363,7 @@ object CarVoiceCommandParser {
             in RESUME_EXACT -> return CarVoiceCommand.Resume
             in LIKE_EXACT -> return CarVoiceCommand.Like
             in SHUFFLE_EXACT -> return CarVoiceCommand.ToggleShuffle
+            in SHOW_PLAYLISTS_EXACT -> return CarVoiceCommand.ShowPlaylists
             in RADIO_EXACT -> return CarVoiceCommand.StartRadio
             in DOWNLOAD_EXACT -> return CarVoiceCommand.DownloadCurrent
         }
@@ -345,8 +479,6 @@ object CarVoiceCommandParser {
         return score
     }
 
-    private val SENTRA_PHONETIC_ALIASES = listOf("sentra", "centra", "centro", "senta", "sintra", "sem tra")
-
     private fun stripWakeWord(normFull: String, normWake: String): Pair<Boolean, String> {
         if (normWake.isBlank()) return false to normFull
         val wakeVariants =
@@ -357,18 +489,30 @@ object CarVoiceCommandParser {
             }
         val candidates = buildList {
             wakeVariants.forEach { variant ->
-                add(variant)
                 WAKE_GREETINGS.forEach { g -> add("$g $variant") }
+                add(variant)
             }
             if ("zero" !in wakeVariants) {
-                add("zero")
                 WAKE_GREETINGS.forEach { g -> add("$g zero") }
+                add("zero")
             }
         }
+        // 1) Checagem direta no início da frase (caminho mais comum e rápido).
         for (cand in candidates) {
             if (normFull == cand) return true to ""
             if (normFull.startsWith("$cand ")) {
                 return true to normFull.removePrefix("$cand ").trim()
+            }
+        }
+        // 2) Checagem no meio da frase: dentro do carro com música tocando, o microfone pode captar
+        // 1-2 palavras da música antes do usuário falar "Sentra tocar ...".
+        val padded = " $normFull "
+        for (cand in candidates) {
+            val token = " $cand "
+            val idx = padded.lastIndexOf(token)
+            if (idx >= 0) {
+                val after = padded.substring(idx + token.length).trim()
+                return true to after
             }
         }
         return false to normFull

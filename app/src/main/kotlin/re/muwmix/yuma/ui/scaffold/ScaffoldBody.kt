@@ -9,7 +9,6 @@ import re.muwmix.yuma.constants.UpdateChannel
 import re.muwmix.yuma.ui.component.LocalMenuState
 import re.muwmix.yuma.ui.component.sheet.yumaSheetBackdropRecession
 import re.muwmix.yuma.ui.navigation.NavigationHost
-import re.muwmix.yuma.ui.screens.recap.RecapTransitionState
 
 @Composable
 internal fun ScaffoldBody(
@@ -36,8 +35,7 @@ internal fun ScaffoldBody(
                 progressProvider = {
                     val playerProgress = if (disableAnimations) 0f else playerExpansionFraction().coerceIn(0f, 1f)
                     val menuProgress = if (disableAnimations) 0f else menuState.progressProvider().coerceIn(0f, 1f)
-                    val recapProgress = if (disableAnimations) 0f else RecapTransitionState.backdropProgress.coerceIn(0f, 1f)
-                    maxOf(playerProgress, menuProgress, recapProgress)
+                    maxOf(playerProgress, menuProgress)
                 },
                 alphaProvider = {
                     val playerProgress = if (disableAnimations) 0f else playerExpansionFraction().coerceIn(0f, 1f)

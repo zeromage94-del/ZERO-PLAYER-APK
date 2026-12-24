@@ -42,9 +42,6 @@ sealed interface PlayerAction {
     // Перемотка трека
     data class SeekTo(val positionMs: Long) : PlayerAction
 
-    /** Pula para o trecho mais repetido da música, ou para o refrão. */
-    data object BestPart : PlayerAction
-
     // Дополнительные функции лирики (смещение, редактирование, перевод)
     object PrepareLyricsEdit : PlayerAction
     data class SetLyricsSyncOffset(val offsetMs: Int) : PlayerAction

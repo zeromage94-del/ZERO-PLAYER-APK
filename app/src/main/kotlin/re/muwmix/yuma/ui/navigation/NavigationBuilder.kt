@@ -35,8 +35,6 @@ import re.muwmix.yuma.ui.screens.search.OnlineSearchResultArgument
 import re.muwmix.yuma.ui.screens.search.OnlineSearchResultRoute
 import re.muwmix.yuma.ui.screens.search.SearchScreen
 import re.muwmix.yuma.ui.screens.spotifyhome.SpotifyHomeScreen
-import re.muwmix.yuma.ui.screens.stats.StatsScreen
-import re.muwmix.yuma.ui.screens.recap.RecapRoute
 import re.muwmix.yuma.ui.state.UpdateState
 import re.muwmix.yuma.utils.PreferenceStore
 import re.muwmix.yuma.utils.dataStore
@@ -90,9 +88,6 @@ fun NavGraphBuilder.navigationBuilder(
     yumaComposable("history") {
         HistoryScreen(navController)
     }
-    yumaComposable("stats") {
-        StatsScreen(navController)
-    }
     yumaComposable("news") {
         NewsScreen(navController)
     }
@@ -104,22 +99,6 @@ fun NavGraphBuilder.navigationBuilder(
             ),
     ) {
         ViewNewsScreen(navController)
-    }
-    yumaComposable(
-        route = "year_in_music?year={year}",
-        arguments =
-            listOf(
-                navArgument("year") {
-                    type = NavType.IntType
-                    defaultValue = -1
-                },
-            ),
-    ) { backStackEntry ->
-        val selectedYear = backStackEntry.arguments?.getInt("year")?.takeIf { it > 0 }
-        RecapRoute(
-            navController = navController,
-            initialYear = selectedYear,
-        )
     }
     yumaComposable(Screens.MoodAndGenres.route) {
         MoodAndGenresScreen(navController)

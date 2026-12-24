@@ -30,7 +30,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import re.muwmix.yuma.audiodsp.CrossfadeTarget
-import re.muwmix.yuma.aicontentfilter.AiContentFilterPolicy
 import re.muwmix.yuma.db.MusicDatabase
 import re.muwmix.yuma.models.MediaMetadata
 import re.muwmix.yuma.playback.listeners.PlayerEventFanout
@@ -70,12 +69,6 @@ internal class MusicServicePlayerListeners(
         suspend fun saveQueueToDisk()
         fun applyCurrentFirstShuffleOrder()
         fun isDisliked(songId: String): Boolean = false
-        fun isArtistMarkedAsAi(mediaItem: MediaItem?): Boolean = false
-        suspend fun loadAiContentFilterPolicy(): AiContentFilterPolicy = AiContentFilterPolicy.Disabled
-        fun filterAiMediaItems(
-            items: List<MediaItem>,
-            policy: AiContentFilterPolicy,
-        ): List<MediaItem> = items
     }
 
     interface HistoryDelegate {

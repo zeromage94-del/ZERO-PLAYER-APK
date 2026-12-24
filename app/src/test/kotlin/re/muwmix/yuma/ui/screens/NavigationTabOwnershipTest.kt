@@ -18,7 +18,6 @@ class NavigationTabOwnershipTest {
         assertEquals(Screens.Library, findTabForRoute("local_playlist/favs"))
         assertEquals(Screens.Library, findTabForRoute("local_songs"))
         assertEquals(Screens.Library, findTabForRoute("history"))
-        assertEquals(Screens.Library, findTabForRoute("stats"))
         assertEquals(Screens.Library, findTabForRoute("spotify_liked_songs"))
     }
 
@@ -36,7 +35,6 @@ class NavigationTabOwnershipTest {
         assertEquals(Screens.Home, findTabForRoute(Screens.Home.route))
         assertEquals(Screens.Home, findTabForRoute("account"))
         assertEquals(Screens.Home, findTabForRoute("new_release"))
-        assertEquals(Screens.Home, findTabForRoute("year_in_music"))
     }
 
     @Test

@@ -9,11 +9,9 @@
         <item quantity="other">เลือกแล้ว %d รายการ</item>
     </plurals>
     <string name="history">ประวัติ</string>
-    <string name="stats">สถิติ</string>
     <string name="mood_and_genres">อารมณ์และแนวเพลง</string>
     <string name="account">บัญชีผู้ใช้</string>
     <string name="quick_picks">เลือกด่วน</string>
-    <string name="speed_dial">เมนูลัด</string>
     <string name="forgotten_favorites">เพลงโปรดที่ถูกลืม</string>
     <string name="keep_listening">ฟังต่อ</string>
     <string name="your_youtube_playlists">เพลย์ลิสต์ YouTube ของคุณ</string>
@@ -24,7 +22,6 @@
     <string name="yesterday">เมื่อวาน</string>
     <string name="this_week">สัปดาห์นี้</string>
     <string name="last_week">สัปดาห์ที่แล้ว</string>
-    <string name="most_played_songs">เพลงที่ฟังบ่อยที่สุด</string>
     <string name="search">ค้นหา</string>
     <string name="search_yt_music">ค้นหาบน YouTube Music</string>
     <string name="search_library">ค้นหาในคลังเพลง</string>

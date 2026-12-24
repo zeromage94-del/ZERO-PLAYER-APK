@@ -227,7 +227,6 @@ object PlaylistDownloadProgressCalculator {
     ): Long {
         val perTrack = when (format) {
             PlaylistDownloadFormat.FLAC -> when (flacQuality) {
-                re.muwmix.yuma.constants.FlacQuality.MP3_320 -> ESTIMATED_MP3_BYTES_PER_TRACK
                 re.muwmix.yuma.constants.FlacQuality.CD -> ESTIMATED_FLAC_BYTES_PER_TRACK
                 re.muwmix.yuma.constants.FlacQuality.HI_RES -> ESTIMATED_FLAC_HIRES_BYTES_PER_TRACK
                 re.muwmix.yuma.constants.FlacQuality.MAX -> ESTIMATED_FLAC_MAX_BYTES_PER_TRACK

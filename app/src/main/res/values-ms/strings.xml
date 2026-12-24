@@ -10,10 +10,6 @@
     <string name="album_cover_desc">Muka album</string>
     <string name="top_music_videos">Video muzik teratas</string>
     <string name="trending">Trending</string>
-    <string name="weeks">Minggu</string>
-    <string name="months">Bulan</string>
-    <string name="years">Tahun</string>
-    <string name="continuous">Berterusan</string>
     <string name="liked">Disukai</string>
     <string name="offline">Dimuat turun</string>
     <string name="my_top">Teratas saya</string>

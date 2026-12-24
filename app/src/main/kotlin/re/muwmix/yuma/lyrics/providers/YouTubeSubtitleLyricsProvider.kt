@@ -19,6 +19,14 @@ object YouTubeSubtitleLyricsProvider : LyricsProvider {
     /** Vídeos sem legenda (HTTP 400): não pergunta de novo nesta sessão do app. */
     private val unavailable: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
+    private val consecutiveHttp400 = java.util.concurrent.atomic.AtomicInteger(0)
+
+    @Volatile
+    private var endpointCooldownUntilMs = 0L
+
+    private const val HTTP_400_CIRCUIT_THRESHOLD = 3
+    private const val ENDPOINT_COOLDOWN_MS = 30 * 60_000L
+
     override suspend fun getLyrics(
         id: String,
         title: String,
@@ -47,9 +55,23 @@ object YouTubeSubtitleLyricsProvider : LyricsProvider {
             return Result.failure(IllegalStateException("Transcript unavailable (non-YouTube id)"))
         }
         if (id in unavailable) return Result.failure(IllegalStateException("Transcript unavailable (cached)"))
-        return YouTube.transcript(id).onFailure { error ->
-            if (isHttp400(error)) unavailable += id
+        if (System.currentTimeMillis() < endpointCooldownUntilMs) {
+            return Result.failure(IllegalStateException("Transcript endpoint cooling down"))
         }
+        return YouTube.transcript(id)
+            .onSuccess {
+                consecutiveHttp400.set(0)
+                endpointCooldownUntilMs = 0L
+            }
+            .onFailure { error ->
+                if (isHttp400(error)) {
+                    unavailable += id
+                    if (consecutiveHttp400.incrementAndGet() >= HTTP_400_CIRCUIT_THRESHOLD) {
+                        endpointCooldownUntilMs = System.currentTimeMillis() + ENDPOINT_COOLDOWN_MS
+                        consecutiveHttp400.set(0)
+                    }
+                }
+            }
     }
 
     private fun isHttp400(error: Throwable): Boolean =

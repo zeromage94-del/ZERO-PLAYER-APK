@@ -10,11 +10,9 @@
         <item quantity="other">%d चयनित</item>
     </plurals>
     <string name="history">इतिहास</string>
-    <string name="stats">आँकड़े</string>
     <string name="mood_and_genres">भाव और शैलियाँ</string>
     <string name="account">खाता</string>
     <string name="quick_picks">त्वरित चयन</string>
-    <string name="speed_dial">गति डायल</string>
     <string name="forgotten_favorites">भूले हुए पसंदीदा</string>
     <string name="keep_listening">सुनते रहिए</string>
     <string name="your_youtube_playlists">आपकी YouTube प्लेलिस्ट</string>
@@ -25,7 +23,6 @@
     <string name="yesterday">बीता हुआ कल</string>
     <string name="this_week">इस सप्ताह</string>
     <string name="last_week">पिछले सप्ताह</string>
-    <string name="most_played_songs">सबसे ज्यादा बजने वाले गाने</string>
     <string name="search">ढूंढ़े</string>
     <string name="search_yt_music">YouTube संगीत ढुंढे…</string>
     <string name="search_library">लाइब्रेरी खोजें…</string>
@@ -57,9 +54,6 @@
     <string name="cached">कैश में संग्रहीत</string>
     <string name="local_files">लोकल फ़ाइलें</string>
     <string name="downloaded_desc">डाउनलोड किए गए</string>
-    <string name="stats_axis_12pm">20PM</string>
-    <string name="stats_axis_6am">6AM</string>
-    <string name="stats_axis_6pm">6PM</string>
     <string name="explore">समन्वेषन करिए</string>
     <string name="instant_playback">तुरंत प्लेबैक</string>
     <string name="on_device">डिवाइस पर</string>
@@ -76,7 +70,6 @@
     <string name="library_top_mixes_failed">शीर्ष मिश्रण बनाने में विफल</string>
     <string name="your_playlists">आपकी प्लेलिस्ट</string>
     <string name="see_all">सभी देखें</string>
-    <string name="stats_axis_12am">12 AM</string>
     <string name="your_artists">आपके कलाकार</string>
     <string name="newest_first">सबसे नया पहले</string>
     <string name="oldest_first">सबसे पुराना पहले</string>

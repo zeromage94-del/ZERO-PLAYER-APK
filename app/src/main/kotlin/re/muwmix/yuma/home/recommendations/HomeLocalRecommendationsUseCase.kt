@@ -11,16 +11,9 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
-import re.muwmix.yuma.constants.SpeedDialSongIdsKey
 import re.muwmix.yuma.db.MusicDatabase
-import re.muwmix.yuma.db.entities.Album
-import re.muwmix.yuma.db.entities.Artist
 import re.muwmix.yuma.db.entities.LocalItem
 import re.muwmix.yuma.db.entities.Song
-import re.muwmix.yuma.utils.SpeedDialPinType
-import re.muwmix.yuma.utils.dataStore
-import re.muwmix.yuma.utils.get
-import re.muwmix.yuma.utils.parseSpeedDialPins
 import javax.inject.Inject
 
 class HomeLocalRecommendationsUseCase
@@ -29,41 +22,6 @@ class HomeLocalRecommendationsUseCase
         @ApplicationContext private val context: Context,
         private val database: MusicDatabase,
     ) {
-        suspend fun loadSpeedDial(): List<LocalItem> =
-            withContext(Dispatchers.IO) {
-                val pins = parseSpeedDialPins(runCatching { context.dataStore.data.first()[SpeedDialSongIdsKey] }.getOrNull().orEmpty())
-                if (pins.isEmpty()) {
-                    return@withContext emptyList()
-                }
-                val songIds = pins.filter { it.type == SpeedDialPinType.SONG }.map { it.id }
-                val albumIds = pins.filter { it.type == SpeedDialPinType.ALBUM }.map { it.id }
-                val artistIds = pins.filter { it.type == SpeedDialPinType.ARTIST }.map { it.id }
-                val playlistIds = pins.filter { it.type == SpeedDialPinType.PLAYLIST }.map { it.id }
-
-                val songsById = database.getSongsByIds(songIds).associateBy { it.id }
-                val albumsById = albumIds.mapNotNull { id -> database.album(id).first() }.associateBy { it.id }
-                val artistsById = artistIds.mapNotNull { id -> database.artist(id).first() }.associateBy { it.id }
-                val playlistsById = playlistIds.mapNotNull { id -> database.getPlaylistById(id) }.associateBy { it.id }
-
-                pins
-                    .mapNotNull { pin ->
-                        when (pin.type.value) {
-                            SpeedDialPinType.SONG.value -> songsById[pin.id]
-                            SpeedDialPinType.ALBUM.value -> albumsById[pin.id]
-                            SpeedDialPinType.ARTIST.value -> artistsById[pin.id]
-                            SpeedDialPinType.PLAYLIST.value -> playlistsById[pin.id]
-                            else -> null
-                        }
-                    }.filter { item ->
-                        when (item) {
-                            is Song -> item.artists.none { it.blockedAt != null }
-                            is Album -> item.artists.none { it.blockedAt != null }
-                            is Artist -> item.artist.blockedAt == null
-                            else -> true
-                        }
-                    }
-            }
-
         suspend fun loadForgottenFavorites(): List<Song> =
             withContext(Dispatchers.IO) {
                 database

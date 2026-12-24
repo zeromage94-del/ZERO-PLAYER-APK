@@ -9,11 +9,9 @@
         <item quantity="other">%d dipilih</item>
     </plurals>
     <string name="history">Riwayat</string>
-    <string name="stats">Statistik</string>
     <string name="mood_and_genres">Mood &amp; Genre</string>
     <string name="account">Akun</string>
     <string name="quick_picks">Pilihan cepet</string>
-    <string name="speed_dial">Panggilan cepat</string>
     <string name="forgotten_favorites">Favorit yang terlupakan</string>
     <string name="keep_listening">Teruslah mendengarkan</string>
     <string name="your_youtube_playlists">Playlist YouTube Kowe</string>
@@ -24,7 +22,6 @@
     <string name="yesterday">Wingi</string>
     <string name="this_week">Minggu iki</string>
     <string name="last_week">Minggu wingi</string>
-    <string name="most_played_songs">Lagu yang paling banyak diputer</string>
     <string name="search">Golek</string>
     <string name="search_yt_music">Telusuri YouTube Music</string>
     <string name="search_library">Golek pustaka</string>
@@ -69,8 +66,6 @@
     <string name="import_failed">Impor gagal</string>
     <string name="update_button">Pembaruan</string>
     <string name="add_to_playlist">Tambahke ke playlist</string>
-    <string name="pin_to_speed_dial">Sematkan ke panggilan cepat</string>
-    <string name="remove_from_speed_dial">Busak dari panggilan cepat</string>
     <string name="view_artist">Lihat artis</string>
     <string name="view_album">Lihat album</string>
     <string name="view_all">Lihat semua</string>
@@ -120,23 +115,11 @@
     <plurals name="n_song">
         <item quantity="other">%d lagu</item>
     </plurals>
-    <plurals name="n_artist">
-        <item quantity="other">%d artis</item>
-    </plurals>
     <plurals name="n_album">
         <item quantity="other">%d album</item>
     </plurals>
     <plurals name="n_playlist">
         <item quantity="other">%d playlist</item>
-    </plurals>
-    <plurals name="n_week">
-        <item quantity="other">%d minggu</item>
-    </plurals>
-    <plurals name="n_month">
-        <item quantity="other">%d bulan</item>
-    </plurals>
-    <plurals name="n_year">
-        <item quantity="other">%d tahun</item>
     </plurals>
     <string name="added_to_playlist">Ditambahkan ke %s</string>
     <string name="added_n_songs_to_playlist">Nambahke %1$d lagu ke %2$s</string>
@@ -236,10 +219,6 @@
     <string name="wakelock">Jaga agar CPU tetap aktif selama pemutaran</string>
     <string name="wakelock_desc">Mencegah sistem mengganggu musik dengan menahan penguncian layar saat aktif CPU</string>
     <string name="auto_start_on_bluetooth">Mulai otomatis pada koneksi Bluetooth</string>
-    <string name="external_downloader">Pengunduh Eksternal</string>
-    <string name="open_with_downloader">Buka dengan Pengunduh</string>
-    <string name="external_downloader_not_installed">Aplikasi pengunduh eksternal tidak diinstal</string>
-    <string name="external_downloader_not_configured">Ora ana pengunduh eksternal yang dikonfigurasi. Tetapkan satu di Setelan → Pemutar.</string>
     <string name="equalizer">Ekualiser</string>
     <string name="tap_to_activate_equalizer">Ketuk untuk mengaktifkan ekualiser</string>
     <string name="eq_waiting_for_audio_session">Menunggu sesi audio…</string>
@@ -305,7 +284,6 @@
     <string name="backup_create_failed">Ora bisa membuat cadangan</string>
     <string name="restore_success">Cadangan berhasil dipulihkan</string>
     <string name="restore_failed">Gagal memulihkan cadangan</string>
-    <string name="app_icon">Ikon Aplikasi</string>
     <string name="close_dialog">Tutup</string>
     <string name="new_update_available">Pembaruan baru tersedia</string>
     <string name="release_notes_unavailable">Catatan rilis tidak tersedia</string>
@@ -499,10 +477,6 @@
     <string name="album_cover_desc">Sampul album</string>
     <string name="top_music_videos">Video musik teratas</string>
     <string name="trending">Lagi tren</string>
-    <string name="weeks">Minggu</string>
-    <string name="months">Bulan</string>
-    <string name="years">Tahun</string>
-    <string name="continuous">Kontinu</string>
     <string name="liked">Disukai</string>
     <string name="offline">Diunduh</string>
     <string name="my_top">Teratas Saya</string>
@@ -559,9 +533,6 @@
     <string name="already_in_playlist">Sudah ada di playlist:</string>
     <plurals name="n_element">
         <item quantity="other">%d elemen</item>
-    </plurals>
-    <plurals name="n_time">
-        <item quantity="other">%d kali</item>
     </plurals>
     <string name="default_style">Bawaan</string>
     <string name="swipe_song_to_add">Gesek lagu ke kiri untuk menambahkannya ke antrean atau ke kanan untuk memutarnya sabanjure</string>
@@ -654,27 +625,8 @@
     <string name="settings_storage_subtitle">Cache, unduhan, dan penyimpanan offline</string>
     <string name="settings_updates_subtitle">Versi, catatan rilis, dan saluran pembaruan</string>
     <string name="settings_account_subtitle">Mlebu dan kelola sinkronisasi akun</string>
-    <string name="settings_stats_title">Statistik Ngrungokake</string>
-    <string name="settings_stats_subtitle">Lagu, artis, dan riwayat pemutaran teratas Kowe</string>
-    <string name="year_in_music">Setahun di Musik</string>
-    <string name="year_in_music_empty_title">Durung ana kilas balik untukmu</string>
-    <string name="year_in_music_empty_subtitle">Puter lebih banyak musik selama %d dan kilas balikmu akan muncul di sini.</string>
-    <string name="stats_favourite_artist">Artis Favorit Kowe</string>
-    <string name="stats_favourite_song">Lagu Favorit Kowe</string>
-    <string name="stats_total_time_listened">Total Waktu Ngrungokake</string>
-    <string name="stats_total_plays">Jumlah Pemutaran</string>
     <string name="stats_unique_songs">Lagu Unik</string>
     <string name="stats_unique_artists">Artis Unik</string>
-    <string name="stats_listening_by_day">Ngrungokake di Siang Hari</string>
-    <string name="stats_listening_by_hour">Ngrungokake per Jam</string>
-    <string name="stats_peak_hour">Paling aktif: %s</string>
-    <string name="day_sun">Min</string>
-    <string name="day_mon">Sen</string>
-    <string name="day_tue">Sel</string>
-    <string name="day_wed">Rab</string>
-    <string name="day_thu">Kam</string>
-    <string name="day_fri">Jum</string>
-    <string name="day_sat">Sab</string>
     <string name="copy">Salin</string>
     <string name="backup_in_progress">Pencadangan sedang berlangsung</string>
     <string name="restore_in_progress">Pemulihan sedang berlangsung</string>
@@ -728,7 +680,6 @@
     <string name="ai_model_no_results">Ora ana model yang cocok dengan pencarian Kowe</string>
     <string name="ai_api_connected">API terhubung</string>
     <string name="ai_api_test_failed">Uji API gagal</string>
-    <string name="pin_track">Sematake lagu</string>
     <string name="playback_error_cause">Sebab</string>
     <string name="playback_error_code">Kode</string>
     <string name="playback_error_http">HTTP</string>

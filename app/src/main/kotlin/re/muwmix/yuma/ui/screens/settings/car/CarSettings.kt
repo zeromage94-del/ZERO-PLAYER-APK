@@ -41,6 +41,7 @@ import re.muwmix.yuma.constants.CarEqDeviceMapJsonKey
 import re.muwmix.yuma.constants.CarOpenScreenKey
 import re.muwmix.yuma.constants.CarVoiceHandsFreeKey
 import re.muwmix.yuma.constants.CarVoiceWakeWordKey
+import re.muwmix.yuma.constants.CarWaveGestureKey
 import re.muwmix.yuma.ui.main.LocalPlayerConnection
 import re.muwmix.yuma.ui.component.EditTextPreference
 import re.muwmix.yuma.ui.component.ListPreference
@@ -70,7 +71,8 @@ fun CarSettings(navController: NavController) {
     val customCurves = remember(customCurvesRaw) { CarAudioProfiles.decodeCustomCurves(customCurvesRaw) }
     val playerConnection = LocalPlayerConnection.current
     val (wakeWord, onWakeWordChange) = rememberPreference(CarVoiceWakeWordKey, CarVoiceCommandParser.DEFAULT_WAKE_WORD)
-    val (waveVoice, onWaveVoiceChange) = rememberPreference(CarVoiceHandsFreeKey, true)
+    val (handsFreeVoice, onHandsFreeVoiceChange) = rememberPreference(CarVoiceHandsFreeKey, true)
+    val (waveVoice, onWaveVoiceChange) = rememberPreference(CarWaveGestureKey, true)
 
     var devices by remember { mutableStateOf(emptyList<PairedAudioDevice>()) }
     LifecycleResumeEffect(Unit) {
@@ -87,6 +89,17 @@ fun CarSettings(navController: NavController) {
                 onAutoplayChange(true)
             } else {
                 Toast.makeText(context, permissionDenied, Toast.LENGTH_LONG).show()
+            }
+        }
+
+    val micPermissionDenied = stringResource(R.string.car_voice_mic_permission)
+    val micPermissionLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
+            if (isGranted) {
+                onHandsFreeVoiceChange(true)
+            } else {
+                onHandsFreeVoiceChange(false)
+                Toast.makeText(context, micPermissionDenied, Toast.LENGTH_LONG).show()
             }
         }
 
@@ -140,12 +153,29 @@ fun CarSettings(navController: NavController) {
 
         PreferenceGroup(title = stringResource(R.string.car_voice_section)) {
             item {
+                val activeWakeWord = wakeWord.ifBlank { CarVoiceCommandParser.DEFAULT_WAKE_WORD }
                 EditTextPreference(
                     title = { Text(stringResource(R.string.car_voice_wake_word_title)) },
                     icon = { Icon(painterResource(R.drawable.mic), null) },
-                    value = wakeWord.ifBlank { CarVoiceCommandParser.DEFAULT_WAKE_WORD },
+                    value = activeWakeWord,
                     onValueChange = { raw ->
                         onWakeWordChange(raw.trim().ifBlank { CarVoiceCommandParser.DEFAULT_WAKE_WORD })
+                    },
+                )
+            }
+            item {
+                val activeWakeWord = wakeWord.ifBlank { CarVoiceCommandParser.DEFAULT_WAKE_WORD }
+                SwitchPreference(
+                    title = { Text(stringResource(R.string.car_voice_hands_free_title)) },
+                    description = stringResource(R.string.car_voice_hands_free_desc, activeWakeWord),
+                    icon = { Icon(painterResource(R.drawable.mic), null) },
+                    checked = handsFreeVoice,
+                    onCheckedChange = { isOn ->
+                        if (isOn && ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                            micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                        } else {
+                            onHandsFreeVoiceChange(isOn)
+                        }
                     },
                 )
             }

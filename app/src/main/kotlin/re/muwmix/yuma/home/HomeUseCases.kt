@@ -18,8 +18,6 @@ import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import re.muwmix.yuma.R
-import re.muwmix.yuma.aicontentfilter.FilterAiContentUseCase
-import re.muwmix.yuma.aicontentfilter.LoadAiContentFilterPolicyUseCase
 import re.muwmix.yuma.constants.HideExplicitKey
 import re.muwmix.yuma.constants.HideVideoKey
 import re.muwmix.yuma.constants.QuickPicksDisplayMode
@@ -209,21 +207,16 @@ class FilterCommunityPreviewsUseCase
     constructor(
         @ApplicationContext private val context: Context,
         private val database: MusicDatabase,
-        private val loadAiContentFilterPolicy: LoadAiContentFilterPolicyUseCase,
-        private val filterAiContent: FilterAiContentUseCase,
     ) {
         suspend operator fun invoke(section: HomePage.Section): HomePage.Section {
             val hideExplicit = context.dataStore.get(HideExplicitKey, false)
             val hideVideo = context.dataStore.get(HideVideoKey, false)
             val blockedArtistIds = database.getBlockedArtistIds().toSet()
             val filteredYTItems: List<YTItem> =
-                filterAiContent(
-                    section.items
-                        .filterExplicit(hideExplicit)
-                        .filterVideo(hideVideo)
-                        .filterBlockedArtists(blockedArtistIds),
-                    loadAiContentFilterPolicy(),
-                )
+                section.items
+                    .filterExplicit(hideExplicit)
+                    .filterVideo(hideVideo)
+                    .filterBlockedArtists(blockedArtistIds)
             val visibleSongIds = filteredYTItems.filterIsInstance<SongItem>().mapTo(mutableSetOf(), SongItem::id)
             return section.copy(
                 items = filteredYTItems,

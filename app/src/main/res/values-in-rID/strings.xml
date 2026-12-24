@@ -9,11 +9,9 @@
         <item quantity="other">%d dipilih</item>
     </plurals>
     <string name="history">Histori</string>
-    <string name="stats">Statistik</string>
     <string name="mood_and_genres">Jenis Musik &amp; Suasana</string>
     <string name="account">Akun</string>
     <string name="quick_picks">Pilihan cepat</string>
-    <string name="speed_dial">Pintasan cepat</string>
     <string name="forgotten_favorites">Favorit yang terlupakan</string>
     <string name="keep_listening">Terus dengarkan</string>
     <string name="your_youtube_playlists">Playlist YouTube Anda</string>
@@ -24,7 +22,6 @@
     <string name="yesterday">Kemarin</string>
     <string name="this_week">Minggu ini</string>
     <string name="last_week">Minggu lalu</string>
-    <string name="most_played_songs">Lagu yang paling sering diputar</string>
     <string name="search">Telusuri</string>
     <string name="search_yt_music">Telusuri YouTube Music</string>
     <string name="search_library">Telusuri koleksi</string>
@@ -69,8 +66,6 @@
     <string name="import_failed">Impor gagal</string>
     <string name="update_button">Perbarui</string>
     <string name="add_to_playlist">Tambahkan ke playlist</string>
-    <string name="pin_to_speed_dial">Sematkan ke pintasan cepat</string>
-    <string name="remove_from_speed_dial">Hapus dari pintasan cepat</string>
     <string name="view_artist">Lihat artis</string>
     <string name="view_album">Lihat album</string>
     <string name="view_all">Lihat semua</string>
@@ -120,23 +115,11 @@
     <plurals name="n_song">
         <item quantity="other">%d lagu</item>
     </plurals>
-    <plurals name="n_artist">
-        <item quantity="other">%d artis</item>
-    </plurals>
     <plurals name="n_album">
         <item quantity="other">%d album</item>
     </plurals>
     <plurals name="n_playlist">
         <item quantity="other">%d playlist</item>
-    </plurals>
-    <plurals name="n_week">
-        <item quantity="other">%d minggu</item>
-    </plurals>
-    <plurals name="n_month">
-        <item quantity="other">%d bulan</item>
-    </plurals>
-    <plurals name="n_year">
-        <item quantity="other">%d tahun</item>
     </plurals>
     <string name="added_to_playlist">Ditambahkan ke %s</string>
     <string name="added_n_songs_to_playlist">%1$d lagu ditambahkan ke %2$s</string>
@@ -236,10 +219,6 @@
     <string name="wakelock">Jaga agar CPU tetap aktif selama pemutaran</string>
     <string name="wakelock_desc">Mencegah sistem menginterupsi pemutaran musik dengan mempertahankan CPU wake lock</string>
     <string name="auto_start_on_bluetooth">Mulai otomatis saat Bluetooth terhubung</string>
-    <string name="external_downloader">Pengunduh Eksternal</string>
-    <string name="open_with_downloader">Buka dengan Pengunduh</string>
-    <string name="external_downloader_not_installed">Aplikasi pengunduh eksternal tidak terinstal</string>
-    <string name="external_downloader_not_configured">Tidak ada pengunduh eksternal yang dikonfigurasi. Tetapkan satu di Setelan → Pemutar.</string>
     <string name="equalizer">Equalizer</string>
     <string name="tap_to_activate_equalizer">Ketuk untuk mengaktifkan equalizer</string>
     <string name="eq_waiting_for_audio_session">Menunggu sesi audio</string>
@@ -305,7 +284,6 @@
     <string name="backup_create_failed">Tidak dapat membuat cadangan</string>
     <string name="restore_success">Cadangan berhasil dipulihkan</string>
     <string name="restore_failed">Gagal memulihkan cadangan</string>
-    <string name="app_icon">Ikon aplikasi</string>
     <string name="close_dialog">Tutup</string>
     <string name="new_update_available">Pembaruan baru tersedia</string>
     <string name="release_notes_unavailable">Catatan rilis tidak tersedia</string>
@@ -510,14 +488,6 @@
     <string name="flac_download_deleted">Dihapus: %1$s</string>
     <string name="add">Tambah</string>
     <string name="hide_playlist">Sembunyikan playlist</string>
-    <string name="app_icon_default">Default</string>
-    <string name="app_icon_current">Ikon saat ini</string>
-    <string name="app_icon_available">Ikon tersedia</string>
-    <string name="app_icon_community">Ikon komunitas</string>
-    <string name="app_icon_community_notice">Ikon komunitas dibuat oleh pengguna dan dapat berubah seiring waktu.</string>
-    <string name="app_icon_empty">Tidak ada ikon aplikasi yang tersedia</string>
-    <string name="app_icon_load_failed">Tidak dapat memuat ikon aplikasi</string>
-    <string name="app_icon_change_failed">Tidak dapat mengubah ikon aplikasi</string>
     <string name="font_preference">Font</string>
     <string name="font_preference_default">Default</string>
     <string name="custom_font">Font kustom</string>
@@ -535,17 +505,12 @@
     <string name="voice_search">Penelusuran suara</string>
     <string name="translate_lyrics">Terjemahkan lirik</string>
     <string name="standard_download">Unduhan Standar</string>
-    <string name="app_icon_builtin_description">Ikon Zero Player asli</string>
-    <plurals name="app_icon_count">
-        <item quantity="other">%d ikon</item>
-    </plurals>
     <string name="splash_overlay_enabled_desc">Tampilkan animasi layar pembuka saat aplikasi dibuka</string>
     <string name="home_background_mesh">Jaring</string>
     <string name="home_background_brightness">Kecerahan</string>
     <string name="force_high_refresh_rate">Paksa refresh rate tinggi</string>
     <string name="download_progress_percent">%1$d%%</string>
     <string name="hide_playlist_confirm">Sembunyikan \"%1$s\" dari koleksi?</string>
-    <string name="app_icon_identifier">ID %1$s</string>
     <string name="blur_nav_bar">Efek buram antarmuka</string>
     <string name="blur_nav_bar_desc">Terapkan efek buram real-time di belakang bilah navigasi mengambang, penelusuran, dan panel</string>
     <string name="blur_radius">Intensitas buram</string>
@@ -564,8 +529,6 @@
     <string name="audio_quality_highest">Maksimum (256 kbps)</string>
     <string name="clear_queue">Bersihkan antrean</string>
     <string name="system_equalizer_not_found">Equalizer sistem tidak ditemukan di perangkat ini</string>
-    <string name="ai_content_filter">Filter konten AI</string>
-    <string name="ai_content_filter_hide">Sembunyikan konten buatan AI</string>
     <string name="library_top_mixes_no_valid_mixes">AI tidak menampilkan hasil mix yang dapat diputar dari histori terbaru Anda.</string>
     <string name="updates_channel_warning_stable_desc">Versi-versi ini telah diuji dan direkomendasikan bagi sebagian besar pengguna.</string>
     <string name="onboarding_finish">Mulai mendengarkan</string>
@@ -589,7 +552,6 @@
     <string name="flac_downloaded_desc">Ketuk untuk menghapus file .flac</string>
     <string name="lossless_flac">FLAC Lossless</string>
     <string name="lossless_flac_desc">Unduh .flac kualitas penuh</string>
-    <string name="external_downloader_row_desc">Buka di pengelola unduhan eksternal</string>
     <string name="lyrics_options">Opsi Lirik</string>
     <string name="lyrics_player_controls">Kontrol pemutar</string>
     <string name="lyrics_player_controls_desc">Tampilkan panel kontrol pemutaran di atas lirik.</string>
@@ -603,13 +565,6 @@
     <string name="splash_shape_logo">Logo</string>
     <string name="splash_shape_bolt">Petir</string>
     <string name="splash_shape_random">Bergantian</string>
-    <string name="ai_content_filter_hide_summary">Filter lagu, video, album, artis, dan playlist dari channel AI dengan tingkat keyakinan tinggi di Beranda dan Penelusuran</string>
-    <string name="ai_content_filter_moderate">Sertakan channel dengan tingkat keyakinan sedang</string>
-    <string name="ai_content_filter_moderate_summary">Sembunyikan juga channel yang kemungkinan besar menggunakan konten buatan AI, tetapi belum dikonfirmasi</string>
-    <string name="ai_content_filter_update">Perbarui daftar channel</string>
-    <string name="ai_content_filter_list_counts">Keyakinan tinggi: %1$d · Keyakinan sedang: %2$d</string>
-    <string name="ai_content_filter_updated">Daftar channel AI telah diperbarui</string>
-    <string name="ai_content_filter_update_failed">Tidak dapat memperbarui daftar channel AI. Daftar sebelumnya akan tetap aktif.</string>
     <string name="playback_speed_desc">Setelan tempo dan tinggi nada</string>
     <string name="widget_listening_time_hours_minutes">%1$d j %2$d mnt</string>
     <string name="widget_listening_time_minutes">%1$d mnt</string>
@@ -661,12 +616,8 @@
     <string name="unsaved_account_dialog_cancel">Batalkan masuk</string>
     <string name="unsaved_account_dialog_no_thanks">Tidak, terima kasih</string>
     <string name="unsaved_account_dialog_save_yes">Ya, simpan akun saat ini</string>
-    <string name="pin_to_speed_dial_title">Sematkan ke pintasan cepat</string>
-    <string name="remove_from_speed_dial_title">Hapus dari Pintasan Cepat</string>
     <string name="onboarding_permission_bluetooth_scan_desc">Temukan Transmisi dan perangkat pemutaran terdekat.</string>
     <string name="track_details">Detail lagu</string>
-    <string name="pin_track">Sematkan lagu</string>
-    <string name="unpin_track">Lepas Sematan Lagu</string>
     <string name="save_track_offline">Simpan lagu offline</string>
     <string name="start_radio_desc">Radio dari lagu saat ini</string>
     <string name="next_track">Lagu Berikutnya</string>
@@ -737,7 +688,6 @@
     <string name="automix">AutoMix</string>
     <string name="action_go">Lanjut</string>
     <string name="sync_offset">Offset sinkronisasi</string>
-    <string name="app_icon_builtin">Bawaan</string>
     <string name="home_background_tonal">Kilau tonal</string>
     <string name="playback_error_cause">Penyebab</string>
     <string name="spotify_discover">Temukan</string>
@@ -755,24 +705,6 @@
     <string name="updates_channel_warning_nightly_unstable">Versi nightly disediakan hanya untuk pengujian dan akses awal.\nStabilitas, kompatibilitas, dan fungsionalitas tidak dijamin.</string>
     <string name="updates_channel_warning_acknowledgement">Catatan: mengunduh langsung dari GitHub akan melewati penyaringan tambahan yang dilakukan oleh toko aplikasi tempat Anda pertama kali menginstal aplikasi ini.\nDengan melanjutkan, Anda mengakui bahwa versi nightly mungkin tidak stabil dan menanggung sendiri risiko penggunaannya.</string>
     <string name="updates_daily_channel_confirmation">Beralih ke saluran Harian untuk menerima pembaruan dari repositori daily-nightly.\n\nVersi harian dipublikasikan secara otomatis setiap hari dari branch pengembangan terbaru.\nCatatan: mengunduh langsung dari GitHub akan melewati penyaringan tambahan yang dilakukan oleh toko aplikasi tempat Anda pertama kali menginstal aplikasi ini.</string>
-    <string name="sponsor_block_group">SponsorBlock</string>
-    <string name="sponsor_block_use">Gunakan SponsorBlock</string>
-    <string name="sponsor_block_categories">Kategori</string>
-    <string name="sponsor_block_categories_desc">Pilih filter SponsorBlock</string>
-    <string name="sponsor_block_api_url">URL API SponsorBlock</string>
-    <string name="sponsor_block_music_off_topic">Bagian nonmusik dan di luar topik</string>
-    <string name="sponsor_block_sponsors">Sponsor</string>
-    <string name="sponsor_block_intro">Intro</string>
-    <string name="sponsor_block_outro">Outro</string>
-    <string name="sponsor_block_self_promotions">Promosi diri</string>
-    <string name="sponsor_block_previews">Pratinjau</string>
-    <string name="sponsor_block_fillers">Bagian pengisi</string>
-    <string name="sponsor_block_subscription_reminders">Pengingat subscription</string>
-    <string name="sponsor_block_hooks">Pembuka/Salam</string>
-    <string name="stats_axis_12am">00.00</string>
-    <string name="stats_axis_6am">06.00</string>
-    <string name="stats_axis_12pm">12.00</string>
-    <string name="stats_axis_6pm">18.00</string>
     <string name="import_complete_title">Impor Selesai</string>
     <string name="partially_cached">Sebagian</string>
     <string name="import_total_processed">Total Diproses: %1$d</string>
@@ -915,10 +847,6 @@
     <string name="album_cover_desc">Sampul album</string>
     <string name="top_music_videos">Video musik teratas</string>
     <string name="trending">Trending</string>
-    <string name="weeks">Minggu</string>
-    <string name="months">Bulan</string>
-    <string name="years">Tahun</string>
-    <string name="continuous">Berkelanjutan</string>
     <string name="liked">Disukai</string>
     <string name="offline">Diunduh</string>
     <string name="my_top">Teratas saya</string>
@@ -986,9 +914,6 @@
     <string name="already_in_playlist">Sudah ada di playlist:</string>
     <plurals name="n_element">
         <item quantity="other">%d elemen</item>
-    </plurals>
-    <plurals name="n_time">
-        <item quantity="other">%d kali</item>
     </plurals>
     <string name="default_style">Default</string>
     <string name="swipe_song_to_add">Geser lagu ke kiri untuk menambahkannya ke antrean atau ke kanan untuk memutarnya berikutnya</string>
@@ -1109,28 +1034,9 @@
     <string name="settings_storage_subtitle">Cache, unduhan, dan penyimpanan offline</string>
     <string name="settings_updates_subtitle">Versi, catatan rilis, dan channel pembaruan</string>
     <string name="settings_account_subtitle">Masuk dan kelola sinkronisasi akun</string>
-    <string name="settings_stats_title">Statistik mendengarkan</string>
-    <string name="settings_stats_subtitle">Lagu, artis, dan histori pemutaran teratas Anda</string>
     <string name="top_albums">Album Teratas</string>
-    <string name="year_in_music">Tahun dalam Musik</string>
-    <string name="year_in_music_empty_title">Belum ada kilas balik</string>
-    <string name="year_in_music_empty_subtitle">Putar lebih banyak musik selama %d dan kilas balik Anda akan muncul di sini.</string>
-    <string name="stats_favourite_artist">Artis Favorit Anda</string>
-    <string name="stats_favourite_song">Lagu Favorit Anda</string>
-    <string name="stats_total_time_listened">Total Waktu Mendengarkan</string>
-    <string name="stats_total_plays">Total Pemutaran</string>
     <string name="stats_unique_songs">Lagu Unik</string>
     <string name="stats_unique_artists">Artis Unik</string>
-    <string name="stats_listening_by_day">Mendengarkan per Hari</string>
-    <string name="stats_listening_by_hour">Mendengarkan per Jam</string>
-    <string name="stats_peak_hour">Paling aktif: %s</string>
-    <string name="day_sun">Min</string>
-    <string name="day_mon">Sen</string>
-    <string name="day_tue">Sel</string>
-    <string name="day_wed">Rab</string>
-    <string name="day_thu">Kam</string>
-    <string name="day_fri">Jum</string>
-    <string name="day_sat">Sab</string>
     <string name="copy">Salin</string>
     <string name="backup_in_progress">Pencadangan sedang berlangsung</string>
     <string name="restore_in_progress">Pemulihan sedang berlangsung</string>
@@ -1232,7 +1138,6 @@
         <item quantity="other">%d lagu</item>
     </plurals>
     <string name="palette_picker_description">Pilih warna dasar aplikasi (digunakan saat tidak ada sampul lagu):</string>
-    <string name="monet_engine_active_toast">Mesin Monet otomatis Zero Player sedang digunakan</string>
     <string name="login_provider_youtube_browser">Browser YouTube</string>
     <string name="about_license_notice">Berdasarkan ArchiveTune oleh Rukamori.\nKode sumber tersedia di bawah lisensi GPL-3.0.</string>
     <string name="update_download_url_unavailable">URL unduhan pembaruan tidak tersedia</string>
@@ -1528,7 +1433,6 @@
     <string name="download_batch_failed_only">%1$d gagal</string>
     <string name="download_batch_mixed_counts">%1$d diunduh · %2$d gagal</string>
     <string name="low_data_mode_description">Mengurangi penggunaan data seluler dengan menggunakan streaming berkualitas rendah dan menonaktifkan cache pemutaran, kanvas, serta pramuat lirik latar belakang pada jaringan terukur</string>
-    <string name="account_integrations_summary">Discord, Last.fm, Libre.fm, ListenBrainz</string>
     <string name="backup_category_account_desc">Kredensial YouTube, Spotify, Last.fm, Libre.fm, Discord &amp; proksi</string>
     <string name="screen_orientation">Orientasi layar</string>
     <string name="screen_orientation_auto">Otomatis</string>
@@ -1573,15 +1477,6 @@
     <string name="dislike">Tidak suka</string>
     <string name="remove_dislike">Hapus tidak suka</string>
     <string name="disliked_track">Lagu tidak disukai</string>
-    <string name="ai_content_filter_mark_artist">Tandai artis sebagai AI</string>
-    <string name="ai_content_filter_unmark_artist">Hapus tanda artis AI</string>
-    <string name="ai_content_filter_artist_marked">%1$s ditandai sebagai AI</string>
-    <string name="ai_content_filter_marked_artists">Artis AI yang ditandai secara manual</string>
-    <string name="ai_content_filter_marked_artists_count">%1$d ditandai</string>
-    <string name="ai_content_filter_marked_artists_empty">Tidak ada artis AI yang ditandai secara manual</string>
-    <string name="ai_content_filter_remove_mark">Hapus tanda AI</string>
-    <string name="ai_content_filter_not_downloaded">Daftar belum diunduh</string>
-    <string name="ai_content_filter_last_updated">Diperbarui: %1$s</string>
     <string name="qobuz_email">Email</string>
     <string name="qobuz_password">Kata sandi</string>
     <string name="qobuz_connect">Hubungkan</string>

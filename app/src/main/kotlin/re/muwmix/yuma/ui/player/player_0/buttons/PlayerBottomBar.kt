@@ -64,15 +64,6 @@ fun PlayerBottomBar(
             onAction(PlayerAction.Lyrics)
         }
         AiryIconButton(
-            iconRes = R.drawable.bolt,
-            contentDescription = stringResource(R.string.best_part),
-            tint = inactiveButtonColor,
-            size = BottomBarIconSize,
-            enabled = enabled
-        ) {
-            onAction(PlayerAction.BestPart)
-        }
-        AiryIconButton(
             iconRes = R.drawable.queue_music,
             contentDescription = stringResource(R.string.queue),
             tint = queueColor,

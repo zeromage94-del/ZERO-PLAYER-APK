@@ -28,9 +28,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import re.muwmix.yuma.R
-import re.muwmix.yuma.aicontentfilter.AiContentFilterPolicy
-import re.muwmix.yuma.aicontentfilter.FilterAiContentUseCase
-import re.muwmix.yuma.aicontentfilter.LoadAiContentFilterPolicyUseCase
 import re.muwmix.yuma.auth.SwitchSavedYouTubeAccountUseCase
 import re.muwmix.yuma.db.MusicDatabase
 import re.muwmix.yuma.home.HomeViewModel
@@ -76,8 +73,6 @@ class HomeViewModelCacheTest {
     private val syncUtils: SyncUtils = mockk(relaxed = true)
     private val switchSavedYouTubeAccount: SwitchSavedYouTubeAccountUseCase = mockk(relaxed = true)
     private val observePreferences: ObserveHomePresentationPreferencesUseCase = mockk()
-    private val loadAiPolicy: LoadAiContentFilterPolicyUseCase = mockk()
-    private val filterAiContent = FilterAiContentUseCase()
     private val prepareCommunityUseCase: PrepareCommunityHomePageUseCase = mockk()
     private val loadCommunityUseCase: LoadCommunityPlaylistPreviewsUseCase = mockk(relaxed = true)
     private val filterCommunityUseCase: FilterCommunityPreviewsUseCase = mockk(relaxed = true)
@@ -109,7 +104,6 @@ class HomeViewModelCacheTest {
                 showTonalBackdrop = false,
             ),
         )
-        coEvery { loadAiPolicy() } returns AiContentFilterPolicy.Disabled
         coEvery { switchSavedYouTubeAccount(any()) } returns Result.success(mockk(relaxed = true))
 
         every { prepareCommunityUseCase(any(), any()) } answers {
@@ -121,7 +115,6 @@ class HomeViewModelCacheTest {
 
         coEvery { localRecommendations.loadForgottenFavorites() } returns emptyList()
         coEvery { localRecommendations.loadKeepListening() } returns emptyList()
-        coEvery { localRecommendations.loadSpeedDial() } returns emptyList()
         every { quickPicksManager.observe(any()) } returns MutableStateFlow(emptyList())
         coEvery { quickPicksManager.refresh() } returns emptyList()
         coEvery { similarRecommendationsUseCase() } returns emptyList()
@@ -164,8 +157,6 @@ class HomeViewModelCacheTest {
             HomeFeedCoordinator(
                 context = context,
                 database = database,
-                loadAiContentFilterPolicy = loadAiPolicy,
-                filterAiContent = filterAiContent,
                 prepareCommunityHomePage = prepareCommunityUseCase,
                 loadCommunityPlaylistPreviews = loadCommunityUseCase,
                 filterCommunityPreviews = filterCommunityUseCase,

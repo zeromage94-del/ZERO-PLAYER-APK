@@ -29,13 +29,11 @@ import re.muwmix.yuma.ui.component.NewMenuItem
 
 @Composable
 internal fun AlbumMenuPrimaryActions(
-    isInSpeedDial: Boolean,
     onPlayNext: () -> Unit,
     onAddToQueue: () -> Unit,
     onAddToPlaylist: () -> Unit,
-    onToggleSpeedDial: () -> Unit,
 ) {
-    val actionCount = 4
+    val actionCount = 3
     MenuSurfaceSection {
         NewMenuItem(
             headlineContent = { Text(text = stringResource(R.string.play_next)) },
@@ -73,30 +71,6 @@ internal fun AlbumMenuPrimaryActions(
             },
             onClick = onAddToPlaylist,
             index = 2,
-            count = actionCount,
-        )
-
-        NewMenuItem(
-            headlineContent = {
-                Text(
-                    text =
-                        stringResource(
-                            if (isInSpeedDial) {
-                                R.string.remove_from_speed_dial
-                            } else {
-                                R.string.pin_to_speed_dial
-                            },
-                        ),
-                )
-            },
-            leadingContent = {
-                Icon(
-                    painter = painterResource(if (isInSpeedDial) R.drawable.bookmark_filled else R.drawable.bookmark),
-                    contentDescription = null,
-                )
-            },
-            onClick = onToggleSpeedDial,
-            index = 3,
             count = actionCount,
         )
     }

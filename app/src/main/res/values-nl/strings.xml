@@ -6,11 +6,9 @@
     <string name="albums">Albums</string>
     <string name="playlists">Afspeellijst</string>
     <string name="history">Geschiedenis</string>
-    <string name="stats">Statistieken</string>
     <string name="mood_and_genres">Stemming &amp; Genres</string>
     <string name="account">Account</string>
     <string name="quick_picks">Snelle keuzes</string>
-    <string name="speed_dial">Sneltoets</string>
     <string name="forgotten_favorites">Vergeten favorieten</string>
     <string name="keep_listening">Blijf luisteren</string>
     <string name="your_youtube_playlists">Jouw YouTube-afspeellijst</string>
@@ -21,7 +19,6 @@
     <string name="yesterday">Gisteren</string>
     <string name="this_week">Deze week</string>
     <string name="last_week">Vorige week</string>
-    <string name="most_played_songs">Meest beluisterde nummers</string>
     <string name="search">Zoeken</string>
     <string name="search_yt_music">Zoeken op YouTube Music</string>
     <string name="search_library">Zoek in bibliotheek</string>
@@ -143,8 +140,6 @@
     <string name="add_to_playlist">Toevoegen aan afspeellijst</string>
     <string name="add_to_n_playlists">Toevoegen aan %1$d</string>
     <string name="no_playlists_yet">Nog geen afspeellijsten</string>
-    <string name="pin_to_speed_dial">Toevoegen aan sneltoets</string>
-    <string name="remove_from_speed_dial">Verwijderen van sneltoets</string>
     <string name="view_artist">Artiest bekijken</string>
     <string name="view_album">Album bekijken</string>
     <string name="view_all">Alles bekijken</string>

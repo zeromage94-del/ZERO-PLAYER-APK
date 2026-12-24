@@ -31,7 +31,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -76,7 +75,6 @@ import re.muwmix.yuma.ui.component.PreferenceGroup
 import re.muwmix.yuma.ui.menu.AddToPlaylistDialogOnline
 import re.muwmix.yuma.ui.menu.LoadingScreen
 import re.muwmix.yuma.ui.utils.backToMain
-import re.muwmix.yuma.utils.rememberLocalNetworkGate
 import re.muwmix.yuma.utils.rememberPreference
 import re.muwmix.yuma.storage.BackupCategory
 import re.muwmix.yuma.storage.BackupRestoreViewModel
@@ -113,11 +111,6 @@ fun BackupAndRestore(
     var showRestoreValidationError by rememberSaveable { mutableStateOf(false) }
     var restoreValidationErrorMessage by remember { mutableStateOf("") }
     var showSpotifyLogin by rememberSaveable { mutableStateOf(false) }
-    var showLanSyncDialog by rememberSaveable { mutableStateOf(false) }
-    var lanSyncUrl by rememberSaveable { mutableStateOf("") }
-    var lanSyncBusy by remember { mutableStateOf(false) }
-    // Dentro da janela: um aviso na tela ficaria escondido atrás dela.
-    var lanSyncMessage by remember { mutableStateOf<String?>(null) }
     var integrityCheckRunning by remember { mutableStateOf(false) }
     var integrityReport by remember { mutableStateOf<LocalIntegrityReport?>(null) }
     var pendingBackupCategories by remember { mutableStateOf(BackupCategory.entries.toSet()) }
@@ -130,8 +123,6 @@ fun BackupAndRestore(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    val localNetworkDenied = stringResource(R.string.local_network_permission)
-    val withLocalNetwork = rememberLocalNetworkGate(onDenied = { lanSyncMessage = localNetworkDenied })
 
     LaunchedEffect(Unit) {
         viewModel.backupEvent.collect { message ->
@@ -259,18 +250,6 @@ fun BackupAndRestore(
 
                 item {
                     PreferenceEntry(
-                        title = { Text(stringResource(R.string.lan_sync_title)) },
-                        description = stringResource(R.string.lan_sync_subtitle),
-                        icon = { Icon(painterResource(R.drawable.sync), null) },
-                        onClick = {
-                            lanSyncMessage = null
-                            showLanSyncDialog = true
-                        },
-                    )
-                }
-
-                item {
-                    PreferenceEntry(
                         title = { Text(stringResource(R.string.integrity_check_title)) },
                         description =
                             stringResource(
@@ -292,114 +271,6 @@ fun BackupAndRestore(
                 }
             }
         }
-
-    if (showLanSyncDialog) {
-        DefaultDialog(
-            onDismiss = { if (!lanSyncBusy) showLanSyncDialog = false },
-            title = { Text(stringResource(R.string.lan_sync_title)) },
-            buttons = {
-                TextButton(
-                    enabled = !lanSyncBusy && lanSyncUrl.isNotBlank(),
-                    onClick = {
-                        withLocalNetwork {
-                            lanSyncBusy = true
-                            lanSyncMessage = null
-                            coroutineScope.launch {
-                                val res = viewModel.pullLanSyncFromPc(lanSyncUrl)
-                                lanSyncBusy = false
-                                res.onSuccess { (bundle, songs) ->
-                                    showLanSyncDialog = false
-                                    importedSongs.clear()
-                                    importedSongs.addAll(songs)
-                                    if (importedSongs.isNotEmpty()) {
-                                        showChoosePlaylistDialogOnline = true
-                                    }
-                                    snackbarHostState.showSnackbar(
-                                        context.getString(R.string.lan_sync_pull_success, bundle.favorites.size, bundle.playlists.size),
-                                    )
-                                }.onFailure { err ->
-                                    lanSyncMessage = context.getString(R.string.lan_sync_error, err.message ?: "erro")
-                                }
-                            }
-                        }
-                    },
-                    shapes = ButtonDefaults.shapes(),
-                ) {
-                    Text(stringResource(R.string.lan_sync_pull_button))
-                }
-                TextButton(
-                    enabled = !lanSyncBusy && lanSyncUrl.isNotBlank(),
-                    onClick = {
-                        withLocalNetwork {
-                            lanSyncBusy = true
-                            lanSyncMessage = null
-                            coroutineScope.launch {
-                                val res = viewModel.pushLanSyncToPc(lanSyncUrl)
-                                lanSyncBusy = false
-                                res.onSuccess { (favCount, plCount) ->
-                                    showLanSyncDialog = false
-                                    snackbarHostState.showSnackbar(
-                                        context.getString(R.string.lan_sync_push_success, favCount, plCount),
-                                    )
-                                }.onFailure { err ->
-                                    lanSyncMessage = context.getString(R.string.lan_sync_error, err.message ?: "erro")
-                                }
-                            }
-                        }
-                    },
-                    shapes = ButtonDefaults.shapes(),
-                ) {
-                    Text(stringResource(R.string.lan_sync_push_button))
-                }
-            },
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = stringResource(R.string.lan_sync_subtitle),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                OutlinedTextField(
-                    value = lanSyncUrl,
-                    onValueChange = { lanSyncUrl = it },
-                    label = { Text(stringResource(R.string.lan_sync_url_label)) },
-                    singleLine = true,
-                    enabled = !lanSyncBusy,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                TextButton(
-                    enabled = !lanSyncBusy,
-                    onClick = {
-                        withLocalNetwork {
-                            lanSyncBusy = true
-                            lanSyncMessage = null
-                            coroutineScope.launch {
-                                val discovered = viewModel.discoverLanSyncPc()
-                                lanSyncBusy = false
-                                discovered.onSuccess { peer ->
-                                    lanSyncUrl = peer.url
-                                    lanSyncMessage = context.getString(R.string.lan_sync_detected_pc, peer.deviceName)
-                                }.onFailure {
-                                    lanSyncMessage = context.getString(R.string.lan_sync_not_found)
-                                }
-                            }
-                        }
-                    },
-                    shapes = ButtonDefaults.shapes(),
-                ) {
-                    Text(stringResource(R.string.lan_sync_detect_button))
-                }
-                val lanSyncStatus = if (lanSyncBusy) stringResource(R.string.lan_sync_connecting) else lanSyncMessage
-                if (lanSyncStatus != null) {
-                    Text(
-                        text = lanSyncStatus,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-            }
-        }
-    }
 
     integrityReport?.let { report ->
         DefaultDialog(

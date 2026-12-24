@@ -26,17 +26,12 @@ import re.muwmix.yuma.innertube.models.PlaylistItem
 import re.muwmix.yuma.innertube.models.SongItem
 import re.muwmix.yuma.playback.PlayerConnection
 import re.muwmix.yuma.utils.SyncUtils
-import re.muwmix.yuma.utils.SpeedDialPin
 
 @Composable
 internal fun YouTubePlaylistMenuContent(
     playlist: PlaylistItem,
     songs: List<SongItem>,
     dbPlaylist: Playlist?,
-    isInSpeedDial: Boolean,
-    playlistPin: SpeedDialPin?,
-    speedDialPins: List<SpeedDialPin>,
-    onSpeedDialSongIdsChange: (String) -> Unit,
     downloadState: Int,
     downloads: Map<String, Download>,
     canSelect: Boolean,
@@ -83,10 +78,6 @@ internal fun YouTubePlaylistMenuContent(
                 playlist = playlist,
                 songs = songs,
                 dbPlaylist = dbPlaylist,
-                isInSpeedDial = isInSpeedDial,
-                playlistPin = playlistPin,
-                speedDialPins = speedDialPins,
-                onSpeedDialSongIdsChange = onSpeedDialSongIdsChange,
                 playerConnection = playerConnection,
                 database = database,
                 syncUtils = syncUtils,

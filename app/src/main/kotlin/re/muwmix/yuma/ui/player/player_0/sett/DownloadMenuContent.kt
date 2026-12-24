@@ -27,7 +27,6 @@ import re.muwmix.yuma.playback.ExoDownloadService
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.state.PlayerUiState
 import re.muwmix.yuma.ui.theme.LocalArchiveTuneFontFamily
-import re.muwmix.yuma.ui.trackLink
 import re.muwmix.yuma.utils.rememberCanDownloadFlac
 
 @Composable
@@ -39,19 +38,6 @@ fun DownloadMenuContent(
     val download by LocalDownloadUtil.current
         .getDownload(state.trackUrl)
         .collectAsStateWithLifecycle(initialValue = null)
-
-    val trackLink = trackLink(state.trackUrl)
-    val (externalDownloaderPref) = re.muwmix.yuma.utils.rememberPreference(
-        re.muwmix.yuma.constants.ExternalDownloaderEnabledKey,
-        defaultValue = false
-    )
-    val (externalDownloaderPackage) = re.muwmix.yuma.utils.rememberPreference(
-        re.muwmix.yuma.constants.ExternalDownloaderPackageKey,
-        defaultValue = ""
-    )
-
-    // um arquivo do aparelho não tem endereço para passar ao outro app
-    val externalDownloaderEnabled = externalDownloaderPref && trackLink != null
 
     val hasFlac = rememberCanDownloadFlac()
     val flacWorkInfos by WorkManager.getInstance(context)
@@ -73,8 +59,7 @@ fun DownloadMenuContent(
                 songId = state.trackUrl,
             )
     }
-    val showMp3Row = hasFlac && flacWorkState != WorkInfo.State.RUNNING && flacWorkState != WorkInfo.State.ENQUEUED && !hasLocalFlac
-    val totalRows = 1 + (if (hasFlac) 1 else 0) + (if (showMp3Row) 1 else 0) + (if (externalDownloaderEnabled) 1 else 0)
+    val totalRows = 1 + (if (hasFlac) 1 else 0)
     var currentRow = 0
 
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -219,64 +204,6 @@ fun DownloadMenuContent(
                     )
                 }
             }
-
-            if (showMp3Row) {
-                Spacer(modifier = Modifier.height(SettingsDimensions.SegmentedItemGap))
-                CompactMenuRow(
-                    title = stringResource(R.string.playlist_format_mp3_title),
-                    subtitle = "MP3 320 kbps direto do Qobuz",
-                    iconResId = R.drawable.download,
-                    onClick = {
-                        FlacDownloader.downloadFlac(
-                            context = context,
-                            songId = state.trackUrl,
-                            title = state.title,
-                            artist = state.artist,
-                            album = "",
-                            formatId = FlacDownloader.FORMAT_MP3_320,
-                            replacePending = true,
-                        )
-                    },
-                    index = currentRow++,
-                    count = totalRows,
-                )
-            }
-        }
-
-        if (externalDownloaderEnabled) {
-            Spacer(modifier = Modifier.height(SettingsDimensions.SegmentedItemGap))
-            CompactMenuRow(
-                title = stringResource(R.string.external_downloader),
-                subtitle = stringResource(R.string.external_downloader_row_desc),
-                iconResId = R.drawable.download,
-                onClick = {
-                    onDismissRequest()
-                    if (externalDownloaderPackage.isBlank()) {
-                        android.widget.Toast.makeText(
-                            context,
-                            context.getString(R.string.external_downloader_not_configured),
-                            android.widget.Toast.LENGTH_LONG,
-                        ).show()
-                        return@CompactMenuRow
-                    }
-                    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
-                        setPackage(externalDownloaderPackage)
-                        data = android.net.Uri.parse(trackLink)
-                        addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-                    try {
-                        context.startActivity(intent)
-                    } catch (e: android.content.ActivityNotFoundException) {
-                        android.widget.Toast.makeText(
-                            context,
-                            context.getString(R.string.external_downloader_not_installed),
-                            android.widget.Toast.LENGTH_SHORT,
-                        ).show()
-                    }
-                },
-                index = currentRow++,
-                count = totalRows,
-            )
         }
     }
 }

@@ -146,11 +146,14 @@ internal fun PlayerInlineLyricsStrip(
             // em vez de continuar pedindo quadros sem mudar nada.
             var elapsedMs = 0L
             while (elapsedMs <= 1000L) {
-                val idleMs = if (isWordSyncedInline) 0L else inlineIdleMs(yumaLines, positionMs())
+                val idleMs = inlineIdleMs(yumaLines, positionMs(), isWordSyncedInline)
                 if (idleMs > 0L) {
                     delay(minOf(idleMs, 1001L - elapsedMs))
                     elapsedMs = (System.nanoTime() - anchorNanos) / 1_000_000L
                 } else {
+                    // Limita a ~30 fps em telas 120 Hz: evita manter o aparelho em 120 FPS contínuos
+                    // (e drenar bateria/aquecer GPU) só para a tira compacta de 2 linhas no player.
+                    delay(INLINE_TICK_MS)
                     withFrameNanos { frameNanos ->
                         animFrameNanos.longValue = frameNanos
                         elapsedMs = (frameNanos - anchorNanos) / 1_000_000L
@@ -342,17 +345,31 @@ private fun List<LyricsEntry>.toInlineYumaLines(
     }
 }
 
+/** Intervalo de atualização da tira inline (~30 fps): suave para karaokê sem prender a tela em 120 Hz. */
+private const val INLINE_TICK_MS = 33L
+
 /** Entrada de uma linha sem tempo por palavra (fade, brilho e balanço): só nela a posição muda o desenho. */
 private const val LINE_ENTRY_MS = 2_500L
 
-/** Quanto falta para a letra por linha precisar de quadros de novo; 0 enquanto algo se move. */
+/** Margem após o fim da última palavra da linha antes de dormir no intervalo entre versos. */
+private const val WORD_LINE_TAIL_MS = 350L
+
+/** Quanto falta para a letra precisar de quadros de novo; 0 enquanto algo se move. */
 internal fun inlineIdleMs(
     lines: List<YumaLyricsLine>,
     positionMs: Long,
+    isWordSynced: Boolean = false,
 ): Long {
     val index = findActiveYumaLineIndex(lines, positionMs)
     val active = lines.getOrNull(index)
-    if (active != null && (active.isInstrumental || positionMs - active.timeMs < LINE_ENTRY_MS)) return 0L
+    if (active != null) {
+        if (active.isInstrumental) return 0L
+        if (isWordSynced) {
+            if (positionMs <= active.endTimeMs + WORD_LINE_TAIL_MS) return 0L
+        } else if (positionMs - active.timeMs < LINE_ENTRY_MS) {
+            return 0L
+        }
+    }
     val next = lines.getOrNull(index + 1) ?: return Long.MAX_VALUE
     return (next.timeMs - positionMs).coerceAtLeast(0L)
 }

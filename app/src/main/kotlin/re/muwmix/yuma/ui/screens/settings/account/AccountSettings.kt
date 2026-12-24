@@ -159,7 +159,6 @@ fun AccountSettings(
             onSpotifySyncLikesChange = session.onSpotifySyncLikesChange,
             onHideYtmLikedSongsChange = session.onHideYtmLikedSongsChange,
             onNavigateSpotifyTransfer = { navController.navigate(SettingsRoutes.SPOTIFY_TRANSFER) },
-            onNavigateIntegration = { navController.navigate(SettingsRoutes.INTEGRATION) },
             onNavigateHiddenPlaylists = { navController.navigate(SettingsRoutes.HIDDEN_PLAYLISTS) },
             onTokenRowClick = modals.openTokenEditor,
             onRevealToken = modals.revealToken,

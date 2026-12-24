@@ -130,7 +130,6 @@ internal fun AccountSettingsContent(
                         onSpotifySyncLikesChange = actions.onSpotifySyncLikesChange,
                         onHideYtmLikedSongsChange = actions.onHideYtmLikedSongsChange,
                         onNavigateSpotifyTransfer = actions.onNavigateSpotifyTransfer,
-                        onNavigateIntegration = actions.onNavigateIntegration,
                     )
                 }
 

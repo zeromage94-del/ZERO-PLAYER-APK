@@ -18,21 +18,15 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import re.muwmix.yuma.ui.main.LocalDatabase
 import re.muwmix.yuma.ui.main.LocalPlayerConnection
-import re.muwmix.yuma.constants.SpeedDialSongIdsKey
 import re.muwmix.yuma.innertube.models.ArtistItem
 import re.muwmix.yuma.ui.component.YouTubeListItem
 import re.muwmix.yuma.ui.menu.youtube.artist.YouTubeArtistMenuActionGrid
 import re.muwmix.yuma.ui.menu.youtube.artist.YouTubeArtistMenuOptions
-import re.muwmix.yuma.utils.SpeedDialPin
-import re.muwmix.yuma.utils.SpeedDialPinType
-import re.muwmix.yuma.utils.parseSpeedDialPins
-import re.muwmix.yuma.utils.rememberPreference
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -43,13 +37,6 @@ fun YouTubeArtistMenu(
     LocalPlayerConnection.current ?: return
     val database = LocalDatabase.current
     val libraryArtist by database.artist(artist.id).collectAsStateWithLifecycle(initialValue = null)
-    val (speedDialSongIds, onSpeedDialSongIdsChange) = rememberPreference(SpeedDialSongIdsKey, "")
-    val speedDialPins = remember(speedDialSongIds) { parseSpeedDialPins(speedDialSongIds) }
-    val artistPin = remember(artist.id) { SpeedDialPin(type = SpeedDialPinType.ARTIST, id = artist.id) }
-    val isInSpeedDial =
-        remember(speedDialPins, artistPin) {
-            speedDialPins.any { it.type == artistPin.type && it.id == artistPin.id }
-        }
 
     YouTubeListItem(
         item = artist,
@@ -90,10 +77,6 @@ fun YouTubeArtistMenu(
             YouTubeArtistMenuOptions(
                 artist = artist,
                 libraryArtist = libraryArtist,
-                isInSpeedDial = isInSpeedDial,
-                speedDialPins = speedDialPins,
-                artistPin = artistPin,
-                onSpeedDialSongIdsChange = onSpeedDialSongIdsChange,
                 onDismiss = onDismiss,
             )
         }

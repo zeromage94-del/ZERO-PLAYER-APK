@@ -9,7 +9,6 @@
         <item quantity="other">Đã chọn %d</item>
     </plurals>
     <string name="history">Lịch sử</string>
-    <string name="stats">Thống kê</string>
     <string name="mood_and_genres">Tâm trạng và thể loại</string>
     <string name="account">Tài khoản</string>
     <string name="quick_picks">Lựa chọn nhanh</string>
@@ -23,7 +22,6 @@
     <string name="yesterday">Hôm qua</string>
     <string name="this_week">Tuần này</string>
     <string name="last_week">Tuần trước</string>
-    <string name="most_played_songs">Bài hát được phát nhiều nhất</string>
     <string name="search">Tìm kiếm</string>
     <string name="search_yt_music">Tìm kiếm trên YouTube Music</string>
     <string name="search_library">Tìm kiếm trong thư viện</string>
@@ -156,23 +154,11 @@
     <plurals name="n_song">
         <item quantity="other">%d bài hát</item>
     </plurals>
-    <plurals name="n_artist">
-        <item quantity="other">%d nghệ sĩ</item>
-    </plurals>
     <plurals name="n_album">
         <item quantity="other">%d album</item>
     </plurals>
     <plurals name="n_playlist">
         <item quantity="other">%d danh sách phát</item>
-    </plurals>
-    <plurals name="n_week">
-        <item quantity="other">%d tuần</item>
-    </plurals>
-    <plurals name="n_month">
-        <item quantity="other">%d tháng</item>
-    </plurals>
-    <plurals name="n_year">
-        <item quantity="other">%d năm</item>
     </plurals>
     <string name="added_to_playlist">Đã thêm vào %s</string>
     <string name="added_n_songs_to_playlist">Đã thêm %1$d bài hát vào %2$s</string>
@@ -404,9 +390,6 @@
     <string name="stream_bypass_proxy">Bypass proxy cho các luồng</string>
     <string name="stream_bypass_proxy_desc">Sử dụng địa chỉ IP trực tiếp của bạn để phát lại luồng nhằm tránh lỗi không khớp IP</string>
     <string name="top_results">Kết quả hàng đầu</string>
-    <string name="speed_dial">Speed Dial</string>
-    <string name="pin_to_speed_dial">Ghim vào Speed Dial</string>
-    <string name="remove_from_speed_dial">Xóa khỏi Speed Dial</string>
     <string name="sort_by_most_played">Phát nhiều nhất</string>
     <string name="no_matching_playlists">Không tìm thấy danh sách phát phù hợp</string>
     <string name="playback_confirmation_required">Cần xác nhận phát lại</string>
@@ -417,10 +400,6 @@
     <string name="wakelock">Giữ cho CPU luôn hoạt động trong suốt quá trình phát lại</string>
     <string name="wakelock_desc">Ngăn hệ thống làm gián đoạn nhạc bằng cách giữ khóa đánh thức CPU</string>
     <string name="auto_start_on_bluetooth">Tự động khởi động khi kết nối Bluetooth</string>
-    <string name="external_downloader">Trình tải xuống bên ngoài</string>
-    <string name="open_with_downloader">Mở bằng Downloader</string>
-    <string name="external_downloader_not_installed">Ứng dụng tải xuống bên ngoài chưa được cài đặt</string>
-    <string name="external_downloader_not_configured">Chưa cấu hình trình tải xuống bên ngoài. Hãy thiết lập một trình tải xuống trong Cài đặt → Trình phát.</string>
     <string name="po_token_generation">Tạo PO Token</string>
     <string name="web_client_po_token">Web Client PO Token</string>
     <string name="web_client_po_token_desc">Cho phép tạo PO Token cho các ứng dụng khách trình phát dựa trên web</string>
@@ -468,7 +447,6 @@
     <string name="playlist_suggestion_source_content">Nội dung danh sách nhạc</string>
     <string name="playlist_suggestion_source_both">Danh sách phát tiêu đề và nội dung</string>
     <string name="error_malformed_stream">Lỗi nguồn</string>
-    <string name="app_icon">Biểu tượng ứng dụng</string>
     <string name="display">Màn hình</string>
     <string name="enable_unison_lyrics">Bật lời bài hát Unison</string>
     <string name="enable_youlyplus_lyrics">Bật lời bài hát YouLyPlus</string>
@@ -593,10 +571,6 @@
     <string name="album_cover_desc">Bìa album</string>
     <string name="top_music_videos">Video âm nhạc hàng đầu</string>
     <string name="trending">Xu hướng</string>
-    <string name="weeks">Tuần</string>
-    <string name="months">Tháng</string>
-    <string name="years">Năm</string>
-    <string name="continuous">Liên tục</string>
     <string name="liked">Đã thích</string>
     <string name="offline">Đã tải xuống</string>
     <string name="my_top">Của tôi</string>
@@ -638,9 +612,6 @@
     <string name="already_in_playlist">Đã có trong danh sách phát:</string>
     <plurals name="n_element">
         <item quantity="other">%d phần tử</item>
-    </plurals>
-    <plurals name="n_time">
-        <item quantity="other">%d lần</item>
     </plurals>
     <string name="default_style">Mặc định</string>
     <string name="swipe_song_to_add">Vuốt sang trái để thêm vào Queue, sang phải để phát tiếp theo</string>
@@ -697,7 +668,6 @@
         <item quantity="other">%d giây</item>
     </plurals>
     <string name="settings_section_player_content">Trình phát &amp; Nội dung</string>
-    <string name="year_in_music">Năm âm nhạc</string>
     <string name="copy">Sao chép</string>
     <string name="backup_in_progress">Đang tiến hành sao lưu</string>
     <string name="restore_in_progress">Đang tiến hành khôi phục</string>
@@ -771,22 +741,8 @@
     <string name="quick_picks_display_mode">Chế độ hiển thị chọn nhanh</string>
     <string name="quick_picks_display_mode_card">Thẻ</string>
     <string name="quick_picks_display_mode_list">Danh sách</string>
-    <string name="stats_favourite_artist">Nghệ sĩ yêu thích của bạn</string>
-    <string name="stats_favourite_song">Bài hát yêu thích của bạn</string>
-    <string name="stats_total_time_listened">Tổng thời gian đã nghe</string>
-    <string name="stats_total_plays">Tổng lượt phát</string>
     <string name="stats_unique_songs">Bài hát riêng biệt</string>
     <string name="stats_unique_artists">Nghệ sĩ riêng biệt</string>
-    <string name="stats_listening_by_day">Nghe theo ngày</string>
-    <string name="stats_listening_by_hour">Nghe theo giờ</string>
-    <string name="stats_peak_hour">Tích cực nhất: %s</string>
-    <string name="day_sun">CN</string>
-    <string name="day_mon">T2</string>
-    <string name="day_tue">T3</string>
-    <string name="day_wed">T4</string>
-    <string name="day_thu">T5</string>
-    <string name="day_fri">T6</string>
-    <string name="day_sat">T7</string>
     <string name="backup_options_title">Muốn sao lưu cái gì?</string>
     <string name="restore_options_title">Muốn khôi phục cái gì?</string>
     <string name="backup_category_library">Dữ liệu thư viện</string>
@@ -827,10 +783,6 @@
     <string name="settings_storage_subtitle">Cache, tải xuống và lưu trữ ngoại tuyến</string>
     <string name="settings_updates_subtitle">Phiên bản, ghi chú phát hành và kênh cập nhật</string>
     <string name="settings_account_subtitle">Đăng nhập và quản lý đồng bộ tài khoản</string>
-    <string name="settings_stats_title">Thống kê nghe nhạc</string>
-    <string name="settings_stats_subtitle">Bài hát, nghệ sĩ và lịch sử phát hàng đầu của bạn</string>
-    <string name="year_in_music_empty_title">Chưa có gì để tổng kết</string>
-    <string name="year_in_music_empty_subtitle">Nghe nhiều nhạc hơn trong %d và bản tổng kết của bạn sẽ xuất hiện ở đây.</string>
     <string name="monthly_listeners">Người nghe hàng tháng</string>
     <string name="new_releases">Bản phát hành mới</string>
     <string name="total_releases">Tổng số bản phát hành</string>
@@ -927,6 +879,5 @@
     <string name="top_albums">Album hàng đầu</string>
     <string name="about_position_developers">Nhà phát triển | Nhóm</string>
     <string name="low_data_mode_description">Giảm sử dụng dữ liệu di động bằng cách sử dụng luồng chất lượng thấp và tắt bộ nhớ đệm phát lại, canvas và tải trước lời bài hát nền trên mạng có đồng hồ</string>
-    <string name="account_integrations_summary">Discord, Last.fm, ListenBrainz</string>
     <string name="backup_category_account_desc">Thông tin đăng nhập YouTube, Spotify, Last.fm, Discord và proxy</string>
 </resources>

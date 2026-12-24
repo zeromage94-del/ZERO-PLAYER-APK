@@ -27,7 +27,6 @@ import re.muwmix.yuma.db.entities.Song
 import re.muwmix.yuma.playback.PlayerConnection
 import re.muwmix.yuma.ui.component.BottomSheetPageState
 import re.muwmix.yuma.ui.component.MenuSurfaceSection
-import re.muwmix.yuma.utils.SpeedDialPin
 import re.muwmix.yuma.ui.screens.playlist.CachePlaylistViewModel
 import re.muwmix.yuma.utils.rememberCanDownloadFlac
 
@@ -39,13 +38,8 @@ internal fun SongMenuContent(
     playlistBrowseId: String?,
     isFromCache: Boolean,
     isLocalSong: Boolean,
-    isInSpeedDial: Boolean,
-    songPin: SpeedDialPin,
-    speedDialPins: List<SpeedDialPin>,
     download: Download?,
     canDownloadFlac: Boolean = rememberCanDownloadFlac(),
-    externalDownloaderEnabled: Boolean,
-    externalDownloaderPackage: String,
     rotationAnimation: Float,
     splitArtists: List<SongMenuSplitArtist>,
     cacheViewModel: CachePlaylistViewModel,
@@ -55,7 +49,6 @@ internal fun SongMenuContent(
     bottomSheetPageState: BottomSheetPageState,
     navController: NavController,
     context: Context,
-    onSpeedDialSongIdsChange: (String) -> Unit,
     onShowChoosePlaylistDialog: () -> Unit,
     onShowEditDialog: () -> Unit,
     onShowSelectArtistDialog: () -> Unit,
@@ -94,14 +87,10 @@ internal fun SongMenuContent(
         }
 
         item {
-            SongMenuLibraryAndSpeedDialSection(
+            SongMenuLibrarySection(
                 song = song,
                 isLocalSong = isLocalSong,
-                isInSpeedDial = isInSpeedDial,
-                songPin = songPin,
-                speedDialPins = speedDialPins,
                 database = database,
-                onSpeedDialSongIdsChange = onSpeedDialSongIdsChange,
                 onDismiss = onDismiss,
             )
         }
@@ -117,7 +106,7 @@ internal fun SongMenuContent(
                         (if (playlistSong != null) 1 else 0) +
                         (if (isFromCache) 1 else 0) +
                         (if (!isLocalSong) {
-                            1 + (if (canDownloadFlac) 1 else 0) + (if (externalDownloaderEnabled) 1 else 0)
+                            1 + (if (canDownloadFlac) 1 else 0)
                         } else 0)
 
                 val eventIndex = 0
@@ -125,7 +114,6 @@ internal fun SongMenuContent(
                 val cacheIndex = (if (event != null) 1 else 0) + (if (playlistSong != null) 1 else 0)
                 val downloadIndex = cacheIndex + (if (isFromCache) 1 else 0)
                 val flacIndex = downloadIndex + 1
-                val externalDownloaderIndex = flacIndex + (if (canDownloadFlac) 1 else 0)
 
                 MenuSurfaceSection {
                     if (event != null) {
@@ -166,11 +154,8 @@ internal fun SongMenuContent(
                             song = song,
                             download = download,
                             canDownloadFlac = canDownloadFlac,
-                            externalDownloaderEnabled = externalDownloaderEnabled,
-                            externalDownloaderPackage = externalDownloaderPackage,
                             downloadIndex = downloadIndex,
                             flacIndex = flacIndex,
-                            externalDownloaderIndex = externalDownloaderIndex,
                             mutationItemCount = mutationItemCount,
                             context = context,
                             onDismiss = onDismiss,

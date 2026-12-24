@@ -32,7 +32,6 @@ import re.muwmix.yuma.ui.main.LocalDatabase
 import re.muwmix.yuma.ui.main.LocalDownloadUtil
 import re.muwmix.yuma.ui.main.LocalPlayerConnection
 import re.muwmix.yuma.ui.main.LocalSyncUtils
-import re.muwmix.yuma.constants.SpeedDialSongIdsKey
 import re.muwmix.yuma.innertube.YouTube
 import re.muwmix.yuma.innertube.models.PlaylistItem
 import re.muwmix.yuma.innertube.models.SongItem
@@ -44,10 +43,6 @@ import re.muwmix.yuma.ui.menu.youtube.playlist.YouTubePlaylistErrorDialog
 import re.muwmix.yuma.ui.menu.youtube.playlist.YouTubePlaylistMenuContent
 import re.muwmix.yuma.ui.menu.youtube.playlist.YouTubePlaylistMenuHeader
 import re.muwmix.yuma.ui.menu.youtube.playlist.YouTubePlaylistRemoveDownloadDialog
-import re.muwmix.yuma.utils.SpeedDialPin
-import re.muwmix.yuma.utils.SpeedDialPinType
-import re.muwmix.yuma.utils.parseSpeedDialPins
-import re.muwmix.yuma.utils.rememberPreference
 
 @OptIn(ExperimentalMaterial3Api::class)
 @SuppressLint("MutableCollectionMutableState")
@@ -68,16 +63,6 @@ fun YouTubePlaylistMenu(
     val playerConnection = LocalPlayerConnection.current ?: return
     val syncUtils = LocalSyncUtils.current
     val dbPlaylist by database.playlistByBrowseId(playlist.id).collectAsStateWithLifecycle(initialValue = null)
-    val (speedDialSongIds, onSpeedDialSongIdsChange) = rememberPreference(SpeedDialSongIdsKey, "")
-    val speedDialPins = remember(speedDialSongIds) { parseSpeedDialPins(speedDialSongIds) }
-    val playlistPin =
-        remember(dbPlaylist?.playlist?.id) {
-            dbPlaylist?.playlist?.id?.let { SpeedDialPin(type = SpeedDialPinType.PLAYLIST, id = it) }
-        }
-    val isInSpeedDial =
-        remember(speedDialPins, playlistPin) {
-            playlistPin?.let { pin -> speedDialPins.any { it.type == pin.type && it.id == pin.id } } == true
-        }
 
     var showChoosePlaylistDialog by rememberSaveable { mutableStateOf(false) }
     var showImportPlaylistDialog by rememberSaveable { mutableStateOf(false) }
@@ -173,10 +158,6 @@ fun YouTubePlaylistMenu(
         playlist = playlist,
         songs = songs,
         dbPlaylist = dbPlaylist,
-        isInSpeedDial = isInSpeedDial,
-        playlistPin = playlistPin,
-        speedDialPins = speedDialPins,
-        onSpeedDialSongIdsChange = onSpeedDialSongIdsChange,
         downloadState = downloadState,
         downloads = downloads,
         canSelect = canSelect,

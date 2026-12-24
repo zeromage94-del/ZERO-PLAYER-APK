@@ -6,22 +6,21 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlaylistDownloadFormatOptionsTest {
-    private val allThree =
-        listOf(PlaylistDownloadFormat.FLAC, PlaylistDownloadFormat.MP3_320, PlaylistDownloadFormat.YOUTUBE)
+    private val allTwo =
+        listOf(PlaylistDownloadFormat.FLAC, PlaylistDownloadFormat.YOUTUBE)
 
     @Test
-    fun `three options are always listed with Qobuz configured`() {
+    fun `two options are always listed with Qobuz configured`() {
         val options = PlaylistDownloadFormatOptions.options(canDownloadQobuz = true)
-        assertEquals(allThree, options.map { it.format })
+        assertEquals(allTwo, options.map { it.format })
         assertTrue(options.all { it.enabled })
     }
 
     @Test
-    fun `three options are always listed without Qobuz and YouTube stays enabled`() {
+    fun `two options are always listed without Qobuz and YouTube stays enabled`() {
         val options = PlaylistDownloadFormatOptions.options(canDownloadQobuz = false)
-        assertEquals(allThree, options.map { it.format })
+        assertEquals(allTwo, options.map { it.format })
         assertFalse(options.first { it.format == PlaylistDownloadFormat.FLAC }.enabled)
-        assertFalse(options.first { it.format == PlaylistDownloadFormat.MP3_320 }.enabled)
         assertTrue(options.first { it.format == PlaylistDownloadFormat.YOUTUBE }.enabled)
     }
 
@@ -32,13 +31,13 @@ class PlaylistDownloadFormatOptionsTest {
     }
 
     @Test
-    fun `initial selection keeps YouTube when Qobuz is available`() {
+    fun `initial selection keeps YouTube and migrates legacy MP3_320 to FLAC when Qobuz is available`() {
         assertEquals(
             PlaylistDownloadFormat.YOUTUBE,
             PlaylistDownloadFormatOptions.initialSelection(PlaylistDownloadFormat.YOUTUBE, canDownloadQobuz = true),
         )
         assertEquals(
-            PlaylistDownloadFormat.MP3_320,
+            PlaylistDownloadFormat.FLAC,
             PlaylistDownloadFormatOptions.initialSelection(PlaylistDownloadFormat.MP3_320, canDownloadQobuz = true),
         )
     }

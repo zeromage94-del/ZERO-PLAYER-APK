@@ -82,17 +82,12 @@ import re.muwmix.yuma.playback.audio.applyPureSound
 import re.muwmix.yuma.constants.SkipSilenceKey
 import re.muwmix.yuma.constants.StopMusicOnTaskClearKey
 import re.muwmix.yuma.constants.WakelockKey
-import re.muwmix.yuma.sponsorblock.normalizeSponsorBlockApiUrl
-import re.muwmix.yuma.ui.component.TextFieldDialog
 import re.muwmix.yuma.ui.screens.settings.components.YumaSettingsScaffold
 import re.muwmix.yuma.ui.theme.TestThemeWrapper
 import re.muwmix.yuma.ui.theme.ThemePreviews
 import re.muwmix.yuma.ui.utils.backToMain
 import re.muwmix.yuma.utils.rememberEnumPreference
 import re.muwmix.yuma.utils.rememberPreference
-import re.muwmix.yuma.sponsorblock.SponsorBlockCategoryUiModel
-import re.muwmix.yuma.sponsorblock.SponsorBlockSettingsScreenState
-import re.muwmix.yuma.sponsorblock.SponsorBlockSettingsViewModel
 
 @Composable
 fun PlayerSettings(navController: NavController) {
@@ -290,91 +285,9 @@ fun PlayerSettings(navController: NavController) {
         )
     }
 
-    val sponsorBlockViewModel: SponsorBlockSettingsViewModel = hiltViewModel()
-    val sponsorBlockState by sponsorBlockViewModel.uiState.collectAsStateWithLifecycle()
-
-    val onSponsorBlockEnabledChange = remember(sponsorBlockViewModel) {
-        sponsorBlockViewModel::onEnabledChange
-    }
-    val onSponsorBlockCategorySheetOpen = remember(sponsorBlockViewModel) {
-        sponsorBlockViewModel::onCategorySheetOpen
-    }
-    val onSponsorBlockCategorySheetDismiss = remember(sponsorBlockViewModel) {
-        sponsorBlockViewModel::onCategorySheetDismiss
-    }
-    val onSponsorBlockCategoryCheckedChange = remember(sponsorBlockViewModel) {
-        sponsorBlockViewModel::onCategoryOptionCheckedChange
-    }
-    val onSponsorBlockCategorySelectionConfirm = remember(sponsorBlockViewModel) {
-        sponsorBlockViewModel::onCategorySelectionConfirm
-    }
-    val onSponsorBlockApiUrlEditorOpen = remember(sponsorBlockViewModel) {
-        sponsorBlockViewModel::onApiUrlEditorOpen
-    }
-    val onSponsorBlockApiUrlEditorDismiss = remember(sponsorBlockViewModel) {
-        sponsorBlockViewModel::onApiUrlEditorDismiss
-    }
-    val onSponsorBlockApiUrlDraftChange = remember(sponsorBlockViewModel) {
-        sponsorBlockViewModel::onApiUrlDraftChange
-    }
-    val onSponsorBlockApiUrlConfirm = remember(sponsorBlockViewModel) {
-        sponsorBlockViewModel::onApiUrlConfirm
-    }
-    val onSponsorBlockRetry = remember(sponsorBlockViewModel) {
-        sponsorBlockViewModel::retry
-    }
-
-    SponsorBlockApiUrlDialog(
-        state = sponsorBlockState,
-        onValueChange = onSponsorBlockApiUrlDraftChange,
-        onConfirm = onSponsorBlockApiUrlConfirm,
-        onDismiss = onSponsorBlockApiUrlEditorDismiss,
-    )
-
     PlayerSettingsScreen(
         state = state,
         actions = actions,
-        sponsorBlockState = sponsorBlockState,
-        onSponsorBlockEnabledChange = onSponsorBlockEnabledChange,
-        onCategorySheetOpen = onSponsorBlockCategorySheetOpen,
-        onCategorySheetDismiss = onSponsorBlockCategorySheetDismiss,
-        onCategoryCheckedChange = onSponsorBlockCategoryCheckedChange,
-        onCategorySelectionConfirm = onSponsorBlockCategorySelectionConfirm,
-        onApiUrlEditorOpen = onSponsorBlockApiUrlEditorOpen,
-        onRetry = onSponsorBlockRetry,
-    )
-}
-
-@Composable
-private fun SponsorBlockApiUrlDialog(
-    state: SponsorBlockSettingsScreenState,
-    onValueChange: (String) -> Unit,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val data = (state as? SponsorBlockSettingsScreenState.Success)?.data ?: return
-    if (!data.isApiUrlEditorVisible) return
-
-    val isInputValid = remember(data.isApiUrlDraftValid) {
-        { input: String -> normalizeSponsorBlockApiUrl(input) != null }
-    }
-
-    TextFieldDialog(
-        title = { Text(stringResource(R.string.sponsor_block_api_url)) },
-        initialTextFieldValue = TextFieldValue(
-            text = data.apiUrlDraft,
-            selection = TextRange(data.apiUrlDraft.length),
-        ),
-        keyboardOptions = KeyboardOptions(
-            keyboardType = KeyboardType.Uri,
-            imeAction = ImeAction.Done,
-        ),
-        isInputValid = isInputValid,
-        onDone = { value ->
-            onValueChange(value)
-            onConfirm()
-        },
-        onDismiss = onDismiss,
     )
 }
 
@@ -382,14 +295,6 @@ private fun SponsorBlockApiUrlDialog(
 internal fun PlayerSettingsScreen(
     state: PlayerSettingsUiState,
     actions: PlayerSettingsUiActions,
-    sponsorBlockState: SponsorBlockSettingsScreenState = SponsorBlockSettingsScreenState.Loading,
-    onSponsorBlockEnabledChange: (Boolean) -> Unit = {},
-    onCategorySheetOpen: () -> Unit = {},
-    onCategorySheetDismiss: () -> Unit = {},
-    onCategoryCheckedChange: (SponsorBlockCategoryUiModel, Boolean) -> Unit = { _, _ -> },
-    onCategorySelectionConfirm: () -> Unit = {},
-    onApiUrlEditorOpen: () -> Unit = {},
-    onRetry: () -> Unit = {},
 ) {
     YumaSettingsScaffold(
         title = { Text(stringResource(R.string.player_and_audio)) },
@@ -399,14 +304,6 @@ internal fun PlayerSettingsScreen(
         PlayerSettingsContent(
             state = state,
             actions = actions,
-            sponsorBlockState = sponsorBlockState,
-            onSponsorBlockEnabledChange = onSponsorBlockEnabledChange,
-            onCategorySheetOpen = onCategorySheetOpen,
-            onCategorySheetDismiss = onCategorySheetDismiss,
-            onCategoryCheckedChange = onCategoryCheckedChange,
-            onCategorySelectionConfirm = onCategorySelectionConfirm,
-            onApiUrlEditorOpen = onApiUrlEditorOpen,
-            onRetry = onRetry,
         )
     }
 }

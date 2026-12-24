@@ -23,9 +23,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
-import re.muwmix.yuma.aicontentfilter.AiContentFilterPolicy
-import re.muwmix.yuma.aicontentfilter.FilterAiContentUseCase
-import re.muwmix.yuma.aicontentfilter.LoadAiContentFilterPolicyUseCase
 import re.muwmix.yuma.db.MusicDatabase
 import re.muwmix.yuma.home.FilterCommunityPreviewsUseCase
 import re.muwmix.yuma.home.LoadCommunityPlaylistPreviewsUseCase
@@ -49,8 +46,6 @@ class HomeFeedCoordinatorTest {
 
     private val context: Context = mockk(relaxed = true)
     private val database: MusicDatabase = mockk(relaxed = true)
-    private val loadAiPolicy: LoadAiContentFilterPolicyUseCase = mockk()
-    private val filterAiContent: FilterAiContentUseCase = FilterAiContentUseCase()
     private val prepareCommunityUseCase: PrepareCommunityHomePageUseCase = mockk(relaxed = true)
     private val loadCommunityUseCase: LoadCommunityPlaylistPreviewsUseCase = mockk(relaxed = true)
     private val filterCommunityUseCase: FilterCommunityPreviewsUseCase = mockk(relaxed = true)
@@ -64,13 +59,10 @@ class HomeFeedCoordinatorTest {
 
         every { context.dataStore.data } returns flowOf(emptyPreferences())
         every { any<DataStore<Preferences>>().get<Any>(any(), any()) } answers { thirdArg() }
-        coEvery { loadAiPolicy() } returns AiContentFilterPolicy.Disabled
 
         coordinator = HomeFeedCoordinator(
             context = context,
             database = database,
-            loadAiContentFilterPolicy = loadAiPolicy,
-            filterAiContent = filterAiContent,
             prepareCommunityHomePage = prepareCommunityUseCase,
             loadCommunityPlaylistPreviews = loadCommunityUseCase,
             filterCommunityPreviews = filterCommunityUseCase,

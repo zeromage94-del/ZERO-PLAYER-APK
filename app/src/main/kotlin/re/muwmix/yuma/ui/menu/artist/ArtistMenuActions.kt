@@ -33,9 +33,6 @@ import re.muwmix.yuma.ui.component.MenuSurfaceSection
 import re.muwmix.yuma.ui.component.NewAction
 import re.muwmix.yuma.ui.component.NewActionGrid
 import re.muwmix.yuma.ui.component.NewMenuItem
-import re.muwmix.yuma.utils.SpeedDialPin
-import re.muwmix.yuma.utils.serializeSpeedDialPins
-import re.muwmix.yuma.utils.toggleSpeedDialPin
 
 @Composable
 internal fun ArtistMenuActionGrid(
@@ -153,14 +150,10 @@ internal fun ArtistMenuActionGrid(
 @Composable
 internal fun ArtistMenuOptions(
     artist: Artist,
-    isInSpeedDial: Boolean,
-    speedDialPins: List<SpeedDialPin>,
-    artistPin: SpeedDialPin,
-    onSpeedDialSongIdsChange: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val database = LocalDatabase.current
-    val actionCount = 2
+    val actionCount = 1
     MenuSurfaceSection {
         NewMenuItem(
             headlineContent = {
@@ -194,36 +187,9 @@ internal fun ArtistMenuOptions(
                 database.transaction {
                     update(artist.artist.toggleLike())
                 }
-            },
-            index = 0,
-            count = actionCount,
-        )
-
-        NewMenuItem(
-            headlineContent = {
-                Text(
-                    text =
-                        stringResource(
-                            if (isInSpeedDial) {
-                                R.string.remove_from_speed_dial
-                            } else {
-                                R.string.pin_to_speed_dial
-                            },
-                        ),
-                )
-            },
-            leadingContent = {
-                Icon(
-                    painter = painterResource(if (isInSpeedDial) R.drawable.bookmark_filled else R.drawable.bookmark),
-                    contentDescription = null,
-                )
-            },
-            onClick = {
-                val updatedPins = toggleSpeedDialPin(speedDialPins, artistPin)
-                onSpeedDialSongIdsChange(serializeSpeedDialPins(updatedPins))
                 onDismiss()
             },
-            index = 1,
+            index = 0,
             count = actionCount,
         )
     }

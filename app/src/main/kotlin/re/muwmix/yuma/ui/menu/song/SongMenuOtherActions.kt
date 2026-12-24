@@ -43,21 +43,13 @@ import re.muwmix.yuma.ui.main.LocalPlayerConnection
 import re.muwmix.yuma.ui.main.LocalSnackbarHostState
 import re.muwmix.yuma.ui.main.LocalSyncUtils
 import re.muwmix.yuma.ui.utils.ShowMediaInfoContent
-import re.muwmix.yuma.ui.utils.isArtistInMarkedList
 import re.muwmix.yuma.ui.utils.showDislikeUndoSnackbar
-import re.muwmix.yuma.utils.SpeedDialPin
-import re.muwmix.yuma.utils.serializeSpeedDialPins
-import re.muwmix.yuma.utils.toggleSpeedDialPin
 
 @Composable
-internal fun SongMenuLibraryAndSpeedDialSection(
+internal fun SongMenuLibrarySection(
     song: Song,
     isLocalSong: Boolean,
-    isInSpeedDial: Boolean,
-    songPin: SpeedDialPin,
-    speedDialPins: List<SpeedDialPin>,
     database: MusicDatabase,
-    onSpeedDialSongIdsChange: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val playerConnection = LocalPlayerConnection.current
@@ -69,13 +61,8 @@ internal fun SongMenuLibraryAndSpeedDialSection(
     val isDisliked = song.id in dislikedIds
     val dislikedTrackText = stringResource(R.string.disliked_track)
     val undoText = stringResource(R.string.undo)
-    val primaryArtist = remember(song.artists) { song.artists.firstOrNull { it.name.isNotBlank() } }
-    val markedAiArtists by (playerConnection?.markedAiArtists ?: remember { MutableStateFlow(emptyList()) }).collectAsStateWithLifecycle()
-    val hasMarkAiAction = playerConnection != null && primaryArtist != null
-    val isMarkedAi = primaryArtist != null && isArtistInMarkedList(markedAiArtists, primaryArtist.id, primaryArtist.name)
-    val markedArtistText = primaryArtist?.let { stringResource(R.string.ai_content_filter_artist_marked, it.name) }.orEmpty()
 
-    val sectionCount = (if (!isLocalSong) 3 else 2) + (if (hasMarkAiAction) 1 else 0)
+    val sectionCount = if (!isLocalSong) 2 else 1
     MenuSurfaceSection {
         if (!isLocalSong) {
             NewMenuItem(
@@ -120,34 +107,6 @@ internal fun SongMenuLibraryAndSpeedDialSection(
                 Text(
                     text =
                         stringResource(
-                            if (isInSpeedDial) {
-                                R.string.remove_from_speed_dial
-                            } else {
-                                R.string.pin_to_speed_dial
-                            },
-                        ),
-                )
-            },
-            leadingContent = {
-                Icon(
-                    painter = painterResource(if (isInSpeedDial) R.drawable.bookmark_filled else R.drawable.bookmark),
-                    contentDescription = null,
-                )
-            },
-            onClick = {
-                val updatedPins = toggleSpeedDialPin(speedDialPins, songPin)
-                onSpeedDialSongIdsChange(serializeSpeedDialPins(updatedPins))
-                onDismiss()
-            },
-            index = if (!isLocalSong) 1 else 0,
-            count = sectionCount,
-        )
-
-        NewMenuItem(
-            headlineContent = {
-                Text(
-                    text =
-                        stringResource(
                             if (isDisliked) R.string.remove_dislike else R.string.dislike,
                         ),
                 )
@@ -182,54 +141,9 @@ internal fun SongMenuLibraryAndSpeedDialSection(
                     )
                 }
             },
-            index = if (!isLocalSong) 2 else 1,
+            index = if (!isLocalSong) 1 else 0,
             count = sectionCount,
         )
-
-        if (playerConnection != null && primaryArtist != null) {
-            NewMenuItem(
-                headlineContent = {
-                    Text(
-                        text =
-                            stringResource(
-                                if (isMarkedAi) {
-                                    R.string.ai_content_filter_unmark_artist
-                                } else {
-                                    R.string.ai_content_filter_mark_artist
-                                },
-                            ),
-                    )
-                },
-                leadingContent = {
-                    Icon(
-                        painter = painterResource(if (isMarkedAi) R.drawable.block else R.drawable.auto_awesome),
-                        contentDescription = null,
-                    )
-                },
-                onClick = {
-                    val targetMarked = !isMarkedAi
-                    if (targetMarked) {
-                        playerConnection.markArtistAsAi(primaryArtist.id, primaryArtist.name)
-                    } else {
-                        playerConnection.unmarkArtistAsAi(primaryArtist.id, primaryArtist.name)
-                    }
-                    onDismiss()
-                    if (targetMarked) {
-                        showDislikeUndoSnackbar(
-                            scope = snackbarScope,
-                            snackbarHostState = snackbarHostState,
-                            message = markedArtistText,
-                            undoLabel = undoText,
-                            onUndo = {
-                                playerConnection.unmarkArtistAsAi(primaryArtist.id, primaryArtist.name)
-                            },
-                        )
-                    }
-                },
-                index = if (!isLocalSong) 3 else 2,
-                count = sectionCount,
-            )
-        }
     }
 }
 

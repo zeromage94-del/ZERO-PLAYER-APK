@@ -269,7 +269,6 @@ class PlayerEngineHolder {
         audioPass: AudioPass? = null,
         crossmixProcessor: CrossmixTransitionAudioProcessor? = null,
         streamInspector: StreamInspector? = null,
-        karaoke: AudioProcessor? = null,
     ) =
         object : DefaultRenderersFactory(context.applicationContext) {
             private var router: PassRouterSink? = null
@@ -296,8 +295,6 @@ class PlayerEngineHolder {
                     .setAudioProcessorChain(
                         DefaultAudioSink.DefaultAudioProcessorChain(
                             *listOfNotNull(
-                                // Primeiro: os seguintes agem no som já perto da saída, no tempo certo das transições.
-                                karaoke,
                                 djFilter,
                                 customEq,
                                 spatial,

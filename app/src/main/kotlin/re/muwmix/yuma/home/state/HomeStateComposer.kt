@@ -29,19 +29,16 @@ class HomeStateComposer
     constructor() {
         private fun combineLocalContent(
             quickPicks: Flow<List<Song>?>,
-            speedDialItems: Flow<List<LocalItem>>,
             forgottenFavorites: Flow<List<Song>?>,
             keepListening: Flow<List<LocalItem>?>,
         ): Flow<HomeLocalContent> =
             combine(
                 quickPicks,
-                speedDialItems,
                 forgottenFavorites,
                 keepListening,
-            ) { quickPicks, speedDialItems, forgottenFavorites, keepListening ->
+            ) { quickPicks, forgottenFavorites, keepListening ->
                 HomeLocalContent(
                     quickPicks = quickPicks.orEmpty(),
-                    speedDialItems = speedDialItems,
                     forgottenFavorites = forgottenFavorites.orEmpty(),
                     keepListening = keepListening.orEmpty(),
                 )
@@ -133,7 +130,6 @@ class HomeStateComposer
         fun compose(
             scope: CoroutineScope,
             quickPicks: Flow<List<Song>?>,
-            speedDialItems: Flow<List<LocalItem>>,
             forgottenFavorites: Flow<List<Song>?>,
             keepListening: Flow<List<LocalItem>?>,
             homePage: Flow<HomePage?>,
@@ -152,7 +148,7 @@ class HomeStateComposer
         ): StateFlow<HomeScreenState> =
             compose(
                 scope = scope,
-                localContent = combineLocalContent(quickPicks, speedDialItems, forgottenFavorites, keepListening),
+                localContent = combineLocalContent(quickPicks, forgottenFavorites, keepListening),
                 remoteContent = combineRemoteContent(homePage, similarRecommendations, accountPlaylists, accountName, accountImageUrl, communitySection),
                 selectedChip = selectedChip,
                 presentationPreferences = presentationPreferences,

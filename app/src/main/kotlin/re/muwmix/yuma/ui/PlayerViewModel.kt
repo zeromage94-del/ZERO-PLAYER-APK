@@ -48,8 +48,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import re.muwmix.yuma.playback.BestPart
-import re.muwmix.yuma.playback.HeatmapSource
 import re.muwmix.yuma.spotify.SpotifyPlaceholders
 import re.muwmix.yuma.constants.*
 import re.muwmix.yuma.db.entities.LyricsEntity
@@ -281,25 +279,6 @@ class PlayerViewModel @Inject constructor(
         }
     }
 
-    private var bestPartJob: Job? = null
-
-    private fun skipToBestPart() {
-        val song = _uiState.value
-        val mediaId = song.trackUrl.ifBlank { return }
-        if (bestPartJob?.isActive == true) return
-        bestPartJob = viewModelScope.launch {
-            val heat = HeatmapSource.load(SpotifyPlaceholders.streamIdFor(mediaId))
-            // A música mudou enquanto o YouTube respondia: não mexer na nova.
-            val now = _uiState.value.takeIf { it.trackUrl == mediaId } ?: return@launch
-            val start = withContext(defaultDispatcher) { BestPart.startMs(heat, now.lyricsList, now.durationMs) }
-            if (start == null) {
-                _event.send(PlayerEvent.ShowToast(R.string.best_part_not_found))
-            } else if (_uiState.value.trackUrl == mediaId) {
-                playerConnection?.player?.seekTo(start)
-            }
-        }
-    }
-
     // ==========================================
     // Единая точка входа для UI-действий шторки
     // ==========================================
@@ -405,7 +384,6 @@ class PlayerViewModel @Inject constructor(
                     }
                 }
             }
-            is PlayerAction.BestPart -> skipToBestPart()
             is PlayerAction.OpenArtist -> {
                 val metadata = playerConnection?.mediaMetadata?.value
                 val artist = metadata?.artists?.firstOrNull()

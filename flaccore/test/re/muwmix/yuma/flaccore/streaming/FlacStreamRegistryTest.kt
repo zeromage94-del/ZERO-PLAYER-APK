@@ -124,4 +124,45 @@ class FlacStreamRegistryTest {
 
         registry.resolve(query, quality)
     }
+
+    @Test
+    fun `negative cache skips repeat streaming lookups for unavailable tracks until TTL expires`() = runTest {
+        var calls = 0
+        var now = 1_000L
+        val registry = FlacStreamRegistry(
+            qbdlx = { _, _ ->
+                calls++
+                null
+            },
+        ).apply { clockMs = { now } }
+
+        assertNull(registry.resolve(query, quality, forDownload = false))
+        assertNull(registry.resolve(query, quality, forDownload = false))
+        assertEquals("Repeat streaming miss must hit negative cache", 1, calls)
+
+        // Manual download bypasses streaming negative cache
+        assertNull(registry.resolve(query, quality, forDownload = true))
+        assertEquals(2, calls)
+
+        // After TTL expires, streaming tries again
+        now += 4 * 60_000L
+        assertNull(registry.resolve(query, quality, forDownload = false))
+        assertEquals(3, calls)
+    }
+
+    @Test
+    fun `transient timeout is not stored in negative cache`() = runTest {
+        var calls = 0
+        val registry = FlacStreamRegistry(
+            qbdlx = { _, _ ->
+                calls++
+                delay(200)
+                null
+            },
+        ).apply { timeoutMs = 50L }
+
+        assertNull(registry.resolve(query, quality, forDownload = false))
+        assertNull(registry.resolve(query, quality, forDownload = false))
+        assertEquals(2, calls)
+    }
 }

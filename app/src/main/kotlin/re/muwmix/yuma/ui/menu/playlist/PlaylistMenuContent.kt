@@ -21,16 +21,12 @@ import kotlinx.coroutines.CoroutineScope
 import re.muwmix.yuma.db.entities.Playlist
 import re.muwmix.yuma.db.entities.Song
 import re.muwmix.yuma.playback.PlayerConnection
-import re.muwmix.yuma.utils.SpeedDialPin
 
 @Composable
 internal fun PlaylistMenuContent(
     playlist: Playlist,
     dbPlaylist: Playlist?,
     songs: List<Song>,
-    isInSpeedDial: Boolean,
-    playlistPin: SpeedDialPin,
-    speedDialPins: List<SpeedDialPin>,
     editable: Boolean,
     autoPlaylist: Boolean?,
     downloadPlaylist: Boolean?,
@@ -39,7 +35,6 @@ internal fun PlaylistMenuContent(
     playerConnection: PlayerConnection,
     coroutineScope: CoroutineScope,
     context: Context,
-    onSpeedDialSongIdsChange: (String) -> Unit,
     onDismiss: () -> Unit,
     onShowEditDialog: () -> Unit,
     onShowAssignTagsDialog: () -> Unit,
@@ -85,15 +80,11 @@ internal fun PlaylistMenuContent(
             PlaylistMenuPrimaryListItems(
                 playlist = playlist,
                 songs = songs,
-                isInSpeedDial = isInSpeedDial,
-                playlistPin = playlistPin,
-                speedDialPins = speedDialPins,
                 editable = editable,
                 autoPlaylist = autoPlaylist,
                 downloadPlaylist = downloadPlaylist,
                 playerConnection = playerConnection,
                 coroutineScope = coroutineScope,
-                onSpeedDialSongIdsChange = onSpeedDialSongIdsChange,
                 onDismiss = onDismiss,
                 onShowEditDialog = onShowEditDialog,
                 onShowAssignTagsDialog = onShowAssignTagsDialog,

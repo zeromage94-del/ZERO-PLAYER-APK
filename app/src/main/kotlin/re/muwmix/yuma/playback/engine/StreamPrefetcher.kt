@@ -228,7 +228,7 @@ internal class StreamPrefetcher(
                             val cachedFlac =
                                 if (delegate.enableMemoryCache) {
                                     cacheSpec.losslessUrlCache.get(cacheKey)?.takeIf { cached ->
-                                        isLossyStreamCodec(cached.codec) == flacQuality.isLossy
+                                        !isLossyStreamCodec(cached.codec)
                                     }
                                 } else {
                                     null

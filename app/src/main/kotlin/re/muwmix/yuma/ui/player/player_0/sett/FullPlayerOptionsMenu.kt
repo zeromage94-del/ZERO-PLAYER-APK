@@ -40,7 +40,7 @@ import re.muwmix.yuma.ui.theme.LocalYumaColors
 import re.muwmix.yuma.ui.theme.darkYumaColorScheme
 import re.muwmix.yuma.ui.utils.ShowMediaInfoContent
 
-enum class PlayerMenuScreen { SETTINGS, CUSTOMIZATION, SLEEP_TIMER, ABOUT, DETAILS, DOWNLOAD, QOBUZ_VERSION, YOUTUBE_VERSION, KARAOKE }
+enum class PlayerMenuScreen { SETTINGS, CUSTOMIZATION, SLEEP_TIMER, ABOUT, DETAILS, DOWNLOAD, QOBUZ_VERSION, YOUTUBE_VERSION }
 
 @Composable
 fun FullPlayerOptionsMenu(
@@ -118,7 +118,6 @@ fun FullPlayerOptionsMenu(
                                     onNavigateToDownload = { currentScreen = PlayerMenuScreen.DOWNLOAD },
                                     onNavigateToQobuzVersion = { currentScreen = PlayerMenuScreen.QOBUZ_VERSION },
                                     onNavigateToYoutubeVersion = { currentScreen = PlayerMenuScreen.YOUTUBE_VERSION },
-                                    onNavigateToKaraoke = { currentScreen = PlayerMenuScreen.KARAOKE },
                                     onOpenEqualizer = onOpenEqualizer,
                                     onOpenPlaybackSpeed = onOpenPlaybackSpeed,
                                     onOpenAddToPlaylist = onOpenAddToPlaylist,
@@ -182,15 +181,6 @@ fun FullPlayerOptionsMenu(
                                     state = state,
                                     onDismissRequest = onDismissRequest
                                 )
-                            }
-                        }
-                        PlayerMenuScreen.KARAOKE -> {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .verticalScroll(rememberScrollState())
-                            ) {
-                                KaraokeMenuContent(accent = Color(state.vibrantColor))
                             }
                         }
                         PlayerMenuScreen.QOBUZ_VERSION -> {

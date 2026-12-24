@@ -303,7 +303,6 @@ class FlacDownloadWorker(
         val folderAlbum = FlacDownloader.folderAlbumName(album, song.song.albumName)
         val quality =
             context.dataStore.getAsync(FlacDownloadQualityKey, FlacQuality.HI_RES.name).toEnum(FlacQuality.HI_RES)
-                .let { if (it == FlacQuality.MP3_320) FlacQuality.HI_RES else it }
         // Padrão true: se a faixa já tem FLAC 16-bit íntegro, não rebaixa a playlist inteira de novo.
         val keepExisting16Bit = context.dataStore.getAsync(re.muwmix.yuma.constants.KeepExisting16BitFlacKey, true)
         val requestedBits = if (quality == FlacQuality.CD || keepExisting16Bit) 16 else 24

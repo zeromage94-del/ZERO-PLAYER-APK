@@ -3,6 +3,16 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.67
+- **Modo Carro — ativação por voz `"Sentra"` + Google Voz e gestos corrigidos:**
+  - **Palavra de ativação `"Sentra"` funcionando de verdade:** restaurado o `CarVoiceWakeListener` com permissão `RECORD_AUDIO` e `<queries>` de `RecognitionService`/`RECOGNIZE_SPEECH` (essenciais no Android 11–17 / Galaxy S25+), usando reconhecedor on-device (SODA) quando disponível com fallback automático para o padrão do sistema e pausa limpa do microfone antes de abrir o Google Voz.
+  - **Fluxo duplo inteligente:** falar **`"Sentra"`** (sozinho) vibra e abre o **Google Voz** imediatamente para dizer a música ou playlist; falar direto **`"Sentra, tocar <música>"`** ou **`"Sentra, tocar playlist <nome>"`** (inclusive `"minha playlist ..."`, `"curtidas"`/`"favoritas"` ou mesmo com música de fundo antes de `"Sentra"`) executa e toca na hora.
+  - **Gestos corrigidos no Modo Carro:** unificado o gesto da capa gigante (toque = Google Voz, deslizar horizontal com feedback visual = próxima/anterior sem conflito de toque, segurar = curtir) + deslize na área do título/artista; e o aceno sem toque (`CarProximityVoiceTrigger`) agora combina sensor de proximidade IR/ToF + detector de sombra no sensor de luz ambiente (`TYPE_LIGHT`), funcionando também em aparelhos com proximidade virtual (como Samsung Galaxy S21–S25+).
+- **Limpeza de conexões quebradas, desempenho de letras/bateria e remoção de recursos sem utilidade:**
+  - **Streaming limpo (FLAC + YouTube):** removida a opção quebrada de streaming/download MP3 320 kbps e 6 servidores comunitários mortos (`Jumo`, `Qobuz-DL`, `Instable`, `Monokenny`, `TrypT`, `Squid`), mantendo FLAC via Qobuz/Comunidade e YouTube Music como fallback, com cache negativo de 3 min para evitar tempestades de tentativas e tratamento correto de respostas HTTP 200 não-FLAC.
+  - **Fim de loops de rede e dreno de bateria em 120 Hz:** pausado o relógio de letras em 120 FPS quando pausado/sem letra, adicionado cooldown de 10 min no `VISIONOS` após falha, priorizado provedor primário em `LyricsHelper` com circuit-breaker HTTP 400 em legendas do YouTube e validação de IDs + cooldown no `Unison`.
+  - **App muito mais enxuto e leve:** removida a sincronização LAN com PC no app Android, além de recursos sem uso real e código morto — **Melhor parte (ícone de raio ⚡)**, **Despertador musical**, **Karaokê DSP + bibliotecas nativas LiteRT/OpenCL**, **SponsorBlock**, **Filtro de conteúdo IA**, **Recap/Estatísticas**, **IntegrationScreen**, **Downloader externo**, **ThemeCreator**, **IconScreen**, **SpeedDial**, 24 chaves de preferência e mais de 1.100 strings/plurals órfãs (preservando Modo Carro, AudioLab, FLAC/Qobuz/Comunidade, Spotify, YouTube Music e IA Gemini/OpenRouter).
+
 ## 2.0.66
 - **Correção definitiva do fechamento sozinho (`Player is accessed on the wrong thread`):**
   - `StreamPrefetcher.prefetchAround()` agora retorna à thread principal (`Dispatchers.Main.immediate`) antes de consultar `delegate.isPlaying` e acionar `prefetchMedia()` após resolver placeholders do Spotify em `Dispatchers.IO`, além de cancelar corretamente a resolução pendente ao pular faixas.

@@ -9,11 +9,9 @@
         <item quantity="other">%d件選択中</item>
     </plurals>
     <string name="history">履歴</string>
-    <string name="stats">統計</string>
     <string name="mood_and_genres">気分とジャンル</string>
     <string name="account">アカウント</string>
     <string name="quick_picks">クイックピック</string>
-    <string name="speed_dial">スピードダイヤル</string>
     <string name="forgotten_favorites">忘れがちな名曲</string>
     <string name="keep_listening">聴き続ける</string>
     <string name="your_youtube_playlists">YouTubeのプレイリスト</string>
@@ -24,7 +22,6 @@
     <string name="yesterday">昨日</string>
     <string name="this_week">今週</string>
     <string name="last_week">先週</string>
-    <string name="most_played_songs">よく聴いた曲</string>
     <string name="search">検索</string>
     <string name="search_yt_music">YouTube Musicを検索</string>
     <string name="search_library">ライブラリを検索</string>
@@ -145,8 +142,6 @@
     <string name="add_to_playlist">プレイリストに追加</string>
     <string name="add_to_n_playlists">%1$d個に追加</string>
     <string name="no_playlists_yet">プレイリストはまだない</string>
-    <string name="pin_to_speed_dial">スピードダイヤルに固定</string>
-    <string name="remove_from_speed_dial">スピードダイヤルから削除</string>
     <string name="view_artist">アーティストを見る</string>
     <string name="view_album">アルバムを見る</string>
     <string name="view_all">すべて見る</string>
@@ -200,23 +195,11 @@
     <plurals name="n_song">
         <item quantity="other">%d曲</item>
     </plurals>
-    <plurals name="n_artist">
-        <item quantity="other">%d組のアーティスト</item>
-    </plurals>
     <plurals name="n_album">
         <item quantity="other">%d枚のアルバム</item>
     </plurals>
     <plurals name="n_playlist">
         <item quantity="other">%d個のプレイリスト</item>
-    </plurals>
-    <plurals name="n_week">
-        <item quantity="other">%d週間</item>
-    </plurals>
-    <plurals name="n_month">
-        <item quantity="other">%dか月</item>
-    </plurals>
-    <plurals name="n_year">
-        <item quantity="other">%d年</item>
     </plurals>
     <string name="added_to_playlist">%sに追加した</string>
     <string name="added_n_songs_to_playlist">%1$d曲を%2$sに追加した</string>
@@ -242,20 +225,6 @@
     <string name="music_player">音楽プレイヤー</string>
     <string name="settings">設定</string>
     <string name="appearance">外観</string>
-    <string name="app_icon_default">デフォルト</string>
-    <string name="app_icon_current">現在のアイコン</string>
-    <string name="app_icon_available">利用可能なアイコン</string>
-    <string name="app_icon_builtin">内蔵</string>
-    <string name="app_icon_community">コミュニティアイコン</string>
-    <string name="app_icon_builtin_description">元のZero Playerアイコン</string>
-    <string name="app_icon_identifier">ID %1$s</string>
-    <string name="app_icon_community_notice">コミュニティアイコンはユーザー作成のため、時間とともに変わる場合がある。</string>
-    <plurals name="app_icon_count">
-        <item quantity="other">%d個のアイコン</item>
-    </plurals>
-    <string name="app_icon_empty">利用できるアプリアイコンがない</string>
-    <string name="app_icon_load_failed">アプリアイコンを読み込めなかった</string>
-    <string name="app_icon_change_failed">アプリアイコンを変更できなかった</string>
     <string name="theme">テーマ</string>
     <string name="enable_dynamic_theme">ダイナミックテーマを有効化</string>
     <string name="random_theme_on_startup">起動時にランダムテーマ</string>
@@ -346,10 +315,6 @@
     <string name="wakelock">再生中にCPUを起動状態に保つ</string>
     <string name="wakelock_desc">CPUウェイクロックを保持して、システムによる音楽の中断を防ぐ</string>
     <string name="auto_start_on_bluetooth">Bluetooth接続時に自動開始</string>
-    <string name="external_downloader">外部ダウンローダー</string>
-    <string name="open_with_downloader">ダウンローダーで開く</string>
-    <string name="external_downloader_not_installed">外部ダウンローダーアプリがインストールされていない</string>
-    <string name="external_downloader_not_configured">外部ダウンローダーが設定されていない。設定 → プレイヤーで設定してね。</string>
     <string name="equalizer">イコライザー</string>
     <string name="tap_to_activate_equalizer">タップしてイコライザーを有効化</string>
     <string name="eq_waiting_for_audio_session">オーディオセッションを待機中</string>
@@ -415,7 +380,6 @@
     <string name="backup_create_failed">バックアップを作成できなかった</string>
     <string name="restore_success">バックアップを復元した</string>
     <string name="restore_failed">バックアップの復元に失敗</string>
-    <string name="app_icon">アプリアイコン</string>
     <string name="close_dialog">閉じる</string>
     <string name="new_update_available">新しい更新あり</string>
     <string name="release_notes_unavailable">リリースノートは利用不可</string>
@@ -639,15 +603,6 @@
     <string name="save_as_playlist">プレイリストとして保存</string>
     <string name="save_as_playlist_desc">現在のキューをプレイリストに保存する</string>
     <string name="system_equalizer_not_found">デバイス上でシステムイコライザーが見つかりません</string>
-    <string name="ai_content_filter">AIコンテンツフィルタ</string>
-    <string name="ai_content_filter_hide">AI生成コンテンツの非表示</string>
-    <string name="ai_content_filter_hide_summary">「ホーム」および「検索」で、信頼度の高いAIチャンネルから曲、動画、アルバム、アーティスト、プレイリストを絞り込む</string>
-    <string name="ai_content_filter_moderate">信頼度が中程度のチャネルを含める</string>
-    <string name="ai_content_filter_moderate_summary">また、AI生成コンテンツを使用している可能性が高いが、確認されていないチャンネルも非表示にする</string>
-    <string name="ai_content_filter_update">チャンネルリストの更新</string>
-    <string name="ai_content_filter_list_counts">高信頼: %1$d ・中信頼: %2$d</string>
-    <string name="ai_content_filter_updated">AIチャンネルリストを更新しました</string>
-    <string name="ai_content_filter_update_failed">AIチャンネルリストを更新できません。 以前のリストは有効です.</string>
     <string name="channel_canary">Canary</string>
     <string name="check_again">再確認</string>
     <string name="download_apk">APKをダウンロード</string>
@@ -709,10 +664,6 @@
     <string name="track_details_desc">Codec、ビットレート、ファイル情報</string>
     <string name="system_audio_effects">システムオーディオエフェクト</string>
     <string name="playback_speed_desc">テンポとピッチの設定</string>
-    <string name="unpin_track">トラックのピン留めを解除</string>
-    <string name="pin_track">ピン トラック</string>
-    <string name="remove_from_speed_dial_title">スピードダイヤルから削除</string>
-    <string name="pin_to_speed_dial_title">スピードダイヤルにピン留めする</string>
     <string name="sleep_timer_title">スリープタイマー</string>
     <string name="minutes_unit">分</string>
     <string name="stop_timer">ストップタイマー</string>
@@ -734,7 +685,6 @@
     <string name="translate_lyrics_desc">AIや翻訳ツールを使ってキャッシュされた歌詞を翻訳する</string>
     <string name="sync_offset">同期オフセット</string>
     <string name="sync_offset_desc">歌詞のタイミングを前後にずらす</string>
-    <string name="external_downloader_row_desc">外部ダウンロードマネージャで開く</string>
     <string name="theme_standard_desc">現在: スタンダード\nコンパクトなプレイヤーカード</string>
     <string name="codec_info">Codec 情報</string>
     <string name="codec_info_desc">シークバー上にオーディオフォーマットとサンプルレートを表示する</string>
@@ -755,24 +705,6 @@
     <string name="use_ai_translation">AI翻訳を使用する</string>
     <string name="action_translate">翻訳する</string>
     <string name="action_reset">リセット</string>
-    <string name="sponsor_block_group">スポンサーブロック</string>
-    <string name="sponsor_block_use">スポンサーブロックを使用</string>
-    <string name="sponsor_block_categories">カテゴリ</string>
-    <string name="sponsor_block_categories_desc">スポンサーブロックフィルタリングを選択</string>
-    <string name="sponsor_block_api_url">スポンサーブロック API URL</string>
-    <string name="sponsor_block_music_off_topic">音楽と無関係な、または本題から外れた部分</string>
-    <string name="sponsor_block_sponsors">スポンサー</string>
-    <string name="sponsor_block_intro">イントロ</string>
-    <string name="sponsor_block_outro">アウトロ</string>
-    <string name="sponsor_block_self_promotions">セルフプロモーション</string>
-    <string name="sponsor_block_previews">プレビュー</string>
-    <string name="sponsor_block_fillers">フィラー</string>
-    <string name="sponsor_block_subscription_reminders">サブスクリプションリマインダー</string>
-    <string name="sponsor_block_hooks">フック/グリーティング</string>
-    <string name="stats_axis_12am">午前12時</string>
-    <string name="stats_axis_6am">午前6時</string>
-    <string name="stats_axis_12pm">午後12時</string>
-    <string name="stats_axis_6pm">午後6時</string>
     <string name="partially_cached">一部</string>
     <string name="import_complete_title">インポート完了</string>
     <string name="import_total_processed">総処理数: %1$d</string>
@@ -857,10 +789,6 @@
     <string name="album_cover_desc">アルバムカバー</string>
     <string name="top_music_videos">トップ音楽動画</string>
     <string name="trending">トレンド</string>
-    <string name="weeks">週間</string>
-    <string name="months">か月</string>
-    <string name="years">年</string>
-    <string name="continuous">連続</string>
     <string name="liked">高評価</string>
     <string name="offline">ダウンロード済み</string>
     <string name="my_top">自分のトップ</string>
@@ -929,10 +857,6 @@
     <plurals name="n_element">
         <item quantity="one">%d個</item>
         <item quantity="other">%d個</item>
-    </plurals>
-    <plurals name="n_time">
-        <item quantity="one">%d回</item>
-        <item quantity="other">%d回</item>
     </plurals>
     <string name="default_style">デフォルト</string>
     <string name="swipe_song_to_add">曲を左にスワイプするとキューに追加、右にスワイプすると次に再生</string>
@@ -1048,28 +972,9 @@
     <string name="settings_storage_subtitle">キャッシュ、ダウンロード、オフラインストレージ</string>
     <string name="settings_updates_subtitle">バージョン、リリースノート、更新チャンネル</string>
     <string name="settings_account_subtitle">ログインとアカウント同期を管理</string>
-    <string name="settings_stats_title">リスニング統計</string>
-    <string name="settings_stats_subtitle">トップ曲、アーティスト、再生履歴</string>
     <string name="top_albums">トップアルバム</string>
-    <string name="year_in_music">年間音楽まとめ</string>
-    <string name="year_in_music_empty_title">まだまとめるものがない</string>
-    <string name="year_in_music_empty_subtitle">%d年中にもっと音楽を再生すると、ここにまとめが表示される。</string>
-    <string name="stats_favourite_artist">お気に入りアーティスト</string>
-    <string name="stats_favourite_song">お気に入り曲</string>
-    <string name="stats_total_time_listened">総リスニング時間</string>
-    <string name="stats_total_plays">総再生数</string>
     <string name="stats_unique_songs">ユニーク曲数</string>
     <string name="stats_unique_artists">ユニークアーティスト数</string>
-    <string name="stats_listening_by_day">曜日別リスニング</string>
-    <string name="stats_listening_by_hour">時間帯別リスニング</string>
-    <string name="stats_peak_hour">最もアクティブ: %s</string>
-    <string name="day_sun">日</string>
-    <string name="day_mon">月</string>
-    <string name="day_tue">火</string>
-    <string name="day_wed">水</string>
-    <string name="day_thu">木</string>
-    <string name="day_fri">金</string>
-    <string name="day_sat">土</string>
     <string name="copy">コピー</string>
     <string name="backup_in_progress">バックアップ中</string>
     <string name="restore_in_progress">復元中</string>
@@ -1144,6 +1049,5 @@
     <string name="about_content_desc_github">GitHub</string>
     <string name="about_content_desc_telegram">Telegram</string>
     <string name="low_data_mode_description">従量制ネットワークで低品質ストリームを使い、再生キャッシュ、Canvas、バックグラウンド歌詞プリロードを無効化してモバイルデータ使用量を減らす</string>
-    <string name="account_integrations_summary">Discord、Last.fm、Libre.fm、ListenBrainz</string>
     <string name="backup_category_account_desc">YouTube、Spotify、Last.fm、Libre.fm、Discord、プロキシ認証情報</string>
 </resources>

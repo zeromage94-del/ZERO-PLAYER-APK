@@ -10,7 +10,6 @@
         <item quantity="other">%d ausgewählt</item>
     </plurals>
     <string name="history">Hörverlauf</string>
-    <string name="stats">Statistiken</string>
     <string name="mood_and_genres">Stimmung und Genres</string>
     <string name="account">Konto</string>
     <string name="quick_picks">Schnelle Auswahl</string>
@@ -24,7 +23,6 @@
     <string name="yesterday">Gestern</string>
     <string name="this_week">Diese Woche</string>
     <string name="last_week">Letzte Woche</string>
-    <string name="most_played_songs">Die meisten gespielten Lieder</string>
     <string name="search">Suchen</string>
     <string name="search_yt_music">Durchsuche YouTube Music</string>
     <string name="search_library">Bibliothek durchsuchen</string>
@@ -106,10 +104,6 @@
         <item quantity="one">%d Lied</item>
         <item quantity="other">%d Lieder</item>
     </plurals>
-    <plurals name="n_artist">
-        <item quantity="one">1 Künstler</item>
-        <item quantity="other">%d Künstler</item>
-    </plurals>
     <plurals name="n_album">
         <item quantity="one">%d Album</item>
         <item quantity="other">%d Alben</item>
@@ -117,18 +111,6 @@
     <plurals name="n_playlist">
         <item quantity="one">%d Wiedergabeliste</item>
         <item quantity="other">%d Wiedergabelisten</item>
-    </plurals>
-    <plurals name="n_week">
-        <item quantity="one">%d Woche</item>
-        <item quantity="other">%d Wochen</item>
-    </plurals>
-    <plurals name="n_month">
-        <item quantity="one">%d Monat</item>
-        <item quantity="other">%d Monate</item>
-    </plurals>
-    <plurals name="n_year">
-        <item quantity="one">%d Jahr</item>
-        <item quantity="other">%d Jahre</item>
     </plurals>
     <string name="playlist_synced">Playlist synchronisiert</string>
     <string name="undo">Rückgängig machen</string>
@@ -256,10 +238,7 @@
     <string name="added_n_songs_to_n_playlists">%1$d Lieder zu %2$d Playlists hinzugefügt</string>
     <string name="random_theme_on_startup">Zufälliges Theme beim start</string>
     <string name="random_theme_on_startup_desc">Wende eine zufällige Farbpalette bei jedem Appstart an</string>
-    <string name="speed_dial">Schnellwahl</string>
     <string name="top_results">Top-Ergebnisse</string>
-    <string name="pin_to_speed_dial">An Schnellwahl anheften</string>
-    <string name="remove_from_speed_dial">Aus der Schnellwahl entfernen</string>
     <string name="enable_unison_lyrics">Unison Songtexte aktivieren</string>
     <string name="low_data_mode_title">Datensparmodus</string>
     <string name="library_top_mixes_configure_ai">Konfiguriere KI</string>
@@ -341,9 +320,6 @@
     <string name="wakelock">Halte die CPU während der Wiedergabe wach</string>
     <string name="wakelock_desc">Verhindert Unterbrechungen durch das System, indem die CPU wach gehalten wird</string>
     <string name="auto_start_on_bluetooth">Autostart bei Bluetooth-Verbindung</string>
-    <string name="external_downloader">Externer Downloader</string>
-    <string name="open_with_downloader">Mit Downloader öffnen</string>
-    <string name="external_downloader_not_installed">Externe Downloader-App ist nicht installiert</string>
     <string name="tap_to_activate_equalizer">Tippen, um den Equalizer zu aktivieren</string>
     <string name="eq_open_system_equalizer">Öffne System-Equalizer</string>
     <string name="eq_presets">Voreinstellungen</string>
@@ -374,7 +350,6 @@
     <string name="romanization">Romanisierung</string>
     <string name="hide_video">Verstecke Musikvideos</string>
     <string name="restore_success">Sicherung erfolgreich wiederhergestellt</string>
-    <string name="app_icon">App-Symbol</string>
     <string name="debug_logs">Debug Protokolle</string>
     <string name="log_level_verbose">Ausführlich</string>
     <string name="log_level_debug">Fehlerbehebung</string>
@@ -507,10 +482,6 @@
     <string name="unhide_playlist">Zeige Wiedergabelisten</string>
     <string name="show_hidden_playlists">Versteckte anzeigen</string>
     <string name="hide_playlist_confirm">\"%1$s\" aus der Bibliothek verbergen?</string>
-    <string name="stats_axis_12am">12AM</string>
-    <string name="stats_axis_6am">6AM</string>
-    <string name="stats_axis_12pm">12PM</string>
-    <string name="stats_axis_6pm">6PM</string>
     <string name="partially_cached">Teilweise</string>
     <string name="import_complete_title">Importierung abgeschlossen</string>
     <string name="import_total_processed">Gesamtverarbeitet: %1$d</string>
@@ -550,10 +521,6 @@
     <string name="album_cover_desc">Albumcover</string>
     <string name="top_music_videos">Top-Musikvideos</string>
     <string name="trending">Im Trend</string>
-    <string name="weeks">Wochen</string>
-    <string name="months">Monate</string>
-    <string name="years">Jahre</string>
-    <string name="continuous">Kontinuierlich</string>
     <string name="liked">Gefallen</string>
     <string name="offline">Heruntergeladen</string>
     <string name="my_top">Meine Top</string>
@@ -583,10 +550,6 @@
     <plurals name="n_element">
         <item quantity="one">%d-Element</item>
         <item quantity="other">%d Elemente</item>
-    </plurals>
-    <plurals name="n_time">
-        <item quantity="one">%d Mal</item>
-        <item quantity="other">%d Mal</item>
     </plurals>
     <string name="default_style">Standard</string>
     <string name="swipe_song_to_add">Wischen Sie das Lied nach links, um ihn zur Warteschlange hinzuzufügen, oder nach rechts, um ihn als nächstes abzuspielen</string>
@@ -759,24 +722,8 @@
     <string name="settings_storage_subtitle">Cache, Downloads und Offline-Speicher</string>
     <string name="settings_updates_subtitle">Version, Versionshinweise und Update-Kanal</string>
     <string name="settings_account_subtitle">Anmeldung und Kontosynchronisierung verwalten</string>
-    <string name="settings_stats_title">Hörstatistiken</string>
-    <string name="settings_stats_subtitle">Deine beliebtesten Songs, Interpreten und dein Wiedergabeverlauf</string>
-    <string name="year_in_music">Ein Jahr in Musik</string>
-    <string name="year_in_music_empty_title">Noch gibt es nichts zum Zurückblicken</string>
-    <string name="year_in_music_empty_subtitle">Spiele während %d noch mehr Musik, dann wird dein Rückblick hier angezeigt.</string>
-    <string name="stats_favourite_artist">Dein Lieblingskünstler</string>
-    <string name="stats_favourite_song">Dein Lieblingslied</string>
-    <string name="stats_total_time_listened">Gesamthörzeit</string>
-    <string name="stats_total_plays">Gesamtanzahl der Wiedergaben</string>
     <string name="stats_unique_songs">Einzigartige Songs</string>
     <string name="stats_unique_artists">Einzigartige Künstler</string>
-    <string name="day_sun">So</string>
-    <string name="day_mon">Mo</string>
-    <string name="day_tue">Di</string>
-    <string name="day_wed">Mi</string>
-    <string name="day_thu">Do</string>
-    <string name="day_fri">Fr</string>
-    <string name="day_sat">Sa</string>
     <string name="copy">Kopieren</string>
     <string name="backup_in_progress">Backup wird erstellt</string>
     <string name="restore_in_progress">Wiederherstellung wird durchgeführt</string>

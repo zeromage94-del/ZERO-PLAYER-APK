@@ -38,7 +38,6 @@ import re.muwmix.yuma.LocalPlayerAwareWindowInsets
 import re.muwmix.yuma.ui.main.LocalPlayerConnection
 import re.muwmix.yuma.ui.scaffold.BindHeaderScroll
 import re.muwmix.yuma.R
-import re.muwmix.yuma.constants.RecapDismissedYearKey
 import re.muwmix.yuma.constants.SpotifyAccountAvatarUrlKey
 import re.muwmix.yuma.constants.SpotifyAccountNameKey
 import re.muwmix.yuma.spotify.SectionType
@@ -67,11 +66,6 @@ import re.muwmix.yuma.ui.menu.SpotifyPlaylistMenu
 import re.muwmix.yuma.ui.menu.SpotifyTrackMenu
 import re.muwmix.yuma.ui.navigation.ContainerTransformTokens
 import re.muwmix.yuma.ui.screens.home.HomeSectionHeader
-import re.muwmix.yuma.ui.screens.recap.RecapHomeEntryCard
-import re.muwmix.yuma.ui.screens.recap.RecapHomeEntrySummary
-import re.muwmix.yuma.ui.screens.recap.RecapRepository
-import re.muwmix.yuma.ui.screens.recap.RecapStoryOverlay
-import re.muwmix.yuma.ui.screens.recap.RecapTransitionState
 import re.muwmix.yuma.ui.screens.spotifyhome.HomeStatePane
 import re.muwmix.yuma.ui.screens.spotifyhome.SpotifyAlbumSectionRow
 import re.muwmix.yuma.ui.screens.spotifyhome.SpotifyArtistSectionRow
@@ -103,32 +97,6 @@ fun SpotifyHomeScreen(
     val screenState by viewModel.screenState.collectAsStateWithLifecycle()
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
     val lazyListState = rememberLazyListState()
-    val (spotifyAccountName) = rememberPreference(SpotifyAccountNameKey, "")
-    val (spotifyAvatarUrl) = rememberPreference(SpotifyAccountAvatarUrlKey, "")
-    val currentYear = remember { LocalDate.now().year }
-    var dismissedYear by rememberPreference(RecapDismissedYearKey, 0)
-    var recapSummary by remember(currentYear) { mutableStateOf<RecapHomeEntrySummary?>(null) }
-
-    LaunchedEffect(database, currentYear, dismissedYear) {
-        recapSummary = if (dismissedYear == currentYear) {
-            null
-        } else {
-            RecapRepository.homeEntrySummary(database, currentYear)
-        }
-    }
-
-    val animationsDisabled = LocalAnimationsDisabled.current
-    val isRecapOpen = RecapTransitionState.isOpen
-    val recedeScale by animateFloatAsState(
-        targetValue = if (isRecapOpen && !animationsDisabled) ContainerTransformTokens.RecedeScale else 1f,
-        animationSpec = if (isRecapOpen) ContainerTransformTokens.RecedeSpring else ContainerTransformTokens.ReturnSpec,
-        label = "spotifyHomeRecedeScale",
-    )
-    val recedeAlpha by animateFloatAsState(
-        targetValue = if (isRecapOpen && !animationsDisabled) ContainerTransformTokens.RecedeAlpha else 1f,
-        animationSpec = if (isRecapOpen) ContainerTransformTokens.RecedeSpring else ContainerTransformTokens.ReturnSpec,
-        label = "spotifyHomeRecedeAlpha",
-    )
     val onPlayAlbum: (SpotifyAlbum) -> Unit = { album ->
         scope.launch {
             Spotify.album(album.id)
@@ -191,15 +159,6 @@ fun SpotifyHomeScreen(
                 }
             )
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    scaleX = recedeScale
-                    scaleY = recedeScale
-                    alpha = recedeAlpha
-                }
-        ) {
         when (val state = screenState) {
             SpotifyHomeScreenState.Loading -> {
                 HomeStatePane(
@@ -298,24 +257,6 @@ fun SpotifyHomeScreen(
                                 },
                                 modifier = Modifier.animateItem()
                             )
-                        }
-
-                        val activeRecapSummary = if (dismissedYear != currentYear) recapSummary else null
-                        if (activeRecapSummary != null) {
-                            item(
-                                key = "spotify_recap_entry",
-                                contentType = "recap_entry",
-                            ) {
-                                RecapHomeEntryCard(
-                                    summary = activeRecapSummary,
-                                    avatarUrl = spotifyAvatarUrl.takeIf { it.isNotBlank() },
-                                    onOpen = { cardBounds, avatarBounds ->
-                                        RecapTransitionState.open(activeRecapSummary.year, cardBounds, avatarBounds)
-                                    },
-                                    onDismiss = { dismissedYear = currentYear },
-                                    modifier = Modifier.animateItem(),
-                                )
-                            }
                         }
 
                         state.sections.forEachIndexed { index, section ->
@@ -473,18 +414,6 @@ fun SpotifyHomeScreen(
                     }
                 }
             }
-        }
-        }
-
-        if (RecapTransitionState.isOpen) {
-            RecapStoryOverlay(
-                targetYear = RecapTransitionState.targetYear,
-                originBounds = RecapTransitionState.originBounds,
-                avatarBounds = RecapTransitionState.avatarBounds,
-                accountName = spotifyAccountName,
-                accountImageUrl = spotifyAvatarUrl.takeIf { it.isNotBlank() },
-                onClose = { RecapTransitionState.close() },
-            )
         }
     }
 }

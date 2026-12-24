@@ -35,8 +35,6 @@ import re.muwmix.yuma.ui.screens.settings.DebugSettings
 import re.muwmix.yuma.ui.screens.settings.graphics.GraphicsContract
 import re.muwmix.yuma.ui.screens.settings.graphics.GraphicsSettings
 import re.muwmix.yuma.ui.screens.settings.HiddenPlaylistsScreen
-import re.muwmix.yuma.ui.screens.settings.IconScreen
-import re.muwmix.yuma.ui.screens.settings.IntegrationScreen
 import re.muwmix.yuma.ui.screens.settings.InternetSettings
 import re.muwmix.yuma.ui.screens.settings.LyricsSettings
 import re.muwmix.yuma.ui.screens.settings.PalettePickerScreen
@@ -44,7 +42,6 @@ import re.muwmix.yuma.ui.screens.settings.player.PlayerSettings
 import re.muwmix.yuma.ui.screens.settings.PoTokenScreen
 import re.muwmix.yuma.ui.screens.settings.PrivacySettings
 import re.muwmix.yuma.ui.screens.settings.StorageSettings
-import re.muwmix.yuma.ui.screens.settings.ThemeCreatorScreen
 import re.muwmix.yuma.ui.screens.settings.spotify.transfer.SpotifyTransferScreen
 import re.muwmix.yuma.ui.state.UpdateState
 
@@ -64,14 +61,8 @@ internal fun NavGraphBuilder.settingsNavigationRoutes(
     composable(SettingsRoutes.GRAPHICS) {
         GraphicsSettings(navController)
     }
-    composable(SettingsRoutes.APPEARANCE_ICON) {
-        IconScreen(navController)
-    }
     composable(SettingsRoutes.APPEARANCE_PALETTE_PICKER) {
         PalettePickerScreen(navController)
-    }
-    composable(SettingsRoutes.APPEARANCE_THEME_CREATOR) {
-        ThemeCreatorScreen(navController)
     }
     composable(SettingsRoutes.CONTENT) {
         ContentSettings(navController)
@@ -115,17 +106,11 @@ internal fun NavGraphBuilder.settingsNavigationRoutes(
     composable(SettingsRoutes.SERVICES) {
         re.muwmix.yuma.ui.screens.settings.services.ServicesCenterScreen(navController)
     }
-    composable(SettingsRoutes.INTEGRATION) {
-        IntegrationScreen(navController)
-    }
     composable(SettingsRoutes.SPOTIFY_TRANSFER) {
         SpotifyTransferScreen(navController)
     }
     composable(SettingsRoutes.CAR) {
         re.muwmix.yuma.ui.screens.settings.car.CarSettings(navController)
-    }
-    composable(SettingsRoutes.ALARM) {
-        re.muwmix.yuma.ui.screens.settings.alarm.AlarmSettings(navController)
     }
     composable(SettingsRoutes.AI_INTEGRATION) {
         AiIntegrationSettings(navController)

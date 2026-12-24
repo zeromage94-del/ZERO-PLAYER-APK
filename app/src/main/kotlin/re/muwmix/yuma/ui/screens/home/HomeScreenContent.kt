@@ -35,9 +35,6 @@ import androidx.navigation.NavController
 import kotlinx.coroutines.CoroutineScope
 import re.muwmix.yuma.LocalPlayerAwareWindowInsets
 import re.muwmix.yuma.R
-import re.muwmix.yuma.constants.RecapDismissedYearKey
-import re.muwmix.yuma.constants.SpotifyAccountAvatarUrlKey
-import re.muwmix.yuma.constants.SpotifyAccountNameKey
 import re.muwmix.yuma.home.HomeAction
 import re.muwmix.yuma.home.HomeUiState
 import re.muwmix.yuma.models.MediaMetadata
@@ -45,16 +42,8 @@ import re.muwmix.yuma.playback.PlayerConnection
 import re.muwmix.yuma.ui.component.ExpressivePullToRefreshBox
 import re.muwmix.yuma.ui.component.MenuState
 import re.muwmix.yuma.ui.component.carousel.LocalHeroScrollProgress
-import re.muwmix.yuma.ui.main.LocalDatabase
 import re.muwmix.yuma.ui.scaffold.BindHeaderScroll
-import re.muwmix.yuma.ui.screens.recap.RecapHomeEntryCard
-import re.muwmix.yuma.ui.screens.recap.RecapHomeEntrySummary
-import re.muwmix.yuma.ui.screens.recap.RecapRepository
-import re.muwmix.yuma.ui.screens.recap.RecapStoryOverlay
-import re.muwmix.yuma.ui.screens.recap.RecapTransitionState
 import re.muwmix.yuma.ui.utils.SnapLayoutInfoProvider
-import re.muwmix.yuma.utils.rememberPreference
-import java.time.LocalDate
 
 @OptIn(
     ExperimentalFoundationApi::class,
@@ -75,24 +64,6 @@ internal fun HomeContent(
     modifier: Modifier = Modifier,
     headerScrollConnection: NestedScrollConnection? = null,
 ) {
-    val db = LocalDatabase.current
-    val currentYear = remember { LocalDate.now().year }
-    var dismissedYear by rememberPreference(RecapDismissedYearKey, 0)
-    val (spotifyAvatarUrl) = rememberPreference(SpotifyAccountAvatarUrlKey, "")
-    val (spotifyAccountName) = rememberPreference(SpotifyAccountNameKey, "")
-    val effectiveRecapAvatar = uiState.accountImageUrl?.takeIf { it.isNotBlank() }
-        ?: spotifyAvatarUrl.takeIf { it.isNotBlank() }
-    val effectiveRecapName = uiState.accountName.takeIf { it.isNotBlank() } ?: spotifyAccountName
-    var recapSummary by remember(currentYear) { mutableStateOf<RecapHomeEntrySummary?>(null) }
-
-    LaunchedEffect(db, currentYear, dismissedYear) {
-        recapSummary = if (dismissedYear == currentYear) {
-            null
-        } else {
-            RecapRepository.homeEntrySummary(db, currentYear)
-        }
-    }
-
     Box(modifier = modifier.fillMaxSize()) {
         ExpressivePullToRefreshBox(
             isRefreshing = uiState.isRefreshing,
@@ -157,24 +128,6 @@ internal fun HomeContent(
                         )
                     }
 
-                    val activeRecapSummary = if (!isFilterActive && dismissedYear != currentYear) recapSummary else null
-                    if (!isHeroPresent && activeRecapSummary != null) {
-                        item(
-                            key = "home_recap_entry",
-                            contentType = "recap_entry",
-                        ) {
-                            RecapHomeEntryCard(
-                                summary = activeRecapSummary,
-                                avatarUrl = effectiveRecapAvatar,
-                                onOpen = { cardBounds, avatarBounds ->
-                                    RecapTransitionState.open(activeRecapSummary.year, cardBounds, avatarBounds)
-                                },
-                                onDismiss = { dismissedYear = currentYear },
-                                modifier = Modifier.animateItem(),
-                            )
-                        }
-                    }
-
                     if (!isFilterActive && uiState.quickPicks.isNotEmpty()) {
                         item(
                             key = "home_quick_picks",
@@ -195,57 +148,12 @@ internal fun HomeContent(
                         }
                     }
 
-                    if (isHeroPresent && activeRecapSummary != null) {
-                        item(
-                            key = "home_recap_entry",
-                            contentType = "recap_entry",
-                        ) {
-                            RecapHomeEntryCard(
-                                summary = activeRecapSummary,
-                                avatarUrl = effectiveRecapAvatar,
-                                onOpen = { cardBounds, avatarBounds ->
-                                    RecapTransitionState.open(activeRecapSummary.year, cardBounds, avatarBounds)
-                                },
-                                onDismiss = { dismissedYear = currentYear },
-                                modifier = Modifier.animateItem(),
-                            )
-                        }
-                    }
-
                     homeCommunitySection(
                         uiState = uiState,
                         mediaContext = mediaContext,
                     )
 
                     if (!isFilterActive) {
-                        if (uiState.speedDialItems.isNotEmpty()) {
-                            sectionSpacer("speed_dial")
-                            item(
-                                key = "home_speed_dial_header",
-                                contentType = "section_header",
-                            ) {
-                                HomeSectionHeader(
-                                    title = stringResource(R.string.speed_dial),
-                                    modifier = Modifier.animateItem(),
-                                )
-                            }
-                            item(
-                                key = "home_speed_dial",
-                                contentType = "speed_dial",
-                            ) {
-                                SpeedDialSection(
-                                    speedDialItems = uiState.speedDialItems,
-                                    mediaMetadata = mediaMetadata,
-                                    isPlaying = isPlaying,
-                                    navController = navController,
-                                    playerConnection = playerConnection,
-                                    menuState = menuState,
-                                    scope = scope,
-                                    modifier = Modifier.animateItem(),
-                                )
-                            }
-                        }
-
                         if (uiState.keepListening.isNotEmpty()) {
                             sectionSpacer("keep_listening")
                             item(
@@ -323,17 +231,6 @@ internal fun HomeContent(
                     )
                 }
             }
-        }
-
-        if (RecapTransitionState.isOpen) {
-            RecapStoryOverlay(
-                targetYear = RecapTransitionState.targetYear,
-                originBounds = RecapTransitionState.originBounds,
-                avatarBounds = RecapTransitionState.avatarBounds,
-                accountName = effectiveRecapName,
-                accountImageUrl = effectiveRecapAvatar,
-                onClose = { RecapTransitionState.close() },
-            )
         }
     }
 }

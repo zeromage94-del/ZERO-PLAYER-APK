@@ -142,15 +142,17 @@ internal fun CommunityLosslessConfigSheet(
                     onValueSelected = { backend -> onSelectedBackendChange(backend.id) },
                 )
             }
-            item {
-                ListPreference(
-                    title = { Text(stringResource(R.string.community_region_title)) },
-                    icon = { Icon(painterResource(R.drawable.language), null) },
-                    selectedValue = region.ifBlank { "US" },
-                    values = COMMUNITY_REGIONS,
-                    valueText = { it },
-                    onValueSelected = onRegionChange,
-                )
+            if (selectedBackend == CommunityBackend.CUSTOM || customServerUrl.isNotBlank()) {
+                item {
+                    ListPreference(
+                        title = { Text(stringResource(R.string.community_region_title)) },
+                        icon = { Icon(painterResource(R.drawable.language), null) },
+                        selectedValue = region.ifBlank { "US" },
+                        values = COMMUNITY_REGIONS,
+                        valueText = { it },
+                        onValueSelected = onRegionChange,
+                    )
+                }
             }
             item {
                 EditTextPreference(

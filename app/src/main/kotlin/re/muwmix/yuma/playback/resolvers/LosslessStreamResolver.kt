@@ -27,4 +27,7 @@ interface LosslessStreamResolver {
 
     /** Caminho de download com format_id explícito (ex.: 5 = MP3 320): respeita o rate limiter. */
     suspend fun resolveFormatForDownload(song: Song, formatId: Int): StreamUrl? = resolveFormat(song, formatId)
+
+    /** Limpa o cache negativo de streaming quando provedores ou qualidade mudam. */
+    fun clearNegativeCache() {}
 }

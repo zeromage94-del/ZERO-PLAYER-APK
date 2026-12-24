@@ -52,7 +52,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import re.muwmix.yuma.app.init.SplashGate
-import re.muwmix.yuma.alarm.MusicAlarms
 import re.muwmix.yuma.car.CarConnectionReceiver
 import re.muwmix.yuma.constants.AudioNormalizationKey
 import re.muwmix.yuma.constants.AutoStartOnBluetoothKey
@@ -160,8 +159,6 @@ class MusicServiceLifecycle(
         fun unregisterBluetoothReceiver(receiver: BroadcastReceiver)
         fun hasBluetoothConnectPermission(): Boolean
         fun isCarAudioReady(): Boolean
-        fun startMusicAlarm(alarmId: String)
-        fun stopMusicAlarm()
         fun acquireWakeLock()
         fun releaseWakeLock()
         fun isWakeLockHeld(): Boolean
@@ -708,18 +705,6 @@ class MusicServiceLifecycle(
             // Sempre de novo: pausado, o serviço pode ter saído do primeiro plano e o sistema exige voltar.
             hasCalledStartForeground = delegate.startForegroundPlaybackService() || hasCalledStartForeground
             startCarAutoplay()
-            callSuper()
-            return Service.START_NOT_STICKY
-        }
-
-        if (intent?.action == MusicAlarms.ACTION_ALARM || intent?.action == MusicAlarms.ACTION_ALARM_STOP) {
-            hasCalledStartForeground = delegate.startForegroundPlaybackService() || hasCalledStartForeground
-            if (intent.action == MusicAlarms.ACTION_ALARM) {
-                delegate.startMusicAlarm(intent.getStringExtra(MusicAlarms.EXTRA_ALARM_ID).orEmpty())
-            } else {
-                delegate.stopMusicAlarm()
-                if (!hasResumablePlaybackNotification()) scheduleStopIfIdle()
-            }
             callSuper()
             return Service.START_NOT_STICKY
         }

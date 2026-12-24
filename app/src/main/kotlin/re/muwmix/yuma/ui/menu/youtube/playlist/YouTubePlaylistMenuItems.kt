@@ -15,13 +15,11 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import re.muwmix.yuma.R
 import re.muwmix.yuma.db.MusicDatabase
 import re.muwmix.yuma.db.entities.Playlist
-import re.muwmix.yuma.db.entities.PlaylistEntity
 import re.muwmix.yuma.extensions.toMediaItem
 import re.muwmix.yuma.innertube.YouTube
 import re.muwmix.yuma.innertube.models.PlaylistItem
@@ -31,20 +29,12 @@ import re.muwmix.yuma.playback.PlayerConnection
 import re.muwmix.yuma.utils.SyncUtils
 import re.muwmix.yuma.ui.component.MenuSurfaceSection
 import re.muwmix.yuma.ui.component.NewMenuItem
-import re.muwmix.yuma.utils.SpeedDialPin
-import re.muwmix.yuma.utils.SpeedDialPinType
-import re.muwmix.yuma.utils.serializeSpeedDialPins
-import re.muwmix.yuma.utils.toggleSpeedDialPin
 
 @Composable
 internal fun YouTubePlaylistPrimaryMenuItems(
     playlist: PlaylistItem,
     songs: List<SongItem>,
     dbPlaylist: Playlist?,
-    isInSpeedDial: Boolean,
-    playlistPin: SpeedDialPin?,
-    speedDialPins: List<SpeedDialPin>,
-    onSpeedDialSongIdsChange: (String) -> Unit,
     playerConnection: PlayerConnection,
     database: MusicDatabase,
     syncUtils: SyncUtils,
@@ -55,7 +45,7 @@ internal fun YouTubePlaylistPrimaryMenuItems(
     onShowChoosePlaylistDialog: () -> Unit,
     onShowImportPlaylistDialog: () -> Unit,
 ) {
-    val actionCount = 6
+    val actionCount = 5
     MenuSurfaceSection {
         NewMenuItem(
             headlineContent = { Text(text = stringResource(R.string.play_next)) },
@@ -131,73 +121,6 @@ internal fun YouTubePlaylistPrimaryMenuItems(
         )
 
         NewMenuItem(
-            headlineContent = {
-                Text(
-                    text =
-                        stringResource(
-                            if (isInSpeedDial) {
-                                R.string.remove_from_speed_dial
-                            } else {
-                                R.string.pin_to_speed_dial
-                            },
-                        ),
-                )
-            },
-            leadingContent = {
-                Icon(
-                    painter = painterResource(if (isInSpeedDial) R.drawable.bookmark_filled else R.drawable.bookmark),
-                    contentDescription = null,
-                )
-            },
-            onClick = {
-                coroutineScope.launch {
-                    val pin =
-                        if (isInSpeedDial) {
-                            playlistPin
-                        } else {
-                            val localPlaylistId =
-                                withContext(Dispatchers.IO) {
-                                    database
-                                        .playlistByBrowseId(playlist.id)
-                                        .first()
-                                        ?.playlist
-                                        ?.id
-                                        ?: run {
-                                            val playlistEntity =
-                                                PlaylistEntity(
-                                                    name = playlist.title,
-                                                    browseId = playlist.id,
-                                                    thumbnailUrl = playlist.thumbnail,
-                                                    isEditable = false,
-                                                    remoteSongCount =
-                                                        playlist.songCountText?.let {
-                                                            Regex("""\d+""").find(it)?.value?.toIntOrNull()
-                                                        },
-                                                    playEndpointParams = playlist.playEndpoint?.params,
-                                                    shuffleEndpointParams = playlist.shuffleEndpoint?.params,
-                                                    radioEndpointParams = playlist.radioEndpoint?.params,
-                                                )
-                                            database.transaction {
-                                                insert(playlistEntity)
-                                            }
-                                            playlistEntity.id
-                                        }
-                                }
-                            SpeedDialPin(type = SpeedDialPinType.PLAYLIST, id = localPlaylistId)
-                        }
-
-                    if (pin == null) return@launch
-
-                    val updatedPins = toggleSpeedDialPin(speedDialPins, pin)
-                    onSpeedDialSongIdsChange(serializeSpeedDialPins(updatedPins))
-                    onDismiss()
-                }
-            },
-            index = 3,
-            count = actionCount,
-        )
-
-        NewMenuItem(
             headlineContent = { Text(text = stringResource(R.string.import_playlist)) },
             leadingContent = {
                 Icon(
@@ -206,7 +129,7 @@ internal fun YouTubePlaylistPrimaryMenuItems(
                 )
             },
             onClick = onShowImportPlaylistDialog,
-            index = 4,
+            index = 3,
             count = actionCount,
         )
 
@@ -218,7 +141,7 @@ internal fun YouTubePlaylistPrimaryMenuItems(
             coroutineScope = coroutineScope,
             context = context,
             snackbarHostState = snackbarHostState,
-            index = 5,
+            index = 4,
             count = actionCount,
         )
     }

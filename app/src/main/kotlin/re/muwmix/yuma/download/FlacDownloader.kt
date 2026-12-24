@@ -236,7 +236,7 @@ object FlacDownloader {
         // Por padrão, um FLAC 16-bit íntegro já conta como baixado na playlist (evita re-download infinito
         // de faixas cuja fonte só existe em 16-bit ou que vieram de servidores comunitários sem bitsPerSample).
         val keepExisting16Bit = appContext.dataStore.getAsync(KeepExisting16BitFlacKey, true)
-        val requestedBits = if (quality == FlacQuality.CD || quality == FlacQuality.MP3_320 || keepExisting16Bit) 16 else 24
+        val requestedBits = if (quality == FlacQuality.CD || keepExisting16Bit) 16 else 24
         fun adequate(info: LibraryCheck.FlacInfo?): Boolean =
             LibraryCheck.existingIsAdequate(info, requestedBits, 44100) ||
                 ExistingDownloadLookup.sourceKnownNoBetter(appContext, songId, info, title, artist)

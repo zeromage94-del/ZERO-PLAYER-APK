@@ -56,8 +56,6 @@ import re.muwmix.yuma.utils.rememberCanDownloadFlac
 internal fun YouTubeSongDownloadSection(
     song: SongItem,
     download: Download?,
-    externalDownloaderEnabled: Boolean,
-    externalDownloaderPackage: String,
     database: MusicDatabase,
     context: Context,
     onDismiss: () -> Unit,
@@ -81,7 +79,7 @@ internal fun YouTubeSongDownloadSection(
         )
     }
     val showUpgradeToFlac = localAudio == null && !flacActive && download?.state == Download.STATE_COMPLETED && canDownloadFlac
-    val downloadItemCount = 1 + (if (showUpgradeToFlac) 1 else 0) + (if (externalDownloaderEnabled) 1 else 0)
+    val downloadItemCount = 1 + (if (showUpgradeToFlac) 1 else 0)
 
     if (showFormatDialog) {
         re.muwmix.yuma.ui.screens.playlist.download.SingleTrackFormatDialog(
@@ -242,48 +240,6 @@ internal fun YouTubeSongDownloadSection(
             }
         }
 
-        if (externalDownloaderEnabled) {
-            NewMenuItem(
-                headlineContent = { Text(text = stringResource(R.string.open_with_downloader)) },
-                leadingContent = {
-                    Icon(
-                        painter = painterResource(R.drawable.download),
-                        contentDescription = null,
-                    )
-                },
-                onClick = {
-                    onDismiss()
-                    val url = trackLink(song.id) ?: return@NewMenuItem
-                    if (externalDownloaderPackage.isBlank()) {
-                        Toast
-                            .makeText(
-                                context,
-                                context.getString(R.string.external_downloader_not_configured),
-                                Toast.LENGTH_LONG,
-                            ).show()
-                        return@NewMenuItem
-                    }
-                    val intent =
-                        Intent(Intent.ACTION_VIEW).apply {
-                            setPackage(externalDownloaderPackage)
-                            data = android.net.Uri.parse(url)
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        }
-                    try {
-                        context.startActivity(intent)
-                    } catch (e: android.content.ActivityNotFoundException) {
-                        Toast
-                            .makeText(
-                                context,
-                                context.getString(R.string.external_downloader_not_installed),
-                                Toast.LENGTH_SHORT,
-                            ).show()
-                    }
-                },
-                index = nextIndex,
-                count = downloadItemCount,
-            )
-        }
     }
 }
 

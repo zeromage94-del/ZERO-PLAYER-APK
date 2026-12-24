@@ -47,7 +47,6 @@ import re.muwmix.yuma.ui.main.LocalDownloadUtil
 import re.muwmix.yuma.ui.main.LocalPlayerConnection
 import re.muwmix.yuma.R
 import re.muwmix.yuma.constants.ArtistSeparatorsKey
-import re.muwmix.yuma.constants.SpeedDialSongIdsKey
 import re.muwmix.yuma.db.entities.Song
 import re.muwmix.yuma.innertube.YouTube
 import re.muwmix.yuma.innertube.models.AlbumItem
@@ -58,13 +57,8 @@ import re.muwmix.yuma.ui.menu.youtube.album.YouTubeAlbumArtistSelectDialog
 import re.muwmix.yuma.ui.menu.youtube.album.YouTubeAlbumErrorPlaylistAddDialog
 import re.muwmix.yuma.ui.menu.youtube.album.YouTubeAlbumMenuContent
 import re.muwmix.yuma.ui.menu.youtube.album.rememberYouTubeAlbumSplitArtists
-import re.muwmix.yuma.utils.SpeedDialPin
-import re.muwmix.yuma.utils.SpeedDialPinType
-import re.muwmix.yuma.utils.parseSpeedDialPins
 import re.muwmix.yuma.utils.rememberPreference
 import re.muwmix.yuma.utils.reportException
-import re.muwmix.yuma.utils.serializeSpeedDialPins
-import re.muwmix.yuma.utils.toggleSpeedDialPin
 
 @OptIn(ExperimentalMaterial3Api::class)
 @SuppressLint("MutableCollectionMutableState")
@@ -122,13 +116,6 @@ fun YouTubeAlbumMenu(
     }
 
     val (artistSeparators) = rememberPreference(ArtistSeparatorsKey, defaultValue = ",;/&")
-    val (speedDialSongIds, onSpeedDialSongIdsChange) = rememberPreference(SpeedDialSongIdsKey, "")
-    val speedDialPins = remember(speedDialSongIds) { parseSpeedDialPins(speedDialSongIds) }
-    val albumPin = remember(albumItem.id) { SpeedDialPin(type = SpeedDialPinType.ALBUM, id = albumItem.id) }
-    val isInSpeedDial =
-        remember(speedDialPins, albumPin) {
-            speedDialPins.any { it.type == albumPin.type && it.id == albumPin.id }
-        }
 
     val splitArtists = rememberYouTubeAlbumSplitArtists(album?.artists, artistSeparators)
 
@@ -188,42 +175,12 @@ fun YouTubeAlbumMenu(
     YouTubeAlbumMenuContent(
         albumItem = albumItem,
         album = album,
-        isInSpeedDial = isInSpeedDial,
         downloadState = downloadState,
         downloads = downloads,
         playerConnection = playerConnection,
         context = context,
         onDismiss = onDismiss,
         onAddToPlaylist = { showChoosePlaylistDialog = true },
-        onToggleSpeedDial = {
-            coroutineScope.launch {
-                val shouldTogglePin =
-                    if (isInSpeedDial) {
-                        true
-                    } else {
-                        withContext(Dispatchers.IO) {
-                            if (album != null) {
-                                true
-                            } else {
-                                val result = YouTube.album(albumItem.id)
-                                result
-                                    .onSuccess { albumPage ->
-                                        database.transaction {
-                                            insert(albumPage)
-                                        }
-                                    }.onFailure(::reportException)
-                                result.isSuccess
-                            }
-                        }
-                    }
-
-                if (!shouldTogglePin) return@launch
-
-                val updatedPins = toggleSpeedDialPin(speedDialPins, albumPin)
-                onSpeedDialSongIdsChange(serializeSpeedDialPins(updatedPins))
-                onDismiss()
-            }
-        },
         onViewArtist = {
             val singleArtist = splitArtists.singleOrNull()?.originalArtist
             if (singleArtist != null) {

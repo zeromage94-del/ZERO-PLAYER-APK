@@ -8,7 +8,6 @@
     <string name="yesterday">நேற்று</string>
     <string name="this_week">இந்த வாரம்</string>
     <string name="last_week">கடந்த வாரம்</string>
-    <string name="most_played_songs">அதிகம் கேட்கப்பட்ட பாடல்கள்</string>
     <string name="search">தேடு</string>
     <string name="source_yt_music">YT Music</string>
     <string name="source_flac">FLAC</string>
@@ -22,15 +21,9 @@
         <item quantity="one">%d தேர்ந்தெடுக்கப்பட்டது</item>
         <item quantity="other">"%d  தேர்ந்தெடுக்கப்பட்டது"</item>
     </plurals>
-    <string name="stats">புள்ளிவிவரங்கள்</string>
-    <string name="stats_axis_12am">நள்ளிரவு 12 மணி</string>
-    <string name="stats_axis_6am">காலை 6 மணி</string>
-    <string name="stats_axis_12pm">மதியம் 12 மணி</string>
-    <string name="stats_axis_6pm">மாலை 6 மணி</string>
     <string name="mood_and_genres">மூட்ஸ் &amp; ஜென்ரேஸ்</string>
     <string name="account">கணக்கு</string>
     <string name="quick_picks">குயிக் பிக்ஸ்</string>
-    <string name="speed_dial">ஸ்பீட் டயல்</string>
     <string name="forgotten_favorites">மறக்கப்பட்ட விருப்பமானவை</string>
     <string name="keep_listening">தொடர்ந்து கேளுங்கள்</string>
     <string name="your_youtube_playlists">உங்கள் யூடியூப் பிளேலிஸ்ட்கள்</string>

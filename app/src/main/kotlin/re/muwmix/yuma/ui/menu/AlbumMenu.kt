@@ -42,7 +42,6 @@ import re.muwmix.yuma.ui.main.LocalDownloadUtil
 import re.muwmix.yuma.ui.main.LocalPlayerConnection
 import re.muwmix.yuma.R
 import re.muwmix.yuma.constants.ArtistSeparatorsKey
-import re.muwmix.yuma.constants.SpeedDialSongIdsKey
 import re.muwmix.yuma.db.entities.Album
 import re.muwmix.yuma.db.entities.Song
 import re.muwmix.yuma.innertube.YouTube
@@ -57,12 +56,7 @@ import re.muwmix.yuma.download.DownloadTrackSeed
 import re.muwmix.yuma.ui.screens.playlist.download.PlaylistDownloadLauncherDialogs
 import re.muwmix.yuma.ui.screens.playlist.download.albumDownloadJobId
 import re.muwmix.yuma.ui.screens.playlist.download.rememberPlaylistDownloadLauncher
-import re.muwmix.yuma.utils.SpeedDialPin
-import re.muwmix.yuma.utils.SpeedDialPinType
-import re.muwmix.yuma.utils.parseSpeedDialPins
 import re.muwmix.yuma.utils.rememberPreference
-import re.muwmix.yuma.utils.serializeSpeedDialPins
-import re.muwmix.yuma.utils.toggleSpeedDialPin
 
 @SuppressLint("MutableCollectionMutableState")
 @Composable
@@ -122,13 +116,6 @@ fun AlbumMenu(
     )
 
     val (artistSeparators) = rememberPreference(ArtistSeparatorsKey, defaultValue = ",;/&")
-    val (speedDialSongIds, onSpeedDialSongIdsChange) = rememberPreference(SpeedDialSongIdsKey, "")
-    val speedDialPins = remember(speedDialSongIds) { parseSpeedDialPins(speedDialSongIds) }
-    val albumPin = remember(album.id) { SpeedDialPin(type = SpeedDialPinType.ALBUM, id = album.id) }
-    val isInSpeedDial =
-        remember(speedDialPins, albumPin) {
-            speedDialPins.any { it.type == albumPin.type && it.id == albumPin.id }
-        }
     val isLocalAlbum = album.album.isLocal
 
     val splitArtists = rememberSplitArtists(album.artists, artistSeparators)
@@ -179,18 +166,12 @@ fun AlbumMenu(
         album = album,
         songs = songs,
         isLocalAlbum = isLocalAlbum,
-        isInSpeedDial = isInSpeedDial,
         downloadState = downloadState,
         rotationAnimation = rotationAnimation,
         playerConnection = playerConnection,
         context = context,
         onDismiss = onDismiss,
         onAddToPlaylist = { showChoosePlaylistDialog = true },
-        onToggleSpeedDial = {
-            val updatedPins = toggleSpeedDialPin(speedDialPins, albumPin)
-            onSpeedDialSongIdsChange(serializeSpeedDialPins(updatedPins))
-            onDismiss()
-        },
         onRemoveDownload = {
             songs.forEach { song ->
                 DownloadService.sendRemoveDownload(

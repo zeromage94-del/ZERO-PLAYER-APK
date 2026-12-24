@@ -11,7 +11,6 @@
         <item quantity="other">%d selezionati</item>
     </plurals>
     <string name="history">Cronologia</string>
-    <string name="stats">Statistiche</string>
     <string name="mood_and_genres">Generi e mood</string>
     <string name="account">Account</string>
     <string name="quick_picks">Scelte rapide</string>
@@ -25,7 +24,6 @@
     <string name="yesterday">Ieri</string>
     <string name="this_week">Questa settimana</string>
     <string name="last_week">La settimana scorsa</string>
-    <string name="most_played_songs">Brani più ascoltati</string>
     <string name="search">Cerca</string>
     <string name="search_yt_music">Cerca su YouTube Music</string>
     <string name="search_library">Cerca nella libreria</string>
@@ -107,11 +105,6 @@
         <item quantity="many">%d brani</item>
         <item quantity="other">%d brani</item>
     </plurals>
-    <plurals name="n_artist">
-        <item quantity="one">%d artista</item>
-        <item quantity="many">%d artisti</item>
-        <item quantity="other">%d artisti</item>
-    </plurals>
     <plurals name="n_album">
         <item quantity="one">%d album</item>
         <item quantity="many">%d album</item>
@@ -121,21 +114,6 @@
         <item quantity="one">%d playlist</item>
         <item quantity="many">%d playlist</item>
         <item quantity="other">%d playlist</item>
-    </plurals>
-    <plurals name="n_week">
-        <item quantity="one">%d settimana</item>
-        <item quantity="many">%d settimane</item>
-        <item quantity="other">%d settimane</item>
-    </plurals>
-    <plurals name="n_month">
-        <item quantity="one">%d mese</item>
-        <item quantity="many">%d mesi</item>
-        <item quantity="other">%d mesi</item>
-    </plurals>
-    <plurals name="n_year">
-        <item quantity="one">%d anno</item>
-        <item quantity="many">%d anni</item>
-        <item quantity="other">%d anni</item>
     </plurals>
     <string name="added_to_playlist">Aggiunto a %s</string>
     <string name="added_n_songs_to_playlist">Aggiunti %1$d brani a %2$s</string>
@@ -304,9 +282,6 @@
     <string name="allow">Consenti</string>
     <string name="top_results">Risultati principali</string>
     <string name="change_playlist_cover">Cambia la copertina della playlist</string>
-    <string name="pin_to_speed_dial">Aggiungi a Riproduzione Veloce</string>
-    <string name="remove_from_speed_dial">Rimuovi dai preferiti</string>
-    <string name="speed_dial">Riproduzione rapida</string>
     <string name="refetch">Ricarica</string>
     <string name="tempo">Velocità</string>
     <string name="pitch">Tonalità</string>
@@ -447,10 +422,6 @@
     <string name="wakelock">Mantieni la CPU attiva durante la riproduzione</string>
     <string name="wakelock_desc">Impedisce al sistema di interrompere la riproduzione tenendo attiva la CPU</string>
     <string name="auto_start_on_bluetooth">Auto-start alla connessione Bluetooth</string>
-    <string name="external_downloader">Downloader esterno</string>
-    <string name="open_with_downloader">Apri con Downloader</string>
-    <string name="external_downloader_not_installed">L\'app di download esterna non è installata</string>
-    <string name="external_downloader_not_configured">Nessun download esterno configurato. Impostane uno nelle Impostazioni â†’ Player.</string>
     <string name="tap_to_activate_equalizer">Premi per attivare l\'equalizzatore</string>
     <string name="system_equalizer_not_found">Equalizzatore di sistema non rilevato sul dispositivo</string>
     <string name="clear_lyrics_cache">Cancella cache dei testi</string>
@@ -479,22 +450,6 @@
     <string name="unhide_playlist">Mostra playlist</string>
     <string name="show_hidden_playlists">Mostra nascosti</string>
     <string name="hide_playlist_confirm">Nascondere \"%1$s\" dalla libreria?</string>
-    <string name="app_icon_default">Predefinito</string>
-    <string name="app_icon_current">Icona corrente</string>
-    <string name="app_icon_available">Icone disponibili</string>
-    <string name="app_icon_builtin">Integrato</string>
-    <string name="app_icon_community">Icona Community</string>
-    <string name="app_icon_builtin_description">Icona originale Zero Player</string>
-    <string name="app_icon_identifier">ID %1$s</string>
-    <string name="app_icon_community_notice">Le icone della Community sono create da utenti e possono cambiare nel tempo.</string>
-    <plurals name="app_icon_count">
-        <item quantity="one">%d icona</item>
-        <item quantity="many">%d icone</item>
-        <item quantity="other">%d icone</item>
-    </plurals>
-    <string name="app_icon_empty">Nessuna icona disponibile</string>
-    <string name="app_icon_load_failed">Impossibile caricare le icone</string>
-    <string name="app_icon_change_failed">Impossibile cambiare l\'icona</string>
     <string name="font_preference">Font</string>
     <string name="font_preference_desc">Scegli il tipo di font dell\'app</string>
     <string name="font_preference_default">Predefinito</string>
@@ -516,17 +471,7 @@
     <string name="queue_lyrics_preload_count">Numero di brani da precaricare</string>
     <string name="display">Display</string>
     <string name="romanization">Romanizzazione</string>
-    <string name="ai_content_filter">Filtra contenuto AI</string>
-    <string name="ai_content_filter_hide">Nascondi contenuti generati con AI</string>
-    <string name="ai_content_filter_hide_summary">Filtra brani, video, album, artisti e playlist provenienti da canali AI ad alta affidabilità nelle sezioni Home e Cerca</string>
-    <string name="ai_content_filter_moderate">Includi canali con un livello di affidabilità media</string>
-    <string name="ai_content_filter_moderate_summary">Nascondi anche i canali che potrebbero utilizzare contenuti AI ma per cui non vi è conferma</string>
-    <string name="ai_content_filter_update">Aggiorna lista canali</string>
-    <string name="ai_content_filter_list_counts">Alta affidabilità: %1$d · Affidabilità media: %2$d</string>
-    <string name="ai_content_filter_updated">Lista dei canali AI aggiornata</string>
-    <string name="ai_content_filter_update_failed">Impossibile aggiornare la lista dei canali AI. La precedente lista rimarrà attiva.</string>
     <string name="restore_success">Backup ripristinato con successo</string>
-    <string name="app_icon">Icona app</string>
     <string name="debug_logs">Log di Debug</string>
     <string name="log_level_verbose">Dettagliato</string>
     <string name="log_level_debug">Debug</string>
@@ -714,10 +659,6 @@
     <string name="track_details_desc">Codec, velocità in bit, info del file</string>
     <string name="system_audio_effects">Effetti audio di sistema</string>
     <string name="playback_speed_desc">Impostazioni di velocità e intonazione</string>
-    <string name="unpin_track">Rimuovi pin dal Brano</string>
-    <string name="pin_track">Metti pin al Brano</string>
-    <string name="remove_from_speed_dial_title">Rimuovi da Riproduzione Veloce</string>
-    <string name="pin_to_speed_dial_title">Aggiungi a Riproduzione Veloce</string>
     <string name="sleep_timer_title">Timer Spegnimento</string>
     <string name="minutes_unit">minuti</string>
     <string name="stop_timer">Ferma Timer</string>
@@ -726,7 +667,6 @@
     <string name="theme_blur_desc">Attuale: Sfocatura\nEffetto di sfocatura ad alta performance.</string>
     <string name="lossless_flac">FLAC Lossless</string>
     <string name="lossless_flac_desc">Scarica in alta qualità .flac</string>
-    <string name="external_downloader_row_desc">Apri in un download manager esterno</string>
     <string name="lyrics_options">Opzioni Testi</string>
     <string name="lyrics_player_controls">Controlli del Player</string>
     <string name="lyrics_player_controls_desc">Mostra i controlli di riproduzione sopra ai testi.</string>
@@ -775,24 +715,6 @@
     <string name="splash_shape_random">Alterna</string>
     <string name="random_home_background_on_startup">Sfondo casuale all\'avvio</string>
     <string name="random_home_background_on_startup_desc">Scegli uno sfondo diverso ad ogni avvio dell\'app</string>
-    <string name="sponsor_block_group">SponsorBlock</string>
-    <string name="sponsor_block_use">Usa SponsorBlock</string>
-    <string name="sponsor_block_categories">Categorie</string>
-    <string name="sponsor_block_categories_desc">Seleziona filtraggio SponsorBlock</string>
-    <string name="sponsor_block_api_url">SponsorBlock API URL</string>
-    <string name="sponsor_block_music_off_topic">Sezioni non musicali e off-topic</string>
-    <string name="sponsor_block_sponsors">Sponsors</string>
-    <string name="sponsor_block_intro">Intro</string>
-    <string name="sponsor_block_outro">Outro</string>
-    <string name="sponsor_block_self_promotions">Promozioni personali</string>
-    <string name="sponsor_block_previews">Anteprime</string>
-    <string name="sponsor_block_fillers">Fillers</string>
-    <string name="sponsor_block_subscription_reminders">Promemoria sottosrizione</string>
-    <string name="sponsor_block_hooks">Hook/Greetings</string>
-    <string name="stats_axis_6am">6:00</string>
-    <string name="stats_axis_12am">0:00</string>
-    <string name="stats_axis_12pm">12:00</string>
-    <string name="stats_axis_6pm">18:00</string>
     <string name="partially_cached">Parzialmente</string>
     <string name="import_complete_title">Importazione Completata</string>
     <string name="import_total_processed">Processato: %1$d</string>
@@ -898,10 +820,6 @@
     <string name="album_cover_desc">Copertina dell\'album</string>
     <string name="top_music_videos">I migliori video musicali</string>
     <string name="trending">In tendenza</string>
-    <string name="weeks">Settimane</string>
-    <string name="months">Mesi</string>
-    <string name="years">Anni</string>
-    <string name="continuous">Continuo</string>
     <string name="liked">Mi piace</string>
     <string name="offline">Scaricati</string>
     <string name="my_top">La mia top</string>
@@ -945,11 +863,6 @@
         <item quantity="one">%d elemento</item>
         <item quantity="many">%d elementi</item>
         <item quantity="other">%d elementi</item>
-    </plurals>
-    <plurals name="n_time">
-        <item quantity="one">%d volta</item>
-        <item quantity="many">%d volte</item>
-        <item quantity="other">%d volte</item>
     </plurals>
     <string name="default_style">Predefinito</string>
     <string name="swipe_song_to_add">Scorri il brano verso sinistra per aggiungerlo alla coda o verso destra per riprodurlo come prossimo brano</string>
@@ -1008,7 +921,6 @@
         <item quantity="other">%d secondi</item>
     </plurals>
     <string name="settings_section_player_content">Player e contenuto</string>
-    <string name="year_in_music">Il tuo anno in Music</string>
     <string name="copy">Copia</string>
     <string name="history_local_summary">Riprodotto su questo dispositivo</string>
     <string name="history_remote_summary">Sincronizzato da YouTube Music</string>
@@ -1176,25 +1088,7 @@
     <string name="settings_storage_subtitle">Cache, download e archiviazione offline</string>
     <string name="settings_updates_subtitle">Versione, note di rilascio e canale di aggiornamento</string>
     <string name="settings_account_subtitle">Accedi e gestisci la sincronizzazione</string>
-    <string name="settings_stats_title">Statistiche di Ascolto</string>
-    <string name="settings_stats_subtitle">I tuoi migliori brani, artisti e cronologia di riproduzione</string>
     <string name="top_albums">Top Album</string>
-    <string name="year_in_music_empty_title">Ancora niente da visualizzare</string>
-    <string name="year_in_music_empty_subtitle">Ascolta più musica durante %d e il tuo recap apparirà qui.</string>
-    <string name="stats_favourite_artist">Il tuo Artista Preferito</string>
-    <string name="stats_favourite_song">Il tuo Brano Preferito</string>
-    <string name="stats_total_time_listened">Tempo di Ascolto Totale</string>
-    <string name="stats_total_plays">Riproduzioni Totali</string>
-    <string name="stats_listening_by_day">Ascolti per Giorno</string>
-    <string name="stats_listening_by_hour">Ascolti per Ora</string>
-    <string name="stats_peak_hour">Più attivo: %s</string>
-    <string name="day_sun">Dom</string>
-    <string name="day_mon">Lun</string>
-    <string name="day_tue">Mar</string>
-    <string name="day_wed">Mer</string>
-    <string name="day_thu">Gio</string>
-    <string name="day_fri">Ven</string>
-    <string name="day_sat">Sab</string>
     <string name="backup_options_title">Cosa vuoi backuppare?</string>
     <string name="restore_options_title">Cosa vuoi ripristinare?</string>
     <string name="backup_category_library">Dati Libreria</string>
@@ -1269,7 +1163,6 @@
     <string name="new_releases_unavailable_title">Le nuove pubblicazioni al momento non sono disponibili</string>
     <string name="new_releases_unavailable_desc">Zero Player non riesce a caricare questa sezione da YouTube Music.</string>
     <string name="palette_picker_description">Scegli il colore base dell\'app (usato quando non c\'è alcun artwork):</string>
-    <string name="monet_engine_active_toast">Il motore automatico Monet di Zero Player è in funzione</string>
     <string name="login_provider_youtube_browser">Browser YouTube</string>
     <string name="about_license_notice">Basato su ArchiveTune by Rukamori.\nCodice sorgente disponibile sotto GPL-3.0.</string>
     <string name="update_download_url_unavailable">URL download non disponibile</string>
@@ -1425,7 +1318,6 @@
     <string name="lyrics_show_translation">Traduzione</string>
     <string name="lyrics_show_translation_desc">Mostra traduzione sotto al testo.</string>
     <string name="low_data_mode_description">Riduce il consumo di dati mobili abbassando la qualità e disattivando la cache, i canvas e il precaricamento dei testi</string>
-    <string name="account_integrations_summary">Discord, Last.fm, Libre.fm...</string>
     <string name="backup_category_account_desc">YouTube, Spotify, Last.fm, Discord e credenziali proxy</string>
     <string name="show_inline_lyrics">Testo Inline</string>
     <string name="show_inline_lyrics_desc">Mostra il testo corrente sopra alla barra dei controlli</string>
@@ -1604,15 +1496,6 @@
     <string name="audiopass_offer_body">La funzione passthrough riproduce i brani senza alterarne il suono. Ecco quelli in riproduzione:</string>
     <string name="transition_automix_desc">Transizioni adattive con normalizzazione del tempo</string>
     <string name="crossmix_stunts_desc">Backspin, arresti improvvisi, salite e discese quando l’energia sale alle stelle</string>
-    <string name="ai_content_filter_mark_artist">Contrassegna artista come AI</string>
-    <string name="ai_content_filter_unmark_artist">Deseleziona come artista AI</string>
-    <string name="ai_content_filter_artist_marked">%1$s contrassegnato come AI</string>
-    <string name="ai_content_filter_marked_artists">Contrassegnato manualmente come Ai</string>
-    <string name="ai_content_filter_marked_artists_count">%1$d contrassegnato</string>
-    <string name="ai_content_filter_marked_artists_empty">Nessun artista segnato manualmente come AI</string>
-    <string name="ai_content_filter_remove_mark">Rimuovi il marchio AI</string>
-    <string name="ai_content_filter_not_downloaded">Liste non ancora scaricate</string>
-    <string name="ai_content_filter_last_updated">Aggiornato: %1$s</string>
     <string name="dislike">Non mi piace</string>
     <string name="remove_dislike">Rimuovi il Non mi piace</string>
     <string name="disliked_track">Brano non piaciuto</string>

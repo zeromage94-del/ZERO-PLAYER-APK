@@ -4,11 +4,9 @@
     <string name="songs">שירים</string>
     <string name="artists">אמנים</string>
     <string name="history">היסטוריה</string>
-    <string name="stats">נתונים</string>
     <string name="mood_and_genres">מצב רוח &amp; ז\'אנרים</string>
     <string name="account">חשבון</string>
     <string name="quick_picks">בחירות מהירות</string>
-    <string name="speed_dial">הפעלה מהירה</string>
     <string name="forgotten_favorites">מועדפים שנשכחו</string>
     <string name="keep_listening">המשך להאזין</string>
     <string name="your_youtube_playlists">הפלייליסטים שלך בYouTube</string>
@@ -19,7 +17,6 @@
     <string name="yesterday">אתמול</string>
     <string name="this_week">השבוע הזה</string>
     <string name="last_week">שבוע שעבר</string>
-    <string name="most_played_songs">השירים המושמעים ביותר</string>
     <string name="search">חיפוש</string>
     <string name="search_yt_music">חיפוש ב- YouTube Music</string>
     <string name="search_library">חיפוש בספרייה</string>
@@ -88,7 +85,6 @@
     <string name="recently_played_artists">אמנים שהושמעו לאחרונה</string>
     <string name="newest_year">שנה חדשה</string>
     <string name="oldest_year">שנה ישנה</string>
-    <string name="remove_from_speed_dial">מחיקה מהפעלה מהירה</string>
     <string name="error_malformed_stream">שגיאת מקור</string>
     <string name="storage">אחסון</string>
     <string name="eq_output_gain">הגבר פלט</string>
@@ -115,7 +111,6 @@
     <string name="error_no_internet">אין חיבור רשת</string>
     <string name="eq_virtualizer">וירטואליזר</string>
     <string name="remove_from_queue">הסר מהתור</string>
-    <string name="open_with_downloader">פתח עם מוריד</string>
     <string name="pitch">גובה צליל</string>
     <string name="action_logout">התנתק</string>
     <string name="image_cache">מטמון תמונה</string>
@@ -183,11 +178,6 @@
     <string name="import_failed">ייבוא נכשל</string>
     <string name="edit_playlist">עריכת פלייליסט</string>
     <string name="proxy_port">פורט הפרוקסי</string>
-    <plurals name="n_artist">
-        <item quantity="one">אמן אחד</item>
-        <item quantity="two">שני אמנים</item>
-        <item quantity="other">%d אמנים</item>
-    </plurals>
     <string name="eq_open_system_equalizer">פתיחת אקולייזר מערכת</string>
     <string name="delete">מחיקה</string>
     <string name="font_preference_custom">מותאם אישית</string>
@@ -226,7 +216,6 @@
     <string name="customize_theme_colors">בחר את צבעי ערכת הנושא של האפליקציה</string>
     <string name="eq_save_profile">שמירת פרופיל</string>
     <string name="featured_album_badge">אלבום מומלץ</string>
-    <string name="external_downloader_not_configured">אין מוריד חיצוני מוגדר. הגדר אחד בהגדרות נגן.</string>
     <string name="undo">בטל</string>
     <string name="remove_from_history">הסר מההיסטוריה</string>
     <string name="edit_song">עריכת שיר</string>
@@ -239,7 +228,6 @@
     <string name="pure_black">שחור טהור</string>
     <string name="eq_bands">ערוצים</string>
     <string name="stream_bypass_proxy_desc">השתמש בכתובת ה-IP הישירה שלך להשמעת הזרם כדי למנוע אי-התאמה בכתובות ה-IP</string>
-    <string name="external_downloader_not_installed">אפליקציית הורדה חיצונית לא מותקנת</string>
     <string name="sort_by_most_played">הכי מושמע</string>
     <string name="more">עוד</string>
     <string name="pause_on_device_mute">השהה כאשר עוצמת הקול של המכשיר היא 0</string>
@@ -277,12 +265,6 @@
     <string name="tempo_and_pitch">קצב וגובה צליל</string>
     <string name="song_artists">אמני שיר</string>
     <string name="file_size">גודל קובץ</string>
-    <string name="pin_to_speed_dial">הצמדה להפעלה מהירה</string>
-    <plurals name="n_year">
-        <item quantity="one">שנה אחת</item>
-        <item quantity="two">שנתיים</item>
-        <item quantity="other">%d שנים</item>
-    </plurals>
     <string name="not_logged_in">לא מחובר</string>
     <string name="custom_font">גופן מותאם אישית</string>
     <string name="wakelock_desc">מונע מהמערכת להפריע למוזיקה על ידי החזקת נעילת ערה של המעבד</string>
@@ -296,11 +278,6 @@
     <string name="eq_manual">ידני</string>
     <string name="media_id">מזהה מדיה</string>
     <string name="remove_from_library">הסר מהספרייה</string>
-    <plurals name="n_month">
-        <item quantity="one">חודש אחד</item>
-        <item quantity="two">חודשיים</item>
-        <item quantity="other">%d חודשים</item>
-    </plurals>
     <string name="settings">הגדרות</string>
     <string name="sample_rate">קצב דגימה</string>
     <string name="font_preference">גופן</string>
@@ -310,11 +287,6 @@
     <string name="dns_over_https_desc">השתמש ב-DNS מעל HTTPS (DoH) כדי לפתור שמות מארחים</string>
     <string name="loudness">עוצמה</string>
     <string name="player">נגָן</string>
-    <plurals name="n_week">
-        <item quantity="one">שבוע אחד</item>
-        <item quantity="two">שבועיים</item>
-        <item quantity="other">%d שבועות</item>
-    </plurals>
     <string name="ip_rotation_refreshing">מרענן כתובת IP</string>
     <string name="delete_playlist_confirm">האם אתה באמת רוצה למחוק את פלייליסט \"%s\"?</string>
     <string name="playback_confirmation_required">נדרש אישור הפעלה</string>
@@ -327,7 +299,6 @@
     <string name="queue_searched_songs">שירים שחיפשת</string>
     <string name="liked_songs">שירים מועדפים</string>
     <string name="eq_profile_hint">החל פרופיל או שמור את ההגדרות הנוכחיות שלך</string>
-    <string name="external_downloader">מוריד חיצוני</string>
     <string name="custom">מותאם אישית</string>
     <string name="audio_quality_high">גבוהה</string>
     <string name="custom_font_desc">בחר גופן מסוג ttf</string>
@@ -392,7 +363,6 @@
     <string name="backup_create_failed">לא ניתן היה ליצור גיבוי</string>
     <string name="restore_success">הגיבוי שוחזר בהצלחה</string>
     <string name="restore_failed">שחזור הגיבוי נכשל</string>
-    <string name="app_icon">סמל האפליקציה</string>
     <string name="close_dialog">סגירה</string>
     <string name="new_update_available">עדכון חדש זמין</string>
     <string name="release_notes_unavailable">הערות הגרסה אינן זמינות</string>
@@ -663,10 +633,6 @@
     <string name="album_cover_desc">עטיפת אלבום</string>
     <string name="top_music_videos">סרטוני מוזיקה מובילים</string>
     <string name="trending">פופולרי</string>
-    <string name="weeks">שבועות</string>
-    <string name="months">חודשים</string>
-    <string name="years">שנים</string>
-    <string name="continuous">רציף</string>
     <string name="liked">אהבתי</string>
     <string name="offline">הורד</string>
     <string name="my_top">המובילים שלי</string>
@@ -734,11 +700,6 @@
         <item quantity="one">פריט אחד</item>
         <item quantity="two">שני פריטים</item>
         <item quantity="other">%d פריטים</item>
-    </plurals>
-    <plurals name="n_time">
-        <item quantity="one">פעם אחת</item>
-        <item quantity="two">פעמיים</item>
-        <item quantity="other">%d פעמים</item>
     </plurals>
     <string name="default_style">ברירת מחדל</string>
     <string name="swipe_song_to_add">החלק את השיר שמאלה כדי להוסיף אותו לתור או ימינה כדי להשמיע אותו הבא</string>
@@ -839,5 +800,4 @@
     <string name="android_auto_sort_option_format">%1$s - %2$s</string>
     <string name="empty_album">אלבום ריק</string>
     <string name="low_data_mode_description">מפחית את השימוש בנתונים ניידים על ידי שימוש בסטרימינג באיכות נמוכה והשבתת טעינה מוקדמת של מטמון השמעה, קנבס ומילות רקע ברשתות מדודות</string>
-    <string name="account_integrations_summary">דיסקורד, Last.fm, Libre.fm, ListenBrainz</string>
 </resources>

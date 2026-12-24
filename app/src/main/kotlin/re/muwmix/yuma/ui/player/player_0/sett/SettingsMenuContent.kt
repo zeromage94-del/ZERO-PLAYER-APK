@@ -30,8 +30,6 @@ import re.muwmix.yuma.R
 import re.muwmix.yuma.ui.menu.rememberSpotifyVersionTarget
 import re.muwmix.yuma.car.CarMode
 import re.muwmix.yuma.constants.EnableLosslessKey
-import re.muwmix.yuma.constants.KaraokeKey
-import re.muwmix.yuma.constants.SpeedDialSongIdsKey
 import re.muwmix.yuma.ui.main.LocalPlayerConnection
 import re.muwmix.yuma.ui.main.LocalSnackbarHostState
 import re.muwmix.yuma.ui.player.player_0.buttons.PlayerAction
@@ -42,14 +40,8 @@ import re.muwmix.yuma.ui.theme.LocalArchiveTuneFontFamily
 import re.muwmix.yuma.ui.theme.LocalYumaColors
 import re.muwmix.yuma.ui.theme.yumaCombinedClickable
 import re.muwmix.yuma.ui.theme.yumaGlassCard
-import re.muwmix.yuma.ui.utils.isArtistInMarkedList
 import re.muwmix.yuma.ui.utils.showDislikeUndoSnackbar
-import re.muwmix.yuma.utils.SpeedDialPin
-import re.muwmix.yuma.utils.SpeedDialPinType
-import re.muwmix.yuma.utils.parseSpeedDialPins
 import re.muwmix.yuma.utils.rememberPreference
-import re.muwmix.yuma.utils.serializeSpeedDialPins
-import re.muwmix.yuma.utils.toggleSpeedDialPin
 
 @Composable
 fun SettingsMenuContent(
@@ -62,7 +54,6 @@ fun SettingsMenuContent(
     onNavigateToDownload: () -> Unit,
     onNavigateToQobuzVersion: () -> Unit,
     onNavigateToYoutubeVersion: () -> Unit,
-    onNavigateToKaraoke: () -> Unit,
     onOpenEqualizer: () -> Unit,
     onOpenPlaybackSpeed: () -> Unit,
     onOpenAddToPlaylist: () -> Unit,
@@ -73,13 +64,7 @@ fun SettingsMenuContent(
 ) {
     val context = LocalContext.current
 
-    val (speedDialSongIds, onSpeedDialSongIdsChange) = rememberPreference(SpeedDialSongIdsKey, "")
-    val speedDialPins = remember(speedDialSongIds) { parseSpeedDialPins(speedDialSongIds) }
     val songId = state.trackUrl
-    val songPin = remember(songId) { SpeedDialPin(type = SpeedDialPinType.SONG, id = songId) }
-    val isPinned = remember(speedDialPins, songPin) {
-        speedDialPins.any { it.type == songPin.type && it.id == songPin.id }
-    }
     val playerConnection = LocalPlayerConnection.current
     val snackbarHostState = LocalSnackbarHostState.current
     val fallbackScope = rememberCoroutineScope()
@@ -89,24 +74,6 @@ fun SettingsMenuContent(
     val hasDislikeRow = songId.isNotEmpty() && playerConnection != null
     val dislikedTrackText = stringResource(R.string.disliked_track)
     val undoText = stringResource(R.string.undo)
-    val mediaMetadata by (playerConnection?.mediaMetadata ?: remember { MutableStateFlow(null) }).collectAsStateWithLifecycle()
-    val markedAiArtists by (playerConnection?.markedAiArtists ?: remember { MutableStateFlow(emptyList()) }).collectAsStateWithLifecycle()
-    val primaryArtist = remember(mediaMetadata, state.artist, songId) {
-        val fromMeta = mediaMetadata?.artists?.firstOrNull { it.name.isNotBlank() }
-        if (fromMeta != null) {
-            fromMeta.id to fromMeta.name
-        } else {
-            val fallback = state.artist.trim()
-            if (songId.isNotEmpty() && fallback.isNotEmpty() && fallback != "Playback...") {
-                null to fallback
-            } else {
-                null
-            }
-        }
-    }
-    val hasMarkAiAction = playerConnection != null && primaryArtist != null
-    val isMarkedAi = primaryArtist != null && isArtistInMarkedList(markedAiArtists, primaryArtist.first, primaryArtist.second)
-    val markedArtistText = primaryArtist?.let { stringResource(R.string.ai_content_filter_artist_marked, it.second) }.orEmpty()
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -221,14 +188,12 @@ fun SettingsMenuContent(
         }
 
         val (losslessEnabled) = rememberPreference(EnableLosslessKey, true)
-        val (karaokeEnabled) = rememberPreference(KaraokeKey, false)
         val playsForSpotify = rememberSpotifyVersionTarget() != null
-        val totalRowCount = 10 +
+        val totalRowCount = 8 +
             (if (losslessEnabled) 1 else 0) +
             (if (playsForSpotify) 1 else 0) +
             (if (hasArtistId) 1 else 0) +
-            (if (hasAlbumId) 1 else 0) +
-            (if (hasMarkAiAction) 1 else 0)
+            (if (hasAlbumId) 1 else 0)
         var currentRow = 0
 
         Spacer(modifier = Modifier.height(SettingsDimensions.SegmentedItemGap))
@@ -381,20 +346,6 @@ fun SettingsMenuContent(
         Spacer(modifier = Modifier.height(SettingsDimensions.SegmentedItemGap))
 
         CompactMenuRow(
-            title = stringResource(R.string.karaoke_title),
-            subtitle = stringResource(R.string.karaoke_remove_vocals),
-            iconResId = R.drawable.graphic_eq,
-            isActive = karaokeEnabled,
-            activeIconTint = Color(state.vibrantColor),
-            onClick = onNavigateToKaraoke,
-            showArrow = true,
-            index = currentRow++,
-            count = totalRowCount,
-        )
-
-        Spacer(modifier = Modifier.height(SettingsDimensions.SegmentedItemGap))
-
-        CompactMenuRow(
             title = stringResource(R.string.playback_speed_label),
             subtitle = stringResource(R.string.playback_speed_desc),
             iconResId = R.drawable.speed,
@@ -403,55 +354,5 @@ fun SettingsMenuContent(
             index = currentRow++,
             count = totalRowCount,
         )
-
-        Spacer(modifier = Modifier.height(SettingsDimensions.SegmentedItemGap))
-
-        CompactMenuRow(
-            title = if (isPinned) stringResource(R.string.unpin_track) else stringResource(R.string.pin_track),
-            subtitle = if (isPinned) stringResource(R.string.remove_from_speed_dial_title) else stringResource(R.string.pin_to_speed_dial_title),
-            iconResId = if (isPinned) R.drawable.bookmark_filled else R.drawable.bookmark,
-            isActive = isPinned,
-            activeIconTint = Color(state.vibrantColor),
-            onClick = {
-                val updated = toggleSpeedDialPin(speedDialPins, songPin)
-                onSpeedDialSongIdsChange(serializeSpeedDialPins(updated))
-            },
-            index = currentRow++,
-            count = totalRowCount,
-        )
-
-        if (playerConnection != null && primaryArtist != null) {
-            Spacer(modifier = Modifier.height(SettingsDimensions.SegmentedItemGap))
-
-            CompactMenuRow(
-                title = stringResource(if (isMarkedAi) R.string.ai_content_filter_unmark_artist else R.string.ai_content_filter_mark_artist),
-                subtitle = primaryArtist.second,
-                iconResId = if (isMarkedAi) R.drawable.block else R.drawable.auto_awesome,
-                isActive = isMarkedAi,
-                activeIconTint = Color(state.vibrantColor),
-                onClick = {
-                    val targetMarked = !isMarkedAi
-                    if (targetMarked) {
-                        playerConnection.markArtistAsAi(primaryArtist.first, primaryArtist.second)
-                    } else {
-                        playerConnection.unmarkArtistAsAi(primaryArtist.first, primaryArtist.second)
-                    }
-                    onDismissRequest()
-                    if (targetMarked) {
-                        showDislikeUndoSnackbar(
-                            scope = snackbarScope,
-                            snackbarHostState = snackbarHostState,
-                            message = markedArtistText,
-                            undoLabel = undoText,
-                            onUndo = {
-                                playerConnection.unmarkArtistAsAi(primaryArtist.first, primaryArtist.second)
-                            },
-                        )
-                    }
-                },
-                index = currentRow++,
-                count = totalRowCount,
-            )
-        }
     }
 }

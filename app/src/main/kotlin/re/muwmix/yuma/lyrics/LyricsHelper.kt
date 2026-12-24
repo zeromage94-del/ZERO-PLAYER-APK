@@ -268,7 +268,7 @@ class LyricsHelper
             onProviderAnswered: () -> Unit,
         ): String = supervisorScope {
             if (providers.isEmpty()) return@supervisorScope LYRICS_NOT_FOUND
-            val pending = providers.mapIndexed { index, provider ->
+            fun launchProvider(index: Int, provider: LyricsProvider): Deferred<Candidate?> =
                 async(Dispatchers.IO) {
                     providerPermits.withPermit {
                         fetchProviderLyrics(provider, request, onProviderAnswered)?.let { lyrics ->
@@ -278,12 +278,41 @@ class LyricsHelper
                         }
                     }
                 }
-            }.toMutableList()
-            val jobs = pending.toList()
+
             val completed = BooleanArray(providers.size)
+            val primaryJob = launchProvider(0, providers.first())
+            val jobs = mutableListOf(primaryJob)
+            val pending = mutableListOf(primaryJob)
             var best: Candidate? = null
             var deadline = SystemClock.elapsedRealtime() + FETCH_TIMEOUT_MS
+
             try {
+                // Dá uma vantagem curta ao provedor #1 (ex.: YouLyPlus responde em ~200 ms):
+                // quando ele já devolve letra palavra-a-palavra, evita disparar 4 requisições
+                // paralelas desnecessárias (Unison/LrcLib/YouTubeSubtitle) a cada faixa.
+                if (providers.size > 1) {
+                    val primaryResult = withTimeoutOrNull(PRIMARY_HEAD_START_MS) { primaryJob.await() }
+                    if (primaryJob.isCompleted) {
+                        completed[0] = true
+                        pending.remove(primaryJob)
+                        if (primaryResult != null) {
+                            best = primaryResult
+                            if (primaryResult.quality == WORD_SYNCED_QUALITY) {
+                                return@supervisorScope primaryResult.lyrics
+                            }
+                        }
+                    }
+                    for (index in 1 until providers.size) {
+                        val fallbackJob = launchProvider(index, providers[index])
+                        jobs += fallbackJob
+                        pending += fallbackJob
+                    }
+                    if (best != null && (!waitForSynced || best.quality > PLAIN_QUALITY)) {
+                        val grace = if (best.quality == WORD_SYNCED_QUALITY) PROVIDER_PRIORITY_GRACE_MS else QUALITY_GRACE_MS
+                        deadline = minOf(deadline, SystemClock.elapsedRealtime() + grace)
+                    }
+                }
+
                 while (pending.isNotEmpty()) {
                     val remaining = deadline - SystemClock.elapsedRealtime()
                     if (remaining <= 0L) break
@@ -482,6 +511,7 @@ class LyricsHelper
             private const val MAX_CONCURRENT_PROVIDERS = 6
             private const val FETCH_TIMEOUT_MS = 12_000L
             private const val PROVIDER_TIMEOUT_MS = 8_000L
+            private const val PRIMARY_HEAD_START_MS = 1_200L
             private const val QUALITY_GRACE_MS = 3_000L
             private const val PROVIDER_PRIORITY_GRACE_MS = 350L
             private const val SEARCH_CACHE_TTL_MS = 120_000L

@@ -44,9 +44,9 @@ data class CommunityResolvedStream(
 )
 
 /**
- * Motor comunitário lossless/MP3 320 sem conta própria, reunindo os adaptadores de:
- * - MuSicX (`Monokenny`, `TrypT HiFi`, `Squid`, `Jumo`)
- * - Echo Music `lossless-extension` (`Qobuz-DL`, `Monochrome`, `Instable`, `Custom Server`)
+ * Motor comunitário lossless sem conta própria, reunindo:
+ * - Monochrome (5 espelhos oficiais com sessão via verificação web)
+ * - Servidores customizados (Monochrome Relay v2, Echo lossless-extension ou Qobuz-DL próprio)
  *
  * Mantém circuit breaker / cooldown automático por backend após 403/captcha/429/5xx, usa o mesmo
  * [QobuzCandidateMatcher] rigoroso do Zero Player (ISRC + título + artista + duração) e funciona em
@@ -168,20 +168,10 @@ class CommunityLosslessSource(
         return when (selected) {
             CommunityBackend.AUTO -> buildList {
                 if (!customUrl.isNullOrBlank()) add(CommunityBackend.CUSTOM)
-                addAll(if (wants320) CommunityBackend.AUTO_MP3_320_ORDER else CommunityBackend.AUTO_FAILOVER_ORDER)
+                if (!wants320) addAll(CommunityBackend.AUTO_FAILOVER_ORDER)
             }
-            // Monochrome entrega apenas FLAC: quando o usuário pede streaming/download em 320 kbps,
-            // tenta automaticamente os servidores comunitários que oferecem 320 kbps em vez de gastar banda em FLAC.
-            CommunityBackend.MONOCHROME -> if (wants320) {
-                buildList {
-                    if (!customUrl.isNullOrBlank()) add(CommunityBackend.CUSTOM)
-                    addAll(CommunityBackend.AUTO_MP3_320_ORDER)
-                }
-            } else {
-                listOf(CommunityBackend.MONOCHROME)
-            }
+            CommunityBackend.MONOCHROME -> if (wants320) emptyList() else listOf(CommunityBackend.MONOCHROME)
             CommunityBackend.CUSTOM -> if (!customUrl.isNullOrBlank()) listOf(CommunityBackend.CUSTOM) else emptyList()
-            else -> listOf(selected)
         }
     }
 
@@ -247,12 +237,6 @@ class CommunityLosslessSource(
         region: String,
     ): CommunityResolvedStream? = withContext(Dispatchers.IO) {
         when (backend) {
-            CommunityBackend.MONOKENNY,
-            CommunityBackend.TRYPT,
-            CommunityBackend.SQUID,
-            CommunityBackend.QOBUZ_DL,
-            -> resolveQobuzDlStyle(client, backend, baseUrl, query, requestedQuality, region)
-
             CommunityBackend.CUSTOM -> {
                 val urls = customUrls.ifEmpty { listOf(baseUrl) }
                 for (url in urls) {
@@ -264,9 +248,7 @@ class CommunityLosslessSource(
                 null
             }
 
-            CommunityBackend.JUMO -> resolveJumo(client, baseUrl, query, requestedQuality, region)
             CommunityBackend.MONOCHROME -> if (requestedQuality == MP3_320_QUALITY) null else resolveMonochrome(client, baseUrl, query)
-            CommunityBackend.INSTABLE -> resolveInstable(client, baseUrl, query, requestedQuality)
             CommunityBackend.AUTO -> null
         }
     }
@@ -460,11 +442,7 @@ class CommunityLosslessSource(
                 .header("Accept", "application/json")
                 .header("User-Agent", BROWSER_USER_AGENT)
                 .header("Referer", "$baseUrl/")
-                .apply {
-                    if (backend == CommunityBackend.SQUID || backend == CommunityBackend.TRYPT) {
-                        header("Token-Country", region)
-                    }
-                }
+                .header("Token-Country", region)
                 .build()
             val root = executeJson(client, req, backend) ?: return@findCandidate emptyList()
             if (root.optBoolean("success") == false) {
@@ -493,11 +471,7 @@ class CommunityLosslessSource(
                 .header("User-Agent", BROWSER_USER_AGENT)
                 .header("Origin", baseUrl)
                 .header("Referer", "$baseUrl/")
-                .apply {
-                    if (backend == CommunityBackend.SQUID || backend == CommunityBackend.TRYPT) {
-                        header("Token-Country", region)
-                    }
-                }
+                .header("Token-Country", region)
                 .build()
             val root = executeJson(client, req, backend) ?: continue
             if (root.optBoolean("success") == false) {
@@ -523,77 +497,6 @@ class CommunityLosslessSource(
                 confidence = track.confidence,
                 coverArtUrl = track.coverArtUrl,
                 sourceTrackId = track.id,
-                trackInfo = track.trackInfo,
-            )
-        }
-        return null
-    }
-
-    private fun resolveJumo(
-        client: OkHttpClient,
-        baseUrl: String,
-        query: TrackQuery,
-        requestedQuality: Int,
-        region: String,
-    ): CommunityResolvedStream? {
-        val jumoRegion = if (region in JUMO_REGIONS) region else "FR"
-        val track = findCandidate(CommunityBackend.JUMO, query) { term ->
-            val url = "$baseUrl/search".toHttpUrlOrNull()
-                ?.newBuilder()
-                ?.addQueryParameter("query", term)
-                ?.addQueryParameter("offset", "0")
-                ?.addQueryParameter("limit", "25")
-                ?.addQueryParameter("region", jumoRegion)
-                ?.build()
-                ?: return@findCandidate emptyList()
-            val req = Request.Builder()
-                .url(url)
-                .get()
-                .header("Accept", "application/json")
-                .header("User-Agent", BROWSER_USER_AGENT)
-                .build()
-            val root = executeJson(client, req, CommunityBackend.JUMO) ?: return@findCandidate emptyList()
-            if (root.optBoolean("success") == false) return@findCandidate emptyList()
-            val items = root.optObject("data")?.optObject("tracks")?.optArray("items") ?: return@findCandidate emptyList()
-            parseQobuzItems(items)
-        } ?: return null
-
-        for (quality in qualityFallbackOrder(requestedQuality)) {
-            val url = "$baseUrl/fetch".toHttpUrlOrNull()
-                ?.newBuilder()
-                ?.addQueryParameter("track_id", track.id)
-                ?.addQueryParameter("format_id", quality.toString())
-                ?.addQueryParameter("region", jumoRegion)
-                ?.build()
-                ?: continue
-            val req = Request.Builder()
-                .url(url)
-                .get()
-                .header("Accept", "application/json,text/plain,*/*")
-                .header("Origin", baseUrl)
-                .header("Referer", "$baseUrl/")
-                .header("User-Agent", BROWSER_USER_AGENT)
-                .build()
-            val root = executeJson(client, req, CommunityBackend.JUMO) ?: continue
-            if (root.optBoolean("previewDetected") == true) continue
-            if (!root.optString("error").isNullOrBlank()) continue
-            val streamUrl = root.optString("directUrl") ?: root.optString("url")
-            if (streamUrl.isNullOrBlank() || !isAllowedStreamUrl(streamUrl)) continue
-            val bitDepth = root.optInt("bit_depth") ?: track.bitDepth ?: if (quality >= 7) 24 else 16
-            val sampleRateHz = root.optDouble("sampling_rate")?.takeIf { it > 0.0 }?.let { (it * 1000.0).toInt() }
-                ?: track.samplingRateKhz?.takeIf { it > 0.0 }?.let { (it * 1000.0).toInt() }
-                ?: 44_100
-            val mime = root.optString("mime_type").orEmpty().lowercase(Locale.US)
-            val codec = if (quality == 5 || mime.contains("mpeg") || mime.contains("mp3")) "mp3" else "flac"
-            return CommunityResolvedStream(
-                backend = CommunityBackend.JUMO,
-                url = streamUrl,
-                codec = codec,
-                bitDepth = if (codec == "mp3") 16 else bitDepth,
-                sampleRateHz = sampleRateHz,
-                confidence = track.confidence,
-                coverArtUrl = track.coverArtUrl,
-                sourceTrackId = root.optString("resolvedTrackId") ?: track.id,
                 trackInfo = track.trackInfo,
             )
         }
@@ -735,8 +638,9 @@ class CommunityLosslessSource(
                 val probe = runCatching {
                     client.newCall(headReq).execute().use { resp ->
                         val retryAfter = resp.header("Retry-After")?.toLongOrNull()
+                        val contentType = resp.header("Content-Type").orEmpty()
                         val head = if (resp.isSuccessful) resp.body.bytes() else null
-                        Triple(resp.code, retryAfter, head)
+                        MonochromeProbeResponse(resp.code, retryAfter, contentType, head)
                     }
                 }.getOrNull()
                 if (probe == null) {
@@ -745,10 +649,30 @@ class CommunityLosslessSource(
                     break
                 }
 
-                val (code, retryAfter, headBytes) = probe
+                val code = probe.code
+                val retryAfter = probe.retryAfterSec
+                val headBytes = probe.headBytes
                 if (code in 200..299 && headBytes != null) {
-                    val flacInfo = FlacStreamHeaderInfo.parse(headBytes) ?: run {
-                        logger.w("monochrome stream from $mirror for '${query.title}' is not valid FLAC header")
+                    val flacInfo = FlacStreamHeaderInfo.parse(headBytes)
+                    if (flacInfo == null) {
+                        val isTextualChallenge =
+                            probe.contentType.contains("html", ignoreCase = true) ||
+                                probe.contentType.contains("json", ignoreCase = true)
+                        if (isTextualChallenge && attempt == 0 && !refreshedSessionOnce && isProtectedMonochromeHost) {
+                            refreshedSessionOnce = true
+                            logger.w(
+                                "monochrome ($mirror) returned HTTP $code (${probe.contentType}) instead of FLAC for '${query.title}'; refreshing session",
+                            )
+                            config.clearMonochromeSession()
+                            sessionToken = ensureMonochromeSession(forceRefresh = true) ?: return null
+                            attempt++
+                            continue
+                        }
+                        val magic = headBytes.take(4).joinToString("") { "%02x".format(it) }
+                        logger.w(
+                            "monochrome stream from $mirror for '${query.title}' is not valid FLAC header " +
+                                "(ct=${probe.contentType.ifBlank { "?" }}, len=${headBytes.size}, magic=$magic)",
+                        )
                         monochromeMirrorCooldownUntilMs[mirror] = clockMs() + MONOCHROME_MIRROR_COOLDOWN_MS
                         break
                     }
@@ -800,66 +724,6 @@ class CommunityLosslessSource(
             return runCatching { sharedJson.parseToJsonElement(body).jsonObject }.getOrNull()
                 ?: throw BackendTroubleException("invalid JSON", MONOCHROME_MIRROR_COOLDOWN_MS)
         }
-    }
-
-    private fun resolveInstable(
-        client: OkHttpClient,
-        baseUrl: String,
-        query: TrackQuery,
-        requestedQuality: Int,
-    ): CommunityResolvedStream? {
-        val track = findCandidate(CommunityBackend.INSTABLE, query) { term ->
-            val url = "$baseUrl/api/search".toHttpUrlOrNull()
-                ?.newBuilder()
-                ?.addQueryParameter("q", term)
-                ?.build()
-                ?: return@findCandidate emptyList()
-            val req = Request.Builder()
-                .url(url)
-                .get()
-                .header("Accept", "application/json")
-                .header("User-Agent", BROWSER_USER_AGENT)
-                .header("Origin", baseUrl)
-                .header("Referer", "$baseUrl/")
-                .build()
-            val root = executeJson(client, req, CommunityBackend.INSTABLE) ?: return@findCandidate emptyList()
-            if (root.optBoolean("success") == false) return@findCandidate emptyList()
-            val items = root.optObject("data")?.optObject("tracks")?.optArray("items") ?: return@findCandidate emptyList()
-            parseQobuzItems(items)
-        } ?: return null
-
-        for (quality in qualityFallbackOrder(requestedQuality)) {
-            val url = "$baseUrl/api/player/stream/${track.id}".toHttpUrlOrNull()
-                ?.newBuilder()
-                ?.addQueryParameter("quality", quality.toString())
-                ?.build()
-                ?: continue
-            val req = Request.Builder()
-                .url(url)
-                .get()
-                .header("Accept", "application/json")
-                .header("User-Agent", BROWSER_USER_AGENT)
-                .header("Origin", baseUrl)
-                .header("Referer", "$baseUrl/")
-                .build()
-            val root = executeJson(client, req, CommunityBackend.INSTABLE) ?: continue
-            val streamUrl = root.optString("url")
-            if (streamUrl.isNullOrBlank() || !isAllowedStreamUrl(streamUrl)) continue
-            val mime = root.optString("mimeType").orEmpty().lowercase(Locale.US)
-            val codec = if (quality == 5 || mime.contains("mpeg") || mime.contains("mp3")) "mp3" else "flac"
-            return CommunityResolvedStream(
-                backend = CommunityBackend.INSTABLE,
-                url = streamUrl,
-                codec = codec,
-                bitDepth = if (codec == "mp3") 16 else (track.bitDepth ?: if (quality >= 7) 24 else 16),
-                sampleRateHz = track.samplingRateKhz?.takeIf { it > 0.0 }?.let { (it * 1000.0).toInt() } ?: 44_100,
-                confidence = track.confidence,
-                coverArtUrl = track.coverArtUrl,
-                sourceTrackId = track.id,
-                trackInfo = track.trackInfo,
-            )
-        }
-        return null
     }
 
     private fun parseQobuzItems(items: JsonArray): List<ParsedCandidate> =
@@ -985,6 +849,13 @@ class CommunityLosslessSource(
 
     private class BackendTroubleException(message: String, val cooldownMs: Long) : RuntimeException(message)
 
+    private class MonochromeProbeResponse(
+        val code: Int,
+        val retryAfterSec: Long?,
+        val contentType: String,
+        val headBytes: ByteArray?,
+    )
+
     private data class ParsedCandidate(
         val id: String,
         val title: String,
@@ -1061,7 +932,6 @@ class CommunityLosslessSource(
             "https://search-api.monochrome.st",
         )
         private const val MONOCHROME_MIRROR_COOLDOWN_MS = 3 * 60_000L
-        private val JUMO_REGIONS = setOf("FR", "NL", "NZ", "JP")
         private val SAFE_TRACK_ID_REGEX = Regex("^[A-Za-z0-9_-]+$")
         private val RELAY_ARTIST_JOIN = Regex("""(?<! )&(?! )""")
         private val CUSTOM_URL_SPLIT = Regex("""[,;\n]+""")

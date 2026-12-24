@@ -138,7 +138,6 @@ class PrecisionSinkHiResTransitionTest {
                 PassBlocker.AUDIO_FX,
                 PassBlocker.TRANSITIONS,
                 PassBlocker.SILENCE_OR_HAPTICS,
-                PassBlocker.KARAOKE,
             ),
             PureSound.HiResIncompatibleBlockers,
         )

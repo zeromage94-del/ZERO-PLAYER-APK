@@ -10,7 +10,6 @@
         <item quantity="other">%d seçildi</item>
     </plurals>
     <string name="history">Geçmiş</string>
-    <string name="stats">İstatistikler</string>
     <string name="mood_and_genres">Ruh Hali &amp; Türler</string>
     <string name="account">Hesap</string>
     <string name="quick_picks">Hızlı seçimler</string>
@@ -24,7 +23,6 @@
     <string name="yesterday">Dün</string>
     <string name="this_week">Bu hafta</string>
     <string name="last_week">Geçen hafta</string>
-    <string name="most_played_songs">En çok çalınan şarkılar</string>
     <string name="search">Ara</string>
     <string name="search_yt_music">YouTube Müzik\'te ara</string>
     <string name="search_library">Kütüphanede ara</string>
@@ -106,10 +104,6 @@
         <item quantity="one">%d şarkı</item>
         <item quantity="other">%d şarkı</item>
     </plurals>
-    <plurals name="n_artist">
-        <item quantity="one">%d sanatçı</item>
-        <item quantity="other">%d sanatçı</item>
-    </plurals>
     <plurals name="n_album">
         <item quantity="one">%d albüm</item>
         <item quantity="other">%d albüm</item>
@@ -117,18 +111,6 @@
     <plurals name="n_playlist">
         <item quantity="one">%d çalma listesi</item>
         <item quantity="other">%d çalma listesi</item>
-    </plurals>
-    <plurals name="n_week">
-        <item quantity="one">%d hafta</item>
-        <item quantity="other">%d hafta</item>
-    </plurals>
-    <plurals name="n_month">
-        <item quantity="one">%d ay</item>
-        <item quantity="other">%d ay</item>
-    </plurals>
-    <plurals name="n_year">
-        <item quantity="one">%d yıl</item>
-        <item quantity="other">%d yıl</item>
     </plurals>
     <string name="added_to_playlist">%s\'a eklendi</string>
     <string name="added_n_songs_to_playlist">%2$s albümüne %1$d şarkı eklendi</string>
@@ -295,7 +277,6 @@
     <string name="permission_status_allowed">İzin verildi</string>
     <string name="next">Sonraki</string>
     <string name="allow">İzin ver</string>
-    <string name="speed_dial">Hızlı Seçimler</string>
     <string name="view_changelog">Değişiklik Günlüğünü Görüntüle</string>
     <string name="disable_animations">Animasyonları devre dışı bırak</string>
     <string name="disable_animations_desc">Çoğu uygulama animasyonunu devre dışı bırakın. Düşük özellikli cihazlar için önerilir</string>
@@ -400,7 +381,6 @@
     <string name="add">Ekle</string>
     <string name="add_to_n_playlists">%1$d\'ya ekle</string>
     <string name="no_playlists_yet">Henüz bir oynatma listesi yok</string>
-    <string name="pin_to_speed_dial">Speed dial\'a sabitleyin</string>
     <string name="hide_playlist">Oynatma listesini gizle</string>
     <string name="unhide_playlist">Oynatma listesini saklama</string>
     <string name="show_hidden_playlists">Gizleneni göster</string>
@@ -415,10 +395,6 @@
     <string name="album_cover_desc">Albüm kapağı</string>
     <string name="top_music_videos">En iyi müzik videoları</string>
     <string name="trending">Trend olan</string>
-    <string name="weeks">Haftalar</string>
-    <string name="months">Aylar</string>
-    <string name="years">Yıllar</string>
-    <string name="continuous">Sürekli</string>
     <string name="liked">Beğendim</string>
     <string name="offline">İndirildi</string>
     <string name="my_top">Üstüm</string>
@@ -461,10 +437,6 @@
     <plurals name="n_element">
         <item quantity="one">%d öğesi</item>
         <item quantity="other">%d öğe</item>
-    </plurals>
-    <plurals name="n_time">
-        <item quantity="one">%d kere</item>
-        <item quantity="other">%d kere</item>
     </plurals>
     <string name="default_style">Varsayılan</string>
     <string name="swipe_song_to_add">Şarkıyı sıraya eklemek için sola, sonraki çalmak için sağa kaydırın</string>
@@ -522,7 +494,6 @@
         <item quantity="other">%d saniye</item>
     </plurals>
     <string name="settings_section_player_content">Oyuncu &amp; İçeriği</string>
-    <string name="year_in_music">Müzik Yılı</string>
     <string name="copy">Kopyala</string>
     <string name="history_local_summary">Bu cihazda oynatıldı</string>
     <string name="history_remote_summary">YouTube Music\'ten senkronize edildi</string>

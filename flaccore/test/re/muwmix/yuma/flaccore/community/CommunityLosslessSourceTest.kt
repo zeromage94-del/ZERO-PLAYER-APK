@@ -32,7 +32,7 @@ class CommunityLosslessSourceTest {
 
     private fun config(
         enabled: Boolean = true,
-        backend: CommunityBackend = CommunityBackend.MONOKENNY,
+        backend: CommunityBackend = CommunityBackend.CUSTOM,
         region: String = "US",
         customUrl: String = "",
         monochromeSessionToken: String = "",
@@ -48,7 +48,7 @@ class CommunityLosslessSourceTest {
     }
 
     @Test
-    fun `resolves track via Qobuz-DL community style backend (MuSicX Monokenny)`() = runTest {
+    fun `resolves track via custom Qobuz-DL style backend`() = runTest {
         val searchBody = """
             {
               "success": true,
@@ -87,9 +87,8 @@ class CommunityLosslessSourceTest {
         val baseUrl = server.url("").toString().trimEnd('/')
         val source = CommunityLosslessSource(
             httpClient = client,
-            config = config(backend = CommunityBackend.MONOKENNY),
+            config = config(backend = CommunityBackend.CUSTOM, customUrl = baseUrl),
             rateLimiter = AggregatorRateLimiter(),
-            baseUrlOverrides = mapOf(CommunityBackend.MONOKENNY to baseUrl),
         )
         val result = source.resolveForDownload(
             TrackQuery(
@@ -102,7 +101,7 @@ class CommunityLosslessSourceTest {
         )
 
         assertNotNull(result)
-        assertEquals(CommunityBackend.MONOKENNY, result!!.backend)
+        assertEquals(CommunityBackend.CUSTOM, result!!.backend)
         assertEquals("https://cdn.example.com/afterglow.flac", result.url)
         assertEquals("flac", result.codec)
         assertEquals(24, result.bitDepth)
@@ -163,56 +162,28 @@ class CommunityLosslessSourceTest {
     }
 
     @Test
-    fun `puts backend in cooldown after 403 captcha and fails over in AUTO mode`() = runTest {
-        val secondServer = MockWebServer()
-        secondServer.start()
+    fun `falls over from custom server error to Monochrome in AUTO mode`() = runTest {
+        val monochromeServer = MockWebServer()
+        monochromeServer.start()
         try {
-            // Backend 1 na ordem AUTO (Monochrome) retorna 403
-            server.enqueue(MockResponse().setResponseCode(403).setBody("""{"error":"Captcha required."}"""))
-            // Backend 2 (Jumo) responde OK (search + fetch)
-            secondServer.enqueue(
+            // Backend 1 na ordem AUTO (CUSTOM) retorna 503 em ambos os formatos
+            server.enqueue(MockResponse().setResponseCode(503))
+            server.enqueue(MockResponse().setResponseCode(503))
+            // Backend 2 (Monochrome) responde OK (search + stream FLAC)
+            monochromeServer.enqueue(
                 MockResponse().setResponseCode(200).setBody(
-                    """
-                    {
-                      "success": true,
-                      "data": {
-                        "tracks": {
-                          "items": [
-                            {
-                              "id": 998877,
-                              "title": "Afterglow",
-                              "duration": 269,
-                              "streamable": true,
-                              "performer": { "name": "Bob Moses" }
-                            }
-                          ]
-                        }
-                      }
-                    }
-                    """.trimIndent(),
+                    """{"tracks":[{"id":"mono_failover_1","title":"Afterglow","artistNames":["Bob Moses"],"duration":269000}]}""",
                 ),
             )
-            secondServer.enqueue(
-                MockResponse().setResponseCode(200).setBody(
-                    """
-                    {
-                      "directUrl": "https://cdn.example.com/afterglow-jumo.flac",
-                      "bit_depth": 16,
-                      "sampling_rate": 44.1
-                    }
-                    """.trimIndent(),
-                ),
-            )
+            monochromeServer.enqueue(flacHeaderResponse(sampleRateHz = 44_100, bitsPerSample = 16))
 
-            val secondBase = secondServer.url("").toString().trimEnd('/')
+            val customBase = server.url("").toString().trimEnd('/')
+            val monoBase = monochromeServer.url("").toString().trimEnd('/')
             val source = CommunityLosslessSource(
                 httpClient = client,
-                config = config(backend = CommunityBackend.AUTO),
+                config = config(backend = CommunityBackend.AUTO, customUrl = customBase),
                 rateLimiter = AggregatorRateLimiter(),
-                baseUrlOverrides = mapOf(
-                    CommunityBackend.MONOCHROME to server.url("").toString().trimEnd('/'),
-                    CommunityBackend.JUMO to secondBase,
-                ),
+                baseUrlOverrides = mapOf(CommunityBackend.MONOCHROME to monoBase),
             )
             val result = source.resolveImmediate(
                 TrackQuery(artist = "Bob Moses", title = "Afterglow", durationMs = 269_000L),
@@ -220,10 +191,17 @@ class CommunityLosslessSourceTest {
             )
 
             assertNotNull(result)
-            assertEquals(CommunityBackend.JUMO, result!!.backend)
-            assertEquals("https://cdn.example.com/afterglow-jumo.flac", result.url)
+            assertEquals(CommunityBackend.MONOCHROME, result!!.backend)
+            assertEquals("$monoBase/track/mono_failover_1", result.url)
         } finally {
-            secondServer.shutdown()
+            monochromeServer.shutdown()
+        }
+    }
+
+    @Test
+    fun `legacy dead backend ids migrate safely to AUTO`() {
+        listOf("jumo", "qobuzdl", "instable", "monokenny", "trypt", "squid", "", null).forEach { raw ->
+            assertEquals(CommunityBackend.AUTO, CommunityBackend.fromId(raw))
         }
     }
 
@@ -464,13 +442,13 @@ class CommunityLosslessSourceTest {
     }
 
     @Test
-    fun `auto mode skips FLAC-only Monochrome when 320 kbps is requested and serves MP3 320`() = runTest {
-        val jumoServer = MockWebServer()
-        jumoServer.start()
+    fun `auto mode skips FLAC-only Monochrome when 320 kbps is requested and uses custom server if configured`() = runTest {
+        val customServer = MockWebServer()
+        customServer.start()
         try {
             // Monochrome server should NEVER be hit for requestedQuality = 5
             server.enqueue(MockResponse().setResponseCode(500))
-            jumoServer.enqueue(
+            customServer.enqueue(
                 MockResponse().setResponseCode(200).setBody(
                     """
                     {
@@ -492,24 +470,28 @@ class CommunityLosslessSourceTest {
                     """.trimIndent(),
                 ),
             )
-            jumoServer.enqueue(
+            customServer.enqueue(
                 MockResponse().setResponseCode(200).setBody(
                     """
                     {
-                      "directUrl": "https://cdn.example.com/afterglow-320.mp3",
-                      "mime_type": "audio/mpeg",
-                      "sampling_rate": 44.1
+                      "success": true,
+                      "data": {
+                        "url": "https://cdn.example.com/afterglow-320.mp3",
+                        "sampling_rate": 44.1
+                      }
                     }
                     """.trimIndent(),
                 ),
             )
             val source = CommunityLosslessSource(
                 httpClient = client,
-                config = config(backend = CommunityBackend.AUTO),
+                config = config(
+                    backend = CommunityBackend.AUTO,
+                    customUrl = customServer.url("").toString().trimEnd('/'),
+                ),
                 rateLimiter = AggregatorRateLimiter(),
                 baseUrlOverrides = mapOf(
                     CommunityBackend.MONOCHROME to server.url("").toString().trimEnd('/'),
-                    CommunityBackend.JUMO to jumoServer.url("").toString().trimEnd('/'),
                 ),
             )
             val result = source.resolveImmediate(
@@ -517,15 +499,12 @@ class CommunityLosslessSourceTest {
                 requestedQuality = CommunityLosslessSource.MP3_320_QUALITY,
             )
             assertNotNull(result)
-            assertEquals(CommunityBackend.JUMO, result!!.backend)
+            assertEquals(CommunityBackend.CUSTOM, result!!.backend)
             assertEquals("mp3", result.codec)
             assertEquals("https://cdn.example.com/afterglow-320.mp3", result.url)
             assertEquals("Monochrome must not be contacted for 320 kbps", 0, server.requestCount)
-            jumoServer.takeRequest() // search
-            val fetchReq = jumoServer.takeRequest()
-            assertEquals("5", fetchReq.requestUrl?.queryParameter("format_id"))
         } finally {
-            jumoServer.shutdown()
+            customServer.shutdown()
         }
     }
 

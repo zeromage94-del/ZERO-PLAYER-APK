@@ -48,11 +48,6 @@ import re.muwmix.yuma.extensions.zipInputStream
 import re.muwmix.yuma.download.LocalIntegrityReport
 import re.muwmix.yuma.download.LocalLibraryIntegrityChecker
 import re.muwmix.yuma.extensions.zipOutputStream
-import re.muwmix.yuma.library.DiscoveredPcPeer
-import re.muwmix.yuma.library.LanSyncClient
-import re.muwmix.yuma.library.PortableSyncBundle
-import re.muwmix.yuma.library.PortableSyncPlaylist
-import re.muwmix.yuma.library.PortableSyncTrack
 import re.muwmix.yuma.playback.MusicService
 import re.muwmix.yuma.playback.queue.PersistedQueueFile
 import re.muwmix.yuma.utils.dataStore
@@ -883,11 +878,6 @@ class BackupRestoreViewModel
                 }
             }
 
-        suspend fun discoverLanSyncPc(): Result<DiscoveredPcPeer> =
-            withContext(Dispatchers.IO) {
-                LanSyncClient.discoverPcOnLan()
-            }
-
         suspend fun inspectLocalDownloadsIntegrity(context: Context): LocalIntegrityReport =
             withContext(Dispatchers.IO) {
                 val roots = buildList {
@@ -918,58 +908,6 @@ class BackupRestoreViewModel
         suspend fun cleanupLocalOrphanParts(files: List<java.io.File>): Int =
             withContext(Dispatchers.IO) {
                 LocalLibraryIntegrityChecker.cleanupOrphanPartFiles(files)
-            }
-
-        suspend fun pushLanSyncToPc(rawUrl: String): Result<Pair<Int, Int>> =
-            withContext(Dispatchers.IO) {
-                runCatching {
-                    val liked = database.likedSongsByCreateDateAscUnion().first().map { song ->
-                        PortableSyncTrack(
-                            title = song.song.title,
-                            artist = song.artists.joinToString(", ") { it.name },
-                            album = song.album?.title.orEmpty(),
-                        )
-                    }
-                    val playlists = database.playlistsByNameAsc().first().map { pl ->
-                        val tracks = database.playlistSongs(pl.id).first().map { ps ->
-                            PortableSyncTrack(
-                                title = ps.song.song.title,
-                                artist = ps.song.artists.joinToString(", ") { it.name },
-                                album = ps.song.album?.title.orEmpty(),
-                            )
-                        }
-                        PortableSyncPlaylist(name = pl.title, tracks = tracks)
-                    }
-                    LanSyncClient.pushToPc(rawUrl = rawUrl, favorites = liked, playlists = playlists).getOrThrow()
-                    liked.size to playlists.size
-                }
-            }
-
-        suspend fun pullLanSyncFromPc(rawUrl: String): Result<Pair<PortableSyncBundle, ArrayList<Song>>> =
-            withContext(Dispatchers.IO) {
-                runCatching {
-                    val bundle = LanSyncClient.pullFromPc(rawUrl).getOrThrow()
-                    val allTracks = LinkedHashMap<String, PortableSyncTrack>()
-                    bundle.favorites.forEach { t -> allTracks.putIfAbsent(t.dedupKey(), t) }
-                    bundle.playlists.forEach { pl ->
-                        pl.tracks.forEach { t -> allTracks.putIfAbsent(t.dedupKey(), t) }
-                    }
-                    val songs = ArrayList<Song>(allTracks.size)
-                    allTracks.values.forEach { tr ->
-                        if (tr.title.isBlank()) return@forEach
-                        val artists = tr.artist.split(',', ';', '|')
-                            .map { it.trim() }
-                            .filter { it.isNotEmpty() }
-                            .map { ArtistEntity(id = "", name = it) }
-                        songs.add(
-                            Song(
-                                song = SongEntity(id = "", title = tr.title),
-                                artists = if (artists.isEmpty()) listOf(ArtistEntity("", "")) else artists,
-                            ),
-                        )
-                    }
-                    bundle to songs
-                }
             }
 
         companion object {

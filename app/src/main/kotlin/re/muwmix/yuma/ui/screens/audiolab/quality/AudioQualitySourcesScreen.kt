@@ -59,7 +59,6 @@ import re.muwmix.yuma.constants.QobuzUserAuthTokenKey
 import re.muwmix.yuma.flaccore.community.CommunityBackend
 import re.muwmix.yuma.flaccore.community.CommunityStreamResolver
 import re.muwmix.yuma.ui.component.EnumListPreference
-import re.muwmix.yuma.ui.component.ListPreference
 import re.muwmix.yuma.ui.component.PreferenceEntry
 import re.muwmix.yuma.ui.component.PreferenceGroup
 import re.muwmix.yuma.ui.component.PreferenceGroupTitle
@@ -86,8 +85,7 @@ fun AudioQualitySourcesScreen(
     val (providerOrderRaw, onProviderOrderRawChange) = rememberPreference(LosslessProviderOrderKey, "qbdlx,${CommunityStreamResolver.PROVIDER_ID}")
     val (audioQuality, onAudioQualityChange) = rememberEnumPreference(AudioQualityKey, AudioQuality.AUTO)
     val (flacStreamingQuality, onFlacStreamingQualityChange) = rememberEnumPreference(FlacStreamingQualityKey, FlacQuality.CD)
-    val (rawFlacDownloadQuality, onFlacDownloadQualityChange) = rememberEnumPreference(FlacDownloadQualityKey, FlacQuality.HI_RES)
-    val flacDownloadQuality = if (rawFlacDownloadQuality == FlacQuality.MP3_320) FlacQuality.HI_RES else rawFlacDownloadQuality
+    val (flacDownloadQuality, onFlacDownloadQualityChange) = rememberEnumPreference(FlacDownloadQualityKey, FlacQuality.HI_RES)
     val (memoryCacheToggle, onMemoryCacheToggleChange) = rememberPreference(MemoryCacheToggleKey, false)
     val (downloadLocationUri, _) = rememberPreference(DownloadLocationUriKey, "")
     val (qobuzAppId, onQobuzAppIdChange) = rememberPreference(QobuzAppIdKey, "")
@@ -198,11 +196,7 @@ fun AudioQualitySourcesScreen(
                     SwitchPreference(
                         title = { Text(stringResource(R.string.flac_streaming_toggle)) },
                         description = stringResource(
-                            when {
-                                !flacStreaming -> R.string.flac_streaming_off_desc
-                                flacStreamingQuality == FlacQuality.MP3_320 -> R.string.flac_streaming_mp3_desc
-                                else -> R.string.flac_streaming_on_desc
-                            },
+                            if (flacStreaming) R.string.flac_streaming_on_desc else R.string.flac_streaming_off_desc,
                         ),
                         icon = { Icon(painterResource(R.drawable.graphic_eq), null) },
                         checked = flacStreaming,
@@ -236,11 +230,10 @@ fun AudioQualitySourcesScreen(
                     }
                 }
                 item {
-                    ListPreference(
+                    EnumListPreference(
                         title = { Text(stringResource(R.string.flac_download_quality)) },
                         icon = { Icon(painterResource(R.drawable.graphic_eq), null) },
                         selectedValue = flacDownloadQuality,
-                        values = FlacQuality.losslessEntries,
                         onValueSelected = onFlacDownloadQualityChange,
                         valueText = { q -> flacQualityLabel(q) },
                     )

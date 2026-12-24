@@ -10,7 +10,6 @@
         <item quantity="other">%d on valitud</item>
     </plurals>
     <string name="history">Ajalugu</string>
-    <string name="stats">Statistika</string>
     <string name="mood_and_genres">Meeleolu ja žanrid</string>
     <string name="account">Kasutajakonto</string>
     <string name="quick_picks">Kiirvalikud</string>
@@ -24,7 +23,6 @@
     <string name="yesterday">Eile</string>
     <string name="this_week">Sel nädalal</string>
     <string name="last_week">Eelmisel nädalal</string>
-    <string name="most_played_songs">Kõige rohkem esitatud lood</string>
     <string name="search">Otsi</string>
     <string name="search_yt_music">Otsi YouTube Musicust…</string>
     <string name="search_library">Otsi muusikakogust…</string>
@@ -106,10 +104,6 @@
         <item quantity="one">%d lugu</item>
         <item quantity="other">%d lugu</item>
     </plurals>
-    <plurals name="n_artist">
-        <item quantity="one">%d esitaja</item>
-        <item quantity="other">%d esitajat</item>
-    </plurals>
     <plurals name="n_album">
         <item quantity="one">%d album</item>
         <item quantity="other">%d albumit</item>
@@ -117,18 +111,6 @@
     <plurals name="n_playlist">
         <item quantity="one">%d esitusloend</item>
         <item quantity="other">%d esitusloendit</item>
-    </plurals>
-    <plurals name="n_week">
-        <item quantity="one">%d nädal</item>
-        <item quantity="other">%d nädalat</item>
-    </plurals>
-    <plurals name="n_month">
-        <item quantity="one">%d kuu</item>
-        <item quantity="other">%d kuud</item>
-    </plurals>
-    <plurals name="n_year">
-        <item quantity="one">%d aasta</item>
-        <item quantity="other">%d aastat</item>
     </plurals>
     <string name="playlist_synced">Esitusloend on sünkroonitud</string>
     <string name="undo">Pööra tegevus tagasi</string>
@@ -218,10 +200,6 @@
     <string name="album_cover_desc">Albumi kaanepilt</string>
     <string name="top_music_videos">Populaarsed muusikavideod</string>
     <string name="trending">Populaarsust koguv</string>
-    <string name="weeks">Nädalaid</string>
-    <string name="months">Kuid</string>
-    <string name="years">Aastaid</string>
-    <string name="continuous">Järjepidev</string>
     <string name="liked">Meeldivaks märgitud</string>
     <string name="offline">Allalaaditud</string>
     <string name="my_top">Minu lemmikud</string>
@@ -262,10 +240,6 @@
     <plurals name="n_element">
         <item quantity="one">%d element</item>
         <item quantity="other">%d elementi</item>
-    </plurals>
-    <plurals name="n_time">
-        <item quantity="one">%d kord</item>
-        <item quantity="other">%d korda</item>
     </plurals>
     <string name="resume_autoscroll">Jätka automaatset kerimist</string>
     <string name="lyrics_romanize_japanese">Latiniseeri jaapanikeelsed laulusõnad</string>
@@ -326,7 +300,6 @@
     <string name="default_lib_chips">Muuda muusikakogu vaikimisi nupukest</string>
     <string name="playlist_private_title">See esitusloend oli privaatne</string>
     <string name="playlist_private_desc">Sul puudub ligipääs sellele esitusloendile.</string>
-    <string name="year_in_music">Aasta muusikas</string>
     <string name="copy">Kopeeri</string>
     <string name="backup_in_progress">Varundamine on töös</string>
     <string name="restore_in_progress">Taastamine on töös</string>

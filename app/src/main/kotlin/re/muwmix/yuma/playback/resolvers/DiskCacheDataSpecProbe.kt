@@ -136,14 +136,8 @@ internal fun MusicService.probeDiskCacheShortCircuit(
     val isOffline = connectivityManager.activeNetwork == null
     val allowSelectedDiskCache =
         if (currentSource == PlaybackSource.FLAC && !isOffline) {
-            val requestedQuality = dataStore.get(FlacStreamingQualityKey, FlacQuality.CD.name).toEnum(FlacQuality.CD)
             val savedFmt = storedFormat ?: database.getFormatById(formatIdForSource(mediaId, PlaybackSource.FLAC))
-            if (savedFmt == null) {
-                true
-            } else {
-                val cachedIsLossy = isLossyStreamCodec(savedFmt.codecs, savedFmt.mimeType)
-                cachedIsLossy == requestedQuality.isLossy
-            }
+            savedFmt == null || !isLossyStreamCodec(savedFmt.codecs, savedFmt.mimeType)
         } else {
             true
         }

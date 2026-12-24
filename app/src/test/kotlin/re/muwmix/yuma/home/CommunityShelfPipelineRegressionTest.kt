@@ -23,12 +23,6 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import re.muwmix.yuma.R
-import re.muwmix.yuma.aicontentfilter.AiContentFilterPolicy
-import re.muwmix.yuma.aicontentfilter.AiContentFilterSettings
-import re.muwmix.yuma.aicontentfilter.AiContentFilterStatus
-import re.muwmix.yuma.aicontentfilter.FilterAiContentUseCase
-import re.muwmix.yuma.aicontentfilter.LoadAiContentFilterPolicyUseCase
-import re.muwmix.yuma.aicontentfilter.ObserveAiContentFilterUseCase
 import re.muwmix.yuma.auth.SwitchSavedYouTubeAccountUseCase
 import re.muwmix.yuma.constants.QuickPicksDisplayMode
 import re.muwmix.yuma.db.MusicDatabase
@@ -64,9 +58,6 @@ class CommunityShelfPipelineRegressionTest {
     private val syncUtils: SyncUtils = mockk(relaxed = true)
     private val switchSavedYouTubeAccount: SwitchSavedYouTubeAccountUseCase = mockk(relaxed = true)
     private val observePreferences: ObserveHomePresentationPreferencesUseCase = mockk()
-    private val observeAiContentFilter: ObserveAiContentFilterUseCase = mockk()
-    private val loadAiPolicy: LoadAiContentFilterPolicyUseCase = mockk()
-    private val filterAiContent = FilterAiContentUseCase()
     private val repository: HomeRepository = mockk(relaxed = true)
 
     private val testDispatcher = StandardTestDispatcher()
@@ -93,11 +84,6 @@ class CommunityShelfPipelineRegressionTest {
                 showTonalBackdrop = false,
             ),
         )
-        every { observeAiContentFilter() } returns flowOf(
-            AiContentFilterSettings(enabled = false, includeModerateConfidence = false) to
-                AiContentFilterStatus(blocklistCount = 0, warnlistCount = 0, lastUpdatedEpochMillis = 0L),
-        )
-        coEvery { loadAiPolicy() } returns AiContentFilterPolicy.Disabled
 
         coEvery { database.getBlockedArtistIds() } returns emptyList()
         every { database.quickPicks(any()) } returns flowOf(emptyList())
@@ -117,7 +103,7 @@ class CommunityShelfPipelineRegressionTest {
 
         prepareCommunityUseCase = PrepareCommunityHomePageUseCase(context)
         loadCommunityUseCase = LoadCommunityPlaylistPreviewsUseCase(repository)
-        filterCommunityUseCase = FilterCommunityPreviewsUseCase(context, database, loadAiPolicy, filterAiContent)
+        filterCommunityUseCase = FilterCommunityPreviewsUseCase(context, database)
     }
 
     @After
@@ -251,8 +237,6 @@ class CommunityShelfPipelineRegressionTest {
             syncUtils = syncUtils,
             switchSavedYouTubeAccount = switchSavedYouTubeAccount,
             observeHomePresentationPreferences = observePreferences,
-            loadAiContentFilterPolicy = loadAiPolicy,
-            filterAiContent = filterAiContent,
             prepareCommunityHomePage = prepareCommunityUseCase,
             loadCommunityPlaylistPreviews = loadCommunityUseCase,
             filterCommunityPreviews = filterCommunityUseCase,

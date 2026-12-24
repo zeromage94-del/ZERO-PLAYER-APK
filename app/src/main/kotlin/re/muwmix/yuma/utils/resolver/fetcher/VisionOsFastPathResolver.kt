@@ -25,6 +25,78 @@ import timber.log.Timber
 
 internal object VisionOsFastPathResolver {
     private const val TAG = "VisionOsFastPathResolver"
+    private const val CONSECUTIVE_FAILURE_THRESHOLD = 2
+    private const val GLOBAL_COOLDOWN_MS = 10 * 60_000L
+
+    private val cooldownLock = Any()
+    private var consecutiveFailures = 0
+    private var cooldownUntilMs = 0L
+    private var cooldownFingerprint: String? = null
+
+    fun resetCooldown() {
+        synchronized(cooldownLock) {
+            consecutiveFailures = 0
+            cooldownUntilMs = 0L
+            cooldownFingerprint = null
+        }
+    }
+
+    private fun isInGlobalCooldown(authFingerprint: String): Boolean {
+        val now = System.currentTimeMillis()
+        synchronized(cooldownLock) {
+            if (cooldownFingerprint != authFingerprint) {
+                consecutiveFailures = 0
+                cooldownUntilMs = 0L
+                cooldownFingerprint = authFingerprint
+                return false
+            }
+            if (cooldownUntilMs > now) return true
+            if (cooldownUntilMs != 0L) {
+                cooldownUntilMs = 0L
+                consecutiveFailures = 0
+            }
+            return false
+        }
+    }
+
+    private fun recordGlobalSuccess(authFingerprint: String) {
+        synchronized(cooldownLock) {
+            cooldownFingerprint = authFingerprint
+            consecutiveFailures = 0
+            cooldownUntilMs = 0L
+        }
+    }
+
+    private fun recordGlobalFailure(authFingerprint: String, reason: String) {
+        val shouldCount =
+            reason == "null_response" ||
+                reason.startsWith("exception_") ||
+                reason == "bot_detection" ||
+                reason == "no_audio_candidates" ||
+                reason == "no_playable_url"
+        if (!shouldCount) return
+        val enteredCooldown = synchronized(cooldownLock) {
+            if (cooldownFingerprint != authFingerprint) {
+                cooldownFingerprint = authFingerprint
+                consecutiveFailures = 0
+            }
+            consecutiveFailures++
+            if (consecutiveFailures >= CONSECUTIVE_FAILURE_THRESHOLD) {
+                cooldownUntilMs = System.currentTimeMillis() + GLOBAL_COOLDOWN_MS
+                consecutiveFailures = 0
+                true
+            } else {
+                false
+            }
+        }
+        if (enteredCooldown) {
+            Timber.tag(TAG).w(
+                "VISIONOS entered %dm cooldown after repeated %s failures; skipping fast-path until recovery",
+                GLOBAL_COOLDOWN_MS / 60_000L,
+                reason,
+            )
+        }
+    }
 
     suspend fun tryVisionOsFastPath(
         videoId: String,
@@ -39,6 +111,9 @@ internal object VisionOsFastPathResolver {
         fetchAttemptId: Long,
         fetchStartNanos: Long,
     ): PlaybackData? {
+        if (isInGlobalCooldown(authState.fingerprint)) {
+            return null
+        }
         val fastPathStartNanos = re.muwmix.yuma.playback.PlaybackTiming.nowNanos()
         re.muwmix.yuma.playback.PlaybackTiming.log(
             "FAST_PATH_START",
@@ -152,6 +227,7 @@ internal object VisionOsFastPathResolver {
                             extra = "client=${PlaybackClientSelector.describeClient(VISIONOS)} itag=${selectedFormat.itag}",
                         )
 
+                        recordGlobalSuccess(authState.fingerprint)
                         return PlaybackData(
                             response.playerConfig?.audioConfig,
                             response.videoDetails,
@@ -170,6 +246,7 @@ internal object VisionOsFastPathResolver {
             Timber.tag(TAG).w(e, "VISIONOS fast path encountered unexpected error for %s", videoId)
             fallbackReason = "exception_${e.javaClass.simpleName}"
         }
+        recordGlobalFailure(authState.fingerprint, fallbackReason)
         Timber.tag(TAG).w("VISIONOS could not play %s (%s); trying the other clients", videoId, fallbackReason)
 
         re.muwmix.yuma.playback.PlaybackTiming.log(

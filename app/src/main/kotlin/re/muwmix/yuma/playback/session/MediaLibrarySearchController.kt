@@ -37,6 +37,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import re.muwmix.yuma.R
 import re.muwmix.yuma.car.CarVoiceCommand
 import re.muwmix.yuma.car.CarVoiceCommandParser
+import re.muwmix.yuma.constants.SongSortType
 import re.muwmix.yuma.db.MusicDatabase
 import re.muwmix.yuma.db.entities.Song
 import re.muwmix.yuma.download.DownloadUtil
@@ -469,6 +470,13 @@ internal class MediaLibrarySearchController
                 if (items.isNotEmpty()) return items
             }
 
+            // Atalho direto por voz: "Sentra, tocar playlist curtidas / favoritas".
+            if (normQuery in setOf("curtidas", "musicas curtidas", "favoritas", "musicas favoritas", "liked", "liked songs", "favorites")) {
+                val liked = runCatching { database.likedSongs(SongSortType.CREATE_DATE, descending = true).first() }.getOrDefault(emptyList())
+                val items = liked.take(previewSize).map { it.toMediaItem() }
+                if (items.isNotEmpty()) return items
+            }
+
             // 1) Busca nas playlists salvas na biblioteca (locais, sincronizadas e Spotify).
             val allPlaylists =
                 runCatching {
@@ -482,12 +490,16 @@ internal class MediaLibrarySearchController
                 allPlaylists
                     .mapNotNull { playlist ->
                         val titleNorm = CarVoiceCommandParser.normalize(playlist.title)
+                        val titleTokens = titleNorm.split(' ').filter { it.length >= 2 }
+                        val tokenHits = qTokens.count { token -> titleNorm.contains(token) }
                         val score =
                             when {
                                 titleNorm == normQuery -> 300
                                 titleNorm.startsWith(normQuery) -> 220
                                 titleNorm.contains(normQuery) -> 180
-                                qTokens.isNotEmpty() && qTokens.all { titleNorm.contains(it) } -> 140
+                                qTokens.isNotEmpty() && tokenHits == qTokens.size -> 140
+                                titleTokens.isNotEmpty() && titleTokens.all { normQuery.contains(it) } -> 125
+                                qTokens.size >= 2 && tokenHits * 2 >= qTokens.size -> 90 + tokenHits * 10
                                 else -> 0
                             }
                         if (score > 0) playlist to score else null

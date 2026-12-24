@@ -95,7 +95,6 @@ internal fun AccountIntegrationSection(
     onSpotifySyncLikesChange: (Boolean) -> Unit,
     onHideYtmLikedSongsChange: (Boolean) -> Unit,
     onNavigateSpotifyTransfer: () -> Unit,
-    onNavigateIntegration: () -> Unit,
 ) {
     PreferenceGroup(title = stringResource(R.string.integration)) {
         item {
@@ -164,16 +163,6 @@ internal fun AccountIntegrationSection(
                 title = { Text(stringResource(R.string.spotify_transfer_title)) },
                 description = stringResource(R.string.spotify_transfer_desc),
                 onClick = onNavigateSpotifyTransfer,
-                showChevron = true,
-            )
-        }
-
-        item {
-            PreferenceEntry(
-                icon = { Icon(painterResource(R.drawable.integration), null) },
-                title = { Text(stringResource(R.string.integration)) },
-                description = stringResource(R.string.account_integrations_summary),
-                onClick = onNavigateIntegration,
                 showChevron = true,
             )
         }

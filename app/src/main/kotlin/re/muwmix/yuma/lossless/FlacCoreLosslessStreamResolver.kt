@@ -23,6 +23,10 @@ class FlacCoreLosslessStreamResolver @Inject constructor(
     override suspend fun resolveFormatForDownload(song: Song, formatId: Int): StreamUrl? =
         resolveInternal(song, formatId, forDownload = true)
 
+    override fun clearNegativeCache() {
+        registry.clearMissCache()
+    }
+
     private suspend fun resolveInternal(song: Song, formatId: Int, forDownload: Boolean): StreamUrl? {
         val flacUrl = registry.resolve(song.toTrackQuery(), formatId, forDownload) ?: return null
         

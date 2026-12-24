@@ -48,7 +48,6 @@ data class AccountChannelUiModel(
 
 data class HomeLocalContent(
     val quickPicks: List<Song>,
-    val speedDialItems: List<LocalItem>,
     val forgottenFavorites: List<Song>,
     val keepListening: List<LocalItem>,
 )
@@ -70,7 +69,6 @@ data class HomeContent(
     val hasContent: Boolean
         get() =
             local.quickPicks.isNotEmpty() ||
-                local.speedDialItems.isNotEmpty() ||
                 local.forgottenFavorites.isNotEmpty() ||
                 local.keepListening.isNotEmpty() ||
                 remote.similarRecommendations.isNotEmpty() ||
@@ -103,7 +101,6 @@ data class HomeStateInputs(
         return HomeScreenState.Success(
             HomeUiState(
                 quickPicks = ImmutableList.copyOf(content.local.quickPicks),
-                speedDialItems = ImmutableList.copyOf(content.local.speedDialItems),
                 forgottenFavorites = ImmutableList.copyOf(content.local.forgottenFavorites),
                 keepListening = ImmutableList.copyOf(content.local.keepListening),
                 similarRecommendations = ImmutableList.copyOf(content.remote.similarRecommendations),

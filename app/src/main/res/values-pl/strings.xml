@@ -20,11 +20,9 @@
         <item quantity="other">Wybrano %d utworów</item>
     </plurals>
     <string name="history">Historia</string>
-    <string name="stats">Statystyki</string>
     <string name="mood_and_genres">Nastroje i gatunki</string>
     <string name="account">Konto</string>
     <string name="quick_picks">Szybkie propozycje</string>
-    <string name="speed_dial">Szybkie wybieranie</string>
     <string name="forgotten_favorites">Zapomniane ulubione</string>
     <string name="keep_listening">Słuchaj dalej</string>
     <string name="your_youtube_playlists">Twoja playlista Youtube</string>
@@ -35,7 +33,6 @@
     <string name="yesterday">Wczoraj</string>
     <string name="this_week">W tym tygodniu</string>
     <string name="last_week">W ostatnim tygodniu</string>
-    <string name="most_played_songs">Najczęściej odtwarzane utwory</string>
     <string name="search">Szukaj</string>
     <string name="search_yt_music">Szukaj w YouTube Music</string>
     <string name="search_library">Szukaj w bibliotece</string>
@@ -116,10 +113,6 @@
     <string name="change_playlist_cover">Zmień okładkę playlisty</string>
     <string name="retry">Spróbuj ponownie</string>
     <string name="radio">Radio</string>
-    <string name="stats_axis_12am">0</string>
-    <string name="stats_axis_6am">6</string>
-    <string name="stats_axis_12pm">12</string>
-    <string name="stats_axis_6pm">18</string>
     <string name="most_tracks">Najwięcej utworów</string>
     <string name="least_tracks">Najmniej utworów</string>
     <string name="subscribed_only">Tylko zasubskrybowani</string>
@@ -168,7 +161,6 @@
     <string name="update_button">Zaktualizuj</string>
     <string name="add">Dodaj</string>
     <string name="add_to_playlist">Dodaj do playlisty</string>
-    <string name="remove_from_speed_dial">Usuń z szybkiego wybierania</string>
     <string name="hide_playlist_confirm">Ukryć \"%1$s\" z biblioteki?</string>
     <string name="view_album">Pokaż album</string>
     <string name="remove_from_queue">Usuń z kolejki</string>
@@ -183,7 +175,6 @@
     <string name="no_playlists_yet">Brak playlist</string>
     <string name="remove_download_playlist_confirm">Czy naprawdę chcesz usunąć wszystkie \"%s\" piosenki playlist z Pobranych Piosenek?</string>
     <string name="view_all">Pokaż wszystko</string>
-    <string name="pin_to_speed_dial">Przypnij to szybkiego wybierania</string>
     <string name="share">Udostępnij</string>
     <string name="show_hidden_playlists">Pokaż ukryte</string>
     <string name="remove_from_playlist">Usuń z playlisty</string>
@@ -209,12 +200,6 @@
         <item quantity="many">%d piosenek</item>
         <item quantity="other">%d piosenek</item>
     </plurals>
-    <plurals name="n_artist">
-        <item quantity="one">%d wykonawca</item>
-        <item quantity="few">%d wykonawców</item>
-        <item quantity="many">%d wykonawców</item>
-        <item quantity="other">%d wykonawców</item>
-    </plurals>
     <plurals name="n_album">
         <item quantity="one">%d album</item>
         <item quantity="few">%d albumy</item>
@@ -226,24 +211,6 @@
         <item quantity="few">%d playlisty</item>
         <item quantity="many">%d playlist</item>
         <item quantity="other">%d playlist</item>
-    </plurals>
-    <plurals name="n_week">
-        <item quantity="one">%d tydzień</item>
-        <item quantity="few">%d tygodnie</item>
-        <item quantity="many">%d tygodni</item>
-        <item quantity="other">%d tygodni</item>
-    </plurals>
-    <plurals name="n_month">
-        <item quantity="one">%d miesiąc</item>
-        <item quantity="few">%d miesiące</item>
-        <item quantity="many">%d miesięcy</item>
-        <item quantity="other">%d miesięcy</item>
-    </plurals>
-    <plurals name="n_year">
-        <item quantity="one">%d rok</item>
-        <item quantity="few">%d lata</item>
-        <item quantity="many">%d lat</item>
-        <item quantity="other">%d lat</item>
     </plurals>
     <string name="added_to_playlist">Dodano do %s</string>
     <string name="added_n_songs_to_playlist">Dodano %1$d utworów do %2$s</string>
@@ -270,23 +237,6 @@
     <string name="music_player">Odtwarzacz muzyki</string>
     <string name="settings">Ustawienia</string>
     <string name="appearance">Wygląd</string>
-    <string name="app_icon_default">Domyślna</string>
-    <string name="app_icon_current">Obecna ikonka</string>
-    <string name="app_icon_available">Dostępne ikonki</string>
-    <string name="app_icon_builtin">Wbudowana</string>
-    <string name="app_icon_community">Ikonka społeczności</string>
-    <string name="app_icon_builtin_description">Oryginalna ikonka Zero Player</string>
-    <string name="app_icon_identifier">ID %1$s</string>
-    <string name="app_icon_community_notice">Ikonki społeczności są tworzone przez użytkowników i mogą się zmienić.</string>
-    <plurals name="app_icon_count">
-        <item quantity="one">%d ikonka</item>
-        <item quantity="few">%d ikonki</item>
-        <item quantity="many">%d ikonek</item>
-        <item quantity="other">%d ikonek</item>
-    </plurals>
-    <string name="app_icon_empty">Ikonki aplikacji są chwilowo niedostępne</string>
-    <string name="app_icon_load_failed">Nie udało się załadować ikonki aplikacji</string>
-    <string name="app_icon_change_failed">Nie udało się zmienić ikonki aplikacji</string>
     <string name="random_theme_on_startup_desc">Zastosuj losową paletę barw za każdym razem, gdy aplikacja startuje</string>
     <string name="font_preference">Czcionka</string>
     <string name="font_preference_desc">Wybierz źródło czcionki aplikacji</string>
@@ -325,14 +275,6 @@
     <string name="playback_requires_youtube_music_confirmation">Potwierdź odtwarzanie w Youtube Music, a potem wróć do Zero Player.</string>
     <string name="playback_login_refresh_required">Odśwież login YouTube Music</string>
     <string name="hide_video">Chowaj widea muzyczne</string>
-    <string name="ai_content_filter">Filter treści AI</string>
-    <string name="ai_content_filter_hide">Chowaj treści wygenerowane przez AI</string>
-    <string name="ai_content_filter_hide_summary">Filtruj utwory, widea, albumy, artystów i playlisty z kanałów z wysokim prawdobodobieństwem AI</string>
-    <string name="ai_content_filter_moderate_summary">Chowaj kanały, które prawdopodobnie, ale nie z pewnością używają treści AI</string>
-    <string name="ai_content_filter_update">Zaktualizuj listę kanałów</string>
-    <string name="ai_content_filter_list_counts">Wysokie prawdopodobieństwo: %1$d · Średnie prawdopodobieństo: %2$d</string>
-    <string name="ai_content_filter_updated">Zaktualizowano listę kanałów AI</string>
-    <string name="ai_content_filter_update_failed">Nie udało się zaktualizować listy kanałów AI. Poprzednia lista pozostanie aktywna.</string>
     <string name="backup_restore">Kopia zapasowa i przywracanie danych</string>
     <string name="action_backup">Kopia zapasowa</string>
     <string name="action_restore">Przywróć dane</string>
@@ -463,10 +405,6 @@
     <string name="wakelock">Utrzymuj aktywność procesora podczas odtwarzania</string>
     <string name="wakelock_desc">Powstrzymuje system od przerywania muzyki poprzez ciągłą aktywność procesora</string>
     <string name="auto_start_on_bluetooth">Auto-start po podłączeniu urządzenia Bluetooth</string>
-    <string name="external_downloader">Zewnętrzne pobieranie</string>
-    <string name="open_with_downloader">Otwórz w menedżerze pobierania</string>
-    <string name="external_downloader_not_installed">Aplikacja do zewnętrznego pobierania nie jest zainstalowana</string>
-    <string name="external_downloader_not_configured">Brak konfiguracji zewnętrznego menedżera pobrań. Ustaw go w ustawieniach odtwarzacza.</string>
     <string name="equalizer">Korektor</string>
     <string name="tap_to_activate_equalizer">Kliknij, by aktywować korektor</string>
     <string name="eq_waiting_for_audio_session">Oczekiwanie na sesję audio</string>
@@ -525,22 +463,10 @@
     <string name="display">Wyświetlanie</string>
     <string name="romanization">Romanizacja</string>
     <string name="hide_explicit">Ukrywaj treści dla dorosłych</string>
-    <string name="ai_content_filter_moderate">Uwzględnij kanały o umiarkowanej pewności</string>
-    <string name="ai_content_filter_mark_artist">Oznacz wykonawcę jako AI</string>
-    <string name="ai_content_filter_unmark_artist">Odznacz wykonawcę AI</string>
-    <string name="ai_content_filter_artist_marked">%1$s oznaczono jako AI</string>
-    <string name="ai_content_filter_marked_artists">Manualnie oznaczeni wykonawcy AI</string>
-    <string name="ai_content_filter_marked_artists_count">%1$d oznaczeni</string>
-    <string name="ai_content_filter_marked_artists_empty">Brak manualnie oznaczonych wykonawców AI</string>
-    <string name="ai_content_filter_remove_mark">Usuń oznaczenie AI</string>
-    <string name="ai_content_filter_not_downloaded">Filtry jeszcze niepobrane</string>
-    <string name="ai_content_filter_last_updated">Zaktualizowano: %1$s</string>
     <string name="backup_create_success">Utworzono kopię zapasową</string>
     <string name="backup_create_failed">Nie udało utworzyć się kopii zapasowej</string>
     <string name="restore_success">Przywrócono kopię zapasową</string>
     <string name="restore_failed">Nie udało się przywrócić kopii zapasowej</string>
-    <string name="account_integrations_summary">Discord, Last.fm, Libre.fm, ListenBrainz</string>
-    <string name="app_icon">Ikona aplikacji</string>
     <string name="close_dialog">Zamknij</string>
     <string name="new_update_available">Dostępna nowa aktualizacja</string>
     <string name="release_notes_unavailable">Lista zmian jest niedostępna</string>

@@ -15,11 +15,9 @@
         <item quantity="other">%d Vybraných</item>
     </plurals>
     <string name="history">História</string>
-    <string name="stats">Štatistiky</string>
     <string name="mood_and_genres">Nálada a žánre</string>
     <string name="account">Účet</string>
     <string name="quick_picks">Rýchle výbery</string>
-    <string name="speed_dial">Rýchla voľba</string>
     <string name="forgotten_favorites">Zabudnuté obľúbené</string>
     <string name="keep_listening">Počúvajte ďalej</string>
     <string name="your_youtube_playlists">Vaše Youtube playlisty</string>
@@ -30,7 +28,6 @@
     <string name="yesterday">Včera</string>
     <string name="this_week">Tento Týždeň</string>
     <string name="last_week">Minulý týždeň</string>
-    <string name="most_played_songs">Najhranejšie skladby</string>
     <string name="search">Vyhľadávanie</string>
     <string name="search_yt_music">Vyhľadajte YouTube Music</string>
     <string name="search_library">Hľadať v knižnici</string>
@@ -106,8 +103,6 @@
     <string name="add_to_playlist">Pridať do playlistu</string>
     <string name="add_to_n_playlists">Pridať do%1$d</string>
     <string name="no_playlists_yet">Zatiaľ žiadne playlisty</string>
-    <string name="pin_to_speed_dial">Pripnúť na rýchlu voľbu</string>
-    <string name="remove_from_speed_dial">Odstrániť z rýchlej voľby</string>
     <string name="view_artist">Zobraziť umelca</string>
     <string name="view_album">Zobraziť album</string>
     <string name="view_all">Zobraziť všetko</string>
@@ -140,12 +135,6 @@
         <item quantity="many">%d skladieb</item>
         <item quantity="other">%d skladieb</item>
     </plurals>
-    <plurals name="n_artist">
-        <item quantity="one">%d Interpret</item>
-        <item quantity="few">%d Interpreti</item>
-        <item quantity="many">%d Interpretov</item>
-        <item quantity="other">%d Interpretov</item>
-    </plurals>
     <plurals name="n_album">
         <item quantity="one">%d album</item>
         <item quantity="few">%d albumi</item>
@@ -158,38 +147,11 @@
         <item quantity="many">%d playlistov</item>
         <item quantity="other">%d playlistov</item>
     </plurals>
-    <plurals name="n_week">
-        <item quantity="one">%d týždeň</item>
-        <item quantity="few">%d tyždne</item>
-        <item quantity="many">%d týždňov</item>
-        <item quantity="other">%d týždňov</item>
-    </plurals>
-    <plurals name="n_month">
-        <item quantity="one">%d mesiac</item>
-        <item quantity="few">%d mesiace</item>
-        <item quantity="many">%d mesiacov</item>
-        <item quantity="other">%d mesiacov</item>
-    </plurals>
-    <plurals name="n_year">
-        <item quantity="one">%d rok</item>
-        <item quantity="few">‘%d roky</item>
-        <item quantity="many">%d rokov</item>
-        <item quantity="other">%d rokov</item>
-    </plurals>
     <string name="added_to_playlist">Pridané do %s</string>
     <string name="added_n_songs_to_playlist">Do %2$s bolo pridaných %1$d skladieb</string>
     <string name="added_to_n_playlists">Pridané do %d zoznamov skladieb</string>
     <string name="added_n_songs_to_n_playlists">Pridaných %1$d skladieb do %2$d zoznamov skladieb</string>
     <string name="playlist_synced">Zoznam skladieb synchronizovaný</string>
-    <string name="app_icon_empty">Nie sú k dispozícii žiadne ikony aplikácií.</string>
-    <string name="app_icon_load_failed">Nepodarilo sa načítať ikony aplikácií</string>
-    <plurals name="app_icon_count">
-        <item quantity="one">%d ikona</item>
-        <item quantity="few">%d ikony</item>
-        <item quantity="many">%d ikon</item>
-        <item quantity="other">%d ikon</item>
-    </plurals>
-    <string name="app_icon_change_failed">Nepodarilo sa zmeniť ikonu aplikácie</string>
     <string name="theme">Téma</string>
     <string name="enable_dynamic_theme">Povoliť dynamickú tému</string>
     <string name="random_theme_on_startup">Náhodná téma pri spustení</string>
@@ -222,9 +184,6 @@
     <string name="source_flac">FLAC</string>
     <string name="flac_quality_cd">CD (16-bit / 44.1 kHz)</string>
     <string name="flac_quality_hi_res">Hi-Res (24-bit/96 kHz)</string>
-    <string name="stats_axis_12am">12:30</string>
-    <string name="stats_axis_6am">6AM</string>
-    <string name="stats_axis_12pm">12:30</string>
     <string name="instant_playback">Instantný playback</string>
     <string name="on_device">Na zariadení</string>
     <string name="recently_played">Nedávno Hrané</string>
@@ -386,9 +345,6 @@
     <string name="sort_by_custom">Vlastné poradie</string>
     <string name="news">Novinky od vývojárov</string>
     <string name="sort_by_last_updated">Dátum aktualizácie</string>
-    <string name="settings_stats_title">Štatistiky Počúvania</string>
-    <string name="stats_listening_by_day">Počúvanie podľa dní</string>
-    <string name="stats_listening_by_hour">Počúvanosť podľa hodín</string>
     <string name="player_and_audio">Prehrávač a zvuk</string>
     <string name="settings_player_subtitle">Kvalita zvuku, prelínanie a ekvalizér</string>
     <string name="audiopass_mode_exclusive_dac_desc">Pre hudobné prehrávače s vlastným DAC: konektor pre slúchadlá sa otvára práve pre Yumu.</string>

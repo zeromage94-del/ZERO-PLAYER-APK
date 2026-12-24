@@ -7,10 +7,8 @@
 package re.muwmix.yuma.ui.player.lyrics_0
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -27,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import kotlinx.coroutines.delay
 import re.muwmix.yuma.R
 import re.muwmix.yuma.ui.component.MarqueeText
 import re.muwmix.yuma.ui.player.player_0.CapsuleDefaults
@@ -65,16 +65,18 @@ fun LyricsHeader(
     val morePressed by moreInteractionSource.collectIsPressedAsState()
     val moreScale by animateFloatAsState(if (morePressed) 0.92f else 1f, spring(dampingRatio = 0.5f))
 
-    // Изолированная анимация вращения пластинки
+    // Gira a ~20 fps (24°/s = 15 s por volta) igual ao CoverMorphLayer, em vez de 120 Hz contínuos.
     val rotation = remember { Animatable(0f) }
     val isAudible = state.isPlaying && state.isReady
     LaunchedEffect(isAudible, isVisible) {
         if (isAudible && isVisible) {
+            var lastFrameNanos = withFrameNanos { it }
             while (true) {
-                rotation.animateTo(
-                    targetValue = rotation.value + 360f,
-                    animationSpec = tween(durationMillis = 15000, easing = LinearEasing)
-                )
+                delay(50L)
+                val now = withFrameNanos { it }
+                val elapsedSec = (now - lastFrameNanos) / 1_000_000_000f
+                lastFrameNanos = now
+                rotation.snapTo((rotation.value + elapsedSec * 24f) % 360f)
             }
         }
     }

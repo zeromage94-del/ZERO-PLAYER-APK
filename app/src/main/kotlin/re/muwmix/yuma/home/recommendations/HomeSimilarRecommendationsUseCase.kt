@@ -11,8 +11,6 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
-import re.muwmix.yuma.aicontentfilter.FilterAiContentUseCase
-import re.muwmix.yuma.aicontentfilter.LoadAiContentFilterPolicyUseCase
 import re.muwmix.yuma.constants.HideExplicitKey
 import re.muwmix.yuma.constants.HideVideoKey
 import re.muwmix.yuma.db.MusicDatabase
@@ -32,8 +30,6 @@ class HomeSimilarRecommendationsUseCase
     constructor(
         @ApplicationContext private val context: Context,
         private val database: MusicDatabase,
-        private val loadAiContentFilterPolicy: LoadAiContentFilterPolicyUseCase,
-        private val filterAiContent: FilterAiContentUseCase,
     ) {
         suspend operator fun invoke(): List<SimilarRecommendation> =
             withContext(Dispatchers.IO) {
@@ -41,7 +37,6 @@ class HomeSimilarRecommendationsUseCase
                 val hideExplicit = prefs?.get(HideExplicitKey) ?: false
                 val hideVideo = prefs?.get(HideVideoKey) ?: false
                 val blockedArtistIds = database.getBlockedArtistIds().toSet()
-                val aiContentFilterPolicy = loadAiContentFilterPolicy()
                 val fromTimeStamp = System.currentTimeMillis() - 86400000 * 7 * 2
 
                 var topArtists =
@@ -78,13 +73,11 @@ class HomeSimilarRecommendationsUseCase
                             SimilarRecommendation(
                                 title = it,
                                 items =
-                                    filterAiContent(
-                                        items
-                                            .filterExplicit(hideExplicit)
-                                            .filterVideo(hideVideo)
-                                            .filterBlockedArtists(blockedArtistIds),
-                                        aiContentFilterPolicy,
-                                    ).shuffled()
+                                    items
+                                        .filterExplicit(hideExplicit)
+                                        .filterVideo(hideVideo)
+                                        .filterBlockedArtists(blockedArtistIds)
+                                        .shuffled()
                                         .ifEmpty { return@mapNotNull null },
                             )
                         }
@@ -114,17 +107,15 @@ class HomeSimilarRecommendationsUseCase
                             SimilarRecommendation(
                                 title = song,
                                 items =
-                                    filterAiContent(
-                                        (
-                                            page.songs.shuffled().take(8) +
-                                                page.albums.shuffled().take(4) +
-                                                page.artists.shuffled().take(4) +
-                                                page.playlists.shuffled().take(4)
-                                        ).filterExplicit(hideExplicit)
-                                            .filterVideo(hideVideo)
-                                            .filterBlockedArtists(blockedArtistIds),
-                                        aiContentFilterPolicy,
-                                    ).shuffled()
+                                    (
+                                        page.songs.shuffled().take(8) +
+                                            page.albums.shuffled().take(4) +
+                                            page.artists.shuffled().take(4) +
+                                            page.playlists.shuffled().take(4)
+                                    ).filterExplicit(hideExplicit)
+                                        .filterVideo(hideVideo)
+                                        .filterBlockedArtists(blockedArtistIds)
+                                        .shuffled()
                                         .ifEmpty { return@mapNotNull null },
                             )
                         }

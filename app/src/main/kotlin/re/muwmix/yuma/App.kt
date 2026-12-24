@@ -69,7 +69,6 @@ class App :
     @Inject lateinit var deviceGraphicsClassifier: DeviceGraphicsClassifier
     @Inject internal lateinit var musicDatabase: dagger.Lazy<re.muwmix.yuma.db.MusicDatabase>
     @Inject internal lateinit var openRouterCredentialStore: dagger.Lazy<re.muwmix.yuma.ai.OpenRouterCredentialStore>
-    @Inject internal lateinit var musicAlarms: dagger.Lazy<re.muwmix.yuma.alarm.MusicAlarms>
 
     private val workManagerExecutor by lazy {
         val threadIndex = AtomicInteger(1)
@@ -166,7 +165,6 @@ class App :
         initializeDeferredAsync()
         applicationScope.launch(Dispatchers.IO) {
             installSpotifyHashRefresher()
-            musicAlarms.get().scheduleAll()
             // Apaga credenciais de provedores de IA removidos; só uma chave sk-or-* é reaproveitada.
             runCatching { openRouterCredentialStore.get().migrateLegacy() }
                 .onFailure { Timber.w(it, "OpenRouter credential migration failed") }

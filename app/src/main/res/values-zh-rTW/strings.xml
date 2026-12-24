@@ -9,12 +9,10 @@
         <item quantity="other">%d 已選取</item>
     </plurals>
     <string name="history">歷史紀錄</string>
-    <string name="stats">統計數據</string>
     <string name="account">帳戶</string>
     <string name="your_youtube_playlists">你的YouTube播放清單</string>
     <string name="mood_and_genres">曲風與情境</string>
     <string name="quick_picks">快速選擇</string>
-    <string name="speed_dial">快速存取</string>
     <string name="forgotten_favorites">舊愛重溫</string>
     <string name="keep_listening">繼續收聽</string>
     <string name="similar_to">類似</string>
@@ -24,7 +22,6 @@
     <string name="yesterday">昨天</string>
     <string name="this_week">本週</string>
     <string name="last_week">上週</string>
-    <string name="most_played_songs">最常播放</string>
     <string name="search">搜尋</string>
     <string name="search_yt_music">在YouTube Music上搜尋</string>
     <string name="search_library">搜尋媒體庫</string>
@@ -145,8 +142,6 @@
     <string name="add_to_playlist">新增到播放清單</string>
     <string name="add_to_n_playlists">新增到%1$d</string>
     <string name="no_playlists_yet">暫無播放清單</string>
-    <string name="pin_to_speed_dial">釘選到快速存取</string>
-    <string name="remove_from_speed_dial">從快速存取中移除</string>
     <string name="view_artist">查看藝人</string>
     <string name="view_album">查看專輯</string>
     <string name="view_all">查看全部</string>
@@ -200,23 +195,11 @@
     <plurals name="n_song">
         <item quantity="other">%d首歌曲</item>
     </plurals>
-    <plurals name="n_artist">
-        <item quantity="other">%d位藝人</item>
-    </plurals>
     <plurals name="n_album">
         <item quantity="other">%d個專輯</item>
     </plurals>
     <plurals name="n_playlist">
         <item quantity="other">%d個播放清單</item>
-    </plurals>
-    <plurals name="n_week">
-        <item quantity="other">%d週</item>
-    </plurals>
-    <plurals name="n_month">
-        <item quantity="other">%d個月</item>
-    </plurals>
-    <plurals name="n_year">
-        <item quantity="other">%d年</item>
     </plurals>
     <string name="added_to_playlist">已新增至%s</string>
     <string name="added_n_songs_to_playlist">已新增%1$d首歌曲到%2$s</string>
@@ -330,10 +313,6 @@
     <string name="wakelock">播放期間保持 CPU 喚醒狀態</string>
     <string name="wakelock_desc">透過持有 CPU 喚醒鎖定，防止系統中斷歌曲播放</string>
     <string name="auto_start_on_bluetooth">藍牙連線時自動播放</string>
-    <string name="external_downloader">外部下載器</string>
-    <string name="open_with_downloader">使用下載器打開</string>
-    <string name="external_downloader_not_installed">未安裝外部下載器應用</string>
-    <string name="external_downloader_not_configured">未配置外部下載器。請在「設定」 &gt; 「播放器」中進行設定。</string>
     <string name="equalizer">均衡器</string>
     <string name="tap_to_activate_equalizer">點擊以啟用均衡器</string>
     <string name="eq_waiting_for_audio_session">正在等待音訊連線</string>
@@ -399,7 +378,6 @@
     <string name="backup_create_failed">無法建立備份</string>
     <string name="restore_success">備份還原成功</string>
     <string name="restore_failed">備份還原失敗</string>
-    <string name="app_icon">應用程式圖標</string>
     <string name="close_dialog">關閉</string>
     <string name="new_update_available">有新更新可用</string>
     <string name="release_notes_unavailable">無法取得版本說明</string>
@@ -648,10 +626,6 @@
     <string name="album_cover_desc">專輯封面</string>
     <string name="top_music_videos">熱門音樂影片</string>
     <string name="trending">熱門趨勢</string>
-    <string name="weeks">週</string>
-    <string name="months">月</string>
-    <string name="years">年</string>
-    <string name="continuous">繼續</string>
     <string name="liked">喜歡的歌曲</string>
     <string name="offline">下載的歌曲</string>
     <string name="my_top">我的排行榜</string>
@@ -668,7 +642,6 @@
     <string name="share_as_text">以文字形式分享</string>
     <string name="share_as_image">以圖像形式分享</string>
     <string name="low_data_mode_description">在按流量計費的網路上，透過使用低畫質/低音質串流媒體並停用播放快取、Canvas 渲染及後台歌詞預先加載，來減少行動資料消耗</string>
-    <string name="account_integrations_summary">Discord, Last.fm, Libre.fm, ListenBrainz</string>
     <string name="onboarding_lets_go">開始吧！</string>
     <string name="token_adv_login_description">這是一種進階登入方式。除了透過網頁入口登入，你可能需要在這裡直接輸入或更新登入 Token。例如，這樣可以加快在多台裝置上的登入流程。請注意，若 Token 格式無效，或 App 無法解析該格式，將無法使用。</string>
     <string name="home_screen_provider">首頁音樂來源</string>

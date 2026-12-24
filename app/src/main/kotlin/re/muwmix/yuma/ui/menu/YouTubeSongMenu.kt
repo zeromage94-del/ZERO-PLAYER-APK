@@ -32,24 +32,15 @@ import re.muwmix.yuma.ui.main.LocalDownloadUtil
 import re.muwmix.yuma.ui.main.LocalPlayerConnection
 import re.muwmix.yuma.ui.main.LocalSyncUtils
 import re.muwmix.yuma.constants.ArtistSeparatorsKey
-import re.muwmix.yuma.constants.ExternalDownloaderEnabledKey
-import re.muwmix.yuma.constants.ExternalDownloaderPackageKey
-import re.muwmix.yuma.constants.SpeedDialSongIdsKey
 import re.muwmix.yuma.innertube.models.SongItem
 import re.muwmix.yuma.models.MediaMetadata
-import re.muwmix.yuma.models.toMediaMetadata
 import re.muwmix.yuma.ui.component.LocalBottomSheetPageState
 import re.muwmix.yuma.ui.menu.youtube.song.YouTubeSongAddToPlaylistDialog
 import re.muwmix.yuma.ui.menu.youtube.song.YouTubeSongArtistSelectDialog
 import re.muwmix.yuma.ui.menu.youtube.song.YouTubeSongMenuContent
 import re.muwmix.yuma.ui.menu.youtube.song.YouTubeSongMenuHeader
 import re.muwmix.yuma.ui.menu.youtube.song.rememberYouTubeSongSplitArtists
-import re.muwmix.yuma.utils.SpeedDialPin
-import re.muwmix.yuma.utils.SpeedDialPinType
-import re.muwmix.yuma.utils.parseSpeedDialPins
 import re.muwmix.yuma.utils.rememberPreference
-import re.muwmix.yuma.utils.serializeSpeedDialPins
-import re.muwmix.yuma.utils.toggleSpeedDialPin
 
 @SuppressLint("MutableCollectionMutableState")
 @Composable
@@ -75,15 +66,6 @@ fun YouTubeSongMenu(
         }
 
     val (artistSeparators) = rememberPreference(ArtistSeparatorsKey, defaultValue = ",;/&")
-    val (externalDownloaderEnabled) = rememberPreference(ExternalDownloaderEnabledKey, defaultValue = false)
-    val (externalDownloaderPackage) = rememberPreference(ExternalDownloaderPackageKey, defaultValue = "")
-    val (speedDialSongIds, onSpeedDialSongIdsChange) = rememberPreference(SpeedDialSongIdsKey, "")
-    val speedDialPins = remember(speedDialSongIds) { parseSpeedDialPins(speedDialSongIds) }
-    val songPin = remember(song.id) { SpeedDialPin(type = SpeedDialPinType.SONG, id = song.id) }
-    val isInSpeedDial =
-        remember(speedDialPins, songPin) {
-            speedDialPins.any { it.type == songPin.type && it.id == songPin.id }
-        }
 
     val splitArtists = rememberYouTubeSongSplitArtists(artists, artistSeparators)
 
@@ -125,9 +107,6 @@ fun YouTubeSongMenu(
         librarySong = librarySong,
         download = download,
         splitArtists = splitArtists,
-        isInSpeedDial = isInSpeedDial,
-        externalDownloaderEnabled = externalDownloaderEnabled,
-        externalDownloaderPackage = externalDownloaderPackage,
         database = database,
         playerConnection = playerConnection,
         coroutineScope = coroutineScope,
@@ -136,21 +115,6 @@ fun YouTubeSongMenu(
         context = context,
         onDismiss = onDismiss,
         onAddToPlaylist = { showChoosePlaylistDialog = true },
-        onToggleSpeedDial = {
-            coroutineScope.launch {
-                if (!isInSpeedDial) {
-                    withContext(Dispatchers.IO) {
-                        database.transaction {
-                            insert(song.toMediaMetadata())
-                        }
-                    }
-                }
-
-                val updatedPins = toggleSpeedDialPin(speedDialPins, songPin)
-                onSpeedDialSongIdsChange(serializeSpeedDialPins(updatedPins))
-                onDismiss()
-            }
-        },
         onShowSelectArtistDialog = { showSelectArtistDialog = true },
     )
 }

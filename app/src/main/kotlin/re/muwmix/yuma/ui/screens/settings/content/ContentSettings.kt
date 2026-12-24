@@ -66,7 +66,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
 import re.muwmix.yuma.R
-import re.muwmix.yuma.aicontentfilter.MarkedAiArtist
 import re.muwmix.yuma.constants.*
 import re.muwmix.yuma.innertube.YouTube
 import re.muwmix.yuma.ui.component.EditTextPreference
@@ -94,39 +93,15 @@ import java.util.Locale
 @Composable
 fun ContentSettings(
     navController: NavController,
-    viewModel: ContentSettingsViewModel = hiltViewModel(),
 ) {
-    val context = LocalContext.current
-    val aiFilterState by viewModel.aiFilterState.collectAsStateWithLifecycle()
-
-    LaunchedEffect(viewModel) {
-        viewModel.refreshEvents.collect { success ->
-            val msgRes = if (success) R.string.ai_content_filter_updated else R.string.ai_content_filter_update_failed
-            Toast.makeText(context, msgRes, Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    ContentSettingsContent(
-        navController = navController,
-        aiFilterState = aiFilterState,
-        onAiFilterEnabledChange = viewModel::setAiFilterEnabled,
-        onAiFilterIncludeModerateChange = viewModel::setAiFilterIncludeModerate,
-        onRefreshAiFilter = viewModel::refreshAiFilterList,
-        onUnmarkAiArtist = viewModel::unmarkAiArtist,
-    )
+    ContentSettingsContent(navController = navController)
 }
 
 @Composable
 private fun ContentSettingsContent(
     navController: NavController,
-    aiFilterState: AiFilterUiState,
-    onAiFilterEnabledChange: (Boolean) -> Unit,
-    onAiFilterIncludeModerateChange: (Boolean) -> Unit,
-    onRefreshAiFilter: () -> Unit,
-    onUnmarkAiArtist: (String) -> Unit,
 ) {
     val context = LocalContext.current
-    var showMarkedArtistsSheet by remember { mutableStateOf(false) }
 
     // Used only before Android 13
     val (appLanguage, onAppLanguageChange) = rememberPreference(key = AppLanguageKey, defaultValue = SYSTEM_DEFAULT)
@@ -143,14 +118,6 @@ private fun ContentSettingsContent(
     val (preferSongOverVideo, onPreferSongOverVideoChange) = rememberPreference(key = PreferSongOverVideoKey, defaultValue = true)
     val (lengthTop, onLengthTopChange) = rememberPreference(key = TopSize, defaultValue = "50")
     val (quickPicks, onQuickPicksChange) = rememberEnumPreference(key = QuickPicksKey, defaultValue = QuickPicks.QUICK_PICKS)
-
-    if (showMarkedArtistsSheet) {
-        MarkedAiArtistsSheet(
-            markedArtists = aiFilterState.markedArtists,
-            onUnmarkArtist = onUnmarkAiArtist,
-            onDismiss = { showMarkedArtistsSheet = false },
-        )
-    }
 
     YumaSettingsScaffold(
         title = { Text(stringResource(R.string.content)) },
@@ -261,94 +228,6 @@ private fun ContentSettingsContent(
             }
         }
 
-        PreferenceGroup(title = stringResource(R.string.ai_content_filter)) {
-            item {
-                SwitchPreference(
-                    title = { Text(stringResource(R.string.ai_content_filter_hide)) },
-                    description = stringResource(R.string.ai_content_filter_hide_summary),
-                    icon = { Icon(painterResource(R.drawable.auto_awesome), null) },
-                    checked = aiFilterState.settings.enabled,
-                    onCheckedChange = onAiFilterEnabledChange,
-                )
-            }
-
-            item {
-                SwitchPreference(
-                    title = { Text(stringResource(R.string.ai_content_filter_moderate)) },
-                    description = stringResource(R.string.ai_content_filter_moderate_summary),
-                    icon = { Icon(painterResource(R.drawable.filter_alt), null) },
-                    checked = aiFilterState.settings.includeModerateConfidence,
-                    onCheckedChange = onAiFilterIncludeModerateChange,
-                    isEnabled = aiFilterState.settings.enabled,
-                )
-            }
-
-            item {
-                val status = aiFilterState.status
-                val countsSummary =
-                    if (status.blocklistCount > 0 || status.warnlistCount > 0) {
-                        stringResource(
-                            R.string.ai_content_filter_list_counts,
-                            status.blocklistCount,
-                            status.warnlistCount,
-                        )
-                    } else {
-                        stringResource(R.string.ai_content_filter_not_downloaded)
-                    }
-                val lastUpdatedText =
-                    if (status.lastUpdatedEpochMillis > 0L) {
-                        val formatted = remember(status.lastUpdatedEpochMillis) {
-                            DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
-                                .format(Date(status.lastUpdatedEpochMillis))
-                        }
-                        stringResource(R.string.ai_content_filter_last_updated, formatted)
-                    } else {
-                        null
-                    }
-                val statusDescription =
-                    if (lastUpdatedText != null) {
-                        "$countsSummary · $lastUpdatedText"
-                    } else {
-                        countsSummary
-                    }
-
-                PreferenceEntry(
-                    title = { Text(stringResource(R.string.ai_content_filter_update)) },
-                    description = statusDescription,
-                    icon = { Icon(painterResource(R.drawable.sync), null) },
-                    trailingContent =
-                        if (aiFilterState.isRefreshing) {
-                            {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(20.dp),
-                                    strokeWidth = 2.dp,
-                                )
-                            }
-                        } else {
-                            null
-                        },
-                    onClick = onRefreshAiFilter,
-                    isEnabled = !aiFilterState.isRefreshing,
-                )
-            }
-
-            item {
-                val markedCount = aiFilterState.markedArtists.size
-                PreferenceEntry(
-                    title = { Text(stringResource(R.string.ai_content_filter_marked_artists)) },
-                    description =
-                        if (markedCount > 0) {
-                            stringResource(R.string.ai_content_filter_marked_artists_count, markedCount)
-                        } else {
-                            stringResource(R.string.ai_content_filter_marked_artists_empty)
-                        },
-                    icon = { Icon(painterResource(R.drawable.person), null) },
-                    onClick = { showMarkedArtistsSheet = true },
-                    showChevron = true,
-                )
-            }
-        }
-
         PreferenceGroup(title = stringResource(R.string.app_language)) {
             item {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -421,139 +300,10 @@ private fun ContentSettingsContent(
     }
 }
 
-@Composable
-private fun MarkedAiArtistsSheet(
-    markedArtists: List<MarkedAiArtist>,
-    onUnmarkArtist: (String) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties =
-            DialogProperties(
-                usePlatformDefaultWidth = false,
-                decorFitsSystemWindows = false,
-            ),
-    ) {
-        val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
-        SideEffect {
-            dialogWindow?.setDimAmount(0f)
-        }
-
-        YumaPopupSheet(
-            visible = true,
-            onDismiss = onDismiss,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        ) {
-            ProvideTextStyle(
-                MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = SettingsDimensions.BottomSheetTitleBottomPadding),
-                ) {
-                    Text(stringResource(R.string.ai_content_filter_marked_artists))
-                }
-            }
-
-            if (markedArtists.isEmpty()) {
-                Text(
-                    text = stringResource(R.string.ai_content_filter_marked_artists_empty),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = SettingsDimensions.SpaceL),
-                )
-            } else {
-                val colors = LocalYumaColors.current
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = SettingsDimensions.BottomSheetListMaxHeight),
-                    verticalArrangement = Arrangement.spacedBy(SettingsDimensions.SegmentedItemGap),
-                ) {
-                    itemsIndexed(
-                        items = markedArtists,
-                        key = { _, item -> item.key },
-                        contentType = { _, _ -> "marked_ai_artist" },
-                    ) { index, artist ->
-                        val shape = remember(index, markedArtists.size) {
-                            segmentedSettingsItemShape(index, markedArtists.size)
-                        }
-                        val position = remember(index, markedArtists.size) {
-                            yumaSegmentPosition(index, markedArtists.size)
-                        }
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .yumaGlassCard(
-                                    shape = shape,
-                                    backgroundColor = colors.glassBackground,
-                                    borderColor = colors.glassBorder,
-                                    position = position,
-                                )
-                                .padding(
-                                    start = SettingsDimensions.SpaceL,
-                                    end = SettingsDimensions.SpaceS,
-                                    top = SettingsDimensions.SpaceS,
-                                    bottom = SettingsDimensions.SpaceS,
-                                ),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = artist.artistName,
-                                style = MaterialTheme.typography.bodyLarge,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f),
-                            )
-                            IconButton(onClick = { onUnmarkArtist(artist.key) }) {
-                                Icon(
-                                    painter = painterResource(R.drawable.close),
-                                    contentDescription = stringResource(R.string.ai_content_filter_remove_mark),
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(SettingsDimensions.BottomSheetActionRowSpacing))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TextButton(
-                    onClick = onDismiss,
-                    shapes = ButtonDefaults.shapes(),
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.primary,
-                    ),
-                ) {
-                    Text(
-                        text = stringResource(android.R.string.ok),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-            }
-        }
-    }
-}
-
 @ThemePreviews
 @Composable
 private fun ContentSettingsPreview() {
     TestThemeWrapper {
-        ContentSettingsContent(
-            navController = rememberNavController(),
-            aiFilterState = AiFilterUiState(),
-            onAiFilterEnabledChange = {},
-            onAiFilterIncludeModerateChange = {},
-            onRefreshAiFilter = {},
-            onUnmarkAiArtist = {},
-        )
+        ContentSettingsContent(navController = rememberNavController())
     }
 }

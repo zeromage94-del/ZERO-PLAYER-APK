@@ -9,11 +9,8 @@ import androidx.media3.datasource.cache.ContentMetadata
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import re.muwmix.yuma.constants.FlacQuality
-import re.muwmix.yuma.constants.FlacStreamingQualityKey
 import re.muwmix.yuma.constants.PlaybackSource
 import re.muwmix.yuma.db.entities.FormatEntity
-import re.muwmix.yuma.extensions.toEnum
 import re.muwmix.yuma.playback.MusicService
 import re.muwmix.yuma.playback.PlaybackConstants
 import re.muwmix.yuma.playback.engine.legacyDataKey
@@ -227,15 +224,12 @@ internal fun MusicService.resolveFromMemoryUrlPolicy(
     knownContentLength: Long?,
     storedFormat: FormatEntity?,
 ): DataSpec? {
-    // 1. Se streaming via Qobuz/Comunidade estiver ligado, confere apenas o cache em memória da fonte
-    // primária na qualidade atual — nunca desvia para cache em memória do YouTube antes de tentar Qobuz/Comunidade.
+    // 1. Se streaming em FLAC via Qobuz/Comunidade estiver ligado, confere apenas o cache em memória da fonte
+    // primária — nunca desvia para cache em memória do YouTube antes de tentar Qobuz/Comunidade.
     if (effectiveSource == PlaybackSource.FLAC) {
-        val requestedQuality = dataStore.get(FlacStreamingQualityKey, FlacQuality.CD.name).toEnum(FlacQuality.CD)
         val cachedLossless = if (enableMemoryCache) {
             losslessUrlCache.get(formatIdForSource(mediaId, PlaybackSource.FLAC))
-                ?.takeIf { cached ->
-                    isLossyStreamCodec(cached.codec) == requestedQuality.isLossy
-                }
+                ?.takeIf { cached -> !isLossyStreamCodec(cached.codec) }
         } else null
 
         if (cachedLossless != null) {

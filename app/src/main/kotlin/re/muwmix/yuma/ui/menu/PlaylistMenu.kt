@@ -36,7 +36,6 @@ import re.muwmix.yuma.ui.main.LocalDownloadUtil
 import re.muwmix.yuma.ui.main.LocalPlayerConnection
 import re.muwmix.yuma.ui.main.LocalSyncUtils
 import re.muwmix.yuma.R
-import re.muwmix.yuma.constants.SpeedDialSongIdsKey
 import re.muwmix.yuma.db.entities.Playlist
 import re.muwmix.yuma.db.entities.PlaylistSong
 import re.muwmix.yuma.db.entities.Song
@@ -50,10 +49,6 @@ import re.muwmix.yuma.ui.menu.playlist.PlaylistMenuHideDialog
 import re.muwmix.yuma.ui.menu.playlist.PlaylistMenuRemoveDownloadDialog
 import re.muwmix.yuma.ui.menu.playlist.PlaylistSyncProgressUi
 import re.muwmix.yuma.ui.menu.playlist.startPlaylistSyncToYouTube
-import re.muwmix.yuma.utils.SpeedDialPin
-import re.muwmix.yuma.utils.SpeedDialPinType
-import re.muwmix.yuma.utils.parseSpeedDialPins
-import re.muwmix.yuma.utils.rememberPreference
 import java.time.LocalDateTime
 
 @Composable
@@ -72,13 +67,6 @@ fun PlaylistMenu(
     val playerConnection = LocalPlayerConnection.current ?: return
     val syncUtils = LocalSyncUtils.current
     val dbPlaylist by database.playlist(playlist.id).collectAsStateWithLifecycle(initialValue = playlist)
-    val (speedDialSongIds, onSpeedDialSongIdsChange) = rememberPreference(SpeedDialSongIdsKey, "")
-    val speedDialPins = remember(speedDialSongIds) { parseSpeedDialPins(speedDialSongIds) }
-    val playlistPin = remember(playlist.id) { SpeedDialPin(type = SpeedDialPinType.PLAYLIST, id = playlist.id) }
-    val isInSpeedDial =
-        remember(speedDialPins, playlistPin) {
-            speedDialPins.any { it.type == playlistPin.type && it.id == playlistPin.id }
-        }
     var songs by remember { mutableStateOf(emptyList<Song>()) }
 
     LaunchedEffect(Unit) {
@@ -195,9 +183,6 @@ fun PlaylistMenu(
         playlist = playlist,
         dbPlaylist = dbPlaylist,
         songs = songs,
-        isInSpeedDial = isInSpeedDial,
-        playlistPin = playlistPin,
-        speedDialPins = speedDialPins,
         editable = editable,
         autoPlaylist = autoPlaylist,
         downloadPlaylist = downloadPlaylist,
@@ -206,7 +191,6 @@ fun PlaylistMenu(
         playerConnection = playerConnection,
         coroutineScope = coroutineScope,
         context = context,
-        onSpeedDialSongIdsChange = onSpeedDialSongIdsChange,
         onDismiss = onDismiss,
         onShowEditDialog = { showEditDialog = true },
         onShowAssignTagsDialog = { showAssignTagsDialog = true },

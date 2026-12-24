@@ -22,15 +22,9 @@
     <string name="albums">Albume</string>
     <string name="playlists">Playlisturi</string>
     <string name="history">Istoric</string>
-    <string name="stats">Statistici</string>
-    <string name="stats_axis_12am">12AM</string>
-    <string name="stats_axis_6am">6AM</string>
-    <string name="stats_axis_12pm">12PM</string>
-    <string name="stats_axis_6pm">6PM</string>
     <string name="mood_and_genres">Mood &amp; Genuri</string>
     <string name="account">Cont</string>
     <string name="quick_picks">Alegeri rapide</string>
-    <string name="speed_dial">Acces rapid</string>
     <string name="forgotten_favorites">Favorite uitate</string>
     <string name="keep_listening">Ascultă în continuare</string>
     <string name="your_youtube_playlists">Playlisturile tale YouTube</string>
@@ -41,7 +35,6 @@
     <string name="yesterday">Ieri</string>
     <string name="this_week">Săptămâna asta</string>
     <string name="last_week">Săptămâna trecută</string>
-    <string name="most_played_songs">Cele mai ascultate căntece</string>
     <string name="search">Caută</string>
     <string name="search_yt_music">Caută pe YouTube Music</string>
     <string name="search_library">Caută în librărie</string>
@@ -178,8 +171,6 @@
     <string name="add_to_playlist">Adaugă în playlist</string>
     <string name="add_to_n_playlists">Adaugă în %1$d</string>
     <string name="no_playlists_yet">Încă nu există playlisturi</string>
-    <string name="pin_to_speed_dial">Adaugă în Acces Rapid</string>
-    <string name="remove_from_speed_dial">Elimină din Acces Rapid</string>
     <string name="view_artist">Vizualizează artistul</string>
     <string name="view_album">Visualizează albumul</string>
     <string name="view_all">Vizualizează tot</string>

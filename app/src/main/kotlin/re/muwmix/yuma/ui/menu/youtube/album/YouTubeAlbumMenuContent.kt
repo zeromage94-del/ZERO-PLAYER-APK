@@ -37,14 +37,12 @@ import re.muwmix.yuma.ui.screens.playlist.download.rememberPlaylistDownloadLaunc
 internal fun YouTubeAlbumMenuContent(
     albumItem: AlbumItem,
     album: AlbumWithSongs?,
-    isInSpeedDial: Boolean,
     downloadState: Int,
     downloads: Map<String, androidx.media3.exoplayer.offline.Download>,
     playerConnection: PlayerConnection,
     context: Context,
     onDismiss: () -> Unit,
     onAddToPlaylist: () -> Unit,
-    onToggleSpeedDial: () -> Unit,
     onViewArtist: () -> Unit,
 ) {
     val downloadLauncher = rememberPlaylistDownloadLauncher()
@@ -90,11 +88,9 @@ internal fun YouTubeAlbumMenuContent(
         item {
             YouTubeAlbumPrimaryActions(
                 album = album,
-                isInSpeedDial = isInSpeedDial,
                 playerConnection = playerConnection,
                 onDismiss = onDismiss,
                 onAddToPlaylist = onAddToPlaylist,
-                onToggleSpeedDial = onToggleSpeedDial,
             )
         }
 

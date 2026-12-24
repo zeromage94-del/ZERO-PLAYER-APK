@@ -19,8 +19,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import re.muwmix.yuma.ui.main.LocalDatabase
 import re.muwmix.yuma.ui.main.LocalPlayerConnection
 import re.muwmix.yuma.R
@@ -32,9 +30,6 @@ import re.muwmix.yuma.ui.component.MenuSurfaceSection
 import re.muwmix.yuma.ui.component.NewAction
 import re.muwmix.yuma.ui.component.NewActionGrid
 import re.muwmix.yuma.ui.component.NewMenuItem
-import re.muwmix.yuma.utils.SpeedDialPin
-import re.muwmix.yuma.utils.serializeSpeedDialPins
-import re.muwmix.yuma.utils.toggleSpeedDialPin
 
 @Composable
 internal fun YouTubeArtistMenuActionGrid(
@@ -119,15 +114,10 @@ internal fun YouTubeArtistMenuActionGrid(
 internal fun YouTubeArtistMenuOptions(
     artist: ArtistItem,
     libraryArtist: Artist?,
-    isInSpeedDial: Boolean,
-    speedDialPins: List<SpeedDialPin>,
-    artistPin: SpeedDialPin,
-    onSpeedDialSongIdsChange: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val database = LocalDatabase.current
-    val coroutineScope = rememberCoroutineScope()
-    val actionCount = 2
+    val actionCount = 1
     MenuSurfaceSection {
         NewMenuItem(
             headlineContent = {
@@ -171,53 +161,9 @@ internal fun YouTubeArtistMenuOptions(
                         )
                     }
                 }
+                onDismiss()
             },
             index = 0,
-            count = actionCount,
-        )
-
-        NewMenuItem(
-            headlineContent = {
-                Text(
-                    text =
-                        stringResource(
-                            if (isInSpeedDial) {
-                                R.string.remove_from_speed_dial
-                            } else {
-                                R.string.pin_to_speed_dial
-                            },
-                        ),
-                )
-            },
-            leadingContent = {
-                Icon(
-                    painter = painterResource(if (isInSpeedDial) R.drawable.bookmark_filled else R.drawable.bookmark),
-                    contentDescription = null,
-                )
-            },
-            onClick = {
-                coroutineScope.launch {
-                    if (!isInSpeedDial) {
-                        withContext(Dispatchers.IO) {
-                            database.transaction {
-                                insert(
-                                    ArtistEntity(
-                                        id = artist.id,
-                                        name = artist.title,
-                                        channelId = artist.channelId,
-                                        thumbnailUrl = artist.thumbnail,
-                                    ),
-                                )
-                            }
-                        }
-                    }
-
-                    val updatedPins = toggleSpeedDialPin(speedDialPins, artistPin)
-                    onSpeedDialSongIdsChange(serializeSpeedDialPins(updatedPins))
-                    onDismiss()
-                }
-            },
-            index = 1,
             count = actionCount,
         )
     }

@@ -17,8 +17,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import re.muwmix.yuma.aicontentfilter.FilterAiContentUseCase
-import re.muwmix.yuma.aicontentfilter.LoadAiContentFilterPolicyUseCase
 import re.muwmix.yuma.constants.HideExplicitKey
 import re.muwmix.yuma.constants.HideVideoKey
 import re.muwmix.yuma.db.MusicDatabase
@@ -43,8 +41,6 @@ class HomeFeedCoordinator
     constructor(
         @ApplicationContext private val context: Context,
         private val database: MusicDatabase,
-        private val loadAiContentFilterPolicy: LoadAiContentFilterPolicyUseCase,
-        private val filterAiContent: FilterAiContentUseCase,
         private val prepareCommunityHomePage: PrepareCommunityHomePageUseCase,
         private val loadCommunityPlaylistPreviews: LoadCommunityPlaylistPreviewsUseCase,
         private val filterCommunityPreviews: FilterCommunityPreviewsUseCase,
@@ -292,7 +288,6 @@ class HomeFeedCoordinator
             val hideExplicit = context.dataStore.get(HideExplicitKey, false)
             val hideVideo = context.dataStore.get(HideVideoKey, false)
             val blockedArtistIds = database.getBlockedArtistIds().toSet()
-            val aiContentFilterPolicy = loadAiContentFilterPolicy()
 
             return page.copy(
                 chips = if (filterChips) filterHomeChips(page.chips) else page.chips,
@@ -300,13 +295,10 @@ class HomeFeedCoordinator
                     page.sections.map { section ->
                         section.copy(
                             items =
-                                filterAiContent(
-                                    section.items
-                                        .filterExplicit(hideExplicit)
-                                        .filterVideo(hideVideo)
-                                        .filterBlockedArtists(blockedArtistIds),
-                                    aiContentFilterPolicy,
-                                ),
+                                section.items
+                                    .filterExplicit(hideExplicit)
+                                    .filterVideo(hideVideo)
+                                    .filterBlockedArtists(blockedArtistIds),
                         )
                     },
             )

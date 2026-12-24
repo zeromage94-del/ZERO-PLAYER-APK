@@ -58,8 +58,32 @@ object Unison {
 
     var logger: ((String) -> Unit)? = null
 
-    /** Faixas do Spotify (`spotify:...`) não existem no índice por vídeo: buscar por ID só gera 404. */
-    internal fun isYouTubeId(id: String): Boolean = id.isNotBlank() && !id.startsWith("spotify:", ignoreCase = true)
+    private val youtubeIdRegex = Regex("^[A-Za-z0-9_-]{11}$")
+    private val consecutiveNetworkErrors = java.util.concurrent.atomic.AtomicInteger(0)
+
+    @Volatile
+    private var networkCooldownUntilMs = 0L
+
+    private const val NETWORK_ERROR_THRESHOLD = 2
+    private const val NETWORK_COOLDOWN_MS = 5 * 60_000L
+
+    /** Faixas do Spotify (`spotify:...`) ou locais não existem no índice por vídeo: exige videoId de 11 caracteres. */
+    internal fun isYouTubeId(id: String): Boolean = youtubeIdRegex.matches(id)
+
+    private fun isCoolingDown(): Boolean = System.currentTimeMillis() < networkCooldownUntilMs
+
+    private fun recordNetworkSuccess() {
+        consecutiveNetworkErrors.set(0)
+        networkCooldownUntilMs = 0L
+    }
+
+    private fun recordNetworkFailure() {
+        if (consecutiveNetworkErrors.incrementAndGet() >= NETWORK_ERROR_THRESHOLD) {
+            networkCooldownUntilMs = System.currentTimeMillis() + NETWORK_COOLDOWN_MS
+            consecutiveNetworkErrors.set(0)
+            logger?.invoke("Unison entered 5m cooldown after consecutive network/timeout errors")
+        }
+    }
 
     private suspend fun fetchEntry(
         videoId: String?,
@@ -68,6 +92,7 @@ object Unison {
         album: String?,
         durationSeconds: Int,
     ): UnisonEntry? {
+        if (isCoolingDown()) return null
         val cleanTitle = title.trim()
         val cleanArtist = artist.trim()
 
@@ -77,6 +102,7 @@ object Unison {
             logger?.invoke("Fetching Unison lyrics by videoId: $videoId")
             val byId = fetchByVideoId(videoId)
             if (byId != null) return byId
+            if (isCoolingDown()) return null
             logger?.invoke("No match by videoId, falling back to metadata search")
         }
 
@@ -89,6 +115,7 @@ object Unison {
                 client.get("lyrics") {
                     parameter("v", videoId)
                 }
+            recordNetworkSuccess()
             logger?.invoke("Unison videoId response status: ${response.status}")
             if (!response.status.isSuccess()) return null
             val body = response.bodyAsText()
@@ -97,6 +124,7 @@ object Unison {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            recordNetworkFailure()
             logger?.invoke("Unison videoId fetch error: ${e.message}")
             null
         }
@@ -124,6 +152,7 @@ object Unison {
         album: String?,
         durationSeconds: Int,
     ): UnisonEntry? {
+        if (isCoolingDown()) return null
         logger?.invoke("Fetching Unison lyrics by metadata: title=$title, artist=$artist, album=$album, duration=$durationSeconds")
         return try {
             val response =
@@ -133,6 +162,7 @@ object Unison {
                     if (!album.isNullOrBlank()) parameter("album", album)
                     if (durationSeconds > 0) parameter("duration", durationSeconds)
                 }
+            recordNetworkSuccess()
             logger?.invoke("Unison metadata response status: ${response.status}")
             if (!response.status.isSuccess()) return null
             val body = response.bodyAsText()
@@ -141,6 +171,7 @@ object Unison {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            recordNetworkFailure()
             logger?.invoke("Unison metadata fetch error: ${e.message}")
             null
         }

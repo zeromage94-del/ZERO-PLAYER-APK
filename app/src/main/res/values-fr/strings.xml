@@ -11,7 +11,6 @@
         <item quantity="other">%d sélectionnés</item>
     </plurals>
     <string name="history">Historique</string>
-    <string name="stats">Statistiques</string>
     <string name="mood_and_genres">Ambiance et Genres</string>
     <string name="account">Compte</string>
     <string name="quick_picks">Sélection Rapide</string>
@@ -25,7 +24,6 @@
     <string name="yesterday">Hier</string>
     <string name="this_week">Cette semaine</string>
     <string name="last_week">La semaine dernière</string>
-    <string name="most_played_songs">Titres les plus joués</string>
     <string name="search">Rechercher</string>
     <string name="search_yt_music">Rechercher sur YouTube Music</string>
     <string name="search_library">Rechercher dans la bibliothèque</string>
@@ -108,11 +106,6 @@
         <item quantity="many">%d titres</item>
         <item quantity="other">%d titres</item>
     </plurals>
-    <plurals name="n_artist">
-        <item quantity="one">%d artiste</item>
-        <item quantity="many">%d artistes</item>
-        <item quantity="other">%d artistes</item>
-    </plurals>
     <plurals name="n_album">
         <item quantity="one">%d album</item>
         <item quantity="many">%d albums</item>
@@ -122,21 +115,6 @@
         <item quantity="one">%d playlist</item>
         <item quantity="many">%d playlists</item>
         <item quantity="other">%d playlists</item>
-    </plurals>
-    <plurals name="n_week">
-        <item quantity="one">%d semaine</item>
-        <item quantity="many">%d semaines</item>
-        <item quantity="other">%d semaines</item>
-    </plurals>
-    <plurals name="n_month">
-        <item quantity="one">%d mois</item>
-        <item quantity="many">%d mois</item>
-        <item quantity="other">%d mois</item>
-    </plurals>
-    <plurals name="n_year">
-        <item quantity="one">%d an</item>
-        <item quantity="many">%d ans</item>
-        <item quantity="other">%d ans</item>
     </plurals>
     <string name="playlist_synced">Playlist synchronisée</string>
     <string name="undo">Annuler</string>
@@ -370,9 +348,6 @@
     <string name="open_account_before_extract">Ouvrez la page youtube.com/account et connectez-vous avant de procéder à l\'extraction</string>
     <string name="token_copied">Le jeton a été copié dans le presse-papiers</string>
     <string name="extracting_from_url">Extraction des éléments de l\'URL</string>
-    <string name="speed_dial">Accès Rapide</string>
-    <string name="pin_to_speed_dial">Épingler à l\'Accès Rapide</string>
-    <string name="remove_from_speed_dial">Retirer de l\'Accès Rapide</string>
     <string name="sort_by_most_played">Les plus joués</string>
     <string name="no_matching_playlists">Aucune playlist correspondante</string>
     <string name="playback_confirmation_required">Confirmation de lecture requise</string>
@@ -381,10 +356,6 @@
     <string name="playback_requires_youtube_music_login_refresh">Actualisez votre connexion YouTube Music, puis retournez sur Zero Player.</string>
     <string name="wakelock">Maintenir le processeur actif pendant la lecture</string>
     <string name="wakelock_desc">Empêche le système d\'interrompre la lecture musicale en maintenant un verrou de réveil du processeur</string>
-    <string name="external_downloader">Téléchargeur Externe</string>
-    <string name="open_with_downloader">Ouvrir avec Downloader</string>
-    <string name="external_downloader_not_installed">L\'application de téléchargement externe n\'est pas installée</string>
-    <string name="external_downloader_not_configured">Aucun téléchargeur externe n\'est configuré. Configurez-en un dans Paramètres → Lecteur.</string>
     <string name="po_token_account_notice_title">Utiliser le même compte</string>
     <string name="po_token_account_notice_body">Connectez-vous ici avec le même compte Google que celui que vous utilisez déjà pour YouTube Music dans Zero Player avant de générer un jeton PO.</string>
     <string name="po_token_account_notice_same_account">Si cette WebView utilise un autre compte, le jeton généré ne fonctionnera pas correctement.</string>
@@ -462,7 +433,6 @@
     <string name="custom_order">Ordre personnalisé</string>
     <string name="widget_pause">Pause</string>
     <string name="ip_rotation_refresh">Actualiser l\'adresse IP</string>
-    <string name="app_icon">Icône de l\'application</string>
     <string name="display">Affichage</string>
     <string name="youtube_synced">Synchronisé avec YouTube</string>
     <string name="personal_label">Personnel</string>
@@ -597,22 +567,6 @@
     <string name="add_another_account">Ajouter un autre compte</string>
     <string name="unsaved_account_dialog_title">Compte non enregistré</string>
     <string name="enable_youlyplus_lyrics">Activer les paroles de YouLyPlus</string>
-    <string name="app_icon_default">Par défaut</string>
-    <string name="app_icon_current">Icône actuelle</string>
-    <string name="app_icon_available">Icônes disponibles</string>
-    <string name="app_icon_builtin">Intégré</string>
-    <string name="app_icon_community">Icône de la communauté</string>
-    <string name="app_icon_builtin_description">Icône Zero Player originale</string>
-    <string name="app_icon_identifier">ID %1$s</string>
-    <string name="app_icon_community_notice">Les icônes de la communauté sont créées par les utilisateurs et peuvent évoluer au fil du temps.</string>
-    <plurals name="app_icon_count">
-        <item quantity="one">%d icône</item>
-        <item quantity="many">%d icônes</item>
-        <item quantity="other">%d icônes</item>
-    </plurals>
-    <string name="app_icon_empty">Aucune icône d\'application n\'est disponible</string>
-    <string name="app_icon_load_failed">Impossible de charger les icônes des applications</string>
-    <string name="app_icon_change_failed">Impossible de modifier l\'icône de l\'application</string>
     <string name="explore">Explorer</string>
     <string name="local_history">Locale</string>
     <string name="remote_history">Distant</string>
@@ -623,10 +577,6 @@
     <string name="album_cover_desc">Pochette d\'album</string>
     <string name="top_music_videos">Meilleurs Clips Musicaux</string>
     <string name="trending">Tendance</string>
-    <string name="weeks">Semaines</string>
-    <string name="months">Mois</string>
-    <string name="years">Années</string>
-    <string name="continuous">Continu</string>
     <string name="liked">Favoris</string>
     <string name="offline">Téléchargés</string>
     <string name="my_top">Mon Top</string>
@@ -657,11 +607,6 @@
         <item quantity="one">%d élément</item>
         <item quantity="many">%d éléments</item>
         <item quantity="other">%d éléments</item>
-    </plurals>
-    <plurals name="n_time">
-        <item quantity="one">%d fois</item>
-        <item quantity="many">%d fois</item>
-        <item quantity="other">%d fois</item>
     </plurals>
     <string name="default_style">Défaut</string>
     <string name="swipe_song_to_add">Faites glisser le titre vers la gauche pour l\'ajouter à la file d\'attente ou vers la droite pour le lire ensuite</string>
@@ -733,7 +678,6 @@
     <string name="assign_tags_to_playlists">Attribuer aux playlists</string>
     <string name="show_tags_in_library">Afficher les balises dans la bibliothèque</string>
     <string name="show_tags_in_library_desc">Afficher les puces de filtrage des balises dans la bibliothèque</string>
-    <string name="year_in_music">Année en Musique</string>
     <string name="copy">Copier</string>
     <string name="backup_in_progress">Sauvegarde en cours</string>
     <string name="restore_in_progress">Restauration en cours</string>
@@ -807,22 +751,8 @@
     <string name="quick_picks_display_mode">Mode d\'affichage « Sélection Rapide »</string>
     <string name="quick_picks_display_mode_card">Fiche</string>
     <string name="quick_picks_display_mode_list">Liste</string>
-    <string name="stats_favourite_artist">Votre Artiste Préféré</string>
-    <string name="stats_favourite_song">Ton Titre Préféré</string>
-    <string name="stats_total_time_listened">Durée Totale d\'Écoute</string>
-    <string name="stats_total_plays">Nombre Total de Lectures</string>
     <string name="stats_unique_songs">Titres Uniques</string>
     <string name="stats_unique_artists">Artistes Uniques</string>
-    <string name="stats_listening_by_hour">Écoute par Heure</string>
-    <string name="stats_listening_by_day">Écoute par Jour</string>
-    <string name="stats_peak_hour">Les Plus Actifs : %s</string>
-    <string name="day_sun">Dim</string>
-    <string name="day_mon">Lun</string>
-    <string name="day_tue">Mar</string>
-    <string name="day_wed">Mer</string>
-    <string name="day_thu">Jeu</string>
-    <string name="day_fri">Ven</string>
-    <string name="day_sat">Sam</string>
     <string name="backup_options_title">Que faut-il sauvegarder ?</string>
     <string name="restore_options_title">Que faut-il restaurer ?</string>
     <string name="backup_category_library">Données de la bibliothèque</string>
@@ -871,7 +801,6 @@
     <string name="news_search_placeholder">Rechercher des actualités…</string>
     <string name="storage_folder_invalid">Sélectionnez un dossier valide.</string>
     <string name="storage_location_removable_named">Carte SD %s</string>
-    <string name="settings_stats_title">Statistiques d\'écoute</string>
     <string name="storage_folder_selected_restart">Le dossier de stockage a été enregistré. L\'application redémarrera dans 3 secondes.</string>
     <string name="spotify_playlists">Playlist Spotify</string>
     <string name="import_m3u_format">Playlist audio M3U</string>
@@ -880,7 +809,6 @@
     <string name="spotify_waiting_for_login">En attente de connexion à Spotify</string>
     <string name="settings_storage_subtitle">Cache, téléchargements et stockage hors ligne</string>
     <string name="settings_po_token_subtitle">Vérification de la lecture et données relatives aux visiteurs</string>
-    <string name="settings_stats_subtitle">Vos titres, artistes préférés et votre historique d\'écoute</string>
     <string name="total_releases">Nombre total de publications</string>
     <string name="about_content_desc_telegram">Telegram</string>
     <string name="news_error_title">Impossible de charger les actualités</string>
@@ -914,7 +842,6 @@
     <string name="lyrics_share_style_frosted_light">Lumière tamisée</string>
     <string name="settings_content_subtitle">Langue, pays et paramètres de recommandation par défaut</string>
     <string name="ai_fetch_models">Récupérer les modèles</string>
-    <string name="year_in_music_empty_title">Rien à résumer pour l\'instant</string>
     <string name="local_songs_scan_included_folders_title">Dossiers inclus</string>
     <string name="ai_model_not_selected">Non sélectionné</string>
     <string name="ai_api_key_missing">Condition préalable à l\'exécution des fonctionnalités d\'IA.</string>
@@ -932,7 +859,6 @@
     <string name="spotify_account">Compte Spotify</string>
     <string name="settings_updates_subtitle">Version, notes de version et canal de mise à jour</string>
     <string name="storage_migration_warning">Avertissement : Ne fermez pas l\'application et n\'éteignez pas votre appareil pendant cette opération. Cela pourrait entraîner une perte de données.</string>
-    <string name="year_in_music_empty_subtitle">Écoutez davantage de musique pendant %d et votre récapitulatif s\'affichera ici.</string>
     <string name="storage_location_free">%s libre</string>
     <string name="storage_folder_not_writable">Zero Player ne peut pas enregistrer de fichiers de cache dans ce dossier.</string>
     <string name="ai_api_status_failed">L\'API a échoué. Veuillez réessayer après avoir mis à jour les paramètres.</string>
@@ -971,6 +897,5 @@
     <string name="block_artist">Bloquer l\'artiste</string>
     <string name="unblock_artist">Débloquer l\'artiste</string>
     <string name="low_data_mode_description">Réduit la consommation de données mobiles en utilisant des flux de faible qualité et en désactivant le cache de lecture, le canvas et le préchargement des paroles en arrière-plan sur les réseaux à volume limité</string>
-    <string name="account_integrations_summary">Discord, Last.fm, Libre.fm, ListenBrainz</string>
     <string name="backup_category_account_desc">YouTube, Spotify, Last.fm, Libre.fm, Discord et identifiants de proxy</string>
 </resources>

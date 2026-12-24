@@ -85,14 +85,6 @@ fun buildSettingsGroups(
                             accentColor = MaterialTheme.colorScheme.primary,
                             onClick = { navController.navigate(SettingsRoutes.LYRICS) },
                         ),
-                        SettingsItem(
-                            key = "stats",
-                            icon = painterResource(R.drawable.stats),
-                            title = stringResource(R.string.settings_stats_title),
-                            subtitle = stringResource(R.string.settings_stats_subtitle),
-                            accentColor = MaterialTheme.colorScheme.tertiary,
-                            onClick = { navController.navigate("stats") },
-                        ),
                     ),
             ),
         )
@@ -118,14 +110,6 @@ fun buildSettingsGroups(
                             subtitle = stringResource(R.string.car_settings_subtitle),
                             accentColor = MaterialTheme.colorScheme.tertiary,
                             onClick = { navController.navigate(SettingsRoutes.CAR) },
-                        ),
-                        SettingsItem(
-                            key = "alarm",
-                            icon = painterResource(R.drawable.timer),
-                            title = stringResource(R.string.alarm_title),
-                            subtitle = stringResource(R.string.alarm_desc),
-                            accentColor = MaterialTheme.colorScheme.tertiary,
-                            onClick = { navController.navigate(SettingsRoutes.ALARM) },
                         ),
                         SettingsItem(
                             key = "audio_lab",

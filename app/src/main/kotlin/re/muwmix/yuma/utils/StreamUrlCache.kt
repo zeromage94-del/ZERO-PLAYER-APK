@@ -161,6 +161,7 @@ object StreamUrlCache {
         failedStreamClientsUntil.clear()
         poTokenCache.clear()
         lastSuccessfulClientKey = null
+        re.muwmix.yuma.utils.resolver.fetcher.VisionOsFastPathResolver.resetCooldown()
     }
 
     fun clearStreamUrls() {

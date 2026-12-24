@@ -19,18 +19,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import re.muwmix.yuma.R
 import re.muwmix.yuma.app.init.SplashGate
-import re.muwmix.yuma.aicontentfilter.FilterAiContentUseCase
-import re.muwmix.yuma.aicontentfilter.LoadAiContentFilterPolicyUseCase
 import re.muwmix.yuma.auth.SwitchSavedYouTubeAccountUseCase
-import re.muwmix.yuma.constants.SpeedDialSongIdsKey
 import re.muwmix.yuma.db.MusicDatabase
 import re.muwmix.yuma.db.entities.Album
 import re.muwmix.yuma.db.entities.LocalItem
@@ -87,8 +82,6 @@ constructor(
         syncUtils: SyncUtils,
         switchSavedYouTubeAccount: SwitchSavedYouTubeAccountUseCase,
         observeHomePresentationPreferences: ObserveHomePresentationPreferencesUseCase,
-        loadAiContentFilterPolicy: LoadAiContentFilterPolicyUseCase,
-        filterAiContent: FilterAiContentUseCase,
         prepareCommunityHomePage: PrepareCommunityHomePageUseCase,
         loadCommunityPlaylistPreviews: LoadCommunityPlaylistPreviewsUseCase,
         filterCommunityPreviews: FilterCommunityPreviewsUseCase,
@@ -100,13 +93,11 @@ constructor(
         observeHomePresentationPreferences = observeHomePresentationPreferences,
         quickPicksManager = HomeQuickPicksManager(context, database),
         localRecommendations = HomeLocalRecommendationsUseCase(context, database),
-        similarRecommendationsUseCase = HomeSimilarRecommendationsUseCase(context, database, loadAiContentFilterPolicy, filterAiContent),
+        similarRecommendationsUseCase = HomeSimilarRecommendationsUseCase(context, database),
         accountCoordinator = HomeAccountCoordinator(context, syncUtils, switchSavedYouTubeAccount),
         feedCoordinator = HomeFeedCoordinator(
             context = context,
             database = database,
-            loadAiContentFilterPolicy = loadAiContentFilterPolicy,
-            filterAiContent = filterAiContent,
             prepareCommunityHomePage = prepareCommunityHomePage,
             loadCommunityPlaylistPreviews = loadCommunityPlaylistPreviews,
             filterCommunityPreviews = filterCommunityPreviews,
@@ -136,7 +127,6 @@ constructor(
     private var cacheHydrationJob: Job? = null
 
     private val quickPicks = quickPicksManager.observe(viewModelScope)
-    private val speedDialItems = MutableStateFlow<List<LocalItem>>(emptyList())
     private val forgottenFavorites = MutableStateFlow<List<Song>?>(null)
     private val keepListening = MutableStateFlow<List<LocalItem>?>(null)
     private val similarRecommendations = MutableStateFlow<List<SimilarRecommendation>?>(null)
@@ -159,7 +149,6 @@ constructor(
         stateComposer.compose(
             scope = viewModelScope,
             quickPicks = quickPicks,
-            speedDialItems = speedDialItems,
             forgottenFavorites = forgottenFavorites,
             keepListening = keepListening,
             homePage = feedCoordinator.homePage,
@@ -426,16 +415,6 @@ constructor(
 
         viewModelScope.launch(Dispatchers.IO) {
             load()
-        }
-
-        viewModelScope.launch(Dispatchers.IO) {
-            context.dataStore.data
-                .map { it[SpeedDialSongIdsKey].orEmpty() }
-                .distinctUntilChanged()
-                .collect {
-                    speedDialItems.value = localRecommendations.loadSpeedDial()
-                    updateAllLocalItems()
-                }
         }
 
         viewModelScope.launch(Dispatchers.IO) {

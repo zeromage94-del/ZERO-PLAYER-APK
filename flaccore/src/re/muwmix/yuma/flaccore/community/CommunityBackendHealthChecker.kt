@@ -53,12 +53,6 @@ class CommunityBackendHealthChecker(
         }
         val monoQuery = if (!monochromeSessionToken.isNullOrBlank()) "&s=$monochromeSessionToken" else ""
         add(Target(CommunityBackend.MONOCHROME, "${CommunityBackend.MONOCHROME.defaultBaseUrl}/search/tracks?q=Creep&limit=1$monoQuery"))
-        add(Target(CommunityBackend.JUMO, "${CommunityBackend.JUMO.defaultBaseUrl}/search?query=Creep&limit=1&region=FR"))
-        add(Target(CommunityBackend.QOBUZ_DL, "${CommunityBackend.QOBUZ_DL.defaultBaseUrl}/api/get-music?q=Creep&offset=0"))
-        add(Target(CommunityBackend.INSTABLE, "${CommunityBackend.INSTABLE.defaultBaseUrl}/api/search?q=Creep"))
-        add(Target(CommunityBackend.MONOKENNY, "${CommunityBackend.MONOKENNY.defaultBaseUrl}/api/get-music?q=Creep&offset=0"))
-        add(Target(CommunityBackend.TRYPT, "${CommunityBackend.TRYPT.defaultBaseUrl}/api/get-music?q=Creep&offset=0", tokenCountry = "US"))
-        add(Target(CommunityBackend.SQUID, "${CommunityBackend.SQUID.defaultBaseUrl}/api/get-music?q=Creep&offset=0", tokenCountry = "US"))
     }
 
     suspend fun checkAll(

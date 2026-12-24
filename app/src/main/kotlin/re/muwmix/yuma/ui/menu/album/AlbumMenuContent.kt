@@ -27,14 +27,12 @@ internal fun AlbumMenuContent(
     album: Album,
     songs: List<Song>,
     isLocalAlbum: Boolean,
-    isInSpeedDial: Boolean,
     downloadState: Int,
     rotationAnimation: Float,
     playerConnection: PlayerConnection,
     context: Context,
     onDismiss: () -> Unit,
     onAddToPlaylist: () -> Unit,
-    onToggleSpeedDial: () -> Unit,
     onRemoveDownload: () -> Unit,
     onDownload: () -> Unit,
     onViewArtist: () -> Unit,
@@ -67,7 +65,6 @@ internal fun AlbumMenuContent(
 
         item {
             AlbumMenuPrimaryActions(
-                isInSpeedDial = isInSpeedDial,
                 onPlayNext = {
                     onDismiss()
                     playerConnection.playNext(songs.map { it.toMediaItem() })
@@ -77,7 +74,6 @@ internal fun AlbumMenuContent(
                     playerConnection.addToQueue(songs.map { it.toMediaItem() })
                 },
                 onAddToPlaylist = onAddToPlaylist,
-                onToggleSpeedDial = onToggleSpeedDial,
             )
         }
 

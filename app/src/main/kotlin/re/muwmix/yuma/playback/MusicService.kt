@@ -151,13 +151,6 @@ import re.muwmix.yuma.extensions.metadata
 import re.muwmix.yuma.extensions.setOffloadEnabled
 import re.muwmix.yuma.extensions.toEnum
 import re.muwmix.yuma.lyrics.LyricsHelper
-import re.muwmix.yuma.constants.KaraokeKey
-import re.muwmix.yuma.constants.KaraokeModelKey
-import re.muwmix.yuma.playback.karaoke.KaraokeAudioProcessor
-import re.muwmix.yuma.playback.karaoke.KaraokeModel
-import re.muwmix.yuma.playback.karaoke.KaraokeModels
-import re.muwmix.yuma.alarm.MusicAlarmPlayer
-import re.muwmix.yuma.alarm.MusicAlarms
 import re.muwmix.yuma.car.isCarAudioReady
 import re.muwmix.yuma.lyrics.LyricsPreloadManager
 import re.muwmix.yuma.lyrics.language.LyricsTranslationUseCaseImpl
@@ -234,15 +227,6 @@ class MusicService :
     lateinit var dislikeStore: re.muwmix.yuma.utils.DislikeStore
 
     @Inject
-    lateinit var aiMarkedArtistsStore: re.muwmix.yuma.aicontentfilter.AiMarkedArtistsStore
-
-    @Inject
-    lateinit var loadAiContentFilterPolicyUseCase: re.muwmix.yuma.aicontentfilter.LoadAiContentFilterPolicyUseCase
-
-    @Inject
-    lateinit var filterAiContentUseCase: re.muwmix.yuma.aicontentfilter.FilterAiContentUseCase
-
-    @Inject
     lateinit var mediaLibrarySessionCallback: MediaLibrarySessionCallback
 
     @Inject
@@ -250,9 +234,6 @@ class MusicService :
 
     @Inject
     internal lateinit var loadWidgetInsightsUseCase: LoadWidgetInsightsUseCase
-
-    @Inject
-    lateinit var sponsorBlockPlaybackController: re.muwmix.yuma.sponsorblock.SponsorBlockPlaybackController
 
     @Inject
     lateinit var equalizerService: EqualizerService
@@ -411,7 +392,10 @@ class MusicService :
             database = database,
             dataStore = dataStore,
             actualPlaybackSources = actualPlaybackSources,
-            onFlacStreamingQualityChanged = { losslessUrlCache.clear() },
+            onFlacStreamingQualityChanged = {
+                losslessUrlCache.clear()
+                losslessStreamResolver.clearNegativeCache()
+            },
         )
     }
 
@@ -962,18 +946,6 @@ class MusicService :
                 loadWidgetInsights = loadWidgetInsightsUseCase,
             )
 
-        sponsorBlockPlaybackController.attach(
-            player = player,
-            scope = scope,
-            playbackSourceProvider = { mediaId ->
-                actualPlaybackSources.value[mediaId] ?: currentPlaybackSource
-            },
-            isTransitionActive = {
-                isCrossfading || crossfadeHandoffInProgress || crossmixDirector.isTransitioning ||
-                    (isControllerInitialized && controller.transitionDeck != null)
-            },
-        )
-
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             audioManager.setAllowedCapturePolicy(android.media.AudioAttributes.ALLOW_CAPTURE_BY_ALL)
@@ -1057,13 +1029,6 @@ class MusicService :
 
     private fun observeAudioPassSettings() {
         observePureSound()
-        dataStore.data
-            .map { prefs -> prefs[KaraokeModelKey].toEnum(KaraokeModel.QUALITY).takeIf { prefs[KaraokeKey] == true } }
-            .distinctUntilChanged()
-            .collect(scope) { model ->
-                karaokeModels.use(model)
-                audioOutputs.effectRateCap = if (model == null) null else 48_000
-            }
         val labSound = audioLabStore.state.map { LabSound.of(it) }
         combine(dataStore.data, labSound, playerVolume) { prefs, lab, volume ->
             passBlockersOf(prefs, lab, volume)
@@ -1392,12 +1357,6 @@ class MusicService :
     override fun hasBluetoothConnectPermission(): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.S || checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
 
-    @Inject
-    lateinit var musicAlarms: MusicAlarms
-
-    @Inject
-    lateinit var karaokeModels: KaraokeModels
-
     override fun isCarAudioReady(): Boolean = (this as Context).isCarAudioReady()
 
     override fun registerBluetoothReceiver(receiver: BroadcastReceiver) {
@@ -1447,23 +1406,10 @@ class MusicService :
     }
 
     fun playQueue(queue: Queue, playWhenReady: Boolean = true) {
-        musicAlarmPlayer.onQueueRequested(queue)
         playQueueInternal(queue, playWhenReady)
     }
 
-    /** Ligado enquanto o despertador toca; ver [re.muwmix.yuma.playback.audio.setAlarmAudio]. */
-    internal var isAlarmAudio = false
     private var screenOffVolumeKeys: ScreenOffVolumeKeys? = null
-
-    private val musicAlarmPlayer by lazy { MusicAlarmPlayer(this) }
-
-    override fun startMusicAlarm(alarmId: String) {
-        val alarm = musicAlarms.find(alarmId) ?: return stopForegroundService()
-        musicAlarms.onFired(alarmId)
-        musicAlarmPlayer.start(alarm)
-    }
-
-    override fun stopMusicAlarm() = musicAlarmPlayer.stop()
     fun startRadioSeamlessly() = startRadioSeamlesslyInternal()
     fun clearQueue() = clearQueueInternal()
     fun onInfiniteQueueDisabled() = onInfiniteQueueDisabledInternal()
@@ -1487,8 +1433,6 @@ class MusicService :
     fun toggleLike() = toggleLikeInternal()
     fun toggleDislike(songId: String) = toggleDislikeInternal(songId)
     fun setDislike(songId: String, disliked: Boolean) = setDislikeInternal(songId, disliked)
-    fun markArtistAsAi(artistId: String?, artistName: String) = markArtistAsAiInternal(artistId, artistName)
-    fun unmarkArtistAsAi(artistId: String?, artistName: String) = unmarkArtistAsAiInternal(artistId, artistName)
     fun toggleStartRadio() = toggleStartRadioInternal()
 
     internal fun decodeBandLevelsMb(raw: String?): List<Int> = audioPolicyHolder.decodeBandLevelsMb(raw)
@@ -1610,7 +1554,6 @@ class MusicService :
             audioPass = audioPass,
             crossmixProcessor = crossmixProcessor,
             streamInspector = streamInspector,
-            karaoke = if (::karaokeModels.isInitialized) KaraokeAudioProcessor { karaokeModels.current } else null,
         )
     }
 
@@ -1644,7 +1587,6 @@ class MusicService :
             isBecomingNoisyRegistered = false
         }
         SpotifyPlaceholders.isOnline = { true }
-        sponsorBlockPlaybackController.detach()
         serviceLifecycle.onDestroy {
             super.onDestroy()
         }
@@ -1775,7 +1717,6 @@ class MusicService :
     override fun removePlayerListeners() {
         localPlayer.removeListener(playerListeners.audioEffectPlayerListener)
         player.removeListener(playerListeners)
-        musicAlarmPlayer.finish()
         player.removeListener(sleepTimer)
     }
 

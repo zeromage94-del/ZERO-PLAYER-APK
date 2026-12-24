@@ -51,19 +51,12 @@ import kotlinx.coroutines.withContext
 import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.DownloadService
 import re.muwmix.yuma.R
-import re.muwmix.yuma.constants.SpeedDialSongIdsKey
 import re.muwmix.yuma.download.FlacDownloader
 import re.muwmix.yuma.playback.ExoDownloadService
 import re.muwmix.yuma.spotify.toPlaceholderMetadata
 import re.muwmix.yuma.ui.main.LocalDownloadUtil
 import re.muwmix.yuma.ui.main.LocalSyncUtils
 import re.muwmix.yuma.utils.LikeSourceResolver
-import re.muwmix.yuma.utils.SpeedDialPin
-import re.muwmix.yuma.utils.SpeedDialPinType
-import re.muwmix.yuma.utils.parseSpeedDialPins
-import re.muwmix.yuma.utils.rememberPreference
-import re.muwmix.yuma.utils.serializeSpeedDialPins
-import re.muwmix.yuma.utils.toggleSpeedDialPin
 import java.time.LocalDateTime
 import re.muwmix.yuma.constants.ListThumbnailSize
 import re.muwmix.yuma.constants.ThumbnailCornerRadius
@@ -168,10 +161,6 @@ fun SpotifyTrackMenu(
     val librarySong = placeholderSong ?: matchedSong
     val inLibrary = librarySong?.song?.inLibrary != null
 
-    val (speedDialSongIds, onSpeedDialSongIdsChange) = rememberPreference(SpeedDialSongIdsKey, "")
-    val speedDialPins = remember(speedDialSongIds) { parseSpeedDialPins(speedDialSongIds) }
-    val pinId = matchedYoutubeId ?: placeholderMeta?.id
-    val isInSpeedDial = pinId != null && speedDialPins.any { it.type == SpeedDialPinType.SONG && it.id == pinId }
     var showAddToPlaylist by rememberSaveable { mutableStateOf(false) }
     var showArtistPicker by rememberSaveable { mutableStateOf(false) }
 
@@ -438,32 +427,7 @@ fun SpotifyTrackMenu(
                             }
                         },
                         index = 0,
-                        count = 2,
-                    )
-                    NewMenuItem(
-                        headlineContent = {
-                            Text(text = stringResource(if (isInSpeedDial) R.string.remove_from_speed_dial else R.string.pin_to_speed_dial))
-                        },
-                        leadingContent = {
-                            Icon(
-                                painter = painterResource(if (isInSpeedDial) R.drawable.bookmark_filled else R.drawable.bookmark),
-                                contentDescription = null,
-                            )
-                        },
-                        onClick = {
-                            val id = pinId ?: return@NewMenuItem
-                            scope.launch {
-                                if (!isInSpeedDial && id == placeholderMeta.id) {
-                                    withContext(Dispatchers.IO) { database.withTransaction { insert(placeholderMeta) } }
-                                }
-                                onSpeedDialSongIdsChange(
-                                    serializeSpeedDialPins(toggleSpeedDialPin(speedDialPins, SpeedDialPin(type = SpeedDialPinType.SONG, id = id))),
-                                )
-                                onDismiss()
-                            }
-                        },
-                        index = 1,
-                        count = 2,
+                        count = 1,
                     )
                 }
             }

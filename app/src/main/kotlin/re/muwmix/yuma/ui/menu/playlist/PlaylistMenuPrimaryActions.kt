@@ -24,30 +24,22 @@ import re.muwmix.yuma.playback.PlayerConnection
 import re.muwmix.yuma.playback.queues.YouTubeQueue
 import re.muwmix.yuma.ui.component.MenuSurfaceSection
 import re.muwmix.yuma.ui.component.NewMenuItem
-import re.muwmix.yuma.utils.SpeedDialPin
-import re.muwmix.yuma.utils.serializeSpeedDialPins
-import re.muwmix.yuma.utils.toggleSpeedDialPin
 
 @Composable
 internal fun PlaylistMenuPrimaryListItems(
     playlist: Playlist,
     songs: List<Song>,
-    isInSpeedDial: Boolean,
-    playlistPin: SpeedDialPin,
-    speedDialPins: List<SpeedDialPin>,
     editable: Boolean,
     autoPlaylist: Boolean?,
     downloadPlaylist: Boolean?,
     playerConnection: PlayerConnection,
     coroutineScope: CoroutineScope,
-    onSpeedDialSongIdsChange: (String) -> Unit,
     onDismiss: () -> Unit,
     onShowEditDialog: () -> Unit,
     onShowAssignTagsDialog: () -> Unit,
 ) {
     val actionItemCount =
         (if (playlist.playlist.browseId != null) 1 else 0) +
-            1 +
             1 +
             1 +
             (if (editable && autoPlaylist != true) 1 else 0) +
@@ -115,34 +107,6 @@ internal fun PlaylistMenuPrimaryListItems(
             count = actionItemCount,
         )
 
-        NewMenuItem(
-            headlineContent = {
-                Text(
-                    text =
-                        stringResource(
-                            if (isInSpeedDial) {
-                                R.string.remove_from_speed_dial
-                            } else {
-                                R.string.pin_to_speed_dial
-                            },
-                        ),
-                )
-            },
-            leadingContent = {
-                Icon(
-                    painter = painterResource(if (isInSpeedDial) R.drawable.bookmark_filled else R.drawable.bookmark),
-                    contentDescription = null,
-                )
-            },
-            onClick = {
-                val updatedPins = toggleSpeedDialPin(speedDialPins, playlistPin)
-                onSpeedDialSongIdsChange(serializeSpeedDialPins(updatedPins))
-                onDismiss()
-            },
-            index = browseIdOffset + 2,
-            count = actionItemCount,
-        )
-
         if (editable && autoPlaylist != true) {
             NewMenuItem(
                 headlineContent = { Text(text = stringResource(R.string.edit)) },
@@ -153,7 +117,7 @@ internal fun PlaylistMenuPrimaryListItems(
                     )
                 },
                 onClick = onShowEditDialog,
-                index = browseIdOffset + 3,
+                index = browseIdOffset + 2,
                 count = actionItemCount,
             )
         }
@@ -168,7 +132,7 @@ internal fun PlaylistMenuPrimaryListItems(
                     )
                 },
                 onClick = onShowAssignTagsDialog,
-                index = browseIdOffset + 3 + (if (editable && autoPlaylist != true) 1 else 0),
+                index = browseIdOffset + 2 + (if (editable && autoPlaylist != true) 1 else 0),
                 count = actionItemCount,
             )
         }

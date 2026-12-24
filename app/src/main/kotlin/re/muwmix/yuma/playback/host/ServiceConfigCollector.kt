@@ -30,8 +30,14 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import re.muwmix.yuma.constants.AudioQuality
 import re.muwmix.yuma.constants.AudioQualityKey
+import re.muwmix.yuma.constants.CommunityCustomServerUrlKey
+import re.muwmix.yuma.constants.CommunityLosslessBackendKey
+import re.muwmix.yuma.constants.EnableCommunityLosslessKey
+import re.muwmix.yuma.constants.EnableQobuzKey
 import re.muwmix.yuma.constants.FlacStreamingQualityKey
+import re.muwmix.yuma.constants.LosslessProviderOrderKey
 import re.muwmix.yuma.constants.MemoryCacheToggleKey
+import re.muwmix.yuma.constants.MonochromeSessionTokenKey
 import re.muwmix.yuma.constants.PlaybackSource
 import re.muwmix.yuma.constants.PlaybackSourceKey
 import re.muwmix.yuma.constants.PlayerStreamClient
@@ -88,7 +94,17 @@ internal class ServiceConfigCollector(
         }
         scope.launch(Dispatchers.IO) {
             dataStore.data
-                .map { it[FlacStreamingQualityKey] }
+                .map { prefs ->
+                    listOf(
+                        prefs[FlacStreamingQualityKey],
+                        prefs[EnableCommunityLosslessKey],
+                        prefs[CommunityLosslessBackendKey],
+                        prefs[CommunityCustomServerUrlKey],
+                        prefs[MonochromeSessionTokenKey],
+                        prefs[EnableQobuzKey],
+                        prefs[LosslessProviderOrderKey],
+                    )
+                }
                 .distinctUntilChanged()
                 .drop(1)
                 .collect {

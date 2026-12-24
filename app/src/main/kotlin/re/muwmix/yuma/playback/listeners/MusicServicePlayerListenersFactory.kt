@@ -21,12 +21,10 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
-import re.muwmix.yuma.aicontentfilter.AiContentFilterPolicy
 import re.muwmix.yuma.audiodsp.CrossfadeTarget
 import re.muwmix.yuma.db.MusicDatabase
 import re.muwmix.yuma.extensions.metadata
 import re.muwmix.yuma.models.MediaMetadata
-import re.muwmix.yuma.playback.queues.filterAiContent
 import re.muwmix.yuma.playback.crossfade.kickOffTrackAnalysis
 import re.muwmix.yuma.playback.crossfade.kickOffUpcomingTrackAnalysis
 import re.muwmix.yuma.playback.crossfade.recheckCacheReadinessForCurrentAndNext
@@ -61,26 +59,6 @@ internal fun MusicService.createMusicServicePlayerListeners(): MusicServicePlaye
             override suspend fun saveQueueToDisk() = service.saveQueueToDisk()
             override fun applyCurrentFirstShuffleOrder() = service.applyCurrentFirstShuffleOrder()
             override fun isDisliked(songId: String): Boolean = service.dislikeStore.isDisliked(songId)
-            override fun isArtistMarkedAsAi(mediaItem: MediaItem?): Boolean {
-                if (mediaItem == null) return false
-                val meta = mediaItem.metadata
-                if (meta != null) {
-                    return meta.artists.any { artist ->
-                        service.aiMarkedArtistsStore.isArtistMarked(artist.id, artist.name)
-                    }
-                }
-                val fallbackArtist = mediaItem.mediaMetadata.artist?.toString()?.trim().orEmpty()
-                return fallbackArtist.isNotEmpty() && service.aiMarkedArtistsStore.isArtistMarked(null, fallbackArtist)
-            }
-            override suspend fun loadAiContentFilterPolicy(): AiContentFilterPolicy =
-                service.loadAiContentFilterPolicyUseCase()
-            override fun filterAiMediaItems(
-                items: List<MediaItem>,
-                policy: AiContentFilterPolicy,
-            ): List<MediaItem> =
-                items.filterAiContent { metadata ->
-                    service.filterAiContentUseCase.matchesMediaMetadata(metadata, policy)
-                }
         }
     val historyDelegate =
         re.muwmix.yuma.playback.history.PlaybackHistoryTracker.createHistoryDelegate(service)
