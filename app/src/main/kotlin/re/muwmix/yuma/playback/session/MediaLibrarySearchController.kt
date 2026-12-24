@@ -37,6 +37,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import re.muwmix.yuma.R
 import re.muwmix.yuma.car.CarVoiceCommand
 import re.muwmix.yuma.car.CarVoiceCommandParser
+import re.muwmix.yuma.car.CarVoiceMusicFilter
 import re.muwmix.yuma.constants.SongSortType
 import re.muwmix.yuma.db.MusicDatabase
 import re.muwmix.yuma.db.entities.Song
@@ -372,8 +373,20 @@ internal class MediaLibrarySearchController
             val scoredDownloads = searchPlayableDownloadedSongsScored(cleanQuery, previewSize)
             if (offlineOnly) return scoredDownloads.map { it.first }.take(previewSize)
 
-            // Usa a busca principal do YouTube Music (searchSummary deslogado = "Principal resultado" / maior referência)
-            // combinada com FILTER_SONG para sempre priorizar a música mais famosa (ex.: "Stronger" -> referência principal).
+            val topDownload = scoredDownloads.firstOrNull()
+
+            // Se não há música baixada com match exato e o usuário falou o nome exato de uma playlist
+            // salva na biblioteca (ex.: "Sentra tocar Tudão" sem dizer "playlist"), toca a playlist!
+            if (!preferOnline && (topDownload == null || topDownload.second < 240)) {
+                val exactPlaylistItems = findExactSavedPlaylistItems(cleanQuery, previewSize)
+                if (exactPlaylistItems.isNotEmpty()) {
+                    return exactPlaylistItems
+                }
+            }
+
+            // Busca estritamente musical no YouTube Music:
+            // - Em searchSummary, aceita apenas isTopResults e prateleiras de Músicas (bloqueando Episódios/Podcasts/Vídeos).
+            // - Filtra todos os resultados via CarVoiceMusicFilter (sem podcasts, sem "história da música", sem idiomas não-latinos).
             val onlineSongs =
                 runCatching {
                     withTimeoutOrNull(6_000L.milliseconds) {
@@ -386,8 +399,10 @@ internal class MediaLibrarySearchController
                                             .getOrNull()
                                             ?.summaries
                                             .orEmpty()
+                                            .filter { CarVoiceMusicFilter.isAllowedSummaryShelf(it.title, it.isTopResults) }
                                             .flatMap { it.items }
                                             .filterIsInstance<SongItem>()
+                                            .filter { song -> song.isValidVoiceMusic(cleanQuery) }
                                     }.getOrDefault(emptyList())
                                 }
                             val filterSongsDeferred =
@@ -402,11 +417,12 @@ internal class MediaLibrarySearchController
                                             ?.items
                                             .orEmpty()
                                             .filterIsInstance<SongItem>()
+                                            .filter { song -> song.isValidVoiceMusic(cleanQuery) }
                                     }.getOrDefault(emptyList())
                                 }
                             val summaryHits = summaryDeferred.await()
                             val songHits = filterSongsDeferred.await()
-                            (summaryHits + songHits).distinctBy { it.id }.take(previewSize)
+                            (summaryHits + songHits).distinctBy { it.id }.take(VOICE_ONLINE_QUEUE_LIMIT)
                         }
                     }.orEmpty()
                 }.getOrDefault(emptyList())
@@ -421,18 +437,24 @@ internal class MediaLibrarySearchController
             onlineMediaItems.forEach { onlineSearchItemCache[it.mediaId] = it }
 
             val downloadedItems = scoredDownloads.map { it.first }
-            val topDownload = scoredDownloads.firstOrNull()
             val topOnline = onlineSongs.firstOrNull()
 
-            // Se o Principal Resultado do YouTube já existe nos seus downloads, promove o download FLAC para #1.
+            // Se o Principal Resultado do YouTube já existe nos seus downloads (mesmo com sufixo Official Video/Remaster),
+            // promove o download FLAC/local para #1 para tocar offline sem gastar internet!
             val topOnlineDownloadedMatch =
                 if (!preferOnline && topOnline != null) {
                     val ytKey = voiceTrackKey(topOnline.title, topOnline.artists.joinToString(", ") { it.name })
+                    val ytCleanTitle = CarVoiceMusicFilter.cleanTitleForLocalMatch(topOnline.title)
+                    val ytCleanArtist = CarVoiceCommandParser.normalize(topOnline.artists.firstOrNull()?.name.orEmpty())
                     downloadedItems.firstOrNull { item ->
-                        voiceTrackKey(
-                            item.mediaMetadata.title?.toString().orEmpty(),
-                            item.mediaMetadata.artist?.toString().orEmpty(),
-                        ) == ytKey
+                        val localTitle = item.mediaMetadata.title?.toString().orEmpty()
+                        val localArtist = item.mediaMetadata.artist?.toString().orEmpty()
+                        voiceTrackKey(localTitle, localArtist) == ytKey ||
+                            (
+                                ytCleanTitle.isNotBlank() &&
+                                    CarVoiceMusicFilter.cleanTitleForLocalMatch(localTitle) == ytCleanTitle &&
+                                    (ytCleanArtist.isBlank() || CarVoiceCommandParser.normalize(localArtist).contains(ytCleanArtist))
+                                )
                     }
                 } else {
                     null
@@ -442,16 +464,41 @@ internal class MediaLibrarySearchController
                 when {
                     preferOnline -> dedupeVoiceMediaItems(onlineMediaItems + downloadedItems)
                     topOnlineDownloadedMatch != null ->
-                        dedupeVoiceMediaItems(listOf(topOnlineDownloadedMatch) + onlineMediaItems + downloadedItems)
-                    // Match exato/forte nos downloads (ex.: título exato ou título + artista baixados): toca FLAC offline em #1.
-                    topDownload != null && topDownload.second >= 260 ->
+                        dedupeVoiceMediaItems(listOf(topOnlineDownloadedMatch) + downloadedItems + onlineMediaItems)
+                    // Match forte nos downloads (título exato, prefixo ou título+artista baixados): toca FLAC/local offline em #1!
+                    topDownload != null && topDownload.second >= 200 ->
                         dedupeVoiceMediaItems(downloadedItems + onlineMediaItems)
-                    // Busca genérica (ex.: só "Stronger") sem match exato nos downloads: prioriza a maior referência do YouTube!
+                    // Busca genérica sem match forte nos downloads: prioriza o Principal Resultado musical filtrado do YouTube.
                     onlineMediaItems.isNotEmpty() ->
                         dedupeVoiceMediaItems(onlineMediaItems + downloadedItems)
                     else -> downloadedItems
                 }
             return ordered.take(previewSize)
+        }
+
+        private fun SongItem.isValidVoiceMusic(query: String): Boolean {
+            val artistStr = artists.joinToString(", ") { it.name }
+            val mvType = endpoint?.watchEndpointMusicSupportedConfigs?.watchEndpointMusicConfig?.musicVideoType
+            return CarVoiceMusicFilter.isValidMusicTrack(
+                title = title,
+                artist = artistStr,
+                album = album?.name,
+                durationSec = duration,
+                musicVideoType = mvType,
+                query = query,
+            )
+        }
+
+        private suspend fun findExactSavedPlaylistItems(
+            query: String,
+            previewSize: Int,
+        ): List<MediaItem> {
+            val normQuery = CarVoiceCommandParser.normalize(query)
+            if (normQuery.length < 3) return emptyList()
+            val savedPlaylists = runCatching { database.playlistsByCreateDateAsc().first() }.getOrDefault(emptyList())
+            val exact = savedPlaylists.firstOrNull { CarVoiceCommandParser.normalize(it.title) == normQuery } ?: return emptyList()
+            val songs = runCatching { database.playlistSongs(exact.id).first() }.getOrDefault(emptyList())
+            return songs.take(previewSize).map { it.song.toMediaItem() }
         }
 
         private suspend fun resolveVoicePlaylistItems(
@@ -724,7 +771,7 @@ internal class MediaLibrarySearchController
         }
 
         private fun voiceTrackKey(title: String, artist: String): String =
-            "${CarVoiceCommandParser.normalize(title)}|${CarVoiceCommandParser.normalize(artist.substringBefore(','))}"
+            "${CarVoiceMusicFilter.cleanTitleForLocalMatch(title)}|${CarVoiceCommandParser.normalize(artist.substringBefore(','))}"
 
         fun searchSongIdentity(item: MediaItem): String = item.mediaId.removePrefix("${MediaLibraryTreeConstants.SONG}/")
 
@@ -822,5 +869,6 @@ internal class MediaLibrarySearchController
         companion object {
             private const val SEARCH_CACHE_TTL_MS = 30_000L
             private const val ONLINE_ALBUM_ARTIST_LIMIT = 6
+            private const val VOICE_ONLINE_QUEUE_LIMIT = 15
         }
     }

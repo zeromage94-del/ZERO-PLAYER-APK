@@ -264,4 +264,129 @@ class CarVoiceAndAudioTest {
         assertFalse(nightDetector.onLightSample(lux = 1f, nowMs = 1_100L))
         assertFalse(nightDetector.onLightSample(lux = 5f, nowMs = 1_250L))
     }
+
+    @Test
+    fun `voice music filter blocks podcasts, commentary, Arabic or Hindi shows, fan edits, and slowed remixes while keeping real songs`() {
+        // Casos reais dos logs do usuário
+        assertFalse(
+            CarVoiceMusicFilter.isValidMusicTrack(
+                title = "Diljit Dosanjh ने Coldplay को लेकर उठाए सवाल! Indian Artists पर ही पाबंदी क्यों? | EP 06",
+                artist = "26 de nov.",
+                album = "Filmy Pol Khol",
+                durationSec = null,
+                query = "coldplay",
+            ),
+        )
+        assertFalse(
+            CarVoiceMusicFilter.isValidMusicTrack(
+                title = "بودكاست عن أغنية Coldplay Fix You",
+                artist = "قناة بودكاست",
+                album = null,
+                durationSec = 240,
+                query = "fix you coldplay",
+            ),
+        )
+        assertFalse(
+            CarVoiceMusicFilter.isValidMusicTrack(
+                title = "Chris Martin, Dakota at Oval Maidan | Cyrus ft. Punit Pania #comedypodcast #coldplay #chrismartin",
+                artist = "22 de jan. de 2025",
+                album = "Ask Me Anything - Cyrus Says",
+                durationSec = null,
+                query = "coldplay",
+            ),
+        )
+        assertFalse(
+            CarVoiceMusicFilter.isValidMusicTrack(
+                title = "Fix You: A História da música do Coldplay",
+                artist = "20 de set. de 2024",
+                album = "Supertramp Revelado: A Profunda Mensagem de The Logical Song",
+                durationSec = 420,
+                query = "fix you coldplay",
+            ),
+        )
+        assertFalse(
+            CarVoiceMusicFilter.isValidMusicTrack(
+                title = "Best of Coldplay ♡ [Coldplay Concert Setlist]",
+                artist = "𝓯𝓪𝓷 𝓮𝓭𝓲𝓽𝓼",
+                album = null,
+                durationSec = 3600,
+                query = "coldplay",
+            ),
+        )
+        assertFalse(
+            CarVoiceMusicFilter.isValidMusicTrack(
+                title = "montagem tudao (extreme slowed)",
+                artist = "benzo, pxtrick",
+                album = null,
+                durationSec = 97,
+                query = "tudao",
+            ),
+        )
+        // Se o usuário pediu explicitamente slowed, permite
+        assertTrue(
+            CarVoiceMusicFilter.isValidMusicTrack(
+                title = "montagem tudao (extreme slowed)",
+                artist = "benzo, pxtrick",
+                album = null,
+                durationSec = 97,
+                query = "montagem tudao slowed",
+            ),
+        )
+
+        // Músicas reais sempre passam
+        assertTrue(
+            CarVoiceMusicFilter.isValidMusicTrack(
+                title = "Fix You",
+                artist = "Coldplay",
+                album = "X&Y",
+                durationSec = 295,
+                musicVideoType = "MUSIC_VIDEO_TYPE_ATV",
+                query = "fix you coldplay",
+            ),
+        )
+        assertTrue(
+            CarVoiceMusicFilter.isValidMusicTrack(
+                title = "Fluorescent Adolescent",
+                artist = "Arctic Monkeys",
+                album = "Favourite Worst Nightmare",
+                durationSec = 183,
+                musicVideoType = "MUSIC_VIDEO_TYPE_ATV",
+                query = "fluorescent adolescent",
+            ),
+        )
+
+        // Prateleiras permitidas vs bloqueadas
+        assertTrue(CarVoiceMusicFilter.isAllowedSummaryShelf("", isTopResults = true))
+        assertTrue(CarVoiceMusicFilter.isAllowedSummaryShelf("Músicas", isTopResults = false))
+        assertTrue(CarVoiceMusicFilter.isAllowedSummaryShelf("Songs", isTopResults = false))
+        assertFalse(CarVoiceMusicFilter.isAllowedSummaryShelf("Episódios", isTopResults = false))
+        assertFalse(CarVoiceMusicFilter.isAllowedSummaryShelf("Podcasts", isTopResults = false))
+        assertFalse(CarVoiceMusicFilter.isAllowedSummaryShelf("Vídeos", isTopResults = false))
+
+        // Limpeza de título para casar YouTube com FLAC baixado
+        assertEquals(
+            "the scientist",
+            CarVoiceMusicFilter.cleanTitleForLocalMatch("The Scientist (Official Video)"),
+        )
+        assertEquals(
+            "viva la vida",
+            CarVoiceMusicFilter.cleanTitleForLocalMatch("Viva La Vida (Remastered HD)"),
+        )
+
+        // Política de bypass de FLAC no Modo Carro (streaming leve)
+        assertTrue(
+            re.muwmix.yuma.playback.resolvers.shouldBypassFlac(
+                lowData = false,
+                metered = false,
+                carLightweightStreaming = true,
+            ),
+        )
+        assertFalse(
+            re.muwmix.yuma.playback.resolvers.shouldBypassFlac(
+                lowData = false,
+                metered = true,
+                carLightweightStreaming = false,
+            ),
+        )
+    }
 }

@@ -3,6 +3,14 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.68
+- **Modo Carro — apenas música na busca por voz (fim de podcasts, comentários e outros idiomas):**
+  - Novo `CarVoiceMusicFilter` integrado ao `MediaLibrarySearchController`: restringe o `searchSummary` às prateleiras musicais (descartando *"Episódios"*, *"Podcasts"* e *"Vídeos"*) e bloqueia episódios com data no campo de artista, podcasts em alfabetos não-latinos (árabe, hindi/devanagari, cirílico, CJK) em buscas latinas, programas de *"história da música"*/comentários/entrevistas/reações, compilações de fãs e edições `slowed + reverb` não solicitadas.
+  - Reconhecimento aprimorado das **músicas e playlists já baixadas**: limpeza de sufixos (`Official Video`, `Remastered`, `HD`) ao cruzar resultados do YouTube com sua biblioteca local/FLAC, limiar ajustado para priorizar downloads offline sem gastar internet, e detecção automática de playlists salvas mesmo quando ditas sem a palavra *"playlist"* (ex.: `"Sentra, tocar Tudão"`).
+- **Modo Carro — streaming econômico do YouTube + fim dos engasgos:**
+  - **Streaming leve no Modo Carro (ativo por padrão em `Configurações → Modo Carro`):** músicas já baixadas continuam tocando **100% offline em FLAC/local**, enquanto faixas online pulam a resolução FLAC (eliminando esperas de 7–8s e alto consumo de dados) e tocam direto no streaming leve do YouTube (~128 kbps), sem pré-download agressivo em rede móvel.
+  - **Fim da tempestade de letras e micro-engasgos no Modo Carro:** pausados o `LyricsPreloadManager` e a busca automática de letras enquanto o Modo Carro está aberto (além de retorno imediato no `LyricsHelper` quando o provedor primário já devolve letra sincronizada), janelas mais longas no `CarVoiceWakeListener` para reduzir reinícios no Bluetooth, coleta preguiçosa da gaveta de playlists e debounce ampliado (`750 ms`) nos widgets Glance.
+
 ## 2.0.67
 - **Modo Carro — ativação por voz `"Sentra"` + Google Voz e gestos corrigidos:**
   - **Palavra de ativação `"Sentra"` funcionando de verdade:** restaurado o `CarVoiceWakeListener` com permissão `RECORD_AUDIO` e `<queries>` de `RecognitionService`/`RECOGNIZE_SPEECH` (essenciais no Android 11–17 / Galaxy S25+), usando reconhecedor on-device (SODA) quando disponível com fallback automático para o padrão do sistema e pausa limpa do microfone antes de abrir o Google Voz.

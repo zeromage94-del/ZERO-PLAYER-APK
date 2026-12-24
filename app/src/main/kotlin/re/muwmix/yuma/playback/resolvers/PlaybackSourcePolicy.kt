@@ -2,8 +2,11 @@ package re.muwmix.yuma.playback.resolvers
 
 import re.muwmix.yuma.constants.PlaybackSource
 
-internal fun shouldBypassFlac(lowData: Boolean, metered: Boolean): Boolean =
-    lowData && metered
+internal fun shouldBypassFlac(
+    lowData: Boolean,
+    metered: Boolean,
+    carLightweightStreaming: Boolean = false,
+): Boolean = (lowData && metered) || carLightweightStreaming
 
 internal fun effectiveSource(
     source: PlaybackSource,

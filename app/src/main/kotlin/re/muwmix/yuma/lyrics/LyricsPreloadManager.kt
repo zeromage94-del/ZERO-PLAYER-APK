@@ -18,6 +18,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import re.muwmix.yuma.ai.hasAiKey
+import re.muwmix.yuma.car.CarMode
 import re.muwmix.yuma.constants.LowDataModeKey
 import re.muwmix.yuma.constants.PreTranslateNextLyricsKey
 import re.muwmix.yuma.constants.PreloadQueueLyricsEnabledKey
@@ -60,6 +61,8 @@ class LyricsPreloadManager
             queue: List<MediaMetadata>,
         ) {
             preloadJob?.cancel()
+            // O Modo Carro não exibe letras: evita dezenas de requisições HTTP em segundo plano na estrada.
+            if (CarMode.isOpen.value) return
 
             preloadJob =
                 scope.launch {

@@ -297,7 +297,11 @@ class LyricsHelper
                         pending.remove(primaryJob)
                         if (primaryResult != null) {
                             best = primaryResult
-                            if (primaryResult.quality == WORD_SYNCED_QUALITY) {
+                            // Se o provedor #1 já devolveu letra sincronizada (palavra ou linha),
+                            // retorna de imediato sem disparar Unison/LrcLib/YouTube em cascata.
+                            if (primaryResult.quality == WORD_SYNCED_QUALITY ||
+                                (!waitForSynced && primaryResult.quality > PLAIN_QUALITY)
+                            ) {
                                 return@supervisorScope primaryResult.lyrics
                             }
                         }

@@ -232,7 +232,7 @@ class CarVoiceWakeListener(
                         return
                     }
 
-                    scheduleRestart(delayMs = 450L, recreate = false)
+                    scheduleRestart(delayMs = IDLE_RESTART_MS, recreate = false)
                 }
 
                 override fun onError(error: Int) {
@@ -240,7 +240,7 @@ class CarVoiceWakeListener(
                     cancelPendingSettle()
                     if (handledCurrentUtterance) {
                         handledCurrentUtterance = false
-                        scheduleRestart(delayMs = 500L, recreate = false)
+                        scheduleRestart(delayMs = IDLE_RESTART_MS, recreate = false)
                         return
                     }
                     Timber.tag(TAG).d("SpeechRecognizer onError=%d onDevice=%s", error, usingOnDevice)
@@ -249,7 +249,7 @@ class CarVoiceWakeListener(
                         SpeechRecognizer.ERROR_SPEECH_TIMEOUT,
                         -> {
                             consecutiveErrors = 0
-                            scheduleRestart(delayMs = 450L, recreate = false)
+                            scheduleRestart(delayMs = IDLE_RESTART_MS, recreate = false)
                         }
                         SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
                             stop()
@@ -293,9 +293,9 @@ class CarVoiceWakeListener(
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag)
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, languageTag)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 4_500L)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 3_500L)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 8_000L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 10_000L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 8_000L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 20_000L)
                 if (usingOnDevice) {
                     putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
                 }
@@ -344,6 +344,7 @@ class CarVoiceWakeListener(
         const val WAKE_ONLY_SETTLE_MS = 950L
         const val INSTANT_ACTION_SETTLE_MS = 450L
         const val QUERY_SETTLE_MS = 1_150L
-        const val POST_COMMAND_RESTART_MS = 900L
+        const val POST_COMMAND_RESTART_MS = 1_200L
+        const val IDLE_RESTART_MS = 1_200L
     }
 }

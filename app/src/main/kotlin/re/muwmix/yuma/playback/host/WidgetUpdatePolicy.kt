@@ -16,7 +16,7 @@ import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
 
-internal const val WIDGET_UPDATE_DEBOUNCE_MS = 250L
+internal const val WIDGET_UPDATE_DEBOUNCE_MS = 750L
 internal const val WIDGET_PROGRESS_INTERVAL_MS = 15_000L
 private const val MIN_VISIBLE_PROGRESS = 0.01f
 private const val MAX_PALETTE_SIDE_PX = 128

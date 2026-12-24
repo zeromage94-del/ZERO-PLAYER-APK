@@ -38,6 +38,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import re.muwmix.yuma.R
+import re.muwmix.yuma.car.CarMode
 import re.muwmix.yuma.extensions.SilentHandler
 import re.muwmix.yuma.playback.MusicService
 import re.muwmix.yuma.utils.reportException
@@ -79,12 +80,13 @@ internal class MusicServiceWidgetUpdater(
                     delay(WIDGET_PROGRESS_INTERVAL_MS)
                     val progress = player.playbackProgress()
                     val worthIt =
-                        shouldPushWidgetProgress(
-                            installed = hasProgressWidget(),
-                            interactive = isScreenOn(),
-                            shown = shownProgress,
-                            current = progress,
-                        )
+                        !CarMode.isOpen.value &&
+                            shouldPushWidgetProgress(
+                                installed = hasProgressWidget(),
+                                interactive = isScreenOn(),
+                                shown = shownProgress,
+                                current = progress,
+                            )
                     // Outside this job: a pause cancels it, and must not stop an update half way.
                     if (worthIt) scope.launch(SilentHandler) { updates.exclusive { updateProgress(progress) } }
                 }

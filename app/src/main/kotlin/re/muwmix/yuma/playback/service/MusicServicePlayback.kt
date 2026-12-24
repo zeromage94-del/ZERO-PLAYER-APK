@@ -18,7 +18,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import re.muwmix.yuma.MainActivity
+import re.muwmix.yuma.car.CarMode
 import re.muwmix.yuma.constants.AutoSkipNextOnErrorKey
+import re.muwmix.yuma.constants.CarLightweightStreamingKey
 import re.muwmix.yuma.constants.PlaybackSource
 import re.muwmix.yuma.constants.PlayerStreamClient
 import re.muwmix.yuma.extensions.directorySizeBytes
@@ -63,6 +65,9 @@ import timber.log.Timber
 import java.io.IOException
 import java.io.InterruptedIOException
 
+internal fun MusicService.isCarLightweightStreamingActive(): Boolean =
+    CarMode.isOpen.value && dataStore.get(CarLightweightStreamingKey, true)
+
 internal fun MusicService.resolvePlaybackDataSpec(
     dataSpec: DataSpec,
     allowCacheShortCircuit: Boolean,
@@ -85,7 +90,8 @@ internal fun MusicService.resolvePlaybackDataSpec(
             return localDataSpec
         }
         val canUseYouTubeDownload =
-            allowCacheShortCircuit && (currentPlaybackSource == PlaybackSource.YT_MUSIC || connectivityManager.activeNetwork == null)
+            allowCacheShortCircuit &&
+                (currentPlaybackSource == PlaybackSource.YT_MUSIC || isCarLightweightStreamingActive() || connectivityManager.activeNetwork == null)
         if (canUseYouTubeDownload) {
             downloadedYouTubeIdFor(dataSpec, mediaId)?.let { youtubeId ->
                 Timber.tag("PlaybackTiming").i("[$mediaId] already downloaded as $youtubeId")
@@ -110,7 +116,13 @@ internal fun MusicService.resolvePlaybackDataSpec(
         // tenta resolver direto pelos metadados/ISRC do Spotify ANTES de buscar no YouTube Music
         // (YouTube fica estritamente como fallback final caso a faixa não exista no catálogo).
         val isMeteredSpotify = connectivityManager.isActiveNetworkMetered
-        val bypassPrimarySpotify = shouldBypassFlac(lowData = isLowDataEnabled, metered = isMeteredSpotify)
+        val carLightweightSpotify = isCarLightweightStreamingActive()
+        val bypassPrimarySpotify =
+            shouldBypassFlac(
+                lowData = isLowDataEnabled,
+                metered = isMeteredSpotify,
+                carLightweightStreaming = carLightweightSpotify,
+            )
         var triedPrimarySpotifyDirect = false
         if (
             !skipPrimaryFlac &&
@@ -284,7 +296,13 @@ internal fun MusicService.resolvePlaybackDataSpec(
 
     val isMeteredConnection = connectivityManager.isActiveNetworkMetered
     val lowDataEnabled = isLowDataEnabled
-    val shouldBypassFlac = shouldBypassFlac(lowData = lowDataEnabled, metered = isMeteredConnection)
+    val carLightweightStreaming = isCarLightweightStreamingActive()
+    val shouldBypassFlac =
+        shouldBypassFlac(
+            lowData = lowDataEnabled,
+            metered = isMeteredConnection,
+            carLightweightStreaming = carLightweightStreaming,
+        )
     val effectiveSource = if (currentSource == PlaybackSource.YT_MUSIC) {
         PlaybackSource.YT_MUSIC
     } else {
@@ -346,7 +364,10 @@ internal fun MusicService.resolvePlaybackDataSpec(
 
     val ytResolveStart = android.os.SystemClock.elapsedRealtime()
     val playbackData = resolveYtPlaybackResponse(
-        mediaId = mediaId, shouldBypassFlac = shouldBypassFlac, isMeteredConnection = isMeteredConnection
+        mediaId = mediaId,
+        shouldBypassFlac = shouldBypassFlac,
+        isMeteredConnection = isMeteredConnection,
+        carLightweightStreaming = carLightweightStreaming,
     )
     Timber.tag("PlaybackTiming").i(
         "[$mediaId] YT RESOLVE COMPLETED in ${android.os.SystemClock.elapsedRealtime() - ytResolveStart}ms (Total: ${android.os.SystemClock.elapsedRealtime() - startTime}ms)"

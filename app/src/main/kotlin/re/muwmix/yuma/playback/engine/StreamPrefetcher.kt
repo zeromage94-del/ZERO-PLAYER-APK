@@ -24,6 +24,7 @@ import androidx.media3.datasource.cache.*
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.firstOrNull
+import re.muwmix.yuma.car.CarMode
 import re.muwmix.yuma.constants.*
 import re.muwmix.yuma.db.MusicDatabase
 import re.muwmix.yuma.db.entities.*
@@ -182,11 +183,17 @@ internal class StreamPrefetcher(
         val activeNetwork = cm.activeNetwork ?: return
         val caps = cm.getNetworkCapabilities(activeNetwork) ?: return
         val isMetered = cm.isActiveNetworkMetered || caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
-        if (isMetered && delegate.isLowDataModeActive()) return
+        val carLightweight = CarMode.isOpen.value && delegate.dataStore.get(CarLightweightStreamingKey, true)
+        if (isMetered && (delegate.isLowDataModeActive() || carLightweight)) return
         if (activePrefetchMediaId == mediaId && prefetchJob?.isActive == true) return
 
         val metadata = nextMediaItem.metadata
-        val bypassFlac = shouldBypassFlac(lowData = delegate.isLowDataEnabled, metered = isMetered)
+        val bypassFlac =
+            shouldBypassFlac(
+                lowData = delegate.isLowDataEnabled,
+                metered = isMetered,
+                carLightweightStreaming = carLightweight,
+            )
         val effectiveSource = effectiveSource(source = delegate.currentPlaybackSource, shouldBypassFlac = bypassFlac)
         if (delegate.isSourceFullyCached(mediaId, effectiveSource)) return
 
@@ -305,8 +312,15 @@ internal class StreamPrefetcher(
                             ytItag = cached.itag; ytContentLength = storedFormat.contentLength
                             targetCacheKey = ytStreamCacheKey(mediaId)
                         } else {
+                            val prefetchQuality =
+                                when {
+                                    delegate.isLowDataEnabled && isMetered -> AudioQuality.LOW
+                                    carLightweight -> AudioQuality.HIGH
+                                    bypassFlac -> AudioQuality.LOW
+                                    else -> quality
+                                }
                             val res = delegate.context.retryWithoutPlaybackLoginContext {
-                                YTPlayerUtils.playerResponseForPlayback(mediaId, null, if (bypassFlac) AudioQuality.LOW else quality, cm, streamClient, isMetered, delegate.pinnedStreamFormat(mediaId))
+                                YTPlayerUtils.playerResponseForPlayback(mediaId, null, prefetchQuality, cm, streamClient, isMetered, delegate.pinnedStreamFormat(mediaId))
                             }.getOrNull()
                             if (res != null) {
                                 if (targetGeneration != prefetchTimelineGeneration.get() || !isActive) return@launch

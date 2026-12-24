@@ -38,6 +38,7 @@ import re.muwmix.yuma.constants.CarEqAutoEnabledKey
 import re.muwmix.yuma.constants.CarEqCustomCurvesJsonKey
 import re.muwmix.yuma.constants.CarEqDefaultProfileKey
 import re.muwmix.yuma.constants.CarEqDeviceMapJsonKey
+import re.muwmix.yuma.constants.CarLightweightStreamingKey
 import re.muwmix.yuma.constants.CarOpenScreenKey
 import re.muwmix.yuma.constants.CarVoiceHandsFreeKey
 import re.muwmix.yuma.constants.CarVoiceWakeWordKey
@@ -73,6 +74,7 @@ fun CarSettings(navController: NavController) {
     val (wakeWord, onWakeWordChange) = rememberPreference(CarVoiceWakeWordKey, CarVoiceCommandParser.DEFAULT_WAKE_WORD)
     val (handsFreeVoice, onHandsFreeVoiceChange) = rememberPreference(CarVoiceHandsFreeKey, true)
     val (waveVoice, onWaveVoiceChange) = rememberPreference(CarWaveGestureKey, true)
+    val (lightweightStreaming, onLightweightStreamingChange) = rememberPreference(CarLightweightStreamingKey, true)
 
     var devices by remember { mutableStateOf(emptyList<PairedAudioDevice>()) }
     LifecycleResumeEffect(Unit) {
@@ -147,6 +149,15 @@ fun CarSettings(navController: NavController) {
                     icon = { Icon(painterResource(R.drawable.car), null) },
                     checked = openScreen,
                     onCheckedChange = onOpenScreenChange,
+                )
+            }
+            item {
+                SwitchPreference(
+                    title = { Text(stringResource(R.string.car_lightweight_streaming_title)) },
+                    description = stringResource(R.string.car_lightweight_streaming_desc),
+                    icon = { Icon(painterResource(R.drawable.android_cell), null) },
+                    checked = lightweightStreaming,
+                    onCheckedChange = onLightweightStreamingChange,
                 )
             }
         }

@@ -594,9 +594,6 @@ private fun CarModeScreen(
     val metadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
     val currentSong by playerConnection.currentSong.collectAsStateWithLifecycle(initialValue = null)
     val sourceLabel by playerConnection.playbackSourceLabel.collectAsStateWithLifecycle(initialValue = "")
-    val quickPlaylists by remember(playerConnection) {
-        playerConnection.database.playlistsByUpdatedDateAsc()
-    }.collectAsStateWithLifecycle(initialValue = emptyList())
     val noMusic = stringResource(R.string.car_nothing_playing)
 
     val artworkModel: Any? =
@@ -820,6 +817,9 @@ private fun CarModeScreen(
         }
 
         if (showPlaylists) {
+            val quickPlaylists by remember(playerConnection) {
+                playerConnection.database.playlistsByUpdatedDateAsc()
+            }.collectAsStateWithLifecycle(initialValue = emptyList())
             CarQuickPlaylistsOverlay(
                 playlists = quickPlaylists.asReversed().take(8),
                 onSelect = onSelectPlaylist,

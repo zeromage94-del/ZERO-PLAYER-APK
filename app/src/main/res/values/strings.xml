@@ -1966,4 +1966,6 @@
     <string name="car_bt_save_current_eq_desc">Stores your current 10-band AudioLab curve to apply automatically whenever this output connects</string>
     <string name="car_bt_save_current_eq_done">Custom EQ saved for %1$s</string>
     <string name="car_night_chip_auto">Night Auto</string>
+    <string name="car_lightweight_streaming_title">Lightweight streaming in Car Mode</string>
+    <string name="car_lightweight_streaming_desc">Uses lightweight YouTube audio (~128 kbps) for online tracks in Car Mode to save mobile data and prevent stuttering. Downloaded songs still play in offline FLAC</string>
 </resources>

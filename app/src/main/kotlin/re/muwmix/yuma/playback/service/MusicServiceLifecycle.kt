@@ -53,6 +53,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import re.muwmix.yuma.app.init.SplashGate
 import re.muwmix.yuma.car.CarConnectionReceiver
+import re.muwmix.yuma.car.CarMode
 import re.muwmix.yuma.constants.AudioNormalizationKey
 import re.muwmix.yuma.constants.AutoStartOnBluetoothKey
 import re.muwmix.yuma.constants.DeviceMutePlaybackRecoveryVolumeKey
@@ -431,10 +432,11 @@ class MusicServiceLifecycle(
         combine(
             delegate.currentMediaMetadata.distinctUntilChangedBy { it?.id },
             delegate.dataStore.data.map { (it[ShowLyricsKey] ?: false) || (it[ShowInlineLyricsKey] ?: true) }.distinctUntilChanged(),
-        ) { mediaMetadata, showLyrics ->
-            mediaMetadata to showLyrics
-        }.collectLatest(ioScope) { (mediaMetadata, showLyrics) ->
-            if (showLyrics && mediaMetadata != null && delegate.database
+            CarMode.isOpen,
+        ) { mediaMetadata, showLyrics, carModeOpen ->
+            Triple(mediaMetadata, showLyrics, carModeOpen)
+        }.collectLatest(ioScope) { (mediaMetadata, showLyrics, carModeOpen) ->
+            if (!carModeOpen && showLyrics && mediaMetadata != null && delegate.database
                     .lyrics(mediaMetadata.id)
                     .first() == null
             ) {
