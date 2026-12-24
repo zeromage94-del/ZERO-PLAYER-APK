@@ -153,4 +153,43 @@ class DownloadFallbackPolicyTest {
         assertEquals(4L * PlaylistDownloadProgressCalculator.ESTIMATED_FLAC_MAX_BYTES_PER_TRACK, max)
         assertTrue(hiRes > cd * 2)
     }
+
+    @Test
+    fun `lossless unavailable tracks persist across ids by track identity and clear on upgrade`() {
+        DownloadFallbackGuard.markLosslessUnavailable(
+            songId = "spotify:abc",
+            title = "Stay with Me - Original Club Mix",
+            artist = "DJ Test",
+            nowMs = 1_000L,
+        )
+        assertTrue(
+            DownloadFallbackGuard.isLosslessUnavailable(
+                songId = "spotify:abc",
+                title = null,
+                artist = null,
+                nowMs = 2_000L,
+            ),
+        )
+        assertTrue(
+            DownloadFallbackGuard.isLosslessUnavailable(
+                songId = "yt_other_id",
+                title = "Stay with Me (Original Club Mix)",
+                artist = "DJ Test",
+                nowMs = 2_000L,
+            ),
+        )
+        // Expira após 7 dias
+        assertFalse(
+            DownloadFallbackGuard.isLosslessUnavailable(
+                songId = "spotify:abc",
+                title = "Stay with Me - Original Club Mix",
+                artist = "DJ Test",
+                nowMs = 1_000L + 8L * 24L * 60L * 60L * 1000L,
+            ),
+        )
+        // Limpa explicitamente quando o upgrade para FLAC é solicitado ou concluído
+        DownloadFallbackGuard.markLosslessUnavailable("spotify:abc", "Stay with Me - Original Club Mix", "DJ Test", nowMs = 1_000L)
+        DownloadFallbackGuard.clearLosslessUnavailable("spotify:abc", "Stay with Me - Original Club Mix", "DJ Test")
+        assertFalse(DownloadFallbackGuard.isLosslessUnavailable("spotify:abc", "Stay with Me - Original Club Mix", "DJ Test", nowMs = 2_000L))
+    }
 }

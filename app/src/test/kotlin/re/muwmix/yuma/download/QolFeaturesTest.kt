@@ -156,4 +156,67 @@ class QolFeaturesTest {
         // Reset after consumption
         assertNull(FlacBatchSummaryTracker.consumeIfBatchFinished(remainingQueued = 0))
     }
+
+    @Test
+    fun `qobuzBadge and resolvePlaybackSourceLabel always show FLAC Offline for local and downloaded files`() {
+        assertEquals("FLAC 24-bit · Offline", qobuzBadge("flac", 24))
+        assertEquals("FLAC 16-bit · Offline", qobuzBadge("flac", 16))
+        assertEquals("FLAC Offline", qobuzBadge("flac", null))
+        assertEquals("MP3 320 · Offline", qobuzBadge("mp3", null))
+
+        val hiResItem = QobuzDownloadedItem("1", "Track A", "Artist", "Album", null, qobuzBadge("flac", 24), 50_000_000L)
+        assertTrue(hiResItem.matches(DownloadFormatFilter.FLAC, ""))
+        assertTrue(hiResItem.matches(DownloadFormatFilter.HIRES_24BIT, ""))
+        assertFalse(hiResItem.matches(DownloadFormatFilter.MP3, ""))
+
+        // Faixa local (pasta Offline) com playbackUrl=null e streaming em YouTube Music ainda mostra "FLAC Offline"
+        val localFlacFormat =
+            re.muwmix.yuma.db.entities.FormatEntity(
+                id = "content://media/external/audio/media/42",
+                itag = -1,
+                mimeType = "audio/flac",
+                codecs = "flac",
+                bitrate = 0,
+                sampleRate = 96000,
+                contentLength = 40_000_000L,
+                loudnessDb = null,
+                playbackUrl = null,
+                bitsPerSample = 24,
+            )
+        assertEquals(
+            "FLAC Offline",
+            re.muwmix.yuma.playback.resolvePlaybackSourceLabel(
+                mediaId = "content://media/external/audio/media/42",
+                isLocalSong = true,
+                selectedSource = re.muwmix.yuma.constants.PlaybackSource.YT_MUSIC,
+                actualSource = null,
+                format = localFlacFormat,
+                liveAudioFormat = null,
+            ),
+        )
+        // Faixa órfã no disco (sem FormatEntity no banco) usando o liveAudioFormat do ExoPlayer
+        assertEquals(
+            "FLAC Offline",
+            re.muwmix.yuma.playback.resolvePlaybackSourceLabel(
+                mediaId = "content://media/external/audio/media/99",
+                isLocalSong = false,
+                selectedSource = re.muwmix.yuma.constants.PlaybackSource.YT_MUSIC,
+                actualSource = null,
+                format = null,
+                liveAudioFormat = "FLAC · 24-bit / 96 kHz",
+            ),
+        )
+        // Streaming online continua distinguindo FLAC, YouTube e fallback
+        assertEquals(
+            "YouTube · FLAC indisponível",
+            re.muwmix.yuma.playback.resolvePlaybackSourceLabel(
+                mediaId = "dQw4w9WgXcQ",
+                isLocalSong = false,
+                selectedSource = re.muwmix.yuma.constants.PlaybackSource.FLAC,
+                actualSource = re.muwmix.yuma.constants.PlaybackSource.YT_MUSIC,
+                format = null,
+                liveAudioFormat = "OPUS · 160 kbps",
+            ),
+        )
+    }
 }

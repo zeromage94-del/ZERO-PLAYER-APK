@@ -51,6 +51,7 @@ import re.muwmix.yuma.playback.resolvers.getFormatForSource
 import re.muwmix.yuma.playback.queues.Queue
 import re.muwmix.yuma.spotify.SpotifyPlaceholders
 import re.muwmix.yuma.utils.LikeSourceResolver
+import re.muwmix.yuma.utils.isLocalMediaId
 import re.muwmix.yuma.utils.reportException
 import java.util.concurrent.ExecutionException
 import jakarta.inject.Inject
@@ -126,6 +127,8 @@ class PlayerConnection(
             else database.formatForSource(target.first, target.second)
         }
 
+    val audioFormat = MutableStateFlow<String?>(null)
+
     /**
      * De onde a faixa atual está tocando, em texto curto para o selo do player.
      * Se o FLAC foi pedido mas não estava disponível, o app já cai para o YouTube sozinho;
@@ -134,20 +137,27 @@ class PlayerConnection(
     val playbackSourceLabel =
         combine(
             mediaMetadata,
+            currentSong,
             service.currentPlaybackSourceFlow,
             service.actualPlaybackSources,
             currentFormat,
-        ) { metadata, selectedSource, actualSources, format ->
-            val id = metadata?.id ?: return@combine ""
-            if (format?.playbackUrl == LOCAL_FILE_PLAYBACK_URL) {
-                return@combine if (format.codecs.equals("mp3", ignoreCase = true)) "MP3 320 Offline" else "FLAC Offline"
-            }
-            val actual = actualSources[id] ?: return@combine ""
-            when {
-                actual == PlaybackSource.FLAC -> "FLAC"
-                selectedSource == PlaybackSource.FLAC -> "YouTube · FLAC indisponível"
-                else -> "YouTube"
-            }
+            audioFormat,
+        ) { values ->
+            val metadata = values[0] as re.muwmix.yuma.models.MediaMetadata?
+            val song = values[1] as re.muwmix.yuma.db.entities.Song?
+            val selectedSource = values[2] as PlaybackSource
+            @Suppress("UNCHECKED_CAST")
+            val actualSources = values[3] as Map<String, PlaybackSource>
+            val format = values[4] as re.muwmix.yuma.db.entities.FormatEntity?
+            val liveAudioFormat = values[5] as String?
+            resolvePlaybackSourceLabel(
+                mediaId = metadata?.id,
+                isLocalSong = song?.song?.isLocal == true,
+                selectedSource = selectedSource,
+                actualSource = metadata?.id?.let(actualSources::get),
+                format = format,
+                liveAudioFormat = liveAudioFormat,
+            )
         }.distinctUntilChanged()
 
     val queueTitle = MutableStateFlow<String?>(null)
@@ -161,8 +171,6 @@ class PlayerConnection(
 
     val canSkipPrevious = MutableStateFlow(true)
     val canSkipNext = MutableStateFlow(true)
-
-    val audioFormat = MutableStateFlow<String?>(null)
 
     /** Changes when the position jumps: another track, or a seek from a headset or the notification. */
     val positionJumps = MutableStateFlow(0)
@@ -638,5 +646,48 @@ internal fun formatAudioQualityBadge(
         "$label · $kbps kbps"
     } else {
         label
+    }
+}
+
+/**
+ * Rótulo de origem exibido no Tocando Agora e no Modo Carro ("FLAC Offline", "MP3 320 Offline",
+ * "FLAC", "YouTube · FLAC indisponível", "YouTube"). Reconhece faixas locais/offline mesmo quando
+ * o streaming está em YouTube Music ou quando o arquivo toca direto via URI `content://`.
+ */
+internal fun resolvePlaybackSourceLabel(
+    mediaId: String?,
+    isLocalSong: Boolean,
+    selectedSource: PlaybackSource,
+    actualSource: PlaybackSource?,
+    format: re.muwmix.yuma.db.entities.FormatEntity?,
+    liveAudioFormat: String?,
+): String {
+    val id = mediaId ?: return ""
+    val isOfflineLocal =
+        format?.playbackUrl == LOCAL_FILE_PLAYBACK_URL ||
+            isLocalSong ||
+            id.isLocalMediaId()
+    if (isOfflineLocal) {
+        val mime = format?.mimeType.orEmpty()
+        val codec = format?.codecs.orEmpty()
+        val live = liveAudioFormat.orEmpty()
+        return when {
+            mime.contains("flac", ignoreCase = true) ||
+                codec.contains("flac", ignoreCase = true) ||
+                live.contains("FLAC", ignoreCase = true) -> "FLAC Offline"
+            codec.contains("alac", ignoreCase = true) ||
+                live.contains("ALAC", ignoreCase = true) -> "ALAC Offline"
+            mime.contains("mpeg", ignoreCase = true) ||
+                codec.equals("mp3", ignoreCase = true) ||
+                live.contains("MP3", ignoreCase = true) -> "MP3 320 Offline"
+            format?.playbackUrl == LOCAL_FILE_PLAYBACK_URL -> "FLAC Offline"
+            else -> "Áudio Offline"
+        }
+    }
+    val actual = actualSource ?: return ""
+    return when {
+        actual == PlaybackSource.FLAC -> "FLAC"
+        selectedSource == PlaybackSource.FLAC -> "YouTube · FLAC indisponível"
+        else -> "YouTube"
     }
 }

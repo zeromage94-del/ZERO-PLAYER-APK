@@ -2,9 +2,6 @@ package re.muwmix.yuma.ui.scaffold
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
 import re.muwmix.yuma.LocalAnimationsDisabled
@@ -25,15 +22,13 @@ internal fun ScaffoldBody(
     disableAnimations: Boolean = LocalAnimationsDisabled.current,
 ) {
     val menuState = LocalMenuState.current
-    // Quando o player cheio ou Letras cobrem 100% da tela, libera a camada offscreen do Haze do NavHost atrás.
-    val isCoveredByPlayer by remember(playerExpansionFraction) {
-        derivedStateOf { playerExpansionFraction() >= 0.99f }
-    }
 
+    // Mantém o hazeSource do NavHost estável (nunca anexa/desanexa dinamicamente sobre
+    // SharedTransitionLayout): evita corrida de RenderNode/Haze no Android 16/17 ao abrir o player.
     NavigationHost(
         navController = navController,
         topAppBarScrollBehavior = appState.scrollController.topAppBarScrollBehavior,
-        hazeState = if (isCoveredByPlayer) null else scaffoldHazeState.effectiveHazeState,
+        hazeState = scaffoldHazeState.effectiveHazeState,
         updateState = appState.updateState,
         modifier = modifier
             .fillMaxSize()

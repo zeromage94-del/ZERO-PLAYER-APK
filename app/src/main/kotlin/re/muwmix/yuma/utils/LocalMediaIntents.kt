@@ -13,12 +13,9 @@ import androidx.core.net.toUri
 import java.util.Locale
 
 fun String.isLocalMediaId(): Boolean =
-    runCatching {
-        when (toUri().scheme?.lowercase(Locale.US)) {
-            "content", "file", "android.resource" -> true
-            else -> false
-        }
-    }.getOrDefault(false)
+    startsWith("content:", ignoreCase = true) ||
+        startsWith("file:", ignoreCase = true) ||
+        startsWith("android.resource:", ignoreCase = true)
 
 fun shareLocalAudio(
     context: Context,

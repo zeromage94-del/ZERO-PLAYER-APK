@@ -103,6 +103,11 @@ fun YumaTrackRow(
         )
     val durationMs = if (song.song.duration > 0) song.song.duration * 1000L else 0L
     val resolvedDownloadState = downloadState ?: if (isDownloaded) Download.STATE_COMPLETED else null
+    val isSongLocalFlac =
+        (song.song.isLocal || song.song.dateDownload != null) &&
+            song.format?.let {
+                it.mimeType.contains("flac", ignoreCase = true) || it.codecs.contains("flac", ignoreCase = true)
+            } == true
 
     val rowContent: @Composable () -> Unit = {
         YumaTrackRow(
@@ -121,6 +126,7 @@ fun YumaTrackRow(
             showInLibraryIcon = showInLibraryIcon,
             inLibrary = inLibrary,
             showDownloadIcon = showDownloadIcon,
+            isFlacOffline = isSongLocalFlac,
             downloadState = resolvedDownloadState,
             downloadProgress = downloadProgress,
             showSongIconPlaceholder = showSongIconPlaceholder,
@@ -168,6 +174,7 @@ fun YumaTrackRow(
     showInLibraryIcon: Boolean = false,
     inLibrary: Boolean = false,
     showDownloadIcon: Boolean = true,
+    isFlacOffline: Boolean = false,
     downloadState: Int? = null,
     downloadProgress: Float = -1f,
     showSongIconPlaceholder: Boolean = false,
@@ -309,15 +316,18 @@ fun YumaTrackRow(
                         if (showInLibraryIcon && inLibrary) {
                             ItemLibraryBadge()
                         }
+                        val durSec = (durationMs / 1000L).toInt().takeIf { it > 0 }
                         if (showDownloadIcon) {
-                            val durSec = (durationMs / 1000L).toInt().takeIf { it > 0 }
                             ItemDownloadBadge(
                                 rememberDownloadState(downloadState, title, subtitle, durSec, album),
                                 percent = downloadProgress,
                             )
-                            if (rememberDownloadedCodec(title, subtitle, durSec, album).equals("flac", ignoreCase = true)) {
-                                ItemFlacBadge()
-                            }
+                        }
+                        val hasFlacOffline =
+                            isFlacOffline ||
+                                rememberDownloadedCodec(title, subtitle, durSec, album).equals("flac", ignoreCase = true)
+                        if (hasFlacOffline) {
+                            ItemFlacBadge()
                         }
                     }
                     Text(

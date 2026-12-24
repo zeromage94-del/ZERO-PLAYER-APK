@@ -78,10 +78,13 @@ object DownloadFallbackPolicy {
 object DownloadFallbackGuard {
     private const val PREFS_NAME = "download_fallback_guard"
     private const val BADGE_PREFIX = "badge_"
+    private const val UNAVAILABLE_PREFIX = "unavail_"
     private const val ENTRY_TTL_MS = 6L * 60L * 60L * 1000L // 6 horas
+    private const val UNAVAILABLE_TTL_MS = 7L * 24L * 60L * 60L * 1000L // 7 dias
 
     private val fromQobuz = ConcurrentHashMap<String, Long>()
     private val fallbackBadges = ConcurrentHashMap<String, Boolean>()
+    private val losslessUnavailable = ConcurrentHashMap<String, Long>()
     private val _badgeVersion = MutableStateFlow(0L)
     val badgeVersion: StateFlow<Long> = _badgeVersion.asStateFlow()
 
@@ -205,9 +208,101 @@ object DownloadFallbackGuard {
         }
     }
 
+    /** Registra que a fonte lossless não tem esta faixa, evitando re-enfileirar na mesma playlist. */
+    fun markLosslessUnavailable(
+        songId: String?,
+        title: String?,
+        artist: String?,
+        context: Context? = null,
+        nowMs: Long = System.currentTimeMillis(),
+    ) {
+        val keys = unavailableKeys(songId, title, artist)
+        if (keys.isEmpty()) return
+        keys.forEach { losslessUnavailable[it] = nowMs }
+        context?.let { ctx ->
+            runCatching {
+                ctx.applicationContext
+                    .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    .edit {
+                        keys.forEach { putLong(UNAVAILABLE_PREFIX + it, nowMs) }
+                    }
+            }
+        }
+    }
+
+    /** Verdadeiro quando a faixa já foi tentada recentemente em lossless e não existe no catálogo. */
+    fun isLosslessUnavailable(
+        songId: String?,
+        title: String?,
+        artist: String?,
+        context: Context? = null,
+        nowMs: Long = System.currentTimeMillis(),
+    ): Boolean {
+        val keys = unavailableKeys(songId, title, artist)
+        if (keys.isEmpty()) return false
+        for (key in keys) {
+            val memTs = losslessUnavailable[key]
+            if (memTs != null) {
+                if ((nowMs - memTs) in 0L..UNAVAILABLE_TTL_MS) return true
+                losslessUnavailable.remove(key)
+            }
+        }
+        val prefs =
+            context?.let { ctx ->
+                runCatching {
+                    ctx.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                }.getOrNull()
+            } ?: return false
+        for (key in keys) {
+            val prefKey = UNAVAILABLE_PREFIX + key
+            if (prefs.contains(prefKey)) {
+                val ts = prefs.getLong(prefKey, 0L)
+                if ((nowMs - ts) in 0L..UNAVAILABLE_TTL_MS) {
+                    losslessUnavailable[key] = ts
+                    return true
+                }
+                runCatching { prefs.edit { remove(prefKey) } }
+            }
+        }
+        return false
+    }
+
+    /** Limpa a marca de indisponibilidade lossless (ao concluir um FLAC ou ao pedir upgrade manual). */
+    fun clearLosslessUnavailable(
+        songId: String?,
+        title: String?,
+        artist: String?,
+        context: Context? = null,
+    ) {
+        val keys = unavailableKeys(songId, title, artist)
+        if (keys.isEmpty()) return
+        keys.forEach { losslessUnavailable.remove(it) }
+        context?.let { ctx ->
+            runCatching {
+                val prefs = ctx.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                prefs.edit {
+                    keys.forEach { remove(UNAVAILABLE_PREFIX + it) }
+                }
+            }
+        }
+    }
+
+    private fun unavailableKeys(
+        songId: String?,
+        title: String?,
+        artist: String?,
+    ): List<String> =
+        buildList {
+            songId?.trim()?.takeIf(String::isNotEmpty)?.let { add("id:$it") }
+            if (!title.isNullOrBlank() && !artist.isNullOrBlank()) {
+                LibraryCheck.trackIdentity(title, artist)?.let { add("track:$it") }
+            }
+        }
+
     internal fun resetForTest() {
         fromQobuz.clear()
         fallbackBadges.clear()
+        losslessUnavailable.clear()
         _badgeVersion.value = _badgeVersion.value + 1L
     }
 }

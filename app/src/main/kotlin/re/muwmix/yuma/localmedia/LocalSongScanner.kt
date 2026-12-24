@@ -42,6 +42,7 @@ import re.muwmix.yuma.db.entities.SongArtistMap
 import re.muwmix.yuma.db.entities.SongEntity
 import re.muwmix.yuma.download.LibraryCheck
 import re.muwmix.yuma.lyrics.parsing.LrcParser
+import re.muwmix.yuma.playback.resolvers.LOCAL_FILE_PLAYBACK_URL
 import re.muwmix.yuma.utils.dataStore
 import timber.log.Timber
 import java.io.File
@@ -263,7 +264,7 @@ class LocalSongScanner
                                 contentLength = track.sizeBytes,
                                 loudnessDb = null,
                                 perceptualLoudnessDb = null,
-                                playbackUrl = null,
+                                playbackUrl = LOCAL_FILE_PLAYBACK_URL,
                                 bitsPerSample = track.bitsPerSample,
                             ),
                         )

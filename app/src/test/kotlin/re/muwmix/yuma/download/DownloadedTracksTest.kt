@@ -140,4 +140,17 @@ class DownloadedTracksTest {
         assertNull(tracks.findBestByTitleAndArtist("Tree Among Shrubs (Live)", "Men I Trust", durationSec = null))
         assertNull(tracks.findBestByTitleAndArtist("Tree Among Shrubs (Remix)", "Men I Trust", durationSec = 188))
     }
+
+    @Test
+    fun matchesMainMixAcrossDashAndParensAndDeluxeAlbumWithoutDuration() {
+        val mix = file("Stay with Me (Original Club Mix)", "Artist X", durationSec = 310, album = "Future Nostalgia")
+        val tracks = DownloadedTracks(listOf(mix))
+
+        // Mesmo mix com hífen e diferença de 7s de masterização (dentro da tolerância de 8s)
+        assertEquals(mix, tracks.find("Stay with Me - Original Club Mix", "Artist X", durationSec = 317))
+        // Sem duração mas álbum compatível com edição Deluxe
+        assertEquals(mix, tracks.find("Stay with Me - Original Club Mix", "Artist X", durationSec = null, album = "Future Nostalgia (Deluxe Edition)"))
+        // Ainda rejeita outro álbum completamente diferente sem duração
+        assertNull(tracks.find("Stay with Me - Original Club Mix", "Artist X", durationSec = null, album = "Live in London"))
+    }
 }

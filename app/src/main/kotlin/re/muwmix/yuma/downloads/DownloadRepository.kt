@@ -228,11 +228,13 @@ class Media3DownloadRepository
             if (distinctIds.isEmpty()) return 0
             val songs = distinctIds.chunked(500).flatMap { database.getSongsByIds(it) }
             songs.forEach { song ->
+                val artistStr = song.artists.joinToString(", ") { it.name }
+                DownloadFallbackGuard.clearLosslessUnavailable(song.song.id, song.song.title, artistStr, context)
                 FlacDownloader.downloadFlac(
                     context = context,
                     songId = song.song.id,
                     title = song.song.title,
-                    artist = song.artists.joinToString(", ") { it.name },
+                    artist = artistStr,
                     album = song.album?.title ?: song.song.albumName.orEmpty(),
                     replacePending = true,
                     allowFallback = false,

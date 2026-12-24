@@ -246,6 +246,8 @@ class FlacDownloadWorker(
             val trackInfo: FlacTrackInfo?,
             val entryPoint: FlacDownloaderEntryPoint,
             val supersededFlacUri: Uri? = null,
+            val wantsMp3: Boolean = false,
+            val requestedQuality: FlacQuality = FlacQuality.HI_RES,
         ) : NetworkOutcome
     }
 
@@ -301,8 +303,44 @@ class FlacDownloadWorker(
         val folderAlbum = FlacDownloader.folderAlbumName(album, song.song.albumName)
         val quality =
             context.dataStore.getAsync(FlacDownloadQualityKey, FlacQuality.HI_RES.name).toEnum(FlacQuality.HI_RES)
-        val keepExisting16Bit = context.dataStore.getAsync(re.muwmix.yuma.constants.KeepExisting16BitFlacKey, false)
+        // Padrão true: se a faixa já tem FLAC 16-bit íntegro, não rebaixa a playlist inteira de novo.
+        val keepExisting16Bit = context.dataStore.getAsync(re.muwmix.yuma.constants.KeepExisting16BitFlacKey, true)
         val requestedBits = if (quality == FlacQuality.CD || keepExisting16Bit) 16 else 24
+
+        // 0) Índice Local-First já tem o arquivo íntegro e legível desta faixa: retorna em O(1) sem varrer pastas.
+        LocalAudioIndex.known(context, songId)?.let { indexed ->
+            val indexedInfo =
+                if (indexed.codec.equals("flac", ignoreCase = true)) {
+                    LibraryCheck.FlacInfo(
+                        sampleRate = indexed.sampleRateHz ?: 44100,
+                        bitsPerSample = indexed.bitsPerSample ?: 16,
+                        channels = 2,
+                        totalSamples = 1L,
+                    )
+                } else {
+                    null
+                }
+            val adequate =
+                if (wantsMp3) {
+                    true
+                } else {
+                    indexedInfo != null && (
+                        LibraryCheck.existingIsAdequate(indexedInfo, requestedBits, 44100) ||
+                            ExistingDownloadLookup.sourceKnownNoBetter(context, songId, indexedInfo, title, artist)
+                    )
+                }
+            if (adequate) {
+                FlacDownloader.markDownloaded(entryPoint.database(), song.song, null)
+                return Preparation.Done(
+                    Result.success(
+                        workDataOf(
+                            FlacDownloader.OUT_BYTES to indexed.sizeBytes,
+                            FlacDownloader.OUT_EXT to indexed.codec.lowercase(),
+                        ),
+                    ),
+                )
+            }
+        }
 
         val target = when (val t = DownloadStorage.writeTarget(context, saf, artist, folderAlbum)) {
             is DownloadStorage.Target.Ready -> t.folder
@@ -472,19 +510,23 @@ class FlacDownloadWorker(
             }
         }
 
-        // A fonte não tem nada melhor do que o arquivo que já está aqui (ex.: 24-bit pedido, faixa só em 16-bit).
+        // A fonte não tem nada melhor do que o arquivo que já está aqui (ex.: 24-bit pedido, faixa só em 16-bit
+        // ou servidor comunitário que não declara profundidade maior que 16-bit).
         val existing = prepared.lowerQuality
-        if (!wantsMp3 && existing != null &&
-            LibraryCheck.sourceIsNoBetter(existing.info, streamUrl.bitsPerSample, streamUrl.sampleRateHz)
-        ) {
+        val sourceReportedNoBetter =
+            existing != null && (
+                LibraryCheck.sourceIsNoBetter(existing.info, streamUrl.bitsPerSample, streamUrl.sampleRateHz) ||
+                    (streamUrl.bitsPerSample == null && existing.info.bitsPerSample >= 16)
+            )
+        if (!wantsMp3 && existing != null && sourceReportedNoBetter) {
             // Com o FLAC 16-bit de recurso, o stream não diz o que a fonte tem de melhor: lembrar disso
             // faria pedidos Hi-Res futuros aceitarem o 16-bit para sempre.
             if (!cdQualityFallback && prepared.quality != FlacQuality.CD) {
                 ExistingDownloadLookup.rememberSourceQuality(
                     context,
                     song.song.id,
-                    streamUrl.bitsPerSample,
-                    streamUrl.sampleRateHz,
+                    streamUrl.bitsPerSample ?: existing.info.bitsPerSample,
+                    streamUrl.sampleRateHz ?: existing.info.sampleRate,
                     title = title,
                     artist = artist,
                 )
@@ -558,6 +600,8 @@ class FlacDownloadWorker(
                     trackInfo = streamUrl.trackInfo,
                     entryPoint = entryPoint,
                     supersededFlacUri = prepared.lowerQuality?.uri,
+                    wantsMp3 = wantsMp3,
+                    requestedQuality = prepared.quality,
                 )
                 DlResult.RETRY -> {
                     if (runAttemptCount < MAX_NETWORK_ATTEMPTS) {
@@ -611,8 +655,12 @@ class FlacDownloadWorker(
             throw e
         } catch (e: Exception) {
             ParallelRangeState.deleteTempAndMeta(tmp)
-            showDownloadError()
-            NetworkOutcome.Done(failWithReason(FlacDownloader.FlacFailureReason.UNKNOWN, title, e.javaClass.simpleName))
+            failOrFallback(
+                FlacDownloader.FlacFailureReason.NETWORK_ERROR,
+                "${e.javaClass.simpleName}: ${e.message.orEmpty()}",
+            ).also {
+                if (it is NetworkOutcome.Done) showDownloadError()
+            }
         }
     }
 
@@ -648,6 +696,19 @@ class FlacDownloadWorker(
                                         explicit = outcome.song.song.explicit,
                                     )
                                 SpotifyPlaybackResolver.resolveToMetadata(fallbackTrack, database, MatchPriority.USER_BATCH)
+                                    ?: run {
+                                        // Segunda tentativa com título normalizado (remove enfeites/remaster/mix que atrapalham a busca no YT).
+                                        val cleaned = LibraryCheck.normalizedKey(outcome.title)
+                                        if (cleaned.isNotBlank() && !cleaned.equals(outcome.title.trim(), ignoreCase = true)) {
+                                            SpotifyPlaybackResolver.resolveToMetadata(
+                                                fallbackTrack.copy(name = cleaned),
+                                                database,
+                                                MatchPriority.USER_BATCH,
+                                            )
+                                        } else {
+                                            null
+                                        }
+                                    }
                             }
                     } catch (e: CancellationException) {
                         throw e
@@ -675,9 +736,16 @@ class FlacDownloadWorker(
             if (resolvedMetadata != null) {
                 database.withTransaction { insert(resolvedMetadata) }
             }
+            if (outcome.reason == FlacDownloader.FlacFailureReason.SOURCE_UNAVAILABLE) {
+                DownloadFallbackGuard.markLosslessUnavailable(rawId, outcome.title, outcome.artist, context)
+                if (youtubeId != rawId) {
+                    DownloadFallbackGuard.markLosslessUnavailable(youtubeId, outcome.title, outcome.artist, context)
+                }
+            }
+            // Mantém o selo/registro de fallback consistente mesmo se a faixa já estava concluída no YouTube.
+            DownloadFallbackGuard.markFallbackToYouTube(youtubeId, context)
             val alreadyCompleted = outcome.entryPoint.downloadUtil().completedDownloadIds.value.contains(youtubeId)
             if (!alreadyCompleted) {
-                DownloadFallbackGuard.markFallbackToYouTube(youtubeId, context)
                 val request =
                     DownloadRequest
                         .Builder(youtubeId, youtubeId.toUri())
@@ -880,6 +948,29 @@ class FlacDownloadWorker(
             registerDownloaded(entryPoint, song, title, artist, album, tags)
             if (ext == "flac") {
                 val newFlacInfo = LibraryCheck.parseStreamInfo(header)
+                // Grava a qualidade REAL lida do cabeçalho STREAMINFO (servidores comunitários/Monochrome
+                // muitas vezes não informam bitsPerSample na API, o que fazia playlists rebaixarem 16-bit eternamente).
+                if (newFlacInfo != null && !ready.wantsMp3 && !cdQualityFallback && ready.requestedQuality != FlacQuality.CD) {
+                    ExistingDownloadLookup.rememberSourceQuality(
+                        context = context,
+                        songId = song.song.id,
+                        bits = newFlacInfo.bitsPerSample,
+                        rate = newFlacInfo.sampleRate,
+                        title = title,
+                        artist = artist,
+                    )
+                    if (!tags.title.isNullOrBlank() && tags.title != title) {
+                        ExistingDownloadLookup.rememberSourceQuality(
+                            context = context,
+                            songId = song.song.id,
+                            bits = newFlacInfo.bitsPerSample,
+                            rate = newFlacInfo.sampleRate,
+                            title = tags.title,
+                            artist = tags.artists.joinToString(", ").ifBlank { artist },
+                        )
+                    }
+                }
+                DownloadFallbackGuard.clearLosslessUnavailable(song.song.id, title, artist, context)
                 val savedCanonical = LibraryCheck.canonicalMediaKey(saved.uri.toString())
                 val folderAlbum = FlacDownloader.folderAlbumName(album, song.song.albumName)
                 var removedAnySuperseded = false
@@ -1015,12 +1106,37 @@ class FlacDownloadWorker(
             }
         } catch (e: CancellationException) {
             throw e // cancelado pelo usuário (botão Cancelar): não é erro
+        } catch (e: FlacMetadataWriter.InvalidFlacException) {
+            if (DownloadFallbackPolicy.shouldFallbackQobuzToYouTube(FlacDownloader.FlacFailureReason.CORRUPT_FILE, allowFallback)) {
+                fallbackToYouTube(
+                    NetworkOutcome.FallbackToYouTube(
+                        song, title, artist, album, FlacDownloader.FlacFailureReason.CORRUPT_FILE, e.message, entryPoint,
+                    ),
+                )
+            } else {
+                showDownloadError()
+                failWithReason(FlacDownloader.FlacFailureReason.CORRUPT_FILE, title, e.message ?: "InvalidFlacException")
+            }
         } catch (e: SecurityException) {
             showDownloadError()
             failWithReason(FlacDownloader.FlacFailureReason.STORAGE_UNAVAILABLE, title, e.message ?: "SecurityException")
         } catch (e: Exception) {
-            showDownloadError()
-            failWithReason(FlacDownloader.FlacFailureReason.UNKNOWN, title, "${e.javaClass.simpleName}: ${e.message.orEmpty()}")
+            if (DownloadFallbackPolicy.shouldFallbackQobuzToYouTube(FlacDownloader.FlacFailureReason.CORRUPT_FILE, allowFallback)) {
+                fallbackToYouTube(
+                    NetworkOutcome.FallbackToYouTube(
+                        song,
+                        title,
+                        artist,
+                        album,
+                        FlacDownloader.FlacFailureReason.CORRUPT_FILE,
+                        "${e.javaClass.simpleName}: ${e.message.orEmpty()}",
+                        entryPoint,
+                    ),
+                )
+            } else {
+                showDownloadError()
+                failWithReason(FlacDownloader.FlacFailureReason.UNKNOWN, title, "${e.javaClass.simpleName}: ${e.message.orEmpty()}")
+            }
         } finally {
             ParallelRangeState.deleteTempAndMeta(tmp)
         }

@@ -260,20 +260,23 @@ internal fun rememberDownloadedCodec(
     return codec
 }
 
-/** Selo visual compacto "FLAC" exibido direto na linha de Busca/Playlist quando há FLAC local. */
+/** Selo visual compacto "FLAC Offline" exibido nas listas (Downloads, Pasta Offline, Busca e Playlists). */
 @Composable
-fun ItemFlacBadge(modifier: Modifier = Modifier) {
+fun ItemFlacBadge(
+    label: String = "FLAC Offline",
+    modifier: Modifier = Modifier,
+) {
     Box(
         modifier =
             modifier
                 .padding(end = 3.dp)
                 .clip(RoundedCornerShape(4.dp))
                 .background(MaterialTheme.colorScheme.primaryContainer)
-                .padding(horizontal = 4.dp, vertical = 1.dp),
+                .padding(horizontal = 5.dp, vertical = 1.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = "FLAC",
+            text = label,
             style =
                 MaterialTheme.typography.labelSmall.copy(
                     fontSize = 9.sp,

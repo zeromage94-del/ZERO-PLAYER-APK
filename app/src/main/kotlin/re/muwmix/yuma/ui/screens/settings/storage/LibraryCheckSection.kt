@@ -75,7 +75,7 @@ fun LibraryCheckSection() {
     val (chargingOnly, onChargingOnly) = rememberPreference(FlacDownloadChargingOnlyKey, false)
     val (autoLyrics, onAutoLyrics) = rememberPreference(AutoDownloadLyricsWithFlacKey, true)
     val (removeYtAfterUpgrade, onRemoveYtAfterUpgrade) = rememberPreference(RemoveYoutubeCopyAfterFlacUpgradeKey, true)
-    val (keep16BitFlac, onKeep16BitFlac) = rememberPreference(KeepExisting16BitFlacKey, false)
+    val (keep16BitFlac, onKeep16BitFlac) = rememberPreference(KeepExisting16BitFlacKey, true)
     PreferenceGroup(title = "Downloads FLAC") {
         item {
             SwitchPreference(

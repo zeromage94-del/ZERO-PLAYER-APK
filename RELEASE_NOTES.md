@@ -3,6 +3,18 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.64
+- **Fim definitivo de downloads FLAC repetidos em playlists já baixadas:**
+  - **Qualidade real lida do cabeçalho FLAC (`STREAMINFO`) + `Manter FLAC 16-bit` ligado por padrão:** `FlacDownloadWorker` agora grava a profundidade/taxa reais do `.flac` baixado em `ExistingDownloadLookup` (incluindo servidores comunitários/Monochrome que não informam `bitsPerSample` na API) e nunca sobrescreve um FLAC íntegro às cegas quando o servidor não declara resolução superior.
+  - **Deduplicação completa por identidade da faixa, índice Local-First e mixes:** corrigida a regex de `"remix"` em `LibraryCheck` (para que `- Main Mix`, `- Original Club Mix` e `- Extended Mix` casem com `(Main Mix)` / `(Original Club Mix)`), `FlacDownloader.hasHealthyLocalFile` consulta `InFlightDownloads` e `LocalAudioIndex` em O(1), `DownloadedTracks` aceita variações de edição Deluxe e tolerância de 8s, e `SpotifyPlaylistDownload` deduplica por identidade normalizada entre IDs Spotify/YouTube.
+  - **Zero repetição de faixas em fallback YouTube:** faixas ausentes no catálogo lossless e já baixadas via fallback no YouTube Music são reconhecidas e puladas em novos cliques em "Baixar playlist" (mantendo o botão dedicado **"Promover fallbacks → FLAC"** em Downloads para tentar upgrade quando desejar).
+- **Selo `"FLAC Offline"` consistente em Downloads, Pasta Offline, Tocando Agora e Modo Carro:**
+  - `LocalSongScanner` e `QobuzDownloadLibrary` agora gravam `LOCAL_FILE_PLAYBACK_URL` (e o formato scoped `FLAC`) para todos os arquivos locais/baixados; `MusicServicePlayback` marca arquivos `content://`/`file://` corretamente; `PlayerConnection` reconhece faixas locais/offline mesmo com o streaming em YouTube Music ou sem registro prévio no banco; e os cartões em **Downloads** (`FLAC 24-bit · Offline` / `FLAC 16-bit · Offline`), **Arquivos Locais (Offline)** e listas passam a exibir o selo **`FLAC Offline`** em todas as faixas FLAC.
+- **Fallback à prova de falhas + blindagem contra crashes aleatórios:**
+  - Exceções inesperadas de stream, container corrompido ou `InvalidFlacException` durante downloads FLAC agora acionam o fallback automático para o YouTube Music (com segunda busca por título normalizado quando o título do Spotify tem sufixos longos).
+  - Removido o attach/detach dinâmico de `Modifier.hazeSource` sobre `SharedTransitionLayout` (`ScaffoldBody`) e durante o fechamento animado do `AudioSignalPathOverlay` (`UnifiedPlayerSheetV2`, mantendo a economia de ~18 MB de GPU sem risco de crash de `RenderNode` no Android 16/17).
+  - `FlacMetadataWriter` agora pula blocos irrelevantes em streaming (evitando alocações multi-MB/OOM em capas grandes), `MusicServiceAudioEffects` sincroniza acesso aos efeitos nativos do AudioFlinger e `DownloadLibraryViewModel` protege índices de fila em remoções concorrentes.
+
 ## 2.0.63
 - **Otimização máxima de GPU, RenderTargets e fluidez de renderização (120 Hz):**
   - **Camadas `Haze` estritamente sob demanda e -43% de custo de blur na GPU:** `UnifiedPlayerSheetV2` só ativa `Modifier.hazeSource(overlayHazeState)` quando o painel `AudioSignalPathOverlay` está realmente aberto; `ScaffoldBody` libera a camada `hazeSource` do `NavHost` enquanto o Player cheio ou Letras cobrem a tela; `HazeQualityFraction` calibrado para `0.25x` (visual idêntico sob blur de 24 dp, cortando ~43% de pixels e tamanho de RenderTarget na GPU) e downscale mais agressivo no `HeroDownscaledBlur`.

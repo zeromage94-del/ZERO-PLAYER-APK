@@ -433,7 +433,8 @@ class DownloadLibraryViewModel
             val items = if (listed.any { it.songId == item.songId }) listed else listOf(item)
             viewModelScope.launch(Dispatchers.IO) {
                 val queue = qobuzMetadata(items)
-                val startIndex = items.indexOfFirst { it.songId == item.songId }
+                if (queue.isEmpty()) return@launch
+                val startIndex = items.indexOfFirst { it.songId == item.songId }.coerceIn(0, queue.lastIndex)
                 eventChannel.send(
                     DownloadLibraryEvent.PlaySong(
                         metadata = queue[startIndex],
@@ -451,6 +452,7 @@ class DownloadLibraryViewModel
             if (qobuz.isEmpty() && youtube.isEmpty()) return
             viewModelScope.launch(Dispatchers.IO) {
                 val listed = (qobuzMetadata(qobuz) + youtube).distinctBy { it.id }
+                if (listed.isEmpty()) return@launch
                 val queue = if (shuffle) listed.shuffled() else listed
                 eventChannel.send(
                     DownloadLibraryEvent.PlaySong(

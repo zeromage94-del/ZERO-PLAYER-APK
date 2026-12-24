@@ -101,13 +101,18 @@ class DownloadedTracks(tracks: List<DownloadedTrack> = emptyList()) {
     ): List<DownloadedTrack> {
         val duration = durationSec?.takeIf { it > 0 }
         val albumKey = album?.let(LibraryCheck::wordsKey).orEmpty()
+        val albumNormKey = album?.let(LibraryCheck::normalizedKey).orEmpty()
         return candidates(title, artist)
             .distinct()
             .filter { track ->
                 if (duration != null && track.durationSec != null) {
                     abs(track.durationSec - duration) <= DURATION_TOLERANCE_SEC
                 } else {
-                    albumKey.isNotEmpty() && LibraryCheck.wordsKey(track.album) == albumKey
+                    albumKey.isNotEmpty() &&
+                        (
+                            LibraryCheck.wordsKey(track.album) == albumKey ||
+                                (albumNormKey.isNotEmpty() && LibraryCheck.normalizedKey(track.album) == albumNormKey)
+                        )
                 }
             }.filter(accept)
     }
@@ -162,7 +167,7 @@ class DownloadedTracks(tracks: List<DownloadedTrack> = emptyList()) {
             }
 
     internal companion object {
-        const val DURATION_TOLERANCE_SEC = 6
+        const val DURATION_TOLERANCE_SEC = 8
         const val RELAXED_PLAYBACK_TOLERANCE_SEC = 20
 
         /** Um remaster é a mesma gravação; as outras versões (ao vivo, remix, acústica...) não são. */

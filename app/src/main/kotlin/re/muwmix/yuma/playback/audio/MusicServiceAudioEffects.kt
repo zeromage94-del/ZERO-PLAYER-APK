@@ -27,6 +27,8 @@ import re.muwmix.yuma.audiodsp.RISE
 import timber.log.Timber
 import kotlin.math.abs
 
+private val audioEffectsLock = Any()
+
 internal inline fun <T> readAudioEffectValue(
     operation: String,
     block: () -> T,
@@ -61,16 +63,18 @@ internal fun MusicService.updateEqCapabilitiesFromEffect(eq: Equalizer) {
 }
 
 internal fun MusicService.releaseAudioEffectInstances() {
-    audioEffectsSessionId = null
-    try { equalizer?.release() } catch (_: Exception) {}
-    try { bassBoost?.release() } catch (_: Exception) {}
-    try { virtualizer?.release() } catch (_: Exception) {}
-    try { loudnessEnhancer?.release() } catch (_: Exception) {}
-    equalizer = null
-    bassBoost = null
-    virtualizer = null
-    loudnessEnhancer = null
-    eqCapabilities.value = null
+    synchronized(audioEffectsLock) {
+        audioEffectsSessionId = null
+        try { equalizer?.release() } catch (_: Exception) {}
+        try { bassBoost?.release() } catch (_: Exception) {}
+        try { virtualizer?.release() } catch (_: Exception) {}
+        try { loudnessEnhancer?.release() } catch (_: Exception) {}
+        equalizer = null
+        bassBoost = null
+        virtualizer = null
+        loudnessEnhancer = null
+        eqCapabilities.value = null
+    }
 }
 
 internal fun MusicService.releaseAudioEffects() {
@@ -116,17 +120,18 @@ internal fun MusicService.ensureAudioEffects(
     }
 }
 
-internal fun MusicService.initializeAudioEffects(sessionId: Int): Boolean {
-    releaseAudioEffectInstances()
-    audioEffectsSessionId = sessionId
-    equalizer = createAudioEffect("Equalizer", sessionId) { Equalizer(0, sessionId) }
-    bassBoost = createAudioEffect("BassBoost", sessionId) { BassBoost(0, sessionId) }
-    virtualizer = createAudioEffect("Virtualizer", sessionId) { Virtualizer(0, sessionId) }
-    loudnessEnhancer = createAudioEffect("LoudnessEnhancer", sessionId) { LoudnessEnhancer(sessionId) }
-    equalizer?.let(::updateEqCapabilitiesFromEffect)
-    applyEqSettingsToEffects(desiredEqSettings.value)
-    return equalizer != null
-}
+internal fun MusicService.initializeAudioEffects(sessionId: Int): Boolean =
+    synchronized(audioEffectsLock) {
+        releaseAudioEffectInstances()
+        audioEffectsSessionId = sessionId
+        equalizer = createAudioEffect("Equalizer", sessionId) { Equalizer(0, sessionId) }
+        bassBoost = createAudioEffect("BassBoost", sessionId) { BassBoost(0, sessionId) }
+        virtualizer = createAudioEffect("Virtualizer", sessionId) { Virtualizer(0, sessionId) }
+        loudnessEnhancer = createAudioEffect("LoudnessEnhancer", sessionId) { LoudnessEnhancer(sessionId) }
+        equalizer?.let(::updateEqCapabilitiesFromEffect)
+        applyEqSettingsToEffects(desiredEqSettings.value)
+        equalizer != null
+    }
 
 internal inline fun <T> MusicService.createAudioEffect(
     name: String,
@@ -137,50 +142,53 @@ internal inline fun <T> MusicService.createAudioEffect(
 }.getOrNull()
 
 internal fun MusicService.applyEqSettingsToEffects(settings: EqSettings) {
-    if (isEqualizerServiceActive || audioPass.engaged || !settings.hasActivePlatformEffects()) {
-        if (equalizer != null || bassBoost != null || virtualizer != null || loudnessEnhancer != null) {
-            audioEffectsInitializationJob?.cancel()
-            audioEffectsInitializationJob = null
-            releaseAudioEffectInstances()
+    synchronized(audioEffectsLock) {
+        if (isEqualizerServiceActive || audioPass.engaged || !settings.hasActivePlatformEffects()) {
+            if (equalizer != null || bassBoost != null || virtualizer != null || loudnessEnhancer != null) {
+                audioEffectsInitializationJob?.cancel()
+                audioEffectsInitializationJob = null
+                releaseAudioEffectInstances()
+            }
+            return
         }
-        return
-    }
-    var eq = equalizer
-    if (eq == null) {
-        val sessionId = if (isPlayerInitialized()) localPlayer.audioSessionId else 0
-        if (sessionId > 0 && shouldKeepAudioEffectSessionOpen()) {
-            ensureAudioEffects(sessionId)
-            eq = equalizer
+        var eq = equalizer
+        if (eq == null) {
+            val sessionId = if (isPlayerInitialized()) runCatching { localPlayer.audioSessionId }.getOrDefault(0) else 0
+            if (sessionId > 0 && shouldKeepAudioEffectSessionOpen()) {
+                ensureAudioEffects(sessionId)
+                eq = equalizer
+            }
         }
-    }
-    eq ?: return
-    val caps = eqCapabilities.value
-    val bandCount = caps?.bandCount ?: readAudioEffectValue("equalizer band count") { eq.numberOfBands.toInt() } ?: 0
-    val minMb = caps?.minBandLevelMb ?: readAudioEffectValue("equalizer minimum band level") { eq.bandLevelRange.getOrNull(0)?.toInt() } ?: -1500
-    val maxMb = caps?.maxBandLevelMb ?: readAudioEffectValue("equalizer maximum band level") { eq.bandLevelRange.getOrNull(1)?.toInt() } ?: 1500
-    val levels = resampleLevelsByIndex(settings.bandLevelsMb, bandCount)
-    runCatching { eq.enabled = settings.enabled }
-    for (band in 0 until bandCount) {
-        val levelMb = levels.getOrNull(band)?.coerceIn(minMb, maxMb) ?: 0
-        runCatching { eq.setBandLevel(band.toShort(), levelMb.toShort()) }
-    }
-    bassBoost?.let { bb ->
-        runCatching { bb.enabled = settings.bassBoostEnabled }
-        runCatching { bb.setStrength(settings.bassBoostStrength.toShort()) }
-    }
-    virtualizer?.let { v ->
-        runCatching { v.enabled = settings.virtualizerEnabled }
-        runCatching { v.setStrength(settings.virtualizerStrength.toShort()) }
-    }
-    loudnessEnhancer?.let { le ->
-        val gainMb = if (settings.outputGainEnabled) settings.outputGainMb.coerceIn(-1500, 1500) else 0
-        runCatching { le.setTargetGain(gainMb) }
-        runCatching { le.enabled = settings.outputGainEnabled }
+        eq ?: return
+        val caps = eqCapabilities.value
+        val bandCount = caps?.bandCount ?: readAudioEffectValue("equalizer band count") { eq.numberOfBands.toInt() } ?: 0
+        val minMb = caps?.minBandLevelMb ?: readAudioEffectValue("equalizer minimum band level") { eq.bandLevelRange.getOrNull(0)?.toInt() } ?: -1500
+        val maxMb = caps?.maxBandLevelMb ?: readAudioEffectValue("equalizer maximum band level") { eq.bandLevelRange.getOrNull(1)?.toInt() } ?: 1500
+        val levels = resampleLevelsByIndex(settings.bandLevelsMb, bandCount)
+        runCatching { eq.enabled = settings.enabled }
+        for (band in 0 until bandCount) {
+            val levelMb = levels.getOrNull(band)?.coerceIn(minMb, maxMb) ?: 0
+            runCatching { eq.setBandLevel(band.toShort(), levelMb.toShort()) }
+        }
+        bassBoost?.let { bb ->
+            runCatching { bb.enabled = settings.bassBoostEnabled }
+            runCatching { bb.setStrength(settings.bassBoostStrength.toShort()) }
+        }
+        virtualizer?.let { v ->
+            runCatching { v.enabled = settings.virtualizerEnabled }
+            runCatching { v.setStrength(settings.virtualizerStrength.toShort()) }
+        }
+        loudnessEnhancer?.let { le ->
+            val gainMb = if (settings.outputGainEnabled) settings.outputGainMb.coerceIn(-1500, 1500) else 0
+            runCatching { le.setTargetGain(gainMb) }
+            runCatching { le.enabled = settings.outputGainEnabled }
+        }
     }
 }
 
 internal fun MusicService.shouldKeepAudioEffectSessionOpen(): Boolean {
-    val playbackState = localPlayer.playbackState
+    if (!isPlayerInitialized()) return false
+    val playbackState = runCatching { localPlayer.playbackState }.getOrDefault(Player.STATE_IDLE)
     return playbackState == Player.STATE_BUFFERING || playbackState == Player.STATE_READY
 }
 
@@ -246,22 +254,26 @@ internal fun MusicService.rebindAudioEffectSession(newSessionId: Int) {
 }
 
 internal fun MusicService.sendOpenAudioEffectSessionBroadcast(sessionId: Int) {
-    sendBroadcast(
-        android.content.Intent(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION).apply {
-            putExtra(AudioEffect.EXTRA_AUDIO_SESSION, sessionId)
-            putExtra(AudioEffect.EXTRA_PACKAGE_NAME, packageName)
-            putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
-        },
-    )
+    runCatching {
+        sendBroadcast(
+            android.content.Intent(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION).apply {
+                putExtra(AudioEffect.EXTRA_AUDIO_SESSION, sessionId)
+                putExtra(AudioEffect.EXTRA_PACKAGE_NAME, packageName)
+                putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
+            },
+        )
+    }
 }
 
 internal fun MusicService.sendCloseAudioEffectSessionBroadcast(sessionId: Int) {
-    sendBroadcast(
-        android.content.Intent(AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION).apply {
-            putExtra(AudioEffect.EXTRA_AUDIO_SESSION, sessionId)
-            putExtra(AudioEffect.EXTRA_PACKAGE_NAME, packageName)
-        },
-    )
+    runCatching {
+        sendBroadcast(
+            android.content.Intent(AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION).apply {
+                putExtra(AudioEffect.EXTRA_AUDIO_SESSION, sessionId)
+                putExtra(AudioEffect.EXTRA_PACKAGE_NAME, packageName)
+            },
+        )
+    }
 }
 
 internal fun MusicService.currentEffectivePlayerVolume(): Float = calculateEffectivePlayerVolume(playerVolume.value, normalizeFactor.value, audioFocusVolumeFactor.value)

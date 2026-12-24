@@ -10,6 +10,7 @@ import java.text.Normalizer
 object LibraryCheck {
     private val FEAT = Regex("""[\(\[]\s*(feat\.?|ft\.?|featuring|com|part\.?)\s[^\)\]]*[\)\]]|\s+(feat\.?|ft\.?|featuring)\s.*$""", RegexOption.IGNORE_CASE)
     private val BRACKETS = Regex("""[\(\[][^\)\]]*[\)\]]""")
+    private val DASH_TAIL = Regex("""\s+[-–—]\s+([^-–—]+)$""")
     private val NON_WORD = Regex("""[^\p{L}\p{N}]+""")
     private val MARKS = Regex("""\p{Mn}+""")
 
@@ -18,7 +19,7 @@ object LibraryCheck {
         "remaster" to Regex("""remaster""", RegexOption.IGNORE_CASE),
         "live" to Regex("""\blive\b|ao vivo|en vivo""", RegexOption.IGNORE_CASE),
         "acoustic" to Regex("""acoustic|ac[uú]stic""", RegexOption.IGNORE_CASE),
-        "remix" to Regex("""\bremix\b|\bmix\)""", RegexOption.IGNORE_CASE),
+        "remix" to Regex("""\bremix\b|\b(?:main|club|extended|original|radio|dub|vip|vocal|dance|house|festival|acoustic|remix)\s+mix\b|\bmix[\)\]]""", RegexOption.IGNORE_CASE),
         "instrumental" to Regex("""instrumental""", RegexOption.IGNORE_CASE),
         "deluxe" to Regex("""deluxe""", RegexOption.IGNORE_CASE),
         "explicit" to Regex("""explicit""", RegexOption.IGNORE_CASE),
@@ -38,9 +39,16 @@ object LibraryCheck {
     private fun fold(s: String): String =
         MARKS.replace(Normalizer.normalize(s, Normalizer.Form.NFD), "").lowercase()
 
-    /** Chave de comparação: sem acento, sem "feat.", sem parênteses, só letras e números. */
+    /** Chave de comparação: sem acento, sem "feat.", sem parênteses nem sufixo de versão após hífen. */
     fun normalizedKey(title: String): String {
-        val base = BRACKETS.replace(FEAT.replace(title, ""), " ")
+        val withoutBrackets = BRACKETS.replace(FEAT.replace(title, ""), " ").trim()
+        val dashTail = DASH_TAIL.find(withoutBrackets)?.groupValues?.getOrNull(1)
+        val base =
+            if (dashTail != null && versionTags(dashTail).isNotEmpty()) {
+                DASH_TAIL.replace(withoutBrackets, " ")
+            } else {
+                withoutBrackets
+            }
         return NON_WORD.replace(fold(base), " ").trim()
     }
 

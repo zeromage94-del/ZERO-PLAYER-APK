@@ -25,8 +25,11 @@ import re.muwmix.yuma.constants.MonochromeSessionTokenKey
 import re.muwmix.yuma.constants.QobuzUserAuthTokenKey
 import re.muwmix.yuma.db.MusicDatabase
 import re.muwmix.yuma.db.entities.SpotifyMatchEntity
+import re.muwmix.yuma.download.DownloadFallbackGuard
 import re.muwmix.yuma.download.DownloadTrackSeed
+import re.muwmix.yuma.download.ExistingDownloadLookup
 import re.muwmix.yuma.download.FlacDownloader
+import re.muwmix.yuma.download.LibraryCheck
 import re.muwmix.yuma.download.PlaylistDownloadFormat
 import re.muwmix.yuma.download.SafDirectoryManager
 import re.muwmix.yuma.flaccore.community.CommunityBackend
@@ -133,6 +136,7 @@ object SpotifyPlaylistDownload {
         val skipped = AtomicInteger(0)
         val alreadyQueued = AtomicInteger(0)
         val queuedIds = ConcurrentHashMap.newKeySet<String>()
+        val queuedIdentities = ConcurrentHashMap.newKeySet<String>()
         val qobuz = format != PlaylistDownloadFormat.YOUTUBE
         val directQobuz = qobuz && !SpotifyPlaybackResolver.legacyBatchForBenchmark
         val wantsMp3 = format == PlaylistDownloadFormat.MP3_320
@@ -196,6 +200,8 @@ object SpotifyPlaylistDownload {
                             wantsMp3 = wantsMp3,
                             safManager = safManager,
                             queuedIds = queuedIds,
+                            queuedIdentities = queuedIdentities,
+                            storedMatches = storedMatches,
                             pendingQobuz = pendingQobuz,
                             pendingYoutubeIds = pendingYoutubeIds,
                             alreadyDownloadedIds = alreadyDownloadedIds,
@@ -279,6 +285,8 @@ object SpotifyPlaylistDownload {
         wantsMp3: Boolean,
         safManager: SafDirectoryManager?,
         queuedIds: MutableSet<String>,
+        queuedIdentities: MutableSet<String>,
+        storedMatches: Map<String, SpotifyMatchEntity>,
         pendingQobuz: PendingQobuz,
         pendingYoutubeIds: Set<String>,
         alreadyDownloadedIds: Set<String>,
@@ -289,18 +297,23 @@ object SpotifyPlaylistDownload {
         if (metadata == null) return PlaylistTrackEvent.NotFound(seed.displayTitle())
         val artistStr = metadata.artists.mapNotNull { it.name.takeIf(String::isNotBlank) }.joinToString(", ")
         val albumStr = metadata.album?.title.orEmpty()
+        val trackIdentity = LibraryCheck.trackIdentity(metadata.title, artistStr)
+        val cleanSpId = LikeSourceResolver.extractCleanSpotifyId(metadata.spotifyTrackId ?: metadata.id)
+        val mappedYtId =
+            cleanSpId?.let { storedMatches[it]?.youtubeId }
+                ?: storedMatches[metadata.id]?.youtubeId
         val trackNumber =
             when (seed) {
                 is DownloadTrackSeed.Resolved -> seed.trackNumber
                 is DownloadTrackSeed.Spotify -> seed.track.trackNumber
             }
         return when {
-            // Duas faixas que apontam para a mesma música: baixa uma vez.
-            !queuedIds.add(metadata.id) ->
+            // Duas faixas que apontam para a mesma música (mesmo ID ou IDs diferentes Spotify/YT): baixa uma vez.
+            !queuedIds.add(metadata.id) || (trackIdentity != null && !queuedIdentities.add(trackIdentity)) ->
                 PlaylistTrackEvent.AlreadyDownloaded(metadata.id, metadata.title)
-            qobuz && metadata.id in pendingQobuz.sameFormat ->
+            qobuz && (metadata.id in pendingQobuz.sameFormat || (mappedYtId != null && mappedYtId in pendingQobuz.sameFormat)) ->
                 PlaylistTrackEvent.AlreadyQueued(metadata.id, metadata.title, artistStr, albumStr)
-            !qobuz && metadata.id in pendingYoutubeIds ->
+            !qobuz && (metadata.id in pendingYoutubeIds || (mappedYtId != null && mappedYtId in pendingYoutubeIds)) ->
                 PlaylistTrackEvent.AlreadyQueued(metadata.id, metadata.title, artistStr, albumStr)
             qobuz && FlacDownloader.hasHealthyLocalFile(
                 context = appContext,
@@ -327,6 +340,19 @@ object SpotifyPlaylistDownload {
                 }
                 PlaylistTrackEvent.AlreadyDownloaded(metadata.id, metadata.title)
             }
+            // Faixa indisponível em lossless que já foi baixada via fallback YouTube: não repete Qobuz + fallback
+            // a cada toque em "Baixar playlist" (o usuário ainda pode usar "Promover fallbacks → FLAC" em Downloads).
+            qobuz && isAlreadyDownloadedViaLosslessFallback(
+                appContext = appContext,
+                songId = metadata.id,
+                mappedYtId = mappedYtId,
+                title = metadata.title,
+                artist = artistStr,
+                durationSec = metadata.duration.takeIf { it > 0 },
+                album = albumStr,
+                alreadyDownloadedIds = alreadyDownloadedIds,
+            ) ->
+                PlaylistTrackEvent.AlreadyDownloaded(metadata.id, metadata.title)
             qobuz -> {
                 // A linha precisa existir (com ISRC/artistas) ANTES de o worker ler o banco.
                 database.withTransaction { insert(metadata) }
@@ -370,6 +396,38 @@ object SpotifyPlaylistDownload {
                 PlaylistTrackEvent.Queued(metadata.id, metadata.title, artistStr, albumStr)
             }
         }
+    }
+
+    /**
+     * Verdadeiro quando a faixa já foi baixada no YouTube Music via fallback (ou já está marcada
+     * como indisponível na fonte lossless e presente no aparelho): evita re-enfileirar Qobuz + fallback
+     * em loop ao clicar novamente em "Baixar playlist".
+     */
+    private suspend fun isAlreadyDownloadedViaLosslessFallback(
+        appContext: Context,
+        songId: String,
+        mappedYtId: String?,
+        title: String,
+        artist: String,
+        durationSec: Int?,
+        album: String,
+        alreadyDownloadedIds: Set<String>,
+    ): Boolean {
+        val knownUnavailable =
+            DownloadFallbackGuard.hasFallbackBadge(songId, appContext) ||
+                (mappedYtId != null && DownloadFallbackGuard.hasFallbackBadge(mappedYtId, appContext)) ||
+                DownloadFallbackGuard.isLosslessUnavailable(songId, title, artist, appContext) ||
+                (mappedYtId != null && DownloadFallbackGuard.isLosslessUnavailable(mappedYtId, title, artist, appContext))
+        if (!knownUnavailable) return false
+        return songId in alreadyDownloadedIds ||
+            (mappedYtId != null && mappedYtId in alreadyDownloadedIds) ||
+            ExistingDownloadLookup.hasAnyDownloadedTrack(
+                context = appContext,
+                title = title,
+                artist = artist,
+                durationSec = durationSec,
+                album = album,
+            )
     }
 
     /**

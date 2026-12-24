@@ -20,6 +20,8 @@ object FlacMetadataWriter {
     private const val TYPE_VORBIS_COMMENT = 4
     private const val TYPE_PICTURE = 6
     private const val MAX_BLOCK = 0xFFFFFF
+    private const val MAX_PICTURE_BYTES = 12 * 1024 * 1024
+    private const val MAX_VORBIS_COMMENT_BYTES = 2 * 1024 * 1024
     private const val PADDING_BYTES = 4096
 
     class InvalidFlacException(message: String) : Exception(message)
@@ -84,27 +86,52 @@ object FlacMetadataWriter {
 
     /**
      * Extrai os bytes brutos da capa (bloco PICTURE tipo 6) lendo apenas o cabeçalho do FLAC,
-     * sem instanciar MediaMetadataRetriever / Stagefright nativo nem ler os quadros de áudio.
+     * pulando blocos irrelevantes sem alocar memória extra e limitando tamanho para prevenir OOM.
      */
     fun readPictureBytes(input: InputStream): ByteArray? =
         runCatching {
-            val blocks = readBlocks(input)
-            val pic =
-                blocks.firstOrNull { it.type == TYPE_PICTURE && it.data.size > 32 && readBe32(it.data, 0) == 3 }
-                    ?: blocks.firstOrNull { it.type == TYPE_PICTURE && it.data.size > 32 }
-                    ?: return@runCatching null
-            val d = pic.data
-            var p = 4 // picture type (4 bytes)
-            if (p + 4 > d.size) return@runCatching null
-            val mimeLen = readBe32(d, p); p += 4 + mimeLen
-            if (mimeLen < 0 || p + 4 > d.size) return@runCatching null
-            val descLen = readBe32(d, p); p += 4 + descLen
-            if (descLen < 0 || p + 20 > d.size) return@runCatching null
-            p += 16 // width, height, depth, colors
-            val dataLen = readBe32(d, p); p += 4
-            if (dataLen <= 0 || p + dataLen > d.size) return@runCatching null
-            d.copyOfRange(p, p + dataLen)
+            val magic = input.readExactly(4)
+            if (!(magic[0] == 'f'.code.toByte() && magic[1] == 'L'.code.toByte() &&
+                    magic[2] == 'a'.code.toByte() && magic[3] == 'C'.code.toByte())
+            ) {
+                return@runCatching null
+            }
+            var fallbackPic: ByteArray? = null
+            var count = 0
+            while (count++ < 1024) {
+                val h = input.readExactly(4)
+                val last = (h[0].toInt() and 0x80) != 0
+                val type = h[0].toInt() and 0x7F
+                val len = ((h[1].toInt() and 0xFF) shl 16) or ((h[2].toInt() and 0xFF) shl 8) or (h[3].toInt() and 0xFF)
+                if (type == 127) return@runCatching null
+                if (type == TYPE_PICTURE && len in 33..MAX_PICTURE_BYTES) {
+                    val d = input.readExactly(len)
+                    val extracted = extractPicturePayload(d)
+                    if (extracted != null) {
+                        if (readBe32(d, 0) == 3) return@runCatching extracted
+                        if (fallbackPic == null) fallbackPic = extracted
+                    }
+                } else {
+                    input.skipExactly(len)
+                }
+                if (last) break
+            }
+            fallbackPic
         }.getOrNull()
+
+    private fun extractPicturePayload(d: ByteArray): ByteArray? {
+        if (d.size <= 32) return null
+        var p = 4 // picture type (4 bytes)
+        if (p + 4 > d.size) return null
+        val mimeLen = readBe32(d, p); p += 4 + mimeLen
+        if (mimeLen < 0 || p + 4 > d.size) return null
+        val descLen = readBe32(d, p); p += 4 + descLen
+        if (descLen < 0 || p + 20 > d.size) return null
+        p += 16 // width, height, depth, colors
+        val dataLen = readBe32(d, p); p += 4
+        if (dataLen <= 0 || dataLen > MAX_PICTURE_BYTES || p + dataLen > d.size) return null
+        return d.copyOfRange(p, p + dataLen)
+    }
 
     private fun readBe32(data: ByteArray, offset: Int): Int =
         ((data[offset].toInt() and 0xFF) shl 24) or
@@ -113,20 +140,38 @@ object FlacMetadataWriter {
             (data[offset + 3].toInt() and 0xFF)
 
     /**
-     * Lê apenas o cabeçalho do FLAC (sem decodificar áudio) e extrai REPLAYGAIN_TRACK_GAIN (ou ALBUM_GAIN) em dB.
-     * Retorna null se o arquivo não for FLAC ou não possuir tags ReplayGain.
+     * Lê apenas o bloco VORBIS_COMMENT do cabeçalho FLAC (pulando capas/padding sem alocar RAM)
+     * e extrai REPLAYGAIN_TRACK_GAIN (ou ALBUM_GAIN) em dB.
      */
     fun readReplayGainTrackDb(input: InputStream): Float? =
         runCatching {
-            val blocks = readBlocks(input)
-            val vc = blocks.firstOrNull { it.type == TYPE_VORBIS_COMMENT } ?: return@runCatching null
-            val (_, comments) = parseVorbisComment(vc.data)
-            val raw =
-                comments.firstOrNull { it.first == "REPLAYGAIN_TRACK_GAIN" }?.second
-                    ?: comments.firstOrNull { it.first == "REPLAYGAIN_ALBUM_GAIN" }?.second
-                    ?: return@runCatching null
-            val parsed = REPLAYGAIN_DB_RE.find(raw.trim())?.groupValues?.getOrNull(1)?.toFloatOrNull()
-            parsed?.takeIf { it.isFinite() && it in -24f..24f }
+            val magic = input.readExactly(4)
+            if (!(magic[0] == 'f'.code.toByte() && magic[1] == 'L'.code.toByte() &&
+                    magic[2] == 'a'.code.toByte() && magic[3] == 'C'.code.toByte())
+            ) {
+                return@runCatching null
+            }
+            var count = 0
+            while (count++ < 1024) {
+                val h = input.readExactly(4)
+                val last = (h[0].toInt() and 0x80) != 0
+                val type = h[0].toInt() and 0x7F
+                val len = ((h[1].toInt() and 0xFF) shl 16) or ((h[2].toInt() and 0xFF) shl 8) or (h[3].toInt() and 0xFF)
+                if (type == 127) return@runCatching null
+                if (type == TYPE_VORBIS_COMMENT && len in 8..MAX_VORBIS_COMMENT_BYTES) {
+                    val (_, comments) = parseVorbisComment(input.readExactly(len))
+                    val raw =
+                        comments.firstOrNull { it.first == "REPLAYGAIN_TRACK_GAIN" }?.second
+                            ?: comments.firstOrNull { it.first == "REPLAYGAIN_ALBUM_GAIN" }?.second
+                            ?: return@runCatching null
+                    val parsed = REPLAYGAIN_DB_RE.find(raw.trim())?.groupValues?.getOrNull(1)?.toFloatOrNull()
+                    return@runCatching parsed?.takeIf { it.isFinite() && it in -24f..24f }
+                } else {
+                    input.skipExactly(len)
+                }
+                if (last) break
+            }
+            null
         }.getOrNull()
 
     /**
@@ -278,6 +323,21 @@ object FlacMetadataWriter {
             read += r
         }
         return buf
+    }
+
+    private fun InputStream.skipExactly(n: Int) {
+        var remaining = n.toLong()
+        val scratch = ByteArray(8192)
+        while (remaining > 0L) {
+            val skipped = skip(remaining)
+            if (skipped > 0L) {
+                remaining -= skipped
+            } else {
+                val r = read(scratch, 0, minOf(remaining, scratch.size.toLong()).toInt())
+                if (r < 0) throw EOFException("Fim inesperado do arquivo FLAC")
+                remaining -= r
+            }
+        }
     }
 
     /** Tipo real do conteúdo pelos primeiros bytes (para não chamar de FLAC o que não é). */

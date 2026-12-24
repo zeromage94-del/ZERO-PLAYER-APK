@@ -16,9 +16,13 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.withContext
+import re.muwmix.yuma.constants.PlaybackSource
 import re.muwmix.yuma.db.MusicDatabase
 import re.muwmix.yuma.db.entities.FormatEntity
 import re.muwmix.yuma.db.entities.Song
+import re.muwmix.yuma.playback.resolvers.LOCAL_FILE_PLAYBACK_URL
+import re.muwmix.yuma.playback.resolvers.formatIdForSource
+import re.muwmix.yuma.utils.isLocalMediaId
 import java.time.LocalDateTime
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -91,12 +95,12 @@ private class AndroidQobuzFileOps(private val context: Context) : QobuzFileOps {
     }
 }
 
-/** Selo de qualidade do arquivo: "FLAC 24-bit", "FLAC 16-bit" ou "MP3 320". */
+/** Selo de qualidade do arquivo offline: "FLAC 24-bit · Offline", "FLAC 16-bit · Offline", "FLAC Offline" ou "MP3 320 · Offline". */
 fun qobuzBadge(codec: String, bitsPerSample: Int?): String =
     when {
-        codec.equals("flac", ignoreCase = true) && bitsPerSample != null -> "FLAC $bitsPerSample-bit"
-        codec.equals("flac", ignoreCase = true) -> "FLAC"
-        else -> "MP3 320"
+        codec.equals("flac", ignoreCase = true) && bitsPerSample != null -> "FLAC $bitsPerSample-bit · Offline"
+        codec.equals("flac", ignoreCase = true) -> "FLAC Offline"
+        else -> "MP3 320 · Offline"
     }
 
 /**
@@ -334,6 +338,7 @@ class QobuzDownloadLibrary internal constructor(
         val needsUpdate =
             existing == null ||
                 !existing.mimeType.equals(targetMime, ignoreCase = true) ||
+                existing.playbackUrl != LOCAL_FILE_PLAYBACK_URL ||
                 (local.bitsPerSample != null && existing.bitsPerSample != local.bitsPerSample) ||
                 (localRate != null && existing.sampleRate != localRate)
         if (!needsUpdate) return
@@ -343,23 +348,26 @@ class QobuzDownloadLibrary internal constructor(
             } else {
                 existing?.bitrate ?: 0
             }
+        val baseFormat =
+            FormatEntity(
+                id = song.song.id,
+                itag = existing?.itag ?: -1,
+                mimeType = targetMime,
+                codecs = targetCodec,
+                bitrate = estimatedBitrate,
+                sampleRate = localRate ?: existing?.sampleRate,
+                contentLength = local.sizeBytes.takeIf { it > 0L } ?: existing?.contentLength ?: 0L,
+                loudnessDb = existing?.loudnessDb,
+                perceptualLoudnessDb = existing?.perceptualLoudnessDb,
+                playbackUrl = LOCAL_FILE_PLAYBACK_URL,
+                bitsPerSample = local.bitsPerSample ?: existing?.bitsPerSample,
+            )
         runCatching {
             database.withTransaction {
-                upsert(
-                    FormatEntity(
-                        id = song.song.id,
-                        itag = existing?.itag ?: -1,
-                        mimeType = targetMime,
-                        codecs = targetCodec,
-                        bitrate = estimatedBitrate,
-                        sampleRate = localRate ?: existing?.sampleRate,
-                        contentLength = local.sizeBytes.takeIf { it > 0L } ?: existing?.contentLength ?: 0L,
-                        loudnessDb = existing?.loudnessDb,
-                        perceptualLoudnessDb = existing?.perceptualLoudnessDb,
-                        playbackUrl = existing?.playbackUrl,
-                        bitsPerSample = local.bitsPerSample ?: existing?.bitsPerSample,
-                    ),
-                )
+                upsert(baseFormat)
+                if (!song.song.id.isLocalMediaId()) {
+                    upsert(baseFormat.copy(id = formatIdForSource(song.song.id, PlaybackSource.FLAC), itag = 0))
+                }
             }
         }
     }

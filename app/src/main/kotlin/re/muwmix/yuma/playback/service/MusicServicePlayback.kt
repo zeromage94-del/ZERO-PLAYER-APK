@@ -68,7 +68,14 @@ internal fun MusicService.resolvePlaybackDataSpec(
     allowCacheShortCircuit: Boolean,
     allowLocalFile: Boolean = true,
 ): DataSpec {
-    if (dataSpec.uri.shouldBypassYouTubeResolver()) return dataSpec
+    if (dataSpec.uri.shouldBypassYouTubeResolver()) {
+        val scheme = dataSpec.uri.scheme?.lowercase(java.util.Locale.US)
+        if (scheme == "content" || scheme == "file") {
+            val localId = extractMediaIdFromCacheKey(dataSpec.key ?: dataSpec.uri.toString())
+            setActualPlaybackSource(localId, PlaybackSource.FLAC)
+        }
+        return dataSpec
+    }
     val mediaId = extractMediaIdFromCacheKey(dataSpec.key ?: return dataSpec)
     // Antes do par no YouTube e dos caches: o arquivo baixado toca sem rede e em qualquer fonte selecionada.
     if (allowLocalFile) {

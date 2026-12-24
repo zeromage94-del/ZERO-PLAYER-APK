@@ -31,11 +31,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import re.muwmix.yuma.constants.BlurNavBarKey
-import re.muwmix.yuma.constants.DisableBlurKey
 import re.muwmix.yuma.constants.EnableHapticFeedbackKey
 import re.muwmix.yuma.playback.audio.AudioSignalPathState
 import re.muwmix.yuma.ui.component.HighFrameRateWhile
@@ -83,9 +80,6 @@ fun UnifiedPlayerSheetV2(
     val density = LocalDensity.current
     val view = LocalView.current
     val (hapticFeedbackEnabled) = rememberPreference(EnableHapticFeedbackKey, true)
-    val (blurNavBar) = rememberPreference(BlurNavBarKey, defaultValue = true)
-    val (disableBlur) = rememberPreference(DisableBlurKey, defaultValue = false)
-    val overlayHazeState = remember { HazeState() }
 
     var isLyricsMenuVisible by remember { mutableStateOf(false) }
     var isQueueMenuVisible by remember { mutableStateOf(false) }
@@ -205,12 +199,9 @@ fun UnifiedPlayerSheetV2(
                     ),
                 dropState = dropState,
                 content = {
-                    // overlayHazeState só é consumido por AudioSignalPathOverlay: só cria a camada
-                    // offscreen do Haze quando o painel realmente está aberto (economiza ~18 MB GPU).
-                    val attachOverlayHaze = showSignalPathOverlay && blurNavBar && !disableBlur
-                    Box(
-                        modifier = if (attachOverlayHaze) Modifier.hazeSource(overlayHazeState) else Modifier
-                    ) {
+                    // Sem hazeSource adicional no player raiz: evita realocar RenderNode offscreen (~18 MB GPU)
+                    // e evita crash de detach/reattach do Haze durante a animação de saída do AudioSignalPathOverlay.
+                    Box {
                         CompositionLocalProvider(
                             LocalSongCarousel provides carousel,
                             LocalCoverMorphState provides coverMorphState,
@@ -286,8 +277,8 @@ fun UnifiedPlayerSheetV2(
             visible = showSignalPathOverlay,
             signalPath = signalPath,
             accentColor = Color(state.vibrantColor),
-            hazeState = overlayHazeState,
-            blurEnabled = blurNavBar && !disableBlur,
+            hazeState = null,
+            blurEnabled = false,
             blurRadius = blurRadius,
             onDismiss = { showSignalPathOverlay = false },
         )

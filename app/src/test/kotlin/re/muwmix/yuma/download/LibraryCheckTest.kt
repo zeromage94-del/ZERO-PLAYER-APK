@@ -124,4 +124,15 @@ class LibraryCheckTest {
         val r = LibraryCheck.spectralCheck(tones(15000), 44100)
         assertTrue(r.suspicious)
     }
+
+    @Test
+    fun `mix com hifen e com parenteses equivalem na deduplicacao`() {
+        assertTrue(LibraryCheck.sameTrack("Work - Main Mix", "Work (Main Mix)"))
+        assertTrue(LibraryCheck.sameTrack("Stay with Me - Original Club Mix", "Stay with Me (Original Club Mix)"))
+        assertEquals(
+            LibraryCheck.trackIdentity("Work - Extended Mix", "Artist"),
+            LibraryCheck.trackIdentity("Work (Extended Mix)", "Artist"),
+        )
+        assertFalse(LibraryCheck.sameTrack("Work - Main Mix", "Work"))
+    }
 }

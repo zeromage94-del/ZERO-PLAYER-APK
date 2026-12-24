@@ -233,11 +233,33 @@ object FlacDownloader {
         val appContext = context.applicationContext
         val quality = appContext.dataStore.getAsync(FlacDownloadQualityKey, FlacQuality.HI_RES.name)
             .toEnum(FlacQuality.HI_RES)
-        val keepExisting16Bit = appContext.dataStore.getAsync(KeepExisting16BitFlacKey, false)
+        // Por padrão, um FLAC 16-bit íntegro já conta como baixado na playlist (evita re-download infinito
+        // de faixas cuja fonte só existe em 16-bit ou que vieram de servidores comunitários sem bitsPerSample).
+        val keepExisting16Bit = appContext.dataStore.getAsync(KeepExisting16BitFlacKey, true)
         val requestedBits = if (quality == FlacQuality.CD || keepExisting16Bit) 16 else 24
         fun adequate(info: LibraryCheck.FlacInfo?): Boolean =
             LibraryCheck.existingIsAdequate(info, requestedBits, 44100) ||
                 ExistingDownloadLookup.sourceKnownNoBetter(appContext, songId, info, title, artist)
+
+        // 0) Acabou de ser concluído nesta sessão ou já tem caminho verificado no LocalAudioIndex.
+        if (InFlightDownloads.shared.reusable(LibraryCheck.trackIdentity(title, artist), durationSec ?: 0, wantsMp3) != null) {
+            return true
+        }
+        val indexed = songId?.takeIf(String::isNotBlank)?.let { re.muwmix.yuma.playback.resolvers.LocalAudioIndex.known(appContext, it) }
+        if (indexed != null) {
+            if (wantsMp3) return true
+            if (indexed.codec.equals("flac", ignoreCase = true)) {
+                val indexedInfo =
+                    LibraryCheck.FlacInfo(
+                        sampleRate = indexed.sampleRateHz ?: 44100,
+                        bitsPerSample = indexed.bitsPerSample ?: 16,
+                        channels = 2,
+                        totalSamples = 1L,
+                    )
+                if (adequate(indexedInfo)) return true
+            }
+        }
+
         val saf = safDirectoryManager ?: safManager(appContext)
         val folders = DownloadStorage.readFolders(appContext, saf, artist, folderAlbumName(album, null))
         for (folder in folders) {
