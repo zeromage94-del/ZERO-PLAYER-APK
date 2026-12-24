@@ -9,8 +9,11 @@ import androidx.media3.datasource.cache.ContentMetadata
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import re.muwmix.yuma.constants.FlacQuality
+import re.muwmix.yuma.constants.FlacStreamingQualityKey
 import re.muwmix.yuma.constants.PlaybackSource
 import re.muwmix.yuma.db.entities.FormatEntity
+import re.muwmix.yuma.extensions.toEnum
 import re.muwmix.yuma.playback.MusicService
 import re.muwmix.yuma.playback.PlaybackConstants
 import re.muwmix.yuma.playback.engine.legacyDataKey
@@ -120,19 +123,23 @@ internal fun MusicService.buildResolvedFlacDataSpec(
                     contentLengthCache[targetKey] = preservedLength
                 }
 
+                val isMp3 = streamUrl.codec.equals("mp3", ignoreCase = true)
+                val resolvedMime = if (isMp3) "audio/mpeg" else "audio/flac"
+                val resolvedCodec = streamUrl.codec ?: if (isMp3) "mp3" else "flac"
+                val resolvedBitrate = (streamUrl.bitrateKbps ?: if (isMp3) 320 else 0) * 1000
                 val flacFormat =
                     FormatEntity(
                         id = flacFormatId,
                         itag = 0,
-                        mimeType = "audio/flac",
-                        codecs = streamUrl.codec ?: "flac",
-                        bitrate = (streamUrl.bitrateKbps ?: 0) * 1000,
+                        mimeType = resolvedMime,
+                        codecs = resolvedCodec,
+                        bitrate = resolvedBitrate,
                         sampleRate = streamUrl.sampleRateHz,
                         contentLength = preservedLength,
                         loudnessDb = existing?.loudnessDb,
                         perceptualLoudnessDb = existing?.perceptualLoudnessDb,
                         playbackUrl = streamUrl.url,
-                        bitsPerSample = streamUrl.bitsPerSample ?: existing?.bitsPerSample,
+                        bitsPerSample = if (isMp3) null else (streamUrl.bitsPerSample ?: existing?.bitsPerSample),
                     )
                 upsert(flacFormat)
             }
@@ -182,14 +189,19 @@ internal fun MusicService.resolveFromMemoryUrlPolicy(
     knownContentLength: Long?,
     storedFormat: FormatEntity?,
 ): DataSpec? {
-    // 1. Если включен FLAC, сначала проверяем кэш FLAC
+    // 1. Se streaming via Qobuz/Comunidade estiver ligado, confere o cache em memória na qualidade atual
     if (effectiveSource == PlaybackSource.FLAC) {
+        val requestedQuality = dataStore.get(FlacStreamingQualityKey, FlacQuality.CD.name).toEnum(FlacQuality.CD)
         val cachedLossless = if (enableMemoryCache) {
             losslessUrlCache.get(formatIdForSource(mediaId, PlaybackSource.FLAC))
+                ?.takeIf { cached ->
+                    val cachedIsMp3 = cached.codec.equals("mp3", ignoreCase = true)
+                    cachedIsMp3 == requestedQuality.isLossy
+                }
         } else null
 
         if (cachedLossless != null) {
-            Timber.tag("FLAC_PLAYBACK").d("Using cached lossless URL for $mediaId")
+            Timber.tag("FLAC_PLAYBACK").d("Using cached Qobuz/Community URL for $mediaId (codec=${cachedLossless.codec})")
             return buildResolvedFlacDataSpec(dataSpec, mediaId, cachedLossless)
         }
     }

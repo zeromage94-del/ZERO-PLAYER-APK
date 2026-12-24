@@ -86,4 +86,23 @@ class QbdlxStreamResolverTest {
         assertEquals("https://example.com/art.jpg", result?.coverArtUrl)
         assertEquals("qbdlx", result?.origin)
     }
+
+    @Test
+    fun `maps mp3 320 stream with bitrateKbps 320`() = runTest {
+        coEvery { source.isEnabledForStreaming() } returns true
+        coEvery { source.resolveImmediate(query, 5) } returns QbdlxResolvedStream(
+            url = "https://example.com/stream.mp3?etsp=1700000000",
+            codec = "mp3",
+            bitDepth = 0,
+            sampleRateHz = 44100,
+            confidence = 1.0f,
+            coverArtUrl = null,
+            sourceTrackId = "123",
+        )
+
+        val result = resolver.resolve(query, 5)
+        assertEquals("mp3", result?.codec)
+        assertEquals(320, result?.bitrateKbps)
+        assertNull(result?.bitsPerSample)
+    }
 }

@@ -31,8 +31,8 @@ object PlaybackStreamValidator {
             if (proxy == current) return client
         }
         val client =
-            OkHttpClient
-                .Builder()
+            re.muwmix.yuma.innertube.network.SharedHttpClient
+                .newBuilder()
                 .proxy(current)
                 .proxyAuthenticator(ProxyAuth.proxyAuthenticator)
                 .connectTimeout(STREAM_PROBE_CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)

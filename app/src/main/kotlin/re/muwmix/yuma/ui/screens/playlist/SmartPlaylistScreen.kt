@@ -19,10 +19,13 @@ import androidx.compose.runtime.Composable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import dagger.hilt.android.EntryPointAccessors
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
@@ -70,7 +73,6 @@ fun SmartPlaylistScreen(
     val playerConnection = LocalPlayerConnection.current
     val allSongs by database.allSongs().collectAsStateWithLifecycle(initialValue = emptyList())
     val allFormats by database.allFormats().collectAsStateWithLifecycle(initialValue = emptyList())
-    val formatsMap = remember(allFormats) { allFormats.associateBy { it.id } }
 
     val context = LocalContext.current
     val catalog = remember(context) {
@@ -78,12 +80,17 @@ fun SmartPlaylistScreen(
             .fromApplication(context.applicationContext, DownloadedTrackCatalogEntryPoint::class.java)
             .downloadedTrackCatalog()
     }
-    LaunchedEffect(catalog) { catalog.refresh() }
+    LaunchedEffect(catalog) {
+        if (catalog.tracks.value == null) catalog.refresh()
+    }
     val deviceTracks by catalog.tracks.collectAsStateWithLifecycle()
     val deviceFiles = remember(deviceTracks) { deviceTracks?.let(::CatalogDeviceFiles) }
 
-    val songs = remember(preset, allSongs, formatsMap, deviceFiles) {
-        SmartPlaylistEngine.evaluate(preset, allSongs, formatsMap, deviceFiles = deviceFiles)
+    val songs by produceState(initialValue = emptyList<Song>(), preset, allSongs, allFormats, deviceFiles) {
+        value = withContext(Dispatchers.Default) {
+            val formatsMap = allFormats.associateBy { it.id }
+            SmartPlaylistEngine.evaluate(preset, allSongs, formatsMap, deviceFiles = deviceFiles)
+        }
     }
     val isPlaying by (playerConnection?.isPlaying ?: remember { MutableStateFlow(false) }).collectAsStateWithLifecycle()
     val mediaMetadata by (playerConnection?.mediaMetadata ?: remember { MutableStateFlow<re.muwmix.yuma.models.MediaMetadata?>(null) }).collectAsStateWithLifecycle()

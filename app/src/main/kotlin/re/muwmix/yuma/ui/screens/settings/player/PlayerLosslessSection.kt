@@ -22,7 +22,7 @@ import re.muwmix.yuma.flaccore.qbdlx.QobuzConnectionResult
 import re.muwmix.yuma.flaccore.qbdlx.QobuzConnectionTester
 import re.muwmix.yuma.flaccore.qbdlx.QobuzSecrets
 import re.muwmix.yuma.flaccore.qbdlx.QobuzWebCredentialsClient
-import okhttp3.OkHttpClient
+import re.muwmix.yuma.innertube.network.SharedHttpClient
 import java.util.concurrent.TimeUnit
 import re.muwmix.yuma.ui.component.EditTextPreference
 import re.muwmix.yuma.ui.component.PreferenceEntry
@@ -74,8 +74,8 @@ fun PreferenceGroupScope.FlacTokenInputs(
                 fetchStatus = QobuzCredsFetchStatus.Loading
                 scope.launch {
                     val client =
-                        OkHttpClient
-                            .Builder()
+                        SharedHttpClient
+                            .newBuilder()
                             .connectTimeout(12, TimeUnit.SECONDS)
                             .readTimeout(20, TimeUnit.SECONDS)
                             .build()
@@ -155,8 +155,8 @@ fun PreferenceGroupScope.FlacTokenInputs(
                 val testedInputs = Triple(qobuzAppId, qobuzAppSecret, qobuzUserAuthToken)
                 scope.launch {
                     val client =
-                        OkHttpClient
-                            .Builder()
+                        SharedHttpClient
+                            .newBuilder()
                             .connectTimeout(12, TimeUnit.SECONDS)
                             .readTimeout(20, TimeUnit.SECONDS)
                             .build()

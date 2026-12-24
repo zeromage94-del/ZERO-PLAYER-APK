@@ -55,8 +55,8 @@ class DownloadLibraryViewModel
         private val downloadedTrackCatalog: re.muwmix.yuma.download.DownloadedTrackCatalog,
     ) : ViewModel() {
         init {
-            // Arquivos apagados no gerenciador de arquivos: ao abrir Downloads, relê pastas e corrige o banco.
-            downloadedTrackCatalog.reconcile()
+            // Reconciliação silenciosa em segundo plano (respeita intervalo mínimo e não zera caches).
+            downloadedTrackCatalog.reconcile(force = false)
         }
 
         /** Pull-to-refresh / volta ao primeiro plano: relê as pastas e reconcilia na hora. */

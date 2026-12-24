@@ -6,9 +6,13 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.cache.ContentMetadata
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import re.muwmix.yuma.constants.FlacQuality
+import re.muwmix.yuma.constants.FlacStreamingQualityKey
 import re.muwmix.yuma.constants.PlaybackSource
 import re.muwmix.yuma.db.entities.FormatEntity
+import re.muwmix.yuma.extensions.toEnum
 import re.muwmix.yuma.playback.MusicService
+import re.muwmix.yuma.utils.get
 import re.muwmix.yuma.playback.engine.flacCacheKey
 import re.muwmix.yuma.playback.engine.flacStreamCacheKey
 import re.muwmix.yuma.playback.engine.getContinuousCachedLength
@@ -129,25 +133,41 @@ internal fun MusicService.probeDiskCacheShortCircuit(
         return null
     }
 
-    val selectedVersionedKey = streamCacheKey(mediaId, currentSource)
-    resolveFromDiskCache(
-        dataSpec = dataSpec,
-        mediaId = mediaId,
-        targetKey = selectedVersionedKey,
-        storedFormat = storedFormat,
-    )?.let { return it }
+    val isOffline = connectivityManager.activeNetwork == null
+    val allowSelectedDiskCache =
+        if (currentSource == PlaybackSource.FLAC && !isOffline) {
+            val requestedQuality = dataStore.get(FlacStreamingQualityKey, FlacQuality.CD.name).toEnum(FlacQuality.CD)
+            val savedFmt = storedFormat ?: database.getFormatById(formatIdForSource(mediaId, PlaybackSource.FLAC))
+            if (savedFmt == null) {
+                true
+            } else {
+                val cachedIsMp3 = savedFmt.mimeType.contains("mpeg", ignoreCase = true) || savedFmt.codecs.equals("mp3", ignoreCase = true)
+                cachedIsMp3 == requestedQuality.isLossy
+            }
+        } else {
+            true
+        }
 
-    val selectedLegacyKey = legacyDataKey(mediaId, currentSource)
-    if (validateLegacyCacheKeyAcrossCaches(downloadCache, playerCache, selectedLegacyKey, currentSource)) {
+    if (allowSelectedDiskCache) {
+        val selectedVersionedKey = streamCacheKey(mediaId, currentSource)
         resolveFromDiskCache(
             dataSpec = dataSpec,
             mediaId = mediaId,
-            targetKey = selectedLegacyKey,
+            targetKey = selectedVersionedKey,
             storedFormat = storedFormat,
         )?.let { return it }
+
+        val selectedLegacyKey = legacyDataKey(mediaId, currentSource)
+        if (validateLegacyCacheKeyAcrossCaches(downloadCache, playerCache, selectedLegacyKey, currentSource)) {
+            resolveFromDiskCache(
+                dataSpec = dataSpec,
+                mediaId = mediaId,
+                targetKey = selectedLegacyKey,
+                storedFormat = storedFormat,
+            )?.let { return it }
+        }
     }
 
-    val isOffline = connectivityManager.activeNetwork == null
     if (!isOffline) {
         return null
     }

@@ -121,16 +121,26 @@ internal class StreamPrefetcher(
         val mediaId = nextMediaItem.mediaId.ifBlank { nextMediaItem.metadata?.id.orEmpty() }
         if (mediaId.isBlank() || mediaId.isLocalMediaId() || mediaId.startsWith("/") || mediaId.contains(".m3u8", ignoreCase = true)) return
         if (SpotifyPlaceholders.isPlaceholder(mediaId)) {
+            nextMediaItem.metadata?.let { meta ->
+                if (SpotifyPlaceholders.metadataFor(mediaId) == null) {
+                    SpotifyPlaceholders.register(listOf(meta))
+                }
+            }
+            // Com streaming via Qobuz/Comunidade (320 kbps ou FLAC), pré-carrega direto pelo placeholder Spotify
+            // sem gastar chamada de busca no YouTube Music.
+            if (
+                delegate.currentPlaybackSource == PlaybackSource.FLAC &&
+                delegate.preferredStreamClient != PlayerStreamClient.ARCHIVETUNE_EXTRACTOR &&
+                !delegate.isLowDataEnabled
+            ) {
+                prefetchMedia(mediaId, nextMediaItem)
+                return
+            }
             // Pré-resolve o próximo placeholder Spotify em segundo plano e já pré-carrega a URL/stream
             // para eliminar pausa/buffering na troca de faixas em playlists Spotify (estradas / 4G fraco).
             val targetGen = prefetchTimelineGeneration.get()
             scope.launch(Dispatchers.IO) {
                 if (prefetchTimelineGeneration.get() != targetGen) return@launch
-                nextMediaItem.metadata?.let { meta ->
-                    if (SpotifyPlaceholders.metadataFor(mediaId) == null) {
-                        SpotifyPlaceholders.register(listOf(meta))
-                    }
-                }
                 val resolved =
                     runCatching {
                         SpotifyPlaceholders.resolve(
@@ -205,7 +215,14 @@ internal class StreamPrefetcher(
                         val flacQuality = delegate.dataStore.get(FlacStreamingQualityKey, FlacQuality.CD.name).toEnum(FlacQuality.CD)
                         val song = delegate.database.song(mediaId).firstOrNull() ?: metadata?.let { delegate.createTransientSong(it) }
                         if (song != null) {
-                            val cachedFlac = if (delegate.enableMemoryCache) cacheSpec.losslessUrlCache.get(cacheKey) else null
+                            val cachedFlac =
+                                if (delegate.enableMemoryCache) {
+                                    cacheSpec.losslessUrlCache.get(cacheKey)?.takeIf { cached ->
+                                        cached.codec.equals("mp3", ignoreCase = true) == flacQuality.isLossy
+                                    }
+                                } else {
+                                    null
+                                }
                             // Prefetch em background respeita o rate limiter do Qobuz (caminho "ForDownload").
                             val flacResult = cachedFlac ?: delegate.losslessStreamResolver.resolveForDownload(song, flacQuality)
                             if (flacResult != null && flacResult.url.isNotBlank()) {
@@ -232,19 +249,20 @@ internal class StreamPrefetcher(
                                     if (preservedLength > 0L) {
                                         cacheSpec.contentLengthCache[flacTargetKey] = preservedLength
                                     }
+                                    val isMp3 = flacResult.codec.equals("mp3", ignoreCase = true)
                                     val flacFormat = FormatEntity(
                                         id = flacFormatId,
                                         itag = 0,
-                                        mimeType = "audio/flac",
-                                        codecs = flacResult.codec ?: "flac",
+                                        mimeType = if (isMp3) "audio/mpeg" else "audio/flac",
+                                        codecs = flacResult.codec ?: if (isMp3) "mp3" else "flac",
                                         // FormatEntity.bitrate é em bps (igual aos formatos do YouTube).
-                                        bitrate = (flacResult.bitrateKbps ?: 0) * 1000,
+                                        bitrate = (flacResult.bitrateKbps ?: if (isMp3) 320 else 0) * 1000,
                                         sampleRate = flacResult.sampleRateHz,
                                         contentLength = preservedLength,
                                         loudnessDb = existing?.loudnessDb,
                                         perceptualLoudnessDb = existing?.perceptualLoudnessDb,
                                         playbackUrl = flacResult.url,
-                                        bitsPerSample = flacResult.bitsPerSample ?: existing?.bitsPerSample,
+                                        bitsPerSample = if (isMp3) null else (flacResult.bitsPerSample ?: existing?.bitsPerSample),
                                     )
                                     upsert(flacFormat)
                                 }
@@ -252,7 +270,7 @@ internal class StreamPrefetcher(
                             }
                         }
                     }
-                    if (!resolvedFlac) {
+                    if (!resolvedFlac && !SpotifyPlaceholders.isPlaceholder(mediaId)) {
                         val authFingerprint = YouTube.currentPlaybackAuthState().fingerprint
                         val cached = YouTubeStreamUrlCache.getValidCachedStreamUrl(mediaId, authFingerprint)
                         val storedFormat = if (cached != null) {

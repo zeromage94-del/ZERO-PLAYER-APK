@@ -167,15 +167,34 @@ internal object LocalAudioIndex {
         runCatching { preferences(context).edit().remove(mediaId).apply() }
     }
 
+    /** Consulta rápida em memória/preferências sem abrir descritores de arquivo nem varrer pastas. */
+    fun peekStored(
+        context: Context,
+        mediaId: String,
+    ): FlacDownloader.LocalAudioMatch? {
+        hits[mediaId]?.let { return it }
+        return runCatching { decode(preferences(context).getString(mediaId, null)) }.getOrNull()
+    }
+
     /** Tira do índice (memória e disco) todo arquivo que não abre mais. Devolve quantos saíram. */
-    fun purgeMissing(context: Context): Int {
+    fun purgeMissing(
+        context: Context,
+        existingMediaStoreIds: Set<Long>? = null,
+    ): Int {
+        fun uriExistsFast(uri: Uri): Boolean {
+            if (existingMediaStoreIds != null && uri.authority == android.provider.MediaStore.AUTHORITY) {
+                val id = runCatching { android.content.ContentUris.parseId(uri) }.getOrNull()
+                if (id != null && id >= 0L) return id in existingMediaStoreIds
+            }
+            return isReadable(context, uri)
+        }
         var removed = 0
-        hits.entries.removeIf { entry -> !isReadable(context, entry.value.uri).also { if (!it) removed++ } }
+        hits.entries.removeIf { entry -> !uriExistsFast(entry.value.uri).also { if (!it) removed++ } }
         val preferences = preferences(context)
         val dead =
             preferences.all.mapNotNull { (mediaId, value) ->
                 val uri = decode(value as? String)?.uri ?: return@mapNotNull mediaId
-                mediaId.takeUnless { isReadable(context, uri) }
+                mediaId.takeUnless { uriExistsFast(uri) }
             }
         if (dead.isNotEmpty()) {
             val editor = preferences.edit()

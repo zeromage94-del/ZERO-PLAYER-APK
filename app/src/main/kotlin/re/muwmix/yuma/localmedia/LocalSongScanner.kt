@@ -40,6 +40,7 @@ import re.muwmix.yuma.db.entities.Song
 import re.muwmix.yuma.db.entities.SongAlbumMap
 import re.muwmix.yuma.db.entities.SongArtistMap
 import re.muwmix.yuma.db.entities.SongEntity
+import re.muwmix.yuma.download.FlacMetadataWriter
 import re.muwmix.yuma.download.LibraryCheck
 import re.muwmix.yuma.lyrics.parsing.LrcParser
 import re.muwmix.yuma.playback.resolvers.LOCAL_FILE_PLAYBACK_URL
@@ -154,154 +155,186 @@ class LocalSongScanner
                 _isScanning.value = true
                 try {
                     withContext(Dispatchers.IO) {
-                        val snapshot = queryTracks(scanConfig)
-                database.withTransaction {
-                    val existingLocalIds = localSongIds()
-                    val scannedIds = snapshot.tracks.map(LocalTrackRecord::id)
-                    val scannedIdSet = scannedIds.toSet()
-                    val removedIds = existingLocalIds.filterNot(scannedIdSet::contains)
+                        // Pré-carrega faixas locais já indexadas fora da transação de escrita para varredura
+                        // incremental: arquivos com mesma data/tamanho pulam releitura de disco, capa e letras.
+                        val existingLocalIds = database.localSongIds()
+                        val existingSongsPreload = loadSongs(existingLocalIds)
+                        val snapshot = queryTracks(scanConfig, existingSongsPreload)
+                        val scannedIds = snapshot.tracks.map(LocalTrackRecord::id)
+                        val scannedIdSet = scannedIds.toSet()
+                        val removedIds = existingLocalIds.filterNot(scannedIdSet::contains)
+                        val changedTracks = snapshot.tracks.filterNot(LocalTrackRecord::unchanged)
 
-                    if (scannedIds.isEmpty()) {
-                        clearLocalSongs()
-                    } else {
-                        removedIds.chunked(SqlBatchSize).forEach(::deleteSongsByIds)
-                    }
+                        // Nada mudou e nada foi removido: evita bloquear o SQLite e re-emitir todos os Flows do app.
+                        if (removedIds.isEmpty() && changedTracks.isEmpty() && existingLocalIds.size == scannedIds.size) {
+                            return@withContext LocalSongScanSummary(
+                                scannedSongs = snapshot.tracks.size,
+                                removedSongs = 0,
+                            )
+                        }
 
-                    val existingSongs = loadSongs(scannedIds)
-                    val existingLyrics = loadLyrics(scannedIds)
-                    val existingArtists = loadArtists(snapshot.artists.map(LocalArtistRecord::id))
-                    val existingAlbums = loadAlbums(snapshot.albums.map(LocalAlbumRecord::id))
+                        database.withTransaction {
+                            if (scannedIds.isEmpty()) {
+                                clearLocalSongs()
+                            } else if (removedIds.isNotEmpty()) {
+                                removedIds.chunked(SqlBatchSize).forEach(::deleteSongsByIds)
+                            }
 
-                    snapshot.artists.forEach { artist ->
-                        val existingArtist = existingArtists[artist.id]
-                        upsert(
-                            ArtistEntity(
-                                id = artist.id,
-                                name = artist.name,
-                                thumbnailUrl = existingArtist?.thumbnailUrl,
-                                channelId = null,
-                                lastUpdateTime = existingArtist?.lastUpdateTime ?: LocalDateTime.now(),
-                                bookmarkedAt = existingArtist?.bookmarkedAt,
-                                isLocal = true,
-                            ),
-                        )
-                    }
+                            val existingSongs = loadSongs(changedTracks.map(LocalTrackRecord::id))
+                            val existingLyrics = loadLyrics(changedTracks.map(LocalTrackRecord::id))
+                            val existingArtists = loadArtists(snapshot.artists.map(LocalArtistRecord::id))
+                            val existingAlbums = loadAlbums(snapshot.albums.map(LocalAlbumRecord::id))
 
-                    snapshot.albums.forEach { album ->
-                        val existingAlbum = existingAlbums[album.id]
-                        upsert(
-                            AlbumEntity(
-                                id = album.id,
-                                playlistId = null,
-                                title = album.title,
-                                year = album.year ?: existingAlbum?.year,
-                                thumbnailUrl = album.thumbnailUrl,
-                                themeColor = existingAlbum?.themeColor,
-                                songCount = album.songCount,
-                                duration = album.duration,
-                                explicit = false,
-                                lastUpdateTime = LocalDateTime.now(),
-                                bookmarkedAt = existingAlbum?.bookmarkedAt,
-                                likedDate = existingAlbum?.likedDate,
-                                inLibrary = existingAlbum?.inLibrary,
-                                isLocal = true,
-                            ),
-                        )
-                    }
+                            snapshot.artists.forEach { artist ->
+                                val existingArtist = existingArtists[artist.id]
+                                if (existingArtist == null || existingArtist.name != artist.name || !existingArtist.isLocal) {
+                                    upsert(
+                                        ArtistEntity(
+                                            id = artist.id,
+                                            name = artist.name,
+                                            thumbnailUrl = existingArtist?.thumbnailUrl,
+                                            channelId = null,
+                                            lastUpdateTime = existingArtist?.lastUpdateTime ?: LocalDateTime.now(),
+                                            bookmarkedAt = existingArtist?.bookmarkedAt,
+                                            isLocal = true,
+                                        ),
+                                    )
+                                }
+                            }
 
-                    snapshot.albums
-                        .map(LocalAlbumRecord::id)
-                        .distinct()
-                        .chunked(SqlBatchSize)
-                        .forEach(::deleteAlbumArtistMapsByAlbumIds)
-                    snapshot.albums.forEach { album ->
-                        album.artistIds.forEachIndexed { index, artistId ->
-                            insert(
-                                AlbumArtistMap(
-                                    albumId = album.id,
-                                    artistId = artistId,
-                                    order = index,
-                                ),
+                            val dirtyAlbumIds = ArrayList<String>()
+                            snapshot.albums.forEach { album ->
+                                val existingAlbum = existingAlbums[album.id]
+                                val albumChanged =
+                                    existingAlbum == null ||
+                                        existingAlbum.title != album.title ||
+                                        existingAlbum.songCount != album.songCount ||
+                                        existingAlbum.duration != album.duration ||
+                                        existingAlbum.thumbnailUrl != album.thumbnailUrl ||
+                                        existingAlbum.year != (album.year ?: existingAlbum.year) ||
+                                        !existingAlbum.isLocal
+                                if (albumChanged) {
+                                    dirtyAlbumIds += album.id
+                                    upsert(
+                                        AlbumEntity(
+                                            id = album.id,
+                                            playlistId = null,
+                                            title = album.title,
+                                            year = album.year ?: existingAlbum?.year,
+                                            thumbnailUrl = album.thumbnailUrl,
+                                            themeColor = existingAlbum?.themeColor,
+                                            songCount = album.songCount,
+                                            duration = album.duration,
+                                            explicit = false,
+                                            lastUpdateTime = LocalDateTime.now(),
+                                            bookmarkedAt = existingAlbum?.bookmarkedAt,
+                                            likedDate = existingAlbum?.likedDate,
+                                            inLibrary = existingAlbum?.inLibrary,
+                                            isLocal = true,
+                                        ),
+                                    )
+                                }
+                            }
+
+                            if (dirtyAlbumIds.isNotEmpty()) {
+                                dirtyAlbumIds
+                                    .distinct()
+                                    .chunked(SqlBatchSize)
+                                    .forEach(::deleteAlbumArtistMapsByAlbumIds)
+                                val dirtyAlbumSet = dirtyAlbumIds.toHashSet()
+                                snapshot.albums
+                                    .filter { it.id in dirtyAlbumSet }
+                                    .forEach { album ->
+                                        album.artistIds.forEachIndexed { index, artistId ->
+                                            insert(
+                                                AlbumArtistMap(
+                                                    albumId = album.id,
+                                                    artistId = artistId,
+                                                    order = index,
+                                                ),
+                                            )
+                                        }
+                                    }
+                            }
+
+                            changedTracks.forEach { track ->
+                                val existingSong = existingSongs[track.id]?.song
+                                val fallbackTimestamp = track.dateModified ?: LocalDateTime.now()
+                                val resolvedInLibrary = existingSong?.inLibrary ?: fallbackTimestamp
+                                val resolvedDateDownload =
+                                    existingSong?.dateDownload
+                                        ?: if (track.isZeroPlayerDownloadFolder) fallbackTimestamp else null
+                                upsert(
+                                    SongEntity(
+                                        id = track.id,
+                                        title = track.title,
+                                        duration = track.durationSeconds,
+                                        thumbnailUrl = track.thumbnailUrl,
+                                        albumId = track.albumId,
+                                        albumName = track.albumName,
+                                        explicit = existingSong?.explicit ?: false,
+                                        year = track.year ?: existingSong?.year,
+                                        date = existingSong?.date,
+                                        dateModified = track.dateModified ?: existingSong?.dateModified,
+                                        liked = existingSong?.liked ?: false,
+                                        likedDate = existingSong?.likedDate,
+                                        totalPlayTime = existingSong?.totalPlayTime ?: 0L,
+                                        inLibrary = resolvedInLibrary,
+                                        dateDownload = resolvedDateDownload,
+                                        isLocal = true,
+                                    ),
+                                )
+                                upsert(
+                                    FormatEntity(
+                                        id = track.id,
+                                        itag = -1,
+                                        mimeType = track.mimeType,
+                                        codecs = track.codecs,
+                                        bitrate = track.bitrate,
+                                        sampleRate = track.sampleRate,
+                                        contentLength = track.sizeBytes,
+                                        loudnessDb = null,
+                                        perceptualLoudnessDb = null,
+                                        playbackUrl = LOCAL_FILE_PLAYBACK_URL,
+                                        bitsPerSample = track.bitsPerSample,
+                                    ),
+                                )
+                                deleteSongArtistMaps(track.id)
+                                track.artists.forEachIndexed { index, artist ->
+                                    insert(
+                                        SongArtistMap(
+                                            songId = track.id,
+                                            artistId = artist.id,
+                                            position = index,
+                                        ),
+                                    )
+                                }
+                                deleteSongAlbumMaps(track.id)
+                                track.albumId?.let { albumId ->
+                                    insert(
+                                        SongAlbumMap(
+                                            songId = track.id,
+                                            albumId = albumId,
+                                            index = 0,
+                                        ),
+                                    )
+                                }
+                                updateEmbeddedLyrics(track, existingLyrics[track.id])
+                            }
+
+                            if (removedIds.isNotEmpty() || dirtyAlbumIds.isNotEmpty()) {
+                                pruneLocalAlbums()
+                                pruneLocalArtists()
+                                pruneFormats()
+                                prunePlayCounts()
+                            }
+
+                            LocalSongScanSummary(
+                                scannedSongs = snapshot.tracks.size,
+                                removedSongs = removedIds.size,
                             )
                         }
                     }
-
-                    snapshot.tracks.forEach { track ->
-                        val existingSong = existingSongs[track.id]?.song
-                        val fallbackTimestamp = track.dateModified ?: LocalDateTime.now()
-                        val resolvedInLibrary = existingSong?.inLibrary ?: fallbackTimestamp
-                        val resolvedDateDownload =
-                            existingSong?.dateDownload
-                                ?: if (track.isZeroPlayerDownloadFolder) fallbackTimestamp else null
-                        upsert(
-                            SongEntity(
-                                id = track.id,
-                                title = track.title,
-                                duration = track.durationSeconds,
-                                thumbnailUrl = track.thumbnailUrl,
-                                albumId = track.albumId,
-                                albumName = track.albumName,
-                                explicit = existingSong?.explicit ?: false,
-                                year = track.year ?: existingSong?.year,
-                                date = existingSong?.date,
-                                dateModified = track.dateModified ?: existingSong?.dateModified,
-                                liked = existingSong?.liked ?: false,
-                                likedDate = existingSong?.likedDate,
-                                totalPlayTime = existingSong?.totalPlayTime ?: 0L,
-                                inLibrary = resolvedInLibrary,
-                                dateDownload = resolvedDateDownload,
-                                isLocal = true,
-                            ),
-                        )
-                        upsert(
-                            FormatEntity(
-                                id = track.id,
-                                itag = -1,
-                                mimeType = track.mimeType,
-                                codecs = track.codecs,
-                                bitrate = track.bitrate,
-                                sampleRate = track.sampleRate,
-                                contentLength = track.sizeBytes,
-                                loudnessDb = null,
-                                perceptualLoudnessDb = null,
-                                playbackUrl = LOCAL_FILE_PLAYBACK_URL,
-                                bitsPerSample = track.bitsPerSample,
-                            ),
-                        )
-                        deleteSongArtistMaps(track.id)
-                        track.artists.forEachIndexed { index, artist ->
-                            insert(
-                                SongArtistMap(
-                                    songId = track.id,
-                                    artistId = artist.id,
-                                    position = index,
-                                ),
-                            )
-                        }
-                        deleteSongAlbumMaps(track.id)
-                        track.albumId?.let { albumId ->
-                            insert(
-                                SongAlbumMap(
-                                    songId = track.id,
-                                    albumId = albumId,
-                                    index = 0,
-                                ),
-                            )
-                        }
-                        updateEmbeddedLyrics(track, existingLyrics[track.id])
-                    }
-
-                    pruneLocalAlbums()
-                    pruneLocalArtists()
-                    pruneFormats()
-                    prunePlayCounts()
-
-                    LocalSongScanSummary(
-                        scannedSongs = snapshot.tracks.size,
-                        removedSongs = removedIds.size,
-                    )
-                }
-            }
                 } finally {
                     _isScanning.value = false
                 }
@@ -334,7 +367,10 @@ class LocalSongScanner
                 .associateBy { item -> item.id }
 
         @Suppress("DEPRECATION")
-        private fun queryTracks(scanConfig: LocalSongScanConfig): LocalScanSnapshot {
+        private fun queryTracks(
+            scanConfig: LocalSongScanConfig,
+            existingSongsById: Map<String, Song> = emptyMap(),
+        ): LocalScanSnapshot {
             val sanitizedMinimumDurationMs = scanConfig.sanitizedMinimumDurationSeconds.toLong() * 1000L
             val sanitizedIncludedFolders =
                 scanConfig.sanitizedIncludedFolders
@@ -373,7 +409,9 @@ class LocalSongScanner
                     if (sanitizedMinimumDurationMs > 0L) {
                         add("${MediaStore.Audio.Media.DURATION} >= $sanitizedMinimumDurationMs")
                     } else {
-                        add("${MediaStore.Audio.Media.DURATION} > 0")
+                        // Permite FLACs/áudios recém-gravados cuja duração ainda esteja 0 no MediaStore (>= 64 KB),
+                        // mantendo a contagem de "Arquivos locais" alinhada a "Downloads".
+                        add("(${MediaStore.Audio.Media.DURATION} > 0 OR ${MediaStore.Audio.Media.SIZE} >= 65536)")
                     }
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                         add("${MediaStore.MediaColumns.IS_PENDING} = 0")
@@ -387,6 +425,7 @@ class LocalSongScanner
             val unknownTitle = context.getString(R.string.unknown)
             val tracks = mutableListOf<LocalTrackRecord>()
             val retainedArtworkFileNames = linkedSetOf<String>()
+            val existingArtworkFiles = localArtworkDirectory().list()?.toHashSet() ?: emptySet()
             val embeddedLyricsExtractor = EmbeddedLyricsExtractor(context.contentResolver)
             context.contentResolver
                 .query(
@@ -420,6 +459,7 @@ class LocalSongScanner
                     while (cursor.moveToNext()) {
                         val mediaId = cursor.getLong(idIndex)
                         val contentUri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, mediaId)
+                        val trackId = contentUri.toString()
                         val normalizedFolderPath =
                             resolveNormalizedFolderPath(
                                 relativePath = cursor.getStringOrNull(relativePathIndex),
@@ -434,6 +474,9 @@ class LocalSongScanner
                         if (sanitizedIncludedFolders.isEmpty() && isDefaultNoiseFolder(normalizedFolderPath)) {
                             continue
                         }
+                        if (normalizedFolderPath?.contains("_revisar (zero player)") == true) {
+                            continue
+                        }
                         val displayName = cursor.getString(displayNameIndex)
                         val rawMimeType = cursor.getString(mimeTypeIndex)?.takeIf(String::isNotBlank) ?: "audio/*"
                         if (!SupportedLocalAudio.isSupported(displayName, rawMimeType)) {
@@ -442,20 +485,6 @@ class LocalSongScanner
                         val isFlacCandidate =
                             displayName?.endsWith(".flac", ignoreCase = true) == true ||
                                 rawMimeType.contains("flac", ignoreCase = true)
-                        val flacInfo = if (isFlacCandidate) inspectFlacHeader(contentUri) else null
-                        val mimeType =
-                            when {
-                                flacInfo != null || isFlacCandidate -> "audio/flac"
-                                else -> rawMimeType
-                            }
-                        val codecs =
-                            when {
-                                flacInfo != null || isFlacCandidate -> "flac"
-                                displayName?.endsWith(".mp3", ignoreCase = true) == true -> "mp3"
-                                displayName?.endsWith(".opus", ignoreCase = true) == true -> "opus"
-                                displayName?.endsWith(".m4a", ignoreCase = true) == true -> "aac"
-                                else -> ""
-                            }
                         val artistValue = normalizeArtistName(cursor.getString(artistIndex), unknownArtist)
                         val splitArtists = splitArtistNames(artistValue).ifEmpty { listOf(unknownArtist) }
                         val mediaStoreArtistId = cursor.getLongOrNull(artistIdIndex)
@@ -468,6 +497,14 @@ class LocalSongScanner
                             }
                         val mediaStoreAlbumId = cursor.getLongOrNull(albumIdIndex)
                         val albumName = normalizeAlbumName(cursor.getString(albumIndex))
+                        val albumId =
+                            albumName?.let {
+                                buildAlbumId(
+                                    mediaStoreAlbumId = mediaStoreAlbumId,
+                                    albumName = it,
+                                    primaryArtistId = artists.firstOrNull()?.id,
+                                )
+                            }
                         val title =
                             normalizeTitle(
                                 title = cursor.getString(titleIndex),
@@ -475,28 +512,163 @@ class LocalSongScanner
                                 fallback = unknownTitle,
                             )
                         val dateModifiedSeconds = cursor.getLong(dateModifiedIndex)
+                        val dateModified =
+                            dateModifiedSeconds
+                                .takeIf { it > 0L }
+                                ?.let { LocalDateTime.ofInstant(Instant.ofEpochSecond(it), ZoneId.systemDefault()) }
                         val sizeBytes = cursor.getLong(sizeIndex).coerceAtLeast(0L)
-                        val thumbnailUrl =
-                            resolveTrackThumbnail(
-                                contentUri = contentUri,
-                                albumName = albumName,
-                                mediaStoreAlbumId = mediaStoreAlbumId,
-                                dateModifiedSeconds = dateModifiedSeconds,
-                                sizeBytes = sizeBytes,
-                                retainedArtworkFileNames = retainedArtworkFileNames,
-                            )
-                        val embeddedLyrics =
-                            embeddedLyricsExtractor
-                                .extract(
-                                    contentUri = contentUri,
-                                    displayName = displayName,
-                                    mimeType = mimeType,
-                                )?.let(LrcParser::lyricsOrNotFound)
-                                ?.takeIf { lyrics -> lyrics != LyricsEntity.LYRICS_NOT_FOUND }
-                        val durationSeconds =
+                        val cursorDurationSeconds =
                             (cursor.getLong(durationIndex).coerceAtLeast(0L) / 1000L)
                                 .coerceAtMost(Int.MAX_VALUE.toLong())
                                 .toInt()
+                        val year = cursor.getIntOrNull(yearIndex)?.takeIf { it > 0 }
+                        val isDownloadFolder = isZeroPlayerDownloadFolder(normalizedFolderPath)
+
+                        val artworkKey = stableHash("$contentUri|$dateModifiedSeconds|$sizeBytes")
+                        val cachedArtworkName =
+                            ArtworkExtensions.firstNotNullOfOrNull { ext ->
+                                "$artworkKey.$ext".takeIf { it in existingArtworkFiles }
+                            }
+                        val noArtworkName = "$artworkKey.$NoArtworkExtension"
+                        val artworkAlreadyCached = cachedArtworkName != null || noArtworkName in existingArtworkFiles
+                        if (cachedArtworkName != null) {
+                            retainedArtworkFileNames += cachedArtworkName
+                        } else if (noArtworkName in existingArtworkFiles) {
+                            retainedArtworkFileNames += noArtworkName
+                        }
+
+                        // Caminho rápido incremental: arquivo inalterado já no Room pula 100% de leitura de disco.
+                        val existing = existingSongsById[trackId]
+                        val existingSong = existing?.song
+                        val existingFormat = existing?.format
+                        val expectedDownloadFlagSatisfied = !isDownloadFolder || existingSong?.dateDownload != null
+                        val sameArtists =
+                            existing != null &&
+                                existing.artists.size == artists.size &&
+                                existing.artists.indices.all { idx ->
+                                    existing.artists[idx].id == artists[idx].id && existing.artists[idx].name == artists[idx].name
+                                }
+                        val canSkipFileIo =
+                            existingSong != null &&
+                                existingFormat != null &&
+                                existingSong.dateModified == dateModified &&
+                                existingFormat.contentLength == sizeBytes &&
+                                existingFormat.playbackUrl == LOCAL_FILE_PLAYBACK_URL &&
+                                (!isFlacCandidate || (existingFormat.bitsPerSample != null && existingFormat.sampleRate != null)) &&
+                                (existingSong.duration > 0 || cursorDurationSeconds > 0) &&
+                                artworkAlreadyCached
+
+                        if (canSkipFileIo) {
+                            val reusedThumbnail =
+                                cachedArtworkName?.let { fileName ->
+                                    runCatching {
+                                        FileProvider.getUriForFile(
+                                            context,
+                                            "${context.packageName}.FileProvider",
+                                            File(localArtworkDirectory(), fileName),
+                                        ).toString()
+                                    }.getOrNull()
+                                } ?: mediaStoreAlbumId
+                                    ?.takeIf { !albumName.isNullOrBlank() && it > 0L }
+                                    ?.let { ContentUris.withAppendedId(AlbumArtUri, it).toString() }
+                            val reusedDuration = cursorDurationSeconds.takeIf { it > 0 } ?: existingSong.duration
+                            val metadataUnchanged =
+                                existingSong.title == title &&
+                                    existingSong.albumId == albumId &&
+                                    existingSong.albumName == albumName &&
+                                    existingSong.duration == reusedDuration &&
+                                    existingSong.thumbnailUrl == reusedThumbnail &&
+                                    expectedDownloadFlagSatisfied &&
+                                    sameArtists
+                            tracks +=
+                                LocalTrackRecord(
+                                    id = trackId,
+                                    title = title,
+                                    artists = artists,
+                                    albumId = albumId,
+                                    albumName = albumName,
+                                    durationSeconds = reusedDuration,
+                                    year = year ?: existingSong.year,
+                                    dateModified = dateModified,
+                                    sizeBytes = sizeBytes,
+                                    bitrate = existingFormat.bitrate,
+                                    mimeType = existingFormat.mimeType,
+                                    codecs = existingFormat.codecs,
+                                    sampleRate = existingFormat.sampleRate,
+                                    bitsPerSample = existingFormat.bitsPerSample,
+                                    isZeroPlayerDownloadFolder = isDownloadFolder,
+                                    thumbnailUrl = reusedThumbnail,
+                                    embeddedLyrics = null,
+                                    unchanged = metadataUnchanged,
+                                )
+                            continue
+                        }
+
+                        // Novo/alterado: para FLAC, lê cabeçalho + letras + capa em 1 única passagem Kotlin puro (sem MediaMetadataRetriever).
+                        val flacScan =
+                            if (isFlacCandidate) {
+                                runCatching {
+                                    context.contentResolver.openInputStream(contentUri)?.buffered()?.use { stream ->
+                                        FlacMetadataWriter.readScanMetadata(stream, extractPicture = !artworkAlreadyCached)
+                                    }
+                                }.getOrNull()
+                            } else {
+                                null
+                            }
+                        val flacInfo = flacScan?.streamInfo
+                        val mimeType =
+                            when {
+                                flacInfo != null || isFlacCandidate -> "audio/flac"
+                                else -> rawMimeType
+                            }
+                        val codecs =
+                            when {
+                                flacInfo != null || isFlacCandidate -> "flac"
+                                displayName?.endsWith(".mp3", ignoreCase = true) == true -> "mp3"
+                                displayName?.endsWith(".opus", ignoreCase = true) == true -> "opus"
+                                displayName?.endsWith(".m4a", ignoreCase = true) == true -> "aac"
+                                displayName?.endsWith(".wav", ignoreCase = true) == true -> "wav"
+                                displayName?.endsWith(".ogg", ignoreCase = true) == true -> "ogg"
+                                else -> ""
+                            }
+                        val thumbnailUrl =
+                            if (isFlacCandidate && flacScan != null) {
+                                resolveFlacThumbnailFromBytes(
+                                    artworkKey = artworkKey,
+                                    cachedArtworkName = cachedArtworkName,
+                                    artworkAlreadyCached = artworkAlreadyCached,
+                                    pictureBytes = flacScan.pictureBytes,
+                                    albumName = albumName,
+                                    mediaStoreAlbumId = mediaStoreAlbumId,
+                                    retainedArtworkFileNames = retainedArtworkFileNames,
+                                )
+                            } else {
+                                resolveTrackThumbnail(
+                                    contentUri = contentUri,
+                                    albumName = albumName,
+                                    mediaStoreAlbumId = mediaStoreAlbumId,
+                                    dateModifiedSeconds = dateModifiedSeconds,
+                                    sizeBytes = sizeBytes,
+                                    retainedArtworkFileNames = retainedArtworkFileNames,
+                                )
+                            }
+                        val embeddedLyrics =
+                            (if (isFlacCandidate && flacScan != null) {
+                                flacScan.lyrics
+                            } else {
+                                embeddedLyricsExtractor.extract(
+                                    contentUri = contentUri,
+                                    displayName = displayName,
+                                    mimeType = mimeType,
+                                )
+                            })?.let(LrcParser::lyricsOrNotFound)
+                                ?.takeIf { lyrics -> lyrics != LyricsEntity.LYRICS_NOT_FOUND }
+                        val durationSeconds =
+                            when {
+                                cursorDurationSeconds > 0 -> cursorDurationSeconds
+                                flacInfo != null && flacInfo.seconds > 0.0 -> (flacInfo.seconds + 0.5).toInt()
+                                else -> 0
+                            }
                         val mediaStoreBitrate = cursor.getIntOrNull(bitrateIndex) ?: 0
                         val bitrate =
                             when {
@@ -506,33 +678,24 @@ class LocalSongScanner
                             }
                         tracks +=
                             LocalTrackRecord(
-                                id = contentUri.toString(),
+                                id = trackId,
                                 title = title,
                                 artists = artists,
-                                albumId =
-                                    albumName?.let {
-                                        buildAlbumId(
-                                            mediaStoreAlbumId = mediaStoreAlbumId,
-                                            albumName = it,
-                                            primaryArtistId = artists.firstOrNull()?.id,
-                                        )
-                                    },
+                                albumId = albumId,
                                 albumName = albumName,
                                 durationSeconds = durationSeconds,
-                                year = cursor.getIntOrNull(yearIndex)?.takeIf { it > 0 },
-                                dateModified =
-                                    dateModifiedSeconds
-                                        .takeIf { it > 0L }
-                                        ?.let { LocalDateTime.ofInstant(Instant.ofEpochSecond(it), ZoneId.systemDefault()) },
+                                year = year,
+                                dateModified = dateModified,
                                 sizeBytes = sizeBytes,
                                 bitrate = bitrate,
                                 mimeType = mimeType,
                                 codecs = codecs,
                                 sampleRate = flacInfo?.sampleRate,
                                 bitsPerSample = flacInfo?.bitsPerSample,
-                                isZeroPlayerDownloadFolder = isZeroPlayerDownloadFolder(normalizedFolderPath),
+                                isZeroPlayerDownloadFolder = isDownloadFolder,
                                 thumbnailUrl = thumbnailUrl,
                                 embeddedLyrics = embeddedLyrics,
+                                unchanged = false,
                             )
                     }
                 }
@@ -559,6 +722,52 @@ class LocalSongScanner
                 artists = tracks.flatMap(LocalTrackRecord::artists).distinctBy(LocalArtistRecord::id),
                 albums = albums,
             )
+        }
+
+        private fun resolveFlacThumbnailFromBytes(
+            artworkKey: String,
+            cachedArtworkName: String?,
+            artworkAlreadyCached: Boolean,
+            pictureBytes: ByteArray?,
+            albumName: String?,
+            mediaStoreAlbumId: Long?,
+            retainedArtworkFileNames: MutableSet<String>,
+        ): String? {
+            val artworkDirectory = localArtworkDirectory()
+            val embeddedUri =
+                if (cachedArtworkName != null) {
+                    retainedArtworkFileNames += cachedArtworkName
+                    runCatching {
+                        FileProvider.getUriForFile(context, "${context.packageName}.FileProvider", File(artworkDirectory, cachedArtworkName)).toString()
+                    }.getOrNull()
+                } else if (artworkAlreadyCached) {
+                    null
+                } else {
+                    val extension = pictureBytes?.imageExtension()
+                    if (pictureBytes != null && extension != null) {
+                        val fileName = "$artworkKey.$extension"
+                        val artworkFile = File(artworkDirectory, fileName)
+                        retainedArtworkFileNames += fileName
+                        runCatching {
+                            if (!artworkFile.exists() || artworkFile.length() != pictureBytes.size.toLong()) {
+                                artworkDirectory.mkdirs()
+                                FileOutputStream(artworkFile).use { it.write(pictureBytes) }
+                            }
+                            FileProvider.getUriForFile(context, "${context.packageName}.FileProvider", artworkFile).toString()
+                        }.getOrNull()
+                    } else {
+                        val noArtworkMarker = File(artworkDirectory, "$artworkKey.$NoArtworkExtension")
+                        retainedArtworkFileNames += noArtworkMarker.name
+                        runCatching {
+                            artworkDirectory.mkdirs()
+                            noArtworkMarker.createNewFile()
+                        }
+                        null
+                    }
+                }
+            return embeddedUri ?: mediaStoreAlbumId
+                ?.takeIf { !albumName.isNullOrBlank() && it > 0L }
+                ?.let { ContentUris.withAppendedId(AlbumArtUri, it).toString() }
         }
 
         private fun normalizeTitle(
@@ -803,20 +1012,6 @@ class LocalSongScanner
             return normalizedAbsoluteFolder.takeIf(String::isNotEmpty)?.lowercase(Locale.ROOT)
         }
 
-        private fun inspectFlacHeader(contentUri: Uri): LibraryCheck.FlacInfo? =
-            runCatching {
-                context.contentResolver.openInputStream(contentUri)?.use { input ->
-                    val header = ByteArray(42)
-                    var read = 0
-                    while (read < header.size) {
-                        val n = input.read(header, read, header.size - read)
-                        if (n <= 0) break
-                        read += n
-                    }
-                    if (read >= 42) LibraryCheck.parseStreamInfo(header) else null
-                }
-            }.getOrNull()
-
         private fun isDefaultNoiseFolder(folderPath: String?): Boolean {
             if (folderPath.isNullOrEmpty()) return false
             val segments = folderPath.split('/')
@@ -895,6 +1090,7 @@ class LocalSongScanner
             val isZeroPlayerDownloadFolder: Boolean,
             val thumbnailUrl: String?,
             val embeddedLyrics: String?,
+            val unchanged: Boolean = false,
         )
 
         private data class LocalArtistRecord(

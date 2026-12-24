@@ -32,6 +32,10 @@ class StreamUrlCache {
     fun remove(mediaId: String) {
         cache.remove(mediaId)
     }
+
+    fun clear() {
+        cache.clear()
+    }
     
     // For testing
     internal fun size(): Int = cache.size

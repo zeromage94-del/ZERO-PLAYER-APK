@@ -686,7 +686,13 @@ internal fun resolvePlaybackSourceLabel(
     }
     val actual = actualSource ?: return ""
     return when {
-        actual == PlaybackSource.FLAC -> "FLAC"
+        actual == PlaybackSource.FLAC -> {
+            val isMp3 =
+                format?.mimeType?.contains("mpeg", ignoreCase = true) == true ||
+                    format?.codecs.equals("mp3", ignoreCase = true) ||
+                    liveAudioFormat?.contains("MP3", ignoreCase = true) == true
+            if (isMp3) "MP3 320" else "FLAC"
+        }
         selectedSource == PlaybackSource.FLAC -> "YouTube · FLAC indisponível"
         else -> "YouTube"
     }

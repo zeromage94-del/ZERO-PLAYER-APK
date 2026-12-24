@@ -333,8 +333,8 @@ fun InternetSettings(navController: NavController) {
                                             return@launch
                                         }
                                         val clientBuilder =
-                                            OkHttpClient
-                                                .Builder()
+                                            re.muwmix.yuma.innertube.network.SharedHttpClient
+                                                .newBuilder()
                                                 .proxy(proxy)
                                                 .connectTimeout(10, TimeUnit.SECONDS)
                                                 .readTimeout(10, TimeUnit.SECONDS)

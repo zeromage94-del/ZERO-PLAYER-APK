@@ -22,7 +22,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-import okhttp3.OkHttpClient
 import re.muwmix.yuma.R
 import re.muwmix.yuma.flaccore.community.CommunityBackend
 import re.muwmix.yuma.flaccore.community.CommunityBackendHealthChecker
@@ -193,7 +192,9 @@ internal fun CommunityLosslessConfigSheet(
                     onClick = {
                         testing = true
                         scope.launch {
-                            healthResults = CommunityBackendHealthChecker().checkAll(
+                            healthResults = CommunityBackendHealthChecker(
+                                re.muwmix.yuma.innertube.network.SharedHttpClient.baseClient,
+                            ).checkAll(
                                 customServerUrl = customServerUrl,
                                 monochromeSessionToken = monochromeSessionToken,
                                 monochromeSessionExpiresSec = monochromeSessionExpiresSec,

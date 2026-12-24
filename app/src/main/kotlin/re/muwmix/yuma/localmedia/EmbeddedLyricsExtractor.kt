@@ -25,13 +25,13 @@ class EmbeddedLyricsExtractor(
         mimeType: String?,
     ): String? =
         try {
-            extractId3Lyrics(contentUri)
-                ?: when {
-                    isMp4(displayName, mimeType) -> extractMp4Lyrics(contentUri)
-                    isFlac(displayName, mimeType) -> extractFlacLyrics(contentUri)
-                    isOgg(displayName, mimeType) -> extractOggLyrics(contentUri)
-                    else -> extractVorbisCommentLyrics(contentUri)
-                }
+            when {
+                // FLAC raramente tem ID3v2 na frente: lê VORBIS_COMMENT direto sem desperdiçar uma abertura de arquivo.
+                isFlac(displayName, mimeType) -> extractFlacLyrics(contentUri) ?: extractId3Lyrics(contentUri)
+                isMp4(displayName, mimeType) -> extractMp4Lyrics(contentUri) ?: extractId3Lyrics(contentUri)
+                isOgg(displayName, mimeType) -> extractOggLyrics(contentUri) ?: extractId3Lyrics(contentUri)
+                else -> extractId3Lyrics(contentUri) ?: extractVorbisCommentLyrics(contentUri)
+            }
         } catch (error: Throwable) {
             if (error is CancellationException) throw error
             Timber.tag(LogTag).w(error, "Failed to extract embedded lyrics for %s", contentUri)

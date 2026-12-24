@@ -42,7 +42,7 @@ class QbdlxStreamResolver(
             codec = result.codec.takeIf { it.isNotBlank() },
             bitsPerSample = result.bitDepth.takeIf { it > 0 },
             sampleRateHz = result.sampleRateHz.takeIf { it > 0 },
-            bitrateKbps = null,
+            bitrateKbps = if (result.codec.equals("mp3", ignoreCase = true)) 320 else null,
             coverArtUrl = result.coverArtUrl?.takeIf { it.isNotBlank() },
             origin = ORIGIN,
             trackInfo = result.trackInfo,

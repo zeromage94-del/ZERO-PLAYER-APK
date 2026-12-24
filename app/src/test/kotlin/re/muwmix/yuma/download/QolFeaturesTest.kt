@@ -7,6 +7,7 @@ import re.muwmix.yuma.ui.combineSourceAndFormat
 import re.muwmix.yuma.viewmodels.DownloadFormatFilter
 import re.muwmix.yuma.viewmodels.groupQobuzByAlbum
 import re.muwmix.yuma.viewmodels.matches
+import re.muwmix.yuma.viewmodels.withoutQobuzCopies
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -206,7 +207,7 @@ class QolFeaturesTest {
                 liveAudioFormat = "FLAC · 24-bit / 96 kHz",
             ),
         )
-        // Streaming online continua distinguindo FLAC, YouTube e fallback
+        // Streaming online continua distinguindo FLAC, MP3 320, YouTube e fallback
         assertEquals(
             "YouTube · FLAC indisponível",
             re.muwmix.yuma.playback.resolvePlaybackSourceLabel(
@@ -218,5 +219,67 @@ class QolFeaturesTest {
                 liveAudioFormat = "OPUS · 160 kbps",
             ),
         )
+        val mp3StreamFormat =
+            re.muwmix.yuma.db.entities.FormatEntity(
+                id = "spotify:track1_FLAC",
+                itag = 0,
+                mimeType = "audio/mpeg",
+                codecs = "mp3",
+                bitrate = 320_000,
+                sampleRate = 44_100,
+                contentLength = 0L,
+                loudnessDb = null,
+                playbackUrl = "https://cdn.example.com/track.mp3",
+            )
+        assertEquals(
+            "MP3 320",
+            re.muwmix.yuma.playback.resolvePlaybackSourceLabel(
+                mediaId = "spotify:track1",
+                isLocalSong = false,
+                selectedSource = re.muwmix.yuma.constants.PlaybackSource.FLAC,
+                actualSource = re.muwmix.yuma.constants.PlaybackSource.FLAC,
+                format = mp3StreamFormat,
+                liveAudioFormat = "MP3 · 320 kbps",
+            ),
+        )
+        assertEquals("WAV Offline", qobuzBadge("wav", null))
+        assertEquals("OPUS Offline", qobuzBadge("opus", null))
+        assertEquals("AAC · Offline", qobuzBadge("m4a", null))
+    }
+
+    @Test
+    fun `withoutQobuzCopies removes YouTube entry matching song prefix id so Downloads never double counts`() {
+        val ytEntry =
+            re.muwmix.yuma.downloads.DownloadEntryUiModel(
+                id = "song:yt_123",
+                title = "Different Spelling",
+                supportingText = "Other Artist",
+                thumbnailUrl = null,
+                destinationRoute = null,
+                playbackMetadata = null,
+                durationSeconds = 210,
+                songIds = listOf("yt_123"),
+                totalCount = 1,
+                modifiedAtMs = 1L,
+                progress = 1f,
+                percent = 100,
+                speedBytesPerSecond = 0L,
+                paused = false,
+                failed = false,
+                isCollection = false,
+            )
+        val model =
+            re.muwmix.yuma.downloads.DownloadLibraryUiModel(
+                downloadedSections = listOf(
+                    re.muwmix.yuma.downloads.DownloadSectionUiModel(
+                        mediaType = re.muwmix.yuma.downloads.DownloadMediaType.SONG,
+                        entries = listOf(ytEntry),
+                    ),
+                ),
+                progressSections = emptyList(),
+            )
+        val qobuzItem = QobuzDownloadedItem("yt_123", "Song Title", "Artist", "Album", null, qobuzBadge("flac", 16), 30_000_000L)
+        val deduplicated = model.withoutQobuzCopies(listOf(qobuzItem))
+        assertTrue(deduplicated.downloadedSections.isEmpty())
     }
 }

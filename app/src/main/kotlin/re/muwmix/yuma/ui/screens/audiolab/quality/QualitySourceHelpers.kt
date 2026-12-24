@@ -47,6 +47,7 @@ internal fun audioQualityLabel(quality: AudioQuality): String = stringResource(
 @Composable
 internal fun flacQualityLabel(quality: FlacQuality): String = stringResource(
     when (quality) {
+        FlacQuality.MP3_320 -> R.string.flac_quality_mp3_320
         FlacQuality.CD -> R.string.flac_quality_cd
         FlacQuality.HI_RES -> R.string.flac_quality_hi_res
         FlacQuality.MAX -> R.string.flac_quality_max

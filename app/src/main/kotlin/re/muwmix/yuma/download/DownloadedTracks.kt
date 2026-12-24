@@ -248,9 +248,13 @@ class DownloadedTrackCatalog
          * Releitura + reconciliação leve do banco em segundo plano: limpa a marca de baixado de quem
          * perdeu o arquivo, tira músicas locais apagadas e entradas mortas do índice Local-First.
          * Uma rodada por [RECONCILE_MIN_INTERVAL_MS], a não ser que [force].
+         *
+         * Não dispara [refresh] incondicionalmente quando [force] é false: o ContentObserver do
+         * MediaStore e o worker de download já atualizam o catálogo em tempo real, evitando invalidar
+         * caches a cada abertura da tela Downloads ou retorno ao primeiro plano.
          */
         fun reconcile(force: Boolean = false) {
-            refresh()
+            if (force) refresh()
             scope.launch {
                 if (!reconcileMutex.tryLock()) return@launch
                 try {
@@ -327,8 +331,14 @@ class DownloadedTrackCatalog
             val fromMediaStore =
                 try {
                     queryFiles(
-                        (listOf(DownloadStorage.ROOT_DIR, DownloadStorage.LEGACY_ROOT_DIR).map { "Music/$it/" } +
-                            DownloadStorage.LEGACY_DOWNLOAD_ROOTS + listOfNotNull(chosenFolder())).distinct(),
+                        (
+                            listOf(
+                                "Music/${DownloadStorage.ROOT_DIR}/",
+                                "Music/${DownloadStorage.LEGACY_ROOT_DIR}/",
+                                "Music/ZeroMusic/",
+                                "Download/Música Yuma/",
+                            ) + DownloadStorage.LEGACY_DOWNLOAD_ROOTS + listOfNotNull(chosenFolder())
+                        ).distinct(),
                     )
                 } catch (error: SecurityException) {
                     Timber.tag(TAG).w(error, "Sem acesso aos arquivos baixados")
@@ -352,44 +362,68 @@ class DownloadedTrackCatalog
             return merged
         }
 
-        /** Varre a pasta SAF escolhida pelo usuário para reconhecer arquivos não indexados pelo MediaStore (ex.: cartão SD). */
+        /**
+         * Varre a pasta SAF escolhida pelo usuário usando [DocumentsContract.buildChildDocumentsUriUsingTree]
+         * (1 consulta IPC por subpasta em vez de 6 IPCs por arquivo no DocumentFile), sendo dezenas de
+         * vezes mais rápido em bibliotecas grandes no cartão SD / armazenamento externo.
+         */
         private suspend fun querySafFiles(): List<DownloadedTrack> {
             val treeUriStr = context.dataStore.getAsync(DownloadLocationUriKey, "").takeIf(String::isNotEmpty) ?: return emptyList()
-            val root = runCatching { androidx.documentfile.provider.DocumentFile.fromTreeUri(context, treeUriStr.toUri()) }.getOrNull()
-                ?: return emptyList()
-            if (!root.isDirectory) return emptyList()
+            val treeUri = runCatching { treeUriStr.toUri() }.getOrNull() ?: return emptyList()
+            val rootDocId = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull() ?: return emptyList()
+            val fallbackArtist = context.getString(re.muwmix.yuma.R.string.unknown_artist)
+            val projection =
+                arrayOf(
+                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    DocumentsContract.Document.COLUMN_MIME_TYPE,
+                    DocumentsContract.Document.COLUMN_SIZE,
+                    DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+                )
             val out = ArrayList<DownloadedTrack>()
-            fun walk(dir: androidx.documentfile.provider.DocumentFile, pathParts: List<String>, depth: Int) {
+            fun walk(parentDocId: String, pathParts: List<String>, depth: Int) {
                 if (depth > 4) return
-                val children = runCatching { dir.listFiles() }.getOrNull() ?: return
-                for (child in children) {
-                    val name = child.name ?: continue
-                    if (child.isDirectory) {
-                        if (name == "_Revisar (Zero Player)") continue
-                        walk(child, pathParts + name, depth + 1)
-                    } else if (child.isFile) {
-                        val codec = name.substringAfterLast('.', "").lowercase()
-                        if (codec !in PLAYABLE_FILES) continue
-                        val size = child.length()
-                        if (size < LibraryCheck.MIN_AUDIO_BYTES) continue
-                        val artist = pathParts.getOrNull(0).orEmpty()
-                        val album = pathParts.getOrNull(1).orEmpty()
-                        if (artist.isEmpty()) continue
-                        out += DownloadedTrack(
-                            title = name.substringBeforeLast('.'),
-                            artist = artist,
-                            album = album,
-                            durationSec = null,
-                            sizeBytes = size,
-                            uri = child.uri,
-                            codec = codec,
-                            dateModifiedMs = child.lastModified().takeIf { it > 0L } ?: 0L,
-                        )
+                val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId)
+                runCatching {
+                    context.contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
+                        val idCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                        val nameCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                        val mimeCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
+                        val sizeCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE)
+                        val modCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
+                        if (idCol < 0 || nameCol < 0 || mimeCol < 0) return@use
+                        while (cursor.moveToNext()) {
+                            val docId = cursor.getString(idCol) ?: continue
+                            val name = cursor.getString(nameCol) ?: continue
+                            val mime = cursor.getString(mimeCol).orEmpty()
+                            if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
+                                if (name == "_Revisar (Zero Player)") continue
+                                walk(docId, pathParts + name, depth + 1)
+                            } else {
+                                val codec = name.substringAfterLast('.', "").lowercase()
+                                if (codec !in PLAYABLE_FILES) continue
+                                val size = if (sizeCol >= 0 && !cursor.isNull(sizeCol)) cursor.getLong(sizeCol) else 0L
+                                if (size < LibraryCheck.MIN_AUDIO_BYTES) continue
+                                val modified = if (modCol >= 0 && !cursor.isNull(modCol)) cursor.getLong(modCol).coerceAtLeast(0L) else 0L
+                                val artist = pathParts.getOrNull(0).orEmpty().ifBlank { fallbackArtist }
+                                val album = pathParts.getOrNull(1).orEmpty()
+                                val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
+                                out += DownloadedTrack(
+                                    title = name.substringBeforeLast('.'),
+                                    artist = artist,
+                                    album = album,
+                                    durationSec = null,
+                                    sizeBytes = size,
+                                    uri = docUri,
+                                    codec = codec,
+                                    dateModifiedMs = modified,
+                                )
+                            }
+                        }
                     }
-                }
+                }.onFailure { Timber.tag(TAG).w(it, "Falha ao varrer pasta SAF no catálogo") }
             }
-            runCatching { walk(root, emptyList(), 0) }
-                .onFailure { Timber.tag(TAG).w(it, "Falha ao varrer pasta SAF no catálogo") }
+            walk(rootDocId, emptyList(), 0)
             return out
         }
 
@@ -411,6 +445,7 @@ class DownloadedTrackCatalog
 
             @Suppress("DEPRECATION")
             val pathColumn = if (modern) MediaStore.MediaColumns.RELATIVE_PATH else MediaStore.MediaColumns.DATA
+            val fallbackArtist = context.getString(re.muwmix.yuma.R.string.unknown_artist)
             val found = ArrayList<DownloadedTrack>()
             context.contentResolver.query(
                 collection,
@@ -432,6 +467,7 @@ class DownloadedTrackCatalog
                 while (cursor.moveToNext()) {
                     val name = cursor.getString(1) ?: continue
                     val path = cursor.getString(4) ?: continue
+                    if (path.contains("/_Revisar (Zero Player)/")) continue
                     val tagArtist = cursor.getString(5)?.takeIf { it.isNotBlank() && !it.equals("<unknown>", ignoreCase = true) }
                     val tagAlbum = cursor.getString(6)?.takeIf { it.isNotBlank() && !it.equals("<unknown>", ignoreCase = true) }
                     val tagTitle = cursor.getString(7)?.takeIf { it.isNotBlank() }
@@ -439,10 +475,10 @@ class DownloadedTrackCatalog
                     val root = roots.filter { if (modern) path.startsWith(it, ignoreCase = true) else "/$it" in path }.maxByOrNull { it.length } ?: continue
                     val folders = (if (modern) path.substring(root.length) else path.substringAfter(root)).split('/')
                     val folderArtist = folders.first().takeIf { folders.size > 1 }.orEmpty()
-                    val artist = folderArtist.ifBlank { tagArtist.orEmpty() }
+                    val artist = folderArtist.ifBlank { tagArtist.orEmpty() }.ifBlank { fallbackArtist }
                     val album = folders.getOrNull(1).takeIf { folders.size > 2 }.orEmpty().ifBlank { tagAlbum.orEmpty() }
                     val codec = name.substringAfterLast('.', "").lowercase()
-                    if (artist.isEmpty() || codec !in PLAYABLE_FILES) continue
+                    if (codec !in PLAYABLE_FILES) continue
                     val uri = ContentUris.withAppendedId(collection, cursor.getLong(0))
                     val fileTitle = name.substringBeforeLast('.')
                     val effectiveTitle = tagTitle?.takeIf { it.isNotBlank() } ?: fileTitle
@@ -467,8 +503,8 @@ class DownloadedTrackCatalog
             const val TAG = "DownloadedTracks"
             const val REFRESH_INTERVAL_MS = 2_000L
             const val OBSERVER_DEBOUNCE_MS = 1_000L
-            const val RECONCILE_MIN_INTERVAL_MS = 30_000L
-            val PLAYABLE_FILES = setOf("flac", "mp3", "m4a", "ogg")
+            const val RECONCILE_MIN_INTERVAL_MS = 60_000L
+            val PLAYABLE_FILES = setOf("flac", "mp3", "m4a", "ogg", "opus", "wav", "aac")
 
         }
     }

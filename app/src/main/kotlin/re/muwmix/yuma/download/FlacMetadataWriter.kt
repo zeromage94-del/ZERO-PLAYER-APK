@@ -84,6 +84,82 @@ object FlacMetadataWriter {
     private val ISRC_RE = Regex("^[A-Z]{2}[A-Z0-9]{3}\\d{7}$")
     private val REPLAYGAIN_DB_RE = Regex("""([+-]?\d+(?:\.\d+)?)""")
 
+    /** Metadados extraídos de um arquivo FLAC em uma única leitura sequencial do cabeçalho. */
+    data class FlacScanMetadata(
+        val streamInfo: LibraryCheck.FlacInfo?,
+        val lyrics: String?,
+        val pictureBytes: ByteArray?,
+    )
+
+    /**
+     * Lê STREAMINFO (bits/sampleRate/duração), VORBIS_COMMENT (letras) e opcionalmente PICTURE (capa)
+     * em uma única abertura do stream FLAC, sem instanciar MediaMetadataRetriever nativo.
+     */
+    fun readScanMetadata(
+        input: InputStream,
+        extractPicture: Boolean = false,
+    ): FlacScanMetadata? =
+        runCatching {
+            val magic = input.readExactly(4)
+            if (!(magic[0] == 'f'.code.toByte() && magic[1] == 'L'.code.toByte() &&
+                    magic[2] == 'a'.code.toByte() && magic[3] == 'C'.code.toByte())
+            ) {
+                return@runCatching null
+            }
+            var streamInfo: LibraryCheck.FlacInfo? = null
+            var syncedLyrics: String? = null
+            var unsyncedLyrics: String? = null
+            var frontCover: ByteArray? = null
+            var fallbackCover: ByteArray? = null
+            var count = 0
+            while (count++ < 1024) {
+                val h = input.readExactly(4)
+                val last = (h[0].toInt() and 0x80) != 0
+                val type = h[0].toInt() and 0x7F
+                val len = ((h[1].toInt() and 0xFF) shl 16) or ((h[2].toInt() and 0xFF) shl 8) or (h[3].toInt() and 0xFF)
+                if (type == 127) return@runCatching null
+                when {
+                    type == TYPE_STREAMINFO && len == 34 -> {
+                        val payload = input.readExactly(34)
+                        val header42 = ByteArray(42)
+                        magic.copyInto(header42, 0)
+                        h.copyInto(header42, 4)
+                        payload.copyInto(header42, 8)
+                        streamInfo = LibraryCheck.parseStreamInfo(header42)
+                    }
+                    type == TYPE_VORBIS_COMMENT && len in 8..MAX_VORBIS_COMMENT_BYTES -> {
+                        val (_, comments) = parseVorbisComment(input.readExactly(len))
+                        for ((k, v) in comments) {
+                            val trimmed = v.trim()
+                            if (trimmed.isEmpty()) continue
+                            when (k) {
+                                "SYNCEDLYRICS", "SYNCLYRICS" -> syncedLyrics = trimmed
+                                "LYRICS", "UNSYNCEDLYRICS", "UNSYNCED LYRICS" -> unsyncedLyrics = trimmed
+                            }
+                        }
+                    }
+                    extractPicture && type == TYPE_PICTURE && len in 33..MAX_PICTURE_BYTES -> {
+                        val d = input.readExactly(len)
+                        val extracted = extractPicturePayload(d)
+                        if (extracted != null) {
+                            if (readBe32(d, 0) == 3 && frontCover == null) {
+                                frontCover = extracted
+                            } else if (fallbackCover == null) {
+                                fallbackCover = extracted
+                            }
+                        }
+                    }
+                    else -> input.skipExactly(len)
+                }
+                if (last) break
+            }
+            FlacScanMetadata(
+                streamInfo = streamInfo,
+                lyrics = syncedLyrics ?: unsyncedLyrics,
+                pictureBytes = frontCover ?: fallbackCover,
+            )
+        }.getOrNull()
+
     /**
      * Extrai os bytes brutos da capa (bloco PICTURE tipo 6) lendo apenas o cabeçalho do FLAC,
      * pulando blocos irrelevantes sem alocar memória extra e limitando tamanho para prevenir OOM.

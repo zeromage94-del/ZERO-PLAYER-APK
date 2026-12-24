@@ -2,6 +2,8 @@
 <resources>
     <string name="source_yt_music">YT Music</string>
     <string name="source_flac">FLAC</string>
+    <string name="source_mp3_320">MP3 320 kbps (Qobuz / Community)</string>
+    <string name="flac_quality_mp3_320">MP3 320 kbps (Fast &amp; low data)</string>
 <string name="flac_quality_cd">CD (16-bit/44.1 kHz)</string>
     <string name="flac_quality_hi_res">Hi-Res (24-bit/96 kHz)</string>
     <string name="flac_quality_max">Max (24-bit/192 kHz)</string>
@@ -791,8 +793,9 @@
     <string name="hide_ytm_liked_songs">Hide YTM Liked Songs</string>
     <string name="lossless_integration">Lossless / FLAC</string>
     <string name="enable_lossless">Enable Lossless</string>
-    <string name="flac_streaming_toggle">Stream in FLAC</string>
-    <string name="flac_streaming_on_desc">Songs play in FLAC, which uses more data. Turn off to keep FLAC for downloads only.</string>
+    <string name="flac_streaming_toggle">Stream via Qobuz / Community</string>
+    <string name="flac_streaming_on_desc">Songs play in FLAC, which uses more data. Switch quality to MP3 320 kbps for fast startup, or turn off to use YouTube Music.</string>
+    <string name="flac_streaming_mp3_desc">Songs stream in MP3 320 kbps via Qobuz / Community, with YouTube Music as final fallback. Downloads stay in FLAC.</string>
     <string name="flac_streaming_off_desc">Songs play from YouTube Music, using less data. FLAC is for downloads only, and downloaded files still play in FLAC.</string>
     <string name="flac_download_only_summary">YouTube Music · FLAC for downloads only</string>
     <string name="qobuz_app_id">Qobuz App ID</string>

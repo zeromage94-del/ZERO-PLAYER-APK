@@ -39,7 +39,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,7 +68,6 @@ import re.muwmix.yuma.constants.LocalSongsSortTypeKey
 import re.muwmix.yuma.extensions.toMediaItem
 import re.muwmix.yuma.extensions.togglePlayPause
 import re.muwmix.yuma.localmedia.LocalSongScanConfig
-import re.muwmix.yuma.localmedia.SupportedLocalAudio
 import re.muwmix.yuma.playback.queues.ListQueue
 import re.muwmix.yuma.ui.component.longListItemAnimation
 import re.muwmix.yuma.ui.component.LibraryEmptyState
@@ -89,9 +87,6 @@ import re.muwmix.yuma.ui.utils.isPermissionPermanentlyDenied
 import re.muwmix.yuma.ui.utils.openAppDetailsSettings
 import re.muwmix.yuma.utils.rememberPreference
 import re.muwmix.yuma.localmedia.LocalSongsViewModel
-import java.text.Collator
-import java.time.LocalDateTime
-import java.util.Locale
 
 @OptIn(
     ExperimentalFoundationApi::class,
@@ -109,7 +104,8 @@ fun LocalSongScreen(
     val playerConnection = LocalPlayerConnection.current ?: return
     val isPlaying by playerConnection.isPlaying.collectAsStateWithLifecycle()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
-    val songs by viewModel.songs.collectAsStateWithLifecycle()
+    val songsState by viewModel.songs.collectAsStateWithLifecycle()
+    val visibleSongs by viewModel.visibleSongs.collectAsStateWithLifecycle()
     val scanState by viewModel.scanState.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     val collapseProgressState = rememberCollapseProgress(listState)
@@ -177,11 +173,17 @@ fun LocalSongScreen(
         onPauseOrDispose { }
     }
 
-    // Varredura automática ao abrir "Arquivos locais" quando a permissão já foi concedida e ainda não há músicas.
-    LaunchedEffect(hasStoragePermission, songs.isEmpty(), scanConfig) {
-        if (hasStoragePermission && songs.isEmpty() && !scanState.isScanning && scanState.lastSummary == null) {
+    // Varredura automática só depois que o Room confirma que realmente não há músicas locais salvas
+    // (evita disparar varredura completa no frame 0 a cada abertura da tela).
+    LaunchedEffect(hasStoragePermission, songsState, scanConfig) {
+        val loaded = songsState ?: return@LaunchedEffect
+        if (hasStoragePermission && loaded.isEmpty() && !scanState.isScanning && scanState.lastSummary == null) {
             viewModel.scanDevice(scanConfig)
         }
+    }
+
+    LaunchedEffect(query, sortType, sortDescending) {
+        viewModel.updateFilterAndSort(query = query, sortType = sortType, sortDescending = sortDescending)
     }
 
     val includedFolderPickerLauncher =
@@ -216,68 +218,7 @@ fun LocalSongScreen(
             )
         }
 
-    val collator =
-        remember {
-            Collator.getInstance(Locale.getDefault()).apply {
-                strength = Collator.PRIMARY
-            }
-        }
-
-    val visibleSongs by remember(songs, query, sortType, sortDescending, collator) {
-        derivedStateOf {
-            val normalizedQuery = query.trim()
-            val supportedSongs =
-                songs.filter { song ->
-                    val mime = song.format?.mimeType
-                    mime.isNullOrBlank() ||
-                        mime.equals("audio/*", ignoreCase = true) ||
-                        SupportedLocalAudio.isSupportedMimeType(mime)
-                }
-            val filteredSongs =
-                if (normalizedQuery.isBlank()) {
-                    supportedSongs
-                } else {
-                    supportedSongs.filter { song ->
-                        song.song.title.contains(normalizedQuery, ignoreCase = true) ||
-                            song.song.albumName
-                                .orEmpty()
-                                .contains(normalizedQuery, ignoreCase = true) ||
-                            song.artists.any { artist -> artist.name.contains(normalizedQuery, ignoreCase = true) }
-                    }
-                }
-
-            val sortedSongs =
-                when (sortType) {
-                    LocalSongSortType.MODIFIED -> {
-                        filteredSongs.sortedBy { song ->
-                            song.song.dateModified ?: LocalDateTime.MIN
-                        }
-                    }
-
-                    LocalSongSortType.NAME -> {
-                        filteredSongs.sortedWith(compareBy(collator) { song -> song.song.title })
-                    }
-
-                    LocalSongSortType.ARTIST -> {
-                        filteredSongs.sortedWith(
-                            compareBy(collator) { song ->
-                                song.artists.joinToString(separator = "") { artist -> artist.name }
-                            },
-                        )
-                    }
-
-                    LocalSongSortType.ALBUM -> {
-                        filteredSongs.sortedWith(
-                            compareBy(collator) { song -> song.song.albumName.orEmpty() },
-                        )
-                    }
-                }
-
-            if (sortDescending) sortedSongs.asReversed() else sortedSongs
-        }
-    }
-
-    val queueItems = remember(visibleSongs) { visibleSongs.map { it.toMediaItem() } }
+    val isLoadingInitial = songsState == null
 
     Box(modifier = Modifier.fillMaxSize()) {
         YumaCollapsingScaffold(
@@ -379,21 +320,21 @@ fun LocalSongScreen(
                     sortType = sortType,
                     sortDescending = sortDescending,
                     visibleSongCount = visibleSongs.size,
-                    shuffleEnabled = queueItems.isNotEmpty(),
-                    isScanning = scanState.isScanning,
+                    shuffleEnabled = visibleSongs.isNotEmpty(),
+                    isScanning = scanState.isScanning || isLoadingInitial,
                     onSortTypeChange = { onSortTypeNameChange(it.name) },
                     onSortDescendingChange = onSortDescendingChange,
                     onShuffleClick = {
-                        if (queueItems.isNotEmpty()) {
+                        if (visibleSongs.isNotEmpty()) {
                             playerConnection.playQueue(
                                 ListQueue(
                                     title =
                                         if (query.isBlank()) {
                                             context.getString(R.string.local_history)
-                                            } else {
+                                        } else {
                                             context.getString(R.string.queue_searched_songs)
                                         },
-                                    items = queueItems.shuffled(),
+                                    items = visibleSongs.shuffled().map { it.toMediaItem() },
                                 ),
                             )
                         }
@@ -410,7 +351,7 @@ fun LocalSongScreen(
                 )
             }
 
-            if (visibleSongs.isEmpty()) {
+            if (visibleSongs.isEmpty() && !isLoadingInitial) {
                 item(
                     key = "empty",
                     contentType = CONTENT_TYPE_HEADER,
@@ -483,7 +424,7 @@ fun LocalSongScreen(
                                             } else {
                                                 context.getString(R.string.queue_searched_songs)
                                             },
-                                        items = queueItems,
+                                        items = visibleSongs.map { it.toMediaItem() },
                                         startIndex = index,
                                     ),
                                 )

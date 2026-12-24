@@ -21,7 +21,7 @@ class FlacStreamRegistry(
     private val dynamicDownloadResolvers: suspend () -> Map<String, suspend (TrackQuery, Int) -> FlacStreamUrl?> = dynamicResolvers,
 ) {
     private val logger = FlacLogger(TAG)
-    var timeoutMs = 35_000L
+    var timeoutMs = 15_000L
     /**
      * Teto de uma consulta de download. O app serializa as consultas antes de chegar aqui (a espera na
      * fila não conta), então 30 s bastam; os 180 s antigos escondiam a fila de dezenas de workers.

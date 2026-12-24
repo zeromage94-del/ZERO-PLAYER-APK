@@ -26,9 +26,19 @@ enum class CommunityBackend(
         fun fromId(raw: String?): CommunityBackend =
             entries.firstOrNull { it.id.equals(raw?.trim(), ignoreCase = true) } ?: AUTO
 
-        /** Ordem padrão de failover no modo AUTO (prioriza servidores ativos verificados em produção). */
+        /** Ordem padrão de failover no modo AUTO para FLAC (prioriza servidores ativos verificados em produção). */
         val AUTO_FAILOVER_ORDER: List<CommunityBackend> = listOf(
             MONOCHROME,
+            JUMO,
+            QOBUZ_DL,
+            INSTABLE,
+            MONOKENNY,
+            TRYPT,
+            SQUID,
+        )
+
+        /** Ordem de failover no modo AUTO para MP3 320 kbps (pula Monochrome, que entrega apenas FLAC). */
+        val AUTO_MP3_320_ORDER: List<CommunityBackend> = listOf(
             JUMO,
             QOBUZ_DL,
             INSTABLE,

@@ -25,9 +25,14 @@ class FlacQualityTest {
             artists = listOf(ArtistEntity(id = "1", name = "Artist"))
         )
 
+        coEvery { registry.resolve(any(), 5) } returns FlacStreamUrl(url = "http://test.com/mp3", expiresAtMs = 0, codec = "mp3", bitrateKbps = 320, origin = "qbdlx")
         coEvery { registry.resolve(any(), 6) } returns FlacStreamUrl(url = "http://test.com/cd", expiresAtMs = 0, origin = "qbdlx")
         coEvery { registry.resolve(any(), 7) } returns FlacStreamUrl(url = "http://test.com/hires", expiresAtMs = 0, origin = "qbdlx")
         coEvery { registry.resolve(any(), 27) } returns FlacStreamUrl(url = "http://test.com/max", expiresAtMs = 0, origin = "qbdlx")
+
+        val mp3Result = resolver.resolve(song, FlacQuality.MP3_320)
+        assertEquals("http://test.com/mp3", mp3Result?.url)
+        assertEquals(320, mp3Result?.bitrateKbps)
 
         val cdResult = resolver.resolve(song, FlacQuality.CD)
         assertEquals("http://test.com/cd", cdResult?.url)

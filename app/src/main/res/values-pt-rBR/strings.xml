@@ -615,6 +615,8 @@
     <string name="enable_youlyplus_lyrics">Ativar letras do YouLyPlus</string>
     <string name="source_yt_music">YT Music</string>
     <string name="source_flac">FLAC</string>
+    <string name="source_mp3_320">MP3 320 kbps (Qobuz / Comunidade)</string>
+    <string name="flac_quality_mp3_320">MP3 320 kbps (Rápido e econômico)</string>
     <string name="flac_quality_cd">CD (16-bit/44.1 kHz)</string>
     <string name="flac_quality_hi_res">Hi-Res (24-bit/96 kHz)</string>
     <string name="folder_persist_failed">Falha de permissão ao salvar na pasta</string>
@@ -1198,8 +1200,9 @@
     <string name="hide_ytm_liked_songs">Ocultar curtidas do YouTube Music</string>
     <string name="lossless_integration">Sem perdas / FLAC</string>
     <string name="enable_lossless">Ativar sem perdas (lossless)</string>
-    <string name="flac_streaming_toggle">Streaming em FLAC</string>
-    <string name="flac_streaming_on_desc">As músicas tocam em FLAC, o que gasta mais dados. Desligue para usar o FLAC só nos downloads.</string>
+    <string name="flac_streaming_toggle">Streaming via Qobuz / Comunidade</string>
+    <string name="flac_streaming_on_desc">As músicas tocam em FLAC, o que gasta mais dados. Escolha MP3 320 kbps na qualidade abaixo para início rápido, ou desligue para usar só o YouTube Music.</string>
+    <string name="flac_streaming_mp3_desc">As músicas tocam em MP3 320 kbps pelo Qobuz / Comunidade, usando o YouTube Music apenas como fallback final. Os downloads continuam em FLAC.</string>
     <string name="flac_streaming_off_desc">As músicas tocam pelo YouTube Music, gastando menos dados. O FLAC fica só para download, e o que já foi baixado continua tocando em FLAC.</string>
     <string name="flac_download_only_summary">YouTube Music · FLAC só para download</string>
     <string name="qobuz_app_id">App ID do Qobuz</string>

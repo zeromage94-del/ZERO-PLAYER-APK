@@ -105,7 +105,10 @@ class Media3DownloadRepository
                 )
             }.combine(
                 combine(
-                    downloadUtil.downloadsWithProgress.sample(350L),
+                    downloadUtil.downloadsWithProgress
+                        .sample(350L)
+                        .onStart { emit(downloadUtil.downloads.value) }
+                        .distinctUntilChanged(),
                     downloadUtil.failureReasons,
                 ) { downloads, failureReasons -> downloads to failureReasons },
             ) { snapshot, (downloads, failureReasons) ->

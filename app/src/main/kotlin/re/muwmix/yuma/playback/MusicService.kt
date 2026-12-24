@@ -394,6 +394,7 @@ class MusicService :
             database = database,
             dataStore = dataStore,
             actualPlaybackSources = actualPlaybackSources,
+            onFlacStreamingQualityChanged = { losslessUrlCache.clear() },
         )
     }
 

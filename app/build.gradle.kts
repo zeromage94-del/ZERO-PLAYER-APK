@@ -43,8 +43,8 @@ android {
     applicationId = "com.zeromage.zeroplayer"
         minSdk = 26
         targetSdk = 37
-        versionCode = 93
-        versionName = "2.0.64"
+        versionCode = 94
+        versionName = "2.0.65"
 
         manifestPlaceholders["appName"] = "@string/app_name"
 

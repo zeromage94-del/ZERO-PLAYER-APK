@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import re.muwmix.yuma.constants.AudioQuality
 import re.muwmix.yuma.constants.AudioQualityKey
+import re.muwmix.yuma.constants.FlacStreamingQualityKey
 import re.muwmix.yuma.constants.MemoryCacheToggleKey
 import re.muwmix.yuma.constants.PlaybackSource
 import re.muwmix.yuma.constants.PlaybackSourceKey
@@ -57,6 +58,7 @@ internal class ServiceConfigCollector(
     private val database: MusicDatabase,
     private val dataStore: DataStore<Preferences>,
     private val actualPlaybackSources: StateFlow<Map<String, PlaybackSource>> = MutableStateFlow(emptyMap()),
+    private val onFlacStreamingQualityChanged: () -> Unit = {},
 ) {
     val audioQuality by enumPreference(
         context,
@@ -82,6 +84,15 @@ internal class ServiceConfigCollector(
                 .drop(1)
                 .collect {
                     StreamUrlCache.clearStreamUrls()
+                }
+        }
+        scope.launch(Dispatchers.IO) {
+            dataStore.data
+                .map { it[FlacStreamingQualityKey] }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect {
+                    onFlacStreamingQualityChanged()
                 }
         }
     }
@@ -136,7 +147,14 @@ internal class ServiceConfigCollector(
                     } else {
                         rawId
                     }
-                database.formatForSource(resolvedId, target.second)
+                if (rawId != resolvedId && target.second == PlaybackSource.FLAC) {
+                    database.formatForSource(rawId, target.second).flatMapLatest { direct ->
+                        if (direct != null) kotlinx.coroutines.flow.flowOf(direct)
+                        else database.formatForSource(resolvedId, target.second)
+                    }
+                } else {
+                    database.formatForSource(resolvedId, target.second)
+                }
             }
         }.flowOn(Dispatchers.IO)
 

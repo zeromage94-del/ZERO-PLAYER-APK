@@ -6,6 +6,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.util.concurrent.TimeUnit
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -62,6 +63,13 @@ class CommunityLosslessSource(
     private val logger = FlacLogger(TAG)
     private val json = sharedJson
 
+    /** Cliente derivado (mesmo ConnectionPool/Dispatcher) com timeouts curtos para streaming interativo. */
+    private val streamingHttpClient: OkHttpClient = httpClient.newBuilder()
+        .connectTimeout(4, TimeUnit.SECONDS)
+        .readTimeout(6, TimeUnit.SECONDS)
+        .callTimeout(8, TimeUnit.SECONDS)
+        .build()
+
     internal var clockMs: () -> Long = { System.currentTimeMillis() }
 
     private val cooldownUntilMs = ConcurrentHashMap<CommunityBackend, Long>()
@@ -110,7 +118,7 @@ class CommunityLosslessSource(
         val region = config.region().trim().uppercase(Locale.US).ifBlank { "US" }
         val customUrls = parseCustomServerUrls(config.customServerUrl())
 
-        val backendsToTry = buildBackendOrder(selected, customUrls.firstOrNull())
+        val backendsToTry = buildBackendOrder(selected, customUrls.firstOrNull(), requestedQuality)
         if (backendsToTry.isEmpty()) return null
 
         val now = clockMs()
@@ -124,17 +132,18 @@ class CommunityLosslessSource(
                 continue
             }
             val baseUrl = resolveBaseUrl(backend, customUrls.firstOrNull()) ?: continue
+            val client = if (bypassRateLimit) streamingHttpClient else httpClient
             val resolved =
                 try {
-                    resolveWithBackend(backend, baseUrl, customUrls, query, requestedQuality, region)
+                    resolveWithBackend(client, backend, baseUrl, customUrls, query, requestedQuality, region)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: BackendTroubleException) {
-                    recordTrouble(backend, e.cooldownMs, e.message ?: "error")
+                    recordTrouble(backend, e.cooldownMs, e.message ?: "error", immediate = bypassRateLimit)
                     rateLimiter.reportFailure(rateLimitKey(backend))
                     null
                 } catch (e: Exception) {
-                    recordTrouble(backend, DEFAULT_ERROR_COOLDOWN_MS, e.message ?: e.javaClass.simpleName)
+                    recordTrouble(backend, DEFAULT_ERROR_COOLDOWN_MS, e.message ?: e.javaClass.simpleName, immediate = bypassRateLimit)
                     rateLimiter.reportFailure(rateLimitKey(backend))
                     null
                 }
@@ -153,15 +162,28 @@ class CommunityLosslessSource(
     internal fun buildBackendOrder(
         selected: CommunityBackend,
         customUrl: String?,
-    ): List<CommunityBackend> =
-        when (selected) {
+        requestedQuality: Int = 27,
+    ): List<CommunityBackend> {
+        val wants320 = requestedQuality == MP3_320_QUALITY
+        return when (selected) {
             CommunityBackend.AUTO -> buildList {
                 if (!customUrl.isNullOrBlank()) add(CommunityBackend.CUSTOM)
-                addAll(CommunityBackend.AUTO_FAILOVER_ORDER)
+                addAll(if (wants320) CommunityBackend.AUTO_MP3_320_ORDER else CommunityBackend.AUTO_FAILOVER_ORDER)
+            }
+            // Monochrome entrega apenas FLAC: quando o usuário pede streaming/download em 320 kbps,
+            // tenta automaticamente os servidores comunitários que oferecem 320 kbps em vez de gastar banda em FLAC.
+            CommunityBackend.MONOCHROME -> if (wants320) {
+                buildList {
+                    if (!customUrl.isNullOrBlank()) add(CommunityBackend.CUSTOM)
+                    addAll(CommunityBackend.AUTO_MP3_320_ORDER)
+                }
+            } else {
+                listOf(CommunityBackend.MONOCHROME)
             }
             CommunityBackend.CUSTOM -> if (!customUrl.isNullOrBlank()) listOf(CommunityBackend.CUSTOM) else emptyList()
             else -> listOf(selected)
         }
+    }
 
     internal fun resolveBaseUrl(backend: CommunityBackend, customUrl: String?): String? {
         baseUrlOverrides[backend]?.let { raw ->
@@ -216,6 +238,7 @@ class CommunityLosslessSource(
     }
 
     private suspend fun resolveWithBackend(
+        client: OkHttpClient,
         backend: CommunityBackend,
         baseUrl: String,
         customUrls: List<String>,
@@ -228,22 +251,22 @@ class CommunityLosslessSource(
             CommunityBackend.TRYPT,
             CommunityBackend.SQUID,
             CommunityBackend.QOBUZ_DL,
-            -> resolveQobuzDlStyle(backend, baseUrl, query, requestedQuality, region)
+            -> resolveQobuzDlStyle(client, backend, baseUrl, query, requestedQuality, region)
 
             CommunityBackend.CUSTOM -> {
                 val urls = customUrls.ifEmpty { listOf(baseUrl) }
                 for (url in urls) {
                     runCatching {
-                        resolveQobuzDlStyle(backend, url, query, requestedQuality, region)
-                            ?: resolveRelayOrEchoCustom(url, query, requestedQuality)
+                        resolveQobuzDlStyle(client, backend, url, query, requestedQuality, region)
+                            ?: resolveRelayOrEchoCustom(client, url, query, requestedQuality)
                     }.getOrNull()?.let { return@withContext it }
                 }
                 null
             }
 
-            CommunityBackend.JUMO -> resolveJumo(baseUrl, query, requestedQuality, region)
-            CommunityBackend.MONOCHROME -> resolveMonochrome(baseUrl, query)
-            CommunityBackend.INSTABLE -> resolveInstable(baseUrl, query, requestedQuality)
+            CommunityBackend.JUMO -> resolveJumo(client, baseUrl, query, requestedQuality, region)
+            CommunityBackend.MONOCHROME -> if (requestedQuality == MP3_320_QUALITY) null else resolveMonochrome(client, baseUrl, query)
+            CommunityBackend.INSTABLE -> resolveInstable(client, baseUrl, query, requestedQuality)
             CommunityBackend.AUTO -> null
         }
     }
@@ -254,6 +277,7 @@ class CommunityLosslessSource(
      * numa única chamada `/search` por URL.
      */
     private fun resolveRelayOrEchoCustom(
+        client: OkHttpClient,
         baseUrl: String,
         query: TrackQuery,
         requestedQuality: Int,
@@ -281,7 +305,7 @@ class CommunityLosslessSource(
                 .header("User-Agent", DESKTOP_USER_AGENT)
                 .header("X-Relay-Client", "relay/2")
                 .build()
-            val root = executeJson(req, CommunityBackend.CUSTOM) ?: return@findCandidate emptyList()
+            val root = executeJson(client, req, CommunityBackend.CUSTOM) ?: return@findCandidate emptyList()
             val relayRows = root.optArray("data")
             if (relayRows != null) {
                 detectedRelay = true
@@ -337,9 +361,10 @@ class CommunityLosslessSource(
         } ?: return null
 
         if (detectedRelay) {
+            val wants320 = requestedQuality == MP3_320_QUALITY
             val probeUrl = "$baseUrl/s/${track.id}".toHttpUrlOrNull()
                 ?.newBuilder()
-                ?.addQueryParameter("q", "flac")
+                ?.addQueryParameter("q", if (wants320) "320" else "flac")
                 ?.build()
                 ?: return null
             val probeReq = Request.Builder()
@@ -350,22 +375,37 @@ class CommunityLosslessSource(
                 .header("Range", "bytes=0-41")
                 .build()
             return runCatching {
-                httpClient.newCall(probeReq).execute().use { resp ->
+                client.newCall(probeReq).execute().use { resp ->
                     if (!resp.isSuccessful) return@use null
                     val streamLink = resp.header("X-Relay-Stream")?.takeIf { it.startsWith("$origin/") } ?: return@use null
                     val head = resp.body.bytes()
-                    val flacInfo = FlacStreamHeaderInfo.parse(head) ?: return@use null
-                    CommunityResolvedStream(
-                        backend = CommunityBackend.CUSTOM,
-                        url = streamLink,
-                        codec = "flac",
-                        bitDepth = flacInfo.bitsPerSample,
-                        sampleRateHz = flacInfo.sampleRateHz,
-                        confidence = track.confidence,
-                        coverArtUrl = track.coverArtUrl,
-                        sourceTrackId = track.id,
-                        trackInfo = track.trackInfo,
-                    )
+                    if (wants320) {
+                        val lossyCodec = sniffLossyAudioCodec(head) ?: return@use null
+                        CommunityResolvedStream(
+                            backend = CommunityBackend.CUSTOM,
+                            url = streamLink,
+                            codec = lossyCodec,
+                            bitDepth = 16,
+                            sampleRateHz = 44_100,
+                            confidence = track.confidence,
+                            coverArtUrl = track.coverArtUrl,
+                            sourceTrackId = track.id,
+                            trackInfo = track.trackInfo,
+                        )
+                    } else {
+                        val flacInfo = FlacStreamHeaderInfo.parse(head) ?: return@use null
+                        CommunityResolvedStream(
+                            backend = CommunityBackend.CUSTOM,
+                            url = streamLink,
+                            codec = "flac",
+                            bitDepth = flacInfo.bitsPerSample,
+                            sampleRateHz = flacInfo.sampleRateHz,
+                            confidence = track.confidence,
+                            coverArtUrl = track.coverArtUrl,
+                            sourceTrackId = track.id,
+                            trackInfo = track.trackInfo,
+                        )
+                    }
                 }
             }.getOrNull()
         }
@@ -381,7 +421,7 @@ class CommunityLosslessSource(
             .header("Accept", "application/json")
             .header("User-Agent", BROWSER_USER_AGENT)
             .build()
-        val body = executeJson(req, CommunityBackend.CUSTOM) ?: return null
+        val body = executeJson(client, req, CommunityBackend.CUSTOM) ?: return null
         val streamUrl = body.optString("url") ?: return null
         if (!isAllowedStreamUrl(streamUrl)) return null
         val fmt = body.optString("format").orEmpty().lowercase(Locale.US)
@@ -400,6 +440,7 @@ class CommunityLosslessSource(
     }
 
     private fun resolveQobuzDlStyle(
+        client: OkHttpClient,
         backend: CommunityBackend,
         baseUrl: String,
         query: TrackQuery,
@@ -425,7 +466,7 @@ class CommunityLosslessSource(
                     }
                 }
                 .build()
-            val root = executeJson(req, backend) ?: return@findCandidate emptyList()
+            val root = executeJson(client, req, backend) ?: return@findCandidate emptyList()
             if (root.optBoolean("success") == false) {
                 val err = root.optString("error").orEmpty()
                 if (err.contains("captcha", ignoreCase = true)) {
@@ -458,7 +499,7 @@ class CommunityLosslessSource(
                     }
                 }
                 .build()
-            val root = executeJson(req, backend) ?: continue
+            val root = executeJson(client, req, backend) ?: continue
             if (root.optBoolean("success") == false) {
                 val err = root.optString("error").orEmpty()
                 if (err.contains("captcha", ignoreCase = true)) {
@@ -489,6 +530,7 @@ class CommunityLosslessSource(
     }
 
     private fun resolveJumo(
+        client: OkHttpClient,
         baseUrl: String,
         query: TrackQuery,
         requestedQuality: Int,
@@ -510,7 +552,7 @@ class CommunityLosslessSource(
                 .header("Accept", "application/json")
                 .header("User-Agent", BROWSER_USER_AGENT)
                 .build()
-            val root = executeJson(req, CommunityBackend.JUMO) ?: return@findCandidate emptyList()
+            val root = executeJson(client, req, CommunityBackend.JUMO) ?: return@findCandidate emptyList()
             if (root.optBoolean("success") == false) return@findCandidate emptyList()
             val items = root.optObject("data")?.optObject("tracks")?.optArray("items") ?: return@findCandidate emptyList()
             parseQobuzItems(items)
@@ -532,7 +574,7 @@ class CommunityLosslessSource(
                 .header("Referer", "$baseUrl/")
                 .header("User-Agent", BROWSER_USER_AGENT)
                 .build()
-            val root = executeJson(req, CommunityBackend.JUMO) ?: continue
+            val root = executeJson(client, req, CommunityBackend.JUMO) ?: continue
             if (root.optBoolean("previewDetected") == true) continue
             if (!root.optString("error").isNullOrBlank()) continue
             val streamUrl = root.optString("directUrl") ?: root.optString("url")
@@ -559,6 +601,7 @@ class CommunityLosslessSource(
     }
 
     private suspend fun resolveMonochrome(
+        client: OkHttpClient,
         baseUrl: String,
         query: TrackQuery,
     ): CommunityResolvedStream? {
@@ -603,7 +646,7 @@ class CommunityLosslessSource(
                             .header("Accept", "application/json")
                             .header("User-Agent", DESKTOP_USER_AGENT)
                             .build()
-                        val root = executeMonochromeSearchJson(req)
+                        val root = executeMonochromeSearchJson(client, req)
                         mirrorRespondedOk = true
                         val items = root.optArray("tracks") ?: return@findCandidate emptyList()
                         items.mapNotNull { elem ->
@@ -690,7 +733,7 @@ class CommunityLosslessSource(
                     .header("Range", "bytes=0-41")
                     .build()
                 val probe = runCatching {
-                    httpClient.newCall(headReq).execute().use { resp ->
+                    client.newCall(headReq).execute().use { resp ->
                         val retryAfter = resp.header("Retry-After")?.toLongOrNull()
                         val head = if (resp.isSuccessful) resp.body.bytes() else null
                         Triple(resp.code, retryAfter, head)
@@ -747,8 +790,8 @@ class CommunityLosslessSource(
         return null
     }
 
-    private fun executeMonochromeSearchJson(req: Request): JsonObject {
-        httpClient.newCall(req).execute().use { resp ->
+    private fun executeMonochromeSearchJson(client: OkHttpClient, req: Request): JsonObject {
+        client.newCall(req).execute().use { resp ->
             val code = resp.code
             if (code == 429 || code >= 500 || code == 403 || !resp.isSuccessful) {
                 throw BackendTroubleException("HTTP $code", MONOCHROME_MIRROR_COOLDOWN_MS)
@@ -760,6 +803,7 @@ class CommunityLosslessSource(
     }
 
     private fun resolveInstable(
+        client: OkHttpClient,
         baseUrl: String,
         query: TrackQuery,
         requestedQuality: Int,
@@ -778,7 +822,7 @@ class CommunityLosslessSource(
                 .header("Origin", baseUrl)
                 .header("Referer", "$baseUrl/")
                 .build()
-            val root = executeJson(req, CommunityBackend.INSTABLE) ?: return@findCandidate emptyList()
+            val root = executeJson(client, req, CommunityBackend.INSTABLE) ?: return@findCandidate emptyList()
             if (root.optBoolean("success") == false) return@findCandidate emptyList()
             val items = root.optObject("data")?.optObject("tracks")?.optArray("items") ?: return@findCandidate emptyList()
             parseQobuzItems(items)
@@ -798,7 +842,7 @@ class CommunityLosslessSource(
                 .header("Origin", baseUrl)
                 .header("Referer", "$baseUrl/")
                 .build()
-            val root = executeJson(req, CommunityBackend.INSTABLE) ?: continue
+            val root = executeJson(client, req, CommunityBackend.INSTABLE) ?: continue
             val streamUrl = root.optString("url")
             if (streamUrl.isNullOrBlank() || !isAllowedStreamUrl(streamUrl)) continue
             val mime = root.optString("mimeType").orEmpty().lowercase(Locale.US)
@@ -897,9 +941,10 @@ class CommunityLosslessSource(
         return null
     }
 
-    private fun executeJson(request: Request, backend: CommunityBackend): JsonObject? {
-        httpClient.newCall(request).execute().use { response ->
+    private fun executeJson(client: OkHttpClient, request: Request, backend: CommunityBackend): JsonObject? {
+        client.newCall(request).execute().use { response ->
             val code = response.code
+            val contentType = response.header("Content-Type").orEmpty()
             val body = response.body.string()
             if (code == 403 || code == 429) {
                 throw BackendTroubleException("${backend.id} HTTP $code", CAPTCHA_COOLDOWN_MS)
@@ -907,14 +952,26 @@ class CommunityLosslessSource(
             if (code >= 500) {
                 throw BackendTroubleException("${backend.id} HTTP $code", DEFAULT_ERROR_COOLDOWN_MS)
             }
+            if (backend != CommunityBackend.CUSTOM && (code == 404 || code == 410 || contentType.contains("text/html", ignoreCase = true))) {
+                throw BackendTroubleException("${backend.id} HTTP $code / HTML", DEFAULT_ERROR_COOLDOWN_MS)
+            }
             if (!response.isSuccessful || body.isBlank()) return null
-            return runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull()
+            val parsed = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull()
+            if (parsed == null && backend != CommunityBackend.CUSTOM) {
+                throw BackendTroubleException("${backend.id} invalid JSON", DEFAULT_ERROR_COOLDOWN_MS)
+            }
+            return parsed
         }
     }
 
-    private fun recordTrouble(backend: CommunityBackend, cooldownMs: Long, reason: String) {
+    private fun recordTrouble(
+        backend: CommunityBackend,
+        cooldownMs: Long,
+        reason: String,
+        immediate: Boolean = false,
+    ) {
         val count = consecutiveFailures.merge(backend, 1) { a, b -> a + b } ?: 1
-        if (cooldownMs >= CAPTCHA_COOLDOWN_MS || count >= FAILURE_THRESHOLD) {
+        if (immediate || cooldownMs >= CAPTCHA_COOLDOWN_MS || count >= FAILURE_THRESHOLD) {
             val until = clockMs() + cooldownMs
             cooldownUntilMs[backend] = until
             consecutiveFailures.remove(backend)
@@ -1012,6 +1069,19 @@ class CommunityLosslessSource(
         private const val FAILURE_THRESHOLD = 2
         private const val DEFAULT_ERROR_COOLDOWN_MS = 2 * 60_000L
         private const val CAPTCHA_COOLDOWN_MS = 5 * 60_000L
+        const val MP3_320_QUALITY = 5
+
+        /** Valida cabeçalho real de áudio lossy (MP3/M4A/OGG) para evitar aceitar HTML ou FLAC em pedidos 320 kbps. */
+        internal fun sniffLossyAudioCodec(head: ByteArray): String? =
+            when {
+                head.size >= 3 && head[0] == 'I'.code.toByte() && head[1] == 'D'.code.toByte() && head[2] == '3'.code.toByte() -> "mp3"
+                head.size >= 2 && head[0] == 0xFF.toByte() && (head[1].toInt() and 0xE0) == 0xE0 -> "mp3"
+                head.size >= 8 && head[4] == 'f'.code.toByte() && head[5] == 't'.code.toByte() &&
+                    head[6] == 'y'.code.toByte() && head[7] == 'p'.code.toByte() -> "m4a"
+                head.size >= 4 && head[0] == 'O'.code.toByte() && head[1] == 'g'.code.toByte() &&
+                    head[2] == 'g'.code.toByte() && head[3] == 'S'.code.toByte() -> "ogg"
+                else -> null
+            }
 
         internal fun parseCustomServerUrls(raw: String?): List<String> =
             raw.orEmpty()

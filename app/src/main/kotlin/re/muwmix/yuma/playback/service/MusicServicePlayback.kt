@@ -67,6 +67,7 @@ internal fun MusicService.resolvePlaybackDataSpec(
     dataSpec: DataSpec,
     allowCacheShortCircuit: Boolean,
     allowLocalFile: Boolean = true,
+    skipPrimaryFlac: Boolean = false,
 ): DataSpec {
     if (dataSpec.uri.shouldBypassYouTubeResolver()) {
         val scheme = dataSpec.uri.scheme?.lowercase(java.util.Locale.US)
@@ -105,6 +106,54 @@ internal fun MusicService.resolvePlaybackDataSpec(
                 SpotifyPlaceholders.register(listOf(snapshotMeta))
             }
         }
+        // Quando a fonte primária de streaming é Qobuz / Comunidade (MP3 320 kbps ou FLAC),
+        // tenta resolver direto pelos metadados/ISRC do Spotify ANTES de buscar no YouTube Music
+        // (YouTube fica estritamente como fallback final caso a faixa não exista no catálogo).
+        val isMeteredSpotify = connectivityManager.isActiveNetworkMetered
+        val bypassPrimarySpotify = shouldBypassFlac(lowData = isLowDataEnabled, metered = isMeteredSpotify)
+        var triedPrimarySpotifyDirect = false
+        if (
+            !skipPrimaryFlac &&
+            currentPlaybackSource == PlaybackSource.FLAC &&
+            preferredStreamClient != PlayerStreamClient.ARCHIVETUNE_EXTRACTOR &&
+            !bypassPrimarySpotify
+        ) {
+            triedPrimarySpotifyDirect = true
+            val authFp = YouTube.currentPlaybackAuthState().fingerprint
+            resolveFromMemoryUrlPolicy(
+                dataSpec = dataSpec,
+                mediaId = mediaId,
+                authFingerprint = authFp,
+                effectiveSource = PlaybackSource.FLAC,
+                knownContentLength = null,
+                storedFormat = null,
+            )?.let { cachedDirect ->
+                setActualPlaybackSource(mediaId, PlaybackSource.FLAC)
+                return cachedDirect
+            }
+            probeDiskCacheShortCircuit(
+                dataSpec = dataSpec,
+                mediaId = mediaId,
+                currentSource = PlaybackSource.FLAC,
+                storedFormat = null,
+                allowCacheShortCircuit = allowCacheShortCircuit,
+            )?.let { diskDirect ->
+                setActualPlaybackSource(mediaId, PlaybackSource.FLAC)
+                return diskDirect
+            }
+            resolveFlacPlaybackDataSpec(
+                dataSpec = dataSpec,
+                mediaId = mediaId,
+                shouldBypassFlac = false,
+                currentSource = PlaybackSource.FLAC,
+                lowDataEnabled = isLowDataEnabled,
+                isMeteredConnection = isMeteredSpotify,
+            )?.let { directSpec ->
+                Timber.tag("PlaybackTiming").i("[$mediaId] Spotify direct hit via Qobuz/Community (no YouTube search)")
+                setActualPlaybackSource(mediaId, PlaybackSource.FLAC)
+                return directSpec
+            }
+        }
         val resolvedMetadata =
             try {
                 SpotifyPlaceholders.resolveBlocking(mediaId, database, force = true)
@@ -116,17 +165,20 @@ internal fun MusicService.resolvePlaybackDataSpec(
                 if (isNetworkConnected.value) {
                     SpotifyPlaceholders.markUnmatched(mediaId)
                 }
-                // Antes de falhar por erro de rede no YouTube, tenta tocar direto via Monochrome/Qobuz FLAC.
-                resolveFlacPlaybackDataSpec(
-                    dataSpec = dataSpec,
-                    mediaId = mediaId,
-                    shouldBypassFlac = false,
-                    currentSource = PlaybackSource.FLAC,
-                    lowDataEnabled = false,
-                    isMeteredConnection = false,
-                )?.let { flacDataSpec ->
-                    setActualPlaybackSource(mediaId, PlaybackSource.FLAC)
-                    return flacDataSpec
+                // Antes de falhar por erro de rede no YouTube, tenta tocar direto via Qobuz/Comunidade
+                // caso ainda não tenhamos tentado acima.
+                if (!triedPrimarySpotifyDirect) {
+                    resolveFlacPlaybackDataSpec(
+                        dataSpec = dataSpec,
+                        mediaId = mediaId,
+                        shouldBypassFlac = false,
+                        currentSource = PlaybackSource.FLAC,
+                        lowDataEnabled = false,
+                        isMeteredConnection = false,
+                    )?.let { flacDataSpec ->
+                        setActualPlaybackSource(mediaId, PlaybackSource.FLAC)
+                        return flacDataSpec
+                    }
                 }
                 throw PlaybackException(
                     "Network error resolving $mediaId",
@@ -135,18 +187,20 @@ internal fun MusicService.resolvePlaybackDataSpec(
                 )
             } ?: run {
                 // Sem match no YouTube Music (ex.: remixes/Main Mix de playlists Spotify): tenta tocar
-                // direto via Monochrome / Qobuz FLAC antes de exibir erro ao usuário.
-                resolveFlacPlaybackDataSpec(
-                    dataSpec = dataSpec,
-                    mediaId = mediaId,
-                    shouldBypassFlac = false,
-                    currentSource = PlaybackSource.FLAC,
-                    lowDataEnabled = false,
-                    isMeteredConnection = false,
-                )?.let { flacDataSpec ->
-                    Timber.tag("PlaybackTiming").i("[$mediaId] No YouTube match; served directly via Lossless FLAC")
-                    setActualPlaybackSource(mediaId, PlaybackSource.FLAC)
-                    return flacDataSpec
+                // direto via Qobuz / Comunidade antes de exibir erro ao usuário.
+                if (!triedPrimarySpotifyDirect) {
+                    resolveFlacPlaybackDataSpec(
+                        dataSpec = dataSpec,
+                        mediaId = mediaId,
+                        shouldBypassFlac = false,
+                        currentSource = PlaybackSource.FLAC,
+                        lowDataEnabled = false,
+                        isMeteredConnection = false,
+                    )?.let { flacDataSpec ->
+                        Timber.tag("PlaybackTiming").i("[$mediaId] No YouTube match; served directly via Qobuz/Community")
+                        setActualPlaybackSource(mediaId, PlaybackSource.FLAC)
+                        return flacDataSpec
+                    }
                 }
                 SpotifyPlaceholders.markUnmatched(mediaId)
                 throw PlaybackException(
@@ -162,6 +216,7 @@ internal fun MusicService.resolvePlaybackDataSpec(
             dataSpec = dataSpec.buildUpon().setUri(youtubeId).setKey(youtubeId).build(),
             allowCacheShortCircuit = allowCacheShortCircuit,
             allowLocalFile = allowLocalFile,
+            skipPrimaryFlac = triedPrimarySpotifyDirect,
         )
     }
     val startTime = android.os.SystemClock.elapsedRealtime()
@@ -250,7 +305,7 @@ internal fun MusicService.resolvePlaybackDataSpec(
     val primaryVersionedKey = streamCacheKey(mediaId, effectiveSource)
     val knownContentLength = getOrResolveContentLength(targetKey = primaryVersionedKey, mediaId = mediaId, storedFormat = null)
 
-    if (effectiveSource == PlaybackSource.FLAC) {
+    if (effectiveSource == PlaybackSource.FLAC && !skipPrimaryFlac) {
         val flacStart = android.os.SystemClock.elapsedRealtime()
         val flacDataSpec = resolveFlacPlaybackDataSpec(
             dataSpec = dataSpec,

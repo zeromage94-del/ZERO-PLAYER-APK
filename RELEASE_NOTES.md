@@ -3,6 +3,19 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.65
+- **Downloads / Pasta Offline com abertura instantânea (fim da lentidão em todo acesso):**
+  - `QobuzDownloadLibrary` reescrita com consulta única em lote no MediaStore, cache persistente de cabeçalho FLAC por `(uri|tamanho|mtime)`, escrita em lote assíncrono de `FormatEntity` fora do `mapLatest` (eliminando reinícios em loop) e `SharedFlow` quente (`replay = 1`) para reabertura instantânea.
+  - `DownloadedTracks` agora respeita intervalo mínimo na reconciliação (sem limpar o cache a cada abertura de tela), troca `DocumentFile.listFiles()` por cursor direto via `DocumentsContract`, `OfflineConsistencyAuditor` valida IDs em lote O(1) e `DownloadRepository` remove o atraso inicial de 350 ms.
+- **Arquivos locais rápidos + contagem alinhada com Downloads:**
+  - `LocalSongScanner` agora faz varredura **incremental** (pula I/O de disco, cabeçalho, capa, letras e gravações no Room para faixas inalteradas) e lê `STREAMINFO`, letras e capa FLAC em passagem única Kotlin puro (`FlacMetadataWriter.readScanMetadata`) sem `MediaMetadataRetriever`; `LocalSongsViewModel` evita varredura automática no frame 0 e move filtro/ordenação (`Collator`) para `Dispatchers.Default`.
+  - Contagem unificada entre **Downloads** e **Arquivos locais**: suporte a todos os formatos locais (`flac`, `mp3`, `m4a`, `aac`, `opus`, `ogg`, `wav`, `alac`), inclusão de faixas com duração ainda `0` no MediaStore (recuperada do cabeçalho FLAC), alinhamento de todas as pastas de download (excluindo `_Revisar (Zero Player)`) e correção em `withoutQobuzCopies()` para evitar contagem duplicada de cópias YouTube + FLAC.
+- **Streaming em MP3 320 kbps pelas contas da Comunidade / Qobuz (YouTube como fallback final):**
+  - Nova opção **MP3 320 kbps** exclusiva para **qualidade de streaming** em *Configurações → Player e áudio → Qualidade e fontes de áudio* (mantendo downloads FLAC sempre lossless e o download YouTube Opus/AAC intacto).
+  - Roteamento automático para os servidores comunitários com 320 kbps nativo (`Jumo`, `Qobuz-DL`, `Instable`, `Monokenny`, `TrypT`, `Squid`, `Relay/Custom` e `Qobuz Direto`), pulando o Monochrome (exclusivo FLAC), com timeouts rápidos e cooldown imediato de espelhos fora do ar.
+  - Faixas do Spotify resolvem diretamente via metadados/ISRC no Qobuz/Comunidade (com pré-carregamento direto no `StreamPrefetcher`) deixando o **YouTube Music estritamente como fallback final**, com cache validado por codec e selo ao vivo **`MP3 320`**.
+- **Polimento geral:** eliminação de 4 instâncias soltas de `OkHttpClient` (unificadas no `SharedHttpClient`) e avaliação das Playlists Inteligentes movida para `Dispatchers.Default`.
+
 ## 2.0.64
 - **Fim definitivo de downloads FLAC repetidos em playlists já baixadas:**
   - **Qualidade real lida do cabeçalho FLAC (`STREAMINFO`) + `Manter FLAC 16-bit` ligado por padrão:** `FlacDownloadWorker` agora grava a profundidade/taxa reais do `.flac` baixado em `ExistingDownloadLookup` (incluindo servidores comunitários/Monochrome que não informam `bitsPerSample` na API) e nunca sobrescreve um FLAC íntegro às cegas quando o servidor não declara resolução superior.

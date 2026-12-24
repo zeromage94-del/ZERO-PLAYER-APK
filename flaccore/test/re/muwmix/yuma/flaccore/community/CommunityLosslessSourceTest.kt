@@ -464,6 +464,106 @@ class CommunityLosslessSourceTest {
     }
 
     @Test
+    fun `auto mode skips FLAC-only Monochrome when 320 kbps is requested and serves MP3 320`() = runTest {
+        val jumoServer = MockWebServer()
+        jumoServer.start()
+        try {
+            // Monochrome server should NEVER be hit for requestedQuality = 5
+            server.enqueue(MockResponse().setResponseCode(500))
+            jumoServer.enqueue(
+                MockResponse().setResponseCode(200).setBody(
+                    """
+                    {
+                      "success": true,
+                      "data": {
+                        "tracks": {
+                          "items": [
+                            {
+                              "id": 445566,
+                              "title": "Afterglow",
+                              "duration": 269,
+                              "streamable": true,
+                              "performer": { "name": "Bob Moses" }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                    """.trimIndent(),
+                ),
+            )
+            jumoServer.enqueue(
+                MockResponse().setResponseCode(200).setBody(
+                    """
+                    {
+                      "directUrl": "https://cdn.example.com/afterglow-320.mp3",
+                      "mime_type": "audio/mpeg",
+                      "sampling_rate": 44.1
+                    }
+                    """.trimIndent(),
+                ),
+            )
+            val source = CommunityLosslessSource(
+                httpClient = client,
+                config = config(backend = CommunityBackend.AUTO),
+                rateLimiter = AggregatorRateLimiter(),
+                baseUrlOverrides = mapOf(
+                    CommunityBackend.MONOCHROME to server.url("").toString().trimEnd('/'),
+                    CommunityBackend.JUMO to jumoServer.url("").toString().trimEnd('/'),
+                ),
+            )
+            val result = source.resolveImmediate(
+                TrackQuery(artist = "Bob Moses", title = "Afterglow", durationMs = 269_000L),
+                requestedQuality = CommunityLosslessSource.MP3_320_QUALITY,
+            )
+            assertNotNull(result)
+            assertEquals(CommunityBackend.JUMO, result!!.backend)
+            assertEquals("mp3", result.codec)
+            assertEquals("https://cdn.example.com/afterglow-320.mp3", result.url)
+            assertEquals("Monochrome must not be contacted for 320 kbps", 0, server.requestCount)
+            jumoServer.takeRequest() // search
+            val fetchReq = jumoServer.takeRequest()
+            assertEquals("5", fetchReq.requestUrl?.queryParameter("format_id"))
+        } finally {
+            jumoServer.shutdown()
+        }
+    }
+
+    @Test
+    fun `custom relay server serves 320 kbps lossy audio when requestedQuality is 5`() = runTest {
+        val baseUrl = server.url("").toString().trimEnd('/')
+        server.enqueue(MockResponse().setResponseCode(404)) // Qobuz-DL probe miss
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """{"data":[{"id":"rel_320","title":"Afterglow","artist":"Bob Moses","duration":269}]}""",
+            ),
+        )
+        val mp3Head = byteArrayOf('I'.code.toByte(), 'D'.code.toByte(), '3'.code.toByte(), 0x03, 0x00) + ByteArray(37)
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(206)
+                .addHeader("X-Relay-Stream", "$baseUrl/stream/rel_320.mp3")
+                .setBody(Buffer().write(mp3Head)),
+        )
+        val source = CommunityLosslessSource(
+            httpClient = client,
+            config = config(backend = CommunityBackend.CUSTOM, customUrl = baseUrl),
+            rateLimiter = AggregatorRateLimiter(),
+        )
+        val result = source.resolveImmediate(
+            TrackQuery(artist = "Bob Moses", title = "Afterglow", durationMs = 269_000L),
+            requestedQuality = CommunityLosslessSource.MP3_320_QUALITY,
+        )
+        assertNotNull(result)
+        assertEquals("mp3", result!!.codec)
+        assertEquals("$baseUrl/stream/rel_320.mp3", result.url)
+        server.takeRequest() // /api/get-music
+        server.takeRequest() // /search
+        val probeReq = server.takeRequest()
+        assertEquals("320", probeReq.requestUrl?.queryParameter("q"))
+    }
+
+    @Test
     fun `disabled community source returns null without network calls`() = runTest {
         val source = CommunityLosslessSource(
             httpClient = client,

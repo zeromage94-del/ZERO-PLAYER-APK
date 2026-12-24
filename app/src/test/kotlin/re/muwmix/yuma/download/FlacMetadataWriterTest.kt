@@ -173,4 +173,29 @@ class FlacMetadataWriterTest {
         val extracted = FlacMetadataWriter.readPictureBytes(ByteArrayInputStream(tagged))
         assertArrayEquals(jpeg, extracted)
     }
+
+    @Test
+    fun `readScanMetadata extracts streamInfo, lyrics and cover in a single pass`() {
+        val lrc = "[00:05.00] Hello world"
+        val tagged = ByteArrayOutputStream().also {
+            FlacMetadataWriter.rewrite(
+                ByteArrayInputStream(res("tone_24bit.flac")),
+                it,
+                FlacMetadataWriter.Tags(title = "ScanTest", lyrics = lrc),
+                jpeg,
+            )
+        }.toByteArray()
+
+        val withPic = FlacMetadataWriter.readScanMetadata(ByteArrayInputStream(tagged), extractPicture = true)
+        assertTrue(withPic != null)
+        assertEquals(24, withPic!!.streamInfo?.bitsPerSample)
+        assertEquals(lrc, withPic.lyrics)
+        assertArrayEquals(jpeg, withPic.pictureBytes)
+
+        val withoutPic = FlacMetadataWriter.readScanMetadata(ByteArrayInputStream(tagged), extractPicture = false)
+        assertTrue(withoutPic != null)
+        assertEquals(24, withoutPic!!.streamInfo?.bitsPerSample)
+        assertEquals(lrc, withoutPic.lyrics)
+        assertEquals(null, withoutPic.pictureBytes)
+    }
 }

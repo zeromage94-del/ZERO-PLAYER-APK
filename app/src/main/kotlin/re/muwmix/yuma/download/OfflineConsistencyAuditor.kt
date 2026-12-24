@@ -1,9 +1,12 @@
 package re.muwmix.yuma.download
 
+import android.content.ContentUris
 import android.content.Context
 import android.net.Uri
+import android.os.Build
 import android.os.Environment
-import androidx.documentfile.provider.DocumentFile
+import android.provider.DocumentsContract
+import android.provider.MediaStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -84,19 +87,34 @@ object OfflineConsistencyAuditor {
         val appContext = context.applicationContext
         val stalePartRemoved = cleanStalePartFiles(appContext)
         val allSongs = database.allSongs().first()
+        // Uma única consulta em lote ao MediaStore substitui milhares de openFileDescriptor() IPCs.
+        val existingMediaStoreIds = queryAllMediaStoreAudioIds(appContext)
         // Registros da varredura local cujo arquivo foi apagado no gerenciador de arquivos.
         val missingLocal =
             OfflineConsistencyPlanner.findMissingLocalSongs(
                 localSongs = allSongs.filter { it.song.isLocal }.map { OfflineCandidateSong(it.song.id, it.song.title, isLocal = true) },
-                fileExists = { id -> isReadable(appContext, Uri.parse(id)) },
+                fileExists = { id ->
+                    val uri = Uri.parse(id)
+                    if (existingMediaStoreIds != null && uri.authority == MediaStore.AUTHORITY) {
+                        val mediaId = runCatching { ContentUris.parseId(uri) }.getOrNull()
+                        if (mediaId != null && mediaId >= 0L) {
+                            mediaId in existingMediaStoreIds
+                        } else {
+                            isReadable(appContext, uri)
+                        }
+                    } else {
+                        isReadable(appContext, uri)
+                    }
+                },
             )
+        val missingLocalIds = missingLocal.mapTo(HashSet()) { m -> m.id }
         if (missingLocal.isNotEmpty()) {
             database.transaction {
                 missingLocal.map { it.id }.chunked(SQL_BATCH).forEach(::deleteSongsByIds)
             }
         }
-        LocalAudioIndex.purgeMissing(appContext)
-        val downloadedSongs = allSongs.filter { it.song.dateDownload != null && it.song.id !in missingLocal.mapTo(HashSet()) { m -> m.id } }
+        LocalAudioIndex.purgeMissing(appContext, existingMediaStoreIds)
+        val downloadedSongs = allSongs.filter { it.song.dateDownload != null && it.song.id !in missingLocalIds }
         if (downloadedSongs.isEmpty()) {
             return@withContext OfflineAuditReport(
                 checked = 0,
@@ -107,7 +125,14 @@ object OfflineConsistencyAuditor {
             )
         }
 
-        val healthyFileNames = collectHealthyAudioFileNames(appContext)
+        // Só varre pastas/cabeçalhos se houver faixas baixadas não-locais fora do cache do YouTube.
+        val nonLocalNonYoutube = downloadedSongs.filter { !it.song.isLocal && it.song.id !in completedYoutubeIds }
+        val healthyFileNames =
+            if (nonLocalNonYoutube.isEmpty()) {
+                emptyList()
+            } else {
+                collectHealthyAudioFileNames(appContext, nonLocalNonYoutube.map { it.song.title })
+            }
         val candidates = downloadedSongs.map { s ->
             OfflineCandidateSong(
                 id = s.song.id,
@@ -139,6 +164,30 @@ object OfflineConsistencyAuditor {
         )
     }
 
+    /** Uma única consulta leve de _ID no MediaStore (O(1) para milhares de faixas locais). */
+    internal fun queryAllMediaStoreAudioIds(context: Context): Set<Long>? =
+        runCatching {
+            val collection =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
+                } else {
+                    MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+                }
+            val ids = HashSet<Long>(512)
+            context.contentResolver.query(
+                collection,
+                arrayOf(MediaStore.MediaColumns._ID),
+                null,
+                null,
+                null,
+            )?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    ids.add(cursor.getLong(0))
+                }
+            } ?: return@runCatching null
+            ids
+        }.getOrNull()
+
     /** Remove arquivos `.part` abandonados (> 1h sem modificação) nas pastas de cache e de destino local. */
     private fun cleanStalePartFiles(context: Context): Int {
         val cutoffMs = System.currentTimeMillis() - 3_600_000L
@@ -161,47 +210,94 @@ object OfflineConsistencyAuditor {
         return removed
     }
 
-    private suspend fun collectHealthyAudioFileNames(context: Context): List<String> {
+    private suspend fun collectHealthyAudioFileNames(
+        context: Context,
+        candidateTitles: List<String>,
+    ): List<String> {
         val out = ArrayList<String>()
+        val targetTitleKeys =
+            candidateTitles
+                .mapTo(HashSet()) { LibraryCheck.normalizedKey(it) }
+                .apply { remove("") }
+        fun mightMatchCandidate(fileName: String): Boolean {
+            if (targetTitleKeys.isEmpty()) return true
+            val key = LibraryCheck.normalizedKey(fileName.substringBeforeLast('.'))
+            return key in targetTitleKeys
+        }
+
         val treeUriString = context.dataStore.getAsync(DownloadLocationUriKey, "")
         if (treeUriString.isNotEmpty()) {
-            val root = runCatching { DocumentFile.fromTreeUri(context, Uri.parse(treeUriString)) }.getOrNull()
-            if (root != null && root.isDirectory) {
-                walkSaf(context, root, out)
+            val treeUri = runCatching { Uri.parse(treeUriString) }.getOrNull()
+            val rootDocId = treeUri?.let { runCatching { DocumentsContract.getTreeDocumentId(it) }.getOrNull() }
+            if (treeUri != null && rootDocId != null) {
+                walkSafFast(context, treeUri, rootDocId, 0, ::mightMatchCandidate, out)
             }
         }
         // Sempre também as pastas padrão (Music/ZeroPlayer, Music/YumaPlayer) e a legada (Download/Zeroplayer),
         // as mesmas que o catálogo de downloads lê: um download antigo fica lá mesmo com uma pasta SAF escolhida.
-        run {
-            for (entry in DownloadStorage.allDownloadRootEntries(context)) {
-                val name = entry.name
-                when {
-                    name.endsWith(".flac", ignoreCase = true) -> {
-                        if (LibraryCheck.isHealthy(entry.length, DownloadStorage.readHeader(entry))) out.add(name)
+        for (entry in DownloadStorage.allDownloadRootEntries(context)) {
+            val name = entry.name
+            if (!mightMatchCandidate(name)) continue
+            when {
+                name.endsWith(".flac", ignoreCase = true) -> {
+                    if (entry.length >= 64 * 1024L && LibraryCheck.isHealthy(entry.length, DownloadStorage.readHeader(entry))) {
+                        out.add(name)
                     }
-                    name.endsWith(".mp3", ignoreCase = true) -> {
-                        if (entry.length >= LibraryCheck.MIN_AUDIO_BYTES) out.add(name)
-                    }
+                }
+                name.endsWith(".mp3", ignoreCase = true) -> {
+                    if (entry.length >= LibraryCheck.MIN_AUDIO_BYTES) out.add(name)
                 }
             }
         }
         return out
     }
 
-    private fun walkSaf(context: Context, dir: DocumentFile, out: MutableList<String>) {
-        for (child in dir.listFiles()) {
-            val name = child.name ?: continue
-            if (child.isDirectory) {
-                if (name == "_Revisar (Zero Player)") continue
-                walkSaf(context, child, out)
-            } else {
-                when {
-                    name.endsWith(".flac", ignoreCase = true) -> {
-                        val header = readHeader { context.contentResolver.openInputStream(child.uri) }
-                        if (LibraryCheck.isHealthy(child.length(), header)) out.add(name)
-                    }
-                    name.endsWith(".mp3", ignoreCase = true) -> {
-                        if (child.length() >= LibraryCheck.MIN_AUDIO_BYTES) out.add(name)
+    private fun walkSafFast(
+        context: Context,
+        treeUri: Uri,
+        parentDocId: String,
+        depth: Int,
+        mightMatch: (String) -> Boolean,
+        out: MutableList<String>,
+    ) {
+        if (depth > 4) return
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId)
+        val projection =
+            arrayOf(
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                DocumentsContract.Document.COLUMN_MIME_TYPE,
+                DocumentsContract.Document.COLUMN_SIZE,
+            )
+        runCatching {
+            context.contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
+                val idCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                val nameCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                val mimeCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
+                val sizeCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE)
+                if (idCol < 0 || nameCol < 0 || mimeCol < 0) return@use
+                while (cursor.moveToNext()) {
+                    val docId = cursor.getString(idCol) ?: continue
+                    val name = cursor.getString(nameCol) ?: continue
+                    val mime = cursor.getString(mimeCol).orEmpty()
+                    if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
+                        if (name == "_Revisar (Zero Player)") continue
+                        walkSafFast(context, treeUri, docId, depth + 1, mightMatch, out)
+                    } else {
+                        if (!mightMatch(name)) continue
+                        val size = if (sizeCol >= 0 && !cursor.isNull(sizeCol)) cursor.getLong(sizeCol) else 0L
+                        when {
+                            name.endsWith(".flac", ignoreCase = true) -> {
+                                if (size >= 64 * 1024L) {
+                                    val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
+                                    val header = readHeader { context.contentResolver.openInputStream(docUri) }
+                                    if (LibraryCheck.isHealthy(size, header)) out.add(name)
+                                }
+                            }
+                            name.endsWith(".mp3", ignoreCase = true) -> {
+                                if (size >= LibraryCheck.MIN_AUDIO_BYTES) out.add(name)
+                            }
+                        }
                     }
                 }
             }

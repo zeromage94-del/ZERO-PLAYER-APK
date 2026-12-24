@@ -47,10 +47,16 @@ internal fun DownloadLibraryUiModel.withoutQobuzCopies(qobuz: List<QobuzDownload
     }
     fun DownloadEntryUiModel.hasQobuzCopy(): Boolean {
         if (isCollection) return false
-        if (id in qobuzIds) return true
+        if (id in qobuzIds || songIds.any { it in qobuzIds }) return true
         val key = re.muwmix.yuma.download.LibraryCheck.trackIdentity(title, supportingText.orEmpty()) ?: return false
         val durations = qobuzTracks[key] ?: return false
-        return durations.any { re.muwmix.yuma.download.LibraryCheck.durationsMatch(it, durationSeconds ?: 0) }
+        return durations.any {
+            re.muwmix.yuma.download.LibraryCheck.durationsMatch(
+                it,
+                durationSeconds ?: 0,
+                toleranceSec = re.muwmix.yuma.download.DownloadedTracks.DURATION_TOLERANCE_SEC,
+            )
+        }
     }
     return copy(
         downloadedSections =

@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import re.muwmix.yuma.R
+import re.muwmix.yuma.constants.FlacQuality
 import re.muwmix.yuma.constants.PlaybackSource
 import re.muwmix.yuma.ui.component.PreferenceEntry
 import re.muwmix.yuma.ui.component.PreferenceGroup
@@ -119,10 +120,13 @@ internal fun PlayerSettingsContent(
             item {
                 PreferenceEntry(
                     title = { Text(stringResource(R.string.audio_quality_sources_title)) },
-                    description = if (state.playbackSource == PlaybackSource.FLAC) {
-                        stringResource(R.string.source_flac)
-                    } else {
-                        stringResource(R.string.source_yt_music)
+                    description = when {
+                        state.playbackSource == PlaybackSource.FLAC && state.flacStreamingQuality == FlacQuality.MP3_320 ->
+                            stringResource(R.string.source_mp3_320)
+                        state.playbackSource == PlaybackSource.FLAC ->
+                            stringResource(R.string.source_flac)
+                        else ->
+                            stringResource(R.string.source_yt_music)
                     },
                     icon = { Icon(painterResource(R.drawable.graphic_eq), null) },
                     showChevron = true,

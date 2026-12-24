@@ -1,29 +1,35 @@
 package re.muwmix.yuma.download
 
+import android.content.ContentUris
 import android.content.Context
 import android.content.IntentSender
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import re.muwmix.yuma.constants.PlaybackSource
 import re.muwmix.yuma.db.MusicDatabase
 import re.muwmix.yuma.db.entities.FormatEntity
 import re.muwmix.yuma.db.entities.Song
 import re.muwmix.yuma.playback.resolvers.LOCAL_FILE_PLAYBACK_URL
+import re.muwmix.yuma.playback.resolvers.LocalAudioIndex
 import re.muwmix.yuma.playback.resolvers.formatIdForSource
 import re.muwmix.yuma.utils.isLocalMediaId
-import java.time.LocalDateTime
+import java.time.ZoneId
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -95,11 +101,17 @@ private class AndroidQobuzFileOps(private val context: Context) : QobuzFileOps {
     }
 }
 
-/** Selo de qualidade do arquivo offline: "FLAC 24-bit · Offline", "FLAC 16-bit · Offline", "FLAC Offline" ou "MP3 320 · Offline". */
+/** Selo de qualidade do arquivo offline: "FLAC 24-bit · Offline", "FLAC 16-bit · Offline", "FLAC Offline", "MP3 320 · Offline" ou codec local. */
 fun qobuzBadge(codec: String, bitsPerSample: Int?): String =
     when {
         codec.equals("flac", ignoreCase = true) && bitsPerSample != null -> "FLAC $bitsPerSample-bit · Offline"
         codec.equals("flac", ignoreCase = true) -> "FLAC Offline"
+        codec.equals("mp3", ignoreCase = true) -> "MP3 320 · Offline"
+        codec.equals("alac", ignoreCase = true) -> "ALAC Offline"
+        codec.equals("wav", ignoreCase = true) -> "WAV Offline"
+        codec.equals("opus", ignoreCase = true) -> "OPUS Offline"
+        codec.equals("aac", ignoreCase = true) || codec.equals("m4a", ignoreCase = true) -> "AAC · Offline"
+        codec.equals("ogg", ignoreCase = true) -> "OGG Offline"
         else -> "MP3 320 · Offline"
     }
 
@@ -142,9 +154,15 @@ internal fun dedupeDownloadedItems(items: List<QobuzDownloadedItem>): List<Qobuz
 }
 
 /**
- * Downloads FLAC/MP3 do Qobuz para a tela Downloads: músicas marcadas como baixadas que não são
- * downloads do YouTube Music e cujo arquivo existe (pasta padrão, legada ou SAF). O arquivo é lido
- * uma vez por faixa (cache por id + data do download).
+ * Downloads FLAC/MP3 e arquivos offline para a tela Downloads.
+ *
+ * Otimizado para abertura instantânea:
+ * - Usa 1 única consulta em lote ao MediaStore (`_ID`, `SIZE`, `DATE_MODIFIED`) + catálogo em memória
+ *   ([DownloadedTrackCatalog]), eliminando milhares de IPCs/leituras SAF por música;
+ * - Mantém cache de cabeçalhos FLAC indexado por `(canonicalUri|size|mtime)` que nunca é limpo à toa;
+ * - Grava [FormatEntity] faltantes em 1 única transação assíncrona fora do `mapLatest`, impedindo que
+ *   invalidações do Room cancelem e reiniciem o carregamento da lista;
+ * - Compartilha o último snapshot em memória no singleton para que reabrir Downloads seja 0 ms.
  */
 @Singleton
 class QobuzDownloadLibrary internal constructor(
@@ -154,6 +172,7 @@ class QobuzDownloadLibrary internal constructor(
     private val fileOps: QobuzFileOps,
     private val fileChanges: Flow<Long> = flowOf(0L),
     private val catalogTracks: Flow<DownloadedTracks?> = flowOf(null),
+    private val shareWarmStream: Boolean = false,
 ) {
     @Inject
     constructor(
@@ -161,179 +180,401 @@ class QobuzDownloadLibrary internal constructor(
         database: MusicDatabase,
         downloadUtil: DownloadUtil,
         catalog: DownloadedTrackCatalog,
-    ) : this(context, database, downloadUtil, AndroidQobuzFileOps(context), catalog.changes, catalog.tracks)
+    ) : this(context, database, downloadUtil, AndroidQobuzFileOps(context), catalog.changes, catalog.tracks, shareWarmStream = true)
 
-    private val cache = ConcurrentHashMap<String, Pair<LocalDateTime?, QobuzDownloadedItem?>>()
-    private val catalogCache = ConcurrentHashMap<String, QobuzDownloadedItem?>()
+    private data class MediaFileStat(
+        val sizeBytes: Long,
+        val dateModifiedMs: Long,
+    )
 
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    fun observe(): Flow<List<QobuzDownloadedItem>> =
-        combine(
-            database.downloadedSongs(),
-            database.localSongs(),
-            downloadUtil.completedDownloadIds,
-            // Arquivo apagado fora do app não muda o banco: sem descartar o cache, a faixa morta continuava clicável.
-            fileChanges.distinctUntilChanged().onEach {
-                cache.clear()
-                catalogCache.clear()
-            },
-            catalogTracks,
-        ) { songs, localSongs, _, tick, catalog ->
-            // Inclui todas as faixas com download registrado (mesmo que também tenham cópia antiga no
-            // YouTube) + arquivos locais + catálogo em disco para manter contagem 100% unificada.
-            val downloadedIds = songs.mapTo(HashSet()) { it.song.id }
-            Triple(songs + localSongs.filter { it.song.id !in downloadedIds }, tick, catalog)
-        }.distinctUntilChanged()
-            .mapLatest { (songs, _, catalog) ->
-                // Arquivos locais primeiro na deduplicação, depois inclui arquivos órfãos do disco,
-                // e ordena do download mais recente ao mais antigo.
-                val ordered = songs.sortedBy { if (it.song.isLocal) 0 else 1 }
-                val fromDb = ordered.mapNotNull { resolve(it) }
-                val knownUris = fromDb.mapNotNullTo(HashSet()) { it.fileUri?.toString()?.let(LibraryCheck::canonicalMediaKey) }
-                val fromCatalog =
-                    catalog?.localFiles.orEmpty().mapNotNull { track ->
-                        val uri = track.uri ?: return@mapNotNull null
-                        val codec = track.codec?.lowercase() ?: return@mapNotNull null
-                        if (codec != "flac" && codec != "mp3") return@mapNotNull null
-                        if (LibraryCheck.canonicalMediaKey(uri.toString()) in knownUris) return@mapNotNull null
-                        resolveCatalogTrack(track, uri, codec)
-                    }
-                dedupeDownloadedItems(fromDb + fromCatalog)
-                    .sortedByDescending { it.downloadedAtMs }
-            }
-            .distinctUntilChanged()
-            .flowOn(Dispatchers.IO)
+    private data class CachedFlacHeader(
+        val healthy: Boolean,
+        val bitsPerSample: Int?,
+        val sampleRateHz: Int?,
+    )
 
-    private fun resolveCatalogTrack(
-        track: DownloadedTrack,
-        uri: Uri,
-        codec: String,
-    ): QobuzDownloadedItem? {
-        val key = uri.toString()
-        if (catalogCache.containsKey(key)) return catalogCache[key]
-        val bitsPerSample: Int? =
-            if (codec == "flac") {
-                val header =
-                    runCatching {
-                        context.contentResolver.openInputStream(uri)?.use { stream ->
-                            val buf = ByteArray(42)
-                            var read = 0
-                            while (read < buf.size) {
-                                val n = stream.read(buf, read, buf.size - read)
-                                if (n <= 0) break
-                                read += n
-                            }
-                            if (read == buf.size) buf else buf.copyOf(read)
-                        }
-                    }.getOrNull() ?: ByteArray(0)
-                if (!LibraryCheck.isHealthy(track.sizeBytes, header)) {
-                    catalogCache[key] = null
-                    return null
-                }
-                LibraryCheck.parseStreamInfo(header)?.bitsPerSample
-            } else {
-                if (track.sizeBytes < LibraryCheck.MIN_AUDIO_BYTES) {
-                    catalogCache[key] = null
-                    return null
-                }
-                null
-            }
-        val item =
-            QobuzDownloadedItem(
-                songId = key,
-                title = track.title,
-                artist = track.artist,
-                album = track.album,
-                thumbnailUrl = null,
-                badge = qobuzBadge(codec, bitsPerSample),
-                sizeBytes = track.sizeBytes,
-                fileUri = uri,
-                durationSec = (track.durationSec ?: 0).coerceAtLeast(0),
-                qualityRank = LibraryCheck.qualityRank(codec, bitsPerSample),
-                downloadedAtMs = track.dateModifiedMs,
-            )
-        catalogCache[key] = item
-        return item
+    private data class PendingFormatWrite(
+        val songId: String,
+        val fingerprint: String,
+        val baseFormat: FormatEntity,
+        val scopedFormat: FormatEntity?,
+    )
+
+    private val libraryScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** Cache estável de cabeçalho FLAC por `(canonicalUri|size|mtime)`: sobrevive a refreshes enquanto o arquivo não mudar. */
+    private val flacHeaderCache = ConcurrentHashMap<String, CachedFlacHeader>()
+
+    /** Evita regravar o mesmo FormatEntity no Room em laço. */
+    private val persistedFormatFingerprints = ConcurrentHashMap<String, String>()
+
+    private val sharedObservedItems: Flow<List<QobuzDownloadedItem>> by lazy {
+        buildObserveFlow().shareIn(libraryScope, SharingStarted.Lazily, replay = 1)
     }
 
-    private suspend fun resolve(song: Song): QobuzDownloadedItem? {
+    fun observe(): Flow<List<QobuzDownloadedItem>> =
+        if (shareWarmStream) sharedObservedItems else buildObserveFlow()
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private fun buildObserveFlow(): Flow<List<QobuzDownloadedItem>> =
+        combine(
+            database.downloadedSongs().distinctUntilChanged(::sameSongStructure),
+            database.localSongs().distinctUntilChanged(::sameSongStructure),
+            downloadUtil.completedDownloadIds,
+            fileChanges.distinctUntilChanged(),
+            catalogTracks,
+        ) { songs, localSongs, _, tick, catalog ->
+            val downloadedIds = songs.mapTo(HashSet(songs.size)) { it.song.id }
+            Triple(songs + localSongs.filter { it.song.id !in downloadedIds }, tick, catalog)
+        }.mapLatest { (songs, _, catalog) ->
+            resolveAllFast(songs, catalog)
+        }.distinctUntilChanged()
+            .flowOn(Dispatchers.IO)
+
+    private fun resolveAllFast(
+        songs: List<Song>,
+        catalog: DownloadedTracks?,
+    ): List<QobuzDownloadedItem> {
+        val mediaStats = queryMediaStoreAudioStats()
+        val catalogLocalFiles = catalog?.localFiles.orEmpty()
+        val catalogByCanonicalUri = HashMap<String, DownloadedTrack>(catalogLocalFiles.size * 2)
+        for (track in catalogLocalFiles) {
+            val uri = track.uri ?: continue
+            catalogByCanonicalUri.putIfAbsent(LibraryCheck.canonicalMediaKey(uri.toString()), track)
+        }
+
+        val ordered = songs.sortedBy { if (it.song.isLocal) 0 else 1 }
+        val pendingFormats = ArrayList<PendingFormatWrite>()
+        val fromDb = ArrayList<QobuzDownloadedItem>(ordered.size)
+
+        for (song in ordered) {
+            resolveSongFast(
+                song = song,
+                mediaStats = mediaStats,
+                catalog = catalog,
+                catalogByCanonicalUri = catalogByCanonicalUri,
+                pendingFormats = pendingFormats,
+            )?.let { fromDb += it }
+        }
+
+        val knownUris = fromDb.mapNotNullTo(HashSet(fromDb.size * 2)) { it.fileUri?.toString()?.let(LibraryCheck::canonicalMediaKey) }
+        val fromCatalog = ArrayList<QobuzDownloadedItem>()
+        for (track in catalogLocalFiles) {
+            val uri = track.uri ?: continue
+            val codec = track.codec?.lowercase(Locale.ROOT) ?: continue
+            if (codec !in SUPPORTED_OFFLINE_CODECS) continue
+            val canonical = LibraryCheck.canonicalMediaKey(uri.toString())
+            if (canonical in knownUris) continue
+            resolveCatalogTrackFast(track, uri, canonical, codec, mediaStats)?.let { fromCatalog += it }
+        }
+
+        if (pendingFormats.isNotEmpty()) {
+            scheduleFormatBatchWrite(pendingFormats)
+        }
+
+        return dedupeDownloadedItems(fromDb + fromCatalog)
+            .sortedByDescending { it.downloadedAtMs }
+    }
+
+    private fun resolveSongFast(
+        song: Song,
+        mediaStats: Map<Long, MediaFileStat>?,
+        catalog: DownloadedTracks?,
+        catalogByCanonicalUri: Map<String, DownloadedTrack>,
+        pendingFormats: MutableList<PendingFormatWrite>,
+    ): QobuzDownloadedItem? {
         val key = song.song.id
-        val stamp = song.song.dateDownload
-        cache[key]?.let { (cachedStamp, item) -> if (cachedStamp == stamp) return item }
         val artist = song.artists.mapNotNull { it.name.takeIf(String::isNotBlank) }.joinToString(", ")
         val album = song.song.albumName.orEmpty()
         val local =
-            if (song.song.isLocal && song.song.dateDownload == null) {
-                // Arquivo do aparelho sem marca de baixado: só o próprio URI, sem busca por título.
-                resolveDirectLocalUri(song)
-            } else if (song.song.isLocal && song.song.id.startsWith("content://")) {
-                resolveDirectLocalUri(song)
-                    ?: FlacDownloader.findHealthyLocalAudio(context, song.song.title, artist, album)
+            if (song.song.isLocal && key.startsWith("content://")) {
+                resolveDirectLocalUriFast(song, mediaStats, catalogByCanonicalUri)
             } else {
-                FlacDownloader.findHealthyLocalAudio(context, song.song.title, artist, album)
-                    ?: resolveDirectLocalUri(song)
-            }
-        if (local != null) {
-            persistLocalFormatIfNeeded(song, local)
-        }
+                resolveDownloadedSongFast(song, artist, album, mediaStats, catalog, catalogByCanonicalUri)
+            } ?: return null
+
+        collectFormatUpdateIfNeeded(song, local, pendingFormats)
+
         val downloadedAtMs =
             song.song.dateDownload
-                ?.atZone(java.time.ZoneId.systemDefault())
+                ?.atZone(ZoneId.systemDefault())
                 ?.toInstant()
                 ?.toEpochMilli()
+                ?: song.song.dateModified
+                    ?.atZone(ZoneId.systemDefault())
+                    ?.toInstant()
+                    ?.toEpochMilli()
                 ?: song.song.inLibrary
-                    ?.atZone(java.time.ZoneId.systemDefault())
+                    ?.atZone(ZoneId.systemDefault())
                     ?.toInstant()
                     ?.toEpochMilli()
                 ?: 0L
-        val item = local?.let {
-            QobuzDownloadedItem(
-                songId = key,
-                title = song.song.title,
-                artist = artist,
-                album = album,
-                thumbnailUrl = song.song.thumbnailUrl,
-                badge = qobuzBadge(it.codec, it.bitsPerSample),
-                sizeBytes = it.sizeBytes,
-                fileUri = it.uri,
-                durationSec = song.song.duration.coerceAtLeast(0),
-                qualityRank = LibraryCheck.qualityRank(it.codec, it.bitsPerSample),
-                downloadedAtMs = downloadedAtMs,
-            )
-        }
-        cache[key] = stamp to item
-        return item
-    }
 
-    private fun resolveDirectLocalUri(song: Song): FlacDownloader.LocalAudioMatch? {
-        if (!song.song.isLocal || !song.song.id.startsWith("content://")) return null
-        val uri = runCatching { Uri.parse(song.song.id) }.getOrNull() ?: return null
-        val fmt = song.format ?: return null
-        val isFlac = fmt.mimeType.contains("flac", ignoreCase = true) || fmt.codecs.contains("flac", ignoreCase = true)
-        val isMp3 = fmt.mimeType.contains("mpeg", ignoreCase = true) || fmt.codecs.equals("mp3", ignoreCase = true)
-        if (!isFlac && !isMp3) return null
-        if (!FlacDownloader.uriExists(context, uri)) return null
-        return FlacDownloader.LocalAudioMatch(
-            uri = uri,
-            codec = if (isFlac) "flac" else "mp3",
-            bitsPerSample = fmt.bitsPerSample,
-            sampleRateHz = fmt.sampleRate ?: 44100,
-            sizeBytes = fmt.contentLength,
+        return QobuzDownloadedItem(
+            songId = key,
+            title = song.song.title,
+            artist = artist,
+            album = album,
+            thumbnailUrl = song.song.thumbnailUrl,
+            badge = qobuzBadge(local.codec, local.bitsPerSample),
+            sizeBytes = local.sizeBytes,
+            fileUri = local.uri,
+            durationSec = song.song.duration.coerceAtLeast(0),
+            qualityRank = LibraryCheck.qualityRank(local.codec, local.bitsPerSample),
+            downloadedAtMs = downloadedAtMs,
         )
     }
 
-    /**
-     * Garante que cada faixa FLAC/MP3 baixada tenha FormatEntity real no Room (sampleRate,
-     * bitsPerSample, mimeType) para que Playlists Inteligentes (Hi-Res / FLAC Offline) e badges
-     * reconheçam imediatamente todas as faixas.
-     */
-    private suspend fun persistLocalFormatIfNeeded(
+    private fun resolveDirectLocalUriFast(
+        song: Song,
+        mediaStats: Map<Long, MediaFileStat>?,
+        catalogByCanonicalUri: Map<String, DownloadedTrack>,
+    ): FlacDownloader.LocalAudioMatch? {
+        val uri = runCatching { Uri.parse(song.song.id) }.getOrNull() ?: return null
+        val canonical = LibraryCheck.canonicalMediaKey(song.song.id)
+        val stat = lookupMediaStat(uri, mediaStats)
+        if (mediaStats != null && uri.authority == MediaStore.AUTHORITY) {
+            if (stat == null) return null
+        } else if (canonical !in catalogByCanonicalUri && !FlacDownloader.uriExists(context, uri)) {
+            return null
+        }
+
+        val fmt = song.format
+        val catalogEntry = catalogByCanonicalUri[canonical]
+        val codec =
+            resolveCodec(fmt?.mimeType, fmt?.codecs, catalogEntry?.codec)
+                ?: return null
+        val sizeBytes = stat?.sizeBytes?.takeIf { it > 0L } ?: fmt?.contentLength?.takeIf { it > 0L } ?: catalogEntry?.sizeBytes ?: 0L
+        val dateModifiedMs = stat?.dateModifiedMs ?: catalogEntry?.dateModifiedMs ?: 0L
+
+        val bitsPerSample: Int?
+        val sampleRateHz: Int
+        if (codec == "flac") {
+            if (fmt?.bitsPerSample != null && fmt.bitsPerSample!! > 0) {
+                bitsPerSample = fmt.bitsPerSample
+                sampleRateHz = fmt.sampleRate ?: 44_100
+            } else {
+                val header = readCachedFlacHeader(uri, canonical, sizeBytes, dateModifiedMs)
+                bitsPerSample = header.bitsPerSample
+                sampleRateHz = header.sampleRateHz ?: fmt?.sampleRate ?: 44_100
+            }
+        } else {
+            bitsPerSample = fmt?.bitsPerSample
+            sampleRateHz = fmt?.sampleRate ?: 44_100
+        }
+
+        return FlacDownloader.LocalAudioMatch(
+            uri = uri,
+            codec = codec,
+            bitsPerSample = bitsPerSample,
+            sampleRateHz = sampleRateHz,
+            sizeBytes = sizeBytes,
+        )
+    }
+
+    private fun resolveDownloadedSongFast(
+        song: Song,
+        artist: String,
+        album: String,
+        mediaStats: Map<Long, MediaFileStat>?,
+        catalog: DownloadedTracks?,
+        catalogByCanonicalUri: Map<String, DownloadedTrack>,
+    ): FlacDownloader.LocalAudioMatch? {
+        // 1) Índice Local-First (O(1) em memória/prefs, validado em O(1) contra MediaStore/catálogo).
+        val stored = LocalAudioIndex.peekStored(context, song.song.id)
+        if (stored != null && isUriAliveFast(stored.uri, mediaStats, catalogByCanonicalUri)) {
+            return stored
+        }
+        // 2) Catálogo em memória (O(1) por título/artista/duração/álbum — cobre MediaStore + SAF sem IPC por música).
+        val track =
+            catalog?.find(
+                title = song.song.title,
+                artist = artist,
+                durationSec = song.song.duration.takeIf { it > 0 },
+                album = album.takeIf(String::isNotBlank),
+                accept = { it.uri != null },
+            ) ?: return null
+        val uri = track.uri ?: return null
+        val canonical = LibraryCheck.canonicalMediaKey(uri.toString())
+        val codec = track.codec?.lowercase(Locale.ROOT)?.takeIf { it in SUPPORTED_OFFLINE_CODECS } ?: return null
+        val stat = lookupMediaStat(uri, mediaStats)
+        val sizeBytes = stat?.sizeBytes?.takeIf { it > 0L } ?: track.sizeBytes
+        val dateModifiedMs = stat?.dateModifiedMs ?: track.dateModifiedMs
+
+        return if (codec == "flac") {
+            val fmt = song.format
+            if (fmt != null && fmt.bitsPerSample != null && fmt.bitsPerSample!! > 0 && fmt.contentLength == sizeBytes && sizeBytes >= 64 * 1024L) {
+                FlacDownloader.LocalAudioMatch(uri, "flac", fmt.bitsPerSample, fmt.sampleRate ?: 44_100, sizeBytes)
+            } else {
+                val header = readCachedFlacHeader(uri, canonical, sizeBytes, dateModifiedMs)
+                if (!header.healthy) return null
+                FlacDownloader.LocalAudioMatch(uri, "flac", header.bitsPerSample, header.sampleRateHz ?: 44_100, sizeBytes)
+            }
+        } else {
+            if (sizeBytes < LibraryCheck.MIN_AUDIO_BYTES) return null
+            FlacDownloader.LocalAudioMatch(uri, codec, null, 44_100, sizeBytes)
+        }
+    }
+
+    private fun resolveCatalogTrackFast(
+        track: DownloadedTrack,
+        uri: Uri,
+        canonical: String,
+        codec: String,
+        mediaStats: Map<Long, MediaFileStat>?,
+    ): QobuzDownloadedItem? {
+        val stat = lookupMediaStat(uri, mediaStats)
+        if (mediaStats != null && uri.authority == MediaStore.AUTHORITY && stat == null) {
+            return null
+        }
+        val sizeBytes = stat?.sizeBytes?.takeIf { it > 0L } ?: track.sizeBytes
+        val dateModifiedMs = stat?.dateModifiedMs?.takeIf { it > 0L } ?: track.dateModifiedMs
+
+        val bitsPerSample: Int? =
+            if (codec == "flac") {
+                val header = readCachedFlacHeader(uri, canonical, sizeBytes, dateModifiedMs)
+                if (!header.healthy) return null
+                header.bitsPerSample
+            } else {
+                if (sizeBytes < LibraryCheck.MIN_AUDIO_BYTES) return null
+                null
+            }
+
+        return QobuzDownloadedItem(
+            songId = uri.toString(),
+            title = track.title,
+            artist = track.artist,
+            album = track.album,
+            thumbnailUrl = null,
+            badge = qobuzBadge(codec, bitsPerSample),
+            sizeBytes = sizeBytes,
+            fileUri = uri,
+            durationSec = (track.durationSec ?: 0).coerceAtLeast(0),
+            qualityRank = LibraryCheck.qualityRank(codec, bitsPerSample),
+            downloadedAtMs = dateModifiedMs,
+        )
+    }
+
+    private fun readCachedFlacHeader(
+        uri: Uri,
+        canonical: String,
+        sizeBytes: Long,
+        dateModifiedMs: Long,
+    ): CachedFlacHeader {
+        val cacheKey = "$canonical|$sizeBytes|$dateModifiedMs"
+        flacHeaderCache[cacheKey]?.let { return it }
+        val header =
+            runCatching {
+                context.contentResolver.openInputStream(uri)?.use { stream ->
+                    val buf = ByteArray(42)
+                    var read = 0
+                    while (read < buf.size) {
+                        val n = stream.read(buf, read, buf.size - read)
+                        if (n <= 0) break
+                        read += n
+                    }
+                    if (read == buf.size) buf else buf.copyOf(read)
+                }
+            }.getOrNull() ?: ByteArray(0)
+        val healthy = LibraryCheck.isHealthy(sizeBytes, header)
+        val info = if (healthy) LibraryCheck.parseStreamInfo(header) else null
+        return CachedFlacHeader(
+            healthy = healthy,
+            bitsPerSample = info?.bitsPerSample,
+            sampleRateHz = info?.sampleRate,
+        ).also { flacHeaderCache[cacheKey] = it }
+    }
+
+    private fun isUriAliveFast(
+        uri: Uri,
+        mediaStats: Map<Long, MediaFileStat>?,
+        catalogByCanonicalUri: Map<String, DownloadedTrack>,
+    ): Boolean {
+        if (mediaStats != null && uri.authority == MediaStore.AUTHORITY) {
+            return lookupMediaStat(uri, mediaStats) != null
+        }
+        val canonical = LibraryCheck.canonicalMediaKey(uri.toString())
+        if (canonical in catalogByCanonicalUri) return true
+        return FlacDownloader.uriExists(context, uri)
+    }
+
+    private fun lookupMediaStat(
+        uri: Uri,
+        mediaStats: Map<Long, MediaFileStat>?,
+    ): MediaFileStat? {
+        if (mediaStats == null || uri.authority != MediaStore.AUTHORITY) return null
+        val id = runCatching { ContentUris.parseId(uri) }.getOrNull() ?: return null
+        return mediaStats[id]
+    }
+
+    /** Uma única consulta leve ao MediaStore para validar existência/tamanho/data de milhares de faixas em ~10 ms. */
+    private fun queryMediaStoreAudioStats(): Map<Long, MediaFileStat>? =
+        runCatching {
+            val collection =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
+                } else {
+                    MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+                }
+            val map = HashMap<Long, MediaFileStat>(512)
+            context.contentResolver.query(
+                collection,
+                arrayOf(
+                    MediaStore.MediaColumns._ID,
+                    MediaStore.MediaColumns.SIZE,
+                    MediaStore.MediaColumns.DATE_MODIFIED,
+                ),
+                null,
+                null,
+                null,
+            )?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    val id = cursor.getLong(0)
+                    val size = cursor.getLong(1).coerceAtLeast(0L)
+                    val mtimeMs = cursor.getLong(2).takeIf { it > 0L }?.times(1000L) ?: 0L
+                    map[id] = MediaFileStat(size, mtimeMs)
+                }
+            } ?: return@runCatching null
+            map
+        }.getOrNull()
+
+    private fun resolveCodec(
+        mimeType: String?,
+        codecs: String?,
+        catalogCodec: String?,
+    ): String? {
+        val raw = "${mimeType.orEmpty()} ${codecs.orEmpty()} ${catalogCodec.orEmpty()}".lowercase(Locale.ROOT)
+        return when {
+            "flac" in raw -> "flac"
+            "alac" in raw -> "alac"
+            "mp3" in raw || "mpeg" in raw -> "mp3"
+            "opus" in raw -> "opus"
+            "wav" in raw || "x-wav" in raw -> "wav"
+            "aac" in raw || "mp4" in raw || "m4a" in raw -> "m4a"
+            "ogg" in raw || "vorbis" in raw -> "ogg"
+            else -> null
+        }
+    }
+
+    private fun mimeForCodec(codec: String): String =
+        when (codec.lowercase(Locale.ROOT)) {
+            "flac" -> "audio/flac"
+            "mp3" -> "audio/mpeg"
+            "m4a", "aac", "alac" -> "audio/mp4"
+            "opus" -> "audio/opus"
+            "ogg" -> "audio/ogg"
+            "wav" -> "audio/wav"
+            else -> "audio/*"
+        }
+
+    private fun collectFormatUpdateIfNeeded(
         song: Song,
         local: FlacDownloader.LocalAudioMatch,
+        out: MutableList<PendingFormatWrite>,
     ) {
-        val targetMime = if (local.codec.equals("flac", ignoreCase = true)) "audio/flac" else "audio/mpeg"
-        val targetCodec = if (local.codec.equals("flac", ignoreCase = true)) "flac" else "mp3"
-        val existing = song.format ?: runCatching { database.format(song.song.id).first() }.getOrNull()
+        val targetMime = mimeForCodec(local.codec)
+        val targetCodec = local.codec.lowercase(Locale.ROOT)
+        val existing = song.format
         val localRate = local.sampleRateHz?.takeIf { it > 0 }
         val needsUpdate =
             existing == null ||
@@ -342,6 +583,10 @@ class QobuzDownloadLibrary internal constructor(
                 (local.bitsPerSample != null && existing.bitsPerSample != local.bitsPerSample) ||
                 (localRate != null && existing.sampleRate != localRate)
         if (!needsUpdate) return
+
+        val fingerprint = "$targetMime|$targetCodec|${local.bitsPerSample}|$localRate|${local.sizeBytes}"
+        if (persistedFormatFingerprints[song.song.id] == fingerprint) return
+
         val estimatedBitrate =
             if (local.sizeBytes > 0L && song.song.duration > 0) {
                 ((local.sizeBytes * 8L) / song.song.duration).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
@@ -362,14 +607,58 @@ class QobuzDownloadLibrary internal constructor(
                 playbackUrl = LOCAL_FILE_PLAYBACK_URL,
                 bitsPerSample = local.bitsPerSample ?: existing?.bitsPerSample,
             )
-        runCatching {
-            database.withTransaction {
-                upsert(baseFormat)
-                if (!song.song.id.isLocalMediaId()) {
-                    upsert(baseFormat.copy(id = formatIdForSource(song.song.id, PlaybackSource.FLAC), itag = 0))
+        val scopedFormat =
+            if (!song.song.id.isLocalMediaId() && (targetCodec == "flac" || targetCodec == "mp3")) {
+                baseFormat.copy(id = formatIdForSource(song.song.id, PlaybackSource.FLAC), itag = 0)
+            } else {
+                null
+            }
+        out += PendingFormatWrite(song.song.id, fingerprint, baseFormat, scopedFormat)
+    }
+
+    /** Grava todos os FormatEntity faltantes em uma única transação fora do mapLatest (zero loop de cancelamento). */
+    private fun scheduleFormatBatchWrite(writes: List<PendingFormatWrite>) {
+        val batch =
+            writes.filter { write ->
+                persistedFormatFingerprints.put(write.songId, write.fingerprint) != write.fingerprint
+            }
+        if (batch.isEmpty()) return
+        libraryScope.launch {
+            runCatching {
+                database.withTransaction {
+                    for (write in batch) {
+                        upsert(write.baseFormat)
+                        write.scopedFormat?.let { upsert(it) }
+                    }
                 }
             }
         }
+    }
+
+    private fun sameSongStructure(old: List<Song>, new: List<Song>): Boolean {
+        if (old.size != new.size) return false
+        for (i in old.indices) {
+            val a = old[i]
+            val b = new[i]
+            if (a.song.id != b.song.id ||
+                a.song.title != b.song.title ||
+                a.song.albumName != b.song.albumName ||
+                a.song.thumbnailUrl != b.song.thumbnailUrl ||
+                a.song.duration != b.song.duration ||
+                a.song.dateDownload != b.song.dateDownload ||
+                a.song.dateModified != b.song.dateModified ||
+                a.song.isLocal != b.song.isLocal ||
+                a.format?.mimeType != b.format?.mimeType ||
+                a.format?.codecs != b.format?.codecs ||
+                a.format?.bitsPerSample != b.format?.bitsPerSample ||
+                a.format?.sampleRate != b.format?.sampleRate ||
+                a.format?.contentLength != b.format?.contentLength ||
+                a.format?.playbackUrl != b.format?.playbackUrl
+            ) {
+                return false
+            }
+        }
+        return true
     }
 
     /**
@@ -388,8 +677,7 @@ class QobuzDownloadLibrary internal constructor(
             when (val outcome = fileOps.deleteTrack(item)) {
                 is FlacDownloader.DeleteFlacOutcome.Deleted -> {
                     removed += item
-                    cache.remove(item.songId)
-                    item.fileUri?.toString()?.let { catalogCache.remove(it) }
+                    evictCachedItem(item)
                 }
                 is FlacDownloader.DeleteFlacOutcome.PendingSystemDelete -> {
                     pendingItems += item
@@ -426,8 +714,7 @@ class QobuzDownloadLibrary internal constructor(
         val confirmedRemovedIds = ArrayList<String>()
         for (item in items) {
             if (!fileOps.stillExists(item)) {
-                cache.remove(item.songId)
-                item.fileUri?.toString()?.let { catalogCache.remove(it) }
+                evictCachedItem(item)
                 confirmedRemovedIds += item.songId
             }
         }
@@ -438,11 +725,21 @@ class QobuzDownloadLibrary internal constructor(
         return confirmedRemovedIds
     }
 
+    private fun evictCachedItem(item: QobuzDownloadedItem) {
+        persistedFormatFingerprints.remove(item.songId)
+        val canonicalPrefix = item.fileUri?.toString()?.let { "${LibraryCheck.canonicalMediaKey(it)}|" } ?: return
+        flacHeaderCache.keys.removeIf { it.startsWith(canonicalPrefix) }
+    }
+
     private suspend fun clearDownloadFlag(songIds: Collection<String>) {
         database.withTransaction {
             for (songId in songIds) {
                 getSongByIdBlocking(songId)?.song?.let { update(it.copy(dateDownload = null)) }
             }
         }
+    }
+
+    private companion object {
+        val SUPPORTED_OFFLINE_CODECS = setOf("flac", "mp3", "m4a", "aac", "opus", "ogg", "wav", "alac")
     }
 }
