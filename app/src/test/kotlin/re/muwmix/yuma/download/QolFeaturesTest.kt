@@ -242,6 +242,28 @@ class QolFeaturesTest {
                 liveAudioFormat = "MP3 · 320 kbps",
             ),
         )
+        assertEquals(
+            "AAC 320",
+            re.muwmix.yuma.playback.resolvePlaybackSourceLabel(
+                mediaId = "spotify:track2",
+                isLocalSong = false,
+                selectedSource = re.muwmix.yuma.constants.PlaybackSource.FLAC,
+                actualSource = re.muwmix.yuma.constants.PlaybackSource.FLAC,
+                format = mp3StreamFormat.copy(mimeType = "audio/mp4", codecs = "m4a"),
+                liveAudioFormat = null,
+            ),
+        )
+        assertEquals(
+            "OGG 320",
+            re.muwmix.yuma.playback.resolvePlaybackSourceLabel(
+                mediaId = "spotify:track3",
+                isLocalSong = false,
+                selectedSource = re.muwmix.yuma.constants.PlaybackSource.FLAC,
+                actualSource = re.muwmix.yuma.constants.PlaybackSource.FLAC,
+                format = mp3StreamFormat.copy(mimeType = "audio/ogg", codecs = "ogg"),
+                liveAudioFormat = null,
+            ),
+        )
         assertEquals("WAV Offline", qobuzBadge("wav", null))
         assertEquals("OPUS Offline", qobuzBadge("opus", null))
         assertEquals("AAC · Offline", qobuzBadge("m4a", null))

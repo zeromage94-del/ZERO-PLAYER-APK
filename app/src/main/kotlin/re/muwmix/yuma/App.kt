@@ -102,6 +102,8 @@ class App :
     @OptIn(DelicateCoroutinesApi::class)
     override fun onCreate() {
         super.onCreate()
+        // Silencia o aviso "SLF4J(W): No SLF4J providers were found" emitido pelo Ktor no boot.
+        runCatching { System.setProperty("slf4j.internal.verbosity", "ERROR") }
         val t0 = if (BuildConfig.DEBUG) re.muwmix.yuma.playback.PlaybackTiming.markProcessStart() else 0L
         if (BuildConfig.DEBUG) {
             re.muwmix.yuma.innertube.InnerTube.TimingHook.onRetry = { attempt, delayMs ->

@@ -3,6 +3,16 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.66
+- **Correção definitiva do fechamento sozinho (`Player is accessed on the wrong thread`):**
+  - `StreamPrefetcher.prefetchAround()` agora retorna à thread principal (`Dispatchers.Main.immediate`) antes de consultar `delegate.isPlaying` e acionar `prefetchMedia()` após resolver placeholders do Spotify em `Dispatchers.IO`, além de cancelar corretamente a resolução pendente ao pular faixas.
+  - Proteção em profundidade contra acessos ao `ExoPlayer` fora da main thread em `MusicService` (`isPlayerPlayingThreadSafe`, `setActualPlaybackSource`) e `CrossfadeTrackAnalysisProbe` (`kickOffTrackAnalysis`).
+- **Estabilidade do streaming 320 kbps / FLAC via Qobuz e Comunidade (YouTube só no fallback final):**
+  - **Zero corrupção de cache na troca FLAC ↔ MP3 320 kbps:** `buildResolvedFlacDataSpec` e `StreamPrefetcher` agora purgam automaticamente os bytes antigos do `playerCache` e do `contentLengthCache` quando o codec da faixa muda entre lossless e lossy.
+  - **Prioridade real da fonte primária:** o cache em memória do YouTube não intercepta mais faixas quando o streaming Qobuz/Comunidade está ativo (só é reaproveitado no fallback final se a faixa não existir no catálogo).
+  - **Lookahead Spotify + codecs lossy completos:** `SpotifyPlaceholderLookahead` pré-aquece direto pelo Qobuz/Comunidade sem disparar buscas antecipadas no YouTube Music, e streams 320 kbps em `m4a`/`aac`/`ogg` de servidores Relay customizados recebem MIME, bitrate e selo ao vivo corretos (`MP3 320`, `AAC 320`, `OGG 320`).
+- **Polimento geral:** corrigido vazamento de `MediaController` no `ServiceSessionHolder`, incluídos `MIME_TYPE`/`DISPLAY_NAME` na consulta única de `QobuzDownloadLibrary` (evitando ocultar arquivos locais sem `FormatEntity`) e silenciados os avisos do SLF4J no boot.
+
 ## 2.0.65
 - **Downloads / Pasta Offline com abertura instantânea (fim da lentidão em todo acesso):**
   - `QobuzDownloadLibrary` reescrita com consulta única em lote no MediaStore, cache persistente de cabeçalho FLAC por `(uri|tamanho|mtime)`, escrita em lote assíncrono de `FormatEntity` fora do `mapLatest` (eliminando reinícios em loop) e `SharedFlow` quente (`replay = 1`) para reabertura instantânea.

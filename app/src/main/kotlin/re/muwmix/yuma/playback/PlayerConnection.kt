@@ -507,7 +507,13 @@ class PlayerConnection(
                         service.actualPlaybackSources.value[mediaId]
                             ?: service.actualPlaybackSources.value[resolvedId]
                             ?: service.currentPlaybackSource
-                    val formatEntity = database.getFormatForSource(resolvedId, source)
+                    val formatEntity =
+                        if (mediaId != resolvedId && source == PlaybackSource.FLAC) {
+                            database.getFormatForSource(mediaId, source)
+                                ?: database.getFormatForSource(resolvedId, source)
+                        } else {
+                            database.getFormatForSource(resolvedId, source)
+                        }
 
                     if (mediaMetadata.value?.id != mediaId) return@launch
 
@@ -687,11 +693,24 @@ internal fun resolvePlaybackSourceLabel(
     val actual = actualSource ?: return ""
     return when {
         actual == PlaybackSource.FLAC -> {
-            val isMp3 =
-                format?.mimeType?.contains("mpeg", ignoreCase = true) == true ||
-                    format?.codecs.equals("mp3", ignoreCase = true) ||
-                    liveAudioFormat?.contains("MP3", ignoreCase = true) == true
-            if (isMp3) "MP3 320" else "FLAC"
+            val mime = format?.mimeType.orEmpty()
+            val codec = format?.codecs.orEmpty()
+            val live = liveAudioFormat.orEmpty()
+            when {
+                mime.contains("mpeg", ignoreCase = true) ||
+                    codec.equals("mp3", ignoreCase = true) ||
+                    live.contains("MP3", ignoreCase = true) -> "MP3 320"
+                mime.contains("mp4", ignoreCase = true) ||
+                    mime.contains("aac", ignoreCase = true) ||
+                    codec.equals("m4a", ignoreCase = true) ||
+                    codec.equals("aac", ignoreCase = true) ||
+                    live.contains("AAC", ignoreCase = true) -> "AAC 320"
+                mime.contains("ogg", ignoreCase = true) ||
+                    codec.equals("ogg", ignoreCase = true) ||
+                    codec.equals("opus", ignoreCase = true) ||
+                    live.contains("OGG", ignoreCase = true) -> "OGG 320"
+                else -> "FLAC"
+            }
         }
         selectedSource == PlaybackSource.FLAC -> "YouTube · FLAC indisponível"
         else -> "YouTube"

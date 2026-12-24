@@ -38,7 +38,7 @@ internal fun MusicService.getOrCreateStreamPrefetcher(): StreamPrefetcher {
         scope = ioScope,
         delegate = object : StreamPrefetcher.Delegate {
             override val context: Context get() = this@getOrCreateStreamPrefetcher
-            override val isPlaying: Boolean get() = player.isPlaying
+            override val isPlaying: Boolean get() = isPlayerPlayingThreadSafe()
             override val playWhenReady: Boolean get() = player.playWhenReady
             override val nextMediaItemIndex: Int get() = player.nextMediaItemIndex
             override val mediaItemCount: Int get() = player.mediaItemCount

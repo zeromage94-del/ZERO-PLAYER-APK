@@ -18,6 +18,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import re.muwmix.yuma.constants.PlaybackSource
+import re.muwmix.yuma.constants.PlayerStreamClient
 import re.muwmix.yuma.playback.engine.getOrCreateStreamPrefetcher
 import re.muwmix.yuma.playback.service.resolvePlaybackDataSpec
 import re.muwmix.yuma.spotify.MatchPriority
@@ -92,6 +94,11 @@ internal class SpotifyPlaceholderLookahead(
         matchInBackground(further)
     }
 
+    private fun prefersDirectQobuzCommunity(): Boolean =
+        service.currentPlaybackSource == PlaybackSource.FLAC &&
+            service.preferredStreamClient != PlayerStreamClient.ARCHIVETUNE_EXTRACTOR &&
+            !service.isLowDataEnabled
+
     private fun prepare(
         item: MediaItem,
         isNext: Boolean,
@@ -102,18 +109,19 @@ internal class SpotifyPlaceholderLookahead(
         if (!isPlaceholder && isNext) return
         if (isFresh(mediaId) && !isNext) return
         if (!warming.add(mediaId)) return
+        val directPrimary = isPlaceholder && prefersDirectQobuzCommunity()
 
         service.ioScope.launch {
             try {
                 permits.withPermit {
-                    val youtubeId =
-                        if (isPlaceholder) {
+                    val targetId =
+                        if (isPlaceholder && !directPrimary) {
                             SpotifyPlaceholders.resolve(mediaId, service.database, MatchPriority.UPCOMING)?.id
                                 ?: return@withPermit
                         } else {
                             mediaId
                         }
-                    warmStreamUrl(youtubeId)
+                    warmStreamUrl(targetId)
                     val now = System.currentTimeMillis()
                     warmedAt.values.removeIf { now - it >= WARM_TTL_MS }
                     warmedAt[mediaId] = now
@@ -122,7 +130,7 @@ internal class SpotifyPlaceholderLookahead(
                             if (service.player.nextMediaItemIndex.takeIf { it != C.INDEX_UNSET }
                                     ?.let { service.player.getMediaItemAt(it).mediaId } == mediaId
                             ) {
-                                service.getOrCreateStreamPrefetcher().prefetchMedia(youtubeId, item)
+                                service.getOrCreateStreamPrefetcher().prefetchMedia(targetId, item)
                             }
                         }
                     }
@@ -153,7 +161,7 @@ internal class SpotifyPlaceholderLookahead(
 
     private fun matchInBackground(placeholderIds: List<String>) {
         backgroundJob?.cancel()
-        if (placeholderIds.isEmpty()) return
+        if (placeholderIds.isEmpty() || prefersDirectQobuzCommunity()) return
         backgroundJob =
             service.ioScope.launch {
                 for (id in placeholderIds) {

@@ -31,10 +31,18 @@ import io.mockk.verifyOrder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import re.muwmix.yuma.constants.PlaybackSource
 import re.muwmix.yuma.constants.PlayerStreamClient
 import re.muwmix.yuma.db.MusicDatabase
@@ -363,5 +371,86 @@ class StreamCacheFormatTest {
         assertFalse(validateLegacyCacheKeyAcrossCaches(downloadStore.cache, playerStore.cache, mediaId, PlaybackSource.YT_MUSIC))
         assertEquals(key, service.resolveYtTargetDataKey(mediaId, 8L))
         verify(exactly = 0) { downloadStore.cache.removeResource(any()) }
+    }
+
+    /**
+     * Regressão do crash v2.0.65: resolver placeholder Spotify em `Dispatchers.IO` não pode ler
+     * `delegate.isPlaying` (ExoPlayer) na thread de IO — precisa voltar para `mainDispatcher`.
+     */
+    @Test
+    fun prefetchAroundOnSpotifyPlaceholderReturnsToMainThreadBeforeReadingPlayerIsPlaying() {
+        val placeholder = "spotify:prefetch_thread_safe"
+        val resolvedYtId = "yt-prefetch-safe"
+        SpotifyPlaceholders.register(listOf(MediaMetadata(placeholder, "Safe Song", emptyList(), 200)))
+        coEvery { SpotifyPlaybackResolver.resolveToMetadata(any(), any(), any(), any()) } returns
+            MediaMetadata(resolvedYtId, "Safe Song", emptyList(), 200)
+
+        val mainThreadRef = AtomicReference<Thread?>(null)
+        val fakeMainExecutor =
+            Executors.newSingleThreadExecutor { runnable ->
+                Thread(runnable, "fake-main").also { mainThreadRef.set(it) }
+            }
+        val fakeMain = fakeMainExecutor.asCoroutineDispatcher()
+        val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val wrongThreadError = AtomicReference<Throwable?>(null)
+        val prefetched = CountDownLatch(1)
+        try {
+            val connectivity =
+                mockk<ConnectivityManager>(relaxed = true) {
+                    every { getNetworkCapabilities(any()) } returns
+                        mockk<NetworkCapabilities> { every { hasTransport(any()) } returns false }
+                    every { isActiveNetworkMetered } returns false
+                }
+            val nextItem = MediaItem.Builder().setMediaId(placeholder).build()
+            val delegate =
+                mockk<StreamPrefetcher.Delegate>(relaxed = true) {
+                    every { isPlaying } answers {
+                        val current = Thread.currentThread()
+                        if (current !== mainThreadRef.get()) {
+                            val err = IllegalStateException("Player accessed on wrong thread: ${current.name}")
+                            wrongThreadError.compareAndSet(null, err)
+                            throw err
+                        }
+                        true
+                    }
+                    every { nextMediaItemIndex } returns 1
+                    every { mediaItemCount } returns 2
+                    every { repeatMode } returns Player.REPEAT_MODE_OFF
+                    every { getMediaItemAt(1) } returns nextItem
+                    every { connectivityManager } returns connectivity
+                    every { currentPlaybackSource } returns PlaybackSource.YT_MUSIC
+                    every { preferredStreamClient } returns PlayerStreamClient.ANDROID_VR
+                    every { isSourceFullyCached(resolvedYtId, PlaybackSource.YT_MUSIC) } answers {
+                        prefetched.countDown()
+                        true
+                    }
+                    every { database } returns this@StreamCacheFormatTest.database
+                }
+            val prefetcher =
+                StreamPrefetcher(
+                    cacheSpec =
+                        PrefetchCacheSpec(
+                            downloadStore.cache, playerStore.cache, ConcurrentHashMap(), mockk(relaxed = true),
+                            ConcurrentHashMap(), contentLengths, ConcurrentHashMap(),
+                        ),
+                    dataSourceFactories = PrefetchDataSourceFactories(mockk(relaxed = true), mockk(relaxed = true)),
+                    scope = ioScope,
+                    delegate = delegate,
+                    mainDispatcher = fakeMain,
+                )
+
+            runBlocking {
+                withContext(fakeMain) {
+                    prefetcher.prefetchAround(0)
+                }
+            }
+
+            assertTrue("prefetchMedia deveria ter sido acionado após resolver o placeholder", prefetched.await(5, TimeUnit.SECONDS))
+            assertNull("delegate.isPlaying foi acessado fora da main thread", wrongThreadError.get())
+        } finally {
+            ioScope.cancel()
+            fakeMain.close()
+            fakeMainExecutor.shutdownNow()
+        }
     }
 }

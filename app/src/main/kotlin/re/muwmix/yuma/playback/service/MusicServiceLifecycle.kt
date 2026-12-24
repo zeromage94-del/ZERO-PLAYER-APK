@@ -99,6 +99,7 @@ class MusicServiceLifecycle(
         val secondaryCrossfadePlayer: ExoPlayer?
         val serviceBinder: IBinder
         val mediaLibrarySession: MediaLibrarySession
+        fun releaseSession() = mediaLibrarySession.release()
 
         val playerVolume: MutableStateFlow<Float>
         val normalizeFactor: MutableStateFlow<Float>
@@ -618,7 +619,7 @@ class MusicServiceLifecycle(
         }
         saveQueueFinal("onDestroy")
         try {
-            delegate.mediaLibrarySession.release()
+            delegate.releaseSession()
         } catch (_: Exception) {
         }
         try {

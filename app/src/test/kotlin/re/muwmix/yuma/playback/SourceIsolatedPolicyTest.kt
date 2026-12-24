@@ -472,4 +472,80 @@ class SourceIsolatedPolicyTest {
         )
         assertNull(hit)
     }
+
+    @Test
+    fun testFlacMemoryPolicyMissDoesNotHijackWithCachedYouTubeUrl() {
+        StreamUrlCache.clearPlaybackAuthCaches()
+        engineHolder.losslessUrlCache.clear()
+        StreamUrlCache.putCachedStreamUrl(
+            mediaId = mediaId,
+            url = "https://yt.example/stream.webm",
+            itag = 251,
+            expiresInSeconds = 300,
+            authFingerprint = "auth_fp",
+        )
+        val baseSpec = DataSpec.Builder().setUri(mediaId.toUri()).setKey(mediaId).build()
+
+        val hit = service.resolveFromMemoryUrlPolicy(
+            dataSpec = baseSpec,
+            mediaId = mediaId,
+            authFingerprint = "auth_fp",
+            effectiveSource = PlaybackSource.FLAC,
+            knownContentLength = null,
+            storedFormat = null,
+        )
+
+        assertNull("YouTube memory cache must never bypass Qobuz/Community when effectiveSource is FLAC", hit)
+    }
+
+    @Test
+    fun testBuildResolvedFlacDataSpecPurgesPlayerCacheOnFlacToLossyCodecSwitch() {
+        val flacTargetKey = flacStreamCacheKey(mediaId)
+        val oldFlacFormat = FormatEntity(
+            id = "${mediaId}_FLAC",
+            itag = 0,
+            mimeType = "audio/flac",
+            codecs = "flac",
+            bitrate = 0,
+            sampleRate = 44100,
+            contentLength = 30_000_000L,
+            loudnessDb = null,
+            playbackUrl = "https://qobuz.example/old.flac",
+            bitsPerSample = 16,
+        )
+        val savedFormats = mutableListOf<FormatEntity>()
+        every { database.getFormatById("${mediaId}_FLAC") } returns oldFlacFormat
+        every { database.transaction(any<MusicDatabase.() -> Unit>()) } answers {
+            val block = firstArg<MusicDatabase.() -> Unit>()
+            val dbScope = mockk<MusicDatabase>(relaxed = true)
+            every { dbScope.getFormatById("${mediaId}_FLAC") } returns oldFlacFormat
+            every { dbScope.upsert(any<FormatEntity>()) } answers {
+                synchronized(savedFormats) { savedFormats += firstArg<FormatEntity>() }
+            }
+            dbScope.block()
+        }
+        engineHolder.contentLengthCache[flacTargetKey] = 30_000_000L
+
+        val baseSpec = DataSpec.Builder().setUri(mediaId.toUri()).setKey(mediaId).build()
+        val m4aStream = StreamUrl(
+            url = "https://relay.example/track.m4a",
+            expiresAtMs = Long.MAX_VALUE,
+            codec = "m4a",
+            bitrateKbps = 320,
+            sampleRateHz = 44_100,
+            origin = "community:custom",
+        )
+
+        service.buildResolvedFlacDataSpec(baseSpec, mediaId, m4aStream)
+
+        verify(exactly = 1) { playerCache.removeResource(flacTargetKey) }
+        assertNull(engineHolder.contentLengthCache[flacTargetKey])
+        val persisted = awaitSaved(savedFormats) { it.id == "${mediaId}_FLAC" }
+        assertNotNull(persisted)
+        assertEquals("audio/mp4", persisted?.mimeType)
+        assertEquals("m4a", persisted?.codecs)
+        assertEquals(320_000, persisted?.bitrate)
+        assertEquals(0L, persisted?.contentLength)
+        assertNull(persisted?.bitsPerSample)
+    }
 }

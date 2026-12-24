@@ -326,6 +326,24 @@ internal fun MusicService.resolvePlaybackDataSpec(
 
     setActualPlaybackSource(mediaId, PlaybackSource.YT_MUSIC)
 
+    // No fallback final para YouTube Music (quando Qobuz/Comunidade não tem a faixa ou está em economia de dados),
+    // reaproveita eventual URL em cache do YouTube antes de disparar uma nova chamada ao InnerTube.
+    if (currentSource == PlaybackSource.FLAC) {
+        resolveFromMemoryUrlPolicy(
+            dataSpec = dataSpec,
+            mediaId = mediaId,
+            authFingerprint = authFingerprint,
+            effectiveSource = PlaybackSource.YT_MUSIC,
+            knownContentLength = knownContentLength,
+            storedFormat = null,
+        )?.let { cachedYtFallback ->
+            Timber.tag("PlaybackTiming").i(
+                "[$mediaId] YT FALLBACK MEMORY HIT in ${android.os.SystemClock.elapsedRealtime() - startTime}ms"
+            )
+            return cachedYtFallback
+        }
+    }
+
     val ytResolveStart = android.os.SystemClock.elapsedRealtime()
     val playbackData = resolveYtPlaybackResponse(
         mediaId = mediaId, shouldBypassFlac = shouldBypassFlac, isMeteredConnection = isMeteredConnection

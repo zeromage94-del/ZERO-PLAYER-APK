@@ -29,13 +29,14 @@ class CommunityStreamResolver(
         }
         val now = System.currentTimeMillis()
         val expiresAtMs = QbdlxStreamResolver.expiresAtMs(resolved.url, now)
+        val isLossy320 = resolved.codec.lowercase(java.util.Locale.ROOT) in LOSSY_320_CODECS
         return FlacStreamUrl(
             url = resolved.url,
             expiresAtMs = expiresAtMs,
             codec = resolved.codec,
-            bitsPerSample = resolved.bitDepth.takeIf { it > 0 },
+            bitsPerSample = if (isLossy320) null else resolved.bitDepth.takeIf { it > 0 },
             sampleRateHz = resolved.sampleRateHz.takeIf { it > 0 },
-            bitrateKbps = if (resolved.codec == "mp3") 320 else null,
+            bitrateKbps = if (isLossy320) 320 else null,
             coverArtUrl = resolved.coverArtUrl?.takeIf(String::isNotBlank),
             origin = "$ORIGIN_PREFIX:${resolved.backend.id}",
             trackInfo = resolved.trackInfo,
@@ -46,5 +47,6 @@ class CommunityStreamResolver(
         const val PROVIDER_ID = "community"
         private const val ORIGIN_PREFIX = "community"
         private const val TAG = "CommunityStreamResolver"
+        private val LOSSY_320_CODECS = setOf("mp3", "m4a", "aac", "ogg", "opus")
     }
 }

@@ -36,6 +36,8 @@ import re.muwmix.yuma.playback.crossfade.isFullyCached
 import re.muwmix.yuma.playback.resolvers.LosslessStreamResolver
 import re.muwmix.yuma.playback.resolvers.StreamUrlCache
 import re.muwmix.yuma.playback.resolvers.effectiveSource
+import re.muwmix.yuma.playback.resolvers.isLossyStreamCodec
+import re.muwmix.yuma.playback.resolvers.mimeTypeForQobuzStream
 import re.muwmix.yuma.playback.resolvers.resolveExtractorCookies
 import re.muwmix.yuma.playback.resolvers.resolveExtractorGvsToken
 import re.muwmix.yuma.playback.resolvers.resolveExtractorPoToken
@@ -78,6 +80,7 @@ internal class StreamPrefetcher(
     private val dataSourceFactories: PrefetchDataSourceFactories,
     private val scope: CoroutineScope,
     private val delegate: Delegate,
+    private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
 ) {
     interface Delegate {
         val context: Context
@@ -96,7 +99,9 @@ internal class StreamPrefetcher(
         fun kickOffTrackAnalysis(mediaId: String, mediaItem: MediaItem?)
     }
 
-    private var prefetchJob: Job? = null; private val prefetchTimelineGeneration = AtomicLong(0L)
+    private var prefetchJob: Job? = null
+    private var placeholderResolveJob: Job? = null
+    private val prefetchTimelineGeneration = AtomicLong(0L)
     private val resolvingPrefetchMediaIds = ConcurrentHashMap.newKeySet<String>()
     @Volatile private var activePrefetchMediaId: String? = null; @Volatile private var activeCacheWriter: CacheWriter? = null
 
@@ -109,6 +114,7 @@ internal class StreamPrefetcher(
         }
         activePrefetchMediaId = null
         activeCacheWriter?.cancel(); activeCacheWriter = null
+        placeholderResolveJob?.cancel(); placeholderResolveJob = null
         prefetchJob?.cancel(); prefetchJob = null
         resolvingPrefetchMediaIds.clear()
     }
@@ -136,22 +142,26 @@ internal class StreamPrefetcher(
                 prefetchMedia(mediaId, nextMediaItem)
                 return
             }
-            // Pré-resolve o próximo placeholder Spotify em segundo plano e já pré-carrega a URL/stream
-            // para eliminar pausa/buffering na troca de faixas em playlists Spotify (estradas / 4G fraco).
+            // Pré-resolve o próximo placeholder Spotify em segundo plano e volta à thread principal antes
+            // de consultar o ExoPlayer (`delegate.isPlaying`) e disparar `prefetchMedia`.
             val targetGen = prefetchTimelineGeneration.get()
-            scope.launch(Dispatchers.IO) {
-                if (prefetchTimelineGeneration.get() != targetGen) return@launch
-                val resolved =
-                    runCatching {
-                        SpotifyPlaceholders.resolve(
-                            placeholderId = mediaId,
-                            database = delegate.database,
-                            priority = re.muwmix.yuma.spotify.MatchPriority.UPCOMING,
-                        )
-                    }.getOrNull() ?: return@launch
-                if (prefetchTimelineGeneration.get() != targetGen || !delegate.isPlaying) return@launch
-                prefetchMedia(resolved.id, nextMediaItem)
-            }
+            placeholderResolveJob?.cancel()
+            placeholderResolveJob =
+                scope.launch(Dispatchers.IO) {
+                    if (prefetchTimelineGeneration.get() != targetGen) return@launch
+                    val resolved =
+                        runCatching {
+                            SpotifyPlaceholders.resolve(
+                                placeholderId = mediaId,
+                                database = delegate.database,
+                                priority = re.muwmix.yuma.spotify.MatchPriority.UPCOMING,
+                            )
+                        }.getOrNull() ?: return@launch
+                    withContext(mainDispatcher) {
+                        if (prefetchTimelineGeneration.get() != targetGen || !delegate.isPlaying) return@withContext
+                        prefetchMedia(resolved.id, nextMediaItem)
+                    }
+                }
             return
         }
         val directUri = nextMediaItem.localConfiguration?.uri
@@ -218,7 +228,7 @@ internal class StreamPrefetcher(
                             val cachedFlac =
                                 if (delegate.enableMemoryCache) {
                                     cacheSpec.losslessUrlCache.get(cacheKey)?.takeIf { cached ->
-                                        cached.codec.equals("mp3", ignoreCase = true) == flacQuality.isLossy
+                                        isLossyStreamCodec(cached.codec) == flacQuality.isLossy
                                     }
                                 } else {
                                     null
@@ -235,34 +245,48 @@ internal class StreamPrefetcher(
                                 }
                                 val flacTargetKey = flacStreamCacheKey(mediaId)
                                 val flacFormatId = "${mediaId}_${PlaybackSource.FLAC.name}"
-                                val inMemoryLength = cacheSpec.contentLengthCache[flacTargetKey]
-                                val metadataLength = resolveFlacKeyMetadataLength(flacTargetKey, listOf(cacheSpec.playerCache, cacheSpec.downloadCache))
+                                val newIsLossy = isLossyStreamCodec(flacResult.codec)
+                                val previousFormat = runCatching { delegate.database.getFormatById(flacFormatId) }.getOrNull()
+                                val previousWasLossy = previousFormat?.let { isLossyStreamCodec(it.codecs, it.mimeType) }
+                                val codecSwitched = previousWasLossy != null && previousWasLossy != newIsLossy
+                                if (codecSwitched) {
+                                    runCatching { cacheSpec.playerCache.removeResource(flacTargetKey) }
+                                    cacheSpec.contentLengthCache.remove(flacTargetKey)
+                                }
+                                val inMemoryLength = if (codecSwitched) null else cacheSpec.contentLengthCache[flacTargetKey]
+                                val metadataLength =
+                                    if (codecSwitched) 0L else resolveFlacKeyMetadataLength(flacTargetKey, listOf(cacheSpec.playerCache, cacheSpec.downloadCache))
                                 val externalLength = inMemoryLength?.takeIf { it > 0L } ?: metadataLength
 
                                 delegate.database.transaction {
                                     val existing = getFormatById(flacFormatId)
-                                    val preservedLength = resolvePreservedFlacContentLength(
-                                        targetKey = flacTargetKey,
-                                        existingLength = existing?.contentLength,
-                                        inMemoryLength = externalLength,
-                                    )
+                                    val existingIsLossy = existing?.let { isLossyStreamCodec(it.codecs, it.mimeType) }
+                                    val preservedLength =
+                                        if (codecSwitched || (existingIsLossy != null && existingIsLossy != newIsLossy)) {
+                                            0L
+                                        } else {
+                                            resolvePreservedFlacContentLength(
+                                                targetKey = flacTargetKey,
+                                                existingLength = existing?.contentLength,
+                                                inMemoryLength = externalLength,
+                                            )
+                                        }
                                     if (preservedLength > 0L) {
                                         cacheSpec.contentLengthCache[flacTargetKey] = preservedLength
                                     }
-                                    val isMp3 = flacResult.codec.equals("mp3", ignoreCase = true)
                                     val flacFormat = FormatEntity(
                                         id = flacFormatId,
                                         itag = 0,
-                                        mimeType = if (isMp3) "audio/mpeg" else "audio/flac",
-                                        codecs = flacResult.codec ?: if (isMp3) "mp3" else "flac",
+                                        mimeType = mimeTypeForQobuzStream(flacResult.codec),
+                                        codecs = flacResult.codec?.takeIf { it.isNotBlank() } ?: if (newIsLossy) "mp3" else "flac",
                                         // FormatEntity.bitrate é em bps (igual aos formatos do YouTube).
-                                        bitrate = (flacResult.bitrateKbps ?: if (isMp3) 320 else 0) * 1000,
+                                        bitrate = (flacResult.bitrateKbps ?: if (newIsLossy) 320 else 0) * 1000,
                                         sampleRate = flacResult.sampleRateHz,
                                         contentLength = preservedLength,
                                         loudnessDb = existing?.loudnessDb,
                                         perceptualLoudnessDb = existing?.perceptualLoudnessDb,
                                         playbackUrl = flacResult.url,
-                                        bitsPerSample = if (isMp3) null else (flacResult.bitsPerSample ?: existing?.bitsPerSample),
+                                        bitsPerSample = if (newIsLossy) null else (flacResult.bitsPerSample ?: existing?.bitsPerSample),
                                     )
                                     upsert(flacFormat)
                                 }

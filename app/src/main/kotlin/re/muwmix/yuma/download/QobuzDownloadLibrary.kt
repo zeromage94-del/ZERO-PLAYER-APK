@@ -185,6 +185,8 @@ class QobuzDownloadLibrary internal constructor(
     private data class MediaFileStat(
         val sizeBytes: Long,
         val dateModifiedMs: Long,
+        val mimeType: String? = null,
+        val displayName: String? = null,
     )
 
     private data class CachedFlacHeader(
@@ -342,7 +344,7 @@ class QobuzDownloadLibrary internal constructor(
         val fmt = song.format
         val catalogEntry = catalogByCanonicalUri[canonical]
         val codec =
-            resolveCodec(fmt?.mimeType, fmt?.codecs, catalogEntry?.codec)
+            resolveCodec(fmt?.mimeType, fmt?.codecs, catalogEntry?.codec, stat?.mimeType, stat?.displayName)
                 ?: return null
         val sizeBytes = stat?.sizeBytes?.takeIf { it > 0L } ?: fmt?.contentLength?.takeIf { it > 0L } ?: catalogEntry?.sizeBytes ?: 0L
         val dateModifiedMs = stat?.dateModifiedMs ?: catalogEntry?.dateModifiedMs ?: 0L
@@ -523,6 +525,8 @@ class QobuzDownloadLibrary internal constructor(
                     MediaStore.MediaColumns._ID,
                     MediaStore.MediaColumns.SIZE,
                     MediaStore.MediaColumns.DATE_MODIFIED,
+                    MediaStore.MediaColumns.MIME_TYPE,
+                    MediaStore.MediaColumns.DISPLAY_NAME,
                 ),
                 null,
                 null,
@@ -532,7 +536,9 @@ class QobuzDownloadLibrary internal constructor(
                     val id = cursor.getLong(0)
                     val size = cursor.getLong(1).coerceAtLeast(0L)
                     val mtimeMs = cursor.getLong(2).takeIf { it > 0L }?.times(1000L) ?: 0L
-                    map[id] = MediaFileStat(size, mtimeMs)
+                    val mime = if (cursor.isNull(3)) null else cursor.getString(3)
+                    val displayName = if (cursor.isNull(4)) null else cursor.getString(4)
+                    map[id] = MediaFileStat(size, mtimeMs, mime, displayName)
                 }
             } ?: return@runCatching null
             map
@@ -542,8 +548,11 @@ class QobuzDownloadLibrary internal constructor(
         mimeType: String?,
         codecs: String?,
         catalogCodec: String?,
+        mediaStoreMime: String? = null,
+        displayName: String? = null,
     ): String? {
-        val raw = "${mimeType.orEmpty()} ${codecs.orEmpty()} ${catalogCodec.orEmpty()}".lowercase(Locale.ROOT)
+        val ext = displayName?.substringAfterLast('.', "")?.lowercase(Locale.ROOT).orEmpty()
+        val raw = "${mimeType.orEmpty()} ${codecs.orEmpty()} ${catalogCodec.orEmpty()} ${mediaStoreMime.orEmpty()} $ext".lowercase(Locale.ROOT)
         return when {
             "flac" in raw -> "flac"
             "alac" in raw -> "alac"

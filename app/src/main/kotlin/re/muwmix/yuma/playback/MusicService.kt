@@ -370,9 +370,26 @@ class MusicService :
 
     internal val actualPlaybackSources = MutableStateFlow<Map<String, PlaybackSource>>(emptyMap())
 
+    @Volatile
+    internal var isPlayerPlayingSnapshot: Boolean = false
+
+    internal fun isPlayerPlayingThreadSafe(): Boolean =
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            val playing = if (playerInitialized.value) player.isPlaying else false
+            isPlayerPlayingSnapshot = playing
+            playing
+        } else {
+            isPlayerPlayingSnapshot
+        }
+
     internal fun setActualPlaybackSource(mediaId: String, source: PlaybackSource) {
         if (mediaId.isBlank()) return
-        val currentPlayingId = runCatching { player.currentMediaItem?.mediaId }.getOrNull()
+        val currentPlayingId =
+            if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper() && playerInitialized.value) {
+                player.currentMediaItem?.mediaId ?: currentMediaMetadata.value?.id
+            } else {
+                currentMediaMetadata.value?.id
+            }
         actualPlaybackSources.update { current ->
             updateActualPlaybackSources(current, mediaId, source, currentPlayingId)
         }
@@ -908,13 +925,19 @@ class MusicService :
                         }
                     }
 
+                    override fun onIsPlayingChanged(isPlaying: Boolean) {
+                        isPlayerPlayingSnapshot = isPlaying
+                    }
+
                     override fun onPlaybackStateChanged(playbackState: Int) {
+                        isPlayerPlayingSnapshot = player.isPlaying
                         if (::crossmixDirector.isInitialized && transitionMode == TransitionMode.CROSSMIX) {
                             crossmixDirector.schedule()
                         }
                     }
 
                     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                        isPlayerPlayingSnapshot = player.isPlaying
                         if (::crossmixDirector.isInitialized && transitionMode == TransitionMode.CROSSMIX) {
                             crossmixDirector.schedule()
                         }
@@ -1681,6 +1704,8 @@ class MusicService :
     override val serviceBinder: IBinder get() = binder
 
     override val mediaLibrarySession: MediaLibrarySession get() = mediaSession
+
+    override fun releaseSession() = serviceSessionHolder.releaseSession()
 
     override fun computeEffectivePlayerVolume(volume: Float, factor: Float, focus: Float): Float = this.calculateEffectivePlayerVolume(volume, factor, focus)
     override fun applyEffectiveVolume(volume: Float) = this.updateEffectiveVolume(volume)

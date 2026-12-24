@@ -141,8 +141,8 @@ internal fun MusicService.probeDiskCacheShortCircuit(
             if (savedFmt == null) {
                 true
             } else {
-                val cachedIsMp3 = savedFmt.mimeType.contains("mpeg", ignoreCase = true) || savedFmt.codecs.equals("mp3", ignoreCase = true)
-                cachedIsMp3 == requestedQuality.isLossy
+                val cachedIsLossy = isLossyStreamCodec(savedFmt.codecs, savedFmt.mimeType)
+                cachedIsLossy == requestedQuality.isLossy
             }
         } else {
             true

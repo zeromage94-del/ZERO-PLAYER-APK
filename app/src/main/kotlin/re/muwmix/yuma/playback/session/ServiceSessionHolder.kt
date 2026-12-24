@@ -24,6 +24,7 @@ import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaNotification
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionToken
+import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import kotlinx.coroutines.CoroutineScope
 import re.muwmix.yuma.MainActivity
@@ -39,6 +40,7 @@ import re.muwmix.yuma.utils.reportException
 class ServiceSessionHolder {
     lateinit var mediaSession: MediaLibrarySession
     var sessionToken: SessionToken? = null
+    private var warmupControllerFuture: ListenableFuture<MediaController>? = null
 
     fun buildMediaLibrarySession(
         service: MediaLibraryService,
@@ -78,7 +80,9 @@ class ServiceSessionHolder {
             re.muwmix.yuma.playback.PlaybackTiming.log("CONTROLLER_CONNECT_START", startNanos = t)
             t
         } else 0L
+        warmupControllerFuture?.let(MediaController::releaseFuture)
         val controllerFuture = MediaController.Builder(service, token).buildAsync()
+        warmupControllerFuture = controllerFuture
         controllerFuture.addListener({
             try {
                 controllerFuture.get()
@@ -171,6 +175,8 @@ class ServiceSessionHolder {
     }
 
     fun releaseSession() {
+        warmupControllerFuture?.let(MediaController::releaseFuture)
+        warmupControllerFuture = null
         if (::mediaSession.isInitialized) {
             mediaSession.release()
         }

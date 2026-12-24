@@ -24,6 +24,27 @@ import re.muwmix.yuma.utils.StreamUrlCache
 import re.muwmix.yuma.utils.YTPlayerUtils
 import re.muwmix.yuma.utils.get
 import timber.log.Timber
+import java.util.Locale
+
+private val LOSSY_STREAM_CODECS = setOf("mp3", "m4a", "aac", "ogg", "opus")
+
+internal fun isLossyStreamCodec(
+    codec: String?,
+    mimeType: String? = null,
+): Boolean {
+    val c = codec?.trim()?.lowercase(Locale.ROOT).orEmpty()
+    if (c in LOSSY_STREAM_CODECS) return true
+    val m = mimeType?.trim()?.lowercase(Locale.ROOT).orEmpty()
+    return m.contains("mpeg") || m.contains("mp4") || m.contains("aac") || m.contains("ogg") || m.contains("opus")
+}
+
+internal fun mimeTypeForQobuzStream(codec: String?): String =
+    when (codec?.trim()?.lowercase(Locale.ROOT)) {
+        "mp3" -> "audio/mpeg"
+        "m4a", "aac" -> "audio/mp4"
+        "ogg", "opus" -> "audio/ogg"
+        else -> "audio/flac"
+    }
 
 internal fun resolveFlacKeyMetadataLength(
     targetKey: String,
@@ -101,8 +122,20 @@ internal fun MusicService.buildResolvedFlacDataSpec(
 
     val targetKey = explicitKey ?: resolveTargetDataKey(mediaId, PlaybackSource.FLAC)
     val flacFormatId = formatIdForSource(mediaId, PlaybackSource.FLAC)
-    val inMemoryLength = contentLengthCache[targetKey]
-    val metadataLength = resolveFlacKeyMetadataLength(targetKey, listOf(playerCache, downloadCache))
+    val newIsLossy = isLossyStreamCodec(streamUrl.codec)
+    val previousFormat = runCatching { database.getFormatById(flacFormatId) }.getOrNull()
+    val previousWasLossy = previousFormat?.let { isLossyStreamCodec(it.codecs, it.mimeType) }
+    val codecSwitched = previousWasLossy != null && previousWasLossy != newIsLossy
+    if (codecSwitched) {
+        Timber.tag("FLAC_PLAYBACK").i(
+            "Codec switched for $mediaId (lossy=$previousWasLossy -> $newIsLossy); purging playerCache key $targetKey",
+        )
+        runCatching { playerCache.removeResource(targetKey) }
+        contentLengthCache.remove(targetKey)
+    }
+
+    val inMemoryLength = if (codecSwitched) null else contentLengthCache[targetKey]
+    val metadataLength = if (codecSwitched) 0L else resolveFlacKeyMetadataLength(targetKey, listOf(playerCache, downloadCache))
     val externalLength = inMemoryLength?.takeIf { it > 0L } ?: metadataLength
 
     if (externalLength > 0L) {
@@ -114,19 +147,24 @@ internal fun MusicService.buildResolvedFlacDataSpec(
         runCatching {
             database.transaction {
                 val existing = getFormatById(flacFormatId)
-                val preservedLength = resolvePreservedFlacContentLength(
-                    targetKey = targetKey,
-                    existingLength = existing?.contentLength,
-                    inMemoryLength = externalLength,
-                )
+                val existingIsLossy = existing?.let { isLossyStreamCodec(it.codecs, it.mimeType) }
+                val preservedLength =
+                    if (codecSwitched || (existingIsLossy != null && existingIsLossy != newIsLossy)) {
+                        0L
+                    } else {
+                        resolvePreservedFlacContentLength(
+                            targetKey = targetKey,
+                            existingLength = existing?.contentLength,
+                            inMemoryLength = externalLength,
+                        )
+                    }
                 if (preservedLength > 0L) {
                     contentLengthCache[targetKey] = preservedLength
                 }
 
-                val isMp3 = streamUrl.codec.equals("mp3", ignoreCase = true)
-                val resolvedMime = if (isMp3) "audio/mpeg" else "audio/flac"
-                val resolvedCodec = streamUrl.codec ?: if (isMp3) "mp3" else "flac"
-                val resolvedBitrate = (streamUrl.bitrateKbps ?: if (isMp3) 320 else 0) * 1000
+                val resolvedMime = mimeTypeForQobuzStream(streamUrl.codec)
+                val resolvedCodec = streamUrl.codec?.takeIf { it.isNotBlank() } ?: if (newIsLossy) "mp3" else "flac"
+                val resolvedBitrate = (streamUrl.bitrateKbps ?: if (newIsLossy) 320 else 0) * 1000
                 val flacFormat =
                     FormatEntity(
                         id = flacFormatId,
@@ -139,7 +177,7 @@ internal fun MusicService.buildResolvedFlacDataSpec(
                         loudnessDb = existing?.loudnessDb,
                         perceptualLoudnessDb = existing?.perceptualLoudnessDb,
                         playbackUrl = streamUrl.url,
-                        bitsPerSample = if (isMp3) null else (streamUrl.bitsPerSample ?: existing?.bitsPerSample),
+                        bitsPerSample = if (newIsLossy) null else (streamUrl.bitsPerSample ?: existing?.bitsPerSample),
                     )
                 upsert(flacFormat)
             }
@@ -189,14 +227,14 @@ internal fun MusicService.resolveFromMemoryUrlPolicy(
     knownContentLength: Long?,
     storedFormat: FormatEntity?,
 ): DataSpec? {
-    // 1. Se streaming via Qobuz/Comunidade estiver ligado, confere o cache em memória na qualidade atual
+    // 1. Se streaming via Qobuz/Comunidade estiver ligado, confere apenas o cache em memória da fonte
+    // primária na qualidade atual — nunca desvia para cache em memória do YouTube antes de tentar Qobuz/Comunidade.
     if (effectiveSource == PlaybackSource.FLAC) {
         val requestedQuality = dataStore.get(FlacStreamingQualityKey, FlacQuality.CD.name).toEnum(FlacQuality.CD)
         val cachedLossless = if (enableMemoryCache) {
             losslessUrlCache.get(formatIdForSource(mediaId, PlaybackSource.FLAC))
                 ?.takeIf { cached ->
-                    val cachedIsMp3 = cached.codec.equals("mp3", ignoreCase = true)
-                    cachedIsMp3 == requestedQuality.isLossy
+                    isLossyStreamCodec(cached.codec) == requestedQuality.isLossy
                 }
         } else null
 
@@ -204,6 +242,7 @@ internal fun MusicService.resolveFromMemoryUrlPolicy(
             Timber.tag("FLAC_PLAYBACK").d("Using cached Qobuz/Community URL for $mediaId (codec=${cachedLossless.codec})")
             return buildResolvedFlacDataSpec(dataSpec, mediaId, cachedLossless)
         }
+        return null
     }
 
     val cachedPlayback = StreamUrlCache.getValidCachedStreamUrl(

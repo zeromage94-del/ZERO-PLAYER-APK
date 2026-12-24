@@ -142,12 +142,22 @@ internal fun MusicService.kickOffTrackAnalysis(mediaId: String, mediaItem: Media
     if (SpotifyPlaceholders.isPlaceholder(mediaId)) return
     if (TrackAnalyzer.shouldThrottleKickOff(mediaId)) return
 
-    val currentId = runCatching { player.currentMediaItem?.mediaId }.getOrNull()
+    val isMainThread = android.os.Looper.myLooper() == android.os.Looper.getMainLooper()
+    val currentId =
+        if (isMainThread) {
+            runCatching { player.currentMediaItem?.mediaId }.getOrNull()
+        } else {
+            currentMediaMetadata.value?.id
+        }
     val currentDurationMs =
-        if (currentId == mediaId) runCatching { player.duration }.getOrDefault(0L) else 0L
+        if (isMainThread && currentId == mediaId) {
+            runCatching { player.duration }.getOrDefault(0L)
+        } else {
+            0L
+        }
     val playlistDurations: Map<String, Double> = if (currentDurationMs > 0L) {
         emptyMap()
-    } else {
+    } else if (isMainThread) {
         runCatching {
             buildMap {
                 for (i in 0 until player.mediaItemCount) {
@@ -158,6 +168,8 @@ internal fun MusicService.kickOffTrackAnalysis(mediaId: String, mediaItem: Media
                 }
             }
         }.getOrDefault(emptyMap())
+    } else {
+        queueMetadataSnapshot[mediaId]?.duration?.takeIf { it > 0 }?.let { mapOf(mediaId to it.toDouble()) }.orEmpty()
     }
 
     val service = this
