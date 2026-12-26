@@ -3,6 +3,24 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.70
+- **Motor de downloads (FLAC + YouTube Music) mais rápido, seguro e inteligente:**
+  - **Letras em paralelo fora do disco:** a busca ao LrcLib agora roda em paralelo ao download do áudio (sem travar `diskWriteSemaphore` nem fazer requisição duplicada para faixas sem letra).
+  - **Cancelamento instantâneo e menos bloqueios CDN:** cancelamento imediato do socket OkHttp ao interromper downloads, remoção do header `Referer` do YouTube nas requisições FLAC, preservação de `.part` em interrupções temporárias de rede e separação de erros pós-salvamento para evitar fallback desnecessário.
+  - **Paridade de restrições no YouTube Music:** "Baixar só no Wi-Fi" e "Baixar só carregando" agora valem também para o `DownloadManager` do ExoPlayer, com aviso visível na tela de Downloads quando a fila aguarda Wi-Fi ou carregador.
+  - **Notificações clicáveis e sem duplicação:** tocar em qualquer notificação de progresso, resumo ou erro abre diretamente a tela de Downloads; resumo consolidado de lote com ação "Tentar falhas".
+  - **Lotes grandes (100–500 faixas) e cache do YouTube (A7):** coalescing de atualizações do catálogo/índice local, consultas `WorkQuery` filtradas por estado, propagação de erros HTTP terminais (`401`/`403`/`404`/`410`) e invalidação seletiva do cache de stream do YouTube apenas para a faixa afetada.
+- **Fluidez 120 Hz / LTPO, transições e gestos:**
+  - **`CoverMorphLayer` sem queda de FPS:** medição estável com animação 100% em `graphicsLayer` e cache de gradientes (`drawWithCache`), eliminando realocação de textura `Offscreen` a cada quadro.
+  - **Transições e gestos 1:1:** sincronização entre `ContainerTransform` e `NavigationTransitions` (com cache limitado e `Path` reutilizado), serialização de animações do player com `MutatorMutex`, arrasto 1:1 com `VelocityTracker` no mini-player e no Modo Carro, e respeito completo a "Remover animações" do sistema (incluindo `SplashOverlay` e saída de letras no modo imersivo).
+  - **Economia de bateria em telas LTPO:** `AmbientBackdrop`, `PlayingIndicator`, `HeroCarousel` e animações da seekbar agora pausam de verdade quando pausados, invisíveis ou fora de `RESUMED`.
+- **Qualidade de vida (QoL), Áudio, Backup, Conta e Modo Carro:**
+  - **Tela de Downloads evoluída:** fila FLAC expansível com progresso/velocidade/ETA, Pausar/Retomar fila (preservando `.part`) e cancelar faixa individual; ações individuais em falhas (*Tentar novamente*, *Baixar pelo YouTube Music* em 1 toque e *Dispensar*); menu `⋮` completo nas faixas FLAC (incluindo detalhes técnicos e compartilhar); resumo de espaço **FLAC vs YouTube** + *Limpar órfãos*.
+  - **Player e Áudio:** pill flutuante de tempo + háptica ao arrastar a seekbar, retorno imediato ao **Pure Audio 24-bit** ao desligar efeitos preservando a posição da música, e fade gradual do **Sleep Timer** no modo **USB Exclusivo** via ganho PCM (mantendo caminho 100% bit-clean fora do fade).
+  - **Backup (O1), Login e Modo Carro (Android 17):** opção "Conta" no backup exibida apenas quando há dados reais de conta, rollback atômico de sessão em caso de falha parcial no login, e notificação interativa de fallback no Modo Carro caso o Android 17 bloqueie autoplay silencioso em segundo plano.
+- **Acessibilidade (TalkBack), i18n e Higiene Técnica:**
+  - Descrições localizadas em todos os botões de ícone pendentes, alvos mínimos de toque de `48.dp`, extração de strings PT-BR hardcoded para `strings.xml` (EN/PT-BR), modularização do `FlacDownloadWorker`, atualização do `baseline-prof.txt`, +22 novos testes automatizados e redução de 162 para 2 erros no Android Lint.
+
 ## 2.0.69
 - **Downloads em FLAC mais confiáveis:**
   - Um download retomado só continua se for o mesmo arquivo, da mesma fonte e na mesma qualidade. Antes, podia juntar pedaços de dois arquivos e gerar um FLAC corrompido.
