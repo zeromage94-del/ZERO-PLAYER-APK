@@ -151,6 +151,7 @@ fun InternetWarningBox(modifier: Modifier = Modifier) {
 @Composable
 fun InternetSettings(navController: NavController) {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
 
     val (dnsOverHttpsEnabled, onDnsOverHttpsEnabledChange) = rememberPreference(key = EnableDnsOverHttpsKey, defaultValue = false)
@@ -326,9 +327,9 @@ fun InternetSettings(navController: NavController) {
                                         val proxy = ProxyUtils.createProxyOrNull(proxyType, proxyHost, proxyPort)
                                         if (proxy == null) {
                                             testResult =
-                                                context.getString(
+                                                resources.getString(
                                                     R.string.proxy_connection_failed,
-                                                    context.getString(R.string.proxy_connection_invalid_configuration),
+                                                    resources.getString(R.string.proxy_connection_invalid_configuration),
                                                 )
                                             return@launch
                                         }
@@ -358,16 +359,16 @@ fun InternetSettings(navController: NavController) {
                                         client.newCall(request).execute().use { response ->
                                             testResult =
                                                 if (response.isSuccessful || response.code == 204) {
-                                                    context.getString(R.string.proxy_connection_success)
+                                                    resources.getString(R.string.proxy_connection_success)
                                                 } else {
-                                                    context.getString(R.string.proxy_connection_failed, "HTTP ${response.code}")
+                                                    resources.getString(R.string.proxy_connection_failed, "HTTP ${response.code}")
                                                 }
                                         }
                                     } catch (e: Exception) {
                                         testResult =
-                                            context.getString(
+                                            resources.getString(
                                                 R.string.proxy_connection_failed,
-                                                e.message ?: context.getString(R.string.error_unknown),
+                                                e.message ?: resources.getString(R.string.error_unknown),
                                             )
                                     } finally {
                                         testingProxy = false

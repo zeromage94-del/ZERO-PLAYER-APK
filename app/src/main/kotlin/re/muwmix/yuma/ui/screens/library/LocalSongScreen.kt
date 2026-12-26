@@ -99,6 +99,7 @@ fun LocalSongScreen(
     viewModel: LocalSongsViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val haptics = rememberYumaHaptics()
     val menuState = LocalMenuState.current
     val playerConnection = LocalPlayerConnection.current ?: return
@@ -330,9 +331,9 @@ fun LocalSongScreen(
                                 ListQueue(
                                     title =
                                         if (query.isBlank()) {
-                                            context.getString(R.string.local_history)
+                                            resources.getString(R.string.local_history)
                                         } else {
-                                            context.getString(R.string.queue_searched_songs)
+                                            resources.getString(R.string.queue_searched_songs)
                                         },
                                     items = visibleSongs.shuffled().map { it.toMediaItem() },
                                 ),
@@ -420,9 +421,9 @@ fun LocalSongScreen(
                                     ListQueue(
                                         title =
                                             if (query.isBlank()) {
-                                                context.getString(R.string.local_history)
+                                                resources.getString(R.string.local_history)
                                             } else {
-                                                context.getString(R.string.queue_searched_songs)
+                                                resources.getString(R.string.queue_searched_songs)
                                             },
                                         items = visibleSongs.map { it.toMediaItem() },
                                         startIndex = index,

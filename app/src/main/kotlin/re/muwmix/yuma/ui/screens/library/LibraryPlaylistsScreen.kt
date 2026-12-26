@@ -91,6 +91,7 @@ fun LibraryPlaylistsScreen(
     spotifyAccountViewModel: SpotifyAccountViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val menuState = LocalMenuState.current
     val coroutineScope = rememberCoroutineScope()
     val database = LocalDatabase.current
@@ -119,7 +120,7 @@ fun LibraryPlaylistsScreen(
                 val preloadItem = preloadTrack?.let { SpotifyPlaybackResolver.resolveToMetadata(it) }
                 conn.playQueue(
                     SpotifyLikedSongsQueue(
-                        title = context.getString(R.string.spotify_liked_songs),
+                        title = resources.getString(R.string.spotify_liked_songs),
                         preloadItem = preloadItem,
                     ),
                 )

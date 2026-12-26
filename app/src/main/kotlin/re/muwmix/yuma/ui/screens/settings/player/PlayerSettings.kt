@@ -92,6 +92,7 @@ import re.muwmix.yuma.utils.rememberPreference
 @Composable
 fun PlayerSettings(navController: NavController) {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
 
     val (playbackSource, onPlaybackSourceChange) = rememberEnumPreference(
         PlaybackSourceKey,
@@ -193,7 +194,7 @@ fun PlayerSettings(navController: NavController) {
         folderPickerScope.launch {
             val ok = re.muwmix.yuma.download.FlacDownloader.safManager(context).persistTreeUri(uri)
             if (!ok) {
-                Toast.makeText(context, context.getString(R.string.folder_persist_failed), Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, resources.getString(R.string.folder_persist_failed), Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -206,7 +207,7 @@ fun PlayerSettings(navController: NavController) {
             } else {
                 Toast.makeText(
                     context,
-                    context.getString(R.string.equalizer),
+                    resources.getString(R.string.equalizer),
                     Toast.LENGTH_SHORT,
                 ).show()
             }

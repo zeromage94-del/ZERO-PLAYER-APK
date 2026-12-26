@@ -53,6 +53,7 @@ internal fun CommunityLosslessConfigSheet(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val selectedBackend = remember(selectedBackendId) { CommunityBackend.fromId(selectedBackendId) }
     val scope = rememberCoroutineScope()
     var testing by remember { mutableStateOf(false) }
@@ -118,13 +119,13 @@ internal fun CommunityLosslessConfigSheet(
                                 if (!enabled) onEnabledChange(true)
                                 Toast.makeText(
                                     context,
-                                    context.getString(R.string.monochrome_session_active_hours, ((exchanged.expiresSec - System.currentTimeMillis() / 1000L) / 3600L).toInt().coerceAtLeast(1)),
+                                    resources.getString(R.string.monochrome_session_active_hours, ((exchanged.expiresSec - System.currentTimeMillis() / 1000L) / 3600L).toInt().coerceAtLeast(1)),
                                     Toast.LENGTH_SHORT,
                                 ).show()
                             } else if (token != null) {
                                 Toast.makeText(
                                     context,
-                                    context.getString(R.string.monochrome_session_failed),
+                                    resources.getString(R.string.monochrome_session_failed),
                                     Toast.LENGTH_SHORT,
                                 ).show()
                             }

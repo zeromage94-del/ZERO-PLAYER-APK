@@ -292,7 +292,7 @@ internal fun formatReleaseDate(
 
 @Composable
 private fun releaseDateLabel(publishedAt: String): String {
-    val locale = Locale.getDefault()
+    val locale = androidx.compose.ui.platform.LocalLocale.current.platformLocale
     return remember(publishedAt, locale) {
         formatReleaseDate(publishedAt, locale)
     }

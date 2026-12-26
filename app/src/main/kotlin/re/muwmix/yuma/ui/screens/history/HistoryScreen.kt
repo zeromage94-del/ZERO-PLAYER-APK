@@ -97,6 +97,7 @@ fun HistoryScreen(
     viewModel: HistoryViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val focusManager = LocalFocusManager.current
     val menuState = LocalMenuState.current
     val haptics = rememberYumaHaptics()
@@ -202,13 +203,13 @@ fun HistoryScreen(
         }
 
     val dateAgoToString: (DateAgo) -> String =
-        remember(context) {
+        remember(resources) {
             { dateAgo ->
                 when (dateAgo) {
-                    DateAgo.Today -> context.getString(R.string.today)
-                    DateAgo.Yesterday -> context.getString(R.string.yesterday)
-                    DateAgo.ThisWeek -> context.getString(R.string.this_week)
-                    DateAgo.LastWeek -> context.getString(R.string.last_week)
+                    DateAgo.Today -> resources.getString(R.string.today)
+                    DateAgo.Yesterday -> resources.getString(R.string.yesterday)
+                    DateAgo.ThisWeek -> resources.getString(R.string.this_week)
+                    DateAgo.LastWeek -> resources.getString(R.string.last_week)
                     is DateAgo.Other -> dateAgo.date.format(DateTimeFormatter.ofPattern("yyyy/MM"))
                 }
             }
@@ -513,7 +514,7 @@ fun HistoryScreen(
                     if (remoteVisibleSongs.isNotEmpty()) {
                         playerConnection.playQueue(
                             ListQueue(
-                                title = context.getString(R.string.history),
+                                title = resources.getString(R.string.history),
                                 items = remoteVisibleSongs.map { it.toMediaItem() }.shuffled(),
                             ),
                         )
@@ -521,7 +522,7 @@ fun HistoryScreen(
                 } else if (localVisibleEvents.isNotEmpty()) {
                     playerConnection.playQueue(
                         ListQueue(
-                            title = context.getString(R.string.history),
+                            title = resources.getString(R.string.history),
                             items = localVisibleEvents.map { it.song.toMediaItem() }.shuffled(),
                         ),
                     )

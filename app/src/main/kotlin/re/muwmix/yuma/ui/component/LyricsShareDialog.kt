@@ -135,6 +135,7 @@ fun LyricsShareImageDialog(
     onDismissRequest: () -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     val windowSizeClass = currentWindowAdaptiveInfo().windowSizeClass
     val isCompactLayout =
@@ -213,7 +214,7 @@ fun LyricsShareImageDialog(
                     context.startActivity(
                         Intent.createChooser(
                             shareIntent,
-                            context.getString(R.string.share_lyrics),
+                            resources.getString(R.string.share_lyrics),
                         ),
                     )
                     onDismissRequest()
@@ -221,7 +222,7 @@ fun LyricsShareImageDialog(
                     Toast
                         .makeText(
                             context,
-                            context.getString(R.string.lyrics_share_export_failed, e.message ?: ""),
+                            resources.getString(R.string.lyrics_share_export_failed, e.message ?: ""),
                             Toast.LENGTH_SHORT,
                         ).show()
                 } finally {

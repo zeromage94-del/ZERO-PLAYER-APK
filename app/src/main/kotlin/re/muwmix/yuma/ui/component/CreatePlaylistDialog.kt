@@ -51,6 +51,7 @@ fun CreatePlaylistDialog(
     val coroutineScope = rememberCoroutineScope()
     var syncedPlaylist by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
 
     val innerTubeCookie by rememberPreference(InnerTubeCookieKey, "")
     val isSignedIn = innerTubeCookie.isNotEmpty()
@@ -146,7 +147,7 @@ fun CreatePlaylistDialog(
                                     Toast
                                         .makeText(
                                             context,
-                                            context.getString(R.string.not_logged_in_youtube),
+                                            resources.getString(R.string.not_logged_in_youtube),
                                             Toast.LENGTH_SHORT,
                                         ).show()
                                     return@Switch
@@ -155,7 +156,7 @@ fun CreatePlaylistDialog(
                                     Toast
                                         .makeText(
                                             context,
-                                            context.getString(R.string.sync_disabled),
+                                            resources.getString(R.string.sync_disabled),
                                             Toast.LENGTH_SHORT,
                                         ).show()
                                     return@Switch

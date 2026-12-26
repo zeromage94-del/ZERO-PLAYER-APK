@@ -49,7 +49,7 @@ internal fun ImportPlaylistDuplicateDialog(
 ) {
     val database = LocalDatabase.current
     val coroutineScope = rememberCoroutineScope()
-    val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     DefaultDialog(
         onDismiss = {
             if (!isProcessingDuplicate) {
@@ -84,7 +84,7 @@ internal fun ImportPlaylistDuplicateDialog(
                         try {
                             val ids = songIds ?: onGetSong()
                             if (ids.isEmpty()) {
-                                onMessage(context.getString(R.string.import_failed))
+                                onMessage(resources.getString(R.string.import_failed))
                                 withContext(Dispatchers.Main) {
                                     onReset()
                                     onDismiss()
@@ -113,7 +113,7 @@ internal fun ImportPlaylistDuplicateDialog(
                                 val newSongIds = ids.filterNot { it in existingSongIds }
 
                                 if (newSongIds.isEmpty()) {
-                                    onMessage(context.getString(R.string.playlist_synced))
+                                    onMessage(resources.getString(R.string.playlist_synced))
                                 } else {
                                     database.transaction {
                                         var position = playlist.songCount
@@ -127,10 +127,10 @@ internal fun ImportPlaylistDuplicateDialog(
                                             )
                                         }
                                     }
-                                    onMessage(context.getString(R.string.playlist_synced))
+                                    onMessage(resources.getString(R.string.playlist_synced))
                                 }
                             } else {
-                                onMessage(context.getString(R.string.import_failed))
+                                onMessage(resources.getString(R.string.import_failed))
                             }
 
                             withContext(Dispatchers.Main) {
@@ -139,7 +139,7 @@ internal fun ImportPlaylistDuplicateDialog(
                             }
                         } catch (e: Exception) {
                             e.printStackTrace()
-                            onMessage(context.getString(R.string.import_failed) + ": ${e.message ?: context.getString(R.string.error_unknown)}")
+                            onMessage(resources.getString(R.string.import_failed) + ": ${e.message ?: resources.getString(R.string.error_unknown)}")
                             withContext(Dispatchers.Main) {
                                 onReset()
                                 onDismiss()
@@ -158,7 +158,7 @@ internal fun ImportPlaylistDuplicateDialog(
                         try {
                             val ids = songIds ?: onGetSong()
                             if (ids.isEmpty()) {
-                                onMessage(context.getString(R.string.import_failed))
+                                onMessage(resources.getString(R.string.import_failed))
                                 withContext(Dispatchers.Main) {
                                     onReset()
                                     onDismiss()
@@ -177,9 +177,9 @@ internal fun ImportPlaylistDuplicateDialog(
                             val playlist = database.playlist(newPlaylist.id).firstOrNull()
                             if (playlist != null) {
                                 database.addSongToPlaylist(playlist, ids)
-                                onMessage(context.getString(R.string.playlist_synced))
+                                onMessage(resources.getString(R.string.playlist_synced))
                             } else {
-                                onMessage(context.getString(R.string.import_failed))
+                                onMessage(resources.getString(R.string.import_failed))
                             }
 
                             withContext(Dispatchers.Main) {
@@ -188,7 +188,7 @@ internal fun ImportPlaylistDuplicateDialog(
                             }
                         } catch (e: Exception) {
                             e.printStackTrace()
-                            onMessage(context.getString(R.string.import_failed) + ": ${e.message ?: context.getString(R.string.error_unknown)}")
+                            onMessage(resources.getString(R.string.import_failed) + ": ${e.message ?: resources.getString(R.string.error_unknown)}")
                             withContext(Dispatchers.Main) {
                                 onReset()
                                 onDismiss()

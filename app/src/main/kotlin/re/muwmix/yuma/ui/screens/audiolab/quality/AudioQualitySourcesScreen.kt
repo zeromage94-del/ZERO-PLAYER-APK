@@ -73,6 +73,7 @@ fun AudioQualitySourcesScreen(
     navController: NavController,
 ) {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val (enableLossless, onEnableLosslessChange) = rememberPreference(EnableLosslessKey, false)
     val (playbackSource, onPlaybackSourceChange) = rememberEnumPreference(PlaybackSourceKey, PlaybackSource.YT_MUSIC)
     val (enableQobuz, onEnableQobuzChange) = rememberPreference(EnableQobuzKey, true)
@@ -100,7 +101,7 @@ fun AudioQualitySourcesScreen(
         folderPickerScope.launch {
             val ok = re.muwmix.yuma.download.FlacDownloader.safManager(context).persistTreeUri(uri)
             if (!ok) {
-                Toast.makeText(context, context.getString(R.string.folder_persist_failed), Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, resources.getString(R.string.folder_persist_failed), Toast.LENGTH_SHORT).show()
             }
         }
     }

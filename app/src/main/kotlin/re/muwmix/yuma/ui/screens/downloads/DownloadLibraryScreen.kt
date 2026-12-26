@@ -344,6 +344,7 @@ private fun DownloadPager(
     val upgradeCandidateIds = fallbackUpgradeIds.ifEmpty { youtubeUpgradeIds }
     val canDownloadFlac = re.muwmix.yuma.utils.rememberCanDownloadFlac()
     val context = androidx.compose.ui.platform.LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     var showUpgradeConfirm by remember { mutableStateOf(false) }
     var detailsItem by remember { mutableStateOf<re.muwmix.yuma.download.QobuzDownloadedItem?>(null) }
     var addToPlaylistItem by remember { mutableStateOf<re.muwmix.yuma.download.QobuzDownloadedItem?>(null) }
@@ -462,7 +463,7 @@ private fun DownloadPager(
                 }
                 runCatching {
                     context.startActivity(
-                        android.content.Intent.createChooser(shareIntent, context.getString(R.string.share)),
+                        android.content.Intent.createChooser(shareIntent, resources.getString(R.string.share)),
                     )
                 }
             },

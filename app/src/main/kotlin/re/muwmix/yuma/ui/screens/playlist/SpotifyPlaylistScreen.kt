@@ -129,6 +129,7 @@ fun SpotifyPlaylistScreen(
     viewModel: SpotifyPlaylistViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val playerConnection = LocalPlayerConnection.current
     val database = playerConnection?.service?.database
@@ -196,14 +197,14 @@ fun SpotifyPlaylistScreen(
         val message = buildString {
             append(
                 if (job.notFound == 0) {
-                    context.getString(R.string.download_playlist_queued, queued)
+                    resources.getString(R.string.download_playlist_queued, queued)
                 } else {
-                    context.getString(R.string.download_playlist_queued_partial, queued, job.notFound)
+                    resources.getString(R.string.download_playlist_queued_partial, queued, job.notFound)
                 },
             )
             if (job.alreadyDownloaded > 0) {
                 append(" ")
-                append(context.getString(R.string.download_playlist_already, job.alreadyDownloaded))
+                append(resources.getString(R.string.download_playlist_already, job.alreadyDownloaded))
             }
         }
         android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()

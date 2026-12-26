@@ -74,6 +74,7 @@ fun ArtistSongsScreen(
     viewModel: ArtistSongsViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val menuState = LocalMenuState.current
     val haptics = rememberYumaHaptics()
     val playerConnection = LocalPlayerConnection.current ?: return
@@ -157,7 +158,7 @@ fun ArtistSongsScreen(
                         } else {
                             playerConnection.playQueue(
                                 ListQueue(
-                                    title = context.getString(R.string.queue_all_songs),
+                                    title = resources.getString(R.string.queue_all_songs),
                                     items = songs.map { it.toMediaItem() },
                                     startIndex = index,
                                 ),
@@ -226,7 +227,7 @@ fun ArtistSongsScreen(
         HideOnScrollFAB(
             scrollContract = lazyListState.asScrollContract(),
             icon = R.drawable.shuffle,
-            label = context.getString(R.string.shuffle),
+            label = resources.getString(R.string.shuffle),
             hazeState = fabHazeState,
             onClick = {
                 playerConnection.playQueue(

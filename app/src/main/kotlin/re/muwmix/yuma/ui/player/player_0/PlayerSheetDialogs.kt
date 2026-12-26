@@ -51,6 +51,7 @@ internal fun PlayerSheetDialogs(
     onDismissSettingsMenu: () -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val playerConnection = LocalPlayerConnection.current
     val mediaMetadata by playerConnection?.mediaMetadata?.collectAsStateWithLifecycle()
         ?: remember { mutableStateOf<MediaMetadata?>(null) }
@@ -155,10 +156,10 @@ internal fun PlayerSheetDialogs(
                     if (intent.resolveActivity(context.packageManager) != null) {
                         activityResultLauncher.launch(intent)
                     } else {
-                        Toast.makeText(context, context.getString(R.string.system_equalizer_not_found), Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, resources.getString(R.string.system_equalizer_not_found), Toast.LENGTH_SHORT).show()
                     }
                 } catch (_: Exception) {
-                    Toast.makeText(context, context.getString(R.string.system_equalizer_not_found), Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, resources.getString(R.string.system_equalizer_not_found), Toast.LENGTH_SHORT).show()
                 }
             }
         )
@@ -191,8 +192,8 @@ internal fun PlayerSheetDialogs(
             onDismiss = { showQueueAddToPlaylistDialog = false },
             onAddComplete = { _, playlistNames ->
                 val message = when {
-                    playlistNames.size == 1 -> context.getString(R.string.added_to_playlist, playlistNames.first())
-                    else -> context.getString(R.string.added_to_n_playlists, playlistNames.size)
+                    playlistNames.size == 1 -> resources.getString(R.string.added_to_playlist, playlistNames.first())
+                    else -> resources.getString(R.string.added_to_n_playlists, playlistNames.size)
                 }
                 Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
             }

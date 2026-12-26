@@ -112,6 +112,7 @@ fun StorageSettings(
     viewModel: StorageSettingsViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val imageDiskCache = context.imageLoader.diskCache
     val playerService = LocalPlayerConnection.current?.service
     val playerCache = playerService?.playerCache
@@ -140,11 +141,11 @@ fun StorageSettings(
             snackbarHostState.currentSnackbarData?.dismiss()
             if (effect.restartApp) {
                 snackbarHostState.showSnackbar(
-                    message = context.getString(effect.messageResId),
+                    message = resources.getString(effect.messageResId),
                     duration = SnackbarDuration.Indefinite,
                 )
             } else {
-                snackbarHostState.showSnackbar(context.getString(effect.messageResId))
+                snackbarHostState.showSnackbar(resources.getString(effect.messageResId))
             }
         }
     }

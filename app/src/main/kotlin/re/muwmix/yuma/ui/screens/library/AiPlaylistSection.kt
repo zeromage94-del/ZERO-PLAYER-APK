@@ -51,6 +51,7 @@ internal fun AiPlaylistCard(
     viewModel: AiPlaylistViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val hasAiKey by viewModel.hasAiKey.collectAsStateWithLifecycle()
     var showDialog by rememberSaveable { mutableStateOf(false) }
@@ -62,7 +63,7 @@ internal fun AiPlaylistCard(
         Toast
             .makeText(
                 context,
-                context.getString(R.string.ai_playlist_created, created.name, created.songCount),
+                resources.getString(R.string.ai_playlist_created, created.name, created.songCount),
                 Toast.LENGTH_LONG,
             ).show()
         onOpenPlaylist(created.playlistId)

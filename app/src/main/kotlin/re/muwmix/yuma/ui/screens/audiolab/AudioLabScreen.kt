@@ -100,6 +100,7 @@ fun AudioLabScreen(
     val (qobuzAppSecret) = rememberPreference(QobuzAppSecretKey, defaultValue = "")
     val (qobuzUserAuthToken) = rememberPreference(QobuzUserAuthTokenKey, defaultValue = "")
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val signalPath by remember(playerConnection) {
         playerConnection?.service?.audioSignalPath ?: MutableStateFlow(AudioSignalPathState())
     }.collectAsStateWithLifecycle(AudioSignalPathState())
@@ -281,7 +282,7 @@ fun AudioLabScreen(
                         onTransitionModeChange(TransitionMode.OFF)
                         Toast.makeText(
                             context,
-                            context.getString(R.string.pure_audio_applied_toast),
+                            resources.getString(R.string.pure_audio_applied_toast),
                             Toast.LENGTH_SHORT,
                         ).show()
                     },
@@ -381,6 +382,7 @@ fun AudioLabScreen(
         Spacer(Modifier.height(SettingsDimensions.SectionSpacing))
 
         val autoEqContext = androidx.compose.ui.platform.LocalContext.current
+val autoEqResources = androidx.compose.ui.platform.LocalResources.current
         val autoEqScope = androidx.compose.runtime.rememberCoroutineScope()
         val autoEqImportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
             androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
@@ -401,13 +403,13 @@ fun AudioLabScreen(
                     viewModel.applyAutoEq(parsed)
                     android.widget.Toast.makeText(
                         autoEqContext,
-                        autoEqContext.getString(R.string.autoeq_applied, parsed.bandGainsDb.size, parsed.preampDb.toString()),
+                        autoEqResources.getString(R.string.autoeq_applied, parsed.bandGainsDb.size, parsed.preampDb.toString()),
                         android.widget.Toast.LENGTH_SHORT,
                     ).show()
                 } else {
                     android.widget.Toast.makeText(
                         autoEqContext,
-                        autoEqContext.getString(R.string.autoeq_invalid_file),
+                        autoEqResources.getString(R.string.autoeq_invalid_file),
                         android.widget.Toast.LENGTH_SHORT,
                     ).show()
                 }
@@ -445,8 +447,12 @@ fun AudioLabScreen(
                     }
                 }
                 var showAutoEqSearch by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                var autoEqInitialQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
                 androidx.compose.material3.FilledTonalButton(
-                    onClick = { showAutoEqSearch = true },
+                    onClick = {
+                        autoEqInitialQuery = outputs?.devices?.value?.firstOrNull { it.isActive }?.name.orEmpty()
+                        showAutoEqSearch = true
+                    },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(stringResource(R.string.autoeq_search_title))
@@ -454,7 +460,7 @@ fun AudioLabScreen(
                 if (showAutoEqSearch) {
                     AutoEqSearchSheet(
                         viewModel = viewModel,
-                        initialQuery = outputs?.devices?.value?.firstOrNull { it.isActive }?.name.orEmpty(),
+                        initialQuery = autoEqInitialQuery,
                         onDismiss = { showAutoEqSearch = false },
                     )
                 }

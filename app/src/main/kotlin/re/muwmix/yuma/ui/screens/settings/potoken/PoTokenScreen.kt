@@ -116,6 +116,7 @@ fun PoTokenScreen(
     viewModel: PoTokenViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val clipboardManager = LocalClipboardManager.current
     val tokenState by viewModel.state.collectAsStateWithLifecycle()
     var showRegenerateSheet by remember { mutableStateOf(false) }
@@ -174,7 +175,7 @@ fun PoTokenScreen(
                         playerToken = playerToken,
                     )
                 } else {
-                    viewModel.onExtractionError(context.getString(R.string.token_generation_failed))
+                    viewModel.onExtractionError(resources.getString(R.string.token_generation_failed))
                 }
             } else {
                 val error = result.data?.getStringExtra(PoTokenExtractionActivity.EXTRA_ERROR).orEmpty()

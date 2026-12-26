@@ -1711,7 +1711,7 @@
     <string name="playlist_download_free_space">Espaço livre: %1$s</string>
     <string name="playlist_download_summary">\"%1$s\" · %2$s%3$s. Faixas já baixadas ou na fila serão puladas.</string>
     <plurals name="playlist_download_all_already_downloaded">
-        <item quantity="one">A música já está baixada</item>
+        <item quantity="one">%1$d música já está baixada</item>
         <item quantity="many">Todas as %1$d músicas já estão baixadas</item>
         <item quantity="other">Todas as %1$d músicas já estão baixadas</item>
     </plurals>
@@ -1936,7 +1936,7 @@
     <string name="car_eq_off_banner">EQ do carro desligado</string>
     <string name="car_wave_setting_title">Acenar na tela para ativar voz</string>
     <string name="car_wave_setting_desc">Passe a mão na frente do topo da tela no Modo Carro para chamar a busca por voz sem encostar no celular e sem engasgar a música</string>
-    <string name="car_assistant_tip_title">100% sem mãos via Google Assistente</string>
+    <string name="car_assistant_tip_title" formatted="false">100% sem mãos via Google Assistente</string>
     <string name="car_assistant_tip_desc">Diga "Ok Google, tocar [música] no Zero Player" para ativar por voz pelo DSP do celular sem interferir na reprodução</string>
     <string name="car_night_chip_on">Noite ON</string>
     <string name="car_night_chip_off">Noite</string>
@@ -1968,10 +1968,12 @@
 
     <plurals name="download_batch_failures_short">
         <item quantity="one">%1$d falha</item>
+        <item quantity="many">%1$d falhas</item>
         <item quantity="other">%1$d falhas</item>
     </plurals>
     <plurals name="playlist_download_remove_confirm">
-        <item quantity="one">Apagar o download da faixa desta lista? O arquivo baixado será removido do aparelho.</item>
+        <item quantity="one">Apagar o download de %1$d faixa desta lista? O arquivo baixado será removido do aparelho.</item>
+        <item quantity="many">Apagar os downloads das %1$d faixas desta lista? Os arquivos baixados serão removidos do aparelho.</item>
         <item quantity="other">Apagar os downloads das %1$d faixas desta lista? Os arquivos baixados serão removidos do aparelho.</item>
     </plurals>
     <string name="downloads_storage_breakdown">FLAC: %1$s · YouTube: %2$s</string>

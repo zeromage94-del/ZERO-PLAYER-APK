@@ -207,6 +207,7 @@ private fun LogViewerPanel() {
     var clearTimestamp by remember { mutableLongStateOf(0L) }
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val clipboard = LocalClipboardManager.current
     val exportInProgress = remember { AtomicBoolean(false) }
 
@@ -604,7 +605,7 @@ private fun LogViewerPanel() {
                                 type = "text/plain"
                                 putExtra(Intent.EXTRA_TEXT, sb.toString())
                             }
-                        context.startActivity(Intent.createChooser(send, context.getString(R.string.share_logs)))
+                        context.startActivity(Intent.createChooser(send, resources.getString(R.string.share_logs)))
                     },
                     leadingIcon = {
                         Icon(

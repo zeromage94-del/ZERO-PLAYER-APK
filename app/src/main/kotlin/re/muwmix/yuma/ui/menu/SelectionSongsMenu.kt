@@ -66,6 +66,7 @@ fun SelectionSongMenu(
     likeSourceHint: LikeSource? = null,
 ) {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val database = LocalDatabase.current
     val downloadUtil = LocalDownloadUtil.current
     val downloads by downloadUtil.downloads.collectAsStateWithLifecycle()
@@ -121,11 +122,11 @@ fun SelectionSongMenu(
             val message =
                 when {
                     songCount == 1 && playlistNames.size == 1 -> {
-                        context.getString(R.string.added_to_playlist, playlistNames.first())
+                        resources.getString(R.string.added_to_playlist, playlistNames.first())
                     }
 
                     songCount > 1 && playlistNames.size == 1 -> {
-                        context.getString(
+                        resources.getString(
                             R.string.added_n_songs_to_playlist,
                             songCount,
                             playlistNames.first(),
@@ -133,11 +134,11 @@ fun SelectionSongMenu(
                     }
 
                     songCount == 1 -> {
-                        context.getString(R.string.added_to_n_playlists, playlistNames.size)
+                        resources.getString(R.string.added_to_n_playlists, playlistNames.size)
                     }
 
                     else -> {
-                        context.getString(R.string.added_n_songs_to_n_playlists, songCount, playlistNames.size)
+                        resources.getString(R.string.added_n_songs_to_n_playlists, songCount, playlistNames.size)
                     }
                 }
             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()

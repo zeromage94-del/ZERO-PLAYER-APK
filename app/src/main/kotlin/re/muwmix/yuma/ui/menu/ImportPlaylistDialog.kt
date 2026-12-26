@@ -46,6 +46,7 @@ fun ImportPlaylistDialog(
     val database = LocalDatabase.current
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
 
     var currentPlaylistName by remember(playlistTitle) { mutableStateOf(playlistTitle) }
     var songIds by remember { mutableStateOf<List<String>?>(null) }
@@ -99,7 +100,7 @@ fun ImportPlaylistDialog(
                         songIds = ids
 
                         if (ids.isEmpty()) {
-                            showMessage(context.getString(R.string.import_failed))
+                            showMessage(resources.getString(R.string.import_failed))
                             withContext(Dispatchers.Main) {
                                 resetState()
                                 onDismiss()
@@ -143,14 +144,14 @@ fun ImportPlaylistDialog(
                             database.addSongToPlaylist(playlist, ids)
                         }
 
-                        showMessage(context.getString(R.string.playlist_synced))
+                        showMessage(resources.getString(R.string.playlist_synced))
                         withContext(Dispatchers.Main) {
                             resetState()
                             onDismiss()
                         }
                     } catch (e: Exception) {
                         e.printStackTrace()
-                        showMessage(context.getString(R.string.import_failed) + ": ${e.message ?: context.getString(R.string.error_unknown)}")
+                        showMessage(resources.getString(R.string.import_failed) + ": ${e.message ?: resources.getString(R.string.error_unknown)}")
                         withContext(Dispatchers.Main) {
                             resetState()
                             onDismiss()

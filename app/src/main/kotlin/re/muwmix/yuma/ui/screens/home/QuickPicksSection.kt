@@ -53,6 +53,7 @@ fun QuickPicksSection(
 ) {
     val distinctQuickPicks = remember(quickPicks) { quickPicks.distinctBy { it.id } }
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
 
     Column(modifier = modifier.fillMaxWidth()) {
         if (displayMode != QuickPicksDisplayMode.HERO) {
@@ -78,7 +79,7 @@ fun QuickPicksSection(
                         if (distinctQuickPicks.isNotEmpty()) {
                             playerConnection.playQueue(
                                 ListQueue(
-                                    title = context.getString(R.string.quick_picks),
+                                    title = resources.getString(R.string.quick_picks),
                                     items = distinctQuickPicks.map { it.toMediaItem() },
                                 ),
                             )

@@ -81,9 +81,10 @@ internal fun LyricsMenuTranslate(
         }
     }
 
-    LaunchedEffect(languages, state.lyricsTranslateLanguage) {
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    LaunchedEffect(languages, state.lyricsTranslateLanguage, configuration) {
         if (languages.isEmpty()) return@LaunchedEffect
-        val locale = context.resources.configuration.locales.takeUnless { it.isEmpty }?.get(0)
+        val locale = configuration.locales.takeUnless { it.isEmpty }?.get(0)
             ?: java.util.Locale.getDefault()
         val resolvedCode = re.muwmix.yuma.utils.TranslatorLanguages.resolveValidLanguageCode(
             currentCode = state.lyricsTranslateLanguage,

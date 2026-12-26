@@ -48,6 +48,7 @@ import re.muwmix.yuma.utils.runCatchingCancellable
 @Composable
 fun LibraryCheckSection() {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     val scanner = remember(context) { LibraryScanner(context.applicationContext) }
     val downloadUtil = LocalDownloadUtil.current
@@ -64,12 +65,12 @@ fun LibraryCheckSection() {
             if (pending != null) {
                 val msg = if (activityResult.resultCode == Activity.RESULT_OK) {
                     if (pending.failed > 0) {
-                        context.getString(R.string.settings_library_check_quarantine_ok_with_fail, pending.totalHandled, pending.failed)
+                        resources.getString(R.string.settings_library_check_quarantine_ok_with_fail, pending.totalHandled, pending.failed)
                     } else {
-                        context.getString(R.string.settings_library_check_quarantine_ok, pending.totalHandled)
+                        resources.getString(R.string.settings_library_check_quarantine_ok, pending.totalHandled)
                     }
                 } else {
-                    context.getString(R.string.settings_library_check_quarantine_partial, pending.moved, pending.copiedPendingDelete)
+                    resources.getString(R.string.settings_library_check_quarantine_partial, pending.moved, pending.copiedPendingDelete)
                 }
                 Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
             }
@@ -147,7 +148,7 @@ fun LibraryCheckSection() {
                         report = runCatchingCancellable { scanner.scan() }.getOrNull()
                         running = false
                         if (report == null) {
-                            Toast.makeText(context, context.getString(R.string.settings_library_check_error), Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, resources.getString(R.string.settings_library_check_error), Toast.LENGTH_SHORT).show()
                         }
                     }
                 },
@@ -187,7 +188,7 @@ fun LibraryCheckSection() {
                         }
                         running = false
                         if (auditReport == null) {
-                            Toast.makeText(context, context.getString(R.string.settings_offline_audit_error), Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, resources.getString(R.string.settings_offline_audit_error), Toast.LENGTH_SHORT).show()
                         }
                     }
                 },
@@ -248,12 +249,12 @@ fun LibraryCheckSection() {
                         quarantineDeleteLauncher.launch(IntentSenderRequest.Builder(sender).build())
                     } else {
                         val details = buildString {
-                            append(context.getString(R.string.settings_library_check_quarantine_ok, result.moved))
+                            append(resources.getString(R.string.settings_library_check_quarantine_ok, result.moved))
                             if (result.copiedPendingDelete > 0) {
-                                append(context.getString(R.string.settings_library_check_quarantine_copied, result.copiedPendingDelete))
+                                append(resources.getString(R.string.settings_library_check_quarantine_copied, result.copiedPendingDelete))
                             }
                             if (result.failed > 0) {
-                                append(context.getString(R.string.settings_library_check_quarantine_failed_suffix, result.failed))
+                                append(resources.getString(R.string.settings_library_check_quarantine_failed_suffix, result.failed))
                             }
                         }
                         Toast.makeText(context, details, Toast.LENGTH_LONG).show()
@@ -323,7 +324,7 @@ fun LibraryCheckSection() {
                             }
                             Toast.makeText(
                                 context,
-                                context.getString(R.string.settings_library_check_redownload_toast, brokenTracks.size),
+                                resources.getString(R.string.settings_library_check_redownload_toast, brokenTracks.size),
                                 Toast.LENGTH_LONG,
                             ).show()
                         },

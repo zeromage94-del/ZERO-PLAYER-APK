@@ -57,6 +57,7 @@ fun ChangelogScreen(
 ) {
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val uriHandler = LocalUriHandler.current
     val snackbarHostState = remember { SnackbarHostState() }
     val listState = rememberLazyListState()
@@ -119,7 +120,7 @@ fun ChangelogScreen(
                 runCatching { uriHandler.openUri(url) }
                     .onFailure {
                         coroutineScope.launch {
-                            snackbarHostState.showSnackbar(context.getString(R.string.release_open_failed))
+                            snackbarHostState.showSnackbar(resources.getString(R.string.release_open_failed))
                         }
                     }
             },

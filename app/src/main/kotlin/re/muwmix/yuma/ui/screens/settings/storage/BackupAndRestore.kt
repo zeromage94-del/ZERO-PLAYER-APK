@@ -124,6 +124,7 @@ fun BackupAndRestore(
     val spotifyState by spotifyAccountViewModel.uiState.collectAsStateWithLifecycle()
     val (showSpotifyPlaylists, onShowSpotifyPlaylistsChange) = rememberPreference(ShowSpotifyPlaylistsKey, true)
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val hasAccountData by remember(context) {
         context.dataStore.data.map { prefs -> hasSavedAccountData(prefs.asMap()) }
     }.collectAsStateWithLifecycle(initialValue = false)
@@ -159,7 +160,7 @@ fun BackupAndRestore(
                         pendingRestoreUri = uri
                         showRestoreOptionsDialog = true
                     } else {
-                        restoreValidationErrorMessage = result.errorMessage ?: context.getString(R.string.restore_corrupted)
+                        restoreValidationErrorMessage = result.errorMessage ?: resources.getString(R.string.restore_corrupted)
                         showRestoreValidationError = true
                     }
                 }
@@ -297,7 +298,7 @@ fun BackupAndRestore(
                                 val removed = viewModel.cleanupLocalOrphanParts(report.orphanPartFiles)
                                 integrityReport = null
                                 snackbarHostState.showSnackbar(
-                                    context.getString(R.string.integrity_check_cleaned, removed),
+                                    resources.getString(R.string.integrity_check_cleaned, removed),
                                 )
                             }
                         },
@@ -338,7 +339,7 @@ fun BackupAndRestore(
                 showBackupOptionsDialog = false
                 val formatter = DateTimeFormatter.ofPattern("yyyyMMddHHmmss")
                 backupLauncher.launch(
-                    "${context.getString(R.string.app_name)}_${LocalDateTime.now().format(formatter)}.backup",
+                    "${resources.getString(R.string.app_name)}_${LocalDateTime.now().format(formatter)}.backup",
                 )
             },
             onDismiss = { showBackupOptionsDialog = false },

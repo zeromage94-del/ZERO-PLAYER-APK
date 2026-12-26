@@ -59,6 +59,7 @@ fun SpotifyTracksSelectionMenu(
     clearAction: () -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val database = LocalDatabase.current
     val playerConnection = LocalPlayerConnection.current
     val syncUtils = playerConnection?.service?.syncUtils ?: LocalSyncUtils.current
@@ -83,9 +84,9 @@ fun SpotifyTracksSelectionMenu(
         onAddComplete = { _, playlistNames ->
             val message =
                 if (playlistNames.size == 1) {
-                    context.getString(R.string.added_to_playlist, playlistNames.first())
+                    resources.getString(R.string.added_to_playlist, playlistNames.first())
                 } else {
-                    context.getString(R.string.added_to_n_playlists, playlistNames.size)
+                    resources.getString(R.string.added_to_n_playlists, playlistNames.size)
                 }
             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
             onDismiss()

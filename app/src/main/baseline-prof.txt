@@ -23689,3 +23689,17 @@ Lre/muwmix/yuma/youlyplus/models/YouLyPlusTtmlResponse$Companion;
 Lre/muwmix/yuma/youlyplus/models/YouLyPlusTtmlResponse;
 HPLsh/calvin/reorderable/ReorderableLazyCollectionKt;->ReorderableCollectionItem(Lsh/calvin/reorderable/ReorderableLazyCollectionState;Ljava/lang/Object;Landroidx/compose/ui/Modifier;ZZLkotlin/jvm/functions/Function4;Landroidx/compose/runtime/Composer;II)V
 HPLsh/calvin/reorderable/ReorderableLazyListKt;->ReorderableItem(Landroidx/compose/foundation/lazy/LazyItemScope;Lsh/calvin/reorderable/ReorderableLazyListState;Ljava/lang/Object;Landroidx/compose/ui/Modifier;ZLandroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function4;Landroidx/compose/runtime/Composer;II)V
+
+# Phase 4.5 — 120 Hz hot paths added/updated in v2.0.69+ (CoverMorphLayer + Downloads screen)
+Lre/muwmix/yuma/ui/player/player_0/MorphRoundedRectShape;
+HSPLre/muwmix/yuma/ui/player/player_0/MorphRoundedRectShape;->createOutline-Pq9zytI(JLandroidx/compose/ui/unit/LayoutDirection;Landroidx/compose/ui/unit/Density;)Landroidx/compose/ui/graphics/Outline;
+HSPLre/muwmix/yuma/ui/player/player_0/CoverMorphLayerKt;->CoverMorphLayer(**)V
+HSPLre/muwmix/yuma/ui/player/player_0/UnifiedPlayerSheetV2Kt;->UnifiedPlayerSheetV2(**)V
+HSPLre/muwmix/yuma/ui/screens/downloads/DownloadLibraryScreenKt;->DownloadLibraryScreen(**)V
+HSPLre/muwmix/yuma/ui/screens/downloads/DownloadSectionListKt;->DownloadSections(**)V
+HSPLre/muwmix/yuma/ui/screens/downloads/QobuzDownloadSectionKt;->qobuzDownloadSection(**)V
+HSPLre/muwmix/yuma/ui/screens/downloads/QobuzDownloadSectionKt;->QobuzDownloadRow(**)V
+HSPLre/muwmix/yuma/ui/screens/downloads/DownloadLibraryHeaderKt;->DownloadedSummaryHeader(**)V
+HSPLre/muwmix/yuma/ui/screens/downloads/DownloadLibraryHeaderKt;->DownloadBatchCard(**)V
+Lre/muwmix/yuma/viewmodels/DownloadLibraryViewModel;
+Lre/muwmix/yuma/download/QobuzDownloadLibrary;

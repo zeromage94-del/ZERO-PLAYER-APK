@@ -120,6 +120,7 @@ import kotlin.math.abs
 @Composable
 fun CarModeHost() {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val (autoplay) = rememberPreference(CarAutoplayKey, false)
     val (wakeWordRaw) = rememberPreference(CarVoiceWakeWordKey, CarVoiceCommandParser.DEFAULT_WAKE_WORD)
@@ -227,67 +228,67 @@ fun CarModeHost() {
             when (command) {
                 CarVoiceCommand.Next -> {
                     playerConnection.seekToNext()
-                    voiceStatus = context.getString(R.string.car_voice_feedback_next)
+                    voiceStatus = resources.getString(R.string.car_voice_feedback_next)
                 }
                 CarVoiceCommand.Previous -> {
                     playerConnection.seekToPrevious()
-                    voiceStatus = context.getString(R.string.car_voice_feedback_previous)
+                    voiceStatus = resources.getString(R.string.car_voice_feedback_previous)
                 }
                 CarVoiceCommand.Pause -> {
                     playerConnection.player.pause()
-                    voiceStatus = context.getString(R.string.car_voice_feedback_paused)
+                    voiceStatus = resources.getString(R.string.car_voice_feedback_paused)
                 }
                 CarVoiceCommand.Resume -> {
                     playerConnection.player.play()
-                    voiceStatus = context.getString(R.string.car_voice_feedback_resumed)
+                    voiceStatus = resources.getString(R.string.car_voice_feedback_resumed)
                 }
                 CarVoiceCommand.Like -> {
                     playerConnection.toggleLike()
-                    voiceStatus = context.getString(R.string.car_voice_feedback_liked)
+                    voiceStatus = resources.getString(R.string.car_voice_feedback_liked)
                 }
                 CarVoiceCommand.ToggleShuffle -> {
                     val nextShuffle = !playerConnection.player.shuffleModeEnabled
                     playerConnection.player.shuffleModeEnabled = nextShuffle
-                    voiceStatus = context.getString(
+                    voiceStatus = resources.getString(
                         if (nextShuffle) R.string.car_voice_feedback_shuffle_on else R.string.car_voice_feedback_shuffle_off,
                     )
                 }
                 CarVoiceCommand.ShowPlaylists -> {
                     showPlaylists = true
-                    voiceStatus = context.getString(R.string.car_playlists_quick)
+                    voiceStatus = resources.getString(R.string.car_playlists_quick)
                 }
                 CarVoiceCommand.StartRadio -> {
                     playerConnection.startRadioSeamlessly()
-                    voiceStatus = context.getString(R.string.car_voice_feedback_radio)
+                    voiceStatus = resources.getString(R.string.car_voice_feedback_radio)
                 }
                 CarVoiceCommand.DownloadCurrent -> {
                     voiceStatus =
                         playerConnection.downloadCurrentSongInFlac()
-                            ?: context.getString(R.string.car_nothing_playing)
+                            ?: resources.getString(R.string.car_nothing_playing)
                 }
                 is CarVoiceCommand.PlayPlaylist -> {
                     showPlaylists = false
-                    voiceStatus = context.getString(R.string.car_voice_searching, command.query)
+                    voiceStatus = resources.getString(R.string.car_voice_searching, command.query)
                     playerConnection.playFromVoiceSearch(CarVoiceCommandParser.toPlaybackSearchText(command)) { feedback ->
                         voiceStatus = feedback
                     }
                 }
                 is CarVoiceCommand.PlayAlbum -> {
                     showPlaylists = false
-                    voiceStatus = context.getString(R.string.car_voice_searching, command.query)
+                    voiceStatus = resources.getString(R.string.car_voice_searching, command.query)
                     playerConnection.playFromVoiceSearch(CarVoiceCommandParser.toPlaybackSearchText(command)) { feedback ->
                         voiceStatus = feedback
                     }
                 }
                 is CarVoiceCommand.PlayQuery -> {
                     showPlaylists = false
-                    voiceStatus = context.getString(R.string.car_voice_searching, command.query)
+                    voiceStatus = resources.getString(R.string.car_voice_searching, command.query)
                     playerConnection.playFromVoiceSearch(CarVoiceCommandParser.toPlaybackSearchText(command)) { feedback ->
                         voiceStatus = feedback
                     }
                 }
                 null -> {
-                    voiceStatus = context.getString(R.string.car_voice_searching, rawText)
+                    voiceStatus = resources.getString(R.string.car_voice_searching, rawText)
                     playerConnection.playFromVoiceSearch(rawText) { feedback ->
                         voiceStatus = feedback
                     }
@@ -487,9 +488,9 @@ fun CarModeHost() {
                     onHandsFreeEnabledChange(next)
                     voiceStatus =
                         if (next) {
-                            context.getString(R.string.car_voice_chip_on, wakeWord)
+                            resources.getString(R.string.car_voice_chip_on, wakeWord)
                         } else {
-                            context.getString(R.string.car_voice_chip_off, wakeWord)
+                            resources.getString(R.string.car_voice_chip_off, wakeWord)
                         }
                 }
             },
@@ -509,9 +510,9 @@ fun CarModeHost() {
                 playerConnection.applyManualCarAudioProfile(next)
                 voiceStatus =
                     if (next != null) {
-                        context.getString(R.string.car_eq_active_banner, next.displayName)
+                        resources.getString(R.string.car_eq_active_banner, next.displayName)
                     } else {
-                        context.getString(R.string.car_eq_off_banner)
+                        resources.getString(R.string.car_eq_off_banner)
                     }
             },
             onTogglePlaylists = { showPlaylists = !showPlaylists },
@@ -535,24 +536,24 @@ fun CarModeHost() {
                         playerConnection.playQueue(ListQueue(title = title, items = items))
                         voiceStatus = "$title (${items.size})"
                     } else {
-                        voiceStatus = context.getString(R.string.playlist_is_empty)
+                        voiceStatus = resources.getString(R.string.playlist_is_empty)
                     }
                 }
             },
             onSwipeNext = {
                 vibrateShort(context)
                 playerConnection.seekToNext()
-                voiceStatus = context.getString(R.string.car_voice_feedback_next)
+                voiceStatus = resources.getString(R.string.car_voice_feedback_next)
             },
             onSwipePrevious = {
                 vibrateShort(context)
                 playerConnection.seekToPrevious()
-                voiceStatus = context.getString(R.string.car_voice_feedback_previous)
+                voiceStatus = resources.getString(R.string.car_voice_feedback_previous)
             },
             onLongPressCover = {
                 vibrateShort(context)
                 playerConnection.toggleLike()
-                voiceStatus = context.getString(R.string.car_voice_feedback_liked)
+                voiceStatus = resources.getString(R.string.car_voice_feedback_liked)
             },
             onVoice = { launchVoice(false) },
         )

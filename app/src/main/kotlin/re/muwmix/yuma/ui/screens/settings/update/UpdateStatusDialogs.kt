@@ -71,6 +71,7 @@ internal fun UpdateDownloadDialog(
     onCancel: () -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val animatedProgress by animateFloatAsState(
         targetValue = progress ?: 0f,
         animationSpec = WavyProgressIndicatorDefaults.ProgressAnimationSpec,
@@ -84,8 +85,8 @@ internal fun UpdateDownloadDialog(
     val downloadTitle =
         buildString {
             when (updateChannel) {
-                UpdateChannel.DAILY_NIGHTLY -> append("${context.getString(R.string.app_name)} ${context.getString(R.string.channel_canary)}")
-                else -> append(context.getString(R.string.app_name))
+                UpdateChannel.DAILY_NIGHTLY -> append("${resources.getString(R.string.app_name)} ${resources.getString(R.string.channel_canary)}")
+                else -> append(resources.getString(R.string.app_name))
             }
             append(' ')
             if (updateChannel == UpdateChannel.NIGHTLY) {

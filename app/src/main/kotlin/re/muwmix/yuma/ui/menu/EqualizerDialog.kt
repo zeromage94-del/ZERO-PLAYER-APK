@@ -60,6 +60,7 @@ fun EqualizerDialog(
     openSystemEqualizer: () -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val playerConnection = LocalPlayerConnection.current ?: return
     LaunchedEffect(playerConnection) {
         playerConnection.service.ensureAudioEffectsForUi()
@@ -123,7 +124,7 @@ fun EqualizerDialog(
                 android.widget.Toast
                     .makeText(
                         context,
-                        context.getString(R.string.eq_import_success, count),
+                        resources.getString(R.string.eq_import_success, count),
                         android.widget.Toast.LENGTH_SHORT,
                     ).show()
             },

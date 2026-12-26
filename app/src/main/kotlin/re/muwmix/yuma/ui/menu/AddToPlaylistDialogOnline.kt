@@ -62,6 +62,7 @@ fun AddToPlaylistDialogOnline(
 ) {
     val database = LocalDatabase.current
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val preparingMessage = stringResource(R.string.import_preparing)
     val syncUtils = LocalSyncUtils.current
     val coroutineScope = rememberCoroutineScope()
@@ -103,7 +104,7 @@ fun AddToPlaylistDialogOnline(
             onStatusChange = onStatusChange,
             preparingMessage = preparingMessage,
             progressMessage = { processed, total, failed ->
-                context.getString(R.string.import_progress_status, processed, total, failed)
+                resources.getString(R.string.import_progress_status, processed, total, failed)
             },
             onDismiss = onDismiss,
             onResult = {

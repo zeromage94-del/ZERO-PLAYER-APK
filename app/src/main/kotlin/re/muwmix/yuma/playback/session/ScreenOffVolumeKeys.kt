@@ -76,6 +76,8 @@ internal class ScreenOffVolumeKeys(
                     override fun onFastForward() = player.seekForward()
 
                     override fun onRewind() = player.seekBack()
+
+                    override fun onPlayFromSearch(query: String?, extras: android.os.Bundle?) = Unit
                 },
                 handler,
             )
@@ -147,8 +149,10 @@ internal class ScreenOffVolumeKeys(
         }, PRIORITY_DELAY_MS)
     }
 
-    private fun fromPhoneKeys() =
-        runCatching { session.currentControllerInfo.let { isPhoneKeys(it.uid, it.packageName) } }.getOrDefault(true)
+    private fun fromPhoneKeys(): Boolean {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.P) return true
+        return runCatching { session.currentControllerInfo.let { isPhoneKeys(it.uid, it.packageName) } }.getOrDefault(true)
+    }
 
     private fun state(value: Int): PlaybackState =
         PlaybackState

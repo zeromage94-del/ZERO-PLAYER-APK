@@ -82,6 +82,7 @@ internal fun AlbumAddToPlaylistDialog(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     AddToPlaylistDialog(
         isVisible = isVisible,
         onGetSong = { songs.map { it.id } },
@@ -90,11 +91,11 @@ internal fun AlbumAddToPlaylistDialog(
             val message =
                 when {
                     songCount == 1 && playlistNames.size == 1 -> {
-                        context.getString(R.string.added_to_playlist, playlistNames.first())
+                        resources.getString(R.string.added_to_playlist, playlistNames.first())
                     }
 
                     songCount > 1 && playlistNames.size == 1 -> {
-                        context.getString(
+                        resources.getString(
                             R.string.added_n_songs_to_playlist,
                             songCount,
                             playlistNames.first(),
@@ -102,11 +103,11 @@ internal fun AlbumAddToPlaylistDialog(
                     }
 
                     songCount == 1 -> {
-                        context.getString(R.string.added_to_n_playlists, playlistNames.size)
+                        resources.getString(R.string.added_to_n_playlists, playlistNames.size)
                     }
 
                     else -> {
-                        context.getString(R.string.added_n_songs_to_n_playlists, songCount, playlistNames.size)
+                        resources.getString(R.string.added_n_songs_to_n_playlists, songCount, playlistNames.size)
                     }
                 }
             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()

@@ -96,13 +96,13 @@ internal fun PlayerInlineLyricsStrip(
             !parsedLyrics.isParsing &&
             parsedLyrics.entries.isNotEmpty()
 
-    val context = LocalContext.current
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
     val (showLyricsTranslation) = rememberPreference(ShowLyricsTranslationKey, defaultValue = true)
     val (appLanguage) = rememberPreference(AppLanguageKey, defaultValue = SYSTEM_DEFAULT)
-    val targetLanguageTag = remember(context, appLanguage) {
+    val targetLanguageTag = remember(configuration, appLanguage) {
         appLanguage
             .takeIf { it != SYSTEM_DEFAULT && it.isNotBlank() }
-            ?: context.resources.configuration.locales
+            ?: configuration.locales
                 .takeUnless { it.isEmpty }
                 ?.get(0)
                 ?.toLanguageTag()

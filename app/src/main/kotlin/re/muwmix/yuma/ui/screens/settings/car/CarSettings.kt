@@ -61,6 +61,7 @@ private data class PairedAudioDevice(
 @Composable
 fun CarSettings(navController: NavController) {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val (autoplay, onAutoplayChange) = rememberPreference(CarAutoplayKey, false)
     val (openScreen, onOpenScreenChange) = rememberPreference(CarOpenScreenKey, true)
     val (chosen, onChosenChange) = rememberPreference(CarBluetoothAddressesKey, emptySet())
@@ -266,7 +267,7 @@ fun CarSettings(navController: NavController) {
                                 onCarEqDeviceMapRawChange(CarAudioProfiles.encodeDeviceMap(nextMap))
                                 Toast.makeText(
                                     context,
-                                    context.getString(R.string.car_bt_save_current_eq_done, saveTargetDevice.name),
+                                    resources.getString(R.string.car_bt_save_current_eq_done, saveTargetDevice.name),
                                     Toast.LENGTH_SHORT,
                                 ).show()
                             },

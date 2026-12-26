@@ -66,6 +66,7 @@ fun PlaylistSuggestionsSection(
     viewModel: LocalPlaylistViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val database = LocalDatabase.current
     val coroutineScope = rememberCoroutineScope()
     val playerConnection = LocalPlayerConnection.current
@@ -115,9 +116,9 @@ fun PlaylistSuggestionsSection(
                                     ?.name
                             val message =
                                 if (playlistName != null) {
-                                    context.getString(R.string.added_to_playlist, playlistName)
+                                    resources.getString(R.string.added_to_playlist, playlistName)
                                 } else {
-                                    context.getString(R.string.add_to_playlist)
+                                    resources.getString(R.string.add_to_playlist)
                                 }
                             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
                         }
@@ -204,9 +205,9 @@ fun PlaylistSuggestionsSection(
                                                     ?.name
                                             val message =
                                                 if (playlistName != null) {
-                                                    context.getString(R.string.added_to_playlist, playlistName)
+                                                    resources.getString(R.string.added_to_playlist, playlistName)
                                                 } else {
-                                                    context.getString(R.string.add_to_playlist)
+                                                    resources.getString(R.string.add_to_playlist)
                                                 }
                                             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
                                         } else {
@@ -238,7 +239,7 @@ fun PlaylistSuggestionsSection(
                                 if (startIndex != -1) {
                                     playerConnection.playQueue(
                                         ListQueue(
-                                            title = context.getString(R.string.you_might_like),
+                                            title = resources.getString(R.string.you_might_like),
                                             items = songItems.map { it.toMediaItem() },
                                             startIndex = startIndex,
                                         ),

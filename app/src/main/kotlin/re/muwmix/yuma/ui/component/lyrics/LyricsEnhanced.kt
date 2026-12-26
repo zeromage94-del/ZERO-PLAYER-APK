@@ -114,11 +114,12 @@ fun LyricsEnhanced(
         )
 
     val (appLanguage) = rememberPreference(AppLanguageKey, defaultValue = SYSTEM_DEFAULT)
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
     val targetLanguageTag =
-        remember(context, appLanguage) {
+        remember(configuration, appLanguage) {
             appLanguage
                 .takeIf { it != SYSTEM_DEFAULT && it.isNotBlank() }
-                ?: context.resources.configuration.locales
+                ?: configuration.locales
                     .takeUnless { it.isEmpty }
                     ?.get(0)
                     ?.toLanguageTag()

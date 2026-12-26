@@ -141,7 +141,7 @@ fun DownloadAllPanel(
 ) {
     val hasJob by remember(jobId) {
         PlaylistDownloadCoordinator.jobs.map { jobId in it }.distinctUntilChanged()
-    }.collectAsStateWithLifecycle(initialValue = jobId in PlaylistDownloadCoordinator.jobs.value)
+    }.collectAsStateWithLifecycle(initialValue = false)
     if (hasJob) {
         PlaylistDownloadPanelHost(
             playlistId = jobId,

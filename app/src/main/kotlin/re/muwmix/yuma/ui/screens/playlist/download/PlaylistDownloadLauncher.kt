@@ -118,6 +118,7 @@ fun PlaylistDownloadLauncherDialogs(
     onStarted: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val database = LocalDatabase.current
     val downloadUtil = LocalDownloadUtil.current
     val canDownloadQobuz = rememberCanDownloadFlac()
@@ -175,7 +176,7 @@ fun PlaylistDownloadLauncherDialogs(
             if (!started) {
                 Toast.makeText(
                     context,
-                    context.getString(re.muwmix.yuma.R.string.playlist_download_already_preparing),
+                    resources.getString(re.muwmix.yuma.R.string.playlist_download_already_preparing),
                     Toast.LENGTH_SHORT,
                 ).show()
             }

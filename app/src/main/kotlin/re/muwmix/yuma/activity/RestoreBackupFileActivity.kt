@@ -97,6 +97,7 @@ private fun RestoreBackupFileScreen(
     viewModel: BackupRestoreViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     var screenState by remember { mutableStateOf<BackupScreenState>(BackupScreenState.Validating) }
     var selectedCategories by remember { mutableStateOf(BackupCategory.entries.toSet()) }
     var showRestoreDialog by remember { mutableStateOf(false) }
@@ -120,7 +121,7 @@ private fun RestoreBackupFileScreen(
             screenState = BackupScreenState.Ready(availableCategories = result.availableCategories)
             showRestoreDialog = true
         } else {
-            screenState = BackupScreenState.Error(result.errorMessage ?: context.getString(R.string.restore_corrupted))
+            screenState = BackupScreenState.Error(result.errorMessage ?: resources.getString(R.string.restore_corrupted))
         }
     }
 

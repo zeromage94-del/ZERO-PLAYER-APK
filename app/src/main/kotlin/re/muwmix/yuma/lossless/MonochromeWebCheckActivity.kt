@@ -6,7 +6,8 @@
 package re.muwmix.yuma.lossless
 
 import android.annotation.SuppressLint
-import android.app.Activity
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
@@ -40,7 +41,7 @@ import re.muwmix.yuma.R
  * spoofing de origem), exatamente como o YumaPlayer upstream, lendo o campo padrão
  * `cf-turnstile-response` assim que a verificação conclui.
  */
-class MonochromeWebCheckActivity : Activity() {
+class MonochromeWebCheckActivity : ComponentActivity() {
 
     internal data class Request(
         val url: String,
@@ -239,6 +240,14 @@ class MonochromeWebCheckActivity : Activity() {
             setOnClickListener { complete(null) }
             addView(card)
         })
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    complete(null)
+                }
+            },
+        )
         view.loadUrl(currentRequest.url)
         mainHandler.postDelayed(pollRunnable, PollMs)
     }
@@ -252,11 +261,6 @@ class MonochromeWebCheckActivity : Activity() {
             window.isStatusBarContrastEnforced = false
             window.isNavigationBarContrastEnforced = false
         }
-    }
-
-    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
-    override fun onBackPressed() {
-        complete(null)
     }
 
     override fun onDestroy() {

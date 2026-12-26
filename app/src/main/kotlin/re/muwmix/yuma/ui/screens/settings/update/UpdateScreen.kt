@@ -45,7 +45,7 @@ fun UpdateScreen(
     onUpToDate: () -> Unit = {},
     autostart: Boolean = false,
 ) {
-    val context = LocalContext.current; val uriHandler = LocalUriHandler.current; val coroutineScope = rememberCoroutineScope()
+    val context = LocalContext.current; val resources = androidx.compose.ui.platform.LocalResources.current; val uriHandler = LocalUriHandler.current; val coroutineScope = rememberCoroutineScope()
     val (enableUpdateNotification, onEnableUpdateNotificationChange) = rememberPreference(EnableUpdateNotificationKey, defaultValue = true)
     val (updateChannel, onUpdateChannelChange) = rememberEnumPreference(UpdateChannelKey, defaultValue = defaultUpdateChannel)
 
@@ -82,22 +82,22 @@ fun UpdateScreen(
     val latestCommit by remember(commits) { derivedStateOf { commits.firstOrNull() } }
 
     val openUpdateUrl: (String) -> Unit = { url ->
-        if (url.isBlank()) { updateSheetError = context.getString(R.string.error_unknown); showErrorDialog.value = true } else {
+        if (url.isBlank()) { updateSheetError = resources.getString(R.string.error_unknown); showErrorDialog.value = true } else {
             runCatching { uriHandler.openUri(url) }.onFailure { e ->
-                val msg = e.message ?: context.getString(R.string.error_unknown)
+                val msg = e.message ?: resources.getString(R.string.error_unknown)
                 updateSheetError = msg; showErrorDialog.value = true; coroutineScope.launch { snackbarHostState.showSnackbar(msg) }
             }
         }
     }
 
     val installUpdate: (String) -> Unit = { url ->
-        if (url.isBlank()) { updateSheetError = context.getString(R.string.update_download_url_unavailable); showErrorDialog.value = true }
+        if (url.isBlank()) { updateSheetError = resources.getString(R.string.update_download_url_unavailable); showErrorDialog.value = true }
         else if (!useInAppUpdateInstaller) openUpdateUrl(url)
         else if (updateDownloadJob?.isActive != true) {
             updateDownloadProgress = null; updateSheetError = null; showErrorDialog.value = false; showDownloadDialog.value = true
             updateDownloadJob = coroutineScope.launchUpdateDownload(
                 context = context, url = url, onProgress = { updateDownloadProgress = it },
-                onSuccess = { showDownloadDialog.value = false; coroutineScope.launch { snackbarHostState.showSnackbar(context.getString(R.string.download_complete)) } },
+                onSuccess = { showDownloadDialog.value = false; coroutineScope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.download_complete)) } },
                 onFailure = { showDownloadDialog.value = false; updateSheetError = it; showErrorDialog.value = true },
             )
         }
@@ -130,9 +130,9 @@ fun UpdateScreen(
                         updateChannel = updateChannel,
                         onAvailable = { v, notes -> updateSheetVersion = v; latestVersion = v; updateSheetNotes = notes; updateSheetLoading = false; updateSheetState.show(updateSheetContent) },
                         onUpToDate = { updateSheetLoading = false; showUpToDateDialog.value = true },
-                        onError = { updateSheetLoading = false; updateSheetError = it.ifBlank { context.getString(R.string.error_unknown) }; showErrorDialog.value = true },
+                        onError = { updateSheetLoading = false; updateSheetError = it.ifBlank { resources.getString(R.string.error_unknown) }; showErrorDialog.value = true },
                     )
-                }.onFailure { updateSheetLoading = false; updateSheetError = context.getString(R.string.error_unknown); showErrorDialog.value = true }
+                }.onFailure { updateSheetLoading = false; updateSheetError = resources.getString(R.string.error_unknown); showErrorDialog.value = true }
                 isCheckingForUpdate = false
             }
         }

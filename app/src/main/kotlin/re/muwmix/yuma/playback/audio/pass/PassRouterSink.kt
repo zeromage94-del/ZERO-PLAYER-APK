@@ -7,6 +7,7 @@
 package re.muwmix.yuma.playback.audio.pass
 
 import android.media.AudioDeviceInfo
+import android.os.Build
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.AuxEffectInfo
 import androidx.media3.common.C
@@ -243,8 +244,16 @@ class PassRouterSink(
     override fun setOutputStreamOffsetUs(outputStreamOffsetUs: Long) = normal.setOutputStreamOffsetUs(outputStreamOffsetUs)
     override fun enableTunnelingV21() = normal.enableTunnelingV21()
     override fun disableTunneling() = normal.disableTunneling()
-    override fun setOffloadMode(offloadMode: Int) = normal.setOffloadMode(offloadMode)
-    override fun setOffloadDelayPadding(delayInFrames: Int, paddingInFrames: Int) = normal.setOffloadDelayPadding(delayInFrames, paddingInFrames)
+    override fun setOffloadMode(offloadMode: Int) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            normal.setOffloadMode(offloadMode)
+        }
+    }
+    override fun setOffloadDelayPadding(delayInFrames: Int, paddingInFrames: Int) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            normal.setOffloadDelayPadding(delayInFrames, paddingInFrames)
+        }
+    }
     override fun getFormatOffloadSupport(format: Format) = normal.getFormatOffloadSupport(format)
     override fun setVolume(volume: Float) {
         normal.setVolume(volume)

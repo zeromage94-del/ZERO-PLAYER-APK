@@ -40,6 +40,7 @@ internal fun AutoEqSearchSheet(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val search by viewModel.autoEqSearch.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) {
@@ -88,9 +89,9 @@ internal fun AutoEqSearchSheet(
                                     .clickable {
                                         viewModel.applyAutoEqEntry(entry) { profile ->
                                             val text = if (profile == null) {
-                                                context.getString(R.string.autoeq_search_failed)
+                                                resources.getString(R.string.autoeq_search_failed)
                                             } else {
-                                                context.getString(R.string.autoeq_search_applied, profile.name)
+                                                resources.getString(R.string.autoeq_search_applied, profile.name)
                                             }
                                             Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
                                             if (profile != null) onDismiss()

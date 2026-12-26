@@ -42,8 +42,12 @@ object Romanizer {
             UnicodeScript.DEVANAGARI,
         )
     private val genericRomanizationTransliterator =
-        ThreadLocal.withInitial {
-            Transliterator.getInstance(GENERIC_ROMANIZATION_TRANSFORM)
+        ThreadLocal.withInitial<Transliterator?> {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                Transliterator.getInstance(GENERIC_ROMANIZATION_TRANSFORM)
+            } else {
+                null
+            }
         }
 
     private val KANA_ROMAJI_MAP: Map<String, String> =
@@ -818,7 +822,7 @@ object Romanizer {
     private suspend fun romanizeWithIcu(text: String): String? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
         return withContext(Dispatchers.Default) {
-            genericRomanizationTransliterator.get().transliterate(text)
+            genericRomanizationTransliterator.get()?.transliterate(text)
         }
     }
 

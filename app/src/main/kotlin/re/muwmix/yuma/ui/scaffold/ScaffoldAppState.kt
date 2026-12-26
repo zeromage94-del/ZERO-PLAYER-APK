@@ -160,10 +160,10 @@ fun rememberScaffoldAppState(
 
     val hasLocalItems by remember(homeViewModel) {
         homeViewModel.allLocalItems.map { it.isNotEmpty() }.distinctUntilChanged()
-    }.collectAsStateWithLifecycle(initialValue = homeViewModel.allLocalItems.value.isNotEmpty())
+    }.collectAsStateWithLifecycle(initialValue = false)
     val hasYtItems by remember(homeViewModel) {
         homeViewModel.allYtItems.map { it.isNotEmpty() }.distinctUntilChanged()
-    }.collectAsStateWithLifecycle(initialValue = homeViewModel.allYtItems.value.isNotEmpty())
+    }.collectAsStateWithLifecycle(initialValue = false)
     // Home do Spotify: o "Aleatório" sorteia uma playlist da conta; na do YouTube Music, os itens da Home.
     val spotifyHomeShuffleSource = re.muwmix.yuma.home.rememberSpotifyHomeShuffleSource()
     val shouldShowHomeShuffleButton =
