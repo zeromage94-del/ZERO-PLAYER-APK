@@ -8,7 +8,7 @@
 
   <p>
     <strong>A hybrid audiophile music client for Android focused on real 24-bit Hi-Res FLAC playback, lossless downloads, and dual YouTube Music + Spotify catalog integration.</strong><br>
-    <em>Current release: <strong>v2.0.68</strong> (<code>versionCode 97</code>) • Qobuz &amp; Community FLAC Downloads + YouTube Music (Opus/AAC) + Spotify Playlist Conversion + 24-bit Pure Audio + Car Mode + Gemini / OpenRouter Free AI.</em>
+    <em>Current release: <strong>v2.0.69</strong> (<code>versionCode 98</code>) • Qobuz &amp; Community FLAC Downloads + YouTube Music (Opus/AAC) + Spotify Playlist Conversion + 24-bit Pure Audio + Car Mode + Gemini / OpenRouter Free AI.</em>
   </p>
 
   <p>
@@ -151,7 +151,7 @@ Zero Player is organized into **15 active Gradle modules** (declared in `setting
 
 ## 🛠️ Building from Source
 
-*Prerequisites:* JDK 21, Android SDK (`compileSdk = 37`, `targetSdk = 37`, `minSdk = 26`). Current release: `v2.0.68` (`versionCode = 97`).
+*Prerequisites:* JDK 21, Android SDK (`compileSdk = 37`, `targetSdk = 37`, `minSdk = 26`). Current release: `v2.0.69` (`versionCode = 98`).
 
 ```bash
 git clone https://github.com/zeromage94-del/ZERO-PLAYER-APK.git

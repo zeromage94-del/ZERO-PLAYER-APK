@@ -1,6 +1,6 @@
 # ZERO PLAYER (Android): status e pendências
 
-Atualizado em 24/12/2026. Branch `main`, versão 2.0.68 (versionCode 97).
+Atualizado em 25/12/2026. Branch `main`, versão 2.0.69 (versionCode 98).
 O que mudou em cada versão está em `RELEASE_NOTES.md`. A seção 4 guarda o histórico até a 1.4.8.
 
 ## 0. Evolução recente: versões 2.0.58 a 2.0.68 (versionCode 87–97)
@@ -17,6 +17,15 @@ Resumo consolidado (detalhes completos por versão em `RELEASE_NOTES.md`):
   - `CarVoiceMusicFilter` bloqueia podcasts, episódios com data no artista, programas em alfabetos não-latinos em buscas latinas, comentários/reações e edições `slowed` não solicitadas, priorizando downloads offline FLAC e playlists salvas.
   - Streaming leve do YouTube (~128 kbps) no Modo Carro ativo por padrão (faixas baixadas continuam 100% offline FLAC), pausa de letras em segundo plano no Modo Carro, janelas maiores no wake-word e debounce de 750 ms nos widgets Glance.
   - Verificação local da `v2.0.68`: **1.485 testes unitários passando (0 falhas)**, `:app:lintGmsMobileUniversalDebug` limpo e `:app:assembleGmsMobileUniversalRelease` (53,94 MB) compilado; Release `v2.0.68` publicada no GitHub Releases com os 4 APKs assinados.
+
+## 0.1 Versão 2.0.69 (versionCode 98): auditoria de 25/12/2026
+
+Relatório completo, com causas, testes e pendências: `AUDITORIA_E_EVOLUCAO_ZERO_PLAYER.md`.
+
+- 30 defeitos corrigidos em downloads, selos de áudio, backup, login, fluidez e interface. Seis eram graves.
+- Portão oficial: 1.532 testes, 0 falhas. Release com R8 testada no emulador: abertura, reprodução, download do YouTube Music e FLAC local.
+- No Galaxy S25+ foram testados abertura, busca, reprodução, tela apagada e a correção do HTTP 401 após sair do login.
+- Falta testar em aparelho: download em FLAC, playlist grande, backup de ida e volta, DAC USB, Bluetooth e Android Auto.
 
 ## 1. Auditoria de 22/12/2026
 

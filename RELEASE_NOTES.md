@@ -3,6 +3,21 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.69
+- **Downloads em FLAC mais confiáveis:**
+  - Um download retomado só continua se for o mesmo arquivo, da mesma fonte e na mesma qualidade. Antes, podia juntar pedaços de dois arquivos e gerar um FLAC corrompido.
+  - Servidor fora do ar, lento ou com limite de pedidos não é mais tratado como "a música não existe em FLAC". O app espera e tenta de novo, em vez de cair direto para o YouTube e marcar a faixa como indisponível por 7 dias.
+  - Interrupções do Android não contam mais como falha, então não rebaixam a qualidade para 16 bits nem trocam a fonte sem motivo.
+  - Com o armazenamento cheio, o download para com um aviso próprio, em vez de baixar tudo várias vezes.
+  - O arquivo só recebe o nome final quando está completo, e uma troca interrompida devolve o arquivo antigo.
+- **Playlists:** "Tentar de novo" mantém ISRC, número da faixa e opções originais. Cancelar para a fila inteira, e a playlist só aparece como baixada quando os arquivos existem.
+- **Login do YouTube:** abrir a tela de login e sair sem entrar não deixa mais a Home, o Explorar e a fila automática com erro 401. Quem já estava com o problema volta ao normal ao atualizar. O botão de entrar de novo, no erro do player, abre a tela certa.
+- **Backup e privacidade:** o backup "sem conta" não leva mais credenciais (token do Qobuz, App Secret, e-mail e sessão do Monochrome). Um backup danificado ou de versão mais nova é recusado sem tocar nos seus dados. A troca direta de aparelho não copia mais os ajustes nem os logins do app.
+- **Selos de áudio verdadeiros:** "bit-perfect" só aparece se o app não alterou o som, a taxa de saída só é informada quando é conhecida, e um MP3 offline mostra a taxa real em vez de sempre 320 kbps.
+- **Fluidez:** corrigido um acúmulo no cache de shaders do Android que fazia o sistema copiar 2 MB a cada quadro por alguns segundos.
+- **Acessibilidade:** 51 botões de ícone agora são lidos pelo TalkBack.
+- **Estabilidade:** a queda da página de verificação do Monochrome fecha só aquela tela, e não o app com a música.
+
 ## 2.0.68
 - **Modo Carro — apenas música na busca por voz (fim de podcasts, comentários e outros idiomas):**
   - Novo `CarVoiceMusicFilter` integrado ao `MediaLibrarySearchController`: restringe o `searchSummary` às prateleiras musicais (descartando *"Episódios"*, *"Podcasts"* e *"Vídeos"*) e bloqueia episódios com data no campo de artista, podcasts em alfabetos não-latinos (árabe, hindi/devanagari, cirílico, CJK) em buscas latinas, programas de *"história da música"*/comentários/entrevistas/reações, compilações de fãs e edições `slowed + reverb` não solicitadas.
