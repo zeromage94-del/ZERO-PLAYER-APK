@@ -88,6 +88,32 @@ data class AudioSignalPathState(
 }
 
 /**
+ * O que chega ao DAC são os bits da música? A saída exclusiva confere sozinha ([AudioPass.Status.Playing.exact]).
+ * No mixer bit-perfect do Android vale só se o app não mexeu no som antes: efeito, normalização, reamostragem,
+ * passagem para 16 bits ou volume do player.
+ */
+internal fun isOutputBitPerfect(
+    passStatus: AudioPass.Status,
+    mixerBitPerfect: Boolean,
+    processorsActive: Boolean,
+    reworked: Boolean,
+    playerVolume: Float,
+): Boolean =
+    if (passStatus is AudioPass.Status.Playing) {
+        passStatus.exact
+    } else {
+        mixerBitPerfect && !processorsActive && !reworked && playerVolume >= 0.999f
+    }
+
+/** Taxa e profundidade na saída são conhecidas ou seriam só uma cópia das da música? */
+internal fun isOutputSignalKnown(
+    passStatus: AudioPass.Status,
+    hasDacMixer: Boolean,
+    activeKind: AudioOutputs.Kind?,
+): Boolean =
+    passStatus is AudioPass.Status.Playing || hasDacMixer || activeKind == null || activeKind == AudioOutputs.Kind.PHONE
+
+/**
  * Taxa do mixer do sistema quando o som sai pelo próprio telefone: o Android converte para ela o que o app envia.
  * A propriedade do sistema descreve só essa saída, então com fio, USB e Bluetooth a taxa fica sem palpite.
  */

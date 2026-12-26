@@ -46,7 +46,6 @@ import re.muwmix.yuma.extensions.currentMetadata
 import re.muwmix.yuma.extensions.getCurrentQueueIndex
 import re.muwmix.yuma.extensions.getQueueWindows
 import re.muwmix.yuma.playback.MusicService.MusicBinder
-import re.muwmix.yuma.playback.resolvers.formatForSource
 import re.muwmix.yuma.playback.resolvers.getFormatForSource
 import re.muwmix.yuma.playback.queues.Queue
 import re.muwmix.yuma.spotify.SpotifyPlaceholders
@@ -107,23 +106,7 @@ class PlayerConnection(
             database.lyrics(mediaMetadata?.id)
         }
     val currentPlaybackSource = service.currentPlaybackSourceFlow
-    val currentFormat =
-        combine(
-            mediaMetadata,
-            service.currentPlaybackSourceFlow,
-            service.actualPlaybackSources,
-        ) { metadata, selectedSource, actualSources ->
-            val id = metadata?.id
-            if (id == null) {
-                null
-            } else {
-                val effective = actualSources[id] ?: selectedSource
-                id to effective
-            }
-        }.distinctUntilChanged().flatMapLatest { target ->
-            if (target == null) kotlinx.coroutines.flow.flowOf(null)
-            else database.formatForSource(target.first, target.second)
-        }
+    val currentFormat = service.currentFormat
 
     val audioFormat = MutableStateFlow<String?>(null)
 
@@ -152,7 +135,7 @@ class PlayerConnection(
                 mediaId = metadata?.id,
                 isLocalSong = song?.song?.isLocal == true,
                 selectedSource = selectedSource,
-                actualSource = metadata?.id?.let(actualSources::get),
+                actualSource = metadata?.id?.let { id -> actualSources[id] ?: actualSources[SpotifyPlaceholders.streamIdFor(id)] },
                 format = format,
                 liveAudioFormat = liveAudioFormat,
             )
@@ -481,7 +464,8 @@ class PlayerConnection(
                     val mediaId = mediaMetadata.value?.id ?: return@launch
                     val resolvedId =
                         if (SpotifyPlaceholders.isPlaceholder(mediaId)) {
-                            val ytId = SpotifyPlaceholders.youtubeIdFor(mediaId)
+                            // Só o par já encontrado: procurar no YouTube para montar um selo gastaria rede à toa.
+                            val ytId = SpotifyPlaceholders.streamIdFor(mediaId)
                             if (ytId != mediaId) {
                                 ytId
                             } else {
@@ -645,6 +629,17 @@ internal fun formatAudioQualityBadge(
     }
 }
 
+private val LiveKbps = Regex("""(\d+) kbps""")
+
+/**
+ * "MP3 320", "MP3 192" ou só "MP3" enquanto o player não mediu a taxa. A taxa guardada no banco não serve: ela é
+ * estimada pelo tamanho do arquivo, que inclui a capa.
+ */
+private fun localMp3Label(liveAudioFormat: String): String {
+    val kbps = LiveKbps.find(liveAudioFormat)?.groupValues?.get(1)?.toIntOrNull() ?: return "MP3"
+    return if (kbps in 310..330) "MP3 320" else "MP3 $kbps"
+}
+
 /**
  * Rótulo de origem exibido no Tocando Agora e no Modo Carro ("FLAC Offline", "MP3 320 Offline",
  * "FLAC", "YouTube · FLAC indisponível", "YouTube"). Reconhece faixas locais/offline mesmo quando
@@ -675,7 +670,9 @@ internal fun resolvePlaybackSourceLabel(
                 live.contains("ALAC", ignoreCase = true) -> "ALAC Offline"
             mime.contains("mpeg", ignoreCase = true) ||
                 codec.equals("mp3", ignoreCase = true) ||
-                live.contains("MP3", ignoreCase = true) -> "MP3 320 Offline"
+                live.contains("MP3", ignoreCase = true) ->
+                "${localMp3Label(live)} Offline"
+            mime.startsWith("audio/", ignoreCase = true) -> "${format?.codecs?.ifBlank { null }?.uppercase() ?: "Áudio"} Offline"
             format?.playbackUrl == LOCAL_FILE_PLAYBACK_URL -> "FLAC Offline"
             else -> "Áudio Offline"
         }

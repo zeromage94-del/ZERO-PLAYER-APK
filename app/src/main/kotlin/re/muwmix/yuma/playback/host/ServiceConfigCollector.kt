@@ -141,8 +141,10 @@ internal class ServiceConfigCollector(
             if (id == null) {
                 null
             } else {
-                val effective = actualSources[id] ?: selectedSource
-                id to effective
+                // Uma faixa do Spotify toca com o ID do YouTube: a origem fica registrada sob ele, e o par só aparece
+                // depois de resolvido, por isso entra na chave (o formato é relido quando ele chega).
+                val streamId = SpotifyPlaceholders.streamIdFor(id)
+                Triple(id, actualSources[id] ?: actualSources[streamId] ?: selectedSource, streamId)
             }
         }.distinctUntilChanged().flatMapLatest { target ->
             if (target == null) {
@@ -151,7 +153,8 @@ internal class ServiceConfigCollector(
                 val rawId = target.first
                 val resolvedId =
                     if (SpotifyPlaceholders.isPlaceholder(rawId)) {
-                        val ytId = SpotifyPlaceholders.youtubeIdFor(rawId)
+                        // Só o par já encontrado: esta leitura roda a cada faixa e não pode disparar busca no YouTube.
+                        val ytId = target.third
                         if (ytId != rawId) {
                             ytId
                         } else {

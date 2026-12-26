@@ -16,6 +16,7 @@ import re.muwmix.yuma.db.entities.FormatEntity
 import re.muwmix.yuma.db.entities.Song
 import re.muwmix.yuma.download.DownloadedTrack
 import re.muwmix.yuma.download.FlacDownloader
+import re.muwmix.yuma.download.mimeForCodec
 import re.muwmix.yuma.models.MediaMetadata
 import re.muwmix.yuma.playback.MusicService
 import re.muwmix.yuma.playback.crossfade.isSourceFullyCached
@@ -206,9 +207,10 @@ private fun FlacDownloader.LocalAudioMatch.toFormatEntity(
     FormatEntity(
         id = id,
         itag = 0,
-        mimeType = if (codec == "flac") "audio/flac" else "audio/mpeg",
+        mimeType = mimeForCodec(codec),
         codecs = codec,
-        bitrate = if (codec == "mp3") 320_000 else 0,
+        // A taxa real só é conhecida ao tocar; anotar 320 kbps em todo MP3 mostrava uma qualidade que ele pode não ter.
+        bitrate = 0,
         sampleRate = sampleRateHz,
         contentLength = sizeBytes,
         loudnessDb = loudnessDb,

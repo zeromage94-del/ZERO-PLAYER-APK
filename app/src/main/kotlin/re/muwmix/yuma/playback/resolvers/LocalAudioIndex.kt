@@ -123,7 +123,7 @@ internal object LocalAudioIndex {
                 FlacDownloader.LocalAudioMatch(uri, "flac", info.bitsPerSample, info.sampleRate, track.sizeBytes)
             } else {
                 if (header.isEmpty() || track.sizeBytes < LibraryCheck.MIN_AUDIO_BYTES) return null
-                FlacDownloader.LocalAudioMatch(uri, "mp3", null, 44100, track.sizeBytes)
+                FlacDownloader.LocalAudioMatch(uri, track.codec ?: "mp3", null, 44100, track.sizeBytes)
             }
         hits[mediaId] = found
         misses.remove(mediaId)

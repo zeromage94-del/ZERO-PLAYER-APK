@@ -1102,8 +1102,9 @@ class MusicService :
             audioLabStore.bypassed,
             dataStore.data.map { it[AudioNormalizationKey] ?: false }.distinctUntilChanged(),
             isMixing,
-        ) { labState, bypassed, normalizeAudio, mixing ->
-            SignalDspTelemetry(labState, bypassed, normalizeAudio, mixing)
+            playerVolume,
+        ) { labState, bypassed, normalizeAudio, mixing, volume ->
+            SignalDspTelemetry(labState, bypassed, normalizeAudio, mixing, volume)
         }
 
         combine(streamFlow, routeFlow, dspFlow) { stream, route, dsp ->
@@ -1215,7 +1216,8 @@ class MusicService :
                 if (dsp.labState.eightD.enabled) add(AudioSignalPathState.DspProcessor.EIGHT_D)
             }
             if (dsp.mixing) add(AudioSignalPathState.DspProcessor.CROSSMIX)
-            if (dsp.normalizeAudio && !dsp.bypassed && passStatus !is AudioPass.Status.Playing) {
+            // O bypass do Áudio Lab não alcança a normalização: ela é ganho do player.
+            if (dsp.normalizeAudio && passStatus !is AudioPass.Status.Playing) {
                 add(AudioSignalPathState.DspProcessor.NORMALIZATION)
             }
         }
@@ -1236,19 +1238,27 @@ class MusicService :
             is AudioPass.Status.Playing -> passStatus.device
             else -> activeDevice?.name?.takeIf { it.isNotBlank() } ?: mixer?.deviceName.orEmpty()
         }
+        // Sem mixer do DAC nem saída exclusiva, só a taxa do próprio telefone é conhecida: em fio, USB e Bluetooth
+        // o Android converte sem avisar, e repetir a taxa da música ali seria um palpite.
+        val outputKnown = isOutputSignalKnown(passStatus, mixer != null, activeDevice?.kind)
         val outputRate = when (passStatus) {
             is AudioPass.Status.Playing -> passStatus.sampleRate
-            else -> mixer?.sampleRate ?: resamplerStage.outputSampleRateHz
+            else -> mixer?.sampleRate ?: if (outputKnown) resamplerStage.outputSampleRateHz else 0
         }
         val outputBits = when (passStatus) {
             is AudioPass.Status.Playing -> passStatus.bits
             else -> bitDepthOfPcmEncoding(mixer?.encoding).takeIf { it > 0 }
-                ?: if (resamplerStage.isFloatOutput) 32 else decoderBits
+                ?: if (!outputKnown) 0 else if (resamplerStage.isFloatOutput) 32 else decoderBits
         }
-        val outputFloat = passStatus !is AudioPass.Status.Playing &&
-            (mixer?.encoding == C.ENCODING_PCM_FLOAT || resamplerStage.isFloatOutput)
-        val outputBitPerfect = (passStatus is AudioPass.Status.Playing && passStatus.exact) ||
-            (mixer?.bitPerfect == true)
+        val outputFloat = passStatus !is AudioPass.Status.Playing && outputKnown &&
+            (mixer?.encoding == C.ENCODING_PCM_FLOAT || (mixer == null && resamplerStage.isFloatOutput))
+        val outputBitPerfect = isOutputBitPerfect(
+            passStatus = passStatus,
+            mixerBitPerfect = mixer?.bitPerfect == true,
+            processorsActive = activeProcessors.isNotEmpty(),
+            reworked = proc.isResampling || proc.dithered,
+            playerVolume = dsp.playerVolume,
+        )
 
         val outputStage = AudioSignalPathState.OutputDeviceStage(
             deviceName = deviceName,
@@ -1295,6 +1305,7 @@ class MusicService :
         val bypassed: Boolean,
         val normalizeAudio: Boolean,
         val mixing: Boolean,
+        val playerVolume: Float,
     )
 
     companion object {
