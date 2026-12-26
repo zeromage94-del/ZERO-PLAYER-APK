@@ -1,12 +1,12 @@
 # Zero Player Privacy Notice
 
-Last updated: 2026-12-24 (v2.0.68)
+Last updated: 2026-12-25 (v2.0.69)
 
 ## Scope
 
 This notice covers the Android **Zero Player** app in this repository (`zeromage94-del/ZERO-PLAYER-APK`). It explains what the app stores on your device, what it can send to external services when you use specific features, and what Android permissions it requests.
 
-This notice is based on the current source code and build configuration (`v2.0.68`, `versionCode 97`). It does not replace the privacy terms of YouTube or YouTube Music, Spotify, Qobuz, Google Gemini, OpenRouter, GitHub, or the active lyrics providers (LRCLIB, Unison, YouLyPlus).
+This notice is based on the current source code and build configuration (`v2.0.69`, `versionCode 98`). It does not replace the privacy terms of YouTube or YouTube Music, Spotify, Qobuz, Google Gemini, OpenRouter, GitHub, or the active lyrics providers (LRCLIB, Unison, YouLyPlus).
 
 ## Privacy Summary
 
@@ -104,4 +104,4 @@ For questions or corrections, use the project repository and issue tracker:
 | Settings and credentials stored locally | DataStore preferences and Android Keystore-backed credentials for optional Gemini, OpenRouter Free, Qobuz, Spotify, and YouTube Music sessions. | `app/src/main/kotlin/re/muwmix/yuma/constants/PreferenceKeys.kt`, `app/src/main/kotlin/re/muwmix/yuma/ai/OpenRouterCredentialStore.kt` |
 | Streaming and FLAC downloads | Media3 ExoPlayer with FFmpeg 24-bit software FLAC decoding, `PrecisionSink`, multi-source resolving (Qobuz / Community Lossless FLAC + YouTube Music Opus/AAC), and Scoped Storage / MediaStore downloads. | `app/src/main/kotlin/re/muwmix/yuma/playback/`, `app/src/main/kotlin/re/muwmix/yuma/download/`, `flaccore/` |
 | Spotify Integration | Catalog browsing, library synchronization, and playlist conversion to FLAC or YouTube Music. | `spotifycore/`, `app/src/main/kotlin/re/muwmix/yuma/spotify/` |
-| Manual backup export | Backs up local Room database and settings into a single user-managed archive on demand. | `app/src/main/kotlin/re/muwmix/yuma/viewmodels/BackupRestoreViewModel.kt` |
+| Manual backup export | Backs up local Room database and settings into a single user-managed archive on demand. | `app/src/main/kotlin/re/muwmix/yuma/storage/BackupRestoreViewModel.kt` |

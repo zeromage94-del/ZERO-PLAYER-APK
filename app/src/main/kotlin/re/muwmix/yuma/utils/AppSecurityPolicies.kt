@@ -9,7 +9,7 @@ import java.util.Locale
 
 /**
  * Políticas centralizadas de validação de fronteira de confiança (WebViews de login,
- * rotas externas via Intent, URLs de atualização de APK e hosts de sincronização LAN).
+ * rotas externas via Intent, URLs de atualização de APK e hosts da rede local).
  */
 object AppSecurityPolicies {
     private val GOOGLE_YOUTUBE_AUTH_ROOTS =
@@ -152,8 +152,8 @@ object AppSecurityPolicies {
     }
 
     /**
-     * Restringe a sincronização LAN ao escopo privado local (RFC1918, loopback, CGNAT/Tailscale,
-     * IPv6 ULA ou `.local` mDNS), bloqueando hosts públicos na Internet e link-local metadata (`169.254.x.x`).
+     * Diz se o host fica no escopo privado local (RFC1918, loopback, CGNAT/Tailscale,
+     * IPv6 ULA ou `.local` mDNS). Hosts públicos e link-local metadata (`169.254.x.x`) ficam de fora.
      */
     fun isAllowedLanSyncHost(rawHost: String?): Boolean {
         val host =

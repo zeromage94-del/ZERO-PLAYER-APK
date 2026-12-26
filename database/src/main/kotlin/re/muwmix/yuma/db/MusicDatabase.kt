@@ -460,6 +460,9 @@ abstract class InternalDatabase : RoomDatabase() {
     companion object {
         const val DB_NAME = "song.db"
 
+        /** Versão do esquema desta versão do app: um banco de versão maior não abre nela. */
+        const val SCHEMA_VERSION = CURRENT_VERSION
+
         internal fun allMigrations(context: Context): Array<Migration> {
             // Versions with an explicit chain to CURRENT_VERSION are excluded: Room keeps only one
             // migration per (start, end) pair and prefers the one reaching the highest version, so a

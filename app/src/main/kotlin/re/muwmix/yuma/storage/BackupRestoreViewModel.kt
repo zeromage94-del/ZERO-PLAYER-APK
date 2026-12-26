@@ -10,13 +10,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
-import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.floatPreferencesKey
-import androidx.datastore.preferences.core.intPreferencesKey
-import androidx.datastore.preferences.core.longPreferencesKey
-import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -32,7 +27,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import re.muwmix.yuma.R
+import re.muwmix.yuma.constants.CommunityCustomServerUrlKey
 import re.muwmix.yuma.constants.GeminiApiKeyEncryptedKey
+import re.muwmix.yuma.constants.MonochromeSessionTokenKey
 import re.muwmix.yuma.constants.OpenRouterApiKeyEncryptedKey
 import re.muwmix.yuma.constants.QobuzAppIdKey
 import re.muwmix.yuma.constants.QobuzAppSecretKey
@@ -40,10 +37,11 @@ import re.muwmix.yuma.constants.QobuzUserAuthTokenKey
 import re.muwmix.yuma.constants.SavedAccountsKey
 import re.muwmix.yuma.db.InternalDatabase
 import re.muwmix.yuma.db.MusicDatabase
+import re.muwmix.yuma.db.RestoredDatabaseState
 import re.muwmix.yuma.db.entities.ArtistEntity
 import re.muwmix.yuma.db.entities.Song
 import re.muwmix.yuma.db.entities.SongEntity
-import re.muwmix.yuma.extensions.div
+import re.muwmix.yuma.db.inspectRestoredDatabase
 import re.muwmix.yuma.extensions.zipInputStream
 import re.muwmix.yuma.download.LocalIntegrityReport
 import re.muwmix.yuma.download.LocalLibraryIntegrityChecker
@@ -52,7 +50,6 @@ import re.muwmix.yuma.playback.MusicService
 import re.muwmix.yuma.playback.queue.PersistedQueueFile
 import re.muwmix.yuma.utils.dataStore
 import re.muwmix.yuma.utils.reportException
-import org.xmlpull.v1.XmlPullParser
 import java.io.File
 import java.io.ByteArrayOutputStream
 import java.io.FileInputStream
@@ -63,7 +60,6 @@ import java.io.InputStreamReader
 import java.io.OutputStream
 import java.io.PushbackReader
 import java.io.Reader
-import java.io.StringReader
 import java.util.zip.ZipEntry
 import javax.inject.Inject
 import kotlin.math.roundToInt
@@ -228,10 +224,9 @@ class BackupRestoreViewModel
             viewModelScope.launch(Dispatchers.IO) {
                 val title = context.getString(R.string.backup_in_progress)
                 try {
-                    val includeSettings = BackupCategory.SETTINGS in categories
-                    val includeAccount = BackupCategory.ACCOUNT in categories
+                    // Só "Conta" marcada também precisa do arquivo de preferências: é nele que ela fica.
+                    val includePreferences = BackupCategory.SETTINGS in categories || BackupCategory.ACCOUNT in categories
                     val includeLibrary = BackupCategory.LIBRARY in categories
-                    val settingsExcludedKeys = if (includeAccount) emptySet() else ACCOUNT_PREF_KEYS
                     val dbFile = context.getDatabasePath(InternalDatabase.DB_NAME)
                     val dbFiles =
                         if (includeLibrary) {
@@ -245,7 +240,7 @@ class BackupRestoreViewModel
                             emptyList()
                         }
 
-                    val totalUnits = (if (includeSettings) 1 else 0) + (if (includeLibrary) 1 else 0) + dbFiles.size
+                    val totalUnits = (if (includePreferences) 1 else 0) + (if (includeLibrary) 1 else 0) + dbFiles.size
                     val unitSpan = 100f / totalUnits.coerceAtLeast(1)
                     var completedUnits = 0
                     var lastPercent = -1
@@ -274,10 +269,10 @@ class BackupRestoreViewModel
 
                     context.applicationContext.contentResolver.openOutputStream(uri)?.use { outputStream ->
                         outputStream.buffered().zipOutputStream().use { zipStream ->
-                            if (includeSettings) {
+                            if (includePreferences) {
                                 emit(context.getString(R.string.backup_step_export_settings), indeterminate = true)
                                 zipStream.putNextEntry(ZipEntry(SETTINGS_XML_FILENAME))
-                                writeSettingsToXml(context, zipStream, settingsExcludedKeys)
+                                writeSettingsToXml(context, zipStream, categories)
                                 zipStream.closeEntry()
                                 completedUnits++
                             }
@@ -347,10 +342,9 @@ class BackupRestoreViewModel
             viewModelScope.launch(Dispatchers.IO) {
                 val title = context.getString(R.string.restore_in_progress)
                 try {
-                    val includeSettings = BackupCategory.SETTINGS in categories
-                    val includeAccount = BackupCategory.ACCOUNT in categories
+                    // Só "Conta" marcada também precisa do arquivo de preferências: é nele que ela fica.
+                    val includePreferences = BackupCategory.SETTINGS in categories || BackupCategory.ACCOUNT in categories
                     val includeLibrary = BackupCategory.LIBRARY in categories
-                    val settingsExcludedKeys = if (includeAccount) emptySet() else ACCOUNT_PREF_KEYS
                     emitProgress(
                         title = title,
                         step = context.getString(R.string.restore_step_verifying),
@@ -381,7 +375,7 @@ class BackupRestoreViewModel
 
                     val restoreEntries =
                         entryNames.filter { name ->
-                            (includeSettings && (name == SETTINGS_XML_FILENAME || name == SETTINGS_FILENAME)) ||
+                            (includePreferences && (name == SETTINGS_XML_FILENAME || name == SETTINGS_FILENAME)) ||
                                 (
                                     includeLibrary && (
                                         name == InternalDatabase.DB_NAME ||
@@ -404,13 +398,12 @@ class BackupRestoreViewModel
                     }
 
                     completedUnits++
-                    // O banco atual só é fechado e trocado depois que o backup foi lido inteiro.
+                    // Nada do que está em uso é trocado antes de o backup ter sido lido inteiro e conferido.
                     val currentDbFile = context.getDatabasePath(InternalDatabase.DB_NAME)
-                    val stagedDir = currentDbFile.resolveSibling("restore_staging")
-                    if (includeLibrary) {
-                        stagedDir.deleteRecursively()
-                        check(stagedDir.mkdirs()) { "Could not create ${stagedDir.name}" }
-                    }
+                    val stagedDir = currentDbFile.resolveSibling(STAGING_DIR)
+                    stagedDir.deleteRecursively()
+                    check(stagedDir.mkdirs()) { "Could not create ${stagedDir.name}" }
+                    val restoredPreferences = LinkedHashMap<Preferences.Key<*>, Any>()
 
                     var totalRestoredBytes = 0L
                     context.applicationContext.contentResolver.openInputStream(uri)?.use { stream ->
@@ -426,16 +419,18 @@ class BackupRestoreViewModel
                                 when (name) {
                                     SETTINGS_XML_FILENAME -> {
                                         emit(context.getString(R.string.restore_step_restoring_settings), indeterminate = true)
-                                        totalRestoredBytes += restoreSettingsFromXml(context, zip, settingsExcludedKeys, remainingBudget)
+                                        val xml = readBoundedBytes(zip, minOf(remainingBudget, MAX_SETTINGS_XML_BYTES.toLong()).toInt().coerceAtLeast(0))
+                                        totalRestoredBytes += xml.size
+                                        restoredPreferences += parseSettingsXml(xml.toString(Charsets.UTF_8))
                                     }
 
                                     SETTINGS_FILENAME -> {
                                         emit(context.getString(R.string.restore_step_restoring_settings), indeterminate = true)
-                                        val settingsDir = context.filesDir / "datastore"
-                                        if (!settingsDir.exists()) settingsDir.mkdirs()
-                                        (settingsDir / SETTINGS_FILENAME).outputStream().use { out ->
+                                        val legacySettings = stagedDir.resolve(SETTINGS_FILENAME)
+                                        legacySettings.outputStream().use { out ->
                                             totalRestoredBytes += copyBounded(zip, out, minOf(remainingBudget, MAX_SETTINGS_XML_BYTES.toLong()))
                                         }
+                                        restoredPreferences += readPreferencesFile(legacySettings)
                                     }
 
                                     InternalDatabase.DB_NAME,
@@ -455,13 +450,23 @@ class BackupRestoreViewModel
                     }
 
                     if (includeLibrary) {
+                        when (inspectRestoredDatabase(stagedDir.resolve(InternalDatabase.DB_NAME))) {
+                            RestoredDatabaseState.READY -> Unit
+                            RestoredDatabaseState.DAMAGED -> throw IOException(context.getString(R.string.restore_corrupted))
+                            RestoredDatabaseState.FROM_NEWER_APP -> throw IOException(context.getString(R.string.restore_newer_version))
+                        }
+                    }
+                    if (restoredPreferences.isNotEmpty()) {
+                        context.dataStore.edit { prefs -> prefs.restoreFrom(restoredPreferences, categories) }
+                    }
+
+                    if (includeLibrary) {
                         emit(context.getString(R.string.restore_step_stopping_playback), indeterminate = true)
                         runCatching { context.stopService(Intent(context, MusicService::class.java)) }
                         runCatching { database.awaitIdle() }
                         runCatching { database.checkpoint() }
                         runCatching { database.close() }
                         replaceDatabaseFiles(currentDbFile, stagedDir)
-                        stagedDir.deleteRecursively()
                         completedUnits++
                     }
 
@@ -481,6 +486,7 @@ class BackupRestoreViewModel
                     } catch (_: Exception) {
                     }
 
+                    stagedDir.deleteRecursively()
                     _backupRestoreProgress.value = null
                     _restoreOutcome.value = RestoreOutcome.Success
                     context.restartApp()
@@ -494,6 +500,8 @@ class BackupRestoreViewModel
                         Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                     }
                 } finally {
+                    // Guarda partes do backup, que podem ter credenciais.
+                    context.getDatabasePath(InternalDatabase.DB_NAME).resolveSibling(STAGING_DIR).deleteRecursively()
                     _backupRestoreProgress.value = null
                 }
             }
@@ -502,7 +510,7 @@ class BackupRestoreViewModel
         private suspend fun writeSettingsToXml(
             context: Context,
             outputStream: java.io.OutputStream,
-            excludedKeyNames: Set<String> = emptySet(),
+            categories: Set<BackupCategory>,
         ) {
             val prefs =
                 context.dataStore.data
@@ -515,7 +523,7 @@ class BackupRestoreViewModel
             serializer.startTag(null, "Settings")
 
             for ((key, value) in prefs) {
-                if (key.name in excludedKeyNames) continue
+                if (!belongsToBackup(key.name, categories)) continue
                 val tagName =
                     when (value) {
                         is Boolean -> "boolean"
@@ -546,116 +554,6 @@ class BackupRestoreViewModel
             serializer.endTag(null, "ArchiveTuneBackup")
             serializer.endDocument()
             serializer.flush()
-        }
-
-        private suspend fun restoreSettingsFromXml(
-            context: Context,
-            inputStream: InputStream,
-            excludedKeyNames: Set<String> = emptySet(),
-            remainingBudget: Long = MAX_SETTINGS_XML_BYTES.toLong(),
-        ): Long {
-            val rawBytes = readBoundedBytes(inputStream, minOf(remainingBudget, MAX_SETTINGS_XML_BYTES.toLong()).toInt().coerceAtLeast(0))
-            val content = rawBytes.toString(Charsets.UTF_8)
-            if (content.isBlank()) return rawBytes.size.toLong()
-
-            val parser = android.util.Xml.newPullParser()
-            runCatching { parser.setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false) }
-            runCatching { parser.setFeature(XmlPullParser.FEATURE_VALIDATION, false) }
-            parser.setInput(StringReader(content))
-
-            var eventType = parser.eventType
-            val booleans = LinkedHashMap<String, Boolean>()
-            val ints = LinkedHashMap<String, Int>()
-            val longs = LinkedHashMap<String, Long>()
-            val floats = LinkedHashMap<String, Float>()
-            val strings = LinkedHashMap<String, String>()
-            val stringSets = LinkedHashMap<String, Set<String>>()
-
-            while (eventType != XmlPullParser.END_DOCUMENT) {
-                if (eventType == XmlPullParser.START_TAG) {
-                    val name = parser.name
-                    val keyName = parser.getAttributeValue(null, "name")
-
-                    if (keyName != null && keyName !in excludedKeyNames) {
-                        when (name) {
-                            "boolean" -> {
-                                val value = parser.getAttributeValue(null, "value")?.toBoolean()
-                                if (value != null) {
-                                    booleans[keyName] = value
-                                }
-                            }
-
-                            "int" -> {
-                                val value = parser.getAttributeValue(null, "value")?.toIntOrNull()
-                                if (value != null) {
-                                    ints[keyName] = value
-                                }
-                            }
-
-                            "long" -> {
-                                val value = parser.getAttributeValue(null, "value")?.toLongOrNull()
-                                if (value != null) {
-                                    longs[keyName] = value
-                                }
-                            }
-
-                            "float" -> {
-                                val value = parser.getAttributeValue(null, "value")?.toFloatOrNull()
-                                if (value != null) {
-                                    floats[keyName] = value
-                                }
-                            }
-
-                            "string" -> {
-                                val value = parser.getAttributeValue(null, "value")
-                                if (value != null) {
-                                    strings[keyName] = value
-                                }
-                            }
-
-                            "string-set" -> {
-                                val values = LinkedHashSet<String>()
-                                while (true) {
-                                    val next = parser.next()
-                                    if (next == XmlPullParser.START_TAG && parser.name == "item") {
-                                        values.add(parser.nextText())
-                                        continue
-                                    }
-                                    if (next == XmlPullParser.END_TAG && parser.name == "string-set") {
-                                        break
-                                    }
-                                    if (next == XmlPullParser.END_DOCUMENT) {
-                                        break
-                                    }
-                                }
-                                stringSets[keyName] = values
-                            }
-                        }
-                    }
-                }
-                eventType = parser.next()
-            }
-
-            if (
-                booleans.isEmpty() &&
-                ints.isEmpty() &&
-                longs.isEmpty() &&
-                floats.isEmpty() &&
-                strings.isEmpty() &&
-                stringSets.isEmpty()
-            ) {
-                return rawBytes.size.toLong()
-            }
-
-            context.dataStore.edit { prefs ->
-                booleans.forEach { (k, v) -> prefs[booleanPreferencesKey(k)] = v }
-                ints.forEach { (k, v) -> prefs[intPreferencesKey(k)] = v }
-                longs.forEach { (k, v) -> prefs[longPreferencesKey(k)] = v }
-                floats.forEach { (k, v) -> prefs[floatPreferencesKey(k)] = v }
-                strings.forEach { (k, v) -> prefs[stringPreferencesKey(k)] = v }
-                stringSets.forEach { (k, v) -> prefs[stringSetPreferencesKey(k)] = v }
-            }
-            return rawBytes.size.toLong()
         }
 
         private fun normalizeCsvHeaderCell(value: String): String =
@@ -914,6 +812,7 @@ class BackupRestoreViewModel
             const val SETTINGS_FILENAME = "settings.preferences_pb"
             const val SETTINGS_XML_FILENAME = "settings.xml"
             private const val BUFFER_SIZE = 64 * 1024
+            private const val STAGING_DIR = "restore_staging"
             internal const val MAX_BACKUP_ENTRIES = 64
             internal const val MAX_SETTINGS_XML_BYTES = 4 * 1024 * 1024 // 4 MB
             internal const val MAX_RESTORE_TOTAL_BYTES = 256L * 1024 * 1024 // 256 MB
@@ -999,6 +898,9 @@ class BackupRestoreViewModel
                     QobuzAppIdKey.name,
                     QobuzAppSecretKey.name,
                     QobuzUserAuthTokenKey.name,
+                    MonochromeSessionTokenKey.name,
+                    // O endereço de um servidor próprio pode levar a chave de acesso dentro dele.
+                    CommunityCustomServerUrlKey.name,
                     OpenRouterApiKeyEncryptedKey.name,
                     GeminiApiKeyEncryptedKey.name,
                 )

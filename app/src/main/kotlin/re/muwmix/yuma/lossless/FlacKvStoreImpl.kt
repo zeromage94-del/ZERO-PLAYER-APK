@@ -9,12 +9,12 @@ import re.muwmix.yuma.utils.getAsync
 
 class FlacKvStoreImpl(private val context: Context) : FlacKvStore {
     override suspend fun get(key: String): String? {
-        val prefKey = stringPreferencesKey("flac_kv_$key")
+        val prefKey = stringPreferencesKey(KEY_PREFIX + key)
         return context.dataStore.getAsync(prefKey)
     }
 
     override suspend fun put(key: String, value: String?) {
-        val prefKey = stringPreferencesKey("flac_kv_$key")
+        val prefKey = stringPreferencesKey(KEY_PREFIX + key)
         context.dataStore.edit { prefs ->
             if (value == null) {
                 prefs.remove(prefKey)
@@ -22,5 +22,10 @@ class FlacKvStoreImpl(private val context: Context) : FlacKvStore {
                 prefs[prefKey] = value
             }
         }
+    }
+
+    companion object {
+        /** Aqui ficam o token colado, o login e o App Secret do Qobuz: o backup trata o prefixo inteiro como conta. */
+        const val KEY_PREFIX = "flac_kv_"
     }
 }
