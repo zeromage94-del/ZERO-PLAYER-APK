@@ -3,6 +3,18 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.72
+- **Letras padronizadas em palavra por palavra e texto puro mais claro:**
+  - **Prioridade real a palavra por palavra:** o `LyricsHelper` não interrompe mais cedo quando o provedor #1 devolve apenas frase inteira, consultando também o `Unison` na janela curta para preferir sincronização palavra por palavra sempre que disponível.
+  - **Upgrade automático das faixas baixadas:** músicas com letra salva apenas por frase inteira (inclusive downloads FLAC antigos vindos do LrcLib) agora tentam upgrade automático em segundo plano (1× por faixa) para palavra por palavra, preservando edições manuais e mantendo a letra atual se não houver versão melhor.
+  - **Novos downloads FLAC já com palavra por palavra:** o `FlacLyricsSidecar` tenta `YouLyPlus` e `Unison` antes do `LrcLib`, salvando a letra palavra por palavra no Room e gravando `.lrc` limpo ao lado do arquivo.
+  - **Fim do efeito "texto todo selecionado/lido":** letras sem sincronização agora exibem o aviso discreto *"Letra sem sincronização"* no topo e usam opacidade suavizada para se distinguir das linhas ativas/lidas.
+- **Correções de GPU Vulkan, RAM nativa, `StrictMode` e Downloads (Android 17 / Galaxy S25+):**
+  - **Shaders AGSL & Blur Vulkan:** uniforms de cor corrigidos para `half4` canônico em `AmbientBackdrop` e `AvatarBackdropGlow` (que também passa a usar `repeatOnLifecycle(RESUMED)` + `delay(33ms)` economizando bateria em telas LTPO), além de quantização em degraus de 2 px no blur de letras (`LyricsBlurEffectCache`, máximo 16 pipelines GPU).
+  - **Limpeza de RAM nativa em `onTrimMemory`:** liberação automática de `BlurEffectCache` (agora limitado a 24 entradas) e `LyricsBlurEffectCache` quando o app entra em segundo plano ou sob pressão de memória.
+  - **Zero `StrictMode` DiskRead na troca de faixa e no boot:** `registerCacheListenersForMediaItem` movido para `Dispatchers.IO`, `QueuePersistenceStore` com `filesDir` preguiçoso fora da Main Thread e `PerformanceTelemetry` lendo taxa de atualização pelo `display` da `Activity`.
+  - **`Limpar órfãos` até 6× mais rápido + polimento visual:** verificação paralela limitada (8 workers) dos cabeçalhos FLAC em `OfflineConsistencyAuditor`, correção do literal `100%` no Snackbar e botão *"Tentar baixar X faixas fallback em FLAC"* sem truncamento.
+
 ## 2.0.71
 - **Reprodução offline instantânea (0 ms de rede):**
   - Faixas explicitamente baixadas no cache offline do YouTube Music (incluindo faixas de fallback) agora tocam direto do disco mesmo com a fonte principal configurada em FLAC, sem aguardar tentativas online no Qobuz/Monochrome/Comunidade.

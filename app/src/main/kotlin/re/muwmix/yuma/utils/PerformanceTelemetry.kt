@@ -260,7 +260,12 @@ object PerformanceTelemetry {
     }
 
     private fun updateRefreshRate(context: Context) {
-        val display = context.getSystemService(DisplayManager::class.java)?.getDisplay(Display.DEFAULT_DISPLAY) ?: return
+        val display =
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R && context is Activity) {
+                context.display
+            } else {
+                context.getSystemService(DisplayManager::class.java)?.getDisplay(Display.DEFAULT_DISPLAY)
+            } ?: return
         frameStats.setRefreshRate(display.refreshRate.toDouble())
     }
 

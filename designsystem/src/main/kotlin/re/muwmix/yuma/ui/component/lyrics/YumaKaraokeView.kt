@@ -799,13 +799,27 @@ private fun maxScrollDurationSec(deltaPx: Float, baseSecs: Double): Double =
         scrollDurationSec(MAX_SCROLL_STAGGER_REL, deltaPx, baseSecs),
     )
 
+/** Libera o cache de RenderEffect de blur das letras em eventos de memória baixa / background. */
+fun clearLyricsBlurEffectCache() {
+    LyricsBlurEffectCache.clear()
+}
+
 /** Cache compacto de RenderEffect de blur das linhas de letra (evita recriar objetos GPU em 120 Hz). */
 private object LyricsBlurEffectCache {
+    private const val MAX_ENTRIES = 16
     private val cache = ConcurrentHashMap<Int, RenderEffect>()
+
+    fun clear() {
+        cache.clear()
+    }
 
     fun get(radiusPx: Float): RenderEffect? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || radiusPx < 0.5f) return null
-        val key = radiusPx.roundToInt().coerceIn(1, 64)
+        // Quantiza em degraus de 2 px para manter no máximo ~16 pipelines Vulkan compilados na GPU.
+        val key = (((radiusPx / 2f).roundToInt()).coerceAtLeast(1) * 2).coerceIn(2, 32)
+        if (cache.size >= MAX_ENTRIES && !cache.containsKey(key)) {
+            cache.clear()
+        }
         return cache.getOrPut(key) {
             val r = key.toFloat()
             android.graphics.RenderEffect

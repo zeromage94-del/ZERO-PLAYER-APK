@@ -337,6 +337,27 @@ class LyricsDelegateTranslationAndOfflineTest {
     }
 
     @Test
+    fun `line synced remote lyrics from LrcLib are upgraded to word synced lyrics`() = runTest(testDispatcher) {
+        val delegate = createDelegate(backgroundScope)
+        val cached = LyricsEntity(id = "track_1", lyrics = LINE_SYNCED_LRC, source = LyricsEntity.Source.REMOTE.value)
+        lyricsRepository.stored["track_1"] = cached
+        coEvery { lyricsHelper.getLyrics(any(), any(), true) } returns WORD_SYNCED_TTML
+
+        delegate.onCurrentLyricsUpdated(
+            cached = cached,
+            audioPlayer = null,
+            playbackProgressMs = 0L,
+            expectedMediaId = "track_1",
+            generation = delegate.currentGeneration,
+        )
+        runCurrent()
+        advanceUntilIdle()
+
+        assertEquals(WORD_SYNCED_TTML, lyricsRepository.stored["track_1"]?.lyrics)
+        assertEquals(LyricsEntity.Source.REMOTE.value, lyricsRepository.stored["track_1"]?.source)
+    }
+
+    @Test
     fun `saved plain lyrics are replaced by synced ones with a fresh search`() = runTest(testDispatcher) {
         val delegate = createDelegate(backgroundScope)
         lyricsRepository.stored["track_1"] =

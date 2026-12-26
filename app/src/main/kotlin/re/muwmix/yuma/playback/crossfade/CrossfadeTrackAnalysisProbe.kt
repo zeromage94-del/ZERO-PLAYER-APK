@@ -81,7 +81,10 @@ internal fun MusicService.isTrackFullyCached(mediaId: String): Boolean =
 internal fun MusicService.registerCacheListenerForKey(key: String) {
     if (key.isBlank()) return
     if (registeredCacheKeys.add(key)) {
-        runCatching { downloadCache.addListener(key, automixCacheListener) }
+        // Evita DiskRead na Main Thread (StrictMode) durante onMediaItemTransition.
+        scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { downloadCache.addListener(key, automixCacheListener) }
+        }
     }
 }
 

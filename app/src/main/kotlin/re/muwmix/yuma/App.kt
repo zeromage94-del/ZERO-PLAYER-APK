@@ -182,7 +182,11 @@ class App :
                 maxCacheSize = memoryCache?.maxSize ?: 0L,
                 trimCacheToSize = { targetSize -> memoryCache?.trimToSize(targetSize) },
                 clearCache = { memoryCache?.clear() },
-                clearCoverCache = { re.muwmix.yuma.download.FlacDownloadWorker.clearCoverCache() },
+                clearCoverCache = {
+                    re.muwmix.yuma.download.FlacDownloadWorker.clearCoverCache()
+                    re.muwmix.yuma.ui.component.BlurEffectCache.clear()
+                    re.muwmix.yuma.ui.component.lyrics.clearLyricsBlurEffectCache()
+                },
             )
         // O WebView do BotGuard ocupa um processo inteiro; em segundo plano ele só apressa o sistema a matar o app.
         if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {

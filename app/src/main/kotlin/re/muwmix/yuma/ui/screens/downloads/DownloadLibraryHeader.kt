@@ -170,6 +170,7 @@ internal fun DownloadedSummaryHeader(
                         fallbackUpgradeCount,
                         fallbackUpgradeCount,
                     ),
+                    maxLines = 2,
                 )
             }
         }
@@ -180,10 +181,16 @@ internal fun DownloadedSummaryHeader(
 private fun ActionLabel(
     icon: Int,
     text: String,
+    maxLines: Int = 1,
 ) {
     Icon(painter = painterResource(icon), contentDescription = null, modifier = Modifier.size(20.dp))
     Spacer(Modifier.width(8.dp))
-    Text(text = text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Text(
+        text = text,
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+    )
 }
 
 @Composable

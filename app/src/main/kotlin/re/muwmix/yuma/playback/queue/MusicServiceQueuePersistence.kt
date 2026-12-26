@@ -22,7 +22,7 @@ import java.io.Serializable
 internal fun MusicService.createQueuePersistenceStore(): QueuePersistenceStore {
     val service = this
     return QueuePersistenceStore(
-        filesDir = filesDir,
+        filesDirProvider = { service.filesDir },
         dataStore = dataStore,
         scope = scope,
         database = database,

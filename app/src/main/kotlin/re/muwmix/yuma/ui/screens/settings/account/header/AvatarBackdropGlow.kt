@@ -12,7 +12,6 @@ import android.graphics.RuntimeShader
 import android.graphics.Shader
 import android.os.Build
 import androidx.annotation.RequiresApi
-import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -32,7 +31,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import org.intellij.lang.annotations.Language
+import re.muwmix.yuma.LocalAnimationsDisabled
 import kotlin.math.exp
 
 // ==========================================
@@ -46,7 +51,7 @@ private const val GLOW_SPEED = GLOW_LOOP_DISTANCE / GLOW_LOOP_DURATION_MS
 private const val AVATAR_WARP_SHADER = """
 uniform float2 resolution;
 uniform float time;
-layout(color) uniform float4 baseColor;
+layout(color) uniform half4 baseColor;
 uniform float hasAvatar;
 uniform shader avatarTex;
 
@@ -187,7 +192,7 @@ half4 main(float2 fragCoord) {
         vec2 sampleUv = clamp((domeUv * 0.85) + 0.5, 0.0, 1.0);
         color = float3(avatarTex.eval(sampleUv * resolution).rgb) + dither;
     } else {
-        color = baseColor.rgb;
+        color = float3(baseColor.rgb);
     }
 
     return half4(float4(color * alpha, alpha));
@@ -225,16 +230,20 @@ private fun AgslBackdropGlow(
     modifier: Modifier = Modifier,
 ) {
     val currentTimeState = rememberSaveable { mutableFloatStateOf(0f) }
+    val animationsDisabled = LocalAnimationsDisabled.current
+    val lifecycleOwner = LocalLifecycleOwner.current
 
-    LaunchedEffect(isPaused) {
-        if (isPaused) return@LaunchedEffect
+    LaunchedEffect(lifecycleOwner, isPaused, animationsDisabled) {
+        if (isPaused || animationsDisabled) return@LaunchedEffect
 
-        var lastFrameMs = withInfiniteAnimationFrameMillis { it }
-        while (true) {
-            withInfiniteAnimationFrameMillis { frameMs ->
-                val delta = (frameMs - lastFrameMs).coerceAtLeast(0L)
-                lastFrameMs = frameMs
-                currentTimeState.floatValue = (currentTimeState.floatValue + delta * GLOW_SPEED) % GLOW_LOOP_DISTANCE
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            var lastNanos = System.nanoTime()
+            while (isActive) {
+                delay(33L)
+                val nowNanos = System.nanoTime()
+                val deltaMs = ((nowNanos - lastNanos) / 1_000_000f).coerceIn(0f, 250f)
+                lastNanos = nowNanos
+                currentTimeState.floatValue = (currentTimeState.floatValue + deltaMs * GLOW_SPEED) % GLOW_LOOP_DISTANCE
             }
         }
     }

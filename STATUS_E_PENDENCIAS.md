@@ -1,6 +1,6 @@
 # ZERO PLAYER (Android): status e pendências
 
-Atualizado em 26/12/2026. Branch `main`, versão 2.0.71 (versionCode 100).
+Atualizado em 26/12/2026. Branch `main`, versão 2.0.72 (versionCode 101).
 O que mudou em cada versão está em `RELEASE_NOTES.md`. A seção 4 guarda o histórico até a 1.4.8.
 
 ## 0. Evolução recente: versões 2.0.58 a 2.0.68 (versionCode 87–97)
@@ -17,6 +17,11 @@ Resumo consolidado (detalhes completos por versão em `RELEASE_NOTES.md`):
   - `CarVoiceMusicFilter` bloqueia podcasts, episódios com data no artista, programas em alfabetos não-latinos em buscas latinas, comentários/reações e edições `slowed` não solicitadas, priorizando downloads offline FLAC e playlists salvas.
   - Streaming leve do YouTube (~128 kbps) no Modo Carro ativo por padrão (faixas baixadas continuam 100% offline FLAC), pausa de letras em segundo plano no Modo Carro, janelas maiores no wake-word e debounce de 750 ms nos widgets Glance.
   - Verificação local da `v2.0.68`: **1.485 testes unitários passando (0 falhas)**, `:app:lintGmsMobileUniversalDebug` limpo e `:app:assembleGmsMobileUniversalRelease` (53,94 MB) compilado; Release `v2.0.68` publicada no GitHub Releases com os 4 APKs assinados.
+
+## 0.4 Versão 2.0.72 (versionCode 101): letras palavra-por-palavra e correções S25+ / Android 17 (26/12/2026)
+
+- **Letras:** prioridade real para palavra por palavra (`LyricsHelper`), upgrade 1× em segundo plano de letras `REMOTE` por linha para palavra por palavra (`LyricsDelegate`), `FlacLyricsSidecar` consultando `YouLyPlus` → `Unison` → `LrcLib` com conversão `.lrc` limpa, e `PlainLyricsView` com aviso *"Letra sem sincronização"* e opacidade suavizada.
+- **S25+ / Android 17 (via ADB):** uniforms AGSL `half4` em `AmbientBackdrop`/`AvatarBackdropGlow` (+ loop LTPO `delay(33ms)`), caches `BlurEffectCache`/`LyricsBlurEffectCache` limitados e limpos em `onTrimMemory`, remoção de DiskReads da Main Thread em `CrossfadeTrackAnalysisProbe`/`QueuePersistenceStore`, `PerformanceTelemetry` usando `activity.display`, auditoria de órfãos paralela (8 workers), `100%` corrigido no Snackbar e botão de fallback sem truncamento.
 
 ## 0.3 Versão 2.0.71 (versionCode 100): hotfix offline e Downloads (26/12/2026)
 

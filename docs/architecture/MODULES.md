@@ -1,6 +1,6 @@
 # Zero Player Module Directory & Dependency Graph
 
-This document serves as the official reference for the modular structure of Zero Player (`v2.0.71`, based on YumaPlayer). It defines module categories, layer responsibilities, and explicit dependency rules to maintain architectural integrity and prevent circular dependencies.
+This document serves as the official reference for the modular structure of Zero Player (`v2.0.72`, based on YumaPlayer). It defines module categories, layer responsibilities, and explicit dependency rules to maintain architectural integrity and prevent circular dependencies.
 
 ---
 

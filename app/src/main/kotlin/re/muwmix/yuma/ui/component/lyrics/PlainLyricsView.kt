@@ -19,17 +19,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import re.muwmix.yuma.R
 
 @Immutable
 internal data class PlainLyrics(
@@ -69,6 +73,20 @@ internal fun PlainLyricsView(
         contentPadding = contentPadding,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        item(key = "plain_lyrics_notice", contentType = "plain_lyrics_notice") {
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = textColor.copy(alpha = 0.10f),
+                modifier = Modifier.padding(bottom = 12.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.lyrics_unsynced_notice),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = textColor.copy(alpha = 0.72f),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                )
+            }
+        }
         items(
             items = lines.items,
             key = { line -> line.itemId },
@@ -99,7 +117,8 @@ internal fun PlainLyricLineItem(
         if (selected) {
             MaterialTheme.colorScheme.primary
         } else {
-            textColor
+            // Opacidade suavizada diferencia texto puro de letras sincronizadas já lidas (100% acesas).
+            textColor.copy(alpha = 0.80f)
         }
 
     val modifier = Modifier

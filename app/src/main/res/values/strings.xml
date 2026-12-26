@@ -1982,7 +1982,8 @@
     <string name="downloads_clean_orphans">Clean orphans</string>
     <string name="downloads_clean_orphans_running">Checking…</string>
     <string name="downloads_clean_orphans_result">Cleaned %1$d orphan record(s) and %2$d temporary file(s)</string>
-    <string name="downloads_clean_orphans_clean">Offline library is already 100%% consistent</string>
+    <string name="downloads_clean_orphans_clean">Offline library is already 100% consistent</string>
+    <string name="lyrics_unsynced_notice">Unsynced lyrics</string>
     <string name="downloads_queue_expand">Expand queue</string>
     <string name="downloads_queue_collapse">Collapse queue</string>
     <string name="downloads_queue_pause">Pause FLAC queue</string>

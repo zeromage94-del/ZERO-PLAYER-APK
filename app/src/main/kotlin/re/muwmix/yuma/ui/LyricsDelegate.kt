@@ -251,7 +251,7 @@ class LyricsDelegate(
         ) {
             Timber.tag("LyricsDelegate").i("Letra salva é de outra versão (faixa %d s); buscando de novo", trackDurationSec)
             fetchLyrics(replacingOtherVersion = true)
-        } else if (!isSynced && cached.source in PLAIN_UPGRADE_SOURCES &&
+        } else if (lyricsJob?.isActive != true && !isSynced && cached.source in PLAIN_UPGRADE_SOURCES &&
             plainUpgradeChecked.add(expectedMediaId)
         ) {
             // Letra salva sem tempos (tag do FLAC ou provedor só com texto): a tela mostra todas as linhas
@@ -259,13 +259,14 @@ class LyricsDelegate(
             // tempos só é trocada se vier uma com tempos.
             Timber.tag("LyricsDelegate").i("Letra salva sem tempos; procurando uma sincronizada")
             fetchLyrics(replacingOtherVersion = true, onlySynced = true)
-        } else if (isSynced && cached.source == LyricsEntity.Source.EMBEDDED.value &&
+        } else if (lyricsJob?.isActive != true && isSynced && cached.source in WORD_UPGRADE_SOURCES &&
             !LrcParser.hasWordSyncedLyrics(raw) &&
             wordUpgradeChecked.add(expectedMediaId)
         ) {
-            // Letra do arquivo local só com tempos por linha: procura uma palavra por palavra (que
-            // acompanha a voz), uma vez por faixa. A do arquivo só é trocada se vier uma com tempos por palavra.
-            Timber.tag("LyricsDelegate").i("Letra do arquivo só por linha; procurando uma palavra por palavra")
+            // Letra salva (arquivo local ou remota por linha, ex.: LrcLib de download FLAC) só com
+            // tempos por linha: procura uma palavra por palavra (YouLyPlus/Unison) uma vez por faixa,
+            // mantendo a atual na tela caso não exista versão palavra por palavra.
+            Timber.tag("LyricsDelegate").i("Letra salva só por linha (%s); procurando palavra por palavra", cached.source)
             fetchLyrics(replacingOtherVersion = true, onlyWordSynced = true)
         }
     }
@@ -503,6 +504,10 @@ class LyricsDelegate(
             LyricsEntity.Source.REMOTE.value,
             LyricsEntity.Source.EMBEDDED.value,
         )
+        val WORD_UPGRADE_SOURCES = setOf(
+            LyricsEntity.Source.EMBEDDED.value,
+            LyricsEntity.Source.REMOTE.value,
+        )
     }
 
     fun fetchLyrics(
@@ -520,6 +525,9 @@ class LyricsDelegate(
 
         if (force) {
             lyricsHelper.clearCache()
+        }
+        if (!onlySynced && !onlyWordSynced) {
+            wordUpgradeChecked.add(trackUrl)
         }
 
         val generation = lyricsFetchGeneration.incrementAndGet()

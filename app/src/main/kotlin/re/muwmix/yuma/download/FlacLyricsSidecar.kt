@@ -6,9 +6,13 @@ import re.muwmix.yuma.constants.AutoDownloadLyricsWithFlacKey
 import re.muwmix.yuma.db.MusicDatabase
 import re.muwmix.yuma.db.entities.LyricsEntity
 import re.muwmix.yuma.lrclib.LrcLib
+import re.muwmix.yuma.lyrics.parsing.LrcParser
+import re.muwmix.yuma.unison.Unison
 import re.muwmix.yuma.utils.PreferenceStore
+import re.muwmix.yuma.youlyplus.YouLyPlus
 import timber.log.Timber
 import java.io.File
+import java.util.Locale
 
 /**
  * Busca e salva letras sincronizadas (`.lrc` + Room [LyricsEntity]) junto com downloads FLAC
@@ -35,13 +39,15 @@ internal object FlacLyricsSidecar {
         lyrics: String,
     ): Boolean {
         if (!isUsefulLyrics(lyrics) || baseName.isBlank()) return false
+        val sidecarText = toExternalLrcText(lyrics)
+        if (!isUsefulLyrics(sidecarText)) return false
         return when (target) {
             is AlbumFolder.FileFolder -> {
                 if (!target.writable) return false
                 runCatching {
                     val file = File(target.dir, "$baseName.lrc")
                     if (!file.exists() || file.length() == 0L) {
-                        file.writeText(lyrics, Charsets.UTF_8)
+                        file.writeText(sidecarText, Charsets.UTF_8)
                     }
                     true
                 }.getOrDefault(false)
@@ -55,7 +61,7 @@ internal object FlacLyricsSidecar {
                     if (existing != null && existing.length() > 0L) return true
                     val saved =
                         target.write(baseName = baseName, ext = "lrc", mime = "text/plain") { out ->
-                            out.write(lyrics.toByteArray(Charsets.UTF_8))
+                            out.write(sidecarText.toByteArray(Charsets.UTF_8))
                         }
                     saved.bytes > 0L
                 }.getOrDefault(false)
@@ -65,8 +71,26 @@ internal object FlacLyricsSidecar {
         }
     }
 
+    /** Converte TTML (salvo no Room para palavra-por-palavra) em LRC padrão para o arquivo sidecar `.lrc`. */
+    private fun toExternalLrcText(raw: String): String {
+        val trimmed = raw.trim()
+        if (!LrcParser.isTtml(trimmed)) return trimmed
+        val entries = runCatching { LrcParser.parseTtml(trimmed) }.getOrDefault(emptyList())
+        val lines =
+            entries
+                .filter { !it.isInstrumental && it.text.isNotBlank() && it.time >= 0L }
+                .map { entry ->
+                    val min = entry.time / 60_000L
+                    val sec = (entry.time % 60_000L) / 1_000L
+                    val cs = (entry.time % 1_000L) / 10L
+                    String.format(Locale.US, "[%02d:%02d.%02d] %s", min, sec, cs, entry.text.trim())
+                }
+        return if (lines.isNotEmpty()) lines.joinToString("\n") else trimmed
+    }
+
     /**
-     * Busca a letra (Room primeiro, depois uma única requisição ao LrcLib) e persiste no Room.
+     * Busca a letra (Room primeiro, depois YouLyPlus -> Unison para palavra-por-palavra, com fallback
+     * para LrcLib) e persiste no Room.
      * Deve ser chamado fora do `diskWriteSemaphore` (em paralelo com o download de áudio) para
      * nunca bloquear o slot de escrita em disco com I/O de rede.
      */
@@ -85,13 +109,45 @@ internal object FlacLyricsSidecar {
             if (isUsefulLyrics(existing)) {
                 return existing!!.trim()
             }
+            val safeDuration = durationSeconds.takeIf { it > 0 } ?: -1
             val fetched =
                 withTimeoutOrNull(timeoutMs) {
-                    LrcLib.getLyrics(
-                        title = title,
-                        artist = artist,
-                        duration = durationSeconds.takeIf { it > 0 } ?: -1,
-                    ).getOrNull()
+                    var bestLineSynced: String? = null
+                    val youLy =
+                        runCatching {
+                            YouLyPlus.getLyrics(
+                                title = title,
+                                artist = artist,
+                                album = null,
+                                durationSeconds = safeDuration,
+                            ).getOrNull()
+                        }.getOrNull()?.trim()
+                    if (isUsefulLyrics(youLy)) {
+                        if (LrcParser.hasWordSyncedLyrics(youLy!!)) return@withTimeoutOrNull youLy
+                        if (LrcParser.isLineSyncedLrc(youLy) || LrcParser.isTtml(youLy)) bestLineSynced = youLy
+                    }
+                    val unison =
+                        runCatching {
+                            Unison.getLyrics(
+                                videoId = songId,
+                                title = title,
+                                artist = artist,
+                                album = null,
+                                durationSeconds = safeDuration,
+                            ).getOrNull()
+                        }.getOrNull()?.trim()
+                    if (isUsefulLyrics(unison)) {
+                        if (LrcParser.hasWordSyncedLyrics(unison!!)) return@withTimeoutOrNull unison
+                        if (bestLineSynced == null && (LrcParser.isLineSyncedLrc(unison) || LrcParser.isTtml(unison))) {
+                            bestLineSynced = unison
+                        }
+                    }
+                    bestLineSynced
+                        ?: LrcLib.getLyrics(
+                            title = title,
+                            artist = artist,
+                            duration = safeDuration,
+                        ).getOrNull()?.trim()
                 }
             if (!isUsefulLyrics(fetched)) return null
             val clean = fetched!!.trim()

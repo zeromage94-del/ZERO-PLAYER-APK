@@ -82,13 +82,29 @@ internal data class QueueSaveSnapshot(
 }
 
 internal class QueuePersistenceStore(
-    private val filesDir: File,
+    private val filesDirProvider: () -> File,
     private val dataStore: DataStore<Preferences>,
     private val scope: CoroutineScope,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val database: MusicDatabase? = null,
     private val delegate: Delegate,
 ) {
+    constructor(
+        filesDir: File,
+        dataStore: DataStore<Preferences>,
+        scope: CoroutineScope,
+        ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+        database: MusicDatabase? = null,
+        delegate: Delegate,
+    ) : this(
+        filesDirProvider = { filesDir },
+        dataStore = dataStore,
+        scope = scope,
+        ioDispatcher = ioDispatcher,
+        database = database,
+        delegate = delegate,
+    )
+
     interface Delegate {
         fun isRestoringPersistentState(): Boolean
         fun getSaveSnapshot(): QueueSaveSnapshot?
@@ -105,7 +121,8 @@ internal class QueuePersistenceStore(
     }
 
     private val persistentStateLock = Any()
-    private val queueFile = PersistedQueueFile(filesDir)
+    private val filesDir: File by lazy { filesDirProvider() }
+    private val queueFile: PersistedQueueFile by lazy { PersistedQueueFile(filesDir) }
     private val persistentSaveGeneration = AtomicLong(0L)
     private val restoredQueueHydrationGeneration = AtomicLong(0L)
     @Volatile

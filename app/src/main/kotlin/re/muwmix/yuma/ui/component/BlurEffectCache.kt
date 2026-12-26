@@ -19,7 +19,12 @@ internal enum class BlurQuality {
 }
 
 internal object BlurEffectCache {
+    private const val MAX_CACHE_ENTRIES = 24
     private val composeCache = ConcurrentHashMap<Int, RenderEffect>()
+
+    fun clear() {
+        composeCache.clear()
+    }
 
     val defaultQuality: BlurQuality by lazy { resolveDefaultQuality() }
 
@@ -58,6 +63,9 @@ internal object BlurEffectCache {
         val step = (effectiveRadius / quant).roundToInt().coerceAtLeast(1)
         val key = (step * 100) + (quant * 10).toInt() + tileMode.ordinal
 
+        if (composeCache.size >= MAX_CACHE_ENTRIES && !composeCache.containsKey(key)) {
+            composeCache.clear()
+        }
         return composeCache.getOrPut(key) {
             val r = step * quant
             android.graphics.RenderEffect
