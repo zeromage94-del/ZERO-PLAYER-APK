@@ -52,10 +52,10 @@ internal fun MusicService.resolveLocalFirstDataSpec(
                 "Local-First hit: %s -> %s (%s-bit/%s Hz)",
                 mediaId, local.codec, local.bitsPerSample ?: "-", local.sampleRateHz ?: "-",
             )
-            // Lê ReplayGain do cabeçalho FLAC (< 1 ms) e alinha ao padrão -14 LUFS do YouTube
-            // para evitar saltos de volume entre FLAC local e streaming YouTube no som do carro.
+            // Só abre o arquivo para ler ReplayGain quando a normalização de volume estiver ativa;
+            // em Pure Audio / sem normalização evita um openInputStream extra antes do ExoPlayer iniciar.
             val alignedLoudnessDb =
-                if (local.codec.equals("flac", ignoreCase = true)) {
+                if (audioNormalizationEnabled && local.codec.equals("flac", ignoreCase = true)) {
                     runCatching {
                         contentResolver.openInputStream(local.uri)?.use { stream ->
                             re.muwmix.yuma.download.FlacMetadataWriter.readReplayGainTrackDb(stream)

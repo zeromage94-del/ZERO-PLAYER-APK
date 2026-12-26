@@ -1978,8 +1978,9 @@
         <item quantity="one">Delete the downloaded track from this list? The downloaded file will be removed from your device.</item>
         <item quantity="other">Delete the %1$d downloaded tracks from this list? The downloaded files will be removed from your device.</item>
     </plurals>
-    <string name="downloads_storage_breakdown">FLAC: %1$s · YouTube: %2$s</string>
+    <string name="downloads_storage_breakdown">FLAC: %1$d (%2$s) · YouTube: %3$d (%4$s)</string>
     <string name="downloads_clean_orphans">Clean orphans</string>
+    <string name="downloads_clean_orphans_running">Checking…</string>
     <string name="downloads_clean_orphans_result">Cleaned %1$d orphan record(s) and %2$d temporary file(s)</string>
     <string name="downloads_clean_orphans_clean">Offline library is already 100%% consistent</string>
     <string name="downloads_queue_expand">Expand queue</string>

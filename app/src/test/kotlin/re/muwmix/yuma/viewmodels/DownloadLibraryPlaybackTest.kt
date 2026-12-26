@@ -224,7 +224,14 @@ class DownloadLibraryPlaybackTest {
             }
 
         assertEquals(
-            DownloadedSummary(songCount = 3, sizeBytes = 1_020L, flacBytes = 1_000L, youtubeBytes = 20L),
+            DownloadedSummary(
+                songCount = 3,
+                sizeBytes = 1_020L,
+                flacCount = 1,
+                youtubeCount = 2,
+                flacBytes = 1_000L,
+                youtubeBytes = 20L,
+            ),
             downloadedSummaryOf(sections, viewModel.qobuzDownloads.value),
         )
     }

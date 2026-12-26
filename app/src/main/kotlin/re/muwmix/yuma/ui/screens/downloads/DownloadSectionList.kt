@@ -111,6 +111,7 @@ internal fun DownloadSections(
     fallbackUpgradeCount: Int = 0,
     onUpgradeFallbackToFlac: () -> Unit = {},
     onCleanOrphans: (() -> Unit)? = null,
+    isAuditingOrphans: Boolean = false,
 ) {
     var expandedItemIds by remember { mutableStateOf(emptySet<String>()) }
     var expandedQobuzAlbums by remember { mutableStateOf(emptySet<String>()) }
@@ -278,6 +279,7 @@ internal fun DownloadSections(
                         fallbackUpgradeCount = fallbackUpgradeCount,
                         onUpgradeFallbackToFlac = onUpgradeFallbackToFlac,
                         onCleanOrphans = onCleanOrphans,
+                        isAuditingOrphans = isAuditingOrphans,
                         modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp),
                     )
                 }

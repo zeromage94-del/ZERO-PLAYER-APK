@@ -337,6 +337,7 @@ private fun DownloadPager(
     val qobuzGroupMode by viewModel.qobuzGroupMode.collectAsStateWithLifecycle()
     val qobuzQueue by viewModel.qobuzQueue.collectAsStateWithLifecycle()
     val notMetRequirements by viewModel.notMetRequirements.collectAsStateWithLifecycle()
+    val isAuditingOrphans by viewModel.isAuditingOrphans.collectAsStateWithLifecycle()
     val batch by viewModel.batch.collectAsStateWithLifecycle()
     val formatFilter by viewModel.formatFilter.collectAsStateWithLifecycle()
     val fallbackUpgradeIds by viewModel.fallbackUpgradeIds.collectAsStateWithLifecycle()
@@ -487,6 +488,7 @@ private fun DownloadPager(
             fallbackUpgradeCount = if (canDownloadFlac) upgradeCandidateIds.size else 0,
             onUpgradeFallbackToFlac = { showUpgradeConfirm = true },
             onCleanOrphans = viewModel::auditOfflineConsistency,
+            isAuditingOrphans = isAuditingOrphans,
         )
     }
 }

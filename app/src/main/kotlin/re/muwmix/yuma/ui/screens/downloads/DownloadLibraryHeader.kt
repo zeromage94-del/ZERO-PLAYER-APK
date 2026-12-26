@@ -27,6 +27,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -76,56 +77,75 @@ internal fun DownloadedSummaryHeader(
     fallbackUpgradeCount: Int = 0,
     onUpgradeFallbackToFlac: () -> Unit = {},
     onCleanOrphans: (() -> Unit)? = null,
+    isAuditingOrphans: Boolean = false,
 ) {
     Column(modifier = modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
-        Text(
-            text = pluralStringResource(R.plurals.n_song, summary.songCount, summary.songCount),
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
         Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.downloads_space_used, formatFileSize(summary.sizeBytes)),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (summary.flacBytes > 0L || summary.youtubeBytes > 0L) {
-                    Text(
-                        text = stringResource(
-                            R.string.downloads_storage_breakdown,
-                            formatFileSize(summary.flacBytes),
-                            formatFileSize(summary.youtubeBytes),
-                        ),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
+            Text(
+                text = pluralStringResource(R.plurals.n_song, summary.songCount, summary.songCount),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             if (onCleanOrphans != null) {
                 TextButton(
                     onClick = onCleanOrphans,
+                    enabled = !isAuditingOrphans,
                     modifier = Modifier.heightIn(min = ActionMinHeight),
                 ) {
-                    Icon(
-                        painter = painterResource(R.drawable.storage),
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        text = stringResource(R.string.downloads_clean_orphans),
-                        maxLines = 1,
-                    )
+                    if (isAuditingOrphans) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.downloads_clean_orphans_running),
+                            maxLines = 1,
+                        )
+                    } else {
+                        Icon(
+                            painter = painterResource(R.drawable.storage),
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = stringResource(R.string.downloads_clean_orphans),
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
+        }
+        Text(
+            text = stringResource(R.string.downloads_space_used, formatFileSize(summary.sizeBytes)),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 2.dp),
+        )
+        if (summary.flacBytes > 0L || summary.youtubeBytes > 0L || summary.flacCount > 0 || summary.youtubeCount > 0) {
+            Text(
+                text = stringResource(
+                    R.string.downloads_storage_breakdown,
+                    summary.flacCount,
+                    formatFileSize(summary.flacBytes),
+                    summary.youtubeCount,
+                    formatFileSize(summary.youtubeBytes),
+                ),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 2.dp),
+            )
         }
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = 12.dp),

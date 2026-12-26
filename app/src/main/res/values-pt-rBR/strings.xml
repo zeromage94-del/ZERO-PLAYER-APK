@@ -1976,8 +1976,9 @@
         <item quantity="many">Apagar os downloads das %1$d faixas desta lista? Os arquivos baixados serão removidos do aparelho.</item>
         <item quantity="other">Apagar os downloads das %1$d faixas desta lista? Os arquivos baixados serão removidos do aparelho.</item>
     </plurals>
-    <string name="downloads_storage_breakdown">FLAC: %1$s · YouTube: %2$s</string>
+    <string name="downloads_storage_breakdown">FLAC: %1$d (%2$s) · YouTube: %3$d (%4$s)</string>
     <string name="downloads_clean_orphans">Limpar órfãos</string>
+    <string name="downloads_clean_orphans_running">Verificando…</string>
     <string name="downloads_clean_orphans_result">Limpeza concluída: %1$d registro(s) órfão(s) e %2$d temporário(s) removido(s)</string>
     <string name="downloads_clean_orphans_clean">Biblioteca offline já está 100%% consistente</string>
     <string name="downloads_queue_expand">Expandir fila</string>

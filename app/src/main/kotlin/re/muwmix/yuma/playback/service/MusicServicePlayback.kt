@@ -67,6 +67,14 @@ import java.io.InterruptedIOException
 internal fun MusicService.isCarLightweightStreamingActive(): Boolean =
     CarMode.isOpen.value && dataStore.get(CarLightweightStreamingKey, true)
 
+private fun isCompleteInDownloadCache(
+    cache: Cache,
+    key: String,
+): Boolean {
+    val contentLength = androidx.media3.datasource.cache.ContentMetadata.getContentLength(cache.getContentMetadata(key))
+    return contentLength > 0L && cache.isCached(key, 0L, contentLength)
+}
+
 internal fun MusicService.resolvePlaybackDataSpec(
     dataSpec: DataSpec,
     allowCacheShortCircuit: Boolean,
@@ -88,9 +96,34 @@ internal fun MusicService.resolvePlaybackDataSpec(
             setActualPlaybackSource(mediaId, PlaybackSource.FLAC)
             return localDataSpec
         }
+        val isExplicitYoutubeDownload =
+            allowCacheShortCircuit && (
+                isCompleteInDownloadCache(downloadCache, ytStreamCacheKey(mediaId)) ||
+                    isCompleteInDownloadCache(downloadCache, mediaId)
+            )
+        if (isExplicitYoutubeDownload) {
+            // Faixa explicitamente baixada no downloadCache do YouTube (ex.: fallback ou download offline):
+            // toca direto do disco em 0 ms sem disparar requisições online ao Qobuz/Monochrome/Comunidade.
+            probeDiskCacheShortCircuit(
+                dataSpec = dataSpec,
+                mediaId = mediaId,
+                currentSource = PlaybackSource.YT_MUSIC,
+                storedFormat = null,
+                allowCacheShortCircuit = true,
+            )?.let { offlineYtSpec ->
+                setActualPlaybackSource(mediaId, PlaybackSource.YT_MUSIC)
+                Timber.tag("PlaybackTiming").i("[$mediaId] Offline YouTube download hit (0 ms network)")
+                return offlineYtSpec
+            }
+        }
         val canUseYouTubeDownload =
             allowCacheShortCircuit &&
-                (currentPlaybackSource == PlaybackSource.YT_MUSIC || isCarLightweightStreamingActive() || connectivityManager.activeNetwork == null)
+                (
+                    currentPlaybackSource == PlaybackSource.YT_MUSIC ||
+                        isCarLightweightStreamingActive() ||
+                        connectivityManager.activeNetwork == null ||
+                        re.muwmix.yuma.download.DownloadFallbackGuard.hasFallbackBadge(mediaId, this)
+                )
         if (canUseYouTubeDownload) {
             downloadedYouTubeIdFor(dataSpec, mediaId)?.let { youtubeId ->
                 Timber.tag("PlaybackTiming").i("[$mediaId] already downloaded as $youtubeId")

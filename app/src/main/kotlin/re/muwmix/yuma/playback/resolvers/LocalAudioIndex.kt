@@ -74,13 +74,28 @@ internal object LocalAudioIndex {
             forget(context, mediaId)
             return null
         }
-        // O registro pode ser de antes de uma copia melhor chegar na pasta. So aqui (1x por abertura do app).
+        // O registro pode ser de antes de uma copia melhor chegar na pasta (ex.: 16-bit -> 24-bit).
+        // Se já é FLAC 24-bit+, pula a varredura de pasta para iniciar a faixa em 0 ms.
         val better =
-            runCatching { FlacDownloader.betterCopyBeside(context, stored) }
-                .onFailure { Timber.tag("FLAC_PLAYBACK").w(it, "Could not look for a better copy of %s", mediaId) }
-                .getOrNull()
+            if (stored.codec == "flac" && (stored.bitsPerSample ?: 0) >= 24) {
+                null
+            } else {
+                runCatching { FlacDownloader.betterCopyBeside(context, stored) }
+                    .onFailure { Timber.tag("FLAC_PLAYBACK").w(it, "Could not look for a better copy of %s", mediaId) }
+                    .getOrNull()
+            }
         if (better != null) preferences(context).edit().putString(mediaId, encode(better)).apply()
         return (better ?: stored).also { hits[mediaId] = it }
+    }
+
+    /** Pré-aquece o índice em memória quando a URI já é conhecida (ex.: lista de Downloads FLAC). */
+    fun warm(
+        mediaId: String,
+        match: FlacDownloader.LocalAudioMatch,
+    ) {
+        if (mediaId.isBlank()) return
+        hits[mediaId] = match
+        misses.remove(mediaId)
     }
 
     /** Registra o arquivo de um download concluido, com os mesmos nomes usados para gravar a pasta. */

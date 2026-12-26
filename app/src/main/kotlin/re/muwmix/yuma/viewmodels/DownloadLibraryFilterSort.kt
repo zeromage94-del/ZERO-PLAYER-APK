@@ -140,6 +140,8 @@ private fun badgePriority(badge: String): Int =
 internal data class DownloadedSummary(
     val songCount: Int,
     val sizeBytes: Long,
+    val flacCount: Int = 0,
+    val youtubeCount: Int = 0,
     val flacBytes: Long = 0L,
     val youtubeBytes: Long = 0L,
 )
@@ -155,6 +157,8 @@ internal fun downloadedSummaryOf(
     return DownloadedSummary(
         songCount = songs.size + qobuzItems.size,
         sizeBytes = youtubeBytes + flacBytes,
+        flacCount = qobuzItems.size,
+        youtubeCount = songs.size,
         flacBytes = flacBytes,
         youtubeBytes = youtubeBytes,
     )

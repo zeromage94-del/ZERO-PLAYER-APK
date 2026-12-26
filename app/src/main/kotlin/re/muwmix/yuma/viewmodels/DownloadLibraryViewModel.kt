@@ -265,6 +265,8 @@ class DownloadLibraryViewModel
         private val actionJobs = ConcurrentHashMap<String, Job>()
         private val eventChannel = Channel<DownloadLibraryEvent>(Channel.BUFFERED)
         val events = eventChannel.receiveAsFlow()
+        private val _isAuditingOrphans = MutableStateFlow(false)
+        val isAuditingOrphans: kotlinx.coroutines.flow.StateFlow<Boolean> = _isAuditingOrphans.asStateFlow()
 
         private val screenControls =
             combine(
@@ -443,6 +445,7 @@ class DownloadLibraryViewModel
          * download do YouTube Music ele fica em [DownloadLibraryScreenState.Empty].
          */
         fun playQobuz(item: QobuzDownloadedItem) {
+            warmLocalAudioIndex(item)
             val listed = qobuzDownloads.value
             val items = if (listed.any { it.songId == item.songId }) listed else listOf(item)
             viewModelScope.launch(Dispatchers.IO) {
@@ -457,6 +460,21 @@ class DownloadLibraryViewModel
                     ),
                 )
             }
+        }
+
+        private fun warmLocalAudioIndex(item: QobuzDownloadedItem) {
+            val uri = item.fileUri ?: return
+            re.muwmix.yuma.playback.resolvers.LocalAudioIndex.warm(
+                mediaId = item.songId,
+                match =
+                    re.muwmix.yuma.download.FlacDownloader.LocalAudioMatch(
+                        uri = uri,
+                        codec = item.codec?.ifBlank { "flac" } ?: "flac",
+                        bitsPerSample = item.bitsPerSample,
+                        sampleRateHz = item.sampleRateHz,
+                        sizeBytes = item.sizeBytes,
+                    ),
+            )
         }
 
         /** Toca tudo o que está listado em Baixados (com a busca e o filtro atuais), em ordem ou embaralhado. */
@@ -624,22 +642,29 @@ class DownloadLibraryViewModel
             }
         }
 
-        fun auditOfflineConsistency() =
+        fun auditOfflineConsistency() {
+            if (_isAuditingOrphans.value) return
+            _isAuditingOrphans.value = true
             runAction("audit:offline") {
-                val report = manageDownloads.auditOfflineConsistency() ?: return@runAction
-                downloadedTrackCatalog.refresh()
-                if (report.repaired == 0 && report.stalePartFilesRemoved == 0) {
-                    eventChannel.send(DownloadLibraryEvent.Message(R.string.downloads_clean_orphans_clean))
-                } else {
-                    eventChannel.send(
-                        DownloadLibraryEvent.MessageArgs(
-                            R.string.downloads_clean_orphans_result,
-                            report.repaired,
-                            report.stalePartFilesRemoved,
-                        ),
-                    )
+                try {
+                    val report = manageDownloads.auditOfflineConsistency() ?: return@runAction
+                    downloadedTrackCatalog.refresh()
+                    if (report.repaired == 0 && report.stalePartFilesRemoved == 0) {
+                        eventChannel.send(DownloadLibraryEvent.Message(R.string.downloads_clean_orphans_clean))
+                    } else {
+                        eventChannel.send(
+                            DownloadLibraryEvent.MessageArgs(
+                                R.string.downloads_clean_orphans_result,
+                                report.repaired,
+                                report.stalePartFilesRemoved,
+                            ),
+                        )
+                    }
+                } finally {
+                    _isAuditingOrphans.value = false
                 }
             }
+        }
 
         fun cancelAll() = runAction("cancel:all") { manageDownloads.cancelAll() }
 
