@@ -6,7 +6,6 @@
 package re.muwmix.yuma.ui.player.ambient
 
 import android.os.Build
-import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,30 +26,39 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import re.muwmix.yuma.LocalAnimationsDisabled
 import kotlin.math.PI
 import kotlin.math.cos
-import kotlin.math.floor
 import kotlin.math.sin
 
 private const val LoopSeconds = 52f
 private const val Downscale = 4
-private const val StepsPerSecond = 30f
+private const val AmbientFrameDelayMs = 33L
 
 @Composable
 fun rememberAmbientClock(running: Boolean = true): () -> Float {
     val time = remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(running) {
-        if (!running) return@LaunchedEffect
-        // continua de onde parou: pausar e retomar (música pausada, player fechado) não dá salto
-        val resumeFrom = time.floatValue
-        var startNanos = -1L
-        while (isActive) {
-            withInfiniteAnimationFrameNanos { nanos ->
-                if (startNanos < 0L) startNanos = nanos
-                val elapsedSec = (nanos - startNanos) / 1_000_000_000f
-                // In steps: the frames between two of them change nothing and do not draw it again.
-                time.floatValue = floor((resumeFrom + elapsedSec) % LoopSeconds * StepsPerSecond) / StepsPerSecond
+    val animationsDisabled = LocalAnimationsDisabled.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val effectiveRunning = running && !animationsDisabled
+
+    LaunchedEffect(lifecycleOwner, effectiveRunning) {
+        if (!effectiveRunning) return@LaunchedEffect
+        // Usa delay(33ms) dentro de repeatOnLifecycle(RESUMED) em vez de withInfiniteAnimationFrameNanos:
+        // libera o Choreographer de 120 Hz para painéis LTPO/VRR economizarem bateria sem salto ao retomar.
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            var lastNanos = System.nanoTime()
+            while (isActive) {
+                delay(AmbientFrameDelayMs)
+                val now = System.nanoTime()
+                val elapsedSec = ((now - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.25f)
+                lastNanos = now
+                time.floatValue = (time.floatValue + elapsedSec) % LoopSeconds
             }
         }
     }
@@ -91,20 +99,44 @@ fun AmbientBackdrop(
                 } else {
                     Modifier.drawWithCache {
                         val radius = (size.maxDimension * 0.55f).coerceAtLeast(1f)
-                        // Um só gradiente branco por tamanho; por quadro mudam a posição e a cor (tint).
+                        // Um só gradiente branco por tamanho; ColorFilter cacheado por ARGB (zero alocação por quadro).
                         val radial = Brush.radialGradient(listOf(Color.White, Color.White.copy(alpha = 0f)), Offset.Zero, radius)
+                        var cachedLeftArgb = Int.MIN_VALUE
+                        var cachedLeftFilter: ColorFilter? = null
+                        var cachedRightArgb = Int.MIN_VALUE
+                        var cachedRightFilter: ColorFilter? = null
+                        var cachedAccentArgb = Int.MIN_VALUE
+                        var cachedAccentFilter: ColorFilter? = null
                         onDrawBehind {
                             if (size.width < 1f || size.height < 1f) return@onDrawBehind
                             drawRect(colors.tone(ToneDeep))
                             val t = currentTime() * (2f * PI.toFloat() / LoopSeconds)
+                            val leftColor = colors.tone(ToneSeamLeft)
+                            val leftArgb = leftColor.toArgb()
+                            if (leftArgb != cachedLeftArgb || cachedLeftFilter == null) {
+                                cachedLeftArgb = leftArgb
+                                cachedLeftFilter = ColorFilter.tint(leftColor)
+                            }
+                            val rightColor = colors.tone(ToneSeamRight)
+                            val rightArgb = rightColor.toArgb()
+                            if (rightArgb != cachedRightArgb || cachedRightFilter == null) {
+                                cachedRightArgb = rightArgb
+                                cachedRightFilter = ColorFilter.tint(rightColor)
+                            }
+                            val accentColor = colors.tone(ToneAccent)
+                            val accentArgb = accentColor.toArgb()
+                            if (accentArgb != cachedAccentArgb || cachedAccentFilter == null) {
+                                cachedAccentArgb = accentArgb
+                                cachedAccentFilter = ColorFilter.tint(accentColor)
+                            }
                             translate(size.width * (0.24f + 0.18f * sin(t * 2.0f + 0.4f)), size.height * (0.58f + 0.12f * cos(t * 4.0f))) {
-                                drawCircle(radial, radius, Offset.Zero, colorFilter = ColorFilter.tint(colors.tone(ToneSeamLeft)))
+                                drawCircle(radial, radius, Offset.Zero, colorFilter = cachedLeftFilter)
                             }
                             translate(size.width * (0.76f + 0.18f * cos(t * 2.0f + 1.3f)), size.height * (0.60f + 0.12f * sin(t * 4.0f + 0.7f))) {
-                                drawCircle(radial, radius, Offset.Zero, colorFilter = ColorFilter.tint(colors.tone(ToneSeamRight)))
+                                drawCircle(radial, radius, Offset.Zero, colorFilter = cachedRightFilter)
                             }
                             translate(size.width * (0.54f + 0.24f * sin(t * 2.0f + 3.4f)), size.height * (0.42f + 0.18f * cos(t * 4.0f + 0.4f))) {
-                                drawCircle(radial, radius, Offset.Zero, colorFilter = ColorFilter.tint(colors.tone(ToneAccent)))
+                                drawCircle(radial, radius, Offset.Zero, colorFilter = cachedAccentFilter)
                             }
                         }
                     }

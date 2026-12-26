@@ -33,7 +33,7 @@ internal object NavigationTransitions {
             animationSpec = tween(StackingDurationMs, easing = StackingEasing),
             initialOffsetX = { it / 3 },
         ) + fadeIn(
-            animationSpec = tween(StackingDurationMs / 2),
+            animationSpec = tween(StackingDurationMs / 2, easing = StackingEasing),
         )
 
     private val StackExit: ExitTransition =
@@ -56,7 +56,7 @@ internal object NavigationTransitions {
             initialScale = 0.92f,
             animationSpec = tween(StackingDurationMs, easing = StackingEasing),
         ) + fadeIn(
-            animationSpec = tween(StackingDurationMs),
+            animationSpec = tween(StackingDurationMs, easing = StackingEasing),
         )
 
     // Deslize, escala e fade na mesma curva: três curvas diferentes (cúbica, StackingEasing e fade
@@ -88,7 +88,7 @@ internal object NavigationTransitions {
         val targetRoute = scope.targetState.destination.route
         return when {
             isTopLevelTransition(initialRoute, targetRoute, topLevelScreens) -> TopLevelFadeIn
-            isArtworkDetailRoute(targetRoute) -> fadeIn(tween(300))
+            isArtworkDetailRoute(targetRoute) -> fadeIn(tween(260, easing = StackingEasing))
             else -> StackEnter
         }
     }
@@ -149,10 +149,15 @@ internal object NavigationTransitions {
             isTopLevelTransition(initialRoute, targetRoute, topLevelScreens) -> TopLevelFadeOut
             isArtworkDetailRoute(initialRoute) ->
                 scaleOut(
-                    tween(260),
-                    targetScale = 0.82f,
+                    tween(ContainerTransformTokens.CloseMillis, easing = ContainerTransformTokens.CloseEasing),
+                    targetScale = 0.85f,
                     transformOrigin = TransformOrigin(0.5f, 0.22f),
-                ) + fadeOut(tween(180))
+                ) + fadeOut(
+                    tween(
+                        durationMillis = (ContainerTransformTokens.CloseMillis * 0.75f).toInt(),
+                        easing = ContainerTransformTokens.CloseEasing,
+                    ),
+                )
             else -> StackPopExit
         }
     }

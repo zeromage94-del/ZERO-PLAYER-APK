@@ -82,6 +82,7 @@ internal class PlayerSheetMotionScope(
     val handleCloseQueue: () -> Unit,
     val onOpenQueue: () -> Unit,
     val onCloseQueueClick: () -> Unit,
+    private val settleJobRef: MutableState<Job?>,
     private val animationsDisabled: Boolean = false,
 ) {
     private val tapAnimationSpec: AnimationSpec<Float>
@@ -123,16 +124,14 @@ internal class PlayerSheetMotionScope(
                 isPreparingQueueProvider() ||
                 predictiveBackProgress > 0f
 
-    private var settleJob: Job? = null
+    fun collapse(initialVelocity: Float = translationY.velocity) = settle(expanded = false, initialVelocity = initialVelocity)
 
-    fun collapse() = settle(expanded = false)
-
-    fun expand() = settle(expanded = true)
+    fun expand(initialVelocity: Float = translationY.velocity) = settle(expanded = true, initialVelocity = initialVelocity)
 
     /** Answers at once, also in the middle of the opposite movement, which goes on from its current speed. */
-    private fun settle(expanded: Boolean) {
-        settleJob?.cancel()
-        settleJob =
+    internal fun settle(expanded: Boolean, initialVelocity: Float = translationY.velocity) {
+        settleJobRef.value?.cancel()
+        val job =
             scope.launch {
                 isSheetSettlingState.value = true
                 try {
@@ -141,13 +140,14 @@ internal class PlayerSheetMotionScope(
                         canExpand = true,
                         collapsedY = collapsedY,
                         animationSpec = tapAnimationSpec,
-                        initialVelocity = translationY.velocity,
+                        initialVelocity = initialVelocity,
                     )
                     currentSheetState = if (expanded) PlayerSheetState.EXPANDED else PlayerSheetState.COLLAPSED
                 } finally {
-                    if (settleJob === coroutineContext[Job]) isSheetSettlingState.value = false
+                    if (settleJobRef.value === coroutineContext[Job]) isSheetSettlingState.value = false
                 }
             }
+        settleJobRef.value = job
     }
 }
 
@@ -198,6 +198,8 @@ internal fun rememberPlayerSheetMotionScope(
 
     val scope = rememberCoroutineScope()
     val mutatorMutex = remember { MutatorMutex() }
+    val lyricsMutex = remember { MutatorMutex() }
+    val queueMutex = remember { MutatorMutex() }
     val velocityTracker = remember { VelocityTracker() }
 
     val currentSheetStateState = remember { mutableStateOf(PlayerSheetState.COLLAPSED) }
@@ -207,13 +209,15 @@ internal fun rememberPlayerSheetMotionScope(
     val visualOvershootScaleY = remember { Animatable(1f) }
     val predictiveBackProgressState = remember { mutableFloatStateOf(0f) }
     val isSheetSettlingState = remember { mutableStateOf(false) }
+    val settleJobRef = remember { mutableStateOf<Job?>(null) }
     val predictiveBackProgressProvider = remember { { predictiveBackProgressState.value } }
 
     val offsetAnimatable = remember { Animatable(0f) }
 
-    LaunchedEffect(Unit) {
-        snapshotFlow { expansionFraction.value }.collect { fraction ->
-            currentOnExpansionFractionChanged(fraction)
+    // Reset determinístico do deslocamento horizontal do mini-player quando a faixa muda ou volta após Desfazer.
+    LaunchedEffect(state.trackUrl) {
+        if (state.trackUrl.isNotEmpty() && offsetAnimatable.value != 0f) {
+            offsetAnimatable.snapTo(0f)
         }
     }
 
@@ -222,62 +226,78 @@ internal fun rememberPlayerSheetMotionScope(
     val isPreparingLyricsState = remember { mutableStateOf(false) }
     val isPreparingQueueState = remember { mutableStateOf(false) }
 
-    LaunchedEffect(state.isLyricsVisible) {
-        if (state.isLyricsVisible) {
-            if (lyricsFraction.value <= 0.001f) {
-                isPreparingLyricsState.value = true
-                try {
-                    withFrameNanos { }
-                    withFrameNanos { }
+    LaunchedEffect(state.isLyricsVisible, animationsDisabled) {
+        lyricsMutex.mutate {
+            if (state.isLyricsVisible) {
+                if (animationsDisabled) {
+                    isPreparingLyricsState.value = false
+                    lyricsFraction.snapTo(1f)
+                } else if (lyricsFraction.value <= 0.001f) {
+                    isPreparingLyricsState.value = true
+                    try {
+                        withFrameNanos { }
+                        withFrameNanos { }
+                        lyricsFraction.animateTo(
+                            targetValue = 1f,
+                            animationSpec = SheetMotionSpecs.layer
+                        )
+                    } finally {
+                        isPreparingLyricsState.value = false
+                    }
+                } else {
                     lyricsFraction.animateTo(
                         targetValue = 1f,
                         animationSpec = SheetMotionSpecs.layer
                     )
-                } finally {
-                    isPreparingLyricsState.value = false
                 }
             } else {
-                lyricsFraction.animateTo(
-                    targetValue = 1f,
-                    animationSpec = SheetMotionSpecs.layer
-                )
+                isPreparingLyricsState.value = false
+                if (animationsDisabled) {
+                    lyricsFraction.snapTo(0f)
+                } else {
+                    lyricsFraction.animateTo(
+                        targetValue = 0f,
+                        animationSpec = SheetMotionSpecs.layer
+                    )
+                }
             }
-        } else {
-            isPreparingLyricsState.value = false
-            lyricsFraction.animateTo(
-                targetValue = 0f,
-                animationSpec = SheetMotionSpecs.layer
-            )
         }
     }
 
-    LaunchedEffect(state.isQueueVisible) {
-        if (!state.isQueueVisible) {
-            isPreparingQueueState.value = false
-            if (queueFraction.targetValue != 0f) {
-                queueFraction.animateTo(
-                    targetValue = 0f,
-                    animationSpec = SheetMotionSpecs.layer
-                )
-            }
-        } else {
-            if (queueFraction.value <= 0.001f && !isPreparingQueueState.value) {
-                isPreparingQueueState.value = true
-                try {
-                    withFrameNanos { }
-                    withFrameNanos { }
+    LaunchedEffect(state.isQueueVisible, animationsDisabled) {
+        queueMutex.mutate {
+            if (!state.isQueueVisible) {
+                isPreparingQueueState.value = false
+                if (animationsDisabled) {
+                    if (queueFraction.value != 0f) queueFraction.snapTo(0f)
+                } else if (queueFraction.targetValue != 0f) {
+                    queueFraction.animateTo(
+                        targetValue = 0f,
+                        animationSpec = SheetMotionSpecs.layer
+                    )
+                }
+            } else {
+                if (animationsDisabled) {
+                    isPreparingQueueState.value = false
+                    if (queueFraction.value < 0.05f) queueFraction.snapTo(0.45f)
+                } else if (queueFraction.value <= 0.001f) {
+                    isPreparingQueueState.value = true
+                    try {
+                        withFrameNanos { }
+                        withFrameNanos { }
+                        queueFraction.animateTo(
+                            targetValue = 0.45f,
+                            animationSpec = SheetMotionSpecs.layer
+                        )
+                    } finally {
+                        isPreparingQueueState.value = false
+                    }
+                } else if (queueFraction.value < 0.05f && queueFraction.targetValue < 0.05f) {
                     queueFraction.animateTo(
                         targetValue = 0.45f,
                         animationSpec = SheetMotionSpecs.layer
                     )
-                } finally {
-                    isPreparingQueueState.value = false
                 }
-            } else if (queueFraction.value < 0.05f && queueFraction.targetValue < 0.05f && !isPreparingQueueState.value) {
-                queueFraction.animateTo(
-                    targetValue = 0.45f,
-                    animationSpec = SheetMotionSpecs.layer
-                )
             }
         }
     }
@@ -289,9 +309,12 @@ internal fun rememberPlayerSheetMotionScope(
 
     val handleOpenQueue: () -> Unit = {
         scope.launch {
-            val target = if (queueFraction.value < 0.40f) 0.45f else 1f
-            if (queueFraction.value <= 0.001f) {
-                if (!isPreparingQueueState.value) {
+            queueMutex.mutate {
+                val target = if (queueFraction.value < 0.40f) 0.45f else 1f
+                if (animationsDisabled) {
+                    isPreparingQueueState.value = false
+                    queueFraction.snapTo(target)
+                } else if (queueFraction.value <= 0.001f) {
                     isPreparingQueueState.value = true
                     try {
                         withFrameNanos { }
@@ -305,12 +328,12 @@ internal fun rememberPlayerSheetMotionScope(
                     } finally {
                         isPreparingQueueState.value = false
                     }
+                } else {
+                    queueFraction.animateTo(
+                        targetValue = target,
+                        animationSpec = SheetMotionSpecs.layer
+                    )
                 }
-            } else {
-                queueFraction.animateTo(
-                    targetValue = target,
-                    animationSpec = SheetMotionSpecs.layer
-                )
             }
         }
         currentOnOpenQueue()
@@ -318,16 +341,25 @@ internal fun rememberPlayerSheetMotionScope(
 
     val handleCloseQueue: () -> Unit = {
         scope.launch {
-            queueFraction.animateTo(
-                targetValue = 0f,
-                animationSpec = SheetMotionSpecs.layer
-            )
+            queueMutex.mutate {
+                isPreparingQueueState.value = false
+                if (animationsDisabled) {
+                    queueFraction.snapTo(0f)
+                } else {
+                    queueFraction.animateTo(
+                        targetValue = 0f,
+                        animationSpec = SheetMotionSpecs.layer
+                    )
+                }
+            }
         }
         currentOnCloseQueueClick()
     }
 
+    // Coletor único de expansionFraction (elimina o segundo snapshotFlow duplicado).
     LaunchedEffect(Unit) {
         snapshotFlow { expansionFraction.value }.collect { fraction ->
+            currentOnExpansionFractionChanged(fraction)
             if (fraction == 0f) {
                 if (currentState.isLyricsVisible) {
                     currentOnCloseLyricsClick()
@@ -336,10 +368,10 @@ internal fun rememberPlayerSheetMotionScope(
                     currentOnCloseQueueClick()
                 }
                 if (lyricsFraction.value > 0f) {
-                    lyricsFraction.snapTo(0f)
+                    lyricsMutex.mutate { lyricsFraction.snapTo(0f) }
                 }
                 if (queueFraction.value > 0f) {
-                    queueFraction.snapTo(0f)
+                    queueMutex.mutate { queueFraction.snapTo(0f) }
                 }
             }
         }
@@ -355,27 +387,19 @@ internal fun rememberPlayerSheetMotionScope(
         )
     }
 
-    LaunchedEffect(collapsedY, motionController) {
+    LaunchedEffect(collapsedY, motionController, animationsDisabled) {
         if (currentSheetState == PlayerSheetState.COLLAPSED) {
             if (translationY.value >= screenHeightPx - 1f && collapsedY < screenHeightPx) {
-                translationY.animateTo(collapsedY, SheetMotionSpecs.sheet())
+                if (animationsDisabled) {
+                    mutatorMutex.mutate { translationY.snapTo(collapsedY) }
+                } else {
+                    mutatorMutex.mutate { translationY.animateTo(collapsedY, SheetMotionSpecs.sheet()) }
+                }
                 return@LaunchedEffect
             }
         }
         // Outside this effect: the next change of place must take over the movement with its speed, not cancel it.
         scope.launch { motionController.syncToExpansion(collapsedY) }
-    }
-
-    LaunchedEffect(state.isSheetCollapseRequested) {
-        if (state.isSheetCollapseRequested) {
-            if (currentSheetState == PlayerSheetState.EXPANDED || expansionFraction.value > 0.01f) {
-                scope.launch {
-                    val spec = if (animationsDisabled) snap() else TapSheetAnimationSpec
-                    motionController.animateTo(false, true, collapsedY, animationSpec = spec)
-                    currentSheetState = PlayerSheetState.COLLAPSED
-                }
-            }
-        }
     }
 
     val sheetVisualState = rememberSheetVisualState(
@@ -396,62 +420,75 @@ internal fun rememberPlayerSheetMotionScope(
         initialOffsetY = 150f
     )
 
-    return remember(
-        density,
-        screenHeightDp,
-        screenHeightPx,
-        screenWidthDp,
-        screenWidthPx,
-        miniHeightPx,
-        expandedY,
-        collapsedY,
-        scope,
-        mutatorMutex,
-        velocityTracker,
-        translationY,
-        expansionFraction,
-        visualOvershootScaleY,
-        offsetAnimatable,
-        lyricsFraction,
-        queueFraction,
-        motionController,
-        sheetVisualState,
-        fullPlayerVisualState,
-        animationsDisabled,
-    ) {
-        PlayerSheetMotionScope(
-            density = density,
-            screenHeightDp = screenHeightDp,
-            screenHeightPx = screenHeightPx,
-            screenWidthDp = screenWidthDp,
-            screenWidthPx = screenWidthPx,
-            miniHeightPx = miniHeightPx,
-            expandedY = expandedY,
-            collapsedY = collapsedY,
-            scope = scope,
-            mutatorMutex = mutatorMutex,
-            velocityTracker = velocityTracker,
-            translationY = translationY,
-            expansionFraction = expansionFraction,
-            visualOvershootScaleY = visualOvershootScaleY,
-            offsetAnimatable = offsetAnimatable,
-            lyricsFraction = lyricsFraction,
-            queueFraction = queueFraction,
-            lyricsFractionProvider = lyricsFractionProvider,
-            queueFractionProvider = queueFractionProvider,
-            isPreparingLyricsProvider = isPreparingLyricsProvider,
-            isPreparingQueueProvider = isPreparingQueueProvider,
-            motionController = motionController,
-            sheetVisualState = sheetVisualState,
-            fullPlayerVisualState = fullPlayerVisualState,
-            currentSheetStateState = currentSheetStateState,
-            predictiveBackProgressState = predictiveBackProgressState,
-            isSheetSettlingState = isSheetSettlingState,
-            handleOpenQueue = handleOpenQueue,
-            handleCloseQueue = handleCloseQueue,
-            onOpenQueue = { currentOnOpenQueue() },
-            onCloseQueueClick = { currentOnCloseQueueClick() },
-            animationsDisabled = animationsDisabled,
-        )
+    val motionScope =
+        remember(
+            density,
+            screenHeightDp,
+            screenHeightPx,
+            screenWidthDp,
+            screenWidthPx,
+            miniHeightPx,
+            expandedY,
+            collapsedY,
+            scope,
+            mutatorMutex,
+            velocityTracker,
+            translationY,
+            expansionFraction,
+            visualOvershootScaleY,
+            offsetAnimatable,
+            lyricsFraction,
+            queueFraction,
+            motionController,
+            sheetVisualState,
+            fullPlayerVisualState,
+            animationsDisabled,
+        ) {
+            PlayerSheetMotionScope(
+                density = density,
+                screenHeightDp = screenHeightDp,
+                screenHeightPx = screenHeightPx,
+                screenWidthDp = screenWidthDp,
+                screenWidthPx = screenWidthPx,
+                miniHeightPx = miniHeightPx,
+                expandedY = expandedY,
+                collapsedY = collapsedY,
+                scope = scope,
+                mutatorMutex = mutatorMutex,
+                velocityTracker = velocityTracker,
+                translationY = translationY,
+                expansionFraction = expansionFraction,
+                visualOvershootScaleY = visualOvershootScaleY,
+                offsetAnimatable = offsetAnimatable,
+                lyricsFraction = lyricsFraction,
+                queueFraction = queueFraction,
+                lyricsFractionProvider = lyricsFractionProvider,
+                queueFractionProvider = queueFractionProvider,
+                isPreparingLyricsProvider = isPreparingLyricsProvider,
+                isPreparingQueueProvider = isPreparingQueueProvider,
+                motionController = motionController,
+                sheetVisualState = sheetVisualState,
+                fullPlayerVisualState = fullPlayerVisualState,
+                currentSheetStateState = currentSheetStateState,
+                predictiveBackProgressState = predictiveBackProgressState,
+                isSheetSettlingState = isSheetSettlingState,
+                handleOpenQueue = handleOpenQueue,
+                handleCloseQueue = handleCloseQueue,
+                onOpenQueue = { currentOnOpenQueue() },
+                onCloseQueueClick = { currentOnCloseQueueClick() },
+                settleJobRef = settleJobRef,
+                animationsDisabled = animationsDisabled,
+            )
+        }
+
+    // Roteia isSheetCollapseRequested pelo mesmo settleJob / isSheetSettlingState para evitar corridas.
+    LaunchedEffect(state.isSheetCollapseRequested, motionScope) {
+        if (state.isSheetCollapseRequested) {
+            if (currentSheetState == PlayerSheetState.EXPANDED || expansionFraction.value > 0.01f) {
+                motionScope.collapse()
+            }
+        }
     }
+
+    return motionScope
 }

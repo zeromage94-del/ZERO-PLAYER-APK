@@ -34,6 +34,26 @@ import re.muwmix.yuma.utils.isInternetAvailable
 import re.muwmix.yuma.utils.rememberEnumPreference
 import re.muwmix.yuma.utils.rememberPreference
 
+/**
+ * Determina se o splash deve pular a animação e disparar os callbacks imediatamente
+ * (splash desativado nas configurações ou animações globais desabilitadas).
+ */
+internal fun shouldSkipSplashImmediately(
+    splashOverlayEnabled: Boolean,
+    animationsDisabled: Boolean,
+): Boolean = !splashOverlayEnabled || animationsDisabled
+
+/** Dispara os callbacks de ciclo de vida do splash na ordem esperada quando pulado imediatamente. */
+internal fun dispatchImmediateSplashCompletion(
+    onPrewarmStart: () -> Unit,
+    onBurstStart: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    onPrewarmStart()
+    onBurstStart()
+    onDismiss()
+}
+
 @Composable
 fun SplashOverlay(
     modifier: Modifier = Modifier,
@@ -46,7 +66,24 @@ fun SplashOverlay(
     onDismiss: () -> Unit = {},
 ) {
     val splashOverlayEnabled by rememberPreference(SplashOverlayEnabledKey, defaultValue = true)
-    if (splashOverlayEnabled) {
+    val animationsDisabled = LocalAnimationsDisabled.current
+    val currentOnBurstStart by rememberUpdatedState(onBurstStart)
+    val currentOnPrewarmStart by rememberUpdatedState(onPrewarmStart)
+    val currentOnDismiss by rememberUpdatedState(onDismiss)
+
+    if (shouldSkipSplashImmediately(splashOverlayEnabled, animationsDisabled)) {
+        // Garante que quem aguarda o fim do splash nunca fique travado quando animações/splash estão off.
+        LaunchedEffect(Unit) {
+            dispatchImmediateSplashCompletion(
+                onPrewarmStart = { currentOnPrewarmStart() },
+                onBurstStart = { currentOnBurstStart() },
+                onDismiss = { currentOnDismiss() },
+            )
+        }
+        return
+    }
+
+    run {
         val colorScheme = MaterialTheme.colorScheme
         val resolvedContentColor = remember(isDark, contentColor, colorScheme) {
             contentColor ?: if (isDark) Color.White else colorScheme.onSurface
@@ -55,11 +92,7 @@ fun SplashOverlay(
             primaryColor ?: if (isDark) Color.White else colorScheme.primary
         }
         val vv = SplashSlots.vectorVersion
-        val animationsDisabled = LocalAnimationsDisabled.current
-        var showSplash by remember { mutableStateOf(!animationsDisabled) }
-        val currentOnBurstStart by rememberUpdatedState(onBurstStart)
-        val currentOnPrewarmStart by rememberUpdatedState(onPrewarmStart)
-        val currentOnDismiss by rememberUpdatedState(onDismiss)
+        var showSplash by remember { mutableStateOf(true) }
         var isInitialized by remember { mutableStateOf(false) }
         var burstTriggered by remember { mutableStateOf(false) }
         var prewarmTriggered by remember { mutableStateOf(false) }

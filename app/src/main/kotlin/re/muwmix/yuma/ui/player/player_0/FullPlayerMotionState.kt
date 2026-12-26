@@ -15,6 +15,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
@@ -24,7 +25,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import re.muwmix.yuma.LocalAnimationsDisabled
 import re.muwmix.yuma.ui.state.PlayerUiState
+
+/**
+ * Decide se a transição de capa imersiva deve usar `snap()` imediato:
+ * - Sempre quando animações globais estão desativadas;
+ * - Ao sair da letra cheia no modo imersivo (quando `isOverlayVisible` efetivamente cruza de `true` para `false`).
+ */
+internal fun shouldSnapImmersiveCoverTransition(
+    isImmersiveEnabled: Boolean,
+    animationsDisabled: Boolean,
+    wasOverlayVisible: Boolean,
+    isOverlayVisible: Boolean,
+    isLyricsVisible: Boolean,
+): Boolean {
+    if (animationsDisabled) return true
+    return isImmersiveEnabled && !isLyricsVisible && wasOverlayVisible && !isOverlayVisible
+}
 
 @Stable
 internal class FullPlayerMotionState(
@@ -50,15 +68,25 @@ internal fun rememberFullPlayerMotionState(
     lyricsFractionProvider: () -> Float,
     queueFractionProvider: () -> Float,
 ): FullPlayerMotionState {
-    var prevLyricsVisible by remember { mutableStateOf(state.isLyricsVisible) }
-    val isExitingLyrics = prevLyricsVisible && !state.isLyricsVisible
-    LaunchedEffect(state.isLyricsVisible) { prevLyricsVisible = state.isLyricsVisible }
+    val animationsDisabled = LocalAnimationsDisabled.current
 
     val isOverlayVisibleState = remember(state.isLyricsVisible) {
         derivedStateOf {
             state.isLyricsVisible || lyricsFractionProvider() > 0.5f
         }
     }
+
+    val isOverlayVisible = isOverlayVisibleState.value
+    var prevOverlayVisible by remember { mutableStateOf(isOverlayVisible) }
+    val snapImmersiveCover =
+        shouldSnapImmersiveCoverTransition(
+            isImmersiveEnabled = state.isImmersiveEnabled,
+            animationsDisabled = animationsDisabled,
+            wasOverlayVisible = prevOverlayVisible,
+            isOverlayVisible = isOverlayVisible,
+            isLyricsVisible = state.isLyricsVisible,
+        )
+    SideEffect { prevOverlayVisible = isOverlayVisible }
 
     val isSheetExpandedState = remember(slideOffset) { derivedStateOf { slideOffset() > 0.95f } }
 
@@ -71,11 +99,11 @@ internal fun rememberFullPlayerMotionState(
 
     val immersiveCoverAlphaState = animateFloatAsState(
         targetValue = if (state.isImmersiveEnabled) {
-            if (isOverlayVisibleState.value) 1f else 0f
+            if (isOverlayVisible) 1f else 0f
         } else {
-            if (isOverlayVisibleState.value) 0f else 1f
+            if (isOverlayVisible) 0f else 1f
         },
-        animationSpec = if (isExitingLyrics && state.isImmersiveEnabled) {
+        animationSpec = if (snapImmersiveCover) {
             snap()
         } else {
             tween(durationMillis = 450, easing = FastOutSlowInEasing)
@@ -84,11 +112,11 @@ internal fun rememberFullPlayerMotionState(
     )
     val immersiveCoverScaleState = animateFloatAsState(
         targetValue = if (state.isImmersiveEnabled) {
-            if (isOverlayVisibleState.value) 1f else 1.35f
+            if (isOverlayVisible) 1f else 1.35f
         } else {
-            if (isOverlayVisibleState.value) 0.8f else 1f
+            if (isOverlayVisible) 0.8f else 1f
         },
-        animationSpec = if (isExitingLyrics && state.isImmersiveEnabled) {
+        animationSpec = if (snapImmersiveCover) {
             snap()
         } else {
             tween(durationMillis = 450, easing = FastOutSlowInEasing)
@@ -98,7 +126,11 @@ internal fun rememberFullPlayerMotionState(
 
     val controlsOffsetYState = animateDpAsState(
         targetValue = if (state.isImmersiveEnabled) 16.dp else 0.dp,
-        animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessLow),
+        animationSpec = if (animationsDisabled) {
+            snap()
+        } else {
+            spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessLow)
+        },
         label = "ImmersiveControlsOffset"
     )
 

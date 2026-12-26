@@ -33,6 +33,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import coil3.imageLoader
 import coil3.request.ImageRequest
 import kotlinx.coroutines.delay
@@ -86,6 +89,7 @@ internal fun HeroCarousel(
     val surfaceColor = MaterialTheme.colorScheme.surface
     val effectiveSurfaceColor = if (pureBlack) Color.Black else surfaceColor
     val animationsDisabled = LocalAnimationsDisabled.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val isAppObscured by LocalAppContentObscured.current
     val effectiveCarouselActive = isCarouselActive && !isAppObscured
     val edgeBlur = blurNavBar && !disableBlur && !animationsDisabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
@@ -108,20 +112,22 @@ internal fun HeroCarousel(
     val wipeCurveProvider = remember(wipeCurveState) { { wipeCurveState.value } }
 
     if (!isSingleItem && !animationsDisabled) {
-        LaunchedEffect(pagerState, displayItems.size, isDragged, rollState.phase, effectiveCarouselActive) {
+        LaunchedEffect(lifecycleOwner, pagerState, displayItems.size, isDragged, rollState.phase, effectiveCarouselActive) {
             if (isDragged || !effectiveCarouselActive) return@LaunchedEffect
-            while (true) {
-                val currentItem = displayItems[pagerState.currentPage.mod(displayItems.size)]
-                val onRoll = currentItem is HeroDisplayItem.RollCard
-                if (onRoll && rollState.phase != HeroRollPhase.Idle) return@LaunchedEffect
-                delay((if (onRoll) HeroCarouselTokens.HeroRollIdleAdvanceMillis else HeroCarouselTokens.HeroAdvanceMillis).milliseconds)
-                pagerState.animateScrollToPage(
-                    page = pagerState.currentPage + 1,
-                    animationSpec = tween(
-                        HeroCarouselTokens.HeroSlideMillis,
-                        easing = HeroCarouselTokens.HeroSlideEasing,
-                    ),
-                )
+            lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                while (true) {
+                    val currentItem = displayItems[pagerState.currentPage.mod(displayItems.size)]
+                    val onRoll = currentItem is HeroDisplayItem.RollCard
+                    if (onRoll && rollState.phase != HeroRollPhase.Idle) return@repeatOnLifecycle
+                    delay((if (onRoll) HeroCarouselTokens.HeroRollIdleAdvanceMillis else HeroCarouselTokens.HeroAdvanceMillis).milliseconds)
+                    pagerState.animateScrollToPage(
+                        page = pagerState.currentPage + 1,
+                        animationSpec = tween(
+                            HeroCarouselTokens.HeroSlideMillis,
+                            easing = HeroCarouselTokens.HeroSlideEasing,
+                        ),
+                    )
+                }
             }
         }
 

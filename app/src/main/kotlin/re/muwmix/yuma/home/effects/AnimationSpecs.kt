@@ -13,18 +13,21 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import re.muwmix.yuma.LocalAnimationsDisabled
 
 private const val TILT_TARGET_THRESHOLD = 0.02f
 internal const val BACKGROUND_STEP_INTERVAL_MS = 33f
 private const val ANIMATED_TIME_WRAP_MS = 3_600_000f
 
 /**
- * Time accumulator that respects a [speedMultiplier] and steps about 30 times per second.
- * Preserves compatibility with all Yuma backgrounds.
+ * Time accumulator that respects a [speedMultiplier] and steps about 30 times per second
+ * using [delay] under [repeatOnLifecycle] so LTPO/VRR panels do not stay pinned at 120 Hz.
  */
 @Composable
 fun rememberAnimatedTime(
@@ -36,41 +39,35 @@ fun rememberAnimatedTime(
     val targetSpeed = remember { mutableFloatStateOf(speedMultiplier) }
     SideEffect { targetSpeed.floatValue = speedMultiplier }
 
-    val isVisibleState by rememberUpdatedState(isVisible)
+    val animationsDisabled = LocalAnimationsDisabled.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val shouldRun = isVisible && !animationsDisabled
 
-    LaunchedEffect(lifecycleOwner, isVisibleState) {
-        if (!isVisibleState) return@LaunchedEffect
+    LaunchedEffect(lifecycleOwner, shouldRun) {
+        if (!shouldRun) return@LaunchedEffect
 
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            var lastFrameMs = withInfiniteAnimationFrameMillis { it }
             var currentSpeed = targetSpeed.floatValue
-            var elapsedMs = 0f
-            var pendingMs = 0f
+            var lastNanos = System.nanoTime()
 
-            while (true) {
+            while (isActive) {
                 if (currentSpeed == 0f && targetSpeed.floatValue == 0f) {
                     snapshotFlow { targetSpeed.floatValue }.first { it > 0f }
-                    lastFrameMs = withInfiniteAnimationFrameMillis { it }
+                    lastNanos = System.nanoTime()
                 }
 
-                withInfiniteAnimationFrameMillis { frameMs ->
-                    val delta = (frameMs - lastFrameMs).coerceIn(0L, 64L).toFloat()
-                    lastFrameMs = frameMs
+                delay(BACKGROUND_STEP_INTERVAL_MS.toLong())
+                val now = System.nanoTime()
+                val delta = ((now - lastNanos) / 1_000_000f).coerceIn(0f, 100f)
+                lastNanos = now
 
-                    currentSpeed += (targetSpeed.floatValue - currentSpeed) * (delta / 1000f) * 2.5f
-                    if (kotlin.math.abs(currentSpeed) < 0.001f && targetSpeed.floatValue == 0f) {
-                        currentSpeed = 0f
-                    }
+                currentSpeed += (targetSpeed.floatValue - currentSpeed) * (delta / 1000f) * 2.5f
+                if (kotlin.math.abs(currentSpeed) < 0.001f && targetSpeed.floatValue == 0f) {
+                    currentSpeed = 0f
+                }
 
-                    elapsedMs += delta
-                    pendingMs += delta * currentSpeed
-
-                    if (elapsedMs >= BACKGROUND_STEP_INTERVAL_MS) {
-                        time.floatValue = (time.floatValue + pendingMs) % ANIMATED_TIME_WRAP_MS
-                        elapsedMs -= BACKGROUND_STEP_INTERVAL_MS
-                        pendingMs = 0f
-                    }
+                if (currentSpeed > 0f) {
+                    time.floatValue = (time.floatValue + delta * currentSpeed) % ANIMATED_TIME_WRAP_MS
                 }
             }
         }
@@ -101,15 +98,18 @@ fun rememberParallaxState(
     val tiltTarget = remember { MutableStateFlow(Offset.Zero) }
 
     val lifecycleOwner = LocalLifecycleOwner.current
+    val animationsDisabled = LocalAnimationsDisabled.current
     val currentSensitivity by rememberUpdatedState(sensitivity)
+    val effectiveEnabled = enableParallax && !animationsDisabled
 
-    LaunchedEffect(enableParallax) {
-        if (!enableParallax) {
+    LaunchedEffect(effectiveEnabled, isVisible) {
+        if (!effectiveEnabled) {
             tiltTarget.value = Offset.Zero
             smoothTiltX.snapTo(0f)
             smoothTiltY.snapTo(0f)
             return@LaunchedEffect
         }
+        if (!isVisible) return@LaunchedEffect
 
         tiltTarget.collectLatest { target ->
             coroutineScope {
@@ -135,9 +135,9 @@ fun rememberParallaxState(
         }
     }
 
-    // Coberto pelo player: solta o sensor e mantém a inclinação onde está.
-    DisposableEffect(enableParallax, isVisible, lifecycleOwner) {
-        if (!enableParallax || !isVisible) {
+    // Coberto pelo player ou animações desligadas: solta o sensor e mantém a inclinação onde está.
+    DisposableEffect(effectiveEnabled, isVisible, lifecycleOwner) {
+        if (!effectiveEnabled || !isVisible) {
             return@DisposableEffect onDispose { }
         }
 

@@ -11,6 +11,8 @@ import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.foundation.MutatorMutex
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 /**
@@ -24,6 +26,9 @@ internal class SheetMotionController(
     private val defaultAnimationSpec: AnimationSpec<Float>,
     private val expandedY: Float = 0f
 ) {
+    @Volatile
+    private var activeCollapseTargetY: MutableStateFlow<Float>? = null
+
     suspend fun animateTo(
         targetExpanded: Boolean,
         canExpand: Boolean,
@@ -47,21 +52,62 @@ internal class SheetMotionController(
 
         // MutatorMutex отменяет предыдущую анимацию, если запускается новая
         mutex.mutate {
-            coroutineScope {
-                launch {
-                    translationY.animateTo(
-                        targetValue = targetY,
-                        initialVelocity = initialVelocity,
-                        animationSpec = animationSpec.endingWithin(HALF_PIXEL)
-                    )
+            val collapseFlow = if (!targetExpanded) MutableStateFlow(collapsedY) else null
+            activeCollapseTargetY = collapseFlow
+            try {
+                coroutineScope {
+                    val fractionJob =
+                        launch {
+                            // The fraction falls as the sheet goes down, hence the sign.
+                            expansionFraction.animateTo(
+                                targetValue = targetFraction,
+                                initialVelocity = -initialVelocity / velocityScale,
+                                animationSpec = animationSpec.endingWithin(HALF_PIXEL / velocityScale)
+                            )
+                        }
+                    if (collapseFlow != null) {
+                        var isFirstTarget = true
+                        val retargetJob =
+                            launch {
+                                collapseFlow.collectLatest { dynamicCollapsedY ->
+                                    val startVelocity =
+                                        if (isFirstTarget) {
+                                            isFirstTarget = false
+                                            initialVelocity
+                                        } else {
+                                            translationY.velocity
+                                        }
+                                    translationY.animateTo(
+                                        targetValue = dynamicCollapsedY,
+                                        initialVelocity = startVelocity,
+                                        animationSpec = animationSpec.endingWithin(HALF_PIXEL)
+                                    )
+                                }
+                            }
+                        fractionJob.join()
+                        // Garante que translationY alcance o último collapsedY dinâmico antes de encerrar o escopo.
+                        val finalY = collapseFlow.value
+                        retargetJob.cancel()
+                        if (translationY.value != finalY) {
+                            translationY.animateTo(
+                                targetValue = finalY,
+                                initialVelocity = translationY.velocity,
+                                animationSpec = animationSpec.endingWithin(HALF_PIXEL)
+                            )
+                        }
+                    } else {
+                        launch {
+                            translationY.animateTo(
+                                targetValue = targetY,
+                                initialVelocity = initialVelocity,
+                                animationSpec = animationSpec.endingWithin(HALF_PIXEL)
+                            )
+                        }
+                    }
                 }
-                launch {
-                    // The fraction falls as the sheet goes down, hence the sign.
-                    expansionFraction.animateTo(
-                        targetValue = targetFraction,
-                        initialVelocity = -initialVelocity / velocityScale,
-                        animationSpec = animationSpec.endingWithin(HALF_PIXEL / velocityScale)
-                    )
+            } finally {
+                if (activeCollapseTargetY === collapseFlow) {
+                    activeCollapseTargetY = null
                 }
             }
         }
@@ -80,18 +126,17 @@ internal class SheetMotionController(
     }
 
     /**
-     * Follows a new [collapsedY], for example when the navigation bar leaves. A movement in progress goes on to the
-     * new place: taking the mutex here would stop it halfway and leave the player half closed.
+     * Follows a new [collapsedY], for example when the navigation bar leaves.
+     * Any translation retargeting runs inside [mutex] via [activeCollapseTargetY], so new drags
+     * always cancel it atomically without racing on [translationY].
      */
     suspend fun syncToExpansion(collapsedY: Float) {
+        val collapseFlow = activeCollapseTargetY
+        if (collapseFlow != null) {
+            collapseFlow.value = collapsedY
+            return
+        }
         if (expansionFraction.isRunning) {
-            if (expansionFraction.targetValue == 0f) {
-                translationY.animateTo(
-                    targetValue = collapsedY,
-                    initialVelocity = translationY.velocity,
-                    animationSpec = defaultAnimationSpec.endingWithin(HALF_PIXEL)
-                )
-            }
             return
         }
         val adjustedY = collapsedY + (expandedY - collapsedY) * expansionFraction.value

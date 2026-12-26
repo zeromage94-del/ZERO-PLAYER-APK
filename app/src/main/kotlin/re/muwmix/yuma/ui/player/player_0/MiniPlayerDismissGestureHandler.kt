@@ -14,7 +14,6 @@ import androidx.core.view.HapticFeedbackConstantsCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.sign
@@ -77,29 +76,19 @@ internal class MiniPlayerDismissGestureHandler(
                     dragPhase = MiniDismissDragPhase.FREE_DRAG
                     haptics.triggerRelease()
 
+                    // Acompanhamento 1:1 imediato com o dedo ao sair da fase de tensão.
                     offsetJob?.cancel()
                     offsetJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                        offsetAnimatable.animateTo(
-                            targetValue = accumulatedDragX,
-                            animationSpec = spring(
-                                dampingRatio = 0.8f,
-                                stiffness = Spring.StiffnessLow
-                            )
-                        )
+                        offsetAnimatable.snapTo(accumulatedDragX)
                     }
                 }
             }
 
             MiniDismissDragPhase.FREE_DRAG -> {
+                // Arrasto 1:1 direto com snapTo (sem atraso elástico de spring a cada evento de toque).
                 offsetJob?.cancel()
                 offsetJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                    offsetAnimatable.animateTo(
-                        targetValue = accumulatedDragX,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioNoBouncy,
-                            stiffness = Spring.StiffnessHigh
-                        )
-                    )
+                    offsetAnimatable.snapTo(accumulatedDragX)
                 }
             }
 
@@ -107,32 +96,44 @@ internal class MiniPlayerDismissGestureHandler(
         }
     }
 
-    fun onDragEnd() {
+    fun onDragEnd(velocityX: Float = 0f) {
+        val wasFreeDrag = dragPhase == MiniDismissDragPhase.FREE_DRAG
         dragPhase = MiniDismissDragPhase.IDLE
         haptics.cancel()
         offsetJob?.cancel()
 
         val dismissThreshold = screenWidthPx * 0.4f
-        if (abs(accumulatedDragX) > dismissThreshold) {
+        val flingThresholdPx = 900f * density.density
+        val minFlingDistancePx = 48f * density.density
+        val isFlingDismiss =
+            wasFreeDrag &&
+                abs(velocityX) >= flingThresholdPx &&
+                velocityX.sign == accumulatedDragX.sign &&
+                abs(accumulatedDragX) >= minFlingDistancePx
+
+        if (abs(accumulatedDragX) > dismissThreshold || isFlingDismiss) {
             onDismissStarted()
             haptics.performHaptic(HapticFeedbackConstantsCompat.GESTURE_END)
-            val targetDismissOffset = if (accumulatedDragX < 0) -screenWidthPx else screenWidthPx
+            val direction = if (accumulatedDragX != 0f) accumulatedDragX.sign else velocityX.sign
+            val targetDismissOffset = if (direction < 0f) -screenWidthPx else screenWidthPx
             offsetJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
                 offsetAnimatable.animateTo(
                     targetValue = targetDismissOffset,
+                    initialVelocity = velocityX,
                     animationSpec = tween(
-                        durationMillis = 200,
+                        durationMillis = 180,
                         easing = FastOutSlowInEasing
                     )
                 )
+                // O reset para 0f é feito de forma determinística ao surgir nova faixa / Desfazer
+                // (PlayerSheetMotionState.LaunchedEffect(state.trackUrl)), evitando flash visual.
                 onDismissPlaylistAndShowUndo()
-                delay(300)
-                offsetAnimatable.snapTo(0f)
             }
         } else {
             offsetJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
                 offsetAnimatable.animateTo(
                     targetValue = 0f,
+                    initialVelocity = velocityX,
                     animationSpec = spring(
                         dampingRatio = Spring.DampingRatioMediumBouncy,
                         stiffness = Spring.StiffnessMedium

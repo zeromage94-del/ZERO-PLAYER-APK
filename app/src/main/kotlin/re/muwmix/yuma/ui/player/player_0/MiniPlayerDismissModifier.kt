@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -51,14 +52,21 @@ internal fun Modifier.miniPlayerDismissHorizontalGesture(
 ): Modifier {
     if (!enabled) return this
     return this.pointerInput(enabled, handler) {
+        val velocityTracker = VelocityTracker()
         detectHorizontalDragGestures(
-            onDragStart = { handler.onDragStart() },
+            onDragStart = {
+                velocityTracker.resetTracking()
+                handler.onDragStart()
+            },
             onHorizontalDrag = { change, dragAmount ->
                 change.consume()
+                velocityTracker.addPosition(change.uptimeMillis, change.position)
                 handler.onHorizontalDrag(dragAmount)
             },
-            onDragEnd = { handler.onDragEnd() },
-            onDragCancel = { handler.onDragEnd() }
+            onDragEnd = {
+                handler.onDragEnd(velocityTracker.calculateVelocity().x)
+            },
+            onDragCancel = { handler.onDragEnd(0f) }
         )
     }
 }

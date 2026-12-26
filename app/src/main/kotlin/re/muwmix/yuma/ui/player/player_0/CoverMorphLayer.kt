@@ -27,7 +27,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
@@ -56,6 +57,7 @@ import coil3.request.ImageRequest
 import kotlinx.coroutines.delay
 import kotlin.math.min
 import kotlin.math.roundToInt
+import re.muwmix.yuma.LocalAnimationsDisabled
 import re.muwmix.yuma.ui.state.PlayerUiState
 
 internal val LocalCoverMorphState = staticCompositionLocalOf<CoverMorphState?> { null }
@@ -106,6 +108,8 @@ internal class CoverMorphState(
     var endpoints by mutableStateOf(endpoints)
     var cardTopPx by mutableFloatStateOf(0f)
         private set
+    var cardMeasuredRect by mutableStateOf<Rect?>(null)
+        private set
     var fullCardScale by mutableFloatStateOf(1f)
         private set
 
@@ -121,13 +125,33 @@ internal class CoverMorphState(
         }
     }
 
+    fun updateCardRect(rect: Rect) {
+        if (rect.width > 0f && rect.height > 0f && cardMeasuredRect != rect) {
+            cardMeasuredRect = rect
+            if (rect.top > 0f) cardTopPx = rect.top
+        }
+    }
+
     fun miniRect(): Rect = endpoints.miniRect(collapsedYProvider())
 
     fun targetRect(): Rect {
         return if (isImmersive()) {
             endpoints.immersiveRect
         } else {
-            endpoints.cardRect(cardTopPxOverride = cardTopPx, scale = fullCardScale)
+            val measured = cardMeasuredRect
+            if (measured != null && measured.width > 0f) {
+                val scaledW = measured.width * fullCardScale
+                val scaledH = measured.height * fullCardScale
+                val left = measured.left + measured.width * (1f - fullCardScale) / 2f
+                Rect(
+                    left = left,
+                    top = measured.top,
+                    right = left + scaledW,
+                    bottom = measured.top + scaledH,
+                )
+            } else {
+                endpoints.cardRect(cardTopPxOverride = cardTopPx, scale = fullCardScale)
+            }
         }
     }
 
@@ -165,7 +189,12 @@ internal fun rememberCoverMorphState(
         val miniTopInsetPx = with(density) { 12.dp.toPx() }
         val cardHorizontalPaddingPx = with(density) { 22.dp.toPx() }
         val cardWidthPx = (safeW - cardHorizontalPaddingPx * 2f).coerceAtLeast(1f)
-        val cardDefaultTopPx = statusBarTopPx + with(density) { 72.dp.toPx() }
+        // Alinha o fallback ao layout real do FullPlayer (statusBar + toolbar ~56dp + centralização vertical)
+        // para eliminar salto no hand-off mesmo antes do primeiro onGloballyPositioned.
+        val toolbarHeightPx = with(density) { 56.dp.toPx() }
+        val estimatedControlsHeightPx = with(density) { 280.dp.toPx() }
+        val availableCoverH = (screenHeightPx - statusBarTopPx - toolbarHeightPx - estimatedControlsHeightPx).coerceAtLeast(cardWidthPx)
+        val cardDefaultTopPx = statusBarTopPx + toolbarHeightPx + ((availableCoverH - cardWidthPx) / 2f).coerceAtLeast(0f)
         MorphEndpointsPx(
             miniLeftPx = miniLeftPx,
             miniTopInsetPx = miniTopInsetPx,
@@ -193,13 +222,18 @@ internal fun rememberCoverMorphState(
     }
     morphState.endpoints = endpoints
 
-    val isMiniSpinning by remember(isPlaying, isReady) {
+    val animationsDisabled = LocalAnimationsDisabled.current
+    val isMiniSpinning by remember(isPlaying, isReady, animationsDisabled) {
         derivedStateOf {
-            isPlaying && isReady && expansionFraction() <= 0.01f
+            !animationsDisabled && isPlaying && isReady && expansionFraction() <= 0.01f
         }
     }
 
-    LaunchedEffect(isMiniSpinning) {
+    LaunchedEffect(isMiniSpinning, animationsDisabled) {
+        if (animationsDisabled) {
+            if (vinylRotation.value != 0f) vinylRotation.snapTo(0f)
+            return@LaunchedEffect
+        }
         if (isMiniSpinning) {
             // Gira a ~20 fps em vez de a cada quadro da tela (120 Hz): no giro lento (24°/s) cada passo
             // é de 1,2°, imperceptível no disco pequeno, e o app redesenha bem menos enquanto toca.
@@ -225,24 +259,30 @@ private fun sideEdgeFade(p: Float): Float = when {
     else -> 0f
 }
 
-private class MorphRoundedRectShape : Shape {
-    var cornerRadiusPx: Float = 0f
-
+/**
+ * Forma imutável com raio elíptico compensado pela escala do `graphicsLayer`:
+ * como a identidade/igualdade muda a cada variação de raio, o outline sempre invalida
+ * corretamente na GPU (sem mutação in-place na mesma instância de [Shape]).
+ */
+private data class MorphRoundedRectShape(
+    val radiusXPx: Float,
+    val radiusYPx: Float,
+) : Shape {
     override fun createOutline(
         size: Size,
         layoutDirection: LayoutDirection,
         density: Density,
     ): Outline {
-        val maxR = min(size.width, size.height) / 2f
-        val r = cornerRadiusPx.coerceIn(0f, maxR)
+        val rx = radiusXPx.coerceIn(0f, size.width / 2f)
+        val ry = radiusYPx.coerceIn(0f, size.height / 2f)
         return Outline.Rounded(
             RoundRect(
                 left = 0f,
                 top = 0f,
                 right = size.width,
                 bottom = size.height,
-                cornerRadius = CornerRadius(r, r),
-            )
+                cornerRadius = CornerRadius(rx, ry),
+            ),
         )
     }
 }
@@ -257,7 +297,6 @@ internal fun CoverMorphLayer(
     val density = LocalDensity.current
     val cardCornerRadiusPx = remember(density) { with(density) { 24.dp.toPx() } }
     val midImmersiveRadiusPx = remember(density) { with(density) { 28.dp.toPx() } }
-    val morphShape = remember { MorphRoundedRectShape() }
 
     val cleanUrl = state.coverUrl.trim().takeIf(String::isNotBlank)
     val request = remember(cleanUrl) {
@@ -307,6 +346,8 @@ internal fun CoverMorphLayer(
     val placeholder = painterResource(id = state.placeholderResId)
     val displayPainter = currentPainter ?: previousPainter ?: placeholder
 
+    // Medição estável no tamanho final da capa (sem re-medir nem realocar RenderTarget Offscreen
+    // a 120 Hz); toda a transformação (posição, escala, rotação e recorte) roda na fase de desenho.
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -317,24 +358,12 @@ internal fun CoverMorphLayer(
                         placeable.place(0, 0)
                     }
                 } else {
-                    val p = morphState.expansionFraction().coerceIn(0f, 1f)
-                    val t = p
-                    val start = morphState.miniRect()
                     val end = morphState.targetRect()
-
-                    val cx = lerp(start.center.x, end.center.x, t)
-                    val cy = lerp(start.center.y, end.center.y, t)
-                    val w = lerp(start.width, end.width, t)
-                    val h = lerp(start.height, end.height, t)
-
-                    val wInt = w.roundToInt().coerceAtLeast(1)
-                    val hInt = h.roundToInt().coerceAtLeast(1)
-                    val placeable = measurable.measure(Constraints.fixed(wInt, hInt))
+                    val endW = end.width.roundToInt().coerceAtLeast(1)
+                    val endH = end.height.roundToInt().coerceAtLeast(1)
+                    val placeable = measurable.measure(Constraints.fixed(endW, endH))
                     layout(constraints.maxWidth, constraints.maxHeight) {
-                        placeable.place(
-                            x = (cx - w / 2f).roundToInt(),
-                            y = (cy - h / 2f).roundToInt(),
-                        )
+                        placeable.place(0, 0)
                     }
                 }
             }
@@ -351,17 +380,34 @@ internal fun CoverMorphLayer(
                     alpha = 1f
                     val p = morphState.expansionFraction().coerceIn(0f, 1f)
                     val immersive = morphState.isImmersive()
-                    val t = p
-
                     val start = morphState.miniRect()
+                    val end = morphState.targetRect()
+                    val baseW = size.width.coerceAtLeast(1f)
+                    val baseH = size.height.coerceAtLeast(1f)
+
+                    val cx = lerp(start.center.x, end.center.x, p)
+                    val cy = lerp(start.center.y, end.center.y, p)
+                    val w = lerp(start.width, end.width, p).coerceAtLeast(1f)
+                    val h = lerp(start.height, end.height, p).coerceAtLeast(1f)
+
+                    val sx = (w / baseW).coerceAtLeast(0.001f)
+                    val sy = (h / baseH).coerceAtLeast(0.001f)
+                    transformOrigin = TransformOrigin.Center
+                    scaleX = sx
+                    scaleY = sy
+                    translationX = cx - baseW / 2f
+                    translationY = cy - baseH / 2f
+
                     val startRadius = min(start.width, start.height) / 2f
                     val midTargetRadius = if (immersive) midImmersiveRadiusPx else cardCornerRadiusPx
                     val targetRadius = if (immersive) 0f else cardCornerRadiusPx
-                    val midRadius = lerp(startRadius, midTargetRadius, t)
+                    val midRadius = lerp(startRadius, midTargetRadius, p)
                     val settleT = ((p - 0.85f) / 0.15f).coerceIn(0f, 1f)
-                    morphShape.cornerRadiusPx = lerp(midRadius, targetRadius, settleT)
-
-                    shape = morphShape
+                    val visualRadius = lerp(midRadius, targetRadius, settleT)
+                    // Quantiza em 0,5 px no espaço local para garantir invalidação limpa sem churn excessivo.
+                    val localRx = ((visualRadius / sx) * 2f).roundToInt() / 2f
+                    val localRy = ((visualRadius / sy) * 2f).roundToInt() / 2f
+                    shape = MorphRoundedRectShape(localRx, localRy)
                     clip = true
 
                     val angle = morphState.vinylRotationDeg()
@@ -378,41 +424,47 @@ internal fun CoverMorphLayer(
                         CompositingStrategy.Auto
                     }
                 }
-                .drawWithContent {
-                    if (!morphState.isMorphActive()) return@drawWithContent
-                    drawContent()
+                .drawWithCache {
+                    val sideMaskBrush = Brush.horizontalGradient(
+                        0.0f to Color.Black,
+                        0.20f to Color.Transparent,
+                        0.80f to Color.Transparent,
+                        1.0f to Color.Black,
+                        startX = 0f,
+                        endX = size.width,
+                    )
+                    val bottomMaskBrush = Brush.verticalGradient(
+                        0.80f to Color.Transparent,
+                        1.0f to Color.Black,
+                        startY = 0f,
+                        endY = size.height,
+                    )
+                    onDrawWithContent {
+                        if (!morphState.isMorphActive()) return@onDrawWithContent
+                        drawContent()
 
-                    val p = morphState.expansionFraction().coerceIn(0f, 1f)
-                    val sideFade = sideEdgeFade(p)
-                    if (sideFade > 0.001f) {
-                        drawRect(
-                            brush = Brush.horizontalGradient(
-                                0.0f to Color.Black.copy(alpha = sideFade),
-                                0.20f to Color.Transparent,
-                                0.80f to Color.Transparent,
-                                1.0f to Color.Black.copy(alpha = sideFade),
-                                startX = 0f,
-                                endX = size.width,
-                            ),
-                            blendMode = BlendMode.DstOut,
-                        )
-                    }
+                        val p = morphState.expansionFraction().coerceIn(0f, 1f)
+                        val sideFade = sideEdgeFade(p)
+                        if (sideFade > 0.001f) {
+                            drawRect(
+                                brush = sideMaskBrush,
+                                alpha = sideFade,
+                                blendMode = BlendMode.DstOut,
+                            )
+                        }
 
-                    val bottomFade = if (morphState.isImmersive()) {
-                        ((p - 0.5f) / 0.45f).coerceIn(0f, 1f)
-                    } else {
-                        0f
-                    }
-                    if (bottomFade > 0.001f) {
-                        drawRect(
-                            brush = Brush.verticalGradient(
-                                0.80f to Color.Transparent,
-                                1.0f to Color.Black.copy(alpha = bottomFade),
-                                startY = 0f,
-                                endY = size.height,
-                            ),
-                            blendMode = BlendMode.DstOut,
-                        )
+                        val bottomFade = if (morphState.isImmersive()) {
+                            ((p - 0.5f) / 0.45f).coerceIn(0f, 1f)
+                        } else {
+                            0f
+                        }
+                        if (bottomFade > 0.001f) {
+                            drawRect(
+                                brush = bottomMaskBrush,
+                                alpha = bottomFade,
+                                blendMode = BlendMode.DstOut,
+                            )
+                        }
                     }
                 }
         ) {

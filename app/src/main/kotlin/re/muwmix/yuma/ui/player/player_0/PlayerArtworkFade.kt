@@ -38,33 +38,33 @@ internal fun Modifier.playerArtworkFade(
         }
     }
     .drawWithCache {
-        val q = queueFractionProvider().coerceIn(0f, 1f)
-        val progress = (q / PlayerArtworkFadeDefaults.PeekFraction).coerceIn(0f, 1f)
-
-        val topEdgeAlpha = 1f - (progress * PlayerArtworkFadeDefaults.TopFadeIntensity)
-        val bottomEdgeAlpha = 1f - (progress * PlayerArtworkFadeDefaults.BottomFadeIntensity)
-
-        val mask = Brush.verticalGradient(
+        // Brushes criados uma única vez por tamanho (sem ler queueFractionProvider fora de onDrawWithContent):
+        // na fase de desenho, modula apenas o alpha com zero alocações por quadro.
+        val topFadeMask = Brush.verticalGradient(
             colorStops = arrayOf(
-                0f to Color.Black.copy(alpha = topEdgeAlpha),
-                PlayerArtworkFadeDefaults.TopFadeEnd to Color.Black,
-                PlayerArtworkFadeDefaults.BottomFadeStart to Color.Black,
-                1f to Color.Black.copy(alpha = bottomEdgeAlpha),
+                0f to Color.Black,
+                PlayerArtworkFadeDefaults.TopFadeEnd to Color.Transparent,
             ),
             startY = 0f,
             endY = size.height,
         )
-
+        val bottomFadeMask = Brush.verticalGradient(
+            colorStops = arrayOf(
+                PlayerArtworkFadeDefaults.BottomFadeStart to Color.Transparent,
+                1f to Color.Black,
+            ),
+            startY = 0f,
+            endY = size.height,
+        )
         // Na fila, os textos brancos ficam sobre a capa, que pode ser branca.
-        val scrimColor = Color.Black.copy(alpha = PlayerArtworkFadeDefaults.ScrimAlpha * progress)
         val scrim = Brush.verticalGradient(
             colorStops = arrayOf(
-                0f to scrimColor,
-                PlayerArtworkFadeDefaults.TopFadeEnd to scrimColor,
+                0f to Color.Black,
+                PlayerArtworkFadeDefaults.TopFadeEnd to Color.Black,
                 PlayerArtworkFadeDefaults.TopScrimEnd to Color.Transparent,
                 PlayerArtworkFadeDefaults.BottomScrimStart to Color.Transparent,
-                PlayerArtworkFadeDefaults.BottomFadeStart to scrimColor,
-                1f to scrimColor,
+                PlayerArtworkFadeDefaults.BottomFadeStart to Color.Black,
+                1f to Color.Black,
             ),
             startY = 0f,
             endY = size.height,
@@ -73,14 +73,23 @@ internal fun Modifier.playerArtworkFade(
         onDrawWithContent {
             drawContent()
 
-            if (progress > 0f) {
+            val q = queueFractionProvider().coerceIn(0f, 1f)
+            val progress = (q / PlayerArtworkFadeDefaults.PeekFraction).coerceIn(0f, 1f)
+            if (progress > 0.001f) {
                 drawRect(
                     brush = scrim,
+                    alpha = (PlayerArtworkFadeDefaults.ScrimAlpha * progress).coerceIn(0f, 1f),
                     blendMode = BlendMode.SrcAtop,
                 )
                 drawRect(
-                    brush = mask,
-                    blendMode = BlendMode.DstIn,
+                    brush = topFadeMask,
+                    alpha = (progress * PlayerArtworkFadeDefaults.TopFadeIntensity).coerceIn(0f, 1f),
+                    blendMode = BlendMode.DstOut,
+                )
+                drawRect(
+                    brush = bottomFadeMask,
+                    alpha = (progress * PlayerArtworkFadeDefaults.BottomFadeIntensity).coerceIn(0f, 1f),
+                    blendMode = BlendMode.DstOut,
                 )
             }
         }

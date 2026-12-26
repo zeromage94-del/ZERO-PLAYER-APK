@@ -1,12 +1,14 @@
 package re.muwmix.yuma.ui.component
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
@@ -35,32 +37,40 @@ fun PlayPauseMorphIcon(
     val target = if (isPlaying) 1f else 0f
     val progress by animateFloatAsState(
         targetValue = target,
-        animationSpec = if (disabled) spring(stiffness = 1_000_000f) else spring(dampingRatio = 0.82f, stiffness = 520f),
+        animationSpec = if (disabled) snap() else spring(dampingRatio = 0.82f, stiffness = 520f),
         label = "PlayPauseMorph",
     )
     val path = remember { Path() }
+    val pointsBuffer = remember { FloatArray(16) }
     val semanticsModifier = if (contentDescription != null) {
         Modifier.semantics { this.contentDescription = contentDescription }
     } else {
         Modifier
     }
-    Canvas(modifier = modifier.then(semanticsModifier)) {
-        val pts = PlayPauseMorph.points(progress)
-        val w = size.width
-        val h = size.height
-        path.reset()
-        for (half in 0 until 2) {
-            val o = half * 8
-            path.moveTo(pts[o] * w, pts[o + 1] * h)
-            path.lineTo(pts[o + 2] * w, pts[o + 3] * h)
-            path.lineTo(pts[o + 4] * w, pts[o + 5] * h)
-            path.lineTo(pts[o + 6] * w, pts[o + 7] * h)
-            path.close()
-        }
-        drawPath(path, color, style = Fill)
-        // traço fino com junção redonda: cantos suaves como os ícones "Rounded"
-        drawPath(path, color, style = Stroke(width = w * PlayPauseMorph.CORNER, join = StrokeJoin.Round))
-    }
+    Spacer(
+        modifier = modifier
+            .then(semanticsModifier)
+            .drawWithCache {
+                val stroke = Stroke(width = size.width * PlayPauseMorph.CORNER, join = StrokeJoin.Round)
+                onDrawBehind {
+                    PlayPauseMorph.fillPoints(progress, pointsBuffer)
+                    val w = size.width
+                    val h = size.height
+                    path.reset()
+                    for (half in 0 until 2) {
+                        val o = half * 8
+                        path.moveTo(pointsBuffer[o] * w, pointsBuffer[o + 1] * h)
+                        path.lineTo(pointsBuffer[o + 2] * w, pointsBuffer[o + 3] * h)
+                        path.lineTo(pointsBuffer[o + 4] * w, pointsBuffer[o + 5] * h)
+                        path.lineTo(pointsBuffer[o + 6] * w, pointsBuffer[o + 7] * h)
+                        path.close()
+                    }
+                    drawPath(path, color, style = Fill)
+                    // traço fino com junção redonda: cantos suaves como os ícones "Rounded"
+                    drawPath(path, color, style = stroke)
+                }
+            },
+    )
 }
 
 /** Geometria do morph, em coordenadas 0..1 (testável sem Compose). */
@@ -89,9 +99,15 @@ object PlayPauseMorph {
         )
     }
 
-    /** progress 0 = play, 1 = pause. Retorna 16 floats: dois quadriláteros (x, y) no sentido horário. */
-    fun points(progress: Float): FloatArray {
+    /** Preenche [out] (tamanho >= 16) sem alocar arrays por quadro. */
+    fun fillPoints(progress: Float, out: FloatArray) {
         val t = progress.coerceIn(0f, 1f)
-        return FloatArray(16) { i -> PLAY[i] + (PAUSE[i] - PLAY[i]) * t }
+        for (i in 0 until 16) {
+            out[i] = PLAY[i] + (PAUSE[i] - PLAY[i]) * t
+        }
     }
+
+    /** progress 0 = play, 1 = pause. Retorna 16 floats: dois quadriláteros (x, y) no sentido horário. */
+    fun points(progress: Float): FloatArray =
+        FloatArray(16).also { fillPoints(progress, it) }
 }

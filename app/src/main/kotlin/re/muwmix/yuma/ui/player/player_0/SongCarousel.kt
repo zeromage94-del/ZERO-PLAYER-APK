@@ -29,6 +29,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import re.muwmix.yuma.LocalAnimationsDisabled
 import re.muwmix.yuma.ui.player.player_0.buttons.PlayerAction
 import re.muwmix.yuma.ui.state.PlayerUiState
 import re.muwmix.yuma.ui.state.QueueUiState
@@ -101,6 +102,7 @@ class SongCarousel internal constructor(private val scope: CoroutineScope) {
     private var lastTrackUrl: String? = null
 
     internal var swipeSkip: ((forward: Boolean) -> Unit)? = null
+    internal var animationsDisabled: Boolean = false
 
     internal fun onQueue(
         queue: QueueUiState,
@@ -230,6 +232,18 @@ class SongCarousel internal constructor(private val scope: CoroutineScope) {
 
     private fun glideTo(target: Int) {
         val to = target.toFloat()
+        if (animationsDisabled) {
+            job?.cancel()
+            position = to
+            velocity = 0f
+            headingTo = Float.NaN
+            firePendingSkip()
+            if (outgoing != null) {
+                outgoing = null
+                lastWindows = null
+            }
+            return
+        }
         if (headingTo == to && job?.isActive == true) return
         job?.cancel()
         headingTo = to
@@ -346,9 +360,11 @@ fun rememberSongCarousel(
     onAction: (PlayerAction) -> Unit,
 ): SongCarousel {
     val scope = rememberCoroutineScope()
+    val animationsDisabled = LocalAnimationsDisabled.current
     val carousel = remember(scope) { SongCarousel(scope) }
 
     SideEffect {
+        carousel.animationsDisabled = animationsDisabled
         carousel.swipeSkip = { forward ->
             onAction(if (forward) PlayerAction.Next else PlayerAction.SkipPrevious)
         }

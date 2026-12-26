@@ -68,10 +68,10 @@ val LocalNavAnimatedContentScope = compositionLocalOf<AnimatedVisibilityScope?> 
 
 internal object ContainerTransformTokens {
     val DefaultCardCornerRadius = 16.dp
-    const val OpenDamping = 0.88f
-    const val OpenStiffness = 150f
-    const val CloseMillis = 560
-    val CloseEasing = CubicBezierEasing(0.4f, 0f, 0.1f, 1f)
+    const val OpenDamping = 0.86f
+    const val OpenStiffness = 380f
+    const val CloseMillis = 300
+    val CloseEasing = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)
     val RecedeSpring =
         spring<Float>(
             dampingRatio = OpenDamping,
@@ -99,14 +99,27 @@ internal val ContainerBoundsTransform = BoundsTransform { initialBounds, targetB
 }
 
 internal object ContainerTransformRegistry {
-    val sourceWidths = mutableMapOf<String, Float>()
-    val sourceRadii = mutableMapOf<String, Float>()
-    val sourceCovers = mutableMapOf<String, String>()
+    private const val MAX_ENTRIES = 128
+
+    private fun <V> boundedLruMap(): MutableMap<String, V> =
+        object : LinkedHashMap<String, V>(32, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, V>?): Boolean =
+                size > MAX_ENTRIES
+        }
+
+    val sourceWidths: MutableMap<String, Float> = boundedLruMap()
+    val sourceRadii: MutableMap<String, Float> = boundedLruMap()
+    val sourceCovers: MutableMap<String, String> = boundedLruMap()
     val hosts = mutableMapOf<String, MutableList<String>>()
     val scopedOwners = mutableMapOf<String, MutableList<TransformOwner>>()
     val claimed = mutableStateMapOf<String, TransformOwner>()
     val activeTargets = mutableStateMapOf<String, String>()
     var targetWidth: Float = 0f
+
+    fun clearScoped(scoped: String) {
+        sourceWidths.remove(scoped)
+        sourceRadii.remove(scoped)
+    }
 }
 
 @Composable
@@ -159,6 +172,7 @@ internal class TransformOwner(
         if (list.isEmpty()) {
             ContainerTransformRegistry.scopedOwners.remove(scoped)
             ContainerTransformRegistry.claimed.remove(scoped)
+            ContainerTransformRegistry.clearScoped(scoped)
         } else if (wasPrimary) {
             ContainerTransformRegistry.claimed[scoped] = list.first()
         }
@@ -170,6 +184,8 @@ internal class MorphingCornerClip(
     private val sourceCornerRadiusPx: Float,
     private val targetCornerRadiusPx: Float,
 ) : SharedTransitionScope.OverlayClip {
+    private val reusablePath = Path()
+
     override fun getClipPath(
         sharedContentState: SharedTransitionScope.SharedContentState,
         bounds: Rect,
@@ -185,9 +201,9 @@ internal class MorphingCornerClip(
                 0f
             }
         val radiusPx = lerp(sourceCornerRadiusPx, targetCornerRadiusPx, fraction)
-        return Path().apply {
-            addRoundRect(RoundRect(bounds, CornerRadius(radiusPx, radiusPx)))
-        }
+        reusablePath.reset()
+        reusablePath.addRoundRect(RoundRect(bounds, CornerRadius(radiusPx, radiusPx)))
+        return reusablePath
     }
 }
 
@@ -231,6 +247,9 @@ fun Modifier.containerTransformSource(
             list.remove(screenId)
             if (list.isEmpty()) {
                 ContainerTransformRegistry.hosts.remove(key)
+            }
+            if (ContainerTransformRegistry.scopedOwners[scoped].isNullOrEmpty()) {
+                ContainerTransformRegistry.clearScoped(scoped)
             }
         }
     }

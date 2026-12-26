@@ -23,6 +23,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.abs
+import re.muwmix.yuma.LocalAnimationsDisabled
 import re.muwmix.yuma.R
 import re.muwmix.yuma.playback.TransitionMarker
 import re.muwmix.yuma.ui.player.player_0.buttons.SleepTimerTopBadge
@@ -111,12 +112,13 @@ fun PlayerSeekBar(
 
     val markerMs = resolveTransitionMarkerMs(state.transitionMarker, state.trackUrl, durationMs)
 
-    val shouldSnap = isDragging || baseProgress <= 500f
+    val animationsDisabled = LocalAnimationsDisabled.current
+    val shouldSnap = isDragging || baseProgress <= 500f || !isVisible || animationsDisabled
     val progressTarget = baseProgress.coerceIn(0f, maxRange)
     // A posição chega a cada 250 ms e a barra deslizava 250 ms até ela: a animação nunca parava e a tela
     // inteira redesenhava a 120 Hz só para a barra andar alguns pixels. O mesmo deslize, a ~30 fps.
     var animatedProgress by remember { mutableFloatStateOf(progressTarget) }
-    LaunchedEffect(progressTarget, shouldSnap) {
+    LaunchedEffect(progressTarget, shouldSnap, isVisible, animationsDisabled) {
         if (shouldSnap || abs(progressTarget - animatedProgress) > 2_000f) {
             animatedProgress = progressTarget
             return@LaunchedEffect
@@ -232,47 +234,62 @@ fun PlayerSeekBar(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .yumaClickable(enabled = enabled, onClick = onBadgeClick)
-                                    .clip(CircleShape)
-                                    .background(Color(0x1AFFFFFF), CircleShape)
-                                    .padding(horizontal = 8.dp, vertical = 2.dp),
-                                contentAlignment = Alignment.Center
+                                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                    .yumaClickable(enabled = enabled, onClick = onBadgeClick),
+                                contentAlignment = Alignment.Center,
                             ) {
-                                AnimatedContent(
-                                    targetState = badgeMixing,
-                                    transitionSpec = {
-                                        fadeIn(tween(240)) togetherWith fadeOut(tween(240))
-                                    },
-                                    label = "QualityBadgeContent"
-                                ) { mixing ->
-                                    if (mixing) {
-                                        val pulseTransition = rememberInfiniteTransition(label = "MixingPulse")
-                                        val pulseAlpha by pulseTransition.animateFloat(
-                                            initialValue = 0.45f,
-                                            targetValue = 1.0f,
-                                            animationSpec = infiniteRepeatable(
-                                                animation = tween(durationMillis = 700, easing = FastOutSlowInEasing),
-                                                repeatMode = RepeatMode.Reverse
-                                            ),
-                                            label = "MixingAlpha"
-                                        )
-                                        Text(
-                                            text = stringResource(R.string.mixing),
-                                            color = Color(0xCCFFFFFF),
-                                            fontFamily = LocalArchiveTuneFontFamily.current,
-                                            fontSize = 10.sp,
-                                            modifier = Modifier.graphicsLayer { alpha = pulseAlpha }
-                                        )
-                                    } else {
-                                        Text(
-                                            text = badgeCodecInfo,
-                                            color = Color(0xCCFFFFFF),
-                                            fontFamily = LocalArchiveTuneFontFamily.current,
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
+                                Box(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(Color(0x1AFFFFFF), CircleShape)
+                                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    AnimatedContent(
+                                        targetState = badgeMixing,
+                                        transitionSpec = {
+                                            if (animationsDisabled) {
+                                                fadeIn(snap()) togetherWith fadeOut(snap())
+                                            } else {
+                                                fadeIn(tween(240)) togetherWith fadeOut(tween(240))
+                                            }
+                                        },
+                                        label = "QualityBadgeContent"
+                                    ) { mixing ->
+                                        if (mixing) {
+                                            val pulseAlpha =
+                                                if (isVisible && !animationsDisabled) {
+                                                    val pulseTransition = rememberInfiniteTransition(label = "MixingPulse")
+                                                    pulseTransition.animateFloat(
+                                                        initialValue = 0.45f,
+                                                        targetValue = 1.0f,
+                                                        animationSpec = infiniteRepeatable(
+                                                            animation = tween(durationMillis = 700, easing = FastOutSlowInEasing),
+                                                            repeatMode = RepeatMode.Reverse
+                                                        ),
+                                                        label = "MixingAlpha"
+                                                    ).value
+                                                } else {
+                                                    0.85f
+                                                }
+                                            Text(
+                                                text = stringResource(R.string.mixing),
+                                                color = Color(0xCCFFFFFF),
+                                                fontFamily = LocalArchiveTuneFontFamily.current,
+                                                fontSize = 10.sp,
+                                                modifier = Modifier.graphicsLayer { alpha = pulseAlpha }
+                                            )
+                                        } else {
+                                            Text(
+                                                text = badgeCodecInfo,
+                                                color = Color(0xCCFFFFFF),
+                                                fontFamily = LocalArchiveTuneFontFamily.current,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
                                     }
                                 }
                             }

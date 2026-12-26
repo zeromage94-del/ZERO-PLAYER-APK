@@ -120,8 +120,8 @@ internal fun rememberPlayerSheetGestures(
         sheetMotionController = motionScope.motionController,
         animationDurationMs = 300,
         onSwipeEdgeChanged = {},
-        onCollapse = {
-            motionScope.collapse()
+        onCollapse = { velocity ->
+            motionScope.collapse(initialVelocity = velocity)
         },
         onExpand = {
             motionScope.expand()

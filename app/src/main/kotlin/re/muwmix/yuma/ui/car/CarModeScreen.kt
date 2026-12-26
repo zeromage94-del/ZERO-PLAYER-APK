@@ -447,19 +447,26 @@ fun CarModeHost() {
             ),
     ) {
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-        SideEffect {
-            window ?: return@SideEffect
-            window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
-            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        DisposableEffect(window) {
+            if (window != null) {
+                window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+                window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                WindowCompat.getInsetsController(window, window.decorView).run {
+                    isAppearanceLightStatusBars = false
+                    isAppearanceLightNavigationBars = false
+                }
+            }
+            onDispose {
+                window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
+        }
+        LaunchedEffect(window, isNightActive) {
+            window ?: return@LaunchedEffect
             val attrs = window.attributes
             val desiredBrightness = if (isNightActive) 0.22f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
             if (attrs.screenBrightness != desiredBrightness) {
                 attrs.screenBrightness = desiredBrightness
                 window.attributes = attrs
-            }
-            WindowCompat.getInsetsController(window, window.decorView).run {
-                isAppearanceLightStatusBars = false
-                isAppearanceLightNavigationBars = false
             }
         }
         CarModeScreen(
@@ -613,8 +620,9 @@ private fun CarModeScreen(
     val swipeThresholdPx = with(LocalDensity.current) { 52.dp.toPx() }
     val touchSlop = LocalViewConfiguration.current.touchSlop
     val longPressTimeoutMs = LocalViewConfiguration.current.longPressTimeoutMillis
-    var coverDragOffsetPx by remember { mutableFloatStateOf(0f) }
-    val animatedCoverOffset by animateFloatAsState(targetValue = coverDragOffsetPx, label = "car_cover_drag")
+    val animationsDisabled = re.muwmix.yuma.LocalAnimationsDisabled.current
+    val coverDragScope = rememberCoroutineScope()
+    val coverDragOffset = remember { androidx.compose.animation.core.Animatable(0f) }
 
     val latestSwipeNext by rememberUpdatedState(onSwipeNext)
     val latestSwipePrevious by rememberUpdatedState(onSwipePrevious)
@@ -635,7 +643,7 @@ private fun CarModeScreen(
                 Box(
                     modifier =
                         modifier
-                            .graphicsLayer { translationX = animatedCoverOffset }
+                            .graphicsLayer { translationX = coverDragOffset.value }
                             .clip(RoundedCornerShape(24.dp))
                             .background(Color.White.copy(alpha = 0.08f))
                             .pointerInput(swipeThresholdPx, touchSlop, longPressTimeoutMs) {
@@ -678,7 +686,19 @@ private fun CarModeScreen(
                                                     latestVoice()
                                                 }
                                             }
-                                            coverDragOffsetPx = 0f
+                                            coverDragScope.launch {
+                                                if (animationsDisabled) {
+                                                    coverDragOffset.snapTo(0f)
+                                                } else {
+                                                    coverDragOffset.animateTo(
+                                                        targetValue = 0f,
+                                                        animationSpec = androidx.compose.animation.core.spring(
+                                                            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
+                                                            stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow,
+                                                        ),
+                                                    )
+                                                }
+                                            }
                                             break
                                         }
                                         val delta = change.positionChange()
@@ -689,7 +709,10 @@ private fun CarModeScreen(
                                         }
                                         if (isDraggingHorizontally) {
                                             change.consume()
-                                            coverDragOffsetPx = (totalDx * 0.35f).coerceIn(-swipeThresholdPx * 1.4f, swipeThresholdPx * 1.4f)
+                                            val clamped = (totalDx * 0.45f).coerceIn(-swipeThresholdPx * 1.6f, swipeThresholdPx * 1.6f)
+                                            coverDragScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+                                                coverDragOffset.snapTo(clamped)
+                                            }
                                         }
                                     }
                                 }
