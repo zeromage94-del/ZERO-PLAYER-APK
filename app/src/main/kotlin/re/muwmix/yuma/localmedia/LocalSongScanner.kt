@@ -31,6 +31,7 @@ import re.muwmix.yuma.constants.LocalSongsExcludedFoldersKey
 import re.muwmix.yuma.constants.LocalSongsIncludedFoldersKey
 import re.muwmix.yuma.constants.LocalSongsMinDurationSecondsKey
 import re.muwmix.yuma.db.MusicDatabase
+import re.muwmix.yuma.download.FlacReplacement
 import re.muwmix.yuma.db.entities.AlbumArtistMap
 import re.muwmix.yuma.db.entities.AlbumEntity
 import re.muwmix.yuma.db.entities.ArtistEntity
@@ -478,6 +479,8 @@ class LocalSongScanner
                             continue
                         }
                         val displayName = cursor.getString(displayNameIndex)
+                        // Arquivo de um download que está sendo gravado ou trocado agora: ainda não é uma música.
+                        if (displayName != null && FlacReplacement.isTemporary(displayName)) continue
                         val rawMimeType = cursor.getString(mimeTypeIndex)?.takeIf(String::isNotBlank) ?: "audio/*"
                         if (!SupportedLocalAudio.isSupported(displayName, rawMimeType)) {
                             continue

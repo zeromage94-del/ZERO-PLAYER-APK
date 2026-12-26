@@ -5,6 +5,7 @@
  */
 package re.muwmix.yuma.playback.engine
 
+import re.muwmix.yuma.flaccore.streaming.LosslessLookupException
 import re.muwmix.yuma.playback.PlaybackTiming
 import re.muwmix.yuma.playback.history.remotePlaybackTrackingUrl
 
@@ -241,7 +242,14 @@ internal class StreamPrefetcher(
                                     null
                                 }
                             // Prefetch em background respeita o rate limiter do Qobuz (caminho "ForDownload").
-                            val flacResult = cachedFlac ?: delegate.losslessStreamResolver.resolveForDownload(song, flacQuality)
+                            val flacResult =
+                                cachedFlac ?: try {
+                                    delegate.losslessStreamResolver.resolveForDownload(song, flacQuality)
+                                } catch (e: LosslessLookupException) {
+                                    // A fonte não respondeu agora: pré-carrega pelo YouTube, como quando a faixa não existe lá.
+                                    Timber.tag(TAG).d(e, "FLAC prefetch lookup unanswered: %s", mediaId)
+                                    null
+                                }
                             if (flacResult != null && flacResult.url.isNotBlank()) {
                                 if (targetGeneration != prefetchTimelineGeneration.get() || !isActive) return@launch
                                 if (delegate.enableMemoryCache) {

@@ -8,6 +8,7 @@ import re.muwmix.yuma.flaccore.FlacConfig
 import re.muwmix.yuma.flaccore.model.RateLimitState
 import re.muwmix.yuma.flaccore.model.TrackQuery
 import re.muwmix.yuma.flaccore.ratelimit.AggregatorRateLimiter
+import re.muwmix.yuma.flaccore.streaming.LosslessLookupException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -191,9 +192,71 @@ class QbdlxQobuzSourceTest {
         coEvery { rateLimiter.acquireWaiting(sid, any()) } returns false
         coEvery { credentialStore.activeToken() } returns "tok1"
 
-        assertNull(source().resolveForDownload(query, 27))
+        assertEquals(LosslessLookupException.Kind.RETRY_LATER, downloadFailureKind())
         coVerify(exactly = 0) { apiClient.search(any(), any()) }
         coVerify(exactly = 0) { apiClient.getFileUrl(any(), any(), any()) }
+    }
+
+    /** O motivo pelo qual o download ficou sem resposta, ou falha o teste se a consulta respondeu. */
+    private suspend fun downloadFailureKind(source: QbdlxQobuzSource = source()): LosslessLookupException.Kind =
+        try {
+            val answer = source.resolveForDownload(query, 27)
+            throw AssertionError("expected no reliable answer, got $answer")
+        } catch (e: LosslessLookupException) {
+            e.kind
+        }
+
+    private fun downloadReady() {
+        enabledAndAcquired()
+        coEvery { rateLimiter.acquireWaiting(sid, any()) } returns true
+        coEvery { credentialStore.activeToken() } returns "tok1"
+    }
+
+    @Test
+    fun `download treats a 429 or 5xx as try again later and never as a missing track`() = runTest {
+        for (status in listOf(429, 500, 503)) {
+            downloadReady()
+            coEvery { apiClient.search(any(), "tok1") } throws QbdlxApiException(status, "error")
+            assertEquals("HTTP $status", LosslessLookupException.Kind.RETRY_LATER, downloadFailureKind())
+        }
+    }
+
+    @Test
+    fun `download that finds the track but fails to open the file is retried`() = runTest {
+        downloadReady()
+        coEvery { apiClient.search(any(), "tok1") } returns listOf(candidate())
+        coEvery { apiClient.getFileUrl(42, 27, "tok1") } throws QbdlxApiException(502, "Bad Gateway")
+
+        assertEquals(LosslessLookupException.Kind.RETRY_LATER, downloadFailureKind())
+    }
+
+    @Test
+    fun `download returns null only when Qobuz answered that the track is not there`() = runTest {
+        downloadReady()
+        coEvery { apiClient.search(any(), "tok1") } returns emptyList()
+
+        assertNull(source().resolveForDownload(query, 27))
+    }
+
+    @Test
+    fun `expired session is unanswered and not a missing track`() = runTest {
+        downloadReady()
+        coEvery { credentialStore.activeToken() } returnsMany listOf("tok1", null)
+        coEvery { apiClient.search(any(), "tok1") } throws QbdlxAuthException(401)
+        assertEquals(LosslessLookupException.Kind.UNANSWERED, downloadFailureKind())
+
+        coEvery { credentialStore.allDead() } returns true
+        coEvery { credentialStore.hasOnlyDeadCredentials() } returns true
+        assertEquals(LosslessLookupException.Kind.UNANSWERED, downloadFailureKind())
+    }
+
+    @Test
+    fun `Qobuz without an account is reported as disabled`() = runTest {
+        downloadReady()
+        coEvery { credentialStore.allDead() } returns true
+        coEvery { credentialStore.hasOnlyDeadCredentials() } returns false
+
+        assertEquals(LosslessLookupException.Kind.DISABLED, downloadFailureKind())
     }
 
     @Test

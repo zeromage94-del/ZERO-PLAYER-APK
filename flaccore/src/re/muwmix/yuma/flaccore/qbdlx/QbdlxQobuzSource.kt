@@ -7,6 +7,7 @@ import re.muwmix.yuma.flaccore.model.TrackQuery
 import re.muwmix.yuma.flaccore.qobuz.QobuzCandidateMatcher
 import re.muwmix.yuma.flaccore.ratelimit.AggregatorRateLimiter
 import re.muwmix.yuma.flaccore.streaming.FlacTrackInfo
+import re.muwmix.yuma.flaccore.streaming.LosslessLookupException
 
 data class QbdlxResolvedStream(
     val url: String,
@@ -84,14 +85,36 @@ class QbdlxQobuzSource(
      * Resolve para download (faixa avulsa ou playlist inteira): passa SEMPRE pelo
      * [AggregatorRateLimiter] (token bucket + Retry-After + breaker). Lotes de centenas de faixas
      * nunca podem disparar rajadas contra o Qobuz da conta do usuário. Pausas curtas de 429 são
-     * aguardadas; breaker aberto devolve null.
+     * aguardadas. null = o Qobuz respondeu e a faixa não está no catálogo; limite, erro da API,
+     * breaker aberto ou sessão vencida viram [LosslessLookupException].
      */
     suspend fun resolveForDownload(
         query: TrackQuery,
         requestedQuality: Int? = null,
     ): QbdlxResolvedStream? {
-        if (!isEnabledForStreaming()) return null
-        return resolveInternal(query, bypassRateLimit = false, requestedQuality = requestedQuality)
+        if (!isEnabledForStreaming()) {
+            val sessionExpired = config.qbdlxEnabled() && config.qobuzEnabled() && credentialStore.hasOnlyDeadCredentials()
+            throw if (sessionExpired) {
+                LosslessLookupException(LosslessLookupException.Kind.UNANSWERED, "every Qobuz session is expired")
+            } else {
+                LosslessLookupException(LosslessLookupException.Kind.DISABLED, "Qobuz is off or has no account")
+            }
+        }
+        val trace = LookupTrace()
+        val resolved = resolveInternal(query, bypassRateLimit = false, requestedQuality = requestedQuality, trace = trace)
+        if (resolved == null && trace.apiTrouble) {
+            throw LosslessLookupException(LosslessLookupException.Kind.RETRY_LATER, "Qobuz rate limited or failing")
+        }
+        if (resolved == null && trace.sessionsExhausted) {
+            throw LosslessLookupException(LosslessLookupException.Kind.UNANSWERED, "Qobuz refused every session")
+        }
+        return resolved
+    }
+
+    /** Por que uma consulta terminou vazia: sem isto, um 429 era igual a "a faixa não existe". */
+    private class LookupTrace {
+        var apiTrouble = false
+        var sessionsExhausted = false
     }
 
     /**
@@ -126,10 +149,11 @@ class QbdlxQobuzSource(
         query: TrackQuery,
         bypassRateLimit: Boolean,
         requestedQuality: Int?,
+        trace: LookupTrace = LookupTrace(),
     ): QbdlxResolvedStream? {
-        val (track, conf, token) = search(query, bypassRateLimit) ?: return null
+        val (track, conf, token) = search(query, bypassRateLimit, trace) ?: return null
         val formatId = requestedQuality ?: 27 // Default to Hi-Res if not specified
-        return resolveFile(track, conf, token, formatId, bypassRateLimit)
+        return resolveFile(track, conf, token, formatId, bypassRateLimit, trace)
     }
 
     /**
@@ -141,8 +165,12 @@ class QbdlxQobuzSource(
     private suspend fun search(
         query: TrackQuery,
         bypassRateLimit: Boolean,
+        trace: LookupTrace,
     ): Triple<QbdlxTrack, Float, String>? {
-        var token = credentialStore.activeToken() ?: return null
+        var token = credentialStore.activeToken() ?: run {
+            trace.sessionsExhausted = true
+            return null
+        }
         pins.trackFor(query)?.let { pinned ->
             logger.i("pinned '${query.title}' -> '${pinned.title}' (${pinned.duration}s)")
             return Triple(pinned, PINNED_CONFIDENCE, token)
@@ -170,6 +198,7 @@ class QbdlxQobuzSource(
                     }
                     if (candidates == null) {
                         hadApiError = true
+                        trace.apiTrouble = true
                         continue // api error / 429 / acquire-denied (already reported)
                     }
                     val match = candidates
@@ -178,6 +207,7 @@ class QbdlxQobuzSource(
                         .maxByOrNull { it.second }
                     if (match != null) {
                         val t = match.first
+                        trace.apiTrouble = false // o erro num termo anterior não importa mais
                         synchronized(searchCacheLock) {
                             searchMissCache.remove(cacheKey)
                             searchCache[cacheKey] = t to match.second
@@ -199,9 +229,13 @@ class QbdlxQobuzSource(
                 // Dead token, not a health failure: mark + rotate, don't trip breaker.
                 logger.w("search auth-failed (${e.status}); marking token dead + rotating")
                 credentialStore.markDead(token)
-                token = credentialStore.activeToken()?.takeUnless { it in tried } ?: return null
+                token = credentialStore.activeToken()?.takeUnless { it in tried } ?: run {
+                    trace.sessionsExhausted = true
+                    return null
+                }
             }
         }
+        trace.sessionsExhausted = true
         return null
     }
 
@@ -223,6 +257,7 @@ class QbdlxQobuzSource(
         startToken: String,
         formatId: Int,
         bypassRateLimit: Boolean,
+        trace: LookupTrace,
     ): QbdlxResolvedStream? {
         val tried = mutableSetOf<String>()
         var token: String? = startToken
@@ -244,10 +279,14 @@ class QbdlxQobuzSource(
                 }
                 // RegionLocked: the token is fine, the track just isn't licensed
                 // for it — try region-matched tokens, don't mark anything dead.
-                Outcome.Region -> return resolveRegion(track, conf, tried, formatId, bypassRateLimit)
-                Outcome.Abort -> return null // rate-limit/api error, already reported
+                Outcome.Region -> return resolveRegion(track, conf, tried, formatId, bypassRateLimit, trace)
+                Outcome.Abort -> { // rate-limit/api error, already reported
+                    trace.apiTrouble = true
+                    return null
+                }
             }
         }
+        trace.sessionsExhausted = true
         return null
     }
 
@@ -257,6 +296,7 @@ class QbdlxQobuzSource(
         tried: MutableSet<String>,
         formatId: Int,
         bypassRateLimit: Boolean,
+        trace: LookupTrace,
     ): QbdlxResolvedStream? {
         // TrackQuery has no country today → null just yields bounded live tokens.
         for (rt in credentialStore.tokensForRegion(null)) {
@@ -268,7 +308,10 @@ class QbdlxQobuzSource(
                 }
                 Outcome.Dead -> credentialStore.markDead(rt)
                 Outcome.Region -> Unit // still locked on this token, try the next
-                Outcome.Abort -> return null
+                Outcome.Abort -> {
+                    trace.apiTrouble = true
+                    return null
+                }
             }
         }
         return null

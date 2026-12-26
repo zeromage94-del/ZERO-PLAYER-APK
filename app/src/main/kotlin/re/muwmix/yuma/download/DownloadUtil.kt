@@ -84,7 +84,6 @@ import re.muwmix.yuma.utils.dataStore
 import re.muwmix.yuma.utils.getAsync
 import re.muwmix.yuma.utils.isLowDataModeActive
 import re.muwmix.yuma.utils.retryWithoutPlaybackLoginContext
-import okhttp3.ConnectionPool
 import okhttp3.OkHttpClient
 import timber.log.Timber
 import java.io.IOException
@@ -464,6 +463,7 @@ class DownloadUtil
                             }
                             if (download.state == Download.STATE_COMPLETED) {
                                 completedDownloadIds.update { it + downloadId }
+                                markDownloaded(downloadId)
                                 UnreadableDownloads.remove(downloadId)
                                 clearFailureReason(downloadId)
                                 lastResolveFailures.remove(downloadId)
@@ -667,13 +667,9 @@ class DownloadUtil
                             ),
                         )
 
-                        val now = LocalDateTime.now()
-                        val existing = getSongByIdBlocking(mediaId)?.song
-
-                        val updatedSong =
-                            if (existing != null) {
-                                if (existing.dateDownload == null) existing.copy(dateDownload = now) else existing
-                            } else {
+                        // A data de download não entra aqui: o áudio ainda nem começou a chegar (ver [markDownloaded]).
+                        if (getSongByIdBlocking(mediaId) == null) {
+                            upsert(
                                 SongEntity(
                                     id = mediaId,
                                     title = playbackData.videoDetails?.title?.takeIf { it.isNotBlank() } ?: context.getString(R.string.unknown),
@@ -684,11 +680,9 @@ class DownloadUtil
                                             ?.thumbnails
                                             ?.lastOrNull()
                                             ?.url,
-                                    dateDownload = now,
-                                )
-                            }
-
-                        upsert(updatedSong)
+                                ),
+                            )
+                        }
 
                         val thumbnailUrl =
                             getSongByIdBlocking(mediaId)?.song?.thumbnailUrl
@@ -704,6 +698,22 @@ class DownloadUtil
                         }
                     }
                 }
+            }
+        }
+
+        /**
+         * Grava a data de download quando o arquivo termina de chegar. Antes ela era gravada ao descobrir
+         * a URL, até para a próxima da fila: uma faixa que falhou ou foi cancelada ficava marcada como
+         * baixada, e o botão "Baixar tudo" mostrava a playlist inteira como concluída.
+         */
+        private fun markDownloaded(mediaId: String) {
+            downloadScope.launch {
+                runCatching {
+                    database.withTransaction {
+                        val song = getSongByIdBlocking(mediaId)?.song
+                        if (song != null && song.dateDownload == null) update(song.copy(dateDownload = LocalDateTime.now()))
+                    }
+                }.onFailure { Timber.tag(TAG).w(it, "Could not save the download date of %s", mediaId) }
             }
         }
 
@@ -894,10 +904,6 @@ class DownloadUtil
             // Higher retry count so a flaky connection on a large FLAC is retried
             // several times before the download is marked failed.
             private const val DEFAULT_MIN_RETRY_COUNT = 5
-            private const val MAX_IDLE_DOWNLOAD_CONNECTIONS = 6
-            // 4 downloads x 2 conexões + folga: 24 deixava dezenas de threads do OkHttp vivas em lotes.
-            private const val MAX_DOWNLOAD_HTTP_REQUESTS = 12
-            private const val DOWNLOAD_CONNECTION_KEEP_ALIVE_MINUTES = 5L
             private const val DOWNLOAD_WRITE_BUFFER_SIZE = 256 * 1024
             private const val DOWNLOAD_RESOLVE_TIMEOUT_SECONDS = 20L
             private const val RESOLVE_MAX_ATTEMPTS = 3

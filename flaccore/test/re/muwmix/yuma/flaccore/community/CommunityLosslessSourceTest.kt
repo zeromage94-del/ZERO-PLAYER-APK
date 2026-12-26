@@ -14,6 +14,7 @@ import org.junit.Before
 import org.junit.Test
 import re.muwmix.yuma.flaccore.model.TrackQuery
 import re.muwmix.yuma.flaccore.ratelimit.AggregatorRateLimiter
+import re.muwmix.yuma.flaccore.streaming.LosslessLookupException
 
 class CommunityLosslessSourceTest {
     private lateinit var server: MockWebServer
@@ -540,6 +541,26 @@ class CommunityLosslessSourceTest {
         server.takeRequest() // /search
         val probeReq = server.takeRequest()
         assertEquals("320", probeReq.requestUrl?.queryParameter("q"))
+    }
+
+    @Test
+    fun `download separates a server that is down from a track it does not have`() = runTest {
+        val query = TrackQuery(artist = "Bob Moses", title = "Afterglow", durationMs = 269_000L)
+        val source =
+            CommunityLosslessSource(
+                httpClient = client,
+                config = config(customUrl = server.url("").toString().trimEnd('/')),
+                rateLimiter = AggregatorRateLimiter(),
+            )
+        server.dispatcher =
+            object : okhttp3.mockwebserver.Dispatcher() {
+                override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest) = MockResponse().setResponseCode(503)
+            }
+
+        val failure = runCatching { source.resolveForDownload(query, 27) }.exceptionOrNull()
+
+        assertEquals(LosslessLookupException.Kind.UNANSWERED, (failure as? LosslessLookupException)?.kind)
+        assertNull("streaming keeps moving on silently", source.resolveImmediate(query, 27))
     }
 
     @Test

@@ -21,7 +21,8 @@ class QbdlxStreamResolver(
      */
     suspend fun resolve(query: TrackQuery, requestedQuality: Int, forDownload: Boolean = false): FlacStreamUrl? {
         logger.d("resolve attempt title='${query.title}'")
-        if (!source.isEnabledForStreaming()) {
+        // No download a própria fonte diz por que não respondeu (LosslessLookupException).
+        if (!forDownload && !source.isEnabledForStreaming()) {
             logger.d("disabled (toggle off or pool dead)")
             return null
         }

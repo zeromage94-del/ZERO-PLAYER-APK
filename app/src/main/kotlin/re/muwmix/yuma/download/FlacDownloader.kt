@@ -79,6 +79,7 @@ object FlacDownloader {
         INVALID_FORMAT("Arquivo retornado não é áudio válido (HTML/JSON/desconhecido)"),
         CORRUPT_FILE("Arquivo FLAC/MP3 corrompido ou incompleto"),
         WRITE_ERROR("Falha ao gravar arquivo no armazenamento"),
+        STORAGE_FULL("Sem espaço livre no aparelho"),
         UNKNOWN("Falha inesperada no download"),
     }
 
@@ -161,14 +162,25 @@ object FlacDownloader {
 
     /** Reenfileira, com o mesmo formato, tudo o que falhou (cada falha guarda os dados do pedido). */
     suspend fun retryAllFailed(context: Context) {
+        retryFailed(context, songIds = null)
+        NotificationManagerCompat.from(context.applicationContext).cancel(FlacDownloadWorker.FAILED_SUMMARY_ID)
+    }
+
+    /**
+     * Reenfileira as falhas de [songIds] (todas, se null) com os dados do pedido original.
+     * Devolve as músicas que voltaram para a fila.
+     */
+    suspend fun retryFailed(context: Context, songIds: Set<String>?): Set<String> {
         val app = context.applicationContext
         val notifications = NotificationManagerCompat.from(app)
+        val retried = hashSetOf<String>()
         WorkManager.getInstance(app).getWorkInfosByTagFlow(TAG).first()
             .filter { it.state == WorkInfo.State.FAILED }
             .forEach { info ->
                 val out = info.outputData
                 val songId = out.getString("songId") ?: return@forEach
                 val title = out.getString("title") ?: return@forEach
+                if (songIds != null && songId !in songIds) return@forEach
                 notifications.cancel(title.hashCode())
                 downloadFlac(
                     context = app,
@@ -184,8 +196,9 @@ object FlacDownloader {
                     fromBatch = true,
                     isrc = out.getString(KEY_ISRC),
                 )
+                retried += songId
             }
-        notifications.cancel(FlacDownloadWorker.FAILED_SUMMARY_ID)
+        return retried
     }
 
     /** Cancela o download de uma única faixa sem apagar arquivos já concluídos. */

@@ -360,6 +360,12 @@ class QbdlxCredentialStore(
         return poolTokens.all { isDead(it) }
     }
 
+    /** true quando há credencial configurada, mas todas falharam na autenticação (sessão vencida). */
+    suspend fun hasOnlyDeadCredentials(): Boolean {
+        val configured = pool().map { it.token } + listOfNotNull(pastedToken(), loginCredential()?.token)
+        return configured.isNotEmpty() && configured.all(::isDead)
+    }
+
     /** Test-only: wipe persisted pasted/login state + in-memory dead flags. */
     internal suspend fun clearPersistedForTest() {
         deadUntil.clear()

@@ -188,7 +188,9 @@ object OfflineConsistencyAuditor {
             ids
         }.getOrNull()
 
-    /** Remove arquivos `.part` abandonados (> 1h sem modificação) nas pastas de cache e de destino local. */
+    private val PARTIAL_SUFFIXES = listOf(".part", ".part.meta", ".part.meta.tmp", ".part.src")
+
+    /** Remove parciais de download abandonados (> 1h sem modificação) nas pastas de cache e de destino local. */
     private fun cleanStalePartFiles(context: Context): Int {
         val cutoffMs = System.currentTimeMillis() - 3_600_000L
         var removed = 0
@@ -197,7 +199,7 @@ object OfflineConsistencyAuditor {
             for (file in dir.listFiles().orEmpty()) {
                 if (file.isDirectory) {
                     if (file.name != "_Revisar (Zero Player)") sweep(file)
-                } else if (file.isFile && file.name.endsWith(".part") && file.lastModified() < cutoffMs) {
+                } else if (file.isFile && PARTIAL_SUFFIXES.any(file.name::endsWith) && file.lastModified() < cutoffMs) {
                     if (file.delete()) removed++
                 }
             }

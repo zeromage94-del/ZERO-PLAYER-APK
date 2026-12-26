@@ -66,6 +66,7 @@ internal class ParallelRangeState(
 
         fun deleteTempAndMeta(tmpFile: File) {
             runCatching { metaFileFor(tmpFile).delete() }
+            runCatching { LinearResume.sourceFileFor(tmpFile).delete() }
             runCatching { tmpFile.delete() }
         }
 
@@ -74,7 +75,8 @@ internal class ParallelRangeState(
             qualityTag: String,
             bitsPerSample: Int?,
             sampleRateHz: Int?,
-        ): String = "$songId|$qualityTag|${bitsPerSample ?: 0}|${sampleRateHz ?: 0}"
+            origin: String = "",
+        ): String = "$songId|$qualityTag|${bitsPerSample ?: 0}|${sampleRateHz ?: 0}" + if (origin.isEmpty()) "" else "|$origin"
 
         fun chunkSizeFor(totalBytes: Long, segmentCount: Int): Long =
             (totalBytes + segmentCount - 1L) / segmentCount

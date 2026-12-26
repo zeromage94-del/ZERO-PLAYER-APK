@@ -28,6 +28,7 @@ import re.muwmix.yuma.flaccore.model.TrackQuery
 import re.muwmix.yuma.flaccore.qobuz.QobuzCandidateMatcher
 import re.muwmix.yuma.flaccore.ratelimit.AggregatorRateLimiter
 import re.muwmix.yuma.flaccore.streaming.FlacTrackInfo
+import re.muwmix.yuma.flaccore.streaming.LosslessLookupException
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
@@ -95,8 +96,9 @@ class CommunityLosslessSource(
         return resolveInternal(query, requestedQuality, bypassRateLimit = true)
     }
 
+    /** null = um servidor respondeu e a faixa não está lá; sem resposta confiável, [LosslessLookupException]. */
     suspend fun resolveForDownload(query: TrackQuery, requestedQuality: Int): CommunityResolvedStream? {
-        if (!isEnabled()) return null
+        if (!isEnabled()) throw LosslessLookupException(LosslessLookupException.Kind.DISABLED, "community source is off")
         return resolveInternal(query, requestedQuality, bypassRateLimit = false)
     }
 
@@ -121,14 +123,17 @@ class CommunityLosslessSource(
         val backendsToTry = buildBackendOrder(selected, customUrls.firstOrNull(), requestedQuality)
         if (backendsToTry.isEmpty()) return null
 
+        var unanswered: String? = null
         val now = clockMs()
         for (backend in backendsToTry) {
             val blockedUntil = cooldownUntilMs[backend] ?: 0L
             if (blockedUntil > now) {
+                unanswered = "${backend.id} in cooldown"
                 logger.d("skipping ${backend.id} (cooldown ${(blockedUntil - now) / 1000}s)")
                 continue
             }
             if (!bypassRateLimit && !rateLimiter.acquireWaiting(rateLimitKey(backend))) {
+                unanswered = "${backend.id} rate limited"
                 continue
             }
             val baseUrl = resolveBaseUrl(backend, customUrls.firstOrNull()) ?: continue
@@ -138,11 +143,16 @@ class CommunityLosslessSource(
                     resolveWithBackend(client, backend, baseUrl, customUrls, query, requestedQuality, region)
                 } catch (e: CancellationException) {
                     throw e
+                } catch (e: BackendUnansweredException) {
+                    unanswered = e.message ?: "${backend.id} unanswered"
+                    null
                 } catch (e: BackendTroubleException) {
+                    unanswered = e.message ?: "${backend.id} error"
                     recordTrouble(backend, e.cooldownMs, e.message ?: "error", immediate = bypassRateLimit)
                     rateLimiter.reportFailure(rateLimitKey(backend))
                     null
                 } catch (e: Exception) {
+                    unanswered = e.message ?: e.javaClass.simpleName
                     recordTrouble(backend, DEFAULT_ERROR_COOLDOWN_MS, e.message ?: e.javaClass.simpleName, immediate = bypassRateLimit)
                     rateLimiter.reportFailure(rateLimitKey(backend))
                     null
@@ -155,6 +165,10 @@ class CommunityLosslessSource(
                 logger.i("${backend.id} served '${query.title}' (${resolved.codec} ${resolved.bitDepth}b/${resolved.sampleRateHz}Hz)")
                 return resolved
             }
+        }
+        // Servidores comunitários caem com frequência: o app segue para a próxima fonte sem esperar por eles.
+        if (!bypassRateLimit && unanswered != null) {
+            throw LosslessLookupException(LosslessLookupException.Kind.UNANSWERED, unanswered)
         }
         return null
     }
@@ -239,12 +253,14 @@ class CommunityLosslessSource(
         when (backend) {
             CommunityBackend.CUSTOM -> {
                 val urls = customUrls.ifEmpty { listOf(baseUrl) }
+                var failure: Throwable? = null
                 for (url in urls) {
                     runCatching {
                         resolveQobuzDlStyle(client, backend, url, query, requestedQuality, region)
                             ?: resolveRelayOrEchoCustom(client, url, query, requestedQuality)
-                    }.getOrNull()?.let { return@withContext it }
+                    }.onFailure { failure = it }.getOrNull()?.let { return@withContext it }
                 }
+                failure?.let { throw BackendUnansweredException("custom server failed: ${it.message}") }
                 null
             }
 
@@ -600,7 +616,7 @@ class CommunityLosslessSource(
                 return null
             }
         }
-        val track = matchedTrack ?: return null
+        val track = matchedTrack ?: throw BackendUnansweredException("no monochrome mirror answered the search")
 
         val orderedStreamMirrors = buildList {
             if (searchMirror != null) add(searchMirror)
@@ -610,7 +626,7 @@ class CommunityLosslessSource(
         }
         val isProtectedMonochromeHost = orderedStreamMirrors.any { it.contains("monochrome.st", ignoreCase = true) }
         var sessionToken = if (isProtectedMonochromeHost) {
-            ensureMonochromeSession() ?: return null
+            ensureMonochromeSession() ?: throw BackendUnansweredException("no monochrome session")
         } else {
             activeMonochromeSession()
         }
@@ -664,7 +680,7 @@ class CommunityLosslessSource(
                                 "monochrome ($mirror) returned HTTP $code (${probe.contentType}) instead of FLAC for '${query.title}'; refreshing session",
                             )
                             config.clearMonochromeSession()
-                            sessionToken = ensureMonochromeSession(forceRefresh = true) ?: return null
+                            sessionToken = ensureMonochromeSession(forceRefresh = true) ?: throw BackendUnansweredException("no monochrome session")
                             attempt++
                             continue
                         }
@@ -693,7 +709,7 @@ class CommunityLosslessSource(
                     refreshedSessionOnce = true
                     logger.w("monochrome ($mirror) returned 401; clearing session and requesting fresh check")
                     config.clearMonochromeSession()
-                    sessionToken = ensureMonochromeSession(forceRefresh = true) ?: return null
+                    sessionToken = ensureMonochromeSession(forceRefresh = true) ?: throw BackendUnansweredException("no monochrome session")
                     attempt++
                     continue
                 }
@@ -711,7 +727,7 @@ class CommunityLosslessSource(
                 return null
             }
         }
-        return null
+        throw BackendUnansweredException("no monochrome mirror delivered the stream")
     }
 
     private fun executeMonochromeSearchJson(client: OkHttpClient, req: Request): JsonObject {
@@ -846,6 +862,9 @@ class CommunityLosslessSource(
     }
 
     private fun rateLimitKey(backend: CommunityBackend): String = "community_${backend.id}"
+
+    /** O servidor não chegou a dizer se tem a faixa (sem sessão, todos os espelhos fora): não conta como falha dele. */
+    private class BackendUnansweredException(message: String) : RuntimeException(message)
 
     private class BackendTroubleException(message: String, val cooldownMs: Long) : RuntimeException(message)
 

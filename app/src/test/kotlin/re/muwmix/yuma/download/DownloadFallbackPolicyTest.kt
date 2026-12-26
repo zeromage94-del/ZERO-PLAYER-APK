@@ -40,6 +40,7 @@ class DownloadFallbackPolicyTest {
             FlacDownloader.FlacFailureReason.MISSING_INPUT,
             FlacDownloader.FlacFailureReason.STORAGE_UNAVAILABLE,
             FlacDownloader.FlacFailureReason.WRITE_ERROR,
+            FlacDownloader.FlacFailureReason.STORAGE_FULL,
             FlacDownloader.FlacFailureReason.UNKNOWN,
         )
         for (reason in ineligible) {

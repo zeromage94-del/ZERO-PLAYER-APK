@@ -74,20 +74,41 @@ sealed class AlbumFolder {
                 ?.let { uri -> AudioEntry(newName, entry.length, uri) { context.contentResolver.openInputStream(uri) } }
 
         override fun write(baseName: String, ext: String, mime: String, writer: (OutputStream) -> Unit): SavedAudio {
-            // Só o nome-base: o provedor pode acrescentar a extensão do MIME; o nome final é conferido abaixo.
-            val file = dir.createFile(mime, baseName) ?: throw IOException("createFile devolveu null")
-            try {
-                fixSafDisplayName(file.name, baseName, ext)?.let { wanted ->
-                    if (!file.renameTo(wanted)) Timber.tag(TAG).w("Não deu para renomear '%s' para '%s'", file.name, wanted)
+            val unfinished = fill(FlacReplacement.unfinishedBase(baseName), mime, writer)
+            if (unfinished.renameTo("$baseName.$ext")) return saved(unfinished, baseName, ext)
+            // Alguns provedores não renomeiam: neles a gravação é feita direto com o nome da música.
+            Timber.tag(TAG).w("O provedor não renomeia; gravando '%s' direto", baseName)
+            unfinished.delete()
+            val file =
+                fill(baseName, mime, writer) { created ->
+                    fixSafDisplayName(created.name, baseName, ext)?.let { wanted ->
+                        if (!created.renameTo(wanted)) Timber.tag(TAG).w("Não deu para renomear '%s' para '%s'", created.name, wanted)
+                    }
                 }
+            return saved(file, baseName, ext)
+        }
+
+        /** Cria e preenche um arquivo. Só o nome-base: o provedor pode acrescentar a extensão do MIME. */
+        private fun fill(
+            name: String,
+            mime: String,
+            writer: (OutputStream) -> Unit,
+            onCreated: (DocumentFile) -> Unit = {},
+        ): DocumentFile {
+            val file = dir.createFile(mime, name) ?: throw IOException("createFile devolveu null")
+            try {
+                onCreated(file)
                 val out = context.contentResolver.openOutputStream(file.uri) ?: throw IOException("Sem acesso à pasta SAF")
                 out.use(writer)
             } catch (e: Exception) {
                 file.delete()
                 throw e
             }
-            return SavedAudio(file.uri, "${dir.name.orEmpty()}/${file.name ?: "$baseName.$ext"}", file.length())
+            return file
         }
+
+        private fun saved(file: DocumentFile, baseName: String, ext: String) =
+            SavedAudio(file.uri, "${dir.name.orEmpty()}/${file.name ?: "$baseName.$ext"}", file.length())
     }
 
     @RequiresApi(Build.VERSION_CODES.Q)
@@ -180,10 +201,12 @@ sealed class AlbumFolder {
 
         override fun write(baseName: String, ext: String, mime: String, writer: (OutputStream) -> Unit): SavedAudio {
             val file = File(dir, "$baseName.$ext")
+            val unfinished = File(dir, "${FlacReplacement.unfinishedBase(baseName)}.$ext")
             try {
-                FileOutputStream(file).use(writer)
+                FileOutputStream(unfinished).use(writer)
+                if (!unfinished.renameTo(file)) throw IOException("Não deu para dar o nome final a '${file.name}'")
             } catch (e: Exception) {
-                file.delete()
+                unfinished.delete()
                 throw e
             }
             scan(file, mime)
@@ -206,9 +229,37 @@ sealed class AlbumFolder {
 
 private const val TAG = "DownloadStorage"
 
-/** Nome provisório do FLAC antigo enquanto o novo é gravado (mesma extensão, para o MIME não mudar). */
+/** O aparelho ficou sem espaço livre (ENOSPC), em qualquer ponto da cadeia de causas. */
+internal fun Throwable.isStorageFull(): Boolean =
+    generateSequence(this) { it.cause }.take(8).any { error ->
+        val message = error.message.orEmpty()
+        message.contains("ENOSPC") || message.contains("No space left", ignoreCase = true)
+    }
+
+/**
+ * Nomes provisórios durante a gravação, sempre com a mesma extensão para o MIME não mudar: o FLAC
+ * antigo que espera o novo ficar pronto (`.zp-old`) e o novo que ainda está sendo gravado (`.zp-new`).
+ * Um arquivo só recebe o nome da música depois de completo: se o app morrer no meio da gravação, o
+ * que sobra não é confundido com um download pronto.
+ */
 internal object FlacReplacement {
     private const val MARKER = ".zp-old"
+    private const val UNFINISHED_MARKER = ".zp-new"
+
+    fun unfinishedBase(baseName: String): String = baseName + UNFINISHED_MARKER
+
+    fun isUnfinished(fileName: String): Boolean = fileName.substringBeforeLast('.').endsWith(UNFINISHED_MARKER)
+
+    fun isSetAside(fileName: String): Boolean = fileName.substringBeforeLast('.').endsWith(MARKER)
+
+    fun isTemporary(fileName: String): Boolean = isUnfinished(fileName) || isSetAside(fileName)
+
+    /** "Song.zp-old.flac" -> "Song.flac". */
+    fun finalName(fileName: String): String {
+        val ext = fileName.substringAfterLast('.', "")
+        val base = fileName.substringBeforeLast('.').removeSuffix(MARKER).removeSuffix(UNFINISHED_MARKER)
+        return if (ext.isEmpty()) base else "$base.$ext"
+    }
 
     fun setAsideName(fileName: String): String {
         val dot = fileName.lastIndexOf('.')
@@ -475,6 +526,36 @@ object DownloadStorage {
         } catch (_: Exception) {
             ByteArray(0)
         }
+
+    /**
+     * Desfaz o que uma gravação interrompida (app encerrado no meio) deixou desta faixa em [folder]: o
+     * arquivo antigo volta a ter o nome dele se o novo não ficou pronto, e as sobras são apagadas.
+     * Devolve a lista de arquivos já atualizada.
+     */
+    fun recoverInterrupted(folder: AlbumFolder, entries: List<AudioEntry>, title: String): List<AudioEntry> {
+        if (!folder.writable) return entries
+        fun belongsToTrack(entry: AudioEntry): Boolean {
+            val name = FlacReplacement.finalName(entry.name)
+            return LibraryCheck.isFlacOf(title, name) || LibraryCheck.isMp3Of(title, name)
+        }
+        val unfinished = entries.filter { FlacReplacement.isUnfinished(it.name) && belongsToTrack(it) }
+        val setAside = entries.filter { FlacReplacement.isSetAside(it.name) && belongsToTrack(it) }
+        if (unfinished.isEmpty() && setAside.isEmpty()) return entries
+        unfinished.forEach(folder::delete)
+        for (old in setAside) {
+            val name = FlacReplacement.finalName(old.name)
+            val current = entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
+            if (current == null) {
+                Timber.tag(TAG).i("Restaurando '%s' de uma troca interrompida", name)
+                folder.rename(old, name)
+            } else if (!name.endsWith(".flac", ignoreCase = true) || LibraryCheck.isHealthy(current.length, readHeader(current))) {
+                folder.delete(old)
+            } else if (folder.delete(current)) {
+                folder.rename(old, name)
+            }
+        }
+        return folder.entries()
+    }
 
     /** O melhor FLAC íntegro com a faixa pedida (mesmo com outro nome/acento/feat.), ou null. */
     fun findHealthyFlac(entries: List<AudioEntry>, title: String): Pair<AudioEntry, ByteArray>? =

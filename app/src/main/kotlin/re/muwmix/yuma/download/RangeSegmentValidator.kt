@@ -25,4 +25,19 @@ object RangeSegmentValidator {
         val total = match.groupValues[3].toLongOrNull() ?: return false // "*" = total desconhecido
         return start == expectedStart && end in start..expectedEnd && total == expectedTotal
     }
+
+    /**
+     * O `206` pedido com `Range: bytes=[have]-` continua mesmo o parcial de [have] bytes? Precisa
+     * começar no byte seguinte e, quando os dois lados informam, ser um arquivo do mesmo tamanho.
+     */
+    fun continuesPartial(
+        contentRange: String?,
+        have: Long,
+        expectedTotal: Long?,
+    ): Boolean {
+        val match = CONTENT_RANGE.matchEntire(contentRange ?: return false) ?: return false
+        if (match.groupValues[1].toLongOrNull() != have) return false
+        val total = match.groupValues[3].toLongOrNull() ?: return true
+        return expectedTotal == null || total == expectedTotal
+    }
 }

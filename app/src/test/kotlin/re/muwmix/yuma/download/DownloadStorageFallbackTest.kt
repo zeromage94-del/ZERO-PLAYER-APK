@@ -74,6 +74,28 @@ class DownloadStorageFallbackTest {
     }
 
     @Test
+    fun aProviderThatCannotRenameStillGetsTheFileInTheChosenFolder() {
+        val created = mutableListOf<String>()
+        every { resolver.openOutputStream(any()) } answers { java.io.ByteArrayOutputStream() }
+        val dir =
+            mockk<DocumentFile>(relaxed = true) {
+                every { createFile(any(), any()) } answers {
+                    created += secondArg<String>()
+                    mockk(relaxed = true) {
+                        every { name } returns "${created.last()}.flac"
+                        every { renameTo(any()) } returns false
+                    }
+                }
+            }
+
+        val saved = write(AlbumFolder.Saf(context, dir))
+
+        assertEquals(listOf("Song.zp-new", "Song"), created)
+        assertTrue(saved.displayPath, saved.displayPath.endsWith("Song.flac"))
+        assertFalse("the chosen folder is kept", defaultFile.exists())
+    }
+
+    @Test
     fun aFailureInTheDefaultFolderIsReported() {
         val missing = AlbumFolder.FileFolder(context, File(temp.root, "missing"), writable = true)
 

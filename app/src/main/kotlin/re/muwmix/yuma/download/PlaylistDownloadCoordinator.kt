@@ -22,6 +22,7 @@ import re.muwmix.yuma.BuildConfig
 import re.muwmix.yuma.R
 import re.muwmix.yuma.db.MusicDatabase
 import re.muwmix.yuma.playback.ExoDownloadService
+import re.muwmix.yuma.spotify.SpotifyPlaceholders
 import re.muwmix.yuma.spotify.SpotifyPlaybackResolver
 import re.muwmix.yuma.spotify.models.SpotifyTrack
 import re.muwmix.yuma.ui.screens.playlist.spotify.PlaylistTrackEvent
@@ -261,15 +262,28 @@ object PlaylistDownloadCoordinator {
      */
     @Synchronized
     fun cancel(context: Context, playlistId: String, completedYoutubeIds: Set<String> = emptySet()) {
-        running.remove(playlistId)?.cancel()
-        val job = _jobs.value[playlistId] ?: return
+        val identifying = running.remove(playlistId)
+        identifying?.cancel()
+        if (playlistId !in _jobs.value) return
         val appContext = context.applicationContext
-        _jobs.update { map -> map + (playlistId to job.copy(phase = PlaylistDownloadPhase.CANCELLED)) }
+        fun markCancelled() =
+            _jobs.update { map ->
+                val job = map[playlistId] ?: return@update map
+                map + (playlistId to job.copy(phase = PlaylistDownloadPhase.CANCELLED))
+            }
+        markCancelled()
         persistAsync(appContext)
-        val trackedSnapshot = job.trackedIds.toList()
         scope.launch {
+            // A identificação ainda pode colocar algumas faixas na fila enquanto para: a lista do que
+            // cancelar só está completa depois dela. Antes essas faixas continuavam baixando.
+            if (identifying != null) withTimeoutOrNull(STOP_TIMEOUT_MS) { identifying.join() }
+            // Se a playlist foi pedida de novo nesse meio-tempo, a fila já é do pedido novo.
+            if (synchronized(this@PlaylistDownloadCoordinator) { running[playlistId]?.isActive == true }) return@launch
+            markCancelled()
+            val job = _jobs.value[playlistId] ?: return@launch
+            persistAsync(appContext)
             val workManager = WorkManager.getInstance(appContext)
-            for (id in trackedSnapshot) {
+            for (id in job.trackedIds) {
                 if (job.format == PlaylistDownloadFormat.YOUTUBE) {
                     // Remover um download concluído apagaria a música baixada: só os pendentes saem.
                     if (id in completedYoutubeIds) continue
@@ -397,18 +411,27 @@ object PlaylistDownloadCoordinator {
         val job = _jobs.value[playlistId] ?: return
         if (failedSongIds.isEmpty()) return
         val appContext = context.applicationContext
-        val workManager = WorkManager.getInstance(appContext)
-        for (songId in failedSongIds) {
-            val meta = job.trackedMeta[songId] ?: continue
-            if (job.format == PlaylistDownloadFormat.YOUTUBE) {
+        if (job.format == PlaylistDownloadFormat.YOUTUBE) {
+            for (songId in failedSongIds) {
+                val meta = job.trackedMeta[songId] ?: continue
+                // Sem isto, uma música marcada como "sem par no YouTube" falhava de novo sem nem procurar.
+                SpotifyPlaceholders.clearUnmatched(songId)
                 val request = androidx.media3.exoplayer.offline.DownloadRequest
                     .Builder(songId, android.net.Uri.parse(songId))
                     .setCustomCacheKey(songId)
                     .setData(meta.title.toByteArray())
                     .build()
                 DownloadService.sendAddDownload(appContext, ExoDownloadService::class.java, request, false)
-            } else {
-                workManager.cancelUniqueWork("flac_download_$songId")
+            }
+            return
+        }
+        scope.launch {
+            // A falha guarda o pedido inteiro (ISRC, número da faixa, fallback): sem eles a nova tentativa
+            // podia casar outra gravação e gravava o arquivo sem o número da faixa.
+            val retried = FlacDownloader.retryFailed(appContext, failedSongIds.toSet())
+            for (songId in failedSongIds) {
+                // Concluída cujo arquivo sumiu, ou falha que o WorkManager já esqueceu: só há os dados do painel.
+                val meta = job.trackedMeta[songId]?.takeIf { songId !in retried } ?: continue
                 FlacDownloader.downloadFlac(
                     appContext,
                     meta.songId,
@@ -416,6 +439,8 @@ object PlaylistDownloadCoordinator {
                     meta.artist,
                     meta.album,
                     formatId = job.format.qobuzFormatId,
+                    replacePending = true,
+                    fromBatch = true,
                 )
             }
         }

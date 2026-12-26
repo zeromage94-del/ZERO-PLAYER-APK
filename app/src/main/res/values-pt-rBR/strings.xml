@@ -888,6 +888,7 @@
     <string name="restore_invalid_file">O arquivo selecionado não é um arquivo de backup válido.</string>
     <string name="restore_missing_content">O arquivo de backup não contém dados restauráveis.</string>
     <string name="restore_corrupted">O arquivo de backup parece estar corrompido e não pôde ser lido.</string>
+    <string name="restore_newer_version">Este backup foi feito por uma versão mais nova do app. Atualize o app e tente de novo.</string>
     <string name="restore_file_not_found">Não foi possível abrir o arquivo selecionado.</string>
     <string name="restore_select_backup">Selecione um arquivo de backup para restaurar.</string>
     <string name="backup_create_backup_desc">Exporte biblioteca, configurações e detalhes da conta.</string>
@@ -1590,6 +1591,7 @@
     <string name="qobuz_failed_invalid_format">O Qobuz enviou um arquivo que não é áudio</string>
     <string name="qobuz_failed_corrupt_file">O arquivo chegou corrompido ou incompleto</string>
     <string name="qobuz_failed_write">Não foi possível gravar o arquivo no armazenamento</string>
+    <string name="qobuz_failed_storage_full">Sem espaço livre no aparelho</string>
     <string name="qobuz_failed_unknown">Falha inesperada</string>
     <string name="screen_orientation">Orientação da tela</string>
     <string name="screen_orientation_auto">Automática</string>
@@ -1907,7 +1909,6 @@
     <string name="car_choose_device">Se o carro não começar a tocar, ou se um fone tocar por engano, ligue só o seu carro abaixo</string>
     <string name="car_no_devices">Nenhum aparelho de som Bluetooth pareado. Pareie o carro nos ajustes do Android</string>
     <string name="car_bluetooth_permission">Permita o acesso a dispositivos por perto para o app saber quando o carro conecta</string>
-    <string name="car_voice_prompt">O que você quer ouvir?</string>
     <string name="car_voice_unavailable">Este aparelho não tem reconhecimento de voz</string>
     <string name="car_nothing_playing">Nada tocando</string>
     <string name="car_voice_prompt_hint">Diga \"%1$s, tocar…\" ou o nome da música</string>
@@ -1926,9 +1927,6 @@
     <string name="car_voice_feedback_liked">Curtida alternada</string>
     <string name="car_voice_feedback_shuffle_on">Aleatório ligado</string>
     <string name="car_voice_feedback_shuffle_off">Aleatório desligado</string>
-    <string name="car_eq_section">Assinatura sonora do carro (EQ)</string>
-    <string name="car_eq_auto_title">Equalizar automaticamente ao conectar no carro</string>
-    <string name="car_eq_auto_desc">Reconhece o carro conectado (ex.: Nissan Sentra Bose), aplica curva de 10 bandas e restaura seu EQ anterior ao desconectar</string>
     <string name="car_eq_profile_title">Perfil padrão do carro</string>
     <string name="car_eq_profile_auto">Detectar pelo nome Bluetooth</string>
     <string name="car_eq_profile_off">Desativado (usar EQ padrão)</string>
@@ -1936,11 +1934,6 @@
     <string name="car_eq_chip_off">EQ · Padrão</string>
     <string name="car_eq_active_banner">EQ do carro: %1$s</string>
     <string name="car_eq_off_banner">EQ do carro desligado</string>
-    <string name="car_wave_chip_on">Aceno: Voz ON</string>
-    <string name="car_wave_chip_off">Aceno: Voz OFF</string>
-    <string name="car_wave_enabled_banner">Passe a mão na frente da tela para falar</string>
-    <string name="car_wave_disabled_banner">Aceno para voz desligado</string>
-    <string name="car_tap_cover_voice">Toque na capa para falar</string>
     <string name="car_wave_setting_title">Acenar na tela para ativar voz</string>
     <string name="car_wave_setting_desc">Passe a mão na frente do topo da tela no Modo Carro para chamar a busca por voz sem encostar no celular e sem engasgar a música</string>
     <string name="car_assistant_tip_title">100% sem mãos via Google Assistente</string>

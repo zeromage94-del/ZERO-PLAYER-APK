@@ -150,6 +150,55 @@ class FlacStreamRegistryTest {
         assertEquals(3, calls)
     }
 
+    private fun registryAnswering(
+        qobuz: suspend () -> FlacStreamUrl?,
+        community: suspend () -> FlacStreamUrl?,
+    ) = FlacStreamRegistry(
+        qbdlx = { _, _ -> qobuz() },
+        dynamicResolvers = { mapOf("community" to { _: TrackQuery, _: Int -> community() }) },
+    )
+
+    private fun fail(kind: LosslessLookupException.Kind): suspend () -> FlacStreamUrl? = { throw LosslessLookupException(kind, "test") }
+
+    private suspend fun FlacStreamRegistry.downloadFailure(): LosslessLookupException.Kind? =
+        try {
+            assertNull(resolve(query, quality, forDownload = true))
+            null
+        } catch (e: LosslessLookupException) {
+            e.kind
+        }
+
+    @Test
+    fun `download separates a missing track from a source that did not answer`() = runTest {
+        val miss: suspend () -> FlacStreamUrl? = { null }
+        val later = LosslessLookupException.Kind.RETRY_LATER
+        val unanswered = LosslessLookupException.Kind.UNANSWERED
+        val disabled = LosslessLookupException.Kind.DISABLED
+
+        assertNull(registryAnswering(miss, miss).downloadFailure())
+        assertNull("a disabled source does not count", registryAnswering(miss, fail(disabled)).downloadFailure())
+        assertNull("a disabled source does not count", registryAnswering(fail(disabled), miss).downloadFailure())
+        assertEquals(later, registryAnswering(fail(later), miss).downloadFailure())
+        assertEquals(later, registryAnswering(fail(later), fail(unanswered)).downloadFailure())
+        assertEquals(unanswered, registryAnswering(miss, fail(unanswered)).downloadFailure())
+        assertEquals("nobody looked for it", unanswered, registryAnswering(fail(disabled), fail(disabled)).downloadFailure())
+    }
+
+    @Test
+    fun `another source still serves the download when the first one is rate limited`() = runTest {
+        val found = FlacStreamUrl("community_url", 0, origin = "community")
+        val registry = registryAnswering(fail(LosslessLookupException.Kind.RETRY_LATER)) { found }
+
+        assertEquals(found, registry.resolve(query, quality, forDownload = true))
+    }
+
+    @Test
+    fun `streaming keeps returning null when a source fails`() = runTest {
+        val broken = fail(LosslessLookupException.Kind.RETRY_LATER)
+
+        assertNull(registryAnswering(broken, broken).resolve(query, quality, forDownload = false))
+    }
+
     @Test
     fun `transient timeout is not stored in negative cache`() = runTest {
         var calls = 0

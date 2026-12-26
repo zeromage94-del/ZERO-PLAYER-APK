@@ -19,7 +19,8 @@ class CommunityStreamResolver(
         requestedQuality: Int,
         forDownload: Boolean = false,
     ): FlacStreamUrl? {
-        if (!source.isEnabled()) return null
+        // No download a própria fonte diz por que não respondeu (LosslessLookupException).
+        if (!forDownload && !source.isEnabled()) return null
         val resolved =
             if (forDownload) source.resolveForDownload(query, requestedQuality)
             else source.resolveImmediate(query, requestedQuality)

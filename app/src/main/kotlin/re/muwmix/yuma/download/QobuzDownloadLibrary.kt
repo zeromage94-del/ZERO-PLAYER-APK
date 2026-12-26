@@ -112,7 +112,18 @@ fun qobuzBadge(codec: String, bitsPerSample: Int?): String =
         codec.equals("opus", ignoreCase = true) -> "OPUS Offline"
         codec.equals("aac", ignoreCase = true) || codec.equals("m4a", ignoreCase = true) -> "AAC · Offline"
         codec.equals("ogg", ignoreCase = true) -> "OGG Offline"
-        else -> "MP3 320 · Offline"
+        else -> "Offline"
+    }
+
+internal fun mimeForCodec(codec: String): String =
+    when (codec.lowercase(Locale.ROOT)) {
+        "flac" -> "audio/flac"
+        "mp3" -> "audio/mpeg"
+        "m4a", "aac", "alac" -> "audio/mp4"
+        "opus" -> "audio/opus"
+        "ogg" -> "audio/ogg"
+        "wav" -> "audio/wav"
+        else -> "audio/*"
     }
 
 /**
@@ -564,17 +575,6 @@ class QobuzDownloadLibrary internal constructor(
             else -> null
         }
     }
-
-    private fun mimeForCodec(codec: String): String =
-        when (codec.lowercase(Locale.ROOT)) {
-            "flac" -> "audio/flac"
-            "mp3" -> "audio/mpeg"
-            "m4a", "aac", "alac" -> "audio/mp4"
-            "opus" -> "audio/opus"
-            "ogg" -> "audio/ogg"
-            "wav" -> "audio/wav"
-            else -> "audio/*"
-        }
 
     private fun collectFormatUpdateIfNeeded(
         song: Song,
