@@ -201,7 +201,7 @@ fun SettingsUpdateBanner(
             IconButton(onClick = onDismiss) {
                 Icon(
                     painter = painterResource(R.drawable.close),
-                    contentDescription = null,
+                    contentDescription = stringResource(R.string.close),
                     tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(
                         alpha = SettingsDimensions.BannerCloseAlpha,
                     ),

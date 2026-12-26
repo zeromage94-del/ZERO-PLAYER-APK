@@ -224,7 +224,7 @@ internal fun CommunityPlaylistCard(
                             androidx.compose.material3.IconButton(onClick = { onSongMenu(song) }) {
                                 Icon(
                                     painter = painterResource(R.drawable.more_vert),
-                                    contentDescription = null,
+                                    contentDescription = stringResource(R.string.more_options),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }

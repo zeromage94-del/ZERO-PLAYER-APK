@@ -132,7 +132,7 @@ internal fun EqualizerManageProfilesDialog(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.delete),
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.delete),
                     )
                 }
             }

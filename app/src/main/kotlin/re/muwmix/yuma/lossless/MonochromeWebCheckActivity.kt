@@ -22,6 +22,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.webkit.CookieManager
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -118,6 +119,15 @@ class MonochromeWebCheckActivity : Activity() {
                     view: WebView,
                     request: WebResourceRequest,
                 ): Boolean = request.isForMainFrame
+
+                // Sem isto, a queda do renderizador do WebView fecha o app inteiro (e a música).
+                override fun onRenderProcessGone(
+                    view: WebView,
+                    detail: RenderProcessGoneDetail,
+                ): Boolean {
+                    complete(null)
+                    return true
+                }
             }
             layoutParams = FrameLayout.LayoutParams(widgetWidth, widgetHeight, Gravity.CENTER)
         }

@@ -103,7 +103,7 @@ fun OnlinePlaylistTopBar(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.close),
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.close),
                     )
                 }
             } else {
@@ -140,7 +140,7 @@ fun OnlinePlaylistTopBar(
                                     R.drawable.select_all
                                 },
                             ),
-                        contentDescription = null,
+                        contentDescription = stringResource(if (count == searchState.wrappedSongs.size) R.string.clear_selection else R.string.select),
                     )
                 }
                 IconButton(
@@ -181,7 +181,7 @@ fun OnlinePlaylistTopBar(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_search),
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.search),
                     )
                 }
                 if (onMenu != null) {

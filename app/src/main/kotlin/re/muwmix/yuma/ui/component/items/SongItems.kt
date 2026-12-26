@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -251,7 +252,7 @@ fun YouTubeListItem(
                     ) {
                         Icon(
                             painter = painterResource(if (isFavorite) R.drawable.favorite else R.drawable.favorite_border),
-                            contentDescription = null,
+                            contentDescription = stringResource(if (isFavorite) R.string.action_remove_like else R.string.action_like),
                             tint = if (isFavorite) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp),
                         )

@@ -489,7 +489,7 @@ fun CachePlaylistScreen(
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.close),
-                                contentDescription = null,
+                                contentDescription = stringResource(R.string.close),
                             )
                         }
                     } else {
@@ -540,7 +540,7 @@ fun CachePlaylistScreen(
                                     painterResource(
                                         if (count == wrappedSongs.size) R.drawable.deselect else R.drawable.select_all,
                                     ),
-                                contentDescription = null,
+                                contentDescription = stringResource(if (count == wrappedSongs.size) R.string.clear_selection else R.string.select),
                             )
                         }
 
@@ -559,7 +559,7 @@ fun CachePlaylistScreen(
                         }) {
                             Icon(
                                 painter = painterResource(R.drawable.more_vert),
-                                contentDescription = null,
+                                contentDescription = stringResource(R.string.more_options),
                             )
                         }
                     } else if (isSearching) {
@@ -567,7 +567,7 @@ fun CachePlaylistScreen(
                             androidx.compose.material3.IconButton(onClick = { query = TextFieldValue() }) {
                                 Icon(
                                     painter = painterResource(R.drawable.close),
-                                    contentDescription = null,
+                                    contentDescription = stringResource(R.string.close),
                                 )
                             }
                         }
@@ -575,7 +575,7 @@ fun CachePlaylistScreen(
                         androidx.compose.material3.IconButton(onClick = { isSearching = true }) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_search),
-                                contentDescription = null,
+                                contentDescription = stringResource(R.string.search),
                             )
                         }
                     }

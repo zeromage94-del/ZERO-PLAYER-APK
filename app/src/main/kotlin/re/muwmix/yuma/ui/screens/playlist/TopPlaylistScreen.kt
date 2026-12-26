@@ -603,7 +603,7 @@ fun TopPlaylistScreen(
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.close),
-                            contentDescription = null,
+                            contentDescription = stringResource(R.string.close),
                         )
                     }
                 } else {
@@ -643,7 +643,7 @@ fun TopPlaylistScreen(
                                 painterResource(
                                     if (count == wrappedSongs.size) R.drawable.deselect else R.drawable.select_all,
                                 ),
-                            contentDescription = null,
+                            contentDescription = stringResource(if (count == wrappedSongs.size) R.string.clear_selection else R.string.select),
                         )
                     }
 
@@ -663,7 +663,7 @@ fun TopPlaylistScreen(
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.more_vert),
-                            contentDescription = null,
+                            contentDescription = stringResource(R.string.more_options),
                         )
                     }
                 } else if (!isSearching) {
@@ -672,7 +672,7 @@ fun TopPlaylistScreen(
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_search),
-                            contentDescription = null,
+                            contentDescription = stringResource(R.string.search),
                         )
                     }
                 }

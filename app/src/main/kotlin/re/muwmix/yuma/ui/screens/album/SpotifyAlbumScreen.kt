@@ -412,7 +412,7 @@ fun SpotifyAlbumScreen(
                         },
                         onLongClick = {},
                     ) {
-                        Icon(painter = painterResource(R.drawable.close), contentDescription = null)
+                        Icon(painter = painterResource(R.drawable.close), contentDescription = stringResource(R.string.close))
                     }
                 } else {
                     re.muwmix.yuma.ui.component.YumaBackButton(

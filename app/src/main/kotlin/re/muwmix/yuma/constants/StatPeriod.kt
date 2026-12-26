@@ -6,7 +6,6 @@
 
 package re.muwmix.yuma.constants
 
-import re.muwmix.yuma.ui.screens.OptionStats
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 
@@ -66,43 +65,3 @@ enum class StatPeriod {
             }
         }
 }
-
-fun statToPeriod(
-    selection: OptionStats,
-    test: Int,
-): Long =
-    when (selection) {
-        OptionStats.WEEKS -> {
-            LocalDateTime
-                .now()
-                .minusWeeks(test.toLong())
-                .minusDays(1)
-                .toInstant(ZoneOffset.UTC)
-                .toEpochMilli()
-        }
-
-        OptionStats.MONTHS -> {
-            LocalDateTime
-                .now()
-                .withDayOfMonth(1)
-                .minusMonths(test.toLong())
-                .toInstant(ZoneOffset.UTC)
-                .toEpochMilli()
-        }
-
-        OptionStats.YEARS -> {
-            LocalDateTime
-                .now()
-                .withDayOfMonth(1)
-                .withMonth(1)
-                .minusYears(test.toLong())
-                .toInstant(
-                    ZoneOffset.UTC,
-                ).toEpochMilli()
-        }
-
-        OptionStats.CONTINUOUS -> {
-            val index = test.takeIf { it in StatPeriod.entries.indices } ?: 0
-            StatPeriod.entries[index].toTimeMillis()
-        }
-    }

@@ -574,7 +574,7 @@ fun SpotifyPlaylistScreen(
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.close),
-                            contentDescription = null,
+                            contentDescription = stringResource(R.string.close),
                         )
                     }
                 } else {
@@ -593,7 +593,7 @@ fun SpotifyPlaylistScreen(
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_search),
-                            contentDescription = null,
+                            contentDescription = stringResource(R.string.search),
                         )
                     }
                     IconButton(

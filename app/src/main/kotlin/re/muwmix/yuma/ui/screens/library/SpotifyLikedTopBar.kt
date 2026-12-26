@@ -101,7 +101,7 @@ fun SpotifyLikedTopBar(
         navigationIcon = {
             if (isSelecting && onExitSelection != null) {
                 IconButton(onClick = onExitSelection, onLongClick = {}) {
-                    Icon(painter = painterResource(R.drawable.close), contentDescription = null)
+                    Icon(painter = painterResource(R.drawable.close), contentDescription = stringResource(R.string.close))
                 }
             } else if (isSearching) {
                 IconButton(
@@ -110,7 +110,7 @@ fun SpotifyLikedTopBar(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.close),
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.close),
                     )
                 }
             } else {
@@ -140,7 +140,7 @@ fun SpotifyLikedTopBar(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_search),
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.search),
                     )
                 }
                 if (onMenuClick != null) {

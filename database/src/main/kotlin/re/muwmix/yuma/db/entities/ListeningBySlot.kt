@@ -19,12 +19,3 @@ data class ListeningTotals(
     val totalPlayCount: Int,
     val totalTimeListened: Long,
 )
-
-@Immutable
-data class ListeningSummary(
-    val totalPlayCount: Int,
-    val totalTimeListened: Long,
-    val uniqueSongsCount: Int,
-    val uniqueArtistsCount: Int,
-    val uniqueAlbumsCount: Int,
-)

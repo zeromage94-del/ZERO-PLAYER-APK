@@ -361,7 +361,7 @@ private fun LibraryTopMixCard(
                 ) {
                     Icon(
                         painter = painterResource(id = R.drawable.play),
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.play),
                         modifier = Modifier.size(18.dp),
                     )
                 }

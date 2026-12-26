@@ -232,13 +232,13 @@ private fun CrashReportScaffold(
                     IconButton(onClick = onCopyAll) {
                         Icon(
                             painter = painterResource(R.drawable.select_all),
-                            contentDescription = null,
+                            contentDescription = stringResource(R.string.select),
                         )
                     }
                     IconButton(onClick = onClose) {
                         Icon(
                             painter = painterResource(R.drawable.close),
-                            contentDescription = null,
+                            contentDescription = stringResource(R.string.close),
                         )
                     }
                 },

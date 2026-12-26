@@ -167,7 +167,7 @@ fun FeaturedAlbumCard(
                 ) {
                     Icon(
                         painter = painterResource(id = R.drawable.more_vert),
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.more_options),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

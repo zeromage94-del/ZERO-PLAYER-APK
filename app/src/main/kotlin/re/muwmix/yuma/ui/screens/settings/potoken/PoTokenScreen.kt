@@ -515,7 +515,7 @@ private fun SelectableTokenCard(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.copy),
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.copy),
                         modifier = Modifier.size(20.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

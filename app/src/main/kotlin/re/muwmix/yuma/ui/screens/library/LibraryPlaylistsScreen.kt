@@ -494,7 +494,7 @@ private fun LibraryPlaylistSearchRow(
                         androidx.compose.material3.IconButton(onClick = { onQueryChange("") }) {
                             androidx.compose.material3.Icon(
                                 painter = androidx.compose.ui.res.painterResource(R.drawable.close),
-                                contentDescription = null,
+                                contentDescription = stringResource(R.string.close),
                             )
                         }
                     }

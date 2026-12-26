@@ -178,7 +178,7 @@ fun SpotlightSection(
                     ) {
                         Icon(
                             painter = painterResource(id = R.drawable.more_vert),
-                            contentDescription = null,
+                            contentDescription = stringResource(R.string.more_options),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(16.dp),
                         )
@@ -493,7 +493,7 @@ fun ArtistGridCard(
         ) {
             Icon(
                 painter = painterResource(id = R.drawable.play),
-                contentDescription = null,
+                contentDescription = stringResource(R.string.play),
                 modifier = Modifier.size(16.dp),
             )
         }

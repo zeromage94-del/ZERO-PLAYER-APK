@@ -230,7 +230,7 @@ fun SpotifyTrackMenu(
                 Icon(
                     painter = painterResource(if (isLiked) R.drawable.favorite else R.drawable.favorite_border),
                     tint = if (isLiked) MaterialTheme.colorScheme.error else LocalContentColor.current,
-                    contentDescription = null,
+                    contentDescription = stringResource(if (isLiked) R.string.action_remove_like else R.string.action_like),
                 )
             }
         },
