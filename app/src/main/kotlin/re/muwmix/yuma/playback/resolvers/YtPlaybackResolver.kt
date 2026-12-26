@@ -14,7 +14,6 @@ import re.muwmix.yuma.constants.AudioQuality
 import re.muwmix.yuma.playback.MusicService
 import re.muwmix.yuma.utils.YTPlayerUtils
 import re.muwmix.yuma.utils.retryWithoutPlaybackLoginContext
-import timber.log.Timber
 
 internal fun MusicService.resolveYtPlaybackResponse(
     mediaId: String,
@@ -40,15 +39,6 @@ internal fun MusicService.resolveYtPlaybackResponse(
                     networkMetered = isMeteredConnection,
                     pinnedFormat = pinnedStreamFormat(mediaId),
                 )
-            }.recoverCatching { youtubeFailure ->
-                if (youtubeFailure !is YTPlayerUtils.BotDetectionPlaybackException) throw youtubeFailure
-
-                Timber.tag("MusicService").w(
-                    youtubeFailure,
-                    "YouTube stream clients hit bot detection for %s; trying external audio fallback",
-                    mediaId,
-                )
-                throw youtubeFailure
             }
         }.getOrElse { throwable ->
             if (throwable is kotlinx.coroutines.CancellationException) {

@@ -30,7 +30,8 @@ object MediaInfoResolver {
                 ).body<NextResponse>()
 
         val baseForInfo =
-            response.contents.twoColumnWatchNextResults
+            response.contents
+                ?.twoColumnWatchNextResults
                 ?.results
                 ?.results
                 ?.content
@@ -39,7 +40,8 @@ object MediaInfoResolver {
                 }?.videoSecondaryInfoRenderer
 
         val baseForTitle =
-            response.contents.twoColumnWatchNextResults
+            response.contents
+                ?.twoColumnWatchNextResults
                 ?.results
                 ?.results
                 ?.content

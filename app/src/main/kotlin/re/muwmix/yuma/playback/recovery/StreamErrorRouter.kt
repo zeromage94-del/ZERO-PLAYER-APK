@@ -9,6 +9,7 @@ package re.muwmix.yuma.playback.recovery
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
 import androidx.media3.datasource.HttpDataSource
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -34,10 +35,13 @@ class StreamErrorRouter(
     private val classifiers: PlaybackErrorClassifiers = PlaybackErrorClassifiers,
     private val getConsecutivePlaybackErr: () -> Int = { 0 },
     private val setConsecutivePlaybackErr: (Int) -> Unit = {},
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main,
 ) {
     private var lastLoginRecoveryPrompt: Pair<String, Long>? = null
     private val skippedUnmatched = HashSet<String>()
     private var lastUnmatchedSkipAt = 0L
+    private val missingFileRecoveryAttempted = HashMap<String, Long>()
 
     fun onPlayerError(error: PlaybackException): RecoveryDecision {
         val currentMediaId = playerActions.currentMediaItem?.mediaId ?: return RecoveryDecision.None
@@ -81,22 +85,56 @@ class StreamErrorRouter(
                 return RecoveryDecision.WaitForNetwork
             } else if (isConnectionError) {
                 cacheOps.invalidatePlaybackUrlCache(streamMediaId)
-                scope.launch(Dispatchers.IO) {
-                    cacheOps.playerCache.removeResource(re.muwmix.yuma.playback.engine.ytStreamCacheKey(streamMediaId))
-                }
-                if (playerActions.registerRetryAttempt(currentMediaId) && networkStallReviver.forceRevivePlayback()) {
+                if (playerActions.registerRetryAttempt(currentMediaId)) {
+                    scope.launch(ioDispatcher) {
+                        runCatching {
+                            cacheOps.playerCache.removeResource(re.muwmix.yuma.playback.engine.ytStreamCacheKey(streamMediaId))
+                        }
+                        withContext(mainDispatcher) {
+                            if (playerActions.currentMediaItem?.mediaId != currentMediaId) return@withContext
+                            if (!networkStallReviver.forceRevivePlayback()) {
+                                if (playerActions.shouldAutoSkipOnError()) skipOnError() else stopOnError()
+                            }
+                        }
+                    }
                     return RecoveryDecision.Retry
                 }
             }
         }
 
         if (error.errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND || classifiers.isMissingFile(error)) {
-            Timber.tag(TAG).w("Local file missing for %s: forgetting it", currentMediaId)
-            scope.launch(Dispatchers.IO) {
-                runCatching { cacheOps.onLocalFileMissing(currentMediaId) }
-                    .onFailure { Timber.tag(TAG).w(it, "Could not forget the missing file of %s", currentMediaId) }
-                cacheOps.handleStreamFailureRecovery(streamMediaId)
+            val nowMs = System.nanoTime() / 1_000_000L
+            missingFileRecoveryAttempted.entries.removeIf { (_, ts) -> nowMs - ts > MISSING_FILE_GUARD_MS }
+            val firstAttemptForTrack = !missingFileRecoveryAttempted.containsKey(currentMediaId)
+            if (firstAttemptForTrack) {
+                missingFileRecoveryAttempted[currentMediaId] = nowMs
+                val mediaItemIndex = playerActions.currentMediaItemIndex
+                val resumePosition = playerActions.currentPosition.coerceAtLeast(0L)
+                Timber.tag(TAG).w("Local file missing for %s: forgetting it before retrying", currentMediaId)
+                scope.launch(ioDispatcher) {
+                    val forgot =
+                        runCatching {
+                            cacheOps.onLocalFileMissing(currentMediaId)
+                            cacheOps.handleStreamFailureRecovery(streamMediaId)
+                        }.onFailure {
+                            Timber.tag(TAG).w(it, "Could not forget the missing file of %s", currentMediaId)
+                        }.isSuccess
+                    withContext(mainDispatcher) {
+                        if (playerActions.currentMediaItem?.mediaId != currentMediaId) return@withContext
+                        if (!isLocalMedia && forgot &&
+                            mediaItemIndex in 0 until playerActions.mediaItemCount &&
+                            playerActions.registerRetryAttempt(currentMediaId)
+                        ) {
+                            playerActions.seekTo(mediaItemIndex, resumePosition)
+                            playerActions.prepare()
+                        } else {
+                            if (playerActions.shouldAutoSkipOnError()) skipOnError() else stopOnError()
+                        }
+                    }
+                }
+                return RecoveryDecision.Retry
             }
+            Timber.tag(TAG).w("Local file still missing for %s after recovery attempt; falling back", currentMediaId)
         }
 
         val loginTarget = classifiers.findLoginRecoveryTarget(error)
@@ -136,9 +174,11 @@ class StreamErrorRouter(
 
             YTPlayerUtils.invalidateCachedStreamUrls(streamMediaId)
 
-            scope.launch(Dispatchers.IO) {
+            scope.launch(ioDispatcher) {
                 cacheOps.handleCacheCorruptionRecovery(streamMediaId)
-                withContext(Dispatchers.Main) {
+                withContext(mainDispatcher) {
+                    if (playerActions.currentMediaItem?.mediaId != currentMediaId) return@withContext
+                    if (mediaItemIndex !in 0 until playerActions.mediaItemCount) return@withContext
                     if (playerActions.registerRetryAttempt(currentMediaId)) {
                         playerActions.seekTo(mediaItemIndex, resumePosition)
                         playerActions.prepare()
@@ -167,7 +207,7 @@ class StreamErrorRouter(
             cacheOps.removeExtractorPlaybackUrl(streamMediaId)
             YTPlayerUtils.invalidateCachedStreamUrls(streamMediaId)
             if (playerActions.registerRetryAttempt(currentMediaId)) {
-                scope.launch(Dispatchers.IO) {
+                scope.launch(ioDispatcher) {
                     runCatching {
                         YTPlayerUtils.recoverFromBadStreamPlayerResponse(streamMediaId)
                     }.onFailure {
@@ -178,7 +218,7 @@ class StreamErrorRouter(
                         )
                         reportException(it)
                     }
-                    withContext(Dispatchers.Main) {
+                    withContext(mainDispatcher) {
                         if (playerActions.currentMediaItem?.mediaId == currentMediaId) {
                             Timber.tag(TAG).i(
                                 "Retrying playback for %s after refreshing stream session",
@@ -328,6 +368,7 @@ class StreamErrorRouter(
         const val UNMATCHED_RUN_GAP_NS = 10_000_000_000L
         const val MAX_CONSECUTIVE_ERR = 5
         const val LOGIN_RECOVERY_DEBOUNCE_MS = 10_000L
+        const val MISSING_FILE_GUARD_MS = 30_000L
         const val EXTRACTOR_CACHE_FINGERPRINT_PREFIX = "archivetune_extractor:"
     }
 }

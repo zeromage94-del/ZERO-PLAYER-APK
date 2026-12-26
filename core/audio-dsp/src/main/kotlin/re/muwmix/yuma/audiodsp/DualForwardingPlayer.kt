@@ -35,20 +35,19 @@ class DualForwardingPlayer(
         val playWhenReady = to.playWhenReady
         val isPlaying = to.isPlaying
 
-        synchronized(map) {
-            for (forwardingListener in map.values) {
-                runCatching { from.removeListener(forwardingListener) }
-                runCatching { to.addListener(forwardingListener) }
-                runCatching {
-                    forwardingListener.onTimelineChanged(timeline, Player.TIMELINE_CHANGE_REASON_SOURCE_UPDATE)
-                    if (mediaItem != null) {
-                        forwardingListener.onMediaItemTransition(mediaItem, Player.MEDIA_ITEM_TRANSITION_REASON_AUTO)
-                    }
-                    forwardingListener.onPlaybackParametersChanged(to.playbackParameters)
-                    forwardingListener.onPlaybackStateChanged(playbackState)
-                    forwardingListener.onPlayWhenReadyChanged(playWhenReady, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
-                    forwardingListener.onIsPlayingChanged(isPlaying)
+        val snapshot = synchronized(map) { map.values.toList() }
+        for (forwardingListener in snapshot) {
+            runCatching { from.removeListener(forwardingListener) }
+            runCatching { to.addListener(forwardingListener) }
+            runCatching {
+                forwardingListener.onTimelineChanged(timeline, Player.TIMELINE_CHANGE_REASON_SOURCE_UPDATE)
+                if (mediaItem != null) {
+                    forwardingListener.onMediaItemTransition(mediaItem, Player.MEDIA_ITEM_TRANSITION_REASON_AUTO)
                 }
+                forwardingListener.onPlaybackParametersChanged(to.playbackParameters)
+                forwardingListener.onPlaybackStateChanged(playbackState)
+                forwardingListener.onPlayWhenReadyChanged(playWhenReady, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+                forwardingListener.onIsPlayingChanged(isPlaying)
             }
         }
     }

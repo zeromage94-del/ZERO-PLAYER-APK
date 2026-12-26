@@ -139,6 +139,7 @@ OnsetEnvelopes OnsetEnvelope(
   size_t hop_size
 ) {
   OnsetEnvelopes result;
+  if (frame_size < 2 || hop_size == 0 || sample_rate <= 0) return result;
   const size_t maximum_samples = std::min(
     samples.size(),
     static_cast<size_t>(sample_rate * kMaxEnvelopeSeconds)
@@ -210,9 +211,13 @@ double Correlation(const std::vector<double>& values, int lag, size_t limit) {
 // Linear interpolation lets sub-frame lag refinement participate in phase
 // scoring without resampling the complete onset envelope.
 double SampleEnvelope(const std::vector<double>& values, double position) {
-  if (position < 0 || position >= values.size() - 1) return 0;
+  if (values.size() < 2 || !std::isfinite(position) ||
+      position < 0.0 || position >= static_cast<double>(values.size() - 1)) {
+    return 0.0;
+  }
   const size_t left = static_cast<size_t>(position);
-  const double fraction = position - left;
+  if (left + 1 >= values.size()) return 0.0;
+  const double fraction = position - static_cast<double>(left);
   return values[left] * (1.0 - fraction) + values[left + 1] * fraction;
 }
 

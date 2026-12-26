@@ -25,7 +25,7 @@
 - [ ] Local library / Room database
 - [ ] Widgets / notification / shortcuts
 - [ ] Settings / preferences / DataStore
-- [ ] Discord / Last.fm / ListenBrainz / external integration
+- [ ] External integration / auth
 - [ ] Localization / strings / fastlane metadata
 - [ ] Build / Gradle / CI / release packaging
 - [ ] Dependency update
@@ -39,10 +39,7 @@
 - [ ] `:core` / `:core:innertube`
 - [ ] `:designsystem`
 - [ ] `:database`
-- [ ] `:lyrics:*` (kugou / lrclib / simpmusic / paxsenix / betterlyrics / unison / youlyplus)
-- [ ] `:lastfm`
-- [ ] `:canvas`
-- [ ] `:shazamkit`
+- [ ] `:lyrics:*` (lrclib / unison / youlyplus)
 - [ ] `:spotifycore`
 - [ ] `:flaccore`
 - [ ] `:moriextractor` / `:morideobfuscator`

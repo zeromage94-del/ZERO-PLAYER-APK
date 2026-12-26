@@ -9,6 +9,8 @@ import re.muwmix.yuma.playback.MusicService
 
 import android.content.Context
 import androidx.media3.common.MediaItem
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import re.muwmix.yuma.constants.PlaybackSource
 import re.muwmix.yuma.db.entities.FormatEntity
 import re.muwmix.yuma.models.MediaMetadata
@@ -19,6 +21,7 @@ import re.muwmix.yuma.playback.resolvers.pinnedStreamFormat
 import re.muwmix.yuma.utils.dataStore
 import re.muwmix.yuma.utils.isLowDataModeActive
 
+@OptIn(ExperimentalCoroutinesApi::class)
 internal fun MusicService.getOrCreateStreamPrefetcher(): StreamPrefetcher {
     streamPrefetcher?.let { return it }
     val prefetcher = StreamPrefetcher(
@@ -36,6 +39,7 @@ internal fun MusicService.getOrCreateStreamPrefetcher(): StreamPrefetcher {
             extractorMediaOkHttpClient = extractorMediaOkHttpClient,
         ),
         scope = ioScope,
+        prefetchContext = Dispatchers.IO.limitedParallelism(1),
         delegate = object : StreamPrefetcher.Delegate {
             override val context: Context get() = this@getOrCreateStreamPrefetcher
             override val isPlaying: Boolean get() = isPlayerPlayingThreadSafe()

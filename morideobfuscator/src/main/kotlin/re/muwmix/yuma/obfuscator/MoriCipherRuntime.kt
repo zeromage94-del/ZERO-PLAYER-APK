@@ -13,6 +13,9 @@ import io.ktor.http.parseQueryString
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -58,115 +61,128 @@ object MoriCipherRuntime : MoriCipherResolver {
         println("MoriDebug: refresh ENTER (force=$force, videoId=$videoId)")
         val currentEngine = requireEngine()
         ensureCacheLoaded(currentEngine)
-        val (shared, ownsRefresh) =
-            refreshMutex.withLock {
-                activeRefresh?.takeIf { !it.isCompleted }?.let { return@withLock it to false }
-                CompletableDeferred<Result<CipherRefreshResult>>()
-                    .also { activeRefresh = it } to true
+        while (true) {
+            val (shared, ownsRefresh) =
+                refreshMutex.withLock {
+                    activeRefresh?.takeIf { !it.isCompleted }?.let { return@withLock it to false }
+                    CompletableDeferred<Result<CipherRefreshResult>>()
+                        .also { activeRefresh = it } to true
+                }
+            println("MoriDebug: refresh ownsRefresh=$ownsRefresh")
+            if (!ownsRefresh) {
+                println("MoriDebug: refresh waiting for shared.await()...")
+                try {
+                    return shared.await()
+                } catch (cancellation: CancellationException) {
+                    // Only propagate cancellation if THIS caller was cancelled; if the initiating
+                    // caller was cancelled, loop around and run a fresh refresh for this active caller.
+                    currentCoroutineContext().ensureActive()
+                    continue
+                }
             }
-        println("MoriDebug: refresh ownsRefresh=$ownsRefresh")
-        if (!ownsRefresh) {
-            println("MoriDebug: refresh waiting for shared.await()...")
-            return shared.await()
-        }
-        println("MoriDebug: refresh starting fetch...")
+            println("MoriDebug: refresh starting fetch...")
 
-        val result =
-            try {
-                runCatching {
-                    val current = currentEngine.artifact
-                    val now = System.currentTimeMillis()
-                    if (
-                        !force &&
-                        current != null &&
-                        now - current.plan.createdAtMillis < currentEngine.config.refreshIntervalMillis
-                    ) {
-                        return@runCatching CipherRefreshResult(
-                            playerId = current.plan.playerId,
-                            refreshedAtMillis = current.plan.createdAtMillis,
-                            changed = false,
-                        )
-                    }
-
-                    mutableSnapshot.value =
-                        mutableSnapshot.value.copy(
-                            status = CipherRuntimeStatus.REFRESHING,
-                            lastFailure = null,
-                            refreshProgressPercent = REFRESH_DISCOVERY_PROGRESS,
-                        )
-                    val script =
-                        currentEngine.client.fetch(videoId) { stage ->
-                            updateRefreshProgress(
-                                when (stage) {
-                                    PlayerScriptFetchStage.DISCOVERING -> REFRESH_DISCOVERY_PROGRESS
-                                    PlayerScriptFetchStage.DOWNLOADING -> REFRESH_DOWNLOAD_PROGRESS
-                                },
+            val result =
+                try {
+                    runCatching {
+                        val current = currentEngine.artifact
+                        val now = System.currentTimeMillis()
+                        if (
+                            !force &&
+                            current != null &&
+                            now - current.plan.createdAtMillis < currentEngine.config.refreshIntervalMillis
+                        ) {
+                            return@runCatching CipherRefreshResult(
+                                playerId = current.plan.playerId,
+                                refreshedAtMillis = current.plan.createdAtMillis,
+                                changed = false,
                             )
                         }
-                    updateRefreshProgress(REFRESH_DOWNLOADED_PROGRESS)
-                    val compiledPlan =
-                        withContext(Dispatchers.Default) {
-                            currentEngine.compiler.compile(script, now)
-                        }
-                    updateRefreshProgress(REFRESH_COMPILED_PROGRESS)
-                    val plan =
-                        withContext(Dispatchers.Default) {
-                            executionMutex.withLock {
-                                validatePlan(currentEngine, compiledPlan)
+
+                        mutableSnapshot.value =
+                            mutableSnapshot.value.copy(
+                                status = CipherRuntimeStatus.REFRESHING,
+                                lastFailure = null,
+                                refreshProgressPercent = REFRESH_DISCOVERY_PROGRESS,
+                            )
+                        val script =
+                            currentEngine.client.fetch(videoId) { stage ->
+                                updateRefreshProgress(
+                                    when (stage) {
+                                        PlayerScriptFetchStage.DISCOVERING -> REFRESH_DISCOVERY_PROGRESS
+                                        PlayerScriptFetchStage.DOWNLOADING -> REFRESH_DOWNLOAD_PROGRESS
+                                    },
+                                )
                             }
+                        updateRefreshProgress(REFRESH_DOWNLOADED_PROGRESS)
+                        val compiledPlan =
+                            withContext(Dispatchers.Default) {
+                                currentEngine.compiler.compile(script, now)
+                            }
+                        updateRefreshProgress(REFRESH_COMPILED_PROGRESS)
+                        val plan =
+                            withContext(Dispatchers.Default) {
+                                executionMutex.withLock {
+                                    validatePlan(currentEngine, compiledPlan)
+                                }
+                            }
+                        updateRefreshProgress(REFRESH_VALIDATED_PROGRESS)
+                        if (
+                            plan.signatureProgram == null &&
+                            plan.nProgram == null &&
+                            plan.signatureTimestamp == null &&
+                            plan.nTransformState != NTransformState.NOT_REQUIRED
+                        ) {
+                            throw MoriCipherException("Player configuration contained no usable capability")
                         }
-                    updateRefreshProgress(REFRESH_VALIDATED_PROGRESS)
-                    if (
-                        plan.signatureProgram == null &&
-                        plan.nProgram == null &&
-                        plan.signatureTimestamp == null &&
-                        plan.nTransformState != NTransformState.NOT_REQUIRED
-                    ) {
-                        throw MoriCipherException("Player configuration contained no usable capability")
-                    }
-                    val completedAtMillis = System.currentTimeMillis()
-                    val completedPlan = plan.copy(createdAtMillis = completedAtMillis)
-                    val artifact = CachedTransformArtifact(completedPlan, script.source)
-                    withContext(Dispatchers.IO) { currentEngine.store.write(artifact) }
-                    updateRefreshProgress(REFRESH_PERSISTED_PROGRESS)
-                    currentEngine.artifact = artifact
-                    mutableSnapshot.value =
-                        CipherSnapshot(
-                            status = completedPlan.runtimeStatus(),
+                        val completedAtMillis = System.currentTimeMillis()
+                        val completedPlan = plan.copy(createdAtMillis = completedAtMillis)
+                        val artifact = CachedTransformArtifact(completedPlan, script.source)
+                        withContext(Dispatchers.IO) { currentEngine.store.write(artifact) }
+                        updateRefreshProgress(REFRESH_PERSISTED_PROGRESS)
+                        currentEngine.artifact = artifact
+                        mutableSnapshot.value =
+                            CipherSnapshot(
+                                status = completedPlan.runtimeStatus(),
+                                playerId = completedPlan.playerId,
+                                lastSuccessfulRefreshMillis = completedAtMillis,
+                                nextRefreshAtMillis = completedAtMillis + currentEngine.config.refreshIntervalMillis,
+                                lastFailure = completedPlan.capabilityWarning(),
+                            )
+                        CipherRefreshResult(
                             playerId = completedPlan.playerId,
-                            lastSuccessfulRefreshMillis = completedAtMillis,
-                            nextRefreshAtMillis = completedAtMillis + currentEngine.config.refreshIntervalMillis,
-                            lastFailure = completedPlan.capabilityWarning(),
+                            refreshedAtMillis = completedAtMillis,
+                            changed = current?.plan?.sourceSha256 != completedPlan.sourceSha256,
                         )
-                    CipherRefreshResult(
-                        playerId = completedPlan.playerId,
-                        refreshedAtMillis = completedAtMillis,
-                        changed = current?.plan?.sourceSha256 != completedPlan.sourceSha256,
-                    )
-                }.onFailure { failure ->
-                    if (failure is CancellationException) throw failure
-                    val cached = currentEngine.artifact?.plan
-                    mutableSnapshot.value =
-                        CipherSnapshot(
-                            status = if (cached == null) CipherRuntimeStatus.UNINITIALIZED else CipherRuntimeStatus.DEGRADED,
-                            playerId = cached?.playerId,
-                            lastSuccessfulRefreshMillis = cached?.createdAtMillis,
-                            nextRefreshAtMillis = cached?.createdAtMillis?.plus(currentEngine.config.refreshIntervalMillis),
-                            lastFailure = failure.message,
-                        )
+                    }.onFailure { failure ->
+                        if (failure is CancellationException) throw failure
+                        val cached = currentEngine.artifact?.plan
+                        mutableSnapshot.value =
+                            CipherSnapshot(
+                                status = if (cached == null) CipherRuntimeStatus.UNINITIALIZED else CipherRuntimeStatus.DEGRADED,
+                                playerId = cached?.playerId,
+                                lastSuccessfulRefreshMillis = cached?.createdAtMillis,
+                                nextRefreshAtMillis = cached?.createdAtMillis?.plus(currentEngine.config.refreshIntervalMillis),
+                                lastFailure = failure.message,
+                            )
+                    }
+                } catch (cancellation: CancellationException) {
+                    withContext(NonCancellable) {
+                        refreshMutex.withLock {
+                            if (activeRefresh === shared) activeRefresh = null
+                        }
+                    }
+                    shared.cancel(cancellation)
+                    throw cancellation
                 }
-            } catch (cancellation: CancellationException) {
-                shared.cancel(cancellation)
+            withContext(NonCancellable) {
                 refreshMutex.withLock {
                     if (activeRefresh === shared) activeRefresh = null
                 }
-                throw cancellation
             }
-        shared.complete(result)
-        refreshMutex.withLock {
-            if (activeRefresh === shared) activeRefresh = null
+            shared.complete(result)
+            return result
         }
-        return result
     }
 
     private fun updateRefreshProgress(progressPercent: Int) {

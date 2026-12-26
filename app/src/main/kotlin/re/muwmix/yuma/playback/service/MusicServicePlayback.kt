@@ -430,6 +430,7 @@ internal fun MusicService.createPlaybackRecoveryEngine(): PlaybackRecoveryEngine
             override val isPlaying: Boolean get() = player.isPlaying
             override val playbackSuppressionReason: Int get() = player.playbackSuppressionReason
             override val nextMediaItemIndex: Int get() = player.nextMediaItemIndex
+            override val mediaItemCount: Int get() = player.mediaItemCount
             override fun findNextMediaItemById(mediaId: String): MediaItem? = player.findNextMediaItemById(mediaId)
             override fun prepare() = player.prepare()
             override fun play() = player.play()

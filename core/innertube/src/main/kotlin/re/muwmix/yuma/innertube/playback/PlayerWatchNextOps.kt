@@ -58,7 +58,8 @@ internal object PlayerWatchNextOps {
         endpoint: WatchEndpoint,
     ): Pair<NextResult, WatchEndpoint?> {
         val tabs =
-            response.contents.singleColumnMusicWatchNextResultsRenderer
+            response.contents
+                ?.singleColumnMusicWatchNextResultsRenderer
                 ?.tabbedRenderer
                 ?.watchNextTabbedResultsRenderer
                 ?.tabs

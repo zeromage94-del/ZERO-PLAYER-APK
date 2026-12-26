@@ -126,46 +126,64 @@ class LibraryPlayer(
     }
 
     fun play(track: LocalTrack) {
-        stopInternal()
+        val previousJob = stopInternal()
         current = track
         message = null
         history = (listOf(track.file.absolutePath) + history.filter { it != track.file.absolutePath }).take(200)
         store.saveHistory(history)
         playJob =
             scope.launch(Dispatchers.IO) {
+                previousJob?.join()
+                if (!isActive) return@launch
+                var completedNormally = false
+                var localLine: SourceDataLine? = null
                 runCatching {
                     AudioSystem.getAudioInputStream(track.file).use { source ->
                         val pcm = toPcm(source)
                         pcm.use { stream ->
                             val format = stream.format
                             val sdl = AudioSystem.getSourceDataLine(format)
-                            sdl.open(format)
-                            sdl.start()
-                            line = sdl
-                            info = describe(format)
-                            playing = true
-                            paused = false
-                            val buffer = ByteArray(32 * 1024)
-                            while (isActive) {
-                                if (paused) {
-                                    Thread.sleep(50)
-                                    continue
+                            localLine = sdl
+                            try {
+                                sdl.open(format)
+                                sdl.start()
+                                line = sdl
+                                info = describe(format)
+                                playing = true
+                                paused = false
+                                val buffer = ByteArray(32 * 1024)
+                                while (isActive) {
+                                    if (paused) {
+                                        Thread.sleep(50)
+                                        continue
+                                    }
+                                    val n = stream.read(buffer)
+                                    if (n < 0) {
+                                        completedNormally = true
+                                        break
+                                    }
+                                    sdl.write(buffer, 0, n)
                                 }
-                                val n = stream.read(buffer)
-                                if (n < 0) break
-                                sdl.write(buffer, 0, n)
+                                if (completedNormally && isActive) sdl.drain()
+                            } finally {
+                                runCatching {
+                                    sdl.stop()
+                                    sdl.flush()
+                                    sdl.close()
+                                }
                             }
-                            if (isActive) sdl.drain()
-                            sdl.stop()
-                            sdl.close()
                         }
                     }
                 }.onFailure { e ->
                     if (e !is kotlinx.coroutines.CancellationException) message = "Não foi possível tocar ${track.title}: ${e.message}"
                 }
-                line = null
-                playing = false
-                if (isActive) next()
+                if (localLine != null && line === localLine) {
+                    line = null
+                    playing = false
+                } else if (localLine == null && current == track) {
+                    playing = false
+                }
+                if (completedNormally && isActive) next()
             }
     }
 
@@ -194,8 +212,10 @@ class LibraryPlayer(
         list.getOrNull(index - 1)?.let(::play)
     }
 
-    private fun stopInternal() {
-        playJob?.cancel()
+    private fun stopInternal(): Job? {
+        val previous = playJob
+        playJob = null
+        previous?.cancel()
         line?.let {
             runCatching {
                 it.stop()
@@ -205,6 +225,7 @@ class LibraryPlayer(
         }
         line = null
         playing = false
+        return previous
     }
 
     /** Converte para PCM mantendo taxa e profundidade originais (FLAC 24-bit/96 kHz continua 24-bit/96 kHz). */

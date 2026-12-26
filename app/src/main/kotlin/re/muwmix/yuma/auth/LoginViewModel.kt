@@ -79,10 +79,10 @@ class LoginViewModel
 
         fun onVisitorDataExtracted(visitorData: String?) {
             val normalized = visitorData.normalizeAuthValue() ?: return
+            val currentState = _screenState.value
+            if (currentState is LoginScreenState.Success) return
+            // Mantido apenas em memória até a conclusão do login autenticado, igual ao dataSyncId.
             latestVisitorData = normalized
-            viewModelScope.launch {
-                updateYouTubeLoginContext(normalized)
-            }
         }
 
         fun onDataSyncIdExtracted(dataSyncId: String?) {

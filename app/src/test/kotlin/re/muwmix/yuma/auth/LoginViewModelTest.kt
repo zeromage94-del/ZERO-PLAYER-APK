@@ -52,4 +52,18 @@ class LoginViewModelTest {
 
         coVerify(exactly = 1) { completeLogin("VISITOR_INFO1_LIVE=abc; SAPISID=def", any(), any()) }
     }
+
+    @Test
+    fun `visitorData extracted before login is cancelled does not overwrite VisitorDataKey`() {
+        viewModel.onVisitorDataExtracted("Cgt2aXNpdG9yX2RhdGE%3D")
+
+        // Sem cookie de login autenticado, não deve persistir VisitorDataKey nem sobrescrever sessão atual.
+        coVerify(exactly = 0) { saveContext(any(), any()) }
+        coVerify(exactly = 0) { completeLogin(any(), any(), any()) }
+        assertEquals(LoginScreenState.Empty, viewModel.screenState.value)
+
+        // Quando o login autenticado ocorre, o visitorData mantido em memória é passado ao completeLogin.
+        viewModel.onCookiesCaptured("SAPISID=authenticated_cookie")
+        coVerify(exactly = 1) { completeLogin("SAPISID=authenticated_cookie", "Cgt2aXNpdG9yX2RhdGE%3D", null) }
+    }
 }

@@ -49,7 +49,7 @@ object SpotifySearchApi {
             val tracksSection = searchData.obj("tracksV2")
             val trackItems =
                 tracksSection?.arr("items")?.mapNotNull { elem ->
-                    val itemWrapper = elem.jsonObject.obj("item") ?: return@mapNotNull null
+                    val itemWrapper = elem.asObjOrNull()?.obj("item") ?: return@mapNotNull null
                     if (itemWrapper.str("__typename") != "TrackResponseWrapper") return@mapNotNull null
                     val data = itemWrapper.obj("data") ?: return@mapNotNull null
                     if (data.str("__typename") != "Track") return@mapNotNull null
@@ -60,7 +60,7 @@ object SpotifySearchApi {
             val albumsSection = searchData.obj("albumsV2")
             val albumItems =
                 albumsSection?.arr("items")?.mapNotNull { elem ->
-                    val wrapper = elem.jsonObject
+                    val wrapper = elem.asObjOrNull() ?: return@mapNotNull null
                     if (wrapper.str("__typename") != "AlbumResponseWrapper") return@mapNotNull null
                     val data = wrapper.obj("data") ?: return@mapNotNull null
                     if (data.str("__typename") != "Album") return@mapNotNull null
@@ -70,7 +70,7 @@ object SpotifySearchApi {
             val artistsSection = searchData.obj("artists")
             val artistItems =
                 artistsSection?.arr("items")?.mapNotNull { elem ->
-                    val wrapper = elem.jsonObject
+                    val wrapper = elem.asObjOrNull() ?: return@mapNotNull null
                     if (wrapper.str("__typename") != "ArtistResponseWrapper") return@mapNotNull null
                     val data = wrapper.obj("data") ?: return@mapNotNull null
                     if (data.str("__typename") != "Artist") return@mapNotNull null
@@ -80,7 +80,7 @@ object SpotifySearchApi {
             val playlistsSection = searchData.obj("playlists")
             val playlistItems =
                 playlistsSection?.arr("items")?.mapNotNull { elem ->
-                    val wrapper = elem.jsonObject
+                    val wrapper = elem.asObjOrNull() ?: return@mapNotNull null
                     if (wrapper.str("__typename") != "PlaylistResponseWrapper") return@mapNotNull null
                     val data = wrapper.obj("data") ?: return@mapNotNull null
                     if (data.str("__typename") != "Playlist") return@mapNotNull null

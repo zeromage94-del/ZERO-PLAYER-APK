@@ -162,7 +162,14 @@ class BottomSheetState(
         get() = targetAnchor == EXPANDED_ANCHOR
 
     val progress by derivedStateOf {
-        1f - (animatable.upperBound!! - animatable.value) / (animatable.upperBound!! - collapsedBound)
+        val upper = animatable.upperBound!!
+        val range = upper - collapsedBound
+        if (range <= 0.dp) {
+            if (animatable.value >= upper) 1f else 0f
+        } else {
+            val raw = 1f - (upper - animatable.value) / range
+            if (raw.isFinite()) raw else 0f
+        }
     }
 
     private fun updateAnchor(anchor: Int) {
@@ -236,8 +243,8 @@ class BottomSheetState(
             }
         } else {
             val l0 = dismissedBound
-            val l1 = (collapsedBound - dismissedBound) / 2
-            val l2 = (expandedBound - collapsedBound) / 2
+            val l1 = (collapsedBound + dismissedBound) / 2
+            val l2 = (expandedBound + collapsedBound) / 2
             val l3 = expandedBound
 
             when (value) {

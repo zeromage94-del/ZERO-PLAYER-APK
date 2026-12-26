@@ -14,9 +14,9 @@ import re.muwmix.yuma.innertube.models.YouTubeDataPage
 
 @Serializable
 data class NextResponse(
-    val contents: Contents,
-    val continuationContents: ContinuationContents?,
-    val currentVideoEndpoint: NavigationEndpoint?,
+    val contents: Contents? = null,
+    val continuationContents: ContinuationContents? = null,
+    val currentVideoEndpoint: NavigationEndpoint? = null,
 ) {
     @Serializable
     data class Contents(

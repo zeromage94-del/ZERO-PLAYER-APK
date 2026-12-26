@@ -26,6 +26,7 @@ import kotlinx.coroutines.selects.onTimeout
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 import java.net.SocketTimeoutException
 import java.util.Locale
@@ -396,19 +397,21 @@ object AiTextService {
 
     suspend fun fetchModels(config: AiServiceConfig): List<AiModelOption> {
         if (!config.canCallApi) throw AiServiceException(MissingKeyMessage)
-        val response =
-            client.get(if (config.provider == AiProvider.GEMINI) GeminiModelsEndpoint else ModelsEndpoint) {
-                authHeaders(config)
-            }
-        val raw = response.bodyAsText()
-        if (response.status.value !in 200..299) throw apiException(response.status.value, raw, provider = config.provider)
-        return if (config.provider == AiProvider.GEMINI) parseGeminiChatModels(raw) else parseFreeChatModels(raw)
+        return withinAttemptTime {
+            val response =
+                client.get(if (config.provider == AiProvider.GEMINI) GeminiModelsEndpoint else ModelsEndpoint) {
+                    authHeaders(config)
+                }
+            val raw = response.bodyAsText()
+            if (response.status.value !in 200..299) throw apiException(response.status.value, raw, provider = config.provider)
+            if (config.provider == AiProvider.GEMINI) parseGeminiChatModels(raw) else parseFreeChatModels(raw)
+        }
     }
 
-    internal suspend fun withinAttemptTime(
+    internal suspend fun <T> withinAttemptTime(
         timeoutMs: Long = AttemptTimeoutMs,
-        request: suspend () -> String,
-    ): String =
+        request: suspend () -> T,
+    ): T =
         try {
             withTimeoutOrNull(timeoutMs) { request() }
         } catch (e: SocketTimeoutException) {
@@ -437,12 +440,26 @@ object AiTextService {
         header("X-Title", AppTitle)
     }
 
+    private fun parseJsonObjectOrThrow(
+        raw: String,
+        provider: AiProvider,
+    ): JSONObject =
+        try {
+            JSONObject(raw)
+        } catch (e: JSONException) {
+            throw AiServiceException(
+                "Resposta inválida recebida de ${provider.label} (esperado JSON; verifique conexão ou proxy).",
+                cause = e,
+                status = 502,
+            )
+        }
+
     /** O OpenRouter pode responder HTTP 200 com o erro do provedor dentro do corpo. */
     internal fun parseChatContent(
         raw: String,
         provider: AiProvider = AiProvider.OPENROUTER,
     ): String {
-        val json = JSONObject(raw)
+        val json = parseJsonObjectOrThrow(raw, provider)
         val choice = json.optJSONArray("choices")?.optJSONObject(0)
         val error = json.optJSONObject("error") ?: choice?.optJSONObject("error")
         if (error != null) throw apiException(error.optInt("code", 502), raw, error.optString("message"), provider)
@@ -491,7 +508,7 @@ object AiTextService {
 
     /** Só modelos de chat com custo zero, com o roteador [DefaultModel] sempre no topo. */
     internal fun parseFreeChatModels(raw: String): List<AiModelOption> {
-        val data = JSONObject(raw).optJSONArray("data") ?: return listOf(DefaultModelOption)
+        val data = parseJsonObjectOrThrow(raw, AiProvider.OPENROUTER).optJSONArray("data") ?: return listOf(DefaultModelOption)
         val models =
             buildList {
                 for (i in 0 until data.length()) {
@@ -507,7 +524,7 @@ object AiTextService {
 
     /** Só os modelos de texto do Gemini com cota gratuita; os maiores (Pro, Carbon) são cobrados. */
     internal fun parseGeminiChatModels(raw: String): List<AiModelOption> {
-        val data = JSONObject(raw).optJSONArray("data") ?: JSONArray()
+        val data = parseJsonObjectOrThrow(raw, AiProvider.GEMINI).optJSONArray("data") ?: JSONArray()
         val ids =
             List(data.length()) { data.optJSONObject(it)?.optString("id").orEmpty().removePrefix("models/") }
                 .filter { id ->

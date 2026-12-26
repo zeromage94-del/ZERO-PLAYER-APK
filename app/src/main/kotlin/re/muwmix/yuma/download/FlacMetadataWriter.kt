@@ -20,6 +20,8 @@ object FlacMetadataWriter {
     private const val TYPE_VORBIS_COMMENT = 4
     private const val TYPE_PICTURE = 6
     private const val MAX_BLOCK = 0xFFFFFF
+    private const val MAX_METADATA_BLOCK_BYTES = 16 * 1024 * 1024
+    private const val MAX_TOTAL_METADATA_BYTES = 24L * 1024 * 1024
     private const val MAX_PICTURE_BYTES = 12 * 1024 * 1024
     private const val MAX_VORBIS_COMMENT_BYTES = 2 * 1024 * 1024
     private const val PADDING_BYTES = 4096
@@ -268,12 +270,20 @@ object FlacMetadataWriter {
             throw InvalidFlacException("Não é um FLAC nativo (assinatura fLaC ausente)")
         }
         val blocks = mutableListOf<Block>()
+        var totalMetadataBytes = 0L
         while (true) {
             val h = input.readExactly(4)
             val last = (h[0].toInt() and 0x80) != 0
             val type = h[0].toInt() and 0x7F
             val len = ((h[1].toInt() and 0xFF) shl 16) or ((h[2].toInt() and 0xFF) shl 8) or (h[3].toInt() and 0xFF)
             if (type == 127) throw InvalidFlacException("Bloco de metadados inválido")
+            if (len > MAX_METADATA_BLOCK_BYTES) {
+                throw InvalidFlacException("Bloco de metadados excede o limite permitido ($len bytes)")
+            }
+            totalMetadataBytes += len
+            if (totalMetadataBytes > MAX_TOTAL_METADATA_BYTES) {
+                throw InvalidFlacException("Metadados excedem o limite total permitido ($totalMetadataBytes bytes)")
+            }
             blocks += Block(type, input.readExactly(len))
             if (last) break
             if (blocks.size > 1024) throw InvalidFlacException("Metadados em excesso")

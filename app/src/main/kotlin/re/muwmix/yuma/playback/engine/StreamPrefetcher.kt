@@ -52,9 +52,11 @@ import re.muwmix.yuma.utils.StreamUrlCache as YouTubeStreamUrlCache
 import re.muwmix.yuma.utils.AuthScopedCacheValue
 import re.muwmix.yuma.utils.YTPlayerUtils
 import re.muwmix.yuma.utils.resolver.PinnedStreamFormat
-import re.muwmix.yuma.utils.get
+import re.muwmix.yuma.utils.getAsync
 import re.muwmix.yuma.utils.isLocalMediaId
 import re.muwmix.yuma.utils.retryWithoutPlaybackLoginContext
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 import okhttp3.OkHttpClient
 import timber.log.Timber
 import java.util.Locale
@@ -83,6 +85,7 @@ internal class StreamPrefetcher(
     private val scope: CoroutineScope,
     private val delegate: Delegate,
     private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
+    private val prefetchContext: CoroutineContext = EmptyCoroutineContext,
 ) {
     interface Delegate {
         val context: Context
@@ -184,19 +187,23 @@ internal class StreamPrefetcher(
         val activeNetwork = cm.activeNetwork ?: return
         val caps = cm.getNetworkCapabilities(activeNetwork) ?: return
         val isMetered = cm.isActiveNetworkMetered || caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
-        val carLightweight = CarMode.isOpen.value && delegate.dataStore.get(CarLightweightStreamingKey, true)
-        if (isMetered && (delegate.isLowDataModeActive() || carLightweight)) return
+        val carModeOpen = CarMode.isOpen.value
+        if (isMetered && delegate.isLowDataModeActive()) return
         if (activePrefetchMediaId == mediaId && prefetchJob?.isActive == true) return
 
         val metadata = nextMediaItem.metadata
-        val bypassFlac =
-            shouldBypassFlac(
-                lowData = delegate.isLowDataEnabled,
-                metered = isMetered,
-                carLightweightStreaming = carLightweight,
-            )
-        val effectiveSource = effectiveSource(source = delegate.currentPlaybackSource, shouldBypassFlac = bypassFlac)
-        if (delegate.isSourceFullyCached(mediaId, effectiveSource)) return
+        val initialSource = delegate.currentPlaybackSource
+        val initialLowData = delegate.isLowDataEnabled
+        if (!carModeOpen) {
+            val fastBypassFlac =
+                shouldBypassFlac(
+                    lowData = initialLowData,
+                    metered = isMetered,
+                    carLightweightStreaming = false,
+                )
+            val fastEffectiveSource = effectiveSource(source = initialSource, shouldBypassFlac = fastBypassFlac)
+            if (delegate.isSourceFullyCached(mediaId, fastEffectiveSource)) return
+        }
 
         cancelPrefetch()
         if (!resolvingPrefetchMediaIds.add(mediaId)) return
@@ -205,14 +212,28 @@ internal class StreamPrefetcher(
             PlaybackTiming.markPrefetchStart(mediaId)
         }
         val targetGeneration = prefetchTimelineGeneration.get()
-        val cacheKey = "${mediaId}_${effectiveSource.name}"
         val streamClient = delegate.preferredStreamClient
         val quality = delegate.audioQuality
 
-        prefetchJob = scope.launch {
+        prefetchJob = scope.launch(prefetchContext) {
             try {
-                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
                 if (targetGeneration != prefetchTimelineGeneration.get() || !isActive) return@launch
+                val carLightweight =
+                    if (carModeOpen) {
+                        runCatching { delegate.dataStore.getAsync(CarLightweightStreamingKey, true) }.getOrDefault(true)
+                    } else {
+                        false
+                    }
+                if (isMetered && carLightweight) return@launch
+                val bypassFlac =
+                    shouldBypassFlac(
+                        lowData = initialLowData,
+                        metered = isMetered,
+                        carLightweightStreaming = carLightweight,
+                    )
+                val effectiveSource = effectiveSource(source = initialSource, shouldBypassFlac = bypassFlac)
+                if (delegate.isSourceFullyCached(mediaId, effectiveSource)) return@launch
+                val cacheKey = "${mediaId}_${effectiveSource.name}"
                 var ytItag: Int? = null; var ytContentLength: Long? = null
                 var downloadUrl: String? = null; var targetCacheKey = streamCacheKey(mediaId, effectiveSource); var downloadClient = dataSourceFactories.mediaOkHttpClient
                 val requestHeaders = mutableMapOf<String, String>()
@@ -230,7 +251,10 @@ internal class StreamPrefetcher(
                 } else {
                     var resolvedFlac = false
                     if (!bypassFlac && effectiveSource == PlaybackSource.FLAC) {
-                        val flacQuality = delegate.dataStore.get(FlacStreamingQualityKey, FlacQuality.CD.name).toEnum(FlacQuality.CD)
+                        val flacQuality =
+                            runCatching { delegate.dataStore.getAsync(FlacStreamingQualityKey, FlacQuality.CD.name) }
+                                .getOrDefault(FlacQuality.CD.name)
+                                .toEnum(FlacQuality.CD)
                         val song = delegate.database.song(mediaId).firstOrNull() ?: metadata?.let { delegate.createTransientSong(it) }
                         if (song != null) {
                             val cachedFlac =

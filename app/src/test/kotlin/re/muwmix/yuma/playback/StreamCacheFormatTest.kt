@@ -337,6 +337,7 @@ class StreamCacheFormatTest {
             mockk<ExoPlayer>(relaxed = true) {
                 every { currentMediaItem } returns MediaItem.Builder().setMediaId(placeholder).build()
                 every { currentMediaItemIndex } returns 3
+                every { mediaItemCount } returns 4
                 every { currentPosition } returns 42_000L
                 every { playWhenReady } returns true
                 every { playbackState } returns Player.STATE_IDLE

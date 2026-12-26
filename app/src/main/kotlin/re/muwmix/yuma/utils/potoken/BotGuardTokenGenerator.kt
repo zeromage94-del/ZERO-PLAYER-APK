@@ -384,6 +384,7 @@ object BotGuardTokenGenerator {
         private val scope = MainScope()
         private val closed = AtomicBoolean(false)
         private val readyCompleted = AtomicBoolean(false)
+        private val nextMintId = java.util.concurrent.atomic.AtomicLong(0L)
         private val pendingMints =
             Collections.synchronizedMap(
                 ArrayMap<String, CancellableContinuation<String>>(),
@@ -478,11 +479,12 @@ object BotGuardTokenGenerator {
         suspend fun mint(identifier: String): String =
             withContext(Dispatchers.Main) {
                 suspendCancellableCoroutine { cont ->
-                    pendingMints[identifier] = cont
+                    val requestId = nextMintId.incrementAndGet().toString()
+                    pendingMints[requestId] = cont
                     cont.invokeOnCancellation {
                         synchronized(pendingMints) {
-                            if (pendingMints[identifier] === cont) {
-                                pendingMints.remove(identifier)
+                            if (pendingMints[requestId] === cont) {
+                                pendingMints.remove(requestId)
                             }
                         }
                     }
@@ -491,11 +493,11 @@ object BotGuardTokenGenerator {
                         """
                         try {
                             obtainPoToken($u8Arg).then(function(u8) {
-                                $JS_BRIDGE.onMintOk("$identifier", u8.join(","));
+                                $JS_BRIDGE.onMintOk("$requestId", u8.join(","));
                             }).catch(function(e) {
-                                $JS_BRIDGE.onMintErr("$identifier", e + "\n" + (e.stack || ''));
+                                $JS_BRIDGE.onMintErr("$requestId", e + "\n" + (e.stack || ''));
                             });
-                        } catch(e) { $JS_BRIDGE.onMintErr("$identifier", e + "\n" + e.stack); }
+                        } catch(e) { $JS_BRIDGE.onMintErr("$requestId", e + "\n" + e.stack); }
                         """.trimIndent(),
                         null,
                     )
@@ -504,13 +506,13 @@ object BotGuardTokenGenerator {
 
         @JavascriptInterface
         fun onMintOk(
-            identifier: String,
+            requestId: String,
             csvBytes: String,
         ) {
             val base64 = commaSeparatedBytesToBase64(csvBytes)
-            Timber.tag(TAG).d("Minted token for $identifier (${base64.length} chars)")
+            Timber.tag(TAG).d("Minted token for req#%s (%d chars)", requestId, base64.length)
             pendingMints
-                .remove(identifier)
+                .remove(requestId)
                 ?.let { continuation ->
                     if (continuation.isActive) {
                         continuation.resume(base64)
@@ -520,12 +522,12 @@ object BotGuardTokenGenerator {
 
         @JavascriptInterface
         fun onMintErr(
-            identifier: String,
+            requestId: String,
             error: String,
         ) {
-            Timber.tag(TAG).e("Mint failed for $identifier: $error")
+            Timber.tag(TAG).e("Mint failed for req#%s: %s", requestId, error)
             pendingMints
-                .remove(identifier)
+                .remove(requestId)
                 ?.let { continuation ->
                     if (continuation.isActive) {
                         continuation.resumeWithException(classifyJsError(error))
@@ -536,8 +538,12 @@ object BotGuardTokenGenerator {
         private val exceptionHandler = CoroutineExceptionHandler { _, t -> signalError(t) }
 
         private fun signalError(error: Throwable) {
-            close()
             resumeReadyWithException(error)
+            if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+                close()
+            } else {
+                webView.post(::close)
+            }
         }
 
         private fun resumeReady(engine: BotGuardEngine) {
@@ -581,15 +587,16 @@ object BotGuardTokenGenerator {
                             ).toHeaders(),
                         ).build()
 
-                val response =
+                val (code, body) =
                     withContext(Dispatchers.IO) {
-                        httpClient.newCall(request).execute()
+                        httpClient.newCall(request).execute().use { response ->
+                            response.code to (if (response.code == 200) response.body.string() else null)
+                        }
                     }
 
-                if (response.code != 200) {
-                    signalError(PoTokenException("BotGuard HTTP ${response.code} from $url"))
+                if (code != 200 || body == null) {
+                    signalError(PoTokenException("BotGuard HTTP $code from $url"))
                 } else {
-                    val body = withContext(Dispatchers.IO) { response.body!!.string() }
                     onSuccess(body)
                 }
             }

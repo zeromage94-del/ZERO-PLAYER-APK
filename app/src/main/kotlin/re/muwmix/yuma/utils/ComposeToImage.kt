@@ -29,7 +29,7 @@ import androidx.core.graphics.drawable.toBitmap
 import androidx.core.graphics.withClip
 import androidx.core.graphics.withTranslation
 import androidx.core.view.drawToBitmap
-import coil3.ImageLoader
+import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.toBitmap
@@ -77,16 +77,26 @@ object ComposeToImage {
 
         val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
         val copyResult =
-            suspendCancellableCoroutine { cont ->
-                PixelCopy.request(
-                    window,
-                    rect,
-                    bitmap,
-                    { result -> cont.resume(result) },
-                    Handler(Looper.getMainLooper()),
-                )
+            try {
+                suspendCancellableCoroutine<Int> { cont ->
+                    PixelCopy.request(
+                        window,
+                        rect,
+                        bitmap,
+                        { result -> if (cont.isActive) cont.resume(result) },
+                        Handler(Looper.getMainLooper()),
+                    )
+                }
+            } catch (_: Exception) {
+                bitmap.recycle()
+                return null
             }
-        return if (copyResult == PixelCopy.SUCCESS) bitmap else null
+        return if (copyResult == PixelCopy.SUCCESS) {
+            bitmap
+        } else {
+            bitmap.recycle()
+            null
+        }
     }
 
     suspend fun captureViewBitmap(
@@ -224,7 +234,7 @@ object ComposeToImage {
             var coverArtBitmap: Bitmap? = null
             if (coverArtUrl != null) {
                 try {
-                    val imageLoader = ImageLoader(context)
+                    val imageLoader = context.imageLoader
                     val request =
                         ImageRequest
                             .Builder(context)

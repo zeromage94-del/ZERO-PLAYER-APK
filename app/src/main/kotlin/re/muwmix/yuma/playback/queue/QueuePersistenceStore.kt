@@ -35,7 +35,7 @@ import re.muwmix.yuma.db.MusicDatabase
 import re.muwmix.yuma.playback.queues.filterBlockedArtists
 import re.muwmix.yuma.playback.queues.Queue
 import re.muwmix.yuma.spotify.SpotifyPlaceholders
-import re.muwmix.yuma.utils.get
+import re.muwmix.yuma.utils.getAsync
 import re.muwmix.yuma.utils.reportException
 import timber.log.Timber
 import java.io.File
@@ -306,8 +306,8 @@ internal class QueuePersistenceStore(
 
         val itemQueue = persistedQueue.toQueue()
         val continuationQueue = persistedQueue.toContinuationQueue()
-        val hideExplicit = dataStore.get(HideExplicitKey, false)
-        val hideVideo = dataStore.get(HideVideoKey, false)
+        val hideExplicit = dataStore.getAsync(HideExplicitKey, false)
+        val hideVideo = dataStore.getAsync(HideVideoKey, false)
         val blockedIds = database?.getBlockedArtistIds()?.toSet().orEmpty()
         val blockedNames = database?.getBlockedArtistNames()?.map { it.trim().lowercase() }?.filter { it.isNotBlank() }?.toSet().orEmpty()
         val initialStatus =
@@ -354,7 +354,7 @@ internal class QueuePersistenceStore(
                         if (hydrationGeneration == restoredQueueHydrationGeneration.get()) {
                             isHydratingRestoredQueue = false
                             restoredQueueBackfillJob = null
-                            if (isActive && dataStore.get(PersistentQueueKey, true) && delegate.getMediaItemCount() > 0) {
+                            if (isActive && dataStore.getAsync(PersistentQueueKey, true) && delegate.getMediaItemCount() > 0) {
                                 saveQueueToDisk()
                             }
                         }

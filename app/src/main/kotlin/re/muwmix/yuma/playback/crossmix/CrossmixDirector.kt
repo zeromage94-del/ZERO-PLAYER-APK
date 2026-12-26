@@ -18,6 +18,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -256,7 +258,7 @@ class CrossmixDirector(
         activeReplanSignal = null
     }
 
-    private fun cancelPending(clearMarker: Boolean = true) {
+    internal fun cancelPending(clearMarker: Boolean = true) {
         planningJob?.cancel()
         planningJob = null
         planningKey = null
@@ -279,7 +281,7 @@ class CrossmixDirector(
         if (cached == null) {
             host.kickOffAnalysis(item)
             val startWait = System.currentTimeMillis()
-            while (cached == null && System.currentTimeMillis() - startWait < 1500L && scope.isActive) {
+            while (cached == null && System.currentTimeMillis() - startWait < 1500L && currentCoroutineContext().isActive) {
                 delay(150)
                 cached = trackAnalyzer.getCached(mediaId) ?: trackAnalyzer.getOrFetchCached(mediaId)
             }
@@ -334,6 +336,13 @@ class CrossmixDirector(
         )
     }
 
+    private class PreparedTransitionInputs(
+        val outAnalysis: CrossmixTrackAnalysis?,
+        val inAnalysis: CrossmixTrackAnalysis?,
+        val outText: String?,
+        val inText: String?,
+    )
+
     private suspend fun prepareTransition(
         outgoing: ExoPlayer,
         item: MediaItem,
@@ -344,31 +353,44 @@ class CrossmixDirector(
     ) {
         report("Listening to this song and the next one…")
         val startedAt = System.currentTimeMillis()
-        val outLyrics = scope.async { withTimeoutOrNull(LyricsWaitMs) { host.lyrics(item) } }
-        val inLyrics = scope.async { withTimeoutOrNull(LyricsWaitMs) { host.lyrics(next) } }
-        val outAnalysisDeferred = scope.async { getAnalysis(item, wholeTrack = true) }
-        val inAnalysisDeferred = scope.async { getAnalysis(next, wholeTrack = false) }
-        var outAnalysis = outAnalysisDeferred.await()
-        var inAnalysis = inAnalysisDeferred.await()
-        val took = (System.currentTimeMillis() - startedAt) / 1_000f
-        android.util.Log.i(
-            Tag,
-            "analysed in %.1f s: this %s bpm (%.2f), next %s bpm (%.2f)".format(
-                took, outAnalysis?.bpm?.let { "%.1f".format(it) } ?: "?", outAnalysis?.bpmConfidence ?: 0f,
-                inAnalysis?.bpm?.let { "%.1f".format(it) } ?: "?", inAnalysis?.bpmConfidence ?: 0f,
-            ),
-        )
+        val prepared =
+            coroutineScope {
+                val outLyrics = async { withTimeoutOrNull(LyricsWaitMs) { host.lyrics(item) } }
+                val inLyrics = async { withTimeoutOrNull(LyricsWaitMs) { host.lyrics(next) } }
+                val outAnalysisDeferred = async { getAnalysis(item, wholeTrack = true) }
+                val inAnalysisDeferred = async { getAnalysis(next, wholeTrack = false) }
+                val outAnalysis = outAnalysisDeferred.await()
+                val inAnalysis = inAnalysisDeferred.await()
+                val took = (System.currentTimeMillis() - startedAt) / 1_000f
+                android.util.Log.i(
+                    Tag,
+                    "analysed in %.1f s: this %s bpm (%.2f), next %s bpm (%.2f)".format(
+                        took, outAnalysis?.bpm?.let { "%.1f".format(it) } ?: "?", outAnalysis?.bpmConfidence ?: 0f,
+                        inAnalysis?.bpm?.let { "%.1f".format(it) } ?: "?", inAnalysis?.bpmConfidence ?: 0f,
+                    ),
+                )
 
-        // an album that runs straight from one track into the next is already continuous: any
-        // mix would only break it, so it plays gapless as recorded
-        if (isContinuousAlbum(outgoing, nextIndex, durationMs, outAnalysis, inAnalysis)) {
-            report("Continuous album: playing straight through")
-            host.onPlannedMarkerChanged(null)
-            return
-        }
+                // an album that runs straight from one track into the next is already continuous: any
+                // mix would only break it, so it plays gapless as recorded
+                if (isContinuousAlbum(outgoing, nextIndex, durationMs, outAnalysis, inAnalysis)) {
+                    outLyrics.cancel()
+                    inLyrics.cancel()
+                    report("Continuous album: playing straight through")
+                    host.onPlannedMarkerChanged(null)
+                    return@coroutineScope null
+                }
 
-        val outText = outLyrics.await()
-        val inText = inLyrics.await()
+                PreparedTransitionInputs(
+                    outAnalysis = outAnalysis,
+                    inAnalysis = inAnalysis,
+                    outText = outLyrics.await(),
+                    inText = inLyrics.await(),
+                )
+            } ?: return
+        var outAnalysis = prepared.outAnalysis
+        var inAnalysis = prepared.inAnalysis
+        val outText = prepared.outText
+        val inText = prepared.inText
         val settings = host.settings()
         var plan = computePlan(item, next, durationMs, outAnalysis, inAnalysis, outText, inText, settings)
         // the listener's own speed and pitch, read before this song is touched

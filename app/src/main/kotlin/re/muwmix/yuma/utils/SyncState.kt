@@ -8,9 +8,12 @@ package re.muwmix.yuma.utils
 
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -37,7 +40,13 @@ class SyncState
         val database: MusicDatabase,
         val spotifyRepository: SpotifyLibraryRepository,
     ) {
-        val syncScope = CoroutineScope(Dispatchers.IO)
+        val syncScope =
+            CoroutineScope(
+                SupervisorJob() + Dispatchers.IO +
+                    CoroutineExceptionHandler { _, throwable ->
+                        timber.log.Timber.tag("SyncUtils").e(throwable, "Uncaught error in syncScope")
+                    },
+            )
         val syncEnabled = MutableStateFlow(true)
         val syncGeneration = AtomicLong(0L)
 
@@ -62,6 +71,9 @@ class SyncState
         init {
             syncScope.launch {
                 context.dataStore.data
+                    .catch { e ->
+                        timber.log.Timber.tag("SyncUtils").w(e, "Failed observing YtmSyncKey")
+                    }
                     .map { it[YtmSyncKey] ?: true }
                     .distinctUntilChanged()
                     .collect { enabled ->

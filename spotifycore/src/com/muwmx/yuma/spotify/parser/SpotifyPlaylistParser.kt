@@ -7,8 +7,8 @@
 package re.muwmix.yuma.spotify.parser
 
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonObject
 import re.muwmix.yuma.spotify.arr
+import re.muwmix.yuma.spotify.asObjOrNull
 import re.muwmix.yuma.spotify.int
 import re.muwmix.yuma.spotify.obj
 import re.muwmix.yuma.spotify.str
@@ -21,7 +21,7 @@ import re.muwmix.yuma.spotify.models.SpotifyPlaylistTracksRef
 internal object SpotifyPlaylistParser {
     fun parseGqlPlaylistImages(imagesObj: JsonObject?): List<SpotifyImage> =
         imagesObj?.arr("items")?.flatMap { imageGroup ->
-            SpotifyTrackParser.parseGqlImages(imageGroup.jsonObject.arr("sources"))
+            SpotifyTrackParser.parseGqlImages(imageGroup.asObjOrNull()?.arr("sources"))
         } ?: emptyList()
 
     fun parsePlaylistWrapper(wrapper: JsonObject): SpotifyPlaylist? {

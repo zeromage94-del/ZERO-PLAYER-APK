@@ -156,7 +156,7 @@ internal suspend fun checkReleaseUpdate(
     onUpToDate: () -> Unit,
     onError: (String) -> Unit,
 ) {
-    val result = if (updateChannel == UpdateChannel.DAILY_NIGHTLY) Updater.getLatestCanaryReleaseInfo() else Updater.getLatestReleaseInfo(forceRefresh = true)
+    val result = if (updateChannel == UpdateChannel.DAILY_NIGHTLY) Updater.getLatestCanaryReleaseInfo(forceRefresh = true) else Updater.getLatestReleaseInfo(forceRefresh = true)
     result.onSuccess { release ->
         val v = if (updateChannel == UpdateChannel.DAILY_NIGHTLY) Updater.getCanaryReleaseVersionName(release) else Updater.getReleaseVersionName(release)
         if (Updater.isUpdateAvailable(v, BuildConfig.VERSION_NAME)) onAvailable(v, release.body) else onUpToDate()

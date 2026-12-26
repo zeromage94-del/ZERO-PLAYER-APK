@@ -373,10 +373,12 @@ class CommunityLosslessSource(
                 .header("Range", "bytes=0-41")
                 .build()
             return runCatching {
-                client.newCall(probeReq).execute().use { resp ->
+                val call = client.newCall(probeReq)
+                call.execute().use { resp ->
                     if (!resp.isSuccessful) return@use null
                     val streamLink = resp.header("X-Relay-Stream")?.takeIf { it.startsWith("$origin/") } ?: return@use null
-                    val head = resp.body.bytes()
+                    val head = readPrefixBytes(resp.body, 42)
+                    if (resp.code == 200) call.cancel()
                     if (wants320) {
                         val lossyCodec = sniffLossyAudioCodec(head) ?: return@use null
                         CommunityResolvedStream(
@@ -652,10 +654,16 @@ class CommunityLosslessSource(
                     .header("Range", "bytes=0-41")
                     .build()
                 val probe = runCatching {
-                    client.newCall(headReq).execute().use { resp ->
+                    val call = client.newCall(headReq)
+                    call.execute().use { resp ->
                         val retryAfter = resp.header("Retry-After")?.toLongOrNull()
                         val contentType = resp.header("Content-Type").orEmpty()
-                        val head = if (resp.isSuccessful) resp.body.bytes() else null
+                        val head =
+                            if (resp.isSuccessful) {
+                                readPrefixBytes(resp.body, 42).also { if (resp.code == 200) call.cancel() }
+                            } else {
+                                null
+                            }
                         MonochromeProbeResponse(resp.code, retryAfter, contentType, head)
                     }
                 }.getOrNull()
@@ -991,6 +999,19 @@ class CommunityLosslessSource(
             val parsed = trimmed.toHttpUrlOrNull() ?: return null
             if (parsed.scheme != "https" && parsed.scheme != "http") return null
             return trimmed
+        }
+
+        internal fun readPrefixBytes(body: okhttp3.ResponseBody, maxBytes: Int): ByteArray {
+            val out = ByteArray(maxBytes)
+            var offset = 0
+            body.byteStream().use { stream ->
+                while (offset < maxBytes) {
+                    val n = stream.read(out, offset, maxBytes - offset)
+                    if (n <= 0) break
+                    offset += n
+                }
+            }
+            return if (offset == maxBytes) out else out.copyOf(offset)
         }
 
         internal fun isAllowedStreamUrl(url: String): Boolean {

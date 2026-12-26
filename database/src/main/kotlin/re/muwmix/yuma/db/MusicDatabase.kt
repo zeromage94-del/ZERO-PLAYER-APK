@@ -339,9 +339,6 @@ class MusicDatabase(
                     explicit = albumPage.album.explicit || albumPage.songs.any { it.explicit },
                 ),
             )
-            if (artists?.size != albumPage.album.artists?.size) {
-                artists?.forEach { this.delete(it) }
-            }
             albumPage.songs
                 .map(SongItem::toMediaMetadata)
                 .onEach { this.insert(it) }
@@ -797,9 +794,17 @@ private object SchemaTools {
             val identityHash = readIdentityHash(expected)
             val db = fileHelper.writableDatabase
 
-            reconcileDatabase(db = db, expectedDb = expected)
-            if (identityHash != null) {
-                updateIdentityHash(db = db, identityHash = identityHash)
+            db.execSQL("PRAGMA foreign_keys=OFF")
+            db.beginTransaction()
+            try {
+                reconcileDatabase(db = db, expectedDb = expected)
+                if (identityHash != null) {
+                    updateIdentityHash(db = db, identityHash = identityHash)
+                }
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
+                db.execSQL("PRAGMA foreign_keys=ON")
             }
         } finally {
             runCatching { fileHelper.close() }
@@ -899,14 +904,18 @@ private object SchemaTools {
         }
 
         val actualColumns = readColumns(db, table.name)
-        if (!schemaMismatch(expectedColumns, actualColumns)) {
+        val expectedForeignKeys = readForeignKeys(expectedDb, table.name)
+        val actualForeignKeys = readForeignKeys(db, table.name)
+        if (!schemaMismatch(expectedColumns, actualColumns, expectedForeignKeys, actualForeignKeys)) {
             expectedIndices.filter { it.tblName == table.name }.forEach { db.execSQL(it.sql!!) }
             return
         }
 
-        val oldTable = "_old_${table.name}"
-        db.execSQL("ALTER TABLE `${table.name}` RENAME TO `$oldTable`")
-        db.execSQL(table.sql!!)
+        // Create-new-table pattern: avoids ALTER TABLE <parent> RENAME TO _old_<parent>, which on
+        // SQLite >= 3.26 (Android 11+) automatically rewrites child FOREIGN KEYs to _old_<parent>.
+        val newTable = "_new_${table.name}"
+        db.execSQL("DROP TABLE IF EXISTS `$newTable`")
+        db.execSQL(rewriteCreateTableName(table.sql!!, table.name, newTable))
 
         val expectedOrdered = expectedColumns.values.sortedBy { it.cid }
         val insertColumns = expectedOrdered.joinToString(",") { "`${it.name}`" }
@@ -914,6 +923,8 @@ private object SchemaTools {
             expectedOrdered.joinToString(",") { col ->
                 val old = actualColumns[col.name]
                 when {
+                    old != null && !old.notNull && col.notNull ->
+                        "COALESCE(`${col.name}`, ${col.defaultValue ?: defaultLiteral(col.type)})"
                     old != null -> "`${col.name}`"
                     col.defaultValue != null -> col.defaultValue
                     col.notNull -> defaultLiteral(col.type)
@@ -921,8 +932,9 @@ private object SchemaTools {
                 }
             }
 
-        db.execSQL("INSERT INTO `${table.name}` ($insertColumns) SELECT $selectExpr FROM `$oldTable`")
-        db.execSQL("DROP TABLE `$oldTable`")
+        db.execSQL("INSERT INTO `$newTable` ($insertColumns) SELECT $selectExpr FROM `${table.name}`")
+        db.execSQL("DROP TABLE `${table.name}`")
+        db.execSQL("ALTER TABLE `$newTable` RENAME TO `${table.name}`")
         expectedIndices.filter { it.tblName == table.name }.forEach { db.execSQL(it.sql!!) }
 
         if (table.sql
@@ -966,19 +978,37 @@ private object SchemaTools {
         }
     }
 
+    private fun rewriteCreateTableName(
+        createSql: String,
+        tableName: String,
+        newName: String,
+    ): String {
+        val pattern =
+            Regex(
+                """^(\s*CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?)(?:`|"|\[)?${Regex.escape(tableName)}(?:`|"|\])?(\s*\()""",
+                setOf(RegexOption.IGNORE_CASE),
+            )
+        val match = pattern.find(createSql) ?: error("Unable to rewrite CREATE TABLE statement for $tableName")
+        return match.groupValues[1] + "`$newName`" + match.groupValues[2] + createSql.substring(match.range.last + 1)
+    }
+
     private fun schemaMismatch(
         expected: Map<String, ColumnInfo>,
         actual: Map<String, ColumnInfo>,
+        expectedForeignKeys: Set<List<ForeignKeyEdge>>,
+        actualForeignKeys: Set<List<ForeignKeyEdge>>,
     ): Boolean {
         if (expected.keys != actual.keys) return true
         expected.forEach { (name, e) ->
             val a = actual[name] ?: return true
             if (normalizeType(e.type) != normalizeType(a.type)) return true
             if (e.notNull != a.notNull) return true
+            if (e.pk != a.pk) return true
             val ed = e.defaultValue?.trim()
             val ad = a.defaultValue?.trim()
             if (ed != ad) return true
         }
+        if (expectedForeignKeys != actualForeignKeys) return true
         return false
     }
 
@@ -1000,6 +1030,7 @@ private object SchemaTools {
             val typeIdx = cursor.getColumnIndex("type")
             val notNullIdx = cursor.getColumnIndex("notnull")
             val defaultIdx = cursor.getColumnIndex("dflt_value")
+            val pkIdx = cursor.getColumnIndex("pk")
             while (cursor.moveToNext()) {
                 val name = cursor.getString(nameIdx)
                 cols[name] =
@@ -1009,10 +1040,41 @@ private object SchemaTools {
                         type = cursor.getString(typeIdx),
                         notNull = cursor.getInt(notNullIdx) == 1,
                         defaultValue = if (cursor.isNull(defaultIdx)) null else cursor.getString(defaultIdx),
+                        pk = if (pkIdx >= 0) cursor.getInt(pkIdx) else 0,
                     )
             }
         }
         return cols
+    }
+
+    private fun readForeignKeys(
+        db: SupportSQLiteDatabase,
+        table: String,
+    ): Set<List<ForeignKeyEdge>> {
+        val grouped = linkedMapOf<Int, MutableList<ForeignKeyEdge>>()
+        db.query("PRAGMA foreign_key_list(`$table`)").use { cursor ->
+            val idIdx = cursor.getColumnIndex("id")
+            val seqIdx = cursor.getColumnIndex("seq")
+            val tableIdx = cursor.getColumnIndex("table")
+            val fromIdx = cursor.getColumnIndex("from")
+            val toIdx = cursor.getColumnIndex("to")
+            val onUpdateIdx = cursor.getColumnIndex("on_update")
+            val onDeleteIdx = cursor.getColumnIndex("on_delete")
+            while (cursor.moveToNext()) {
+                val id = cursor.getInt(idIdx)
+                grouped.getOrPut(id) { mutableListOf() }.add(
+                    ForeignKeyEdge(
+                        seq = cursor.getInt(seqIdx),
+                        refTable = cursor.getString(tableIdx).orEmpty().lowercase(),
+                        fromCol = cursor.getString(fromIdx).orEmpty().lowercase(),
+                        toCol = if (cursor.isNull(toIdx)) null else cursor.getString(toIdx).lowercase(),
+                        onUpdate = cursor.getString(onUpdateIdx).orEmpty().uppercase(),
+                        onDelete = cursor.getString(onDeleteIdx).orEmpty().uppercase(),
+                    ),
+                )
+            }
+        }
+        return grouped.values.map { it.sortedBy { edge -> edge.seq } }.toSet()
     }
 
     private fun readMasterEntries(db: SupportSQLiteDatabase): List<MasterEntry> {
@@ -1049,6 +1111,16 @@ private object SchemaTools {
         val type: String?,
         val notNull: Boolean,
         val defaultValue: String?,
+        val pk: Int = 0,
+    )
+
+    private data class ForeignKeyEdge(
+        val seq: Int,
+        val refTable: String,
+        val fromCol: String,
+        val toCol: String?,
+        val onUpdate: String,
+        val onDelete: String,
     )
 }
 

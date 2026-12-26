@@ -496,7 +496,7 @@ class YtmSync
                             if (page.isComplete) {
                                 localSongs
                                     .asSequence()
-                                    .filter { !authoritative || !it.song.isLocal }
+                                    .filterNot { it.song.isLocal }
                                     .filterNot { it.id in remoteIds }
                                     .map { it.song.copy(inLibrary = null) }
                                     .toList()
@@ -564,12 +564,17 @@ class YtmSync
 
                         if (!state.isSyncStillEnabled(gen)) return@onSuccess
                         val staleAlbums =
-                            localAlbums
-                                .asSequence()
-                                .filter { !authoritative || !it.album.isLocal }
-                                .filterNot { it.id in remoteIds }
-                                .map { it.album.localToggleLike() }
-                                .toList()
+                            if (page.isComplete) {
+                                localAlbums
+                                    .asSequence()
+                                    .filterNot { it.album.isLocal }
+                                    .filterNot { it.id in remoteIds }
+                                    .map { it.album.localToggleLike() }
+                                    .toList()
+                            } else {
+                                Timber.tag(TAG).w("syncLikedAlbums: Incomplete pagination (fetched=%d); skipping stale cleanup", remoteAlbums.size)
+                                emptyList()
+                            }
                         if (staleAlbums.isNotEmpty()) {
                             state.dbWriteSemaphore.withPermit {
                                 state.database.withTransaction {
@@ -643,12 +648,17 @@ class YtmSync
 
                         if (!state.isSyncStillEnabled(gen)) return@onSuccess
                         val staleArtists =
-                            localArtists
-                                .asSequence()
-                                .filter { !authoritative || !it.artist.isLocal }
-                                .filterNot { it.id in remoteIds }
-                                .map { it.artist.copy(bookmarkedAt = null, lastUpdateTime = now) }
-                                .toList()
+                            if (page.isComplete) {
+                                localArtists
+                                    .asSequence()
+                                    .filterNot { it.artist.isLocal }
+                                    .filterNot { it.id in remoteIds }
+                                    .map { it.artist.copy(bookmarkedAt = null, lastUpdateTime = now) }
+                                    .toList()
+                            } else {
+                                Timber.tag(TAG).w("syncArtistsSubscriptions: Incomplete pagination (fetched=%d); skipping stale cleanup", remoteArtists.size)
+                                emptyList()
+                            }
                         if (staleArtists.isNotEmpty()) {
                             state.dbWriteSemaphore.withPermit {
                                 state.database.withTransaction {

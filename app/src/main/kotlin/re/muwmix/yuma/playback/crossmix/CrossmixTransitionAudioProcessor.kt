@@ -89,11 +89,12 @@ class CrossmixTransitionAudioProcessor : AudioProcessor {
     @Volatile var idle = true
         private set
 
-    private var sampleRate = 0
+    @Volatile private var sampleRate = 0
     private var channels = 0
     private var outputBuffer = EmptyBuffer
     private var buffer = EmptyBuffer
     private var inputEnded = false
+    @Volatile private var pendingArmReset = false
 
     // the track's clock, in frames since its start
     private var mediaFrame = 0.0
@@ -109,19 +110,21 @@ class CrossmixTransitionAudioProcessor : AudioProcessor {
 
     /** start a transition on this side. allocation happens here, off the audio thread */
     fun arm(script: Script) {
-        if (sampleRate > 0) dsp.ensure(sampleRate)
+        val sr = sampleRate
+        if (sr > 0) dsp.ensure(sr)
         finishing = false
         fadingOut = false
         silenced = false
         // this side's beat from its last transition (as the incoming side, it ended well past the
         // end): read before the new clock has run once, it marked the song "done" and silenced it
         currentBeat = Float.NaN
-        scriptHeard = false
-        calibrated = false
-        clockCorrectionMs = 0.0
         targetDelayMs = 0.0
+        pendingArmReset = true
         this.script = script
         idle = false
+        // Re-check sampleRate after publishing script so a concurrent flush() cannot race past arm().
+        val srAfter = sampleRate
+        if (srAfter > 0 && !dsp.ready(srAfter)) dsp.ensure(srAfter)
     }
 
     /** where the beat lock wants this side, in ms of delay */
@@ -207,12 +210,21 @@ class CrossmixTransitionAudioProcessor : AudioProcessor {
         }
 
         val active = script
-        if (active == null || sampleRate <= 0 || !dsp.ready(sampleRate)) {
+        val buffers = if (active != null && sampleRate > 0) dsp.buffersFor(sampleRate) else null
+        if (active == null || buffers == null) {
             output.put(inputBuffer)
             output.flip()
             mediaFrame += frames
             if (active == null) idle = true
             return
+        }
+
+        if (pendingArmReset) {
+            pendingArmReset = false
+            scriptHeard = false
+            calibrated = false
+            clockCorrectionMs = 0.0
+            dsp.clearState(buffers)
         }
 
         if (silenced) {
@@ -224,7 +236,7 @@ class CrossmixTransitionAudioProcessor : AudioProcessor {
             return
         }
         inputBuffer.order(ByteOrder.nativeOrder())
-        dsp.render(inputBuffer, output, frames, channels, active)
+        dsp.render(inputBuffer, output, frames, channels, active, buffers)
         output.flip()
         if (active.role == CrossmixRole.Outgoing && !currentBeat.isNaN() && currentBeat > active.endBeat) silenced = true
     }
@@ -242,7 +254,13 @@ class CrossmixTransitionAudioProcessor : AudioProcessor {
         outputBuffer = EmptyBuffer
         inputEnded = false
         clockValid = false
-        dsp.clearState()
+        if (pendingArmReset) {
+            pendingArmReset = false
+            scriptHeard = false
+            calibrated = false
+            clockCorrectionMs = 0.0
+        }
+        dsp.clearState(dsp.currentBuffers())
         // a discontinuity (a seek) after the transition has been heard ends it for this side: the
         // track carries on untouched rather than replaying the transition from wherever it landed
         if (scriptHeard) {
@@ -271,23 +289,51 @@ class CrossmixTransitionAudioProcessor : AudioProcessor {
         return buffer
     }
 
+    /** immutable snapshot of rate-dependent DSP buffers published atomically via @Volatile */
+    private class DspBuffers(
+        val rate: Int,
+        val historyL: FloatArray,
+        val historyR: FloatArray,
+        val historyMask: Int,
+        val echoL: FloatArray,
+        val echoR: FloatArray,
+        val flangerL: FloatArray,
+        val flangerR: FloatArray,
+        val reverb: Reverb,
+    ) {
+        fun isReadyFor(sampleRate: Int): Boolean =
+            rate == sampleRate &&
+                historyL.size >= 128 &&
+                historyR.size == historyL.size &&
+                echoL.size >= 34 &&
+                echoR.size == echoL.size &&
+                flangerL.isNotEmpty() &&
+                flangerR.size == flangerL.size &&
+                reverb.ready
+
+        fun clear() {
+            historyL.fill(0f)
+            historyR.fill(0f)
+            echoL.fill(0f)
+            echoR.fill(0f)
+            flangerL.fill(0f)
+            flangerR.fill(0f)
+            reverb.clear()
+        }
+    }
+
     /** all the DSP state for one side. sized for the sample rate when a transition is armed */
     private inner class Dsp {
-        private var rate = 0
-        private var historyL = FloatArray(0)
-        private var historyR = FloatArray(0)
-        private var historyMask = 0
+        private val buffersLock = Any()
+        @Volatile private var buffers: DspBuffers? = null
         private var writeHead = 0L
 
-        private var echoL = FloatArray(0)
-        private var echoR = FloatArray(0)
         private var echoCursor = 0
         private var echoToneL = 0f
         private var echoToneR = 0f
         private var echoLowL = 0f
         private var echoLowR = 0f
 
-        private val reverb = Reverb()
         private val highPassL = Svf(); private val highPassR = Svf()
         private val lowPassL = Svf(); private val lowPassR = Svf()
         private val bandLowL = Svf(); private val bandLowR = Svf()
@@ -300,8 +346,6 @@ class CrossmixTransitionAudioProcessor : AudioProcessor {
         private var bassCutMix = 0f
         private val noiseFilter = Svf()
 
-        private var flangerL = FloatArray(0)
-        private var flangerR = FloatArray(0)
         private var flangerCursor = 0
         private var flangerPhase = 0.0
 
@@ -338,42 +382,51 @@ class CrossmixTransitionAudioProcessor : AudioProcessor {
         private var noiseLevel = 0f
         private var started = false
 
-        fun ready(sampleRate: Int) = rate == sampleRate && historyL.isNotEmpty()
+        fun ready(sampleRate: Int): Boolean = buffers?.isReadyFor(sampleRate) == true
+
+        fun buffersFor(sampleRate: Int): DspBuffers? = buffers?.takeIf { it.isReadyFor(sampleRate) }
+
+        fun currentBuffers(): DspBuffers? = buffers
 
         fun ensure(sampleRate: Int) {
-            if (rate == sampleRate && historyL.isNotEmpty()) return
-            rate = sampleRate
-            val historyFrames = Integer.highestOneBit(sampleRate * HistorySeconds) * 2
-            historyL = FloatArray(historyFrames); historyR = FloatArray(historyFrames)
-            historyMask = historyFrames - 1
-            val echoFrames = (sampleRate * MaxEchoSeconds).toInt()
-            echoL = FloatArray(echoFrames); echoR = FloatArray(echoFrames)
-            val flangerFrames = (sampleRate * 0.02f).toInt() + 4
-            flangerL = FloatArray(flangerFrames); flangerR = FloatArray(flangerFrames)
-            reverb.setup(sampleRate)
-            clearState()
+            if (sampleRate <= 0) return
+            if (buffers?.isReadyFor(sampleRate) == true) return
+            synchronized(buffersLock) {
+                if (buffers?.isReadyFor(sampleRate) == true) return
+                val historyFrames = max(128, Integer.highestOneBit(max(1, sampleRate * HistorySeconds)) * 2)
+                val echoFrames = max(34, (sampleRate * MaxEchoSeconds).toInt())
+                val flangerFrames = max(4, (sampleRate * 0.02f).toInt() + 4)
+                val reverb = Reverb().apply { setup(sampleRate) }
+                // Publish only after every array and reverb buffer is fully allocated and sized.
+                buffers = DspBuffers(
+                    rate = sampleRate,
+                    historyL = FloatArray(historyFrames),
+                    historyR = FloatArray(historyFrames),
+                    historyMask = historyFrames - 1,
+                    echoL = FloatArray(echoFrames),
+                    echoR = FloatArray(echoFrames),
+                    flangerL = FloatArray(flangerFrames),
+                    flangerR = FloatArray(flangerFrames),
+                    reverb = reverb,
+                )
+            }
         }
 
         fun release() {
-            rate = 0
-            historyL = FloatArray(0); historyR = FloatArray(0)
-            echoL = FloatArray(0); echoR = FloatArray(0)
-            flangerL = FloatArray(0); flangerR = FloatArray(0)
-            reverb.release()
+            synchronized(buffersLock) {
+                buffers = null
+            }
         }
 
-        fun clearState() {
-            historyL.fill(0f); historyR.fill(0f)
+        fun clearState(buf: DspBuffers? = buffers) {
+            buf?.clear()
             writeHead = 0L
-            echoL.fill(0f); echoR.fill(0f)
             echoCursor = 0
             echoToneL = 0f; echoToneR = 0f; echoLowL = 0f; echoLowR = 0f
-            reverb.clear()
             for (f in arrayOf(highPassL, highPassR, lowPassL, lowPassR, bandLowL, bandLowR, bandHighL, bandHighR, noiseFilter)) f.clear()
             for (f in arrayOf(bassCutL1, bassCutL2, bassCutR1, bassCutR2)) f.clear()
             bassCutOn = false
             bassCutMix = 0f
-            flangerL.fill(0f); flangerR.fill(0f)
             flangerCursor = 0
             deckMode = FxParams.Deck.Live
             loopMarkBeat = Float.NaN
@@ -387,8 +440,8 @@ class CrossmixTransitionAudioProcessor : AudioProcessor {
             gateLevel = 1f
         }
 
-        fun render(input: ByteBuffer, output: ByteBuffer, frames: Int, channelCount: Int, s: Script) {
-            val sr = rate.toDouble()
+        fun render(input: ByteBuffer, output: ByteBuffer, frames: Int, channelCount: Int, s: Script, buf: DspBuffers) {
+            val sr = buf.rate.toDouble()
             var processed = 0
             while (processed < frames) {
                 val block = min(BlockFrames, frames - processed)
@@ -427,14 +480,14 @@ class CrossmixTransitionAudioProcessor : AudioProcessor {
                     noiseLevel = params.noiseLevel
                     started = true
                 }
-                renderBlock(input, output, block, channelCount, s, beat)
+                renderBlock(input, output, block, channelCount, s, beat, buf)
                 processed += block
                 mediaFrame += block
             }
             val delayMs = delayFrames * 1_000.0 / sr
             currentDelayMs = delayMs
             // done only once nothing is left ringing either: dropping out of the renderer cuts any tail
-            val done = !currentBeat.isNaN() && currentBeat > s.endBeat && abs(delayMs) < 0.05 && delayTargetIsZero() && tailsQuiet()
+            val done = !currentBeat.isNaN() && currentBeat > s.endBeat && abs(delayMs) < 0.05 && delayTargetIsZero() && tailsQuiet(buf.reverb)
             val settledDelay = abs(delayMs) < 0.05
             if (s.role == CrossmixRole.Incoming && ((finishing && finishMix >= 1f && settledDelay) || done)) {
                 this@CrossmixTransitionAudioProcessor.script = null
@@ -444,7 +497,7 @@ class CrossmixTransitionAudioProcessor : AudioProcessor {
 
         private fun delayTargetIsZero() = targetDelayMs <= 0.05
 
-        private fun tailsQuiet() = !reverb.ringing && abs(echoToneL) < 1e-6f && abs(echoToneR) < 1e-6f
+        private fun tailsQuiet(reverb: Reverb) = !reverb.ringing && abs(echoToneL) < 1e-6f && abs(echoToneR) < 1e-6f
 
         /**
          * once per transition: the sink's clock should put this buffer within a few seconds of
@@ -459,7 +512,18 @@ class CrossmixTransitionAudioProcessor : AudioProcessor {
             clockCorrectionMs = if (abs(clockMs - expected) < 5_000.0) 0.0 else expected + 250.0 - clockMs
         }
 
-        private fun renderBlock(input: ByteBuffer, output: ByteBuffer, block: Int, channelCount: Int, s: Script, beat: Float) {
+        private fun renderBlock(input: ByteBuffer, output: ByteBuffer, block: Int, channelCount: Int, s: Script, beat: Float, buf: DspBuffers) {
+            val rate = buf.rate
+            val historyL = buf.historyL
+            val historyR = buf.historyR
+            val historyMask = buf.historyMask
+            val echoL = buf.echoL
+            val echoR = buf.echoR
+            val flangerL = buf.flangerL
+            val flangerR = buf.flangerR
+            val reverb = buf.reverb
+            if (echoCursor >= echoL.size) echoCursor = 0
+            if (flangerCursor >= flangerL.size) flangerCursor = 0
             val sr = rate.toFloat()
             val inv = 1f / block
             val musicalBeatFrames = s.musicalBeatMs * rate / 1_000.0
@@ -487,7 +551,7 @@ class CrossmixTransitionAudioProcessor : AudioProcessor {
             }
             // the bass cut fades into the path when it's wanted and back out once it's done, never switched in one step
             val bassCutWanted = params.bassCut > 0.001f
-            if (bassCutOn) bassCutOn = true
+            if (bassCutWanted) bassCutOn = true
             val bassCutStep = 1f / (0.03f * sr)
             if (bassCutOn) {
                 val hz = BassCutFromHz * (BassCutToHz / BassCutFromHz).pow(params.bassCut.coerceIn(0f, 1f))
@@ -514,7 +578,7 @@ class CrossmixTransitionAudioProcessor : AudioProcessor {
             var gatePhase = if (gateOn) frac((beat * s.mediaPerBeatMs / s.musicalBeatMs).toFloat() * params.gateDivision) else 0f
 
             // the deck
-            updateDeck(params, beat, s)
+            updateDeck(params, beat, s, buf)
             val targetDelayFrames = targetDelayMs * rate / 1_000.0
             // the beat lock moves the next song like a dj nudging a platter: while it can't be heard yet it jumps straight into place, quiet under the other song it bends up to 2%, out in front it creeps at 0.35%
             val silentStill = s.role == CrossmixRole.Incoming && !beat.isNaN() && beat < 0f && gain < 0.001f && gainT < 0.001f
@@ -542,25 +606,25 @@ class CrossmixTransitionAudioProcessor : AudioProcessor {
                     FxParams.Deck.Live -> {
                         if (delayFrames > 0.01) {
                             val pos = writeHead - 1 - delayFrames
-                            l = readHistory(historyL, pos); r = readHistory(historyR, pos)
+                            l = readHistory(historyL, historyMask, pos); r = readHistory(historyR, historyMask, pos)
                         }
                     }
                     FxParams.Deck.Loop -> {
                         val offset = ((readHead - loopStart) % loopFrames).let { if (it < 0) it + loopFrames else it }
                         val pos = loopStart + offset
-                        l = readHistory(historyL, pos); r = readHistory(historyR, pos)
+                        l = readHistory(historyL, historyMask, pos); r = readHistory(historyR, historyMask, pos)
                         // a 3 ms crossfade over the loop seam
                         val seam = (0.003 * rate)
                         if (offset > loopFrames - seam) {
                             val t = ((offset - (loopFrames - seam)) / seam).toFloat()
                             val head = loopStart + (offset - (loopFrames - seam))
-                            l = l * (1f - t) + readHistory(historyL, head) * t
-                            r = r * (1f - t) + readHistory(historyR, head) * t
+                            l = l * (1f - t) + readHistory(historyL, historyMask, head) * t
+                            r = r * (1f - t) + readHistory(historyR, historyMask, head) * t
                         }
                         readHead += 1.0
                     }
                     FxParams.Deck.SpinBack, FxParams.Deck.TapeStop -> {
-                        l = readHistory(historyL, readHead); r = readHistory(historyR, readHead)
+                        l = readHistory(historyL, historyMask, readHead); r = readHistory(historyR, historyMask, readHead)
                         readHead += deckSpeed
                         // never read past what has been recorded, nor further back than kept
                         readHead = readHead.coerceIn((writeHead - historyL.size + 8).toDouble(), (writeHead - 1).toDouble())
@@ -693,7 +757,7 @@ class CrossmixTransitionAudioProcessor : AudioProcessor {
                 mixL *= duck; mixR *= duck
 
                 mixL = limit(mixL); mixR = limit(mixR)
-                if (mixL.isNaN() || mixR.isNaN()) { mixL = 0f; mixR = 0f; clearState() }
+                if (mixL.isNaN() || mixR.isNaN()) { mixL = 0f; mixR = 0f; clearState(buf) }
                 output.putShort((mixL * 32_767f).roundToInt().coerceIn(-32_768, 32_767).toShort())
                 if (channelCount == 2) output.putShort((mixR * 32_767f).roundToInt().coerceIn(-32_768, 32_767).toShort())
             }
@@ -706,7 +770,9 @@ class CrossmixTransitionAudioProcessor : AudioProcessor {
         }
 
         /** decks change on beat boundaries; the read head starts where the music is */
-        private fun updateDeck(p: FxParams, beat: Float, s: Script) {
+        private fun updateDeck(p: FxParams, beat: Float, s: Script, buf: DspBuffers) {
+            val rate = buf.rate
+            val historyL = buf.historyL
             val musicalBeatFrames = s.musicalBeatMs * rate / 1_000.0
             val live = (writeHead - 1).toDouble()
             when (p.deck) {
@@ -738,7 +804,7 @@ class CrossmixTransitionAudioProcessor : AudioProcessor {
             }
         }
 
-        private fun readHistory(buffer: FloatArray, position: Double): Float {
+        private fun readHistory(buffer: FloatArray, historyMask: Int, position: Double): Float {
             // four-point Hermite: clean even when the read speed swings through zero
             val base = floor(position)
             val f = (position - base).toFloat()
@@ -819,13 +885,17 @@ class CrossmixTransitionAudioProcessor : AudioProcessor {
         var outR = 0f; private set
         private var energy = 0f
         val ringing: Boolean get() = energy > 1e-6f
+        val ready: Boolean
+            get() = combsL.size == 8 && combsR.size == 8 && allL.size == 4 && allR.size == 4 &&
+                combsL.all { it.isNotEmpty() } && combsR.all { it.isNotEmpty() } &&
+                allL.all { it.isNotEmpty() } && allR.all { it.isNotEmpty() }
 
         fun setup(sampleRate: Int) {
             val scale = sampleRate / 44_100f
-            combsL = Array(8) { FloatArray((combTuning[it] * scale).toInt()) }
-            combsR = Array(8) { FloatArray(((combTuning[it] + spread) * scale).toInt()) }
-            allL = Array(4) { FloatArray((allpassTuning[it] * scale).toInt()) }
-            allR = Array(4) { FloatArray(((allpassTuning[it] + spread) * scale).toInt()) }
+            combsL = Array(8) { FloatArray(max(1, (combTuning[it] * scale).toInt())) }
+            combsR = Array(8) { FloatArray(max(1, ((combTuning[it] + spread) * scale).toInt())) }
+            allL = Array(4) { FloatArray(max(1, (allpassTuning[it] * scale).toInt())) }
+            allR = Array(4) { FloatArray(max(1, ((allpassTuning[it] + spread) * scale).toInt())) }
             clear()
         }
 

@@ -149,9 +149,15 @@ class YouTubeLoginRepository
                 }
             }
 
-        suspend fun saveLoginContext(visitorData: String?) {
+        suspend fun saveLoginContext(
+            visitorData: String?,
+            confirmedCookie: String? = null,
+        ) {
             withContext(Dispatchers.IO) {
                 val normalizedVisitorData = visitorData.normalizeAuthValue() ?: return@withContext
+                // Não sobrescreve VisitorDataKey nem YouTube.visitorData antes de o cookie autenticado ser confirmado.
+                val normalizedCookie = confirmedCookie.normalizeAuthValue() ?: return@withContext
+                if (!hasYouTubeLoginCookie(normalizedCookie)) return@withContext
 
                 context.dataStore.edit { preferences -> preferences[VisitorDataKey] = normalizedVisitorData }
                 YouTube.visitorData = normalizedVisitorData
@@ -226,8 +232,11 @@ class UpdateYouTubeLoginContextUseCase
     constructor(
         private val repository: YouTubeLoginRepository,
     ) {
-        suspend operator fun invoke(visitorData: String?) {
-            repository.saveLoginContext(visitorData)
+        suspend operator fun invoke(
+            visitorData: String?,
+            confirmedCookie: String? = null,
+        ) {
+            repository.saveLoginContext(visitorData, confirmedCookie)
         }
     }
 

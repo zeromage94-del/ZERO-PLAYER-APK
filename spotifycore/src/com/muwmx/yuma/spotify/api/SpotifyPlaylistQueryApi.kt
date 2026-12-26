@@ -16,6 +16,7 @@ import re.muwmix.yuma.spotify.Spotify.SpotifyException
 import re.muwmix.yuma.spotify.SpotifyGraphqlClient
 import re.muwmix.yuma.spotify.SpotifyParsers
 import re.muwmix.yuma.spotify.arr
+import re.muwmix.yuma.spotify.asObjOrNull
 import re.muwmix.yuma.spotify.int
 import re.muwmix.yuma.spotify.obj
 import re.muwmix.yuma.spotify.runCatchingCancellable
@@ -64,7 +65,7 @@ object SpotifyPlaylistQueryApi {
 
             val playlists =
                 libraryData.arr("items")?.mapNotNull { itemElem ->
-                    val wrapper = itemElem.jsonObject.obj("item") ?: return@mapNotNull null
+                    val wrapper = itemElem.asObjOrNull()?.obj("item") ?: return@mapNotNull null
                     if (wrapper.str("__typename") != "PlaylistResponseWrapper") return@mapNotNull null
                     SpotifyParsers.parsePlaylistWrapper(wrapper)
                 } ?: emptyList()
@@ -115,7 +116,7 @@ object SpotifyPlaylistQueryApi {
 
             val items =
                 rawItems.mapNotNull { itemElem ->
-                    val wrapper = itemElem.jsonObject.obj("item") ?: return@mapNotNull null
+                    val wrapper = itemElem.asObjOrNull()?.obj("item") ?: return@mapNotNull null
                     val typeName = wrapper.str("__typename") ?: ""
                     when {
                         typeName == "PlaylistResponseWrapper" || typeName.contains("Playlist", ignoreCase = true) -> {
@@ -222,10 +223,11 @@ object SpotifyPlaylistQueryApi {
             val rawItems = content.arr("items")
             val tracks =
                 rawItems?.mapNotNull { elem ->
-                    val itemWrapper = elem.jsonObject.obj("itemV2") ?: return@mapNotNull null
+                    val elemObj = elem.asObjOrNull() ?: return@mapNotNull null
+                    val itemWrapper = elemObj.obj("itemV2") ?: return@mapNotNull null
                     val itemData = itemWrapper.obj("data") ?: return@mapNotNull null
                     val wrapperUri = itemWrapper.str("_uri") ?: itemWrapper.str("uri")
-                    val uid = elem.jsonObject.str("uid") ?: itemWrapper.str("uid")
+                    val uid = elemObj.str("uid") ?: itemWrapper.str("uid")
                     SpotifyPlaylistTrack(
                         track = SpotifyParsers.parseGqlTrack(itemData, uriOverride = wrapperUri),
                         uid = uid,

@@ -66,6 +66,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -119,7 +120,6 @@ import re.muwmix.yuma.ui.utils.sendRemoveDownloads
 import re.muwmix.yuma.utils.UpdateNotificationManager
 import re.muwmix.yuma.utils.Updater
 import kotlin.time.Duration.Companion.days
-import kotlin.time.Duration.Companion.milliseconds
 
 private const val BATCH_GRACE_MS = 5_000L
 
@@ -510,12 +510,13 @@ fun BoxScope.GlobalDialogsHost(
         }
     }
 
-    LaunchedEffect(Unit) {
-        while (playerConnection == null) {
-            delay(100.milliseconds)
-        }
+    var hasCheckedUpdates by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(playerConnection != null) {
+        if (playerConnection == null || hasCheckedUpdates) return@LaunchedEffect
         SplashGate.awaitSplashDone(5000L)
         delay(2000L)
+        hasCheckedUpdates = true
         if (
             System.currentTimeMillis() - Updater.lastCheckTime > 1.days.inWholeMilliseconds
         ) {

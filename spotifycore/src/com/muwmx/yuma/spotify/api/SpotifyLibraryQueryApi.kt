@@ -19,6 +19,7 @@ import re.muwmix.yuma.spotify.SpotifyException
 import re.muwmix.yuma.spotify.SpotifyGraphqlClient
 import re.muwmix.yuma.spotify.SpotifyParsers
 import re.muwmix.yuma.spotify.arr
+import re.muwmix.yuma.spotify.asObjOrNull
 import re.muwmix.yuma.spotify.int
 import re.muwmix.yuma.spotify.models.SpotifyArtist
 import re.muwmix.yuma.spotify.models.SpotifyPaging
@@ -91,7 +92,7 @@ object SpotifyLibraryQueryApi {
 
             val artists =
                 libraryData.arr("items")?.mapNotNull { itemElem ->
-                    val wrapper = itemElem.jsonObject.obj("item") ?: return@mapNotNull null
+                    val wrapper = itemElem.asObjOrNull()?.obj("item") ?: return@mapNotNull null
                     val typeName = wrapper.str("__typename") ?: ""
                     if (!typeName.contains("Artist", ignoreCase = true)) return@mapNotNull null
                     val data = wrapper.obj("data") ?: return@mapNotNull null
@@ -156,7 +157,7 @@ object SpotifyLibraryQueryApi {
 
             val savedTracks =
                 tracksData.arr("items")?.mapNotNull { elem ->
-                    val trackWrapper = elem.jsonObject.obj("track") ?: return@mapNotNull null
+                    val trackWrapper = elem.asObjOrNull()?.obj("track") ?: return@mapNotNull null
                     val trackData = trackWrapper.obj("data") ?: return@mapNotNull null
                     val wrapperUri = trackWrapper.str("_uri") ?: trackWrapper.str("uri")
                     val track = SpotifyParsers.parseGqlTrack(trackData, uriOverride = wrapperUri)
@@ -289,7 +290,7 @@ object SpotifyLibraryQueryApi {
         val page = topContentPage(response, "topTracks")
         val tracks =
             page.arr("items")?.mapNotNull { elem ->
-                val data = elem.jsonObject.obj("data")?.takeIf { it.str("__typename") == "Track" } ?: return@mapNotNull null
+                val data = elem.asObjOrNull()?.obj("data")?.takeIf { it.str("__typename") == "Track" } ?: return@mapNotNull null
                 SpotifyParsers.parseGqlTrack(data).takeIf { it.id.isNotBlank() && it.name.isNotBlank() }
             } ?: emptyList()
         return SpotifyPaging(items = tracks, total = page.int("totalCount") ?: tracks.size, limit = limit, offset = offset)
@@ -303,7 +304,7 @@ object SpotifyLibraryQueryApi {
         val page = topContentPage(response, "topArtists")
         val artists =
             page.arr("items")?.mapNotNull { elem ->
-                val data = elem.jsonObject.obj("data")?.takeIf { it.str("__typename") == "Artist" } ?: return@mapNotNull null
+                val data = elem.asObjOrNull()?.obj("data")?.takeIf { it.str("__typename") == "Artist" } ?: return@mapNotNull null
                 SpotifyParsers.parseGqlSearchArtist(data).takeIf { it.id.isNotBlank() && it.name.isNotBlank() }
             } ?: emptyList()
         return SpotifyPaging(items = artists, total = page.int("totalCount") ?: artists.size, limit = limit, offset = offset)

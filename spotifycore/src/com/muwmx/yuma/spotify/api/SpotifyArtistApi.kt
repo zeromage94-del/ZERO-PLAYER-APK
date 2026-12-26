@@ -17,6 +17,7 @@ import re.muwmix.yuma.spotify.Spotify.SpotifyException
 import re.muwmix.yuma.spotify.SpotifyGraphqlClient
 import re.muwmix.yuma.spotify.SpotifyParsers
 import re.muwmix.yuma.spotify.arr
+import re.muwmix.yuma.spotify.asObjOrNull
 import re.muwmix.yuma.spotify.int
 import re.muwmix.yuma.spotify.models.SpotifyAlbum
 import re.muwmix.yuma.spotify.models.SpotifyArtist
@@ -58,7 +59,10 @@ object SpotifyArtistApi {
                     ?.obj("relatedArtists")
                     ?.arr("items")
                     .orEmpty()
-                    .mapNotNull { item -> item.jsonObject.str("uri")?.let { parseArtist(item.jsonObject, it) } },
+                    .mapNotNull { item ->
+                        val obj = item.asObjOrNull() ?: return@mapNotNull null
+                        obj.str("uri")?.let { parseArtist(obj, it) }
+                    },
             albums =
                 releases(data.obj("discography"))
                     .map { release ->
@@ -81,8 +85,8 @@ object SpotifyArtistApi {
                     ?.obj(kind)
                     ?.arr("items")
                     .orEmpty()
-                    .flatMap { group -> group.jsonObject.obj("releases")?.arr("items").orEmpty() }
-                    .map { it.jsonObject }
+                    .flatMap { group -> group.asObjOrNull()?.obj("releases")?.arr("items").orEmpty() }
+                    .mapNotNull { it.asObjOrNull() }
             }
 
     /** Na página do artista a data vem em partes (ano, mês e dia), e não em `isoString` como na do álbum. */
@@ -158,7 +162,7 @@ object SpotifyArtistApi {
 
             val tracks =
                 topTracksItems.mapNotNull { elem ->
-                    val trackObj = elem.jsonObject.obj("track") ?: return@mapNotNull null
+                    val trackObj = elem.asObjOrNull()?.obj("track") ?: return@mapNotNull null
                     SpotifyParsers.parseGqlTrack(trackObj)
                 }
 
@@ -191,12 +195,13 @@ object SpotifyArtistApi {
                     ?: JsonArray(emptyList())
 
             relatedItems.mapNotNull { elem ->
-                val uri = elem.jsonObject.str("uri") ?: return@mapNotNull null
+                val obj = elem.asObjOrNull() ?: return@mapNotNull null
+                val uri = obj.str("uri") ?: return@mapNotNull null
                 val id = uri.substringAfterLast(":")
-                val name = elem.jsonObject.obj("profile")?.str("name") ?: return@mapNotNull null
+                val name = obj.obj("profile")?.str("name") ?: return@mapNotNull null
                 val images =
                     SpotifyParsers.parseGqlImages(
-                        elem.jsonObject
+                        obj
                             .obj("visuals")
                             ?.obj("avatarImage")
                             ?.arr("sources"),

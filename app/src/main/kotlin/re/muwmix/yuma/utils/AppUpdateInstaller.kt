@@ -67,8 +67,14 @@ object AppUpdateInstaller {
                 withContext(Dispatchers.IO) {
                     downloadApk(context.applicationContext, url, onProgress)
                 }
-            withContext(Dispatchers.Main) {
-                installApk(context, apkFile)
+            if (!canRequestPackageInstalls(context)) {
+                withContext(Dispatchers.Main) {
+                    openInstallPermissionSettings(context)
+                }
+                throw SecurityException(context.getString(R.string.update_allow_install))
+            }
+            withContext(Dispatchers.IO) {
+                installApk(context.applicationContext, apkFile)
             }
             Result.success(Unit)
         } catch (e: CancellationException) {
@@ -263,11 +269,6 @@ object AppUpdateInstaller {
         context: Context,
         apkFile: File,
     ) {
-        if (!canRequestPackageInstalls(context)) {
-            openInstallPermissionSettings(context)
-            throw SecurityException(context.getString(R.string.update_allow_install))
-        }
-
         val installer = context.packageManager.packageInstaller
         val params =
             PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {

@@ -266,7 +266,7 @@ class MonochromeWebCheckActivity : ComponentActivity() {
     override fun onDestroy() {
         mainHandler.removeCallbacks(pollRunnable)
         if (activeActivity === this) activeActivity = null
-        if (!finished) {
+        if (!finished && isFinishing) {
             finished = true
             val pending = request
             clearIf(pending)

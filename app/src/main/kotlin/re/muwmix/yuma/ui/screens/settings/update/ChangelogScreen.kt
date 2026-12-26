@@ -69,7 +69,7 @@ fun ChangelogScreen(
     suspend fun loadReleases(forceRefresh: Boolean) {
         val result =
             if (channel == UpdateChannel.DAILY_NIGHTLY) {
-                Updater.getAllCanaryReleases()
+                Updater.getAllCanaryReleases(forceRefresh = forceRefresh)
             } else {
                 Updater.getAllReleases(forceRefresh = forceRefresh)
             }

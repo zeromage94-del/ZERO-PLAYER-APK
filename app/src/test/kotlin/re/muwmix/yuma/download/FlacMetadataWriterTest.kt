@@ -198,4 +198,69 @@ class FlacMetadataWriterTest {
         assertEquals(lrc, withoutPic.lyrics)
         assertEquals(null, withoutPic.pictureBytes)
     }
+
+    @Test
+    fun `malformed flac claiming excessive total metadata is rejected before OOM`() {
+        // STREAMINFO (34 bytes) + dois blocos PADDING declarando 15 MB cada (30 MB > teto de 24 MB).
+        val bos = ByteArrayOutputStream()
+        bos.write(byteArrayOf('f'.code.toByte(), 'L'.code.toByte(), 'a'.code.toByte(), 'C'.code.toByte()))
+        // Bloco 0: STREAMINFO (not last, len = 34)
+        bos.write(byteArrayOf(0x00, 0x00, 0x00, 34))
+        bos.write(ByteArray(34))
+        // Bloco 1: PADDING declarando 15 MB (0xE66666 = 15,099,494 bytes) mas com stream vazio após header
+        // Primeiro bloco passa do limite individual apenas se > 16 MB; dois blocos de 13 MB passam do teto agregado de 24 MB.
+        // Para testar sem alocar 13 MB no teste, usamos um bloco de 16 MB + 1 byte (0xFF_FF_FF = 16,777,215 > 16,777,216? Não, 0xFFFFFF = 16MB - 1).
+        // Portanto escrevemos um bloco de 16MB-1 que falharia no EOF se tentasse ler? Não: testamos dois blocos onde o 2º excede 24 MB
+        // usando um InputStream sintético que entrega zeros sob demanda até estourar o limite agregado antes de alocar o 2º bloco.
+        val blockLen = 13 * 1024 * 1024 // 13 MB cada; 2 * 13 MB = 26 MB > 24 MB
+        val header1 = byteArrayOf(0x01, ((blockLen ushr 16) and 0xFF).toByte(), ((blockLen ushr 8) and 0xFF).toByte(), (blockLen and 0xFF).toByte())
+        val header2 = byteArrayOf(0x81.toByte(), ((blockLen ushr 16) and 0xFF).toByte(), ((blockLen ushr 8) and 0xFF).toByte(), (blockLen and 0xFF).toByte())
+        val prefix = bos.toByteArray()
+        val syntheticStream = object : java.io.InputStream() {
+            private var pos = 0L
+            private val h1End = prefix.size + 4L
+            private val b1End = h1End + blockLen
+            private val h2End = b1End + 4L
+
+            override fun read(): Int {
+                val b = ByteArray(1)
+                return if (read(b, 0, 1) == -1) -1 else (b[0].toInt() and 0xFF)
+            }
+
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                if (pos < prefix.size) {
+                    val n = minOf(len, (prefix.size - pos).toInt())
+                    System.arraycopy(prefix, pos.toInt(), b, off, n)
+                    pos += n
+                    return n
+                }
+                if (pos < h1End) {
+                    val n = minOf(len, (h1End - pos).toInt())
+                    System.arraycopy(header1, (pos - prefix.size).toInt(), b, off, n)
+                    pos += n
+                    return n
+                }
+                if (pos < b1End) {
+                    val n = minOf(len.toLong(), b1End - pos).toInt()
+                    java.util.Arrays.fill(b, off, off + n, 0.toByte())
+                    pos += n
+                    return n
+                }
+                if (pos < h2End) {
+                    val n = minOf(len, (h2End - pos).toInt())
+                    System.arraycopy(header2, (pos - b1End).toInt(), b, off, n)
+                    pos += n
+                    return n
+                }
+                return -1
+            }
+        }
+
+        try {
+            FlacMetadataWriter.rewrite(syntheticStream, ByteArrayOutputStream(), FlacMetadataWriter.Tags(title = "Test"))
+            fail("Expected InvalidFlacException for metadata exceeding aggregate cap")
+        } catch (e: FlacMetadataWriter.InvalidFlacException) {
+            assertTrue(e.message.orEmpty().contains("limite", ignoreCase = true))
+        }
+    }
 }

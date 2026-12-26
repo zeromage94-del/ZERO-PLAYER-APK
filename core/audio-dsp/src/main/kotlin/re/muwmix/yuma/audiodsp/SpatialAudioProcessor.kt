@@ -76,7 +76,10 @@ class SpatialAudioProcessor(private val config: AudioFxConfigProvider) : AudioPr
         val scale = 1f / 32768f
 
         if (surround) {
-            val renderer = head ?: HeadRenderer(sampleRate, surroundAzimuths(inChannels)).also { head = it }
+            val renderer = head ?: HeadRenderer(sampleRate, surroundAzimuths(inChannels)).also {
+                head = it
+                headAngle = Float.NaN
+            }
             val out = replaceOutputBuffer(frames * 4)
             val frame = FloatArray(inChannels)
             for (f in 0 until frames) {
@@ -179,9 +182,18 @@ class SpatialAudioProcessor(private val config: AudioFxConfigProvider) : AudioPr
         inputEnded = false
         val format = pendingFormat
         if (format != AudioProcessor.AudioFormat.NOT_SET) {
+            val formatChanged =
+                format.sampleRate != sampleRate ||
+                    format.channelCount != inChannels ||
+                    pendingSurround != surround
             sampleRate = format.sampleRate
             inChannels = format.channelCount
             surround = pendingSurround
+            if (formatChanged) {
+                crossfeed = null
+                head = null
+                headAngle = Float.NaN
+            }
         }
         crossfeed?.clear()
         head?.clear()
@@ -324,8 +336,9 @@ class SpatialAudioProcessor(private val config: AudioFxConfigProvider) : AudioPr
                         continue
                     }
                     val earAz = if (ear == 0) -90.0 else 90.0
-                    val theta = Math.toRadians(abs(wrap(az - earAz)))
-                    val alpha = (1 + AlphaMin / 2) + (1 - AlphaMin / 2) * cos(theta / ThetaMin * PI)
+                    val thetaDeg = abs(wrap(az - earAz))
+                    val theta = Math.toRadians(thetaDeg)
+                    val alpha = (1 + AlphaMin / 2) + (1 - AlphaMin / 2) * cos(thetaDeg / ThetaMin * PI)
                     val norm = 2 * w0 + k
                     b0[i] = ((2 * w0 + alpha * k) / norm).toFloat()
                     b1[i] = ((2 * w0 - alpha * k) / norm).toFloat()

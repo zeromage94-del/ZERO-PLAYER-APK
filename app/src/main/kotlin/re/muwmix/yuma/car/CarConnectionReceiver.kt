@@ -18,6 +18,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import re.muwmix.yuma.constants.CarAutoplayKey
 import re.muwmix.yuma.constants.CarBluetoothAddressesKey
 import re.muwmix.yuma.constants.CarOpenScreenKey
@@ -55,26 +56,28 @@ class CarConnectionReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.Default).launch {
             try {
-                val prefs = appContext.dataStore.data.first()
-                if (prefs[CarAutoplayKey] != true) return@launch
-                if (!isCarDevice(device.address, deviceClass, prefs[CarBluetoothAddressesKey].orEmpty(), deviceName)) return@launch
-                if (action == BluetoothDevice.ACTION_ACL_DISCONNECTED) {
-                    CarMode.onCarDisconnected()
-                    return@launch
-                }
-                if (prefs[CarOpenScreenKey] != false) CarMode.onCarConnected()
-                // Permitido em segundo plano na maioria das versões; no Android 17+ sob hardening,
-                // se o sistema recusar FGS/áudio silencioso, cai para notificação interativa.
-                try {
-                    ContextCompat.startForegroundService(
-                        appContext,
-                        Intent(appContext, MusicService::class.java)
-                            .setAction(ACTION_CAR_CONNECTED)
-                            .putExtra(EXTRA_CAR_DEVICE_NAME, deviceName),
-                    )
-                } catch (blocked: Exception) {
-                    Timber.tag("CarMode").w(blocked, "Background FGS blocked for car; showing tap-to-play notification")
-                    CarConnectionNotification.showTapToPlay(appContext, deviceName)
+                withTimeout(RECEIVER_TIMEOUT_MS) {
+                    val prefs = appContext.dataStore.data.first()
+                    if (prefs[CarAutoplayKey] != true) return@withTimeout
+                    if (!isCarDevice(device.address, deviceClass, prefs[CarBluetoothAddressesKey].orEmpty(), deviceName)) return@withTimeout
+                    if (action == BluetoothDevice.ACTION_ACL_DISCONNECTED) {
+                        CarMode.onCarDisconnected()
+                        return@withTimeout
+                    }
+                    if (prefs[CarOpenScreenKey] != false) CarMode.onCarConnected()
+                    // Permitido em segundo plano na maioria das versões; no Android 17+ sob hardening,
+                    // se o sistema recusar FGS/áudio silencioso, cai para notificação interativa.
+                    try {
+                        ContextCompat.startForegroundService(
+                            appContext,
+                            Intent(appContext, MusicService::class.java)
+                                .setAction(ACTION_CAR_CONNECTED)
+                                .putExtra(EXTRA_CAR_DEVICE_NAME, deviceName),
+                        )
+                    } catch (blocked: Exception) {
+                        Timber.tag("CarMode").w(blocked, "Background FGS blocked for car; showing tap-to-play notification")
+                        CarConnectionNotification.showTapToPlay(appContext, deviceName)
+                    }
                 }
             } catch (e: Exception) {
                 Timber.tag("CarMode").w(e, "Could not start playback for the car")
@@ -85,6 +88,7 @@ class CarConnectionReceiver : BroadcastReceiver() {
     }
 
     companion object {
+        private const val RECEIVER_TIMEOUT_MS = 7_000L
         const val ACTION_CAR_CONNECTED = "re.muwmix.yuma.CAR_CONNECTED"
         const val EXTRA_CAR_DEVICE_NAME = "re.muwmix.yuma.EXTRA_CAR_DEVICE_NAME"
 

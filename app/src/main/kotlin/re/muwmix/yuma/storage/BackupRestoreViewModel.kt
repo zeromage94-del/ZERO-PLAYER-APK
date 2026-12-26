@@ -185,6 +185,31 @@ internal fun replaceDatabaseFiles(
     }
 }
 
+internal fun parseM3uLines(lines: List<String>): ArrayList<Song> {
+    val out = ArrayList<Song>()
+    val firstLine = lines.firstOrNull()?.removePrefix("\uFEFF") ?: return out
+    if (!firstLine.startsWith("#EXTM3U")) return out
+    lines.forEach { raw ->
+        val rawLine = raw.removePrefix("\uFEFF")
+        if (rawLine.startsWith("#EXTINF:")) {
+            val info = rawLine.substringAfter("#EXTINF:").substringAfter(',')
+            val artists =
+                info
+                    .substringBefore(" - ")
+                    .split(';')
+            val title = info.substringAfter(" - ")
+
+            out.add(
+                Song(
+                    song = SongEntity(id = "", title = title),
+                    artists = artists.map { ArtistEntity("", it) },
+                ),
+            )
+        }
+    }
+    return out
+}
+
 @HiltViewModel
 class BackupRestoreViewModel
     @Inject
@@ -228,20 +253,9 @@ class BackupRestoreViewModel
                     val includePreferences = BackupCategory.SETTINGS in categories || BackupCategory.ACCOUNT in categories
                     val includeLibrary = BackupCategory.LIBRARY in categories
                     val dbFile = context.getDatabasePath(InternalDatabase.DB_NAME)
-                    val dbFiles =
-                        if (includeLibrary) {
-                            listOf(
-                                dbFile,
-                                dbFile.resolveSibling("${InternalDatabase.DB_NAME}-wal"),
-                                // Sem o -shm: ele não guarda dados, e lê-lo com o banco aberto solta as travas do SQLite.
-                                dbFile.resolveSibling("${InternalDatabase.DB_NAME}-journal"),
-                            ).filter { it.exists() }
-                        } else {
-                            emptyList()
-                        }
 
-                    val totalUnits = (if (includePreferences) 1 else 0) + (if (includeLibrary) 1 else 0) + dbFiles.size
-                    val unitSpan = 100f / totalUnits.coerceAtLeast(1)
+                    // Começa estimando 1 arquivo de banco até resolver os arquivos reais dentro de withFilesUnchanged.
+                    var totalUnits = (if (includePreferences) 1 else 0) + (if (includeLibrary) 2 else 0)
                     var completedUnits = 0
                     var lastPercent = -1
                     var lastStep = ""
@@ -251,6 +265,7 @@ class BackupRestoreViewModel
                         unitFraction: Float = 0f,
                         indeterminate: Boolean = false,
                     ) {
+                        val unitSpan = 100f / totalUnits.coerceAtLeast(1)
                         val p =
                             ((completedUnits + unitFraction.coerceIn(0f, 1f)) * unitSpan)
                                 .roundToInt()
@@ -285,7 +300,17 @@ class BackupRestoreViewModel
 
                                 val buffer = ByteArray(BUFFER_SIZE)
                                 database.withFilesUnchanged {
+                                    // Resolvido após checkpoint e sob lock para evitar copiar arquivos recém-removidos ou vazios.
+                                    // Sem o -shm: ele não guarda dados, e lê-lo com o banco aberto solta as travas POSIX do SQLite.
+                                    val dbFiles =
+                                        listOf(
+                                            dbFile,
+                                            dbFile.resolveSibling("${InternalDatabase.DB_NAME}-wal"),
+                                            dbFile.resolveSibling("${InternalDatabase.DB_NAME}-journal"),
+                                        ).filter { it.exists() && it.length() > 0L }
+                                    totalUnits = (if (includePreferences) 1 else 0) + 1 + dbFiles.size.coerceAtLeast(1)
                                     dbFiles.forEach { file ->
+                                        if (!file.exists() || file.length() <= 0L) return@forEach
                                         val fileSize = file.length().coerceAtLeast(1L)
                                         var bytesCopied = 0L
                                         emit(
@@ -629,12 +654,14 @@ class BackupRestoreViewModel
                 }
 
             if (songs.isEmpty()) {
-                Toast
-                    .makeText(
-                        context,
-                        context.getString(R.string.import_no_songs_found),
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                withContext(Dispatchers.Main) {
+                    Toast
+                        .makeText(
+                            context,
+                            context.getString(R.string.import_no_songs_found),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                }
             }
 
             return songs
@@ -651,30 +678,7 @@ class BackupRestoreViewModel
                     runCatching {
                         context.applicationContext.contentResolver.openInputStream(uri)?.use { stream ->
                             val lines = stream.bufferedReader().readLines()
-                            if (lines.firstOrNull()?.startsWith("#EXTM3U") == true) {
-                                lines.forEach { rawLine ->
-                                    if (rawLine.startsWith("#EXTINF:")) {
-                                        val artists =
-                                            rawLine
-                                                .substringAfter("#EXTINF:")
-                                                .substringAfter(',')
-                                                .substringBefore(" - ")
-                                                .split(';')
-                                        val title =
-                                            rawLine
-                                                .substringAfter("#EXTINF:")
-                                                .substringAfter(',')
-                                                .substringAfter(" - ")
-
-                                        out.add(
-                                            Song(
-                                                song = SongEntity(id = "", title = title),
-                                                artists = artists.map { ArtistEntity("", it) },
-                                            ),
-                                        )
-                                    }
-                                }
-                            }
+                            out.addAll(parseM3uLines(lines))
                         }
                     }.onFailure {
                         reportException(it)
@@ -684,12 +688,14 @@ class BackupRestoreViewModel
                 }
 
             if (songs.isEmpty()) {
-                Toast
-                    .makeText(
-                        context,
-                        context.getString(R.string.import_no_songs_found),
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                withContext(Dispatchers.Main) {
+                    Toast
+                        .makeText(
+                            context,
+                            context.getString(R.string.import_no_songs_found),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                }
             }
 
             return songs

@@ -22,6 +22,7 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
+import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -33,6 +34,7 @@ import kotlinx.serialization.json.jsonObject
 import re.muwmix.yuma.spotify.Spotify
 import re.muwmix.yuma.spotify.SpotifyGraphqlClient
 import re.muwmix.yuma.spotify.arr
+import re.muwmix.yuma.spotify.asObjOrNull
 import re.muwmix.yuma.spotify.str
 import okhttp3.Dispatcher
 import java.util.Locale
@@ -201,10 +203,11 @@ object SpotifyGqlExecutor {
                 throw Spotify.SpotifyException(response.status.value, "GraphQL error ${response.status.value}: $bodyText")
             }
 
-            val responseJson = json.parseToJsonElement(response.bodyAsText()).jsonObject
+            val responseJson = json.parseToJsonElement(response.bodyAsText()).asObjOrNull()
+                ?: throw Spotify.SpotifyException(response.status.value, "GraphQL returned non-object response")
             val errors = responseJson.arr("errors")
             if (errors != null && errors.isNotEmpty()) {
-                val errorMsg = errors[0].jsonObject.str("message") ?: "Unknown GraphQL error"
+                val errorMsg = errors[0].asObjOrNull()?.str("message") ?: "Unknown GraphQL error"
                 if (errorMsg.contains("PersistedQueryNotFound", ignoreCase = true)) {
                     return GqlResult(json = null, isPersistedQueryNotFound = true)
                 }
@@ -272,7 +275,10 @@ object SpotifyGqlExecutor {
             SpotifyRateLimiter.WebApi.withPermit {
                 restClient.post(endpoint) {
                     header("Authorization", "Bearer $token")
-                    if (body != null) setBody(body)
+                    if (body != null) {
+                        contentType(ContentType.Application.Json)
+                        setBody(body)
+                    }
                     block()
                 }
             }
@@ -289,7 +295,10 @@ object SpotifyGqlExecutor {
             SpotifyRateLimiter.WebApi.withPermit {
                 restClient.put(endpoint) {
                     header("Authorization", "Bearer $token")
-                    if (body != null) setBody(body)
+                    if (body != null) {
+                        contentType(ContentType.Application.Json)
+                        setBody(body)
+                    }
                     block()
                 }
             }

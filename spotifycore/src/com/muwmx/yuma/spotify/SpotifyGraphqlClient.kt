@@ -10,6 +10,7 @@ import io.ktor.client.statement.HttpResponse
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
@@ -23,6 +24,8 @@ import re.muwmix.yuma.spotify.net.SpotifyGqlExecutor
 import re.muwmix.yuma.spotify.net.SpotifyGqlPayloadBuilder
 
 typealias SpotifyException = Spotify.SpotifyException
+
+internal fun JsonElement.asObjOrNull(): JsonObject? = this as? JsonObject
 
 internal fun JsonObject.obj(key: String): JsonObject? =
     try { this[key]?.takeIf { it !is JsonNull }?.jsonObject } catch (_: Exception) { null }

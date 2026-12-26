@@ -9,6 +9,8 @@ package re.muwmix.yuma.utils.resolver
 import android.net.ConnectivityManager
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import re.muwmix.yuma.constants.AudioQuality
 import re.muwmix.yuma.constants.PlayerStreamClient
 import re.muwmix.yuma.innertube.network.PlaybackAuthState
@@ -42,35 +44,47 @@ object PlaybackStreamFetcher {
         pinnedFormat: PinnedStreamFormat? = null,
         allowVisionOs: Boolean = true,
     ): Result<PlaybackData> {
-        val coalesceKey = "$videoId:$audioQuality:${pinnedFormat?.itag}:$allowVisionOs"
-        val deferred = CompletableDeferred<Result<PlaybackData>>()
-        val existing = inFlightRequests.putIfAbsent(coalesceKey, deferred)
-        if (existing != null) {
-            return existing.await()
-        }
+        val coalesceKey = "$videoId:$audioQuality:$preferredStreamClient:$networkMetered:${pinnedFormat?.itag}:$allowVisionOs"
+        while (true) {
+            val deferred = CompletableDeferred<Result<PlaybackData>>()
+            val existing = inFlightRequests.putIfAbsent(coalesceKey, deferred)
+            if (existing != null) {
+                try {
+                    return existing.await()
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    // Only propagate cancellation if THIS caller was cancelled; if an earlier coalesced
+                    // leader (e.g. StreamPrefetcher) was cancelled, re-fetch cleanly for active playback.
+                    currentCoroutineContext().ensureActive()
+                    continue
+                }
+            }
 
-        return try {
-            val result =
-                fetchPlayerResponseForPlayback(
-                    videoId = videoId,
-                    playlistId = playlistId,
-                    audioQuality = audioQuality,
-                    connectivityManager = connectivityManager,
-                    preferredStreamClient = preferredStreamClient,
-                    networkMetered = networkMetered,
-                    pinnedFormat = pinnedFormat,
-                    allowVisionOs = allowVisionOs,
-                )
-            deferred.complete(result)
-            result
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            deferred.cancel(e)
-            throw e
-        } catch (e: Throwable) {
-            deferred.complete(Result.failure(e))
-            throw e
-        } finally {
-            inFlightRequests.remove(coalesceKey, deferred)
+            return try {
+                val result =
+                    fetchPlayerResponseForPlayback(
+                        videoId = videoId,
+                        playlistId = playlistId,
+                        audioQuality = audioQuality,
+                        connectivityManager = connectivityManager,
+                        preferredStreamClient = preferredStreamClient,
+                        networkMetered = networkMetered,
+                        pinnedFormat = pinnedFormat,
+                        allowVisionOs = allowVisionOs,
+                    )
+                inFlightRequests.remove(coalesceKey, deferred)
+                deferred.complete(result)
+                result
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                inFlightRequests.remove(coalesceKey, deferred)
+                deferred.cancel(e)
+                throw e
+            } catch (e: Throwable) {
+                inFlightRequests.remove(coalesceKey, deferred)
+                deferred.complete(Result.failure(e))
+                throw e
+            } finally {
+                inFlightRequests.remove(coalesceKey, deferred)
+            }
         }
     }
 

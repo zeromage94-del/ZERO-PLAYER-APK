@@ -20,13 +20,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import java.io.Closeable
 import java.net.URI
 import java.util.concurrent.TimeUnit
 
 class StreamingExtractionManager(
     baseUrl: String = BackendBaseUrl,
     private val bearerToken: String,
-) {
+) : Closeable {
     private val normalizedBaseUrl = baseUrl.trimEnd('/')
     private val json =
         Json {
@@ -48,6 +49,10 @@ class StreamingExtractionManager(
 
     private val _extractorState = MutableStateFlow<ExtractorState>(ExtractorState.Idle)
     val extractorState: StateFlow<ExtractorState> = _extractorState
+
+    override fun close() {
+        httpClient.close()
+    }
 
     suspend fun extractAudioUrl(
         videoUrl: String,

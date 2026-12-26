@@ -104,6 +104,88 @@ class SpatialAudioProcessorTest {
     }
 
     @Test
+    fun surround_switchingChannelCountRebuildsHeadRendererWithoutOutOfBounds() {
+        val config = TestConfigProvider(
+            spatial = SpatialParams(
+                enabled = true,
+                surround = true,
+                amount = 1f,
+            ),
+        )
+        val processor = SpatialAudioProcessor(config)
+
+        val format6 = AudioProcessor.AudioFormat(48000, 6, C.ENCODING_PCM_16BIT)
+        assertEquals(AudioProcessor.AudioFormat(48000, 2, C.ENCODING_PCM_16BIT), processor.configure(format6))
+        processor.flush()
+
+        val frames = 256
+        val input6 = ByteBuffer.allocateDirect(frames * 6 * 2).order(ByteOrder.nativeOrder())
+        for (f in 0 until frames) {
+            val sample = (sin(2.0 * PI * 440.0 * f / 48000.0) * 12000.0).toInt().toShort()
+            repeat(6) { input6.putShort(sample) }
+        }
+        input6.flip()
+        processor.queueInput(input6)
+        assertEquals(frames * 4, processor.output.remaining())
+
+        val format4 = AudioProcessor.AudioFormat(48000, 4, C.ENCODING_PCM_16BIT)
+        assertEquals(AudioProcessor.AudioFormat(48000, 2, C.ENCODING_PCM_16BIT), processor.configure(format4))
+        processor.flush()
+
+        val input4 = ByteBuffer.allocateDirect(frames * 4 * 2).order(ByteOrder.nativeOrder())
+        for (f in 0 until frames) {
+            val sample = (sin(2.0 * PI * 440.0 * f / 48000.0) * 12000.0).toInt().toShort()
+            repeat(4) { input4.putShort(sample) }
+        }
+        input4.flip()
+        processor.queueInput(input4)
+        assertEquals(frames * 4, processor.output.remaining())
+    }
+
+    @Test
+    fun speakers_highFrequencyLeftSourceAttenuatesContralateralEar() {
+        val config = TestConfigProvider(
+            spatial = SpatialParams(
+                enabled = true,
+                mode = SpatialMode.Speakers,
+                speakerAngle = 45f,
+                amount = 1f,
+            ),
+        )
+        val processor = SpatialAudioProcessor(config)
+        val format = AudioProcessor.AudioFormat(48000, 2, C.ENCODING_PCM_16BIT)
+        assertEquals(format, processor.configure(format))
+        processor.flush()
+
+        // Prime glide to full amount and drive left channel only with a 4 kHz tone.
+        val frames = 4096
+        val input = ByteBuffer.allocateDirect(frames * 4).order(ByteOrder.nativeOrder())
+        for (i in 0 until frames) {
+            val sample = (sin(2.0 * PI * 4000.0 * i / 48000.0) * 16000.0).toInt().toShort()
+            input.putShort(sample)
+            input.putShort(0)
+        }
+        input.flip()
+        processor.queueInput(input)
+        val out = processor.output
+
+        var sumSqL = 0.0
+        var sumSqR = 0.0
+        val skip = 2048
+        var idx = 0
+        while (out.hasRemaining()) {
+            val l = out.short.toDouble()
+            val r = out.short.toDouble()
+            if (idx >= skip) {
+                sumSqL += l * l
+                sumSqR += r * r
+            }
+            idx++
+        }
+        assertTrue("Expected left ear energy ($sumSqL) to exceed attenuated right ear energy ($sumSqR)", sumSqL > sumSqR * 2.0)
+    }
+
+    @Test
     fun toPcm_handlesNonFiniteSafely() {
         assertEquals(0.toShort(), SpatialAudioProcessor.toPcm(Float.NaN))
         assertEquals(0.toShort(), SpatialAudioProcessor.toPcm(Float.POSITIVE_INFINITY))

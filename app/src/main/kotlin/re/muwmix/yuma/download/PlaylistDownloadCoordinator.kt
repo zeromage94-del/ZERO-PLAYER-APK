@@ -489,7 +489,15 @@ object PlaylistDownloadCoordinator {
             val target = jobsFile(appContext)
             val tmp = File(target.parentFile, "${target.name}.tmp")
             tmp.writeText(arr.toString())
-            tmp.renameTo(target)
+            if (!tmp.renameTo(target)) {
+                try {
+                    tmp.copyTo(target, overwrite = true)
+                    tmp.delete()
+                } catch (e: Exception) {
+                    Timber.tag("PlaylistDownload").e(e, "Failed to persist playlist download jobs to %s", target.absolutePath)
+                    runCatching { tmp.delete() }
+                }
+            }
         }
     }
 

@@ -137,8 +137,8 @@ data class BrowseResponse(
 
         @Serializable
         data class MusicThumbnailRenderer(
-            val musicThumbnailRenderer: MusicThumbnailRenderer,
-            val thumbnails: List<MusicThumbnail>?,
+            val musicThumbnailRenderer: MusicThumbnailRenderer? = null,
+            val thumbnails: List<MusicThumbnail>? = null,
         )
     }
 

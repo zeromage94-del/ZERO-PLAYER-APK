@@ -66,22 +66,20 @@ class SpotifySyncOps
 
                     syncSpotifyPlaylists(authoritative = authoritative)
                     syncSpotifyLikedSongs(authoritative = authoritative)
+                    runCatching {
+                        state.context.dataStore.edit { prefs ->
+                            prefs[LastSpotifySyncKey] = System.currentTimeMillis()
+                        }
+                    }.onFailure { e ->
+                        if (e is CancellationException) throw e
+                        Timber.tag("SyncUtils").w(e, "Failed to update LastSpotifySyncKey")
+                    }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     Timber.tag("SyncUtils").e(e, "Failed trySpotifyAutoSync")
                 } finally {
-                    try {
-                        state.context.dataStore.edit { prefs ->
-                            prefs[LastSpotifySyncKey] = System.currentTimeMillis()
-                        }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        Timber.tag("SyncUtils").w(e, "Failed to update LastSpotifySyncKey")
-                    } finally {
-                        isAutoSyncInFlight.set(false)
-                    }
+                    isAutoSyncInFlight.set(false)
                 }
             }
         }

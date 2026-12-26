@@ -32,7 +32,7 @@ data class PlayerResponse(
 
     @Serializable
     data class PlayerConfig(
-        val audioConfig: AudioConfig,
+        val audioConfig: AudioConfig? = null,
     ) {
         @Serializable
         data class AudioConfig(
@@ -43,8 +43,8 @@ data class PlayerResponse(
 
     @Serializable
     data class StreamingData(
-        val formats: List<Format>?,
-        val adaptiveFormats: List<Format>,
+        val formats: List<Format>? = null,
+        val adaptiveFormats: List<Format> = emptyList(),
         val expiresInSeconds: Int? = null,
     ) {
         @Serializable

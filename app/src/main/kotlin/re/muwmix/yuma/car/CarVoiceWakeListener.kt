@@ -31,8 +31,42 @@ class CarVoiceWakeListener(
     private val onWakeWordOnlyDetected: () -> Unit,
     private val onCommandDetected: (rawText: String, command: CarVoiceCommand) -> Unit,
     private val onUnavailable: (() -> Unit)? = null,
+    private val mainHandler: Handler = Handler(Looper.getMainLooper()),
+    private val isMainThread: () -> Boolean = { Looper.myLooper() == Looper.getMainLooper() },
+    private val onDeviceAvailable: () -> Boolean = {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            runCatching { SpeechRecognizer.isOnDeviceRecognitionAvailable(context) }.getOrDefault(false)
+    },
+    private val standardAvailable: () -> Boolean = {
+        runCatching { SpeechRecognizer.isRecognitionAvailable(context) }.getOrDefault(false)
+    },
+    private val onDeviceFactory: () -> SpeechRecognizer? = {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            runCatching { SpeechRecognizer.createOnDeviceSpeechRecognizer(context) }.getOrNull()
+        } else {
+            null
+        }
+    },
+    private val standardFactory: () -> SpeechRecognizer? = {
+        runCatching { SpeechRecognizer.createSpeechRecognizer(context) }.getOrNull()
+    },
+    private val intentFactory: (usingOnDevice: Boolean) -> Intent = { onDevice ->
+        val languageTag = Locale.getDefault().toLanguageTag().ifBlank { "pt-BR" }
+        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_WEB_SEARCH)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, languageTag)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 10_000L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 8_000L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 20_000L)
+            if (onDevice) {
+                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+            }
+        }
+    },
 ) {
-    private val mainHandler = Handler(Looper.getMainLooper())
     private var recognizer: SpeechRecognizer? = null
     private var usingOnDevice = false
     private var onDeviceFailed = false
@@ -45,15 +79,16 @@ class CarVoiceWakeListener(
         if (running && !pausedForModal) startListeningCycle(recreate = false)
     }
 
+    private val recreateRunnable = Runnable {
+        if (running && !pausedForModal) startListeningCycle(recreate = true)
+    }
+
     private var pendingSettleRunnable: Runnable? = null
 
     fun start(): Boolean {
         if (running && !pausedForModal) return true
-        val hasOnDevice =
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                !onDeviceFailed &&
-                runCatching { SpeechRecognizer.isOnDeviceRecognitionAvailable(context) }.getOrDefault(false)
-        val hasStandard = runCatching { SpeechRecognizer.isRecognitionAvailable(context) }.getOrDefault(false)
+        val hasOnDevice = !onDeviceFailed && onDeviceAvailable()
+        val hasStandard = standardAvailable()
         if (!hasOnDevice && !hasStandard) {
             Timber.tag(TAG).w("Nenhum SpeechRecognizer disponível neste aparelho")
             onUnavailable?.invoke()
@@ -62,7 +97,8 @@ class CarVoiceWakeListener(
         running = true
         pausedForModal = false
         consecutiveErrors = 0
-        mainHandler.post { startListeningCycle(recreate = true) }
+        cancelScheduledRestarts()
+        mainHandler.post(recreateRunnable)
         return true
     }
 
@@ -73,7 +109,7 @@ class CarVoiceWakeListener(
     fun pauseForExternalVoice() {
         pausedForModal = true
         cancelPendingSettle()
-        mainHandler.removeCallbacks(restartRunnable)
+        cancelScheduledRestarts()
         destroyRecognizerNow()
         onStateChange(false, null)
     }
@@ -90,7 +126,7 @@ class CarVoiceWakeListener(
         running = false
         pausedForModal = false
         cancelPendingSettle()
-        mainHandler.removeCallbacks(restartRunnable)
+        cancelScheduledRestarts()
         destroyRecognizerNow()
         onStateChange(false, null)
     }
@@ -102,7 +138,7 @@ class CarVoiceWakeListener(
             recognizer = null
             usingOnDevice = false
         }
-        if (Looper.myLooper() == Looper.getMainLooper()) {
+        if (isMainThread()) {
             cleanup()
         } else {
             mainHandler.post(cleanup)
@@ -110,19 +146,16 @@ class CarVoiceWakeListener(
     }
 
     private fun createRecognizer(): SpeechRecognizer? {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !onDeviceFailed) {
-            val canOnDevice = runCatching { SpeechRecognizer.isOnDeviceRecognitionAvailable(context) }.getOrDefault(false)
-            if (canOnDevice) {
-                val onDevice = runCatching { SpeechRecognizer.createOnDeviceSpeechRecognizer(context) }.getOrNull()
-                if (onDevice != null) {
-                    usingOnDevice = true
-                    Timber.tag(TAG).d("Usando SpeechRecognizer on-device (SODA)")
-                    return onDevice
-                }
+        if (!onDeviceFailed && onDeviceAvailable()) {
+            val onDevice = onDeviceFactory()
+            if (onDevice != null) {
+                usingOnDevice = true
+                Timber.tag(TAG).d("Usando SpeechRecognizer on-device (SODA)")
+                return onDevice
             }
         }
         usingOnDevice = false
-        return runCatching { SpeechRecognizer.createSpeechRecognizer(context) }.getOrNull()?.also {
+        return standardFactory()?.also {
             Timber.tag(TAG).d("Usando SpeechRecognizer padrão do sistema")
         }
     }
@@ -139,8 +172,7 @@ class CarVoiceWakeListener(
         }
 
         val sr = recognizer ?: run {
-            running = false
-            onStateChange(false, null)
+            stop()
             onUnavailable?.invoke()
             return
         }
@@ -200,6 +232,7 @@ class CarVoiceWakeListener(
 
                 override fun onResults(results: Bundle?) {
                     if (!running || pausedForModal) return
+                    consecutiveErrors = 0
                     cancelPendingSettle()
                     if (handledCurrentUtterance) {
                         handledCurrentUtterance = false
@@ -260,22 +293,25 @@ class CarVoiceWakeListener(
                             if (usingOnDevice) {
                                 Timber.tag(TAG).w("On-device indisponível para idioma; alternando para reconhecedor padrão")
                                 onDeviceFailed = true
+                                consecutiveErrors = 0
                                 scheduleRestart(delayMs = 400L, recreate = true)
                             } else {
-                                consecutiveErrors++
-                                scheduleRestart(delayMs = 3_000L, recreate = true)
+                                handleStandardFailure(error)
                             }
                         }
                         else -> {
-                            consecutiveErrors++
-                            if (usingOnDevice && consecutiveErrors >= 2) {
-                                Timber.tag(TAG).w("Erros repetidos no on-device (err=%d); alternando para reconhecedor padrão", error)
-                                onDeviceFailed = true
-                                consecutiveErrors = 0
-                                scheduleRestart(delayMs = 600L, recreate = true)
+                            if (usingOnDevice) {
+                                consecutiveErrors++
+                                if (consecutiveErrors >= MAX_ON_DEVICE_ERRORS) {
+                                    Timber.tag(TAG).w("Erros repetidos no on-device (err=%d); alternando para reconhecedor padrão", error)
+                                    onDeviceFailed = true
+                                    consecutiveErrors = 0
+                                    scheduleRestart(delayMs = 600L, recreate = true)
+                                } else {
+                                    scheduleRestart(delayMs = backoffDelayMs(consecutiveErrors), recreate = true)
+                                }
                             } else {
-                                val delayMs = (900L * consecutiveErrors).coerceAtMost(5_000L)
-                                scheduleRestart(delayMs = delayMs, recreate = true)
+                                handleStandardFailure(error)
                             }
                         }
                     }
@@ -285,29 +321,38 @@ class CarVoiceWakeListener(
             },
         )
 
-        val languageTag = Locale.getDefault().toLanguageTag().ifBlank { "pt-BR" }
-        val intent =
-            Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_WEB_SEARCH)
-                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, languageTag)
-                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 10_000L)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 8_000L)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 20_000L)
-                if (usingOnDevice) {
-                    putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-                }
-            }
+        val intent = intentFactory(usingOnDevice)
         runCatching { sr.startListening(intent) }
             .onFailure { err ->
                 Timber.tag(TAG).w(err, "Falha ao iniciar SpeechRecognizer (onDevice=%s)", usingOnDevice)
                 if (usingOnDevice) {
                     onDeviceFailed = true
+                    consecutiveErrors = 0
+                    scheduleRestart(delayMs = 600L, recreate = true)
+                } else {
+                    handleStandardFailure(errorCode = -1)
                 }
-                scheduleRestart(delayMs = 1_500L, recreate = true)
             }
+    }
+
+    private fun handleStandardFailure(errorCode: Int) {
+        consecutiveErrors++
+        if (consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
+            Timber.tag(TAG).w(
+                "SpeechRecognizer falhou %d vezes seguidas (err=%d); encerrando escuta ativa",
+                consecutiveErrors,
+                errorCode,
+            )
+            stop()
+            onUnavailable?.invoke()
+            return
+        }
+        scheduleRestart(delayMs = backoffDelayMs(consecutiveErrors), recreate = true)
+    }
+
+    private fun backoffDelayMs(attempt: Int): Long {
+        val shift = (attempt - 1).coerceIn(0, 4)
+        return (INITIAL_ERROR_BACKOFF_MS shl shift).coerceAtMost(MAX_ERROR_BACKOFF_MS)
     }
 
     private fun isInstantAction(command: CarVoiceCommand): Boolean =
@@ -327,24 +372,31 @@ class CarVoiceWakeListener(
         pendingSettleRunnable = null
     }
 
-    private fun scheduleRestart(delayMs: Long, recreate: Boolean) {
+    private fun cancelScheduledRestarts() {
         mainHandler.removeCallbacks(restartRunnable)
+        mainHandler.removeCallbacks(recreateRunnable)
+    }
+
+    private fun scheduleRestart(delayMs: Long, recreate: Boolean) {
+        cancelScheduledRestarts()
         if (!running || pausedForModal) return
         if (recreate) {
-            mainHandler.postDelayed({
-                if (running && !pausedForModal) startListeningCycle(recreate = true)
-            }, delayMs)
+            mainHandler.postDelayed(recreateRunnable, delayMs)
         } else {
             mainHandler.postDelayed(restartRunnable, delayMs)
         }
     }
 
-    private companion object {
+    internal companion object {
         const val TAG = "CarVoiceWake"
         const val WAKE_ONLY_SETTLE_MS = 950L
         const val INSTANT_ACTION_SETTLE_MS = 450L
         const val QUERY_SETTLE_MS = 1_150L
         const val POST_COMMAND_RESTART_MS = 1_200L
         const val IDLE_RESTART_MS = 1_200L
+        const val MAX_ON_DEVICE_ERRORS = 2
+        const val MAX_CONSECUTIVE_ERRORS = 6
+        const val INITIAL_ERROR_BACKOFF_MS = 1_000L
+        const val MAX_ERROR_BACKOFF_MS = 16_000L
     }
 }

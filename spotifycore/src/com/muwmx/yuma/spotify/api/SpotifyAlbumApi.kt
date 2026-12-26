@@ -7,8 +7,8 @@
 package re.muwmix.yuma.spotify.api
 
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
+import re.muwmix.yuma.spotify.asObjOrNull
 import re.muwmix.yuma.spotify.Spotify.SpotifyException
 import re.muwmix.yuma.spotify.SpotifyGraphqlClient
 import re.muwmix.yuma.spotify.SpotifyParsers
@@ -44,7 +44,7 @@ object SpotifyAlbumApi {
 
             val artists =
                 albumData.obj("artists")?.arr("items")?.mapNotNull {
-                    SpotifyParsers.parseGqlSimpleArtist(it.jsonObject)
+                    it.asObjOrNull()?.let(SpotifyParsers::parseGqlSimpleArtist)
                 } ?: emptyList()
 
             val albumImages = SpotifyParsers.parseGqlImages(albumData.obj("coverArt")?.arr("sources"))
@@ -63,7 +63,7 @@ object SpotifyAlbumApi {
             val tracksData = albumData.obj("tracksV2")
             val trackItems =
                 tracksData?.arr("items")?.mapNotNull { elem ->
-                    val trackObj = elem.jsonObject.obj("track") ?: return@mapNotNull null
+                    val trackObj = elem.asObjOrNull()?.obj("track") ?: return@mapNotNull null
                     SpotifyParsers.parseGqlTrack(trackObj, albumOverride = albumSimple)
                 } ?: emptyList()
 

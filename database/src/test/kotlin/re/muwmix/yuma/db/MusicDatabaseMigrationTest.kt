@@ -19,6 +19,13 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLog
 import org.json.JSONObject
+import re.muwmix.yuma.db.entities.AlbumArtistMap
+import re.muwmix.yuma.db.entities.AlbumEntity
+import re.muwmix.yuma.db.entities.ArtistEntity
+import re.muwmix.yuma.db.entities.SongArtistMap
+import re.muwmix.yuma.innertube.models.AlbumItem
+import re.muwmix.yuma.innertube.models.Artist
+import re.muwmix.yuma.innertube.pages.AlbumPage
 import java.io.File
 
 /**
@@ -143,6 +150,62 @@ class MusicDatabaseMigrationTest {
         assertTrue("backup file should exist after an upgrade", backup.exists() && backup.length() > 0)
     }
 
+    @Test
+    fun schemaRepairRebuildsTableWithoutCorruptingChildForeignKeys() =
+        runBlocking(Dispatchers.IO) {
+            createDatabaseFromSchema(42) {
+                seedLibrary()
+                execSQL("INSERT INTO artist (id, name, lastUpdateTime, isLocal) VALUES ('a1', 'Artist One', 0, 0)")
+                execSQL("INSERT INTO song_artist_map (songId, artistId, position) VALUES ('s1', 'a1', 0)")
+                // Trigger SchemaTools repair on parent table `song` by adding an unexpected column.
+                execSQL("ALTER TABLE song ADD COLUMN unexpected_stale_col TEXT")
+            }
+
+            val db = openMigratedDatabase()
+            assertMigratedLibrary(db)
+
+            val sqlite = db.openHelper.writableDatabase
+            assertEquals(1L, sqlite.longFor("SELECT COUNT(*) FROM song_artist_map WHERE songId = 's1' AND artistId = 'a1'"))
+            assertNoCorruptedForeignKeys(sqlite)
+        }
+
+    @Test
+    fun updateAlbumDoesNotDeleteArtistEntityOrCascadeOtherSongs() =
+        runBlocking(Dispatchers.IO) {
+            createDatabaseFromSchema(42) { seedLibrary() }
+            val db = openMigratedDatabase()
+            val sqlite = db.openHelper.writableDatabase
+
+            val artist1 = ArtistEntity(id = "art1", name = "Primary Artist")
+            val artist2 = ArtistEntity(id = "art2", name = "Featured Artist")
+            val album = AlbumEntity(id = "alb1", title = "Collab Album", songCount = 1, duration = 180)
+            db.insert(artist1)
+            db.insert(artist2)
+            db.insert(album)
+            db.insert(AlbumArtistMap(albumId = "alb1", artistId = "art1", order = 0))
+            db.insert(AlbumArtistMap(albumId = "alb1", artistId = "art2", order = 1))
+            db.insert(SongArtistMap(songId = "s2", artistId = "art2", position = 0))
+
+            val updatedPage = AlbumPage(
+                album = AlbumItem(
+                    browseId = "alb1",
+                    playlistId = "PL_alb1",
+                    title = "Collab Album",
+                    artists = listOf(Artist(name = "Primary Artist", id = "art1")),
+                    thumbnail = "https://example.com/thumb.jpg",
+                ),
+                songs = emptyList(),
+                otherVersions = emptyList(),
+            )
+
+            db.update(album, updatedPage, listOf(artist1, artist2))
+
+            assertEquals(1L, sqlite.longFor("SELECT COUNT(*) FROM artist WHERE id = 'art2'"))
+            assertEquals(1L, sqlite.longFor("SELECT COUNT(*) FROM song_artist_map WHERE songId = 's2' AND artistId = 'art2'"))
+            assertEquals(1L, sqlite.longFor("SELECT COUNT(*) FROM album_artist_map WHERE albumId = 'alb1' AND artistId = 'art1'"))
+            assertEquals(0L, sqlite.longFor("SELECT COUNT(*) FROM album_artist_map WHERE albumId = 'alb1' AND artistId = 'art2'"))
+        }
+
     /**
      * Builds an on-disk database exactly as Room would have at [version], from the exported
      * schema JSON (same steps as room-testing's MigrationTestHelper.createDatabase, which
@@ -231,6 +294,26 @@ class MusicDatabaseMigrationTest {
             }
         listOf("index_song_isrc", "index_song_liked", "index_song_inLibrary", "index_event_timestamp").forEach {
             assertTrue("missing $it in $indices", it in indices)
+        }
+        assertNoCorruptedForeignKeys(sqlite)
+    }
+
+    private fun assertNoCorruptedForeignKeys(sqlite: SupportSQLiteDatabase) {
+        val tables =
+            sqlite.query("SELECT name FROM sqlite_master WHERE type = 'table'").use { cursor ->
+                buildList { while (cursor.moveToNext()) add(cursor.getString(0)) }
+            }
+        for (table in tables) {
+            sqlite.query("PRAGMA foreign_key_list(`$table`)").use { cursor ->
+                val tableCol = cursor.getColumnIndex("table")
+                while (cursor.moveToNext()) {
+                    val target = cursor.getString(tableCol)
+                    assertTrue(
+                        "Table $table has corrupted FK target '$target'",
+                        !target.startsWith("_old_") && !target.startsWith("_new_"),
+                    )
+                }
+            }
         }
     }
 

@@ -88,6 +88,7 @@ class App :
 
     @Volatile internal var isInitialized = false
     internal val didRunImageCacheTrim = AtomicBoolean(false)
+    private val imageLoaderInitialized = AtomicBoolean(false)
 
     private fun currentProcessName(): String? =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -118,7 +119,9 @@ class App :
             }
             return
         }
-        re.muwmix.yuma.utils.ShaderCacheGuard.clearIfFull(this)
+        applicationScope.launch(Dispatchers.IO) {
+            re.muwmix.yuma.utils.ShaderCacheGuard.clearIfFull(this@App)
+        }
         BotGuardTokenGenerator.initialize(this)
         PreferenceStore.start(this)
         // A MainActivity pede o banco na thread principal. Começar a abri-lo aqui, fora dela, adianta esse trabalho; é a
@@ -175,7 +178,12 @@ class App :
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         if (currentProcessName()?.endsWith(":crash") == true) return
-        val memoryCache = SingletonImageLoader.get(this).memoryCache
+        val memoryCache =
+            if (imageLoaderInitialized.get()) {
+                SingletonImageLoader.get(this).memoryCache
+            } else {
+                null
+            }
         val action =
             applyTrimMemory(
                 level = level,
@@ -223,7 +231,10 @@ class App :
         Spotify.hashRefresher = refresher
     }
 
-    override fun newImageLoader(context: PlatformContext): ImageLoader = createAppImageLoader(context)
+    override fun newImageLoader(context: PlatformContext): ImageLoader {
+        imageLoaderInitialized.set(true)
+        return createAppImageLoader(context)
+    }
 
     companion object {
         private const val WORK_MANAGER_CONCURRENCY = 4

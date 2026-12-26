@@ -1,6 +1,6 @@
 # ZERO PLAYER (Android): status e pendências
 
-Atualizado em 26/12/2026. Branch `main`, versão 2.0.72 (versionCode 101).
+Atualizado em 26/12/2026. Branch `main`, versão 2.0.73 (versionCode 102).
 O que mudou em cada versão está em `RELEASE_NOTES.md`. A seção 4 guarda o histórico até a 1.4.8.
 
 ## 0. Evolução recente: versões 2.0.58 a 2.0.68 (versionCode 87–97)
@@ -17,6 +17,12 @@ Resumo consolidado (detalhes completos por versão em `RELEASE_NOTES.md`):
   - `CarVoiceMusicFilter` bloqueia podcasts, episódios com data no artista, programas em alfabetos não-latinos em buscas latinas, comentários/reações e edições `slowed` não solicitadas, priorizando downloads offline FLAC e playlists salvas.
   - Streaming leve do YouTube (~128 kbps) no Modo Carro ativo por padrão (faixas baixadas continuam 100% offline FLAC), pausa de letras em segundo plano no Modo Carro, janelas maiores no wake-word e debounce de 750 ms nos widgets Glance.
   - Verificação local da `v2.0.68`: **1.485 testes unitários passando (0 falhas)**, `:app:lintGmsMobileUniversalDebug` limpo e `:app:assembleGmsMobileUniversalRelease` (53,94 MB) compilado; Release `v2.0.68` publicada no GitHub Releases com os 4 APKs assinados.
+
+## 0.5 Versão 2.0.73 (versionCode 102): auditoria completa de estabilidade P0–P3 e módulos (26/12/2026)
+
+- **Áudio / DSP / C++ (P0):** Bass-Swap do `CrossmixTransitionAudioProcessor` corrigido + snapshot `@Volatile` dos buffers DSP; `FindMixOutTime`/`SampleEnvelope`/`dj_filter` sem UB/underflow/strict-aliasing; desconexão imediata no `usb_pass.cpp`; `PcmSampler` com PCM 24/32-bit/float e limites anti-OOM; `SpatialAudioProcessor` invalidando estado em troca de canais surround + correção ILD; `CrossmixDirector` com `coroutineScope`.
+- **Banco, Sync, Playback e Infra (P0–P2):** `SchemaTools` seguro sem corrupção de FKs no SQLite ≥ 3.26 e fim de `delete(artist)` em cascata em `MusicDatabase.update(album)`; `GlobalDialogsHost` sem loop infinito de update; `YtmSync` preservando locais; `BotGuardTokenGenerator` seguro na Main Thread + `requestId`; `StreamErrorRouter`, `StreamPrefetcher`, `PlaybackStreamFetcher`, `BackupRestoreViewModel`, `CarVoiceWakeListener`, `MonochromeWebCheckActivity`, `LoginViewModel`, `AiTextService`, `FlacMetadataWriter`, `:core:innertube`, `:designsystem`, `:flaccore`, `:spotifycore`, `:moriextractor`, `:morideobfuscator` e `desktop/LibraryPlayer` corrigidos.
+- **Higiene e testes:** limpeza de 171 entradas órfãs de SponsorBlock em `baseline-prof.txt`, limpeza de `.github/pull_request_template.md`, +8 suítes novas e 4 atualizadas; portão Gradle completo aprovado (1.619 testes nos 12 módulos com suítes, 0 falhas; APK Debug + CMake 4 ABIs; Lint; APK Release R8/minify).
 
 ## 0.4 Versão 2.0.72 (versionCode 101): letras palavra-por-palavra e correções S25+ / Android 17 (26/12/2026)
 

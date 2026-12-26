@@ -342,6 +342,9 @@ fun InternetSettings(navController: NavController) {
 
                                         if (proxyUsername.isNotBlank() && proxyPassword.isNotBlank()) {
                                             clientBuilder.proxyAuthenticator { _, response ->
+                                                if (response.request.header("Proxy-Authorization") != null) {
+                                                    return@proxyAuthenticator null
+                                                }
                                                 val credential = okhttp3.Credentials.basic(proxyUsername, proxyPassword)
                                                 response.request
                                                     .newBuilder()

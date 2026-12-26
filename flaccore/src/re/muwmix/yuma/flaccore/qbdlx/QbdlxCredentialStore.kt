@@ -87,14 +87,15 @@ class QbdlxCredentialStore(
         QobuzSecrets.parse(config.qbdlxAppSecret())
 
     // Relido a cada uso: o usuário pode trocar App ID/Secret nas configurações sem reiniciar o app.
-    private suspend fun ensureConfigLoaded() {
+    // Deve ser chamado sob [secretRotationLock].
+    private suspend fun ensureConfigLoadedLocked() {
         primaryAppId = config.qbdlxAppId()
         if (!secretIndexLoaded) {
             secretIndex = kvStore.get(secretIndexKey)?.toIntOrNull() ?: 0
             secretIndexLoaded = true
         }
         val candidates = primarySecretCandidates()
-        if (secretIndex >= candidates.size) secretIndex = 0
+        if (secretIndex !in candidates.indices) secretIndex = 0
         primaryAppSecret = candidates.getOrElse(secretIndex) { "" }
     }
 
@@ -105,12 +106,12 @@ class QbdlxCredentialStore(
      */
     override suspend fun rotateSecretAfterRejection(appId: String, rejectedSecret: String): Boolean =
         secretRotationLock.withLock {
-            ensureConfigLoaded()
+            ensureConfigLoadedLocked()
             val login = loginCredential()
             if (login != null && appId == login.appId && rejectedSecret in login.appSecrets &&
                 (appId != primaryAppId || rejectedSecret !in primarySecretCandidates())
             ) {
-                return@withLock rotateLoginSecret(login, rejectedSecret)
+                return@withLock rotateLoginSecretLocked(login, rejectedSecret)
             }
             if (appId != primaryAppId) return@withLock false
             val candidates = primarySecretCandidates()
@@ -140,8 +141,8 @@ class QbdlxCredentialStore(
      * app_id we don't have a secret for, still signs under the primary). Cheap to
      * rebuild each call — the map is a handful of entries.
      */
-    private suspend fun appSecretMap(): Map<String, String> {
-        ensureConfigLoaded()
+    private suspend fun appSecretMapLocked(): Map<String, String> {
+        ensureConfigLoadedLocked()
         val map = LinkedHashMap<String, String>()
         map[primaryAppId] = primaryAppSecret
         appSecretsRaw.split(",").forEach { pair ->
@@ -161,20 +162,22 @@ class QbdlxCredentialStore(
      *     secret (or the primary secret if we don't have that app_id's);
      *  2. anything unknown falls back to the primary pair.
      */
-    override suspend fun signingFor(token: String): QbdlxSigning {
-        ensureConfigLoaded()
-        loginCredential()?.let { cred ->
-            if (cred.token == token) return QbdlxSigning(cred.appId, cred.appSecrets[currentLoginSecretIndex(cred)])
+    override suspend fun signingFor(token: String): QbdlxSigning =
+        secretRotationLock.withLock {
+            ensureConfigLoadedLocked()
+            loginCredential()?.let { cred ->
+                if (cred.token == token) {
+                    val idx = currentLoginSecretIndexLocked(cred)
+                    return@withLock QbdlxSigning(cred.appId, cred.appSecrets[idx])
+                }
+            }
+            val appId = poolLocked().firstOrNull { it.token == token }?.appId ?: primaryAppId
+            // Use the tag's app_id only if we actually have its secret; otherwise fall
+            // back to the full primary PAIR (never a tagged-app_id / primary-secret mix,
+            // which is exactly the mismatch that yields previews).
+            val secret = appSecretMapLocked()[appId] ?: return@withLock QbdlxSigning(primaryAppId, primaryAppSecret)
+            QbdlxSigning(appId, secret)
         }
-        val appId = poolAppId(token) ?: primaryAppId
-        // Use the tag's app_id only if we actually have its secret; otherwise fall
-        // back to the full primary PAIR (never a tagged-app_id / primary-secret mix,
-        // which is exactly the mismatch that yields previews).
-        val secret = appSecretMap()[appId] ?: return QbdlxSigning(primaryAppId, primaryAppSecret)
-        return QbdlxSigning(appId, secret)
-    }
-
-    private suspend fun poolAppId(token: String): String? = pool().firstOrNull { it.token == token }?.appId
 
     private var overriddenPoolRaw: String? = null
     /**
@@ -235,8 +238,10 @@ class QbdlxCredentialStore(
      * Countries are ISO-2 and app_ids are 9-digit, so the tail is unambiguous;
      * the token (never containing ':') is whatever is left in front.
      */
-    private suspend fun pool(): List<PoolEntry> {
-        ensureConfigLoaded()
+    private suspend fun pool(): List<PoolEntry> = secretRotationLock.withLock { poolLocked() }
+
+    private suspend fun poolLocked(): List<PoolEntry> {
+        ensureConfigLoadedLocked()
         return resolvePoolRaw().split(",")
             .mapNotNull { entry ->
                 val e = entry.trim().ifEmpty { return@mapNotNull null }
@@ -393,11 +398,11 @@ class QbdlxCredentialStore(
         appId: String,
         appSecret: String,
         email: String? = null,
-    ) {
+    ) = secretRotationLock.withLock {
         val t = token.trim()
         val id = appId.trim()
         val secrets = QobuzSecrets.normalize(appSecret)
-        if (t.isEmpty() || id.isEmpty() || secrets.isEmpty()) return
+        if (t.isEmpty() || id.isEmpty() || secrets.isEmpty()) return@withLock
         recordAlive(t)
         kvStore.put(loginTokenKey, t)
         kvStore.put(loginAppIdKey, id)
@@ -409,7 +414,7 @@ class QbdlxCredentialStore(
     }
 
     /** Desconecta a conta de e-mail. O token colado nas configurações não é tocado. */
-    suspend fun clearUserCredential() {
+    suspend fun clearUserCredential() = secretRotationLock.withLock {
         val oldToken = kvStore.get(loginTokenKey)?.takeIf { it.isNotBlank() }
         if (oldToken != null) {
             deadUntil.remove(oldToken)
@@ -425,15 +430,17 @@ class QbdlxCredentialStore(
         loginRotationStartIndex = -1
     }
 
-    private suspend fun currentLoginSecretIndex(cred: QbdlxLoginCredential): Int {
-        if (loginSecretIndex < 0) loginSecretIndex = kvStore.get(loginSecretIndexKey)?.toIntOrNull() ?: 0
-        if (loginSecretIndex !in cred.appSecrets.indices) loginSecretIndex = 0
-        return loginSecretIndex
+    private suspend fun currentLoginSecretIndexLocked(cred: QbdlxLoginCredential): Int {
+        var idx = loginSecretIndex
+        if (idx < 0) idx = kvStore.get(loginSecretIndexKey)?.toIntOrNull() ?: 0
+        if (idx !in cred.appSecrets.indices) idx = 0
+        loginSecretIndex = idx
+        return idx
     }
 
     /** Mesma rotação de [rotateSecretAfterRejection], para os secrets da conta conectada. */
-    private suspend fun rotateLoginSecret(cred: QbdlxLoginCredential, rejectedSecret: String): Boolean {
-        val current = currentLoginSecretIndex(cred)
+    private suspend fun rotateLoginSecretLocked(cred: QbdlxLoginCredential, rejectedSecret: String): Boolean {
+        val current = currentLoginSecretIndexLocked(cred)
         val rejectedIndex = cred.appSecrets.indexOf(rejectedSecret)
         val size = cred.appSecrets.size
         return when {

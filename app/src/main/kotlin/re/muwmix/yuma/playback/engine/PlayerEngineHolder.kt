@@ -180,11 +180,12 @@ class PlayerEngineHolder {
         losslessUrlCache.remove("${mediaId}_${PlaybackSource.FLAC.name}")
     }
 
-    val streamingExtractionManager by lazy {
+    private val streamingExtractionManagerLazy = lazy {
         StreamingExtractionManager(
             bearerToken = re.muwmix.yuma.BuildConfig.EXTRACTOR_BEARER,
         )
     }
+    val streamingExtractionManager: StreamingExtractionManager by streamingExtractionManagerLazy
 
     fun djFilterFor(player: ExoPlayer?): DjFilterAudioProcessor? = player?.let { djFilterByPlayer[it] }
 
@@ -544,6 +545,9 @@ class PlayerEngineHolder {
     }
 
     fun releasePlayer() {
+        if (streamingExtractionManagerLazy.isInitialized()) {
+            runCatching { streamingExtractionManager.close() }
+        }
         player.release()
     }
 }

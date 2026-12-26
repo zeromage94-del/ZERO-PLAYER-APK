@@ -3,6 +3,20 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.73
+- **Áudio Hi-Res, Crossmix DJ, Espacial e DAC USB mais sólidos:**
+  - **Crossmix DJ com Bass-Swap real e thread-safe:** corrigida a falha que impedia o filtro Butterworth 4ª ordem (24 dB/oct) de ativar durante transições DJ, eliminada corrida de alocação dos buffers DSP na thread de áudio e canceladas corretamente as tarefas de análise/letra ao trocar de faixa.
+  - **Áudio Espacial e motor nativo C++ blindados:** troca dinâmica de canais surround (ex.: 5.1 → 4.0) sem crash, correção do efeito de sombra acústica (ILD) no modo Speakers, proteção contra leituras fora dos limites em `FindMixOutTime` / `SampleEnvelope` / `dj_filter`, e desconexão imediata do DAC USB sem travar por 1 segundo.
+  - **Decodificação 24/32-bit correta no `PcmSampler`:** suporte explícito a PCM 16-bit, 24-bit packed, 32-bit e float com validação de taxa/canais/duração contra OOM no scanner de biblioteca.
+- **Estabilidade de reprodução, banco de dados e sincronização:**
+  - **Banco de dados protegido contra perda de dados:** reparo de schema do Room agora reconstrói tabelas sem corromper chaves estrangeiras das tabelas filhas, e a atualização de álbuns não apaga mais artistas em cascata na biblioteca.
+  - **Sync YouTube Music e Spotify mais confiáveis:** arquivos locais preservados durante a sincronização em segundo plano, proteção contra `JsonNull` e cabeçalhos JSON corretos nas chamadas do Spotify, e cooldown do Spotify aplicado apenas após sincronização bem-sucedida.
+  - **Recuperação de erros de stream e prefetch sem interferência:** revalidação da faixa ativa após recuperação de cache, espera segura pela limpeza de arquivos locais ausentes, remoção de prioridade global na pool `Dispatchers.IO` e isolamento de cancelamentos entre prefetch e reprodução ativa.
+- **Atualizações, Backup, Login, Modo Carro e IA:**
+  - **Verificador automático de atualizações restaurado:** eliminado o loop infinito que impedia a checagem automática de novas versões na inicialização; instalação de APK movida para fora da Main Thread e suporte completo ao link de download do canal Canary.
+  - **Backup/M3U, Login e Monochrome:** snapshot SQLite consistente após `checkpoint()`, toasts na Main Thread, suporte a BOM UTF-8 em M3U, cancelamento de login do YouTube sem corromper `VisitorData`, e preservação da verificação WebView do Monochrome ao girar a tela.
+  - **Modo Carro e IA:** limite de erros com backoff exponencial no wake-word (sem empilhamento de `SpeechRecognizer`), timeout seguro no `CarConnectionReceiver`, proteção contra respostas HTML/proxy no serviço de IA e limite de metadados em arquivos FLAC malformados.
+
 ## 2.0.72
 - **Letras padronizadas em palavra por palavra e texto puro mais claro:**
   - **Prioridade real a palavra por palavra:** o `LyricsHelper` não interrompe mais cedo quando o provedor #1 devolve apenas frase inteira, consultando também o `Unison` na janela curta para preferir sincronização palavra por palavra sempre que disponível.

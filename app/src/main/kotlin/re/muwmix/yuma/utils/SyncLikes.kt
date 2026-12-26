@@ -7,6 +7,7 @@
 package re.muwmix.yuma.utils
 
 import androidx.room.withTransaction
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -46,77 +47,83 @@ constructor(
                 dislikeStore.setDislikedOptimistic(s.id, false)
             }
             state.syncScope.launch {
-                if (s.liked) {
-                    dislikeStore.setDisliked(s.id, false)
-                }
-                when (source) {
-                    LikeSource.SPOTIFY -> {
-                        val isSpotifyLikesSyncEnabled =
-                            state.context.dataStore.data
-                                .map { it[SpotifySyncLikesKey] ?: false }
-                                .first()
-                        if (isSpotifyLikesSyncEnabled) {
-                            SpotifySync.syncLikeForSong(
-                                state.context,
-                                state.database,
-                                s,
-                                s.likedSpotify,
-                                explicitSpotifyId,
-                            )
-                        }
+                try {
+                    if (s.liked) {
+                        dislikeStore.setDisliked(s.id, false)
                     }
-                    LikeSource.YTM -> {
-                        val isSpotifyLikesSyncEnabled =
-                            state.context.dataStore.data
-                                .map { it[SpotifySyncLikesKey] ?: false }
-                                .first()
-                        if (isSpotifyLikesSyncEnabled) {
-                            // Curtida feita no YTM: espelha no Spotify quando a faixa já tem match salvo.
-                            val explicitClean = LikeSourceResolver.extractCleanSpotifyId(explicitSpotifyId)
-                                ?.takeIf { it.length == 22 && it.all(Char::isLetterOrDigit) }
-                            val storedMatch = state.database.getSpotifyMatchByYouTubeId(s.id)
-                            val storedClean = LikeSourceResolver.extractCleanSpotifyId(storedMatch?.spotifyId)
-                                ?.takeIf { it.length == 22 && it.all(Char::isLetterOrDigit) }
-                            val targetSpotifyId = explicitClean ?: storedClean
-                            if (targetSpotifyId != null) {
-                                Timber.tag("SyncUtils").d("Mirroring YTM like to Spotify for %s -> %s (liked=%s)", s.id, targetSpotifyId, s.likedYtm)
+                    when (source) {
+                        LikeSource.SPOTIFY -> {
+                            val isSpotifyLikesSyncEnabled =
+                                state.context.dataStore.data
+                                    .map { it[SpotifySyncLikesKey] ?: false }
+                                    .first()
+                            if (isSpotifyLikesSyncEnabled) {
                                 SpotifySync.syncLikeForSong(
                                     state.context,
                                     state.database,
                                     s,
-                                    s.likedYtm,
-                                    targetSpotifyId,
+                                    s.likedSpotify,
+                                    explicitSpotifyId,
                                 )
-                            } else if (storedMatch != null) {
-                                Timber.tag("SyncUtils").w("Skipping Spotify mirror for YTM song %s - invalid stored spotifyId=%s", s.id, storedMatch.spotifyId)
                             }
                         }
-                        if (!state.isLoggedIn() || !state.isYtmSyncEnabled()) {
-                            Timber.tag("SyncUtils").w("Skipping likeSong - user not logged in or YTM sync disabled")
-                            return@launch
-                        }
-                        val gen = state.syncGeneration.get()
-                        if (!state.isSyncStillEnabled(gen)) return@launch
-
-                        state.markYtmLikeMutated(s.id)
-                        latestYtmLikeStates[s.id] = s.likedYtm
-                        val version = latestYtmLikeVersions
-                            .computeIfAbsent(s.id) { AtomicInteger(0) }
-                            .incrementAndGet()
-                        val mutex = ytmSongMutexes.computeIfAbsent(s.id) { Mutex() }
-
-                        mutex.withLock {
-                            if (!state.isSyncStillEnabled(gen)) return@withLock
-                            val currentVersion = latestYtmLikeVersions[s.id]?.get() ?: version
-                            if (version != currentVersion) return@withLock
-                            val targetLiked = latestYtmLikeStates[s.id] ?: s.likedYtm
-                            state.markYtmLikeMutated(s.id)
-                            YouTube.likeVideo(s.id, targetLiked)
-                                .onFailure { e ->
-                                    Timber.tag("SyncUtils").w(e, "Failed to sync YTM like for %s (liked=%s)", s.id, targetLiked)
+                        LikeSource.YTM -> {
+                            val isSpotifyLikesSyncEnabled =
+                                state.context.dataStore.data
+                                    .map { it[SpotifySyncLikesKey] ?: false }
+                                    .first()
+                            if (isSpotifyLikesSyncEnabled) {
+                                // Curtida feita no YTM: espelha no Spotify quando a faixa já tem match salvo.
+                                val explicitClean = LikeSourceResolver.extractCleanSpotifyId(explicitSpotifyId)
+                                    ?.takeIf { it.length == 22 && it.all(Char::isLetterOrDigit) }
+                                val storedMatch = state.database.getSpotifyMatchByYouTubeId(s.id)
+                                val storedClean = LikeSourceResolver.extractCleanSpotifyId(storedMatch?.spotifyId)
+                                    ?.takeIf { it.length == 22 && it.all(Char::isLetterOrDigit) }
+                                val targetSpotifyId = explicitClean ?: storedClean
+                                if (targetSpotifyId != null) {
+                                    Timber.tag("SyncUtils").d("Mirroring YTM like to Spotify for %s -> %s (liked=%s)", s.id, targetSpotifyId, s.likedYtm)
+                                    SpotifySync.syncLikeForSong(
+                                        state.context,
+                                        state.database,
+                                        s,
+                                        s.likedYtm,
+                                        targetSpotifyId,
+                                    )
+                                } else if (storedMatch != null) {
+                                    Timber.tag("SyncUtils").w("Skipping Spotify mirror for YTM song %s - invalid stored spotifyId=%s", s.id, storedMatch.spotifyId)
                                 }
+                            }
+                            if (!state.isLoggedIn() || !state.isYtmSyncEnabled()) {
+                                Timber.tag("SyncUtils").w("Skipping likeSong - user not logged in or YTM sync disabled")
+                                return@launch
+                            }
+                            val gen = state.syncGeneration.get()
+                            if (!state.isSyncStillEnabled(gen)) return@launch
+
+                            state.markYtmLikeMutated(s.id)
+                            latestYtmLikeStates[s.id] = s.likedYtm
+                            val version = latestYtmLikeVersions
+                                .computeIfAbsent(s.id) { AtomicInteger(0) }
+                                .incrementAndGet()
+                            val mutex = ytmSongMutexes.computeIfAbsent(s.id) { Mutex() }
+
+                            mutex.withLock {
+                                if (!state.isSyncStillEnabled(gen)) return@withLock
+                                val currentVersion = latestYtmLikeVersions[s.id]?.get() ?: version
+                                if (version != currentVersion) return@withLock
+                                val targetLiked = latestYtmLikeStates[s.id] ?: s.likedYtm
+                                state.markYtmLikeMutated(s.id)
+                                YouTube.likeVideo(s.id, targetLiked)
+                                    .onFailure { e ->
+                                        Timber.tag("SyncUtils").w(e, "Failed to sync YTM like for %s (liked=%s)", s.id, targetLiked)
+                                    }
+                            }
                         }
                     }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Timber.tag("SyncUtils").e(e, "likeSong failed for %s", s.id)
                 }
             }
         }
@@ -129,56 +136,62 @@ constructor(
             Timber.tag("SyncUtils").i("SyncLikes: dislikeSong start songId=%s disliked=%s", songId, disliked)
             dislikeStore.setDislikedOptimistic(songId, disliked)
             state.syncScope.launch {
-                dislikeStore.setDisliked(songId, disliked)
-                val isLocal = songId.isLocalMediaId()
-                val isSpotify = LikeSourceResolver.isSpotifyId(songId, isLocal)
-                if (disliked) {
-                    state.database.withTransaction {
-                        val entity = getSongById(songId)?.song
-                        if (entity != null && (entity.liked || entity.likedYtm || entity.likedSpotify)) {
-                            update(
-                                entity.copy(
-                                    liked = false,
-                                    likedYtm = false,
-                                    likedSpotify = false,
-                                    likedDate = null,
-                                ),
-                            )
-                            Timber.tag("SyncUtils").i("SyncLikes: cleared local like for songId=%s", songId)
+                try {
+                    dislikeStore.setDisliked(songId, disliked)
+                    val isLocal = songId.isLocalMediaId()
+                    val isSpotify = LikeSourceResolver.isSpotifyId(songId, isLocal)
+                    if (disliked) {
+                        state.database.withTransaction {
+                            val entity = getSongById(songId)?.song
+                            if (entity != null && (entity.liked || entity.likedYtm || entity.likedSpotify)) {
+                                update(
+                                    entity.copy(
+                                        liked = false,
+                                        likedYtm = false,
+                                        likedSpotify = false,
+                                        likedDate = null,
+                                    ),
+                                )
+                                Timber.tag("SyncUtils").i("SyncLikes: cleared local like for songId=%s", songId)
+                            }
                         }
                     }
-                }
-                if (isLocal || isSpotify) return@launch
-                if (!state.isLoggedIn() || !state.isYtmSyncEnabled()) {
-                    Timber.tag("SyncUtils").w("Skipping dislikeSong - user not logged in or YTM sync disabled")
-                    return@launch
-                }
-                val gen = state.syncGeneration.get()
-                if (!state.isSyncStillEnabled(gen)) return@launch
+                    if (isLocal || isSpotify) return@launch
+                    if (!state.isLoggedIn() || !state.isYtmSyncEnabled()) {
+                        Timber.tag("SyncUtils").w("Skipping dislikeSong - user not logged in or YTM sync disabled")
+                        return@launch
+                    }
+                    val gen = state.syncGeneration.get()
+                    if (!state.isSyncStillEnabled(gen)) return@launch
 
-                state.markYtmLikeMutated(songId)
-                val version = latestYtmLikeVersions
-                    .computeIfAbsent(songId) { AtomicInteger(0) }
-                    .incrementAndGet()
-                val mutex = ytmSongMutexes.computeIfAbsent(songId) { Mutex() }
-
-                mutex.withLock {
-                    if (!state.isSyncStillEnabled(gen)) return@withLock
-                    val currentVersion = latestYtmLikeVersions[songId]?.get() ?: version
-                    if (version != currentVersion) return@withLock
                     state.markYtmLikeMutated(songId)
-                    val result = if (disliked) {
-                        YouTube.dislikeVideo(songId)
-                    } else {
-                        YouTube.likeVideo(songId, like = false)
+                    val version = latestYtmLikeVersions
+                        .computeIfAbsent(songId) { AtomicInteger(0) }
+                        .incrementAndGet()
+                    val mutex = ytmSongMutexes.computeIfAbsent(songId) { Mutex() }
+
+                    mutex.withLock {
+                        if (!state.isSyncStillEnabled(gen)) return@withLock
+                        val currentVersion = latestYtmLikeVersions[songId]?.get() ?: version
+                        if (version != currentVersion) return@withLock
+                        state.markYtmLikeMutated(songId)
+                        val result = if (disliked) {
+                            YouTube.dislikeVideo(songId)
+                        } else {
+                            YouTube.likeVideo(songId, like = false)
+                        }
+                        result
+                            .onSuccess {
+                                Timber.tag("SyncUtils").i("SyncLikes: synced YTM dislike songId=%s disliked=%s", songId, disliked)
+                            }
+                            .onFailure { e ->
+                                Timber.tag("SyncUtils").w(e, "Failed to sync YTM dislike for %s (disliked=%s)", songId, disliked)
+                            }
                     }
-                    result
-                        .onSuccess {
-                            Timber.tag("SyncUtils").i("SyncLikes: synced YTM dislike songId=%s disliked=%s", songId, disliked)
-                        }
-                        .onFailure { e ->
-                            Timber.tag("SyncUtils").w(e, "Failed to sync YTM dislike for %s (disliked=%s)", songId, disliked)
-                        }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Timber.tag("SyncUtils").e(e, "dislikeSong failed for %s", songId)
                 }
             }
         }
@@ -187,45 +200,51 @@ constructor(
             val nonLocal = songs.filterNot { it.isLocal }.distinctBy { it.id }
             if (nonLocal.isEmpty()) return
             state.syncScope.launch {
-                val (spotifyTargets, ytmTargets) = if (source != null) {
-                    when (source) {
-                        LikeSource.SPOTIFY -> nonLocal to emptyList<SongEntity>()
-                        LikeSource.YTM -> emptyList<SongEntity>() to nonLocal
+                try {
+                    val (spotifyTargets, ytmTargets) = if (source != null) {
+                        when (source) {
+                            LikeSource.SPOTIFY -> nonLocal to emptyList<SongEntity>()
+                            LikeSource.YTM -> emptyList<SongEntity>() to nonLocal
+                        }
+                    } else {
+                        nonLocal.partition { s ->
+                            LikeSourceResolver.isSpotifyId(s.id, s.isLocal)
+                        }
                     }
-                } else {
-                    nonLocal.partition { s ->
-                        LikeSourceResolver.isSpotifyId(s.id, s.isLocal)
-                    }
-                }
 
-                if (spotifyTargets.isNotEmpty()) {
-                    val isSpotifyLikesSyncEnabled =
-                        state.context.dataStore.data
-                            .map { it[SpotifySyncLikesKey] ?: false }
-                            .first()
-                    if (isSpotifyLikesSyncEnabled) {
-                        SpotifySync.syncLikeForSongs(state.context, state.database, spotifyTargets)
+                    if (spotifyTargets.isNotEmpty()) {
+                        val isSpotifyLikesSyncEnabled =
+                            state.context.dataStore.data
+                                .map { it[SpotifySyncLikesKey] ?: false }
+                                .first()
+                        if (isSpotifyLikesSyncEnabled) {
+                            SpotifySync.syncLikeForSongs(state.context, state.database, spotifyTargets)
+                        }
                     }
-                }
 
-                if (ytmTargets.isEmpty()) return@launch
+                    if (ytmTargets.isEmpty()) return@launch
 
-                if (!state.isLoggedIn() || !state.isYtmSyncEnabled()) {
-                    Timber.tag("SyncUtils").w("Skipping likeSongs - user not logged in or YTM sync disabled")
-                    return@launch
-                }
-                val gen = state.syncGeneration.get()
-                ytmTargets.chunked(8).forEach { batch ->
-                    if (!state.isSyncStillEnabled(gen)) return@launch
-                    coroutineScope {
-                        batch.map { song ->
-                            async {
-                                if (!state.isSyncStillEnabled(gen)) return@async
-                                state.markYtmLikeMutated(song.id)
-                                YouTube.likeVideo(song.id, song.likedYtm)
-                            }
-                        }.awaitAll()
+                    if (!state.isLoggedIn() || !state.isYtmSyncEnabled()) {
+                        Timber.tag("SyncUtils").w("Skipping likeSongs - user not logged in or YTM sync disabled")
+                        return@launch
                     }
+                    val gen = state.syncGeneration.get()
+                    ytmTargets.chunked(8).forEach { batch ->
+                        if (!state.isSyncStillEnabled(gen)) return@launch
+                        coroutineScope {
+                            batch.map { song ->
+                                async {
+                                    if (!state.isSyncStillEnabled(gen)) return@async
+                                    state.markYtmLikeMutated(song.id)
+                                    YouTube.likeVideo(song.id, song.likedYtm)
+                                }
+                            }.awaitAll()
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Timber.tag("SyncUtils").e(e, "likeSongs failed")
                 }
             }
         }

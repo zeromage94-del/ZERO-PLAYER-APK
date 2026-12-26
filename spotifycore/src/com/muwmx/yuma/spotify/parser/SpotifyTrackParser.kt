@@ -9,9 +9,9 @@ package re.muwmix.yuma.spotify.parser
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import re.muwmix.yuma.spotify.arr
+import re.muwmix.yuma.spotify.asObjOrNull
 import re.muwmix.yuma.spotify.int
 import re.muwmix.yuma.spotify.obj
 import re.muwmix.yuma.spotify.str
@@ -28,7 +28,7 @@ internal object SpotifyTrackParser {
     }
 
     fun parseGqlImages(sources: JsonArray?): List<SpotifyImage> =
-        sources?.mapNotNull { parseGqlImage(it.jsonObject) } ?: emptyList()
+        sources?.mapNotNull { it.asObjOrNull()?.let(::parseGqlImage) } ?: emptyList()
 
     fun parseGqlSimpleArtist(artistObj: JsonObject): SpotifySimpleArtist? {
         val uri = artistObj.str("uri") ?: return null
@@ -55,7 +55,7 @@ internal object SpotifyTrackParser {
         val artists =
             (
                 trackData.obj("artists")?.arr("items")?.mapNotNull { elem ->
-                    parseGqlSimpleArtist(elem.jsonObject)
+                    elem.asObjOrNull()?.let(::parseGqlSimpleArtist)
                 } ?: emptyList()
             ).ifEmpty { listOfNotNull(localFile?.artist?.let { SpotifySimpleArtist(name = it) }) }
 

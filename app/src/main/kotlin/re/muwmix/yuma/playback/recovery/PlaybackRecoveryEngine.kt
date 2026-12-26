@@ -36,6 +36,7 @@ class PlaybackRecoveryEngine(
 ) {
     interface PlayerActions : NetworkStallReviver.PlayerActions {
         val nextMediaItemIndex: Int
+        val mediaItemCount: Int
         fun findNextMediaItemById(mediaId: String): MediaItem?
         fun pause()
         fun registerRetryAttempt(mediaId: String): Boolean

@@ -7,8 +7,8 @@
 package re.muwmix.yuma.spotify.parser
 
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonObject
 import re.muwmix.yuma.spotify.arr
+import re.muwmix.yuma.spotify.asObjOrNull
 import re.muwmix.yuma.spotify.int
 import re.muwmix.yuma.spotify.obj
 import re.muwmix.yuma.spotify.str
@@ -34,7 +34,7 @@ internal object SpotifyHomeParser {
 
         val items =
             itemElements.mapNotNull { itemElem ->
-                parseHomeItem(itemElem.jsonObject)
+                itemElem.asObjOrNull()?.let(::parseHomeItem)
             }
 
         if (items.isEmpty()) return null
@@ -68,15 +68,15 @@ internal object SpotifyHomeParser {
                 .obj("images")
                 ?.arr("items")
                 ?.firstOrNull()
-                ?.jsonObject
+                ?.asObjOrNull()
         val images = SpotifyTrackParser.parseGqlImages(imageItem?.arr("sources"))
         val imageUrl = SpotifyEntityMapper.getBestImage(images)?.url ?: images.firstOrNull()?.url
         val colorHex = imageItem?.obj("extractedColors")?.obj("colorDark")?.str("hex")
         val madeFor =
             data
                 .arr("attributes")
-                ?.firstOrNull { it.jsonObject.str("key") == "madeFor.username" }
-                ?.jsonObject
+                ?.firstOrNull { it.asObjOrNull()?.str("key") == "madeFor.username" }
+                ?.asObjOrNull()
                 ?.str("value")
 
         return SpotifyHomeFeedItem.Playlist(
@@ -98,7 +98,7 @@ internal object SpotifyHomeParser {
         val uri = data.str("uri") ?: return null
         val artists =
             data.obj("artists")?.arr("items")?.mapNotNull {
-                SpotifyTrackParser.parseGqlSimpleArtist(it.jsonObject)
+                it.asObjOrNull()?.let(SpotifyTrackParser::parseGqlSimpleArtist)
             } ?: emptyList()
         val images = SpotifyTrackParser.parseGqlImages(data.obj("coverArt")?.arr("sources"))
         val imageUrl = SpotifyEntityMapper.getBestImage(images)?.url ?: images.firstOrNull()?.url
@@ -136,7 +136,7 @@ internal object SpotifyHomeParser {
             albumType = data.str("type")?.lowercase(),
             artists =
                 data.obj("artists")?.arr("items")?.mapNotNull {
-                    SpotifyTrackParser.parseGqlSimpleArtist(it.jsonObject)
+                    it.asObjOrNull()?.let(SpotifyTrackParser::parseGqlSimpleArtist)
                 } ?: emptyList(),
             images = SpotifyTrackParser.parseGqlImages(data.obj("coverArt")?.arr("sources")),
             releaseDate = data.obj("date")?.int("year")?.toString(),

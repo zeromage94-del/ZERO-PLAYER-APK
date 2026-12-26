@@ -20,10 +20,13 @@ import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -65,7 +68,13 @@ val Context.dataStore: DataStore<Preferences> by preferencesDataStore(
 )
 
 object PreferenceStore {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope =
+        CoroutineScope(
+            SupervisorJob() + Dispatchers.IO +
+                CoroutineExceptionHandler { _, throwable ->
+                    timber.log.Timber.tag("PreferenceStore").e(throwable, "Uncaught DataStore error")
+                },
+        )
     private val _prefs = MutableStateFlow<Preferences?>(null)
 
     @Volatile private var started = false
@@ -76,9 +85,13 @@ object PreferenceStore {
             if (started) return
             started = true
             scope.launch {
-                context.dataStore.data.collect { preferences ->
-                    _prefs.value = preferences
-                }
+                context.dataStore.data
+                    .catch { e ->
+                        timber.log.Timber.tag("PreferenceStore").e(e, "Failed collecting DataStore preferences")
+                    }
+                    .collect { preferences ->
+                        _prefs.value = preferences
+                    }
             }
         }
     }
@@ -90,8 +103,14 @@ object PreferenceStore {
         block: MutablePreferences.() -> Unit,
     ) {
         scope.launch {
-            dataStore.edit { prefs ->
-                prefs.block()
+            try {
+                dataStore.edit { prefs ->
+                    prefs.block()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                timber.log.Timber.tag("PreferenceStore").e(e, "Failed editing DataStore preferences")
             }
         }
     }

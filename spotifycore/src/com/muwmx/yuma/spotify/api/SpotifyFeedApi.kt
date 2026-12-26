@@ -17,6 +17,7 @@ import re.muwmix.yuma.spotify.Spotify.SpotifyException
 import re.muwmix.yuma.spotify.SpotifyGraphqlClient
 import re.muwmix.yuma.spotify.SpotifyParsers
 import re.muwmix.yuma.spotify.arr
+import re.muwmix.yuma.spotify.asObjOrNull
 import re.muwmix.yuma.spotify.int
 import re.muwmix.yuma.spotify.models.SpotifyAlbum
 import re.muwmix.yuma.spotify.models.SpotifyHomeFeed
@@ -69,7 +70,7 @@ object SpotifyFeedApi {
 
             val albums =
                 feedData.arr("items")?.mapNotNull { elem ->
-                    val content = elem.jsonObject.obj("content") ?: return@mapNotNull null
+                    val content = elem.asObjOrNull()?.obj("content") ?: return@mapNotNull null
                     if (content.str("__typename") != "AlbumResponseWrapper") return@mapNotNull null
                     val data = content.obj("data") ?: return@mapNotNull null
                     if (data.str("__typename") != "Album") return@mapNotNull null
@@ -81,7 +82,7 @@ object SpotifyFeedApi {
                         albumType = data.str("albumType")?.lowercase(),
                         artists =
                             data.obj("artists")?.arr("items")?.mapNotNull {
-                                SpotifyParsers.parseGqlSimpleArtist(it.jsonObject)
+                                it.asObjOrNull()?.let(SpotifyParsers::parseGqlSimpleArtist)
                             } ?: emptyList(),
                         images = SpotifyParsers.parseGqlImages(data.obj("coverArt")?.arr("sources")),
                         releaseDate = data.obj("date")?.str("isoString"),
@@ -151,7 +152,7 @@ object SpotifyFeedApi {
             SpotifyGraphqlClient.log("D", "spotifyHome: parsing ${sectionElements.size} raw sections")
             val sections =
                 sectionElements.mapNotNull { elem ->
-                    SpotifyParsers.parseHomeSection(elem.jsonObject)
+                    elem.asObjOrNull()?.let(SpotifyParsers::parseHomeSection)
                 }
             SpotifyGraphqlClient.log("D", "spotifyHome: parsed ${sections.size}/${sectionElements.size} sections successfully")
 

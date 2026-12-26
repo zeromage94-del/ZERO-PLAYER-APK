@@ -13,6 +13,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import re.muwmix.yuma.innertube.network.SharedHttpClient
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.net.InetSocketAddress
@@ -53,8 +54,8 @@ class RotatingProxyClient {
 
     private fun fetchProxyConfigs(): List<ProxyConfig> {
         val fetchClient =
-            OkHttpClient
-                .Builder()
+            SharedHttpClient
+                .newBuilder()
                 .connectTimeout(15, TimeUnit.SECONDS)
                 .readTimeout(20, TimeUnit.SECONDS)
                 .build()
@@ -92,8 +93,8 @@ class RotatingProxyClient {
 
     private fun isProxyUsableForYouTubeMusic(config: ProxyConfig): Boolean {
         val validationClient =
-            OkHttpClient
-                .Builder()
+            SharedHttpClient
+                .newBuilder()
                 .proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress.createUnresolved(config.host, config.port)))
                 .connectTimeout(PROXY_VALIDATION_CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                 .readTimeout(PROXY_VALIDATION_READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)

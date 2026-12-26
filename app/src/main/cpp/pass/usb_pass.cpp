@@ -331,15 +331,23 @@ public:
                     if (done->status == 0 && done->iso_frame_desc[0].status == 0) {
                         readFeedback(slot->bytes.data(), static_cast<int>(done->iso_frame_desc[0].actual_length));
                     }
-                    fillFeedback();
-                    submit(slot);
+                    bool shouldStop = false;
+                    {
+                        std::lock_guard<std::mutex> guard(lock);
+                        shouldStop = closing || !error.empty();
+                    }
+                    if (!shouldStop) {
+                        fillFeedback();
+                        submit(slot);
+                    }
+                    done = nullptr;
                     continue;
                 }
                 {
                     std::lock_guard<std::mutex> guard(lock);
                     if (slot->generation == generation) played += slot->musicFrames;
                     changed.notify_all();
-                    if (closing) continue;
+                    if (closing) { done = nullptr; continue; }
                 }
                 fill(slot);
                 if (!submit(slot)) { fail("the dac stopped taking packets"); break; }
@@ -355,8 +363,11 @@ public:
             if (feedbackSlot) any |= feedbackSlot->inFlight;
             if (!any) break;
             usbdevfs_urb *done = nullptr;
-            if (ioctl(fd, USBDEVFS_REAPURBNDELAY, &done) == 0 && done) {
+            int reaped = ioctl(fd, USBDEVFS_REAPURBNDELAY, &done);
+            if (reaped == 0 && done) {
                 static_cast<Slot *>(done->usercontext)->inFlight = false;
+            } else if (reaped < 0 && (errno == ENODEV || errno == ESHUTDOWN || errno == EBADF || errno == ENOENT)) {
+                break;
             } else {
                 usleep(5000);
             }
