@@ -118,6 +118,7 @@ class App :
             }
             return
         }
+        re.muwmix.yuma.utils.ShaderCacheGuard.clearIfFull(this)
         BotGuardTokenGenerator.initialize(this)
         PreferenceStore.start(this)
         // A MainActivity pede o banco na thread principal. Começar a abri-lo aqui, fora dela, adianta esse trabalho; é a
