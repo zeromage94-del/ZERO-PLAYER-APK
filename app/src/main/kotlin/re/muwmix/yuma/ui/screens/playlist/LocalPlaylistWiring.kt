@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastAny
 import androidx.media3.exoplayer.offline.Download
 import androidx.navigation.NavController
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -73,6 +74,7 @@ import re.muwmix.yuma.extensions.toMediaItem
 import re.muwmix.yuma.extensions.togglePlayPause
 import re.muwmix.yuma.innertube.YouTube
 import re.muwmix.yuma.innertube.models.SongItem
+import re.muwmix.yuma.innertube.pages.PlaylistPage
 import re.muwmix.yuma.innertube.utils.completed
 import re.muwmix.yuma.models.toMediaMetadata
 import re.muwmix.yuma.playback.PlayerConnection
@@ -86,6 +88,7 @@ import re.muwmix.yuma.download.DownloadUtil
 import re.muwmix.yuma.ui.component.MenuState
 import re.muwmix.yuma.ui.haptics.YumaHaptics
 import re.muwmix.yuma.ui.menu.SelectionSongMenu
+import re.muwmix.yuma.ui.menu.playlist.syncErrorDetail
 import re.muwmix.yuma.ui.menu.removeSongFromRemotePlaylist
 import re.muwmix.yuma.ui.utils.HeaderDownloadState
 import re.muwmix.yuma.ui.utils.activeDownloadIds
@@ -95,6 +98,7 @@ import re.muwmix.yuma.ui.utils.sendRemoveDownloads
 import re.muwmix.yuma.utils.LikeSourceResolver
 import sh.calvin.reorderable.ReorderableLazyListState
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import timber.log.Timber
 import java.time.LocalDateTime
 
 @Composable
@@ -326,30 +330,54 @@ fun syncLocalPlaylist(
     val pId = playlist?.id
     if (browseId != null && pId != null) {
         coroutineScope.launch(Dispatchers.IO) {
-            val playlistPage =
-                YouTube
-                    .playlist(browseId)
-                    .completed()
-                    .getOrNull() ?: return@launch
-            database.transaction {
-                clearPlaylist(pId)
-                playlistPage.songs
-                    .map(SongItem::toMediaMetadata)
-                    .onEach(::insert)
-                    .mapIndexed { position, song ->
-                        PlaylistSongMap(
-                            songId = song.id,
-                            playlistId = pId,
-                            position = position,
-                            setVideoId = song.setVideoId,
-                        )
-                    }.forEach(::insert)
+            val message =
+                try {
+                    val page = YouTube.playlist(browseId).completed().getOrThrow()
+                    if (replacePlaylistSongs(database, pId, page)) {
+                        context.getString(R.string.playlist_synced)
+                    } else {
+                        context.getString(R.string.playlist_sync_incomplete)
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Timber.e(e, "Failed to sync playlist %s", pId)
+                    context.getString(R.string.playlist_sync_failed, e.syncErrorDetail(context))
+                }
+            withContext(Dispatchers.Main) {
+                snackbarHostState.showSnackbar(message)
             }
         }
-        coroutineScope.launch(Dispatchers.Main) {
-            snackbarHostState.showSnackbar(context.getString(R.string.playlist_synced))
-        }
     }
+}
+
+/**
+ * Makes the local playlist match [page]. A page that failed midway leaves [PlaylistPage.isComplete] false: the songs
+ * it lacks were not removed on YouTube Music, so nothing changes and the result is false.
+ */
+internal suspend fun replacePlaylistSongs(
+    database: MusicDatabase,
+    playlistId: String,
+    page: PlaylistPage,
+): Boolean {
+    if (!page.isComplete) return false
+    database.withTransaction {
+        clearPlaylist(playlistId)
+        page.songs
+            .map(SongItem::toMediaMetadata)
+            .onEach { insert(it) }
+            .forEachIndexed { position, song ->
+                insert(
+                    PlaylistSongMap(
+                        songId = song.id,
+                        playlistId = playlistId,
+                        position = position,
+                        setVideoId = song.setVideoId,
+                    ),
+                )
+            }
+    }
+    return true
 }
 
 fun toggleLocalPlaylistLike(
@@ -437,16 +465,8 @@ fun updateLocalPlaylistCover(
 
 fun removeLocalPlaylistDownloads(
     context: Context,
-    database: MusicDatabase,
-    playlist: Playlist?,
     songs: List<PlaylistSong>,
-    editable: Boolean,
 ) {
-    if (!editable) {
-        database.transaction {
-            playlist?.id?.let { clearPlaylist(it) }
-        }
-    }
     sendRemoveDownloads(
         context = context,
         songIds = songs.map { it.song.id },
@@ -1066,7 +1086,6 @@ fun LocalPlaylistDialogsHost(
     onDismissDeletePlaylistDialog: () -> Unit,
     playlist: Playlist?,
     songs: List<PlaylistSong>,
-    editable: Boolean,
     database: MusicDatabase,
     coroutineScope: CoroutineScope,
     context: Context,
@@ -1089,7 +1108,7 @@ fun LocalPlaylistDialogsHost(
         playlistName = playlist?.playlist?.name,
         onDismiss = onDismissRemoveDownloadDialog,
         onConfirm = {
-            removeLocalPlaylistDownloads(context, database, playlist, songs, editable)
+            removeLocalPlaylistDownloads(context, songs)
         },
     )
     LocalPlaylistDeleteDialog(
@@ -1107,7 +1126,6 @@ fun LocalPlaylistDialogsHost(
     dialogState: LocalPlaylistDialogState,
     playlist: Playlist?,
     songs: List<PlaylistSong>,
-    editable: Boolean,
     database: MusicDatabase,
     coroutineScope: CoroutineScope,
     context: Context,
@@ -1124,7 +1142,6 @@ fun LocalPlaylistDialogsHost(
         onDismissDeletePlaylistDialog = { dialogState.showDelete = false },
         playlist = playlist,
         songs = songs,
-        editable = editable,
         database = database,
         coroutineScope = coroutineScope,
         context = context,

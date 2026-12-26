@@ -8,6 +8,7 @@ package re.muwmix.yuma.db
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.database.SQLException
 import android.database.sqlite.SQLiteDatabase
 import android.util.Log
 import androidx.core.content.contentValuesOf
@@ -80,6 +81,19 @@ private const val CURRENT_VERSION = 42
 /** `spotify:<id>` is a track still waiting for a YouTube match, so it can never be the match itself. */
 private fun isSpotifyPlaceholderId(songId: String): Boolean = songId.startsWith("spotify:")
 
+/**
+ * Nobody waits for a background write, so an SQLite error in it (no space left, a row deleted meanwhile) would
+ * reach the thread's handler and close the app. That write is lost and logged; any other exception is a bug and
+ * still surfaces.
+ */
+private inline fun logSqlFailure(write: () -> Unit) {
+    try {
+        write()
+    } catch (e: SQLException) {
+        Log.e(TAG, "Background database write failed", e)
+    }
+}
+
 class MusicDatabase(
     private val delegate: InternalDatabase,
 ) : LyricsDao by delegate.lyricsDao,
@@ -123,15 +137,17 @@ class MusicDatabase(
     fun query(block: MusicDatabase.() -> Unit) =
         with(delegate) {
             queryExecutor.execute {
-                block(this@MusicDatabase)
+                logSqlFailure { block(this@MusicDatabase) }
             }
         }
 
     fun transaction(block: MusicDatabase.() -> Unit) =
         with(delegate) {
             transactionExecutor.execute {
-                runInTransaction {
-                    block(this@MusicDatabase)
+                logSqlFailure {
+                    runInTransaction {
+                        block(this@MusicDatabase)
+                    }
                 }
             }
         }

@@ -370,7 +370,6 @@ fun LocalPlaylistScreen(
         dialogState = dialogState,
         playlist = playlist,
         songs = songs,
-        editable = editable,
         database = database,
         coroutineScope = viewModel.viewModelScope,
         context = context,
