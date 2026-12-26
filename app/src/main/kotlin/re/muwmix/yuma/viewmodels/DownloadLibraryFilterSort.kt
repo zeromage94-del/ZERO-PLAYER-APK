@@ -135,11 +135,13 @@ private fun badgePriority(badge: String): Int =
         else -> 0
     }
 
-/** How many songs are listed in Downloaded and the space they take. */
+/** How many songs are listed in Downloaded and the space they take (broken down by format). */
 @Immutable
 internal data class DownloadedSummary(
     val songCount: Int,
     val sizeBytes: Long,
+    val flacBytes: Long = 0L,
+    val youtubeBytes: Long = 0L,
 )
 
 internal fun downloadedSummaryOf(
@@ -148,9 +150,13 @@ internal fun downloadedSummaryOf(
 ): DownloadedSummary {
     // Playlists and albums repeat the songs of the song section.
     val songs = sections.firstOrNull { it.mediaType == DownloadMediaType.SONG }?.entries.orEmpty()
+    val youtubeBytes = songs.sumOf { it.sizeBytes }
+    val flacBytes = qobuzItems.sumOf { it.sizeBytes }
     return DownloadedSummary(
         songCount = songs.size + qobuzItems.size,
-        sizeBytes = songs.sumOf { it.sizeBytes } + qobuzItems.sumOf { it.sizeBytes },
+        sizeBytes = youtubeBytes + flacBytes,
+        flacBytes = flacBytes,
+        youtubeBytes = youtubeBytes,
     )
 }
 

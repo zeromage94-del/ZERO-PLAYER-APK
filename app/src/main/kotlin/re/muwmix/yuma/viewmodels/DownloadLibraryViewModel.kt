@@ -114,6 +114,13 @@ class DownloadLibraryViewModel
                 .catch { emit(0) }
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
+        /** IDs de faixas baixadas no YouTube por fallback do Qobuz (estado reativo fora da composição). */
+        val fallbackBadgeIds =
+            manageDownloads
+                .observeFallbackBadgeIds()
+                .catch { emit(emptySet()) }
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+
         val pendingQobuzRemoval = MutableStateFlow<List<re.muwmix.yuma.download.QobuzDownloadedItem>?>(null)
         @Volatile
         private var pendingSystemDeleteItems: List<QobuzDownloadedItem> = emptyList()
@@ -561,6 +568,78 @@ class DownloadLibraryViewModel
         fun remove(section: DownloadSectionUiModel) = runAction("section:${section.mediaType}") { manageDownloads.remove(section.songIds) }
 
         fun cancelQobuzQueue() = runAction("cancel:qobuz") { manageDownloads.cancelQobuzQueue() }
+
+        fun pauseQobuzQueue() = runAction("pause:qobuz") { manageDownloads.pauseQobuzQueue() }
+
+        fun resumeQobuzQueue() = runAction("resume:qobuz") { manageDownloads.resumeQobuzQueue() }
+
+        fun cancelQobuzTrack(songId: String) = runAction("cancel:qobuz:$songId") { manageDownloads.cancelQobuzTrack(songId) }
+
+        fun retryFailedQobuzTrack(songId: String) =
+            runAction("retry:qobuz:$songId") { manageDownloads.retryFailedQobuzTrack(songId) }
+
+        fun fallbackQobuzTrackToYouTube(item: re.muwmix.yuma.downloads.QobuzFailedItem) =
+            runAction("fallback:yt:${item.songId}") {
+                val ok = manageDownloads.fallbackQobuzTrackToYouTube(item)
+                if (!ok) {
+                    eventChannel.send(DownloadLibraryEvent.Message(R.string.download_action_failed))
+                }
+            }
+
+        fun dismissFailedQobuzTrack(songId: String) {
+            manageDownloads.dismissFailedQobuzTrack(songId)
+        }
+
+        fun playQobuzNext(item: QobuzDownloadedItem) {
+            viewModelScope.launch(Dispatchers.IO) {
+                val meta = qobuzMetadata(listOf(item)).firstOrNull() ?: return@launch
+                eventChannel.send(DownloadLibraryEvent.PlayNext(meta))
+            }
+        }
+
+        fun addQobuzToQueue(item: QobuzDownloadedItem) {
+            viewModelScope.launch(Dispatchers.IO) {
+                val meta = qobuzMetadata(listOf(item)).firstOrNull() ?: return@launch
+                eventChannel.send(DownloadLibraryEvent.AddToQueue(meta))
+            }
+        }
+
+        fun navigateToQobuzAlbum(item: QobuzDownloadedItem) {
+            viewModelScope.launch(Dispatchers.IO) {
+                val song = runCatching { database.getSongsByIds(listOf(item.songId)).firstOrNull() }.getOrNull()
+                val albumId = song?.album?.id ?: song?.song?.albumId
+                if (!albumId.isNullOrBlank()) {
+                    eventChannel.send(DownloadLibraryEvent.Navigate("album/$albumId"))
+                }
+            }
+        }
+
+        fun navigateToQobuzArtist(item: QobuzDownloadedItem) {
+            viewModelScope.launch(Dispatchers.IO) {
+                val song = runCatching { database.getSongsByIds(listOf(item.songId)).firstOrNull() }.getOrNull()
+                val artistId = song?.artists?.firstOrNull()?.id
+                if (!artistId.isNullOrBlank()) {
+                    eventChannel.send(DownloadLibraryEvent.Navigate("artist/$artistId"))
+                }
+            }
+        }
+
+        fun auditOfflineConsistency() =
+            runAction("audit:offline") {
+                val report = manageDownloads.auditOfflineConsistency() ?: return@runAction
+                downloadedTrackCatalog.refresh()
+                if (report.repaired == 0 && report.stalePartFilesRemoved == 0) {
+                    eventChannel.send(DownloadLibraryEvent.Message(R.string.downloads_clean_orphans_clean))
+                } else {
+                    eventChannel.send(
+                        DownloadLibraryEvent.MessageArgs(
+                            R.string.downloads_clean_orphans_result,
+                            report.repaired,
+                            report.stalePartFilesRemoved,
+                        ),
+                    )
+                }
+            }
 
         fun cancelAll() = runAction("cancel:all") { manageDownloads.cancelAll() }
 

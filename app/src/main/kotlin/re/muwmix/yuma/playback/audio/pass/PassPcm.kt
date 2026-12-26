@@ -50,6 +50,7 @@ internal object PassPcm {
         output: ByteBuffer,
         muted: Boolean,
         outChannels: Int = channels,
+        gain: Float = 1f,
     ): Boolean {
         input.order(ByteOrder.LITTLE_ENDIAN)
         output.order(ByteOrder.LITTLE_ENDIAN)
@@ -60,7 +61,12 @@ internal object PassPcm {
         val samples = frames * channels
         val floatScale = (1L shl (minOf(sourceBits, 24) - 1)).toDouble()
         val floatShift = 32 - minOf(sourceBits, 24)
-        var exact = true
+        val clampedGain = gain.coerceIn(0f, 1f)
+        val effectivelyMuted = muted || clampedGain <= 0.0001f
+        // Som Puro bit-clean: em ganho 1.0 (>= 0.9999f) nenhuma multiplicação toca as amostras PCM.
+        val applyGain = !effectivelyMuted && clampedGain < 0.9999f
+        val gainDouble = clampedGain.toDouble()
+        var exact = !applyGain
         repeat(samples) {
             val sample = when (encoding) {
                 C.ENCODING_PCM_16BIT -> input.short.toInt() shl 16
@@ -82,7 +88,17 @@ internal object PassPcm {
                     }
                 }
             }
-            repeat(copies) { put(output, if (muted) 0 else sample, outBits) }
+            val finalSample =
+                when {
+                    effectivelyMuted -> 0
+                    applyGain ->
+                        (sample.toDouble() * gainDouble)
+                            .roundToLong()
+                            .coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong())
+                            .toInt()
+                    else -> sample
+                }
+            repeat(copies) { put(output, finalSample, outBits) }
         }
         return exact
     }

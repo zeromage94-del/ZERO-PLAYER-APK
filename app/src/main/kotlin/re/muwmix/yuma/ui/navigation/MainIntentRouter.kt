@@ -170,6 +170,29 @@ class MainIntentRouter(
     ) {
         if (intent == null) return
 
+        if (intent.getBooleanExtra(re.muwmix.yuma.car.CarConnectionNotification.EXTRA_CAR_PLAY_NOW, false)) {
+            intent.removeExtra(re.muwmix.yuma.car.CarConnectionNotification.EXTRA_CAR_PLAY_NOW)
+            re.muwmix.yuma.car.CarConnectionNotification.dismiss(activity)
+            re.muwmix.yuma.car.CarMode.onCarConnected()
+            startMusicServiceSafely()
+            activity.lifecycleScope.launch {
+                val connection = serviceBinding.playerConnection ?: run {
+                    repeat(20) {
+                        delay(100)
+                        serviceBinding.playerConnection?.let { return@run it }
+                    }
+                    null
+                } ?: return@launch
+                if (awaitRestorablePlayback(connection)) {
+                    val p = connection.player
+                    if (p.playbackState == androidx.media3.common.Player.STATE_ENDED) p.seekToDefaultPosition()
+                    if (p.playbackState == androidx.media3.common.Player.STATE_IDLE) p.prepare()
+                    if (!p.playWhenReady) p.play()
+                }
+            }
+            return
+        }
+
         intent.getStringExtra("navigate_to")?.takeIf { it.isNotBlank() }?.let { route ->
             intent.removeExtra("navigate_to")
             if (AppSecurityPolicies.isAllowedExternalNavigateToRoute(route)) {

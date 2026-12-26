@@ -63,10 +63,13 @@ fun LibraryCheckSection() {
             pendingQuarantineResult = null
             if (pending != null) {
                 val msg = if (activityResult.resultCode == Activity.RESULT_OK) {
-                    "${pending.totalHandled} arquivo(s) movido(s) para \"_Revisar (Zero Player)\"" +
-                        if (pending.failed > 0) " (${pending.failed} falha(s))" else ""
+                    if (pending.failed > 0) {
+                        context.getString(R.string.settings_library_check_quarantine_ok_with_fail, pending.totalHandled, pending.failed)
+                    } else {
+                        context.getString(R.string.settings_library_check_quarantine_ok, pending.totalHandled)
+                    }
                 } else {
-                    "${pending.moved} movido(s); ${pending.copiedPendingDelete} copiado(s) para revisão mantendo o original"
+                    context.getString(R.string.settings_library_check_quarantine_partial, pending.moved, pending.copiedPendingDelete)
                 }
                 Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
             }
@@ -98,8 +101,8 @@ fun LibraryCheckSection() {
         }
         item {
             SwitchPreference(
-                title = { Text("Baixar letra sincronizada (.lrc) junto") },
-                description = "Busca e salva a letra automaticamente com cada FLAC para uso 100% offline.",
+                title = { Text(stringResource(R.string.settings_auto_lyrics_flac_title)) },
+                description = stringResource(R.string.settings_auto_lyrics_flac_desc),
                 icon = { Icon(painterResource(R.drawable.lyrics), contentDescription = null) },
                 checked = autoLyrics,
                 onCheckedChange = onAutoLyrics,
@@ -107,8 +110,8 @@ fun LibraryCheckSection() {
         }
         item {
             SwitchPreference(
-                title = { Text("Remover cópia YouTube após upgrade FLAC") },
-                description = "Ao baixar em FLAC, apaga automaticamente cópias antigas do YouTube, MP3 e FLAC 16-bit substituídas por 24-bit.",
+                title = { Text(stringResource(R.string.settings_remove_yt_after_flac_title)) },
+                description = stringResource(R.string.settings_remove_yt_after_flac_desc),
                 icon = { Icon(painterResource(R.drawable.delete), contentDescription = null) },
                 checked = removeYtAfterUpgrade,
                 onCheckedChange = onRemoveYtAfterUpgrade,
@@ -116,8 +119,8 @@ fun LibraryCheckSection() {
         }
         item {
             SwitchPreference(
-                title = { Text("Manter FLAC 16-bit já baixado") },
-                description = "No modo Hi-Res, pula faixas que já estão em FLAC 16-bit sem rebaixar para 24-bit.",
+                title = { Text(stringResource(R.string.settings_keep_16bit_flac_title)) },
+                description = stringResource(R.string.settings_keep_16bit_flac_desc),
                 icon = { Icon(painterResource(R.drawable.offline), contentDescription = null) },
                 checked = keep16BitFlac,
                 onCheckedChange = onKeep16BitFlac,
@@ -125,11 +128,17 @@ fun LibraryCheckSection() {
         }
     }
 
-    PreferenceGroup(title = "Verificação da biblioteca") {
+    PreferenceGroup(title = stringResource(R.string.settings_library_check_group)) {
         item {
             PreferenceEntry(
-                title = { Text(if (running) "Verificando…" else "Verificar biblioteca") },
-                description = "Procura faixas repetidas, arquivos vazios ou corrompidos e mostra a qualidade real de cada FLAC. Nada é apagado.",
+                title = {
+                    Text(
+                        stringResource(
+                            if (running) R.string.settings_library_check_running else R.string.settings_library_check_title,
+                        ),
+                    )
+                },
+                description = stringResource(R.string.settings_library_check_desc),
                 icon = { Icon(painterResource(R.drawable.manage_search), contentDescription = null) },
                 isEnabled = !running,
                 onClick = {
@@ -138,7 +147,7 @@ fun LibraryCheckSection() {
                         report = runCatchingCancellable { scanner.scan() }.getOrNull()
                         running = false
                         if (report == null) {
-                            Toast.makeText(context, "Não foi possível ler a pasta de downloads", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.settings_library_check_error), Toast.LENGTH_SHORT).show()
                         }
                     }
                 },
@@ -146,8 +155,14 @@ fun LibraryCheckSection() {
         }
         item {
             PreferenceEntry(
-                title = { Text(if (running) "Verificando…" else "Auditar consistência offline") },
-                description = "Confere se todas as músicas marcadas como baixadas têm arquivo íntegro no aparelho e corrige registros órfãos no banco.",
+                title = {
+                    Text(
+                        stringResource(
+                            if (running) R.string.settings_library_check_running else R.string.settings_offline_audit_title,
+                        ),
+                    )
+                },
+                description = stringResource(R.string.settings_offline_audit_desc),
                 icon = { Icon(painterResource(R.drawable.offline), contentDescription = null) },
                 isEnabled = !running,
                 onClick = {
@@ -172,7 +187,7 @@ fun LibraryCheckSection() {
                         }
                         running = false
                         if (auditReport == null) {
-                            Toast.makeText(context, "Não foi possível auditar o banco offline", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.settings_offline_audit_error), Toast.LENGTH_SHORT).show()
                         }
                     }
                 },
@@ -182,25 +197,28 @@ fun LibraryCheckSection() {
 
     auditReport?.let { currentAudit ->
         ActionPromptDialog(
-            title = "Consistência offline",
+            title = stringResource(R.string.settings_offline_audit_dialog_title),
             onDismiss = { auditReport = null },
             onCancel = { auditReport = null },
             onConfirm = { auditReport = null },
             content = {
                 Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
-                    Text("${currentAudit.checked} faixas marcadas como offline verificadas", style = MaterialTheme.typography.titleSmall)
-                    Text("• Íntegras: ${currentAudit.valid}")
-                    Text("• Registros órfãos corrigidos: ${currentAudit.repaired}")
+                    Text(
+                        stringResource(R.string.settings_offline_audit_checked, currentAudit.checked),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    Text(stringResource(R.string.settings_offline_audit_valid, currentAudit.valid))
+                    Text(stringResource(R.string.settings_offline_audit_repaired, currentAudit.repaired))
                     if (currentAudit.stalePartFilesRemoved > 0) {
-                        Text("• Temporários (.part) antigos removidos: ${currentAudit.stalePartFilesRemoved}")
+                        Text(stringResource(R.string.settings_offline_audit_parts_removed, currentAudit.stalePartFilesRemoved))
                     }
                     if (currentAudit.orphanedTitles.isNotEmpty()) {
                         Text(" ")
-                        Text("Corrigidas (sem arquivo válido no disco):", style = MaterialTheme.typography.titleSmall)
+                        Text(stringResource(R.string.settings_offline_audit_repaired_header), style = MaterialTheme.typography.titleSmall)
                         currentAudit.orphanedTitles.take(30).forEach { title -> Text("• $title") }
                     } else {
                         Text(" ")
-                        Text("Banco 100% consistente com os arquivos baixados.", style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.settings_offline_audit_all_good), style = MaterialTheme.typography.bodySmall)
                     }
                 }
             },
@@ -210,7 +228,7 @@ fun LibraryCheckSection() {
     val current = report ?: return
     val review = current.toReview
     ActionPromptDialog(
-        title = "Resultado da verificação",
+        title = stringResource(R.string.settings_library_check_result_title),
         onDismiss = { report = null },
         onCancel = { report = null },
         onConfirm = {
@@ -230,12 +248,12 @@ fun LibraryCheckSection() {
                         quarantineDeleteLauncher.launch(IntentSenderRequest.Builder(sender).build())
                     } else {
                         val details = buildString {
-                            append("${result.moved} arquivo(s) movido(s) para \"_Revisar (Zero Player)\"")
+                            append(context.getString(R.string.settings_library_check_quarantine_ok, result.moved))
                             if (result.copiedPendingDelete > 0) {
-                                append(" · ${result.copiedPendingDelete} copiado(s) (original mantido)")
+                                append(context.getString(R.string.settings_library_check_quarantine_copied, result.copiedPendingDelete))
                             }
                             if (result.failed > 0) {
-                                append(" · ${result.failed} falha(s)")
+                                append(context.getString(R.string.settings_library_check_quarantine_failed_suffix, result.failed))
                             }
                         }
                         Toast.makeText(context, details, Toast.LENGTH_LONG).show()
@@ -245,14 +263,20 @@ fun LibraryCheckSection() {
         },
         content = {
             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                Text("${current.tracks.size} faixas FLAC verificadas", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    stringResource(R.string.settings_library_check_tracks_checked, current.tracks.size),
+                    style = MaterialTheme.typography.titleSmall,
+                )
                 current.qualitySummary.forEach { (label, n) -> Text("• $label: $n") }
                 Text(" ")
-                Text("Repetidas: ${current.duplicateDecisions.size} grupo(s)", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    stringResource(R.string.settings_library_check_duplicates_count, current.duplicateDecisions.size),
+                    style = MaterialTheme.typography.titleSmall,
+                )
                 if (current.reclaimableBytes > 0L) {
-                    val mb = current.reclaimableBytes / (1024.0 * 1024.0)
+                    val mb = "%.1f".format(current.reclaimableBytes / (1024.0 * 1024.0))
                     Text(
-                        "Espaço liberado ao mover extras/quebrados para revisão: ${"%.1f".format(mb)} MB (nenhuma cópia única é removida)",
+                        stringResource(R.string.settings_library_check_reclaimable, mb),
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -264,12 +288,18 @@ fun LibraryCheckSection() {
                         val exMb = "%.1f MB".format(extra.size / (1024.0 * 1024.0))
                         "${extra.path.substringAfterLast('/')} ($exMb)"
                     }
-                    Text("• Manter: $keepName [$keepQual · $keepMb]")
-                    Text("  Mover p/ revisão: $extrasText — ${dec.reason}", style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.settings_library_check_keep, keepName, keepQual, keepMb))
+                    Text(
+                        stringResource(R.string.settings_library_check_move_review, extrasText, dec.reason),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 }
                 Text(" ")
-                Text("Com problema: ${current.broken.size}", style = MaterialTheme.typography.titleSmall)
-                current.broken.take(30).forEach { Text("• ${it.path} — ${problemLabel(it.problem)}") }
+                Text(
+                    stringResource(R.string.settings_library_check_broken_count, current.broken.size),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                current.broken.take(30).forEach { Text("• ${it.path} — ${stringResource(problemLabelRes(it.problem))}") }
                 if (current.broken.isNotEmpty()) {
                     androidx.compose.material3.FilledTonalButton(
                         onClick = {
@@ -293,23 +323,29 @@ fun LibraryCheckSection() {
                             }
                             Toast.makeText(
                                 context,
-                                "${brokenTracks.size} faixa(s) corrompida(s) reenfileirada(s) para rebaixar em FLAC",
+                                context.getString(R.string.settings_library_check_redownload_toast, brokenTracks.size),
                                 Toast.LENGTH_LONG,
                             ).show()
                         },
                     ) {
-                        Text("Rebaixar ${current.broken.size} corrompido(s) em FLAC")
+                        Text(stringResource(R.string.settings_library_check_redownload_broken, current.broken.size))
                     }
                 }
                 if (current.spectralChecked > 0) {
                     Text(" ")
-                    Text("Possível FLAC falso: ${current.suspicious.size} de ${current.spectralChecked}", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        stringResource(R.string.settings_library_check_suspicious, current.suspicious.size, current.spectralChecked),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
                     current.suspicious.take(30).forEach { (t, r) -> Text("• ${t.path.substringAfterLast('/')} — ${r.verdict}") }
                 }
                 Text(" ")
                 Text(
-                    if (review.isEmpty()) "Tudo certo, nada para revisar."
-                    else "Confirmar move ${review.size} arquivo(s) para a pasta \"_Revisar (Zero Player)\" (mantém a melhor cópia de cada repetida).",
+                    if (review.isEmpty()) {
+                        stringResource(R.string.settings_library_check_all_ok)
+                    } else {
+                        stringResource(R.string.settings_library_check_confirm_move, review.size)
+                    },
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -317,11 +353,12 @@ fun LibraryCheckSection() {
     )
 }
 
-private fun problemLabel(p: re.muwmix.yuma.download.LibraryCheck.Problem): String = when (p) {
-    re.muwmix.yuma.download.LibraryCheck.Problem.EMPTY -> "vazio"
-    re.muwmix.yuma.download.LibraryCheck.Problem.TOO_SMALL -> "pequeno demais (download interrompido?)"
-    re.muwmix.yuma.download.LibraryCheck.Problem.NOT_FLAC -> "não é FLAC de verdade"
-    re.muwmix.yuma.download.LibraryCheck.Problem.BAD_STREAMINFO -> "cabeçalho FLAC inválido"
-    re.muwmix.yuma.download.LibraryCheck.Problem.TRUNCATED -> "truncado / incompleto (arquivo menor que a duração)"
-    re.muwmix.yuma.download.LibraryCheck.Problem.OK -> "ok"
+@androidx.annotation.StringRes
+private fun problemLabelRes(p: re.muwmix.yuma.download.LibraryCheck.Problem): Int = when (p) {
+    re.muwmix.yuma.download.LibraryCheck.Problem.EMPTY -> R.string.library_problem_empty
+    re.muwmix.yuma.download.LibraryCheck.Problem.TOO_SMALL -> R.string.library_problem_too_small
+    re.muwmix.yuma.download.LibraryCheck.Problem.NOT_FLAC -> R.string.library_problem_not_flac
+    re.muwmix.yuma.download.LibraryCheck.Problem.BAD_STREAMINFO -> R.string.library_problem_bad_streaminfo
+    re.muwmix.yuma.download.LibraryCheck.Problem.TRUNCATED -> R.string.library_problem_truncated
+    re.muwmix.yuma.download.LibraryCheck.Problem.OK -> R.string.library_problem_ok
 }

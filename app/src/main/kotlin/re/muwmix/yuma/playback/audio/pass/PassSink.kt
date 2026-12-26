@@ -25,6 +25,8 @@ class PassSink(private val pass: AudioPass) : AudioSink {
     private var skipSilence = false
     private var playing = false
     private var muted = false
+    @Volatile
+    private var volume = 1f
 
     private var input: Format? = null
     private var source: Format? = null
@@ -113,11 +115,21 @@ class PassSink(private val pass: AudioPass) : AudioSink {
         val size = frames * output.channels * output.bits / 8
         val out = scratch?.takeIf { it.capacity() >= size } ?: ByteBuffer.allocateDirect(maxOf(size, 16_384)).order(ByteOrder.LITTLE_ENDIAN).also { scratch = it }
         out.clear()
-        val wasExact = PassPcm.convert(input, format.pcmEncoding, format.channelCount, sourceBits, output.bits, out, muted, output.channels)
+        val wasExact = PassPcm.convert(
+            input = input,
+            encoding = format.pcmEncoding,
+            channels = format.channelCount,
+            sourceBits = sourceBits,
+            outBits = output.bits,
+            output = out,
+            muted = muted,
+            outChannels = output.channels,
+            gain = volume,
+        )
         out.flip()
-        if (!wasExact && exact) {
-            exact = false
-            pass.playing(output, sourceBits, source, false)
+        if (wasExact != exact) {
+            exact = wasExact
+            pass.playing(output, sourceBits, source, exact)
         }
         return out
     }
@@ -203,7 +215,9 @@ class PassSink(private val pass: AudioPass) : AudioSink {
     }
 
     override fun setVolume(volume: Float) {
-        muted = volume <= 0.0001f
+        val clamped = volume.coerceIn(0f, 1f)
+        this.volume = clamped
+        muted = clamped <= 0.0001f
     }
 
     override fun setListener(listener: AudioSink.Listener) {

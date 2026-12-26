@@ -115,6 +115,7 @@ internal fun unfinishedDownloadIds(
 
 /** Cancels the whole Qobuz queue, including playlists that are still adding tracks to it. */
 internal suspend fun cancelQobuzDownloads(context: Context) {
+    FlacQueueState.clearPaused(context)
     val workManager = WorkManager.getInstance(context)
     val notifications = NotificationManagerCompat.from(context)
     notifications.cancelQobuz()

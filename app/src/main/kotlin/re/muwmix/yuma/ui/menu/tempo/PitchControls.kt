@@ -152,7 +152,7 @@ internal fun PitchControls(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.remove),
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.content_desc_decrease_pitch),
                     )
                 }
 
@@ -180,7 +180,7 @@ internal fun PitchControls(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.add),
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.content_desc_increase_pitch),
                     )
                 }
             }

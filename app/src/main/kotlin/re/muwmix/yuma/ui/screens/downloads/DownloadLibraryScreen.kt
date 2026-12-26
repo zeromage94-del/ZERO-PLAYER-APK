@@ -108,6 +108,12 @@ fun DownloadLibraryScreen(
                     snackbarHostState.showSnackbar(navController.context.getString(event.messageRes))
                 }
 
+                is DownloadLibraryEvent.MessageArgs -> {
+                    snackbarHostState.showSnackbar(
+                        navController.context.getString(event.messageRes, event.arg1, event.arg2),
+                    )
+                }
+
                 is DownloadLibraryEvent.Navigate -> {
                     navController.navigate(event.route)
                 }
@@ -120,6 +126,14 @@ fun DownloadLibraryScreen(
                             startIndex = event.startIndex,
                         ),
                     )
+                }
+
+                is DownloadLibraryEvent.PlayNext -> {
+                    playerConnection?.playNext(event.metadata.toMediaItem())
+                }
+
+                is DownloadLibraryEvent.AddToQueue -> {
+                    playerConnection?.addToQueue(event.metadata.toMediaItem())
                 }
 
                 is DownloadLibraryEvent.RequestSystemDelete -> {
@@ -270,7 +284,11 @@ private fun DownloadLibraryScreenContent(
                 val downloadedSections = (state as? DownloadLibraryScreenState.Success)?.library?.downloadedSections.orEmpty()
                 val progressSections = (state as? DownloadLibraryScreenState.Success)?.library?.progressSections.orEmpty()
                 val youtubeCodecLabels by viewModel.youtubeCodecLabels.collectAsStateWithLifecycle()
-                androidx.compose.runtime.CompositionLocalProvider(LocalYoutubeCodecLabels provides youtubeCodecLabels) {
+                val fallbackBadgeIds by viewModel.fallbackBadgeIds.collectAsStateWithLifecycle()
+                androidx.compose.runtime.CompositionLocalProvider(
+                    LocalYoutubeCodecLabels provides youtubeCodecLabels,
+                    LocalFallbackBadgeIds provides fallbackBadgeIds,
+                ) {
                     DownloadPager(
                         pagerState = pagerState,
                         query = query,
@@ -325,8 +343,25 @@ private fun DownloadPager(
     val youtubeUpgradeIds by viewModel.youtubeUpgradeIds.collectAsStateWithLifecycle()
     val upgradeCandidateIds = fallbackUpgradeIds.ifEmpty { youtubeUpgradeIds }
     val canDownloadFlac = re.muwmix.yuma.utils.rememberCanDownloadFlac()
+    val context = androidx.compose.ui.platform.LocalContext.current
     var showUpgradeConfirm by remember { mutableStateOf(false) }
+    var detailsItem by remember { mutableStateOf<re.muwmix.yuma.download.QobuzDownloadedItem?>(null) }
+    var addToPlaylistItem by remember { mutableStateOf<re.muwmix.yuma.download.QobuzDownloadedItem?>(null) }
     val (removeYtAfterUpgrade, onRemoveYtAfterUpgrade) = rememberPreference(RemoveYoutubeCopyAfterFlacUpgradeKey, true)
+    detailsItem?.let { item ->
+        QobuzFileDetailsDialog(
+            item = item,
+            onDismiss = { detailsItem = null },
+        )
+    }
+    addToPlaylistItem?.let { item ->
+        re.muwmix.yuma.ui.menu.AddToPlaylistDialog(
+            isVisible = true,
+            allowSyncing = false,
+            onGetSong = { listOf(item.songId) },
+            onDismiss = { addToPlaylistItem = null },
+        )
+    }
     if (showUpgradeConfirm && upgradeCandidateIds.isNotEmpty()) {
         AlertDialog(
             onDismissRequest = { showUpgradeConfirm = false },
@@ -412,9 +447,35 @@ private fun DownloadPager(
             },
             onPlayQobuzAlbum = viewModel::playQobuzAlbum,
             onPlayQobuz = viewModel::playQobuz,
+            onPlayQobuzNext = viewModel::playQobuzNext,
+            onAddQobuzToQueue = viewModel::addQobuzToQueue,
+            onAddQobuzToPlaylist = { addToPlaylistItem = it },
+            onGoToQobuzAlbum = viewModel::navigateToQobuzAlbum,
+            onGoToQobuzArtist = viewModel::navigateToQobuzArtist,
+            onShareQobuz = { item ->
+                val uri = item.fileUri ?: return@DownloadSections
+                val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                    type = "audio/*"
+                    putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                    putExtra(android.content.Intent.EXTRA_SUBJECT, item.title)
+                    addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                runCatching {
+                    context.startActivity(
+                        android.content.Intent.createChooser(shareIntent, context.getString(R.string.share)),
+                    )
+                }
+            },
+            onShowQobuzDetails = { detailsItem = it },
             onRemoveQobuz = viewModel::requestRemoveQobuz,
             qobuzQueue = qobuzQueue,
             notMetRequirements = notMetRequirements,
+            onPauseQobuzQueue = viewModel::pauseQobuzQueue,
+            onResumeQobuzQueue = viewModel::resumeQobuzQueue,
+            onCancelQobuzTrack = viewModel::cancelQobuzTrack,
+            onRetryFailedQobuzTrack = { viewModel.retryFailedQobuzTrack(it.songId) },
+            onFallbackQobuzTrackToYouTube = viewModel::fallbackQobuzTrackToYouTube,
+            onDismissFailedQobuzTrack = { viewModel.dismissFailedQobuzTrack(it.songId) },
             onCancelQobuzQueue = viewModel::cancelQobuzQueue,
             onCancelAll = viewModel::cancelAll,
             batch = batch,
@@ -424,6 +485,7 @@ private fun DownloadPager(
             onShuffleAll = { viewModel.playAll(shuffle = true) },
             fallbackUpgradeCount = if (canDownloadFlac) upgradeCandidateIds.size else 0,
             onUpgradeFallbackToFlac = { showUpgradeConfirm = true },
+            onCleanOrphans = viewModel::auditOfflineConsistency,
         )
     }
 }

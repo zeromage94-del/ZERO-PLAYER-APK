@@ -73,7 +73,7 @@ internal fun DownloadSearchBar(
                     IconButton(onClick = onCloseSearch) {
                         Icon(
                             painter = painterResource(R.drawable.ic_arrow_right),
-                            contentDescription = null,
+                            contentDescription = stringResource(R.string.content_desc_close_search),
                             tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier
                                 .size(22.dp)

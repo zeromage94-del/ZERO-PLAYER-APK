@@ -463,7 +463,7 @@ fun HistoryScreen(
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_search),
-                            contentDescription = null,
+                            contentDescription = stringResource(R.string.search),
                         )
                     }
                 }
@@ -563,7 +563,7 @@ fun HistoryScreen(
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_arrow_right),
-                            contentDescription = null,
+                            contentDescription = stringResource(R.string.content_desc_close_search),
                             modifier = Modifier.graphicsLayer(scaleX = -1f),
                         )
                     }
@@ -576,7 +576,7 @@ fun HistoryScreen(
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.close),
-                                contentDescription = null,
+                                contentDescription = stringResource(R.string.content_desc_clear_search),
                             )
                         }
                     }

@@ -21,7 +21,9 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
@@ -70,6 +72,9 @@ internal fun PlayerProgressSlider(
     val currentOnValueChangeStarted by rememberUpdatedState(onValueChangeStarted)
     val currentOnValueChangeFinished by rememberUpdatedState(onValueChangeFinished)
     val currentValueRange by rememberUpdatedState(valueRange)
+    val currentMarkerMs by rememberUpdatedState(markerMs)
+    val haptic = LocalHapticFeedback.current
+    var lastDragValue by remember { mutableStateOf<Float?>(null) }
 
     val rangeSpan = valueRange.endInclusive - valueRange.start
     val currentFraction = if (rangeSpan > 0f) {
@@ -114,11 +119,13 @@ internal fun PlayerProgressSlider(
                                 onDragStart = { offset ->
                                     isPressed = false
                                     isDragged = true
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     currentOnValueChangeStarted()
                                     val range = currentValueRange
                                     val span = range.endInclusive - range.start
                                     val fraction = if (size.width > 0) (offset.x / size.width.toFloat()).coerceIn(0f, 1f) else 0f
                                     val newValue = if (span > 0f) (range.start + fraction * span).coerceIn(range) else range.start
+                                    lastDragValue = newValue
                                     currentOnValueChange(newValue)
                                 },
                                 onHorizontalDrag = { change, _ ->
@@ -127,14 +134,23 @@ internal fun PlayerProgressSlider(
                                     val span = range.endInclusive - range.start
                                     val fraction = if (size.width > 0) (change.position.x / size.width.toFloat()).coerceIn(0f, 1f) else 0f
                                     val newValue = if (span > 0f) (range.start + fraction * span).coerceIn(range) else range.start
+                                    val marker = currentMarkerMs?.toFloat()
+                                    val prev = lastDragValue
+                                    if (marker != null && prev != null && ((prev < marker && newValue >= marker) || (prev > marker && newValue <= marker))) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                    lastDragValue = newValue
                                     currentOnValueChange(newValue)
                                 },
                                 onDragEnd = {
                                     isDragged = false
+                                    lastDragValue = null
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     currentOnValueChangeFinished()
                                 },
                                 onDragCancel = {
                                     isDragged = false
+                                    lastDragValue = null
                                     currentOnValueChangeFinished()
                                 },
                             )

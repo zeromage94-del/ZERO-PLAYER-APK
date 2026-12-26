@@ -136,6 +136,20 @@ class ManageDownloadsUseCase
 
         suspend fun retryFailedQobuz() = repository.retryFailedQobuz()
 
+        suspend fun retryFailedQobuzTrack(songId: String) = repository.retryFailedQobuzTrack(songId)
+
+        suspend fun fallbackQobuzTrackToYouTube(item: QobuzFailedItem): Boolean = repository.fallbackQobuzTrackToYouTube(item)
+
+        fun dismissFailedQobuzTrack(songId: String) = repository.dismissFailedQobuzTrack(songId)
+
+        suspend fun pauseQobuzQueue() = repository.pauseQobuzQueue()
+
+        suspend fun resumeQobuzQueue() = repository.resumeQobuzQueue()
+
+        fun cancelQobuzTrack(songId: String) = repository.cancelQobuzTrack(songId)
+
+        suspend fun auditOfflineConsistency() = repository.auditOfflineConsistency()
+
         fun remove(songIds: Collection<String>) = repository.remove(songIds)
 
         fun cancel(songIds: Collection<String>) = repository.cancel(songIds)

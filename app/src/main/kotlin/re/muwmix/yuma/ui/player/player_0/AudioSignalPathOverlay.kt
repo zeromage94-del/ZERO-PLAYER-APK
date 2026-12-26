@@ -75,6 +75,7 @@ import dev.chrisbanes.haze.blur.HazeColorEffect
 import dev.chrisbanes.haze.blur.hazeBlur
 import java.util.Locale
 import kotlin.math.abs
+import re.muwmix.yuma.LocalAnimationsDisabled
 import re.muwmix.yuma.R
 import re.muwmix.yuma.constants.AudioPassMode
 import re.muwmix.yuma.playback.audio.AudioSignalPathState
@@ -144,6 +145,11 @@ private fun SignalPathSheetCard(
     onDismiss: () -> Unit,
 ) {
     val isBitPerfect = signalPath.output.isBitPerfect
+    val isPureAudio24Bit =
+        signalPath.dsp.activeProcessors.isEmpty() &&
+            !signalPath.resampler.isActive &&
+            (signalPath.decoder.isFloat || signalPath.decoder.bitDepth >= 24)
+    val animationsDisabled = LocalAnimationsDisabled.current
     val resolvedAccent = if (accentColor == Color.Transparent) {
         MaterialTheme.colorScheme.primary
     } else {
@@ -180,16 +186,21 @@ private fun SignalPathSheetCard(
     val cardShape = RoundedCornerShape(SettingsDimensions.SegmentedCornerLarge)
     var cumulativeDrag by remember { mutableFloatStateOf(0f) }
 
-    val flowTransition = rememberInfiniteTransition(label = "SignalFlow")
-    val flowProgress by flowTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "SignalFlowProgress",
-    )
+    val flowProgress =
+        if (animationsDisabled) {
+            0.5f
+        } else {
+            val flowTransition = rememberInfiniteTransition(label = "SignalFlow")
+            flowTransition.animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 2000, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart,
+                ),
+                label = "SignalFlowProgress",
+            ).value
+        }
 
     Column(
         modifier = Modifier
@@ -240,12 +251,13 @@ private fun SignalPathSheetCard(
                 modifier = Modifier.weight(1f),
             )
 
-            val badgeBg = if (isBitPerfect) {
+            val badgeHighlighted = isBitPerfect || isPureAudio24Bit
+            val badgeBg = if (badgeHighlighted) {
                 MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.88f)
             } else {
                 MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.72f)
             }
-            val badgeFg = if (isBitPerfect) {
+            val badgeFg = if (badgeHighlighted) {
                 MaterialTheme.colorScheme.primary
             } else {
                 MaterialTheme.colorScheme.onSurfaceVariant
@@ -257,10 +269,10 @@ private fun SignalPathSheetCard(
                     .padding(horizontal = 10.dp, vertical = 4.dp),
             ) {
                 Text(
-                    text = if (isBitPerfect) {
-                        stringResource(R.string.signal_path_bit_perfect)
-                    } else {
-                        formatOutputModeLabel(signalPath.output.passStatus)
+                    text = when {
+                        isBitPerfect -> stringResource(R.string.signal_path_bit_perfect)
+                        isPureAudio24Bit -> stringResource(R.string.signal_path_pure_audio_24bit)
+                        else -> formatOutputModeLabel(signalPath.output.passStatus)
                     },
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,

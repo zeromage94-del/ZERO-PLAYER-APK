@@ -114,6 +114,12 @@ sealed interface DownloadLibraryEvent {
         @StringRes val messageRes: Int,
     ) : DownloadLibraryEvent
 
+    data class MessageArgs(
+        @StringRes val messageRes: Int,
+        val arg1: Int,
+        val arg2: Int,
+    ) : DownloadLibraryEvent
+
     data class Navigate(
         val route: String,
     ) : DownloadLibraryEvent
@@ -124,6 +130,14 @@ sealed interface DownloadLibraryEvent {
         val startIndex: Int,
         /** Name of the queue; null uses the title of the song. */
         @StringRes val queueTitleRes: Int? = null,
+    ) : DownloadLibraryEvent
+
+    data class PlayNext(
+        val metadata: MediaMetadata,
+    ) : DownloadLibraryEvent
+
+    data class AddToQueue(
+        val metadata: MediaMetadata,
     ) : DownloadLibraryEvent
 
     data class RequestSystemDelete(

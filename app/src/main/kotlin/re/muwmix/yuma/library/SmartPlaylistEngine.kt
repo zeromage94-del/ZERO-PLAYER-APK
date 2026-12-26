@@ -1,38 +1,52 @@
 package re.muwmix.yuma.library
 
+import androidx.annotation.StringRes
+import re.muwmix.yuma.R
 import re.muwmix.yuma.db.entities.FormatEntity
 import re.muwmix.yuma.db.entities.Song
 import java.time.LocalDateTime
 
 enum class SmartPlaylistPreset(
     val id: String,
+    @StringRes val titleRes: Int,
+    @StringRes val subtitleRes: Int,
     val title: String,
     val subtitle: String,
 ) {
     HI_RES(
         id = "hires",
+        titleRes = R.string.smart_playlist_hires_title,
+        subtitleRes = R.string.smart_playlist_hires_subtitle,
         title = "Hi-Res Lossless",
-        subtitle = "FLAC 24-bit ou >48 kHz reais",
+        subtitle = "Real 24-bit or >48 kHz FLAC",
     ),
     FLAC_OFFLINE(
         id = "flac_offline",
+        titleRes = R.string.smart_playlist_flac_offline_title,
+        subtitleRes = R.string.smart_playlist_flac_offline_subtitle,
         title = "FLAC Offline",
-        subtitle = "Faixas lossless disponíveis no aparelho",
+        subtitle = "Lossless tracks available on device",
     ),
     RECENT_30D(
         id = "recent_30d",
-        title = "Recentes (30d)",
-        subtitle = "Adicionadas ou baixadas nos últimos 30 dias",
+        titleRes = R.string.smart_playlist_recent_30d_title,
+        subtitleRes = R.string.smart_playlist_recent_30d_subtitle,
+        title = "Recent (30d)",
+        subtitle = "Added or downloaded in the last 30 days",
     ),
     TOP_50(
         id = "top_50",
+        titleRes = R.string.smart_playlist_top_50_title,
+        subtitleRes = R.string.smart_playlist_top_50_subtitle,
         title = "Top 50",
-        subtitle = "Mais ouvidas por tempo real de reprodução",
+        subtitle = "Most played by real listening time",
     ),
     FORGOTTEN(
         id = "forgotten",
-        title = "Esquecidas",
-        subtitle = "Curtidas ou na biblioteca com pouco tempo ouvido",
+        titleRes = R.string.smart_playlist_forgotten_title,
+        subtitleRes = R.string.smart_playlist_forgotten_subtitle,
+        title = "Forgotten",
+        subtitle = "Liked or in library with little play time",
     ),
     ;
 

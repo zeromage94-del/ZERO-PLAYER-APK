@@ -1,7 +1,9 @@
 package re.muwmix.yuma.downloads
 
 import android.content.Context
+import androidx.core.net.toUri
 import androidx.media3.exoplayer.offline.Download
+import androidx.media3.exoplayer.offline.DownloadRequest
 import androidx.media3.exoplayer.offline.DownloadService
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
@@ -25,13 +27,22 @@ import re.muwmix.yuma.db.entities.Song
 import re.muwmix.yuma.download.DownloadCanceller
 import re.muwmix.yuma.download.DownloadFailureReason
 import re.muwmix.yuma.download.DownloadFallbackGuard
+import re.muwmix.yuma.download.DownloadFallbackPolicy
 import re.muwmix.yuma.download.DownloadUtil
 import re.muwmix.yuma.download.FlacDownloader
+import re.muwmix.yuma.download.FlacQueueState
+import re.muwmix.yuma.download.OfflineAuditReport
+import re.muwmix.yuma.download.OfflineConsistencyAuditor
 import re.muwmix.yuma.download.PlaylistDownloadCoordinator
 import re.muwmix.yuma.download.cancelQobuzDownloads
 import re.muwmix.yuma.download.unfinishedDownloadIds
 import re.muwmix.yuma.playback.ExoDownloadService
+import re.muwmix.yuma.spotify.MatchPriority
 import re.muwmix.yuma.spotify.SpotifyPlaceholders
+import re.muwmix.yuma.spotify.SpotifyPlaybackResolver
+import re.muwmix.yuma.spotify.models.SpotifySimpleAlbum
+import re.muwmix.yuma.spotify.models.SpotifySimpleArtist
+import re.muwmix.yuma.spotify.models.SpotifyTrack
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -55,6 +66,20 @@ interface DownloadRepository {
 
     /** Queues again every Qobuz track that failed. */
     suspend fun retryFailedQobuz()
+
+    suspend fun retryFailedQobuzTrack(songId: String) = Unit
+
+    suspend fun fallbackQobuzTrackToYouTube(item: QobuzFailedItem): Boolean = false
+
+    fun dismissFailedQobuzTrack(songId: String) = Unit
+
+    suspend fun pauseQobuzQueue() = Unit
+
+    suspend fun resumeQobuzQueue() = Unit
+
+    fun cancelQobuzTrack(songId: String) = Unit
+
+    suspend fun auditOfflineConsistency(): OfflineAuditReport? = null
 
     fun remove(songIds: Collection<String>)
 
@@ -178,6 +203,79 @@ class Media3DownloadRepository
 
         override suspend fun retryFailedQobuz() = FlacDownloader.retryAllFailed(context)
 
+        override suspend fun retryFailedQobuzTrack(songId: String) {
+            FlacDownloader.retryFailed(context, setOf(songId))
+        }
+
+        override suspend fun fallbackQobuzTrackToYouTube(item: QobuzFailedItem): Boolean {
+            val rawId = item.songId
+            val resolvedId =
+                when {
+                    DownloadFallbackPolicy.isDirectYouTubeId(rawId) -> rawId
+                    SpotifyPlaceholders.isPlaceholder(rawId) -> {
+                        val resolved =
+                            SpotifyPlaceholders.resolve(rawId, database, priority = MatchPriority.USER_BATCH, force = true)
+                                ?: SpotifyPlaybackResolver.resolveToMetadata(
+                                    SpotifyTrack(
+                                        id = rawId,
+                                        name = item.title,
+                                        artists = listOf(SpotifySimpleArtist(id = null, name = item.artist)),
+                                        album = item.album.takeIf(String::isNotBlank)?.let { SpotifySimpleAlbum(id = "", name = it) },
+                                        durationMs = 0,
+                                    ),
+                                    database,
+                                )
+                        resolved?.id
+                    }
+                    else -> {
+                        SpotifyPlaybackResolver.resolveToMetadata(
+                            SpotifyTrack(
+                                id = "",
+                                name = item.title,
+                                artists = listOf(SpotifySimpleArtist(id = null, name = item.artist)),
+                                album = item.album.takeIf(String::isNotBlank)?.let { SpotifySimpleAlbum(id = "", name = it) },
+                                durationMs = 0,
+                            ),
+                            database,
+                        )?.id
+                    }
+                } ?: return false
+
+            DownloadFallbackGuard.markFallbackToYouTube(resolvedId, context)
+            val request =
+                DownloadRequest
+                    .Builder(resolvedId, resolvedId.toUri())
+                    .setCustomCacheKey(resolvedId)
+                    .setData(item.title.toByteArray())
+                    .build()
+            DownloadService.sendAddDownload(context, ExoDownloadService::class.java, request, false)
+            FlacQueueState.dismissFailed(rawId)
+            return true
+        }
+
+        override fun dismissFailedQobuzTrack(songId: String) {
+            FlacQueueState.dismissFailed(songId)
+        }
+
+        override suspend fun pauseQobuzQueue() {
+            FlacQueueState.pauseQueue(context)
+        }
+
+        override suspend fun resumeQobuzQueue() {
+            FlacQueueState.resumeQueue(context)
+        }
+
+        override fun cancelQobuzTrack(songId: String) {
+            FlacDownloader.cancelTrack(context, songId)
+        }
+
+        override suspend fun auditOfflineConsistency(): OfflineAuditReport =
+            OfflineConsistencyAuditor.auditAndRepair(
+                context = context,
+                database = database,
+                completedYoutubeIds = downloadUtil.completedDownloadIds.value,
+            )
+
         override fun remove(songIds: Collection<String>) {
             songIds.distinct().forEach { songId ->
                 DownloadService.sendRemoveDownload(
@@ -196,14 +294,21 @@ class Media3DownloadRepository
             PlaylistDownloadCoordinator.onYouTubeTracksCancelled(context, cancelled.toSet())
         }
 
-        override fun observeQobuzQueue(): Flow<QobuzQueueUiModel> =
-            WorkManager
-                .getInstance(context)
-                .getWorkInfosByTagFlow(FlacDownloader.TAG)
-                .conflate()
-                .map(::qobuzQueueOf)
+        override fun observeQobuzQueue(): Flow<QobuzQueueUiModel> {
+            FlacQueueState.ensureLoaded(context)
+            return combine(
+                WorkManager
+                    .getInstance(context)
+                    .getWorkInfosByTagFlow(FlacDownloader.TAG)
+                    .conflate(),
+                FlacQueueState.pausedSpecs,
+                FlacQueueState.dismissedFailedIds,
+            ) { infos, pausedSpecs, dismissedIds ->
+                qobuzQueueOf(infos, pausedSpecs, dismissedIds)
+            }
                 .distinctUntilChanged()
                 .flowOn(Dispatchers.IO)
+        }
 
         override suspend fun cancelQobuzQueue() = cancelQobuzDownloads(context)
 

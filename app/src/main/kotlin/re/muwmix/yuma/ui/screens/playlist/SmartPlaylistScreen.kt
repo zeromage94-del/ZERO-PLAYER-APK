@@ -27,6 +27,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import re.muwmix.yuma.extensions.toMediaItem
@@ -97,9 +99,11 @@ fun SmartPlaylistScreen(
 
     val listState = rememberLazyListState()
     val collapseProgress = rememberCollapseProgress(listState)
+    val presetTitle = stringResource(preset.titleRes)
+    val presetSubtitle = stringResource(preset.subtitleRes)
 
     YumaCollapsingScaffold(
-        title = preset.title,
+        title = presetTitle,
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
@@ -110,7 +114,7 @@ fun SmartPlaylistScreen(
         if (songs.isEmpty()) {
             EmptyPlaceholder(
                 icon = R.drawable.music_note,
-                text = "Nenhuma faixa corresponde a \"${preset.title}\" ainda.",
+                text = stringResource(R.string.smart_playlist_empty, presetTitle),
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
@@ -130,7 +134,7 @@ fun SmartPlaylistScreen(
                 item(key = "smart_header") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            text = "${preset.subtitle} · ${songs.size} faixa(s)",
+                            text = "$presetSubtitle · ${pluralStringResource(R.plurals.n_song, songs.size, songs.size)}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -142,27 +146,27 @@ fun SmartPlaylistScreen(
                                 onClick = {
                                     playerConnection?.playQueue(
                                         ListQueue(
-                                            title = preset.title,
+                                            title = presetTitle,
                                             items = songs.map { it.toMediaItem() },
                                         ),
                                     )
                                 },
                                 modifier = Modifier.weight(1f),
                             ) {
-                                Text("Tocar")
+                                Text(stringResource(R.string.play))
                             }
                             FilledTonalButton(
                                 onClick = {
                                     playerConnection?.playQueue(
                                         ListQueue(
-                                            title = preset.title,
+                                            title = presetTitle,
                                             items = songs.shuffled().map { it.toMediaItem() },
                                         ),
                                     )
                                 },
                                 modifier = Modifier.weight(1f),
                             ) {
-                                Text("Aleatório")
+                                Text(stringResource(R.string.shuffle))
                             }
                         }
                     }
@@ -182,7 +186,7 @@ fun SmartPlaylistScreen(
                                 val snapshot = songs
                                 playerConnection?.playQueue(
                                     ListQueue(
-                                        title = preset.title,
+                                        title = presetTitle,
                                         items = snapshot.map { it.toMediaItem() },
                                         startIndex = index.coerceIn(snapshot.indices),
                                     ),

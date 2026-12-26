@@ -1066,9 +1066,13 @@ class MusicService :
                 fixedVolume = prefs[AudioPassFixedVolumeKey] ?: false,
             )
         }.distinctUntilChanged().collect(scope) {
+            val wasEngaged = audioPass.engaged
             audioPass.update(it.enabled, it.mode, it.blocked, it.fixedVolume)
             refreshAudioOffload()
             applyEqSettings(desiredEqSettings.value)
+            if (!wasEngaged && audioPass.engaged) {
+                reconfigurePlayerForHiResIfNeeded()
+            }
         }
 
         dataStore.data
@@ -1370,6 +1374,10 @@ class MusicService :
 
     override fun isCarAudioReady(): Boolean = (this as Context).isCarAudioReady()
 
+    override fun showCarTapToPlayFallback(deviceName: String?) {
+        re.muwmix.yuma.car.CarConnectionNotification.showTapToPlay(this, deviceName)
+    }
+
     override fun registerBluetoothReceiver(receiver: BroadcastReceiver) {
         val filter = IntentFilter(BluetoothDevice.ACTION_ACL_CONNECTED)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) registerReceiver(receiver, filter, RECEIVER_EXPORTED) else registerReceiver(receiver, filter)
@@ -1491,6 +1499,8 @@ class MusicService :
         val shouldPlay = localPlayer.playWhenReady
         reconfiguringHiRes = true
         try {
+            // Garante que o bypass do EQ já esteja aplicado antes de reabrir o decoder/sink em 24-bit/float.
+            applyEqSettings(desiredEqSettings.value)
             timber.log.Timber.tag("AudioPipelineDiag").i(
                 "reconfigureHiRes mid-track index=%d posMs=%d sinkEnc=%d sourceBits=%d",
                 index,

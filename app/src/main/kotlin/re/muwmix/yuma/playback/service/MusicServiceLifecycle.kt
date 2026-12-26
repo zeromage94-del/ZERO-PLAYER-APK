@@ -160,6 +160,7 @@ class MusicServiceLifecycle(
         fun unregisterBluetoothReceiver(receiver: BroadcastReceiver)
         fun hasBluetoothConnectPermission(): Boolean
         fun isCarAudioReady(): Boolean
+        fun showCarTapToPlayFallback(deviceName: String? = null) {}
         fun acquireWakeLock()
         fun releaseWakeLock()
         fun isWakeLockHeld(): Boolean
@@ -262,8 +263,8 @@ class MusicServiceLifecycle(
 
     private var carAutoplayJob: Job? = null
 
-    /** Espera a fila salva voltar e o som passar para o carro; sem som no carro, não toca nada. */
-    private fun startCarAutoplay() {
+    /** Espera a fila salva voltar e o som passar para o carro; se o Android 17 bloquear em segundo plano, exibe notificação interativa. */
+    private fun startCarAutoplay(deviceName: String? = null) {
         if (carAutoplayJob?.isActive == true) return
         carAutoplayJob =
             scope.launch {
@@ -277,6 +278,17 @@ class MusicServiceLifecycle(
                     // A central do carro corta o começo do som logo depois de conectar.
                     delay(1500)
                     handleBluetoothAutoStart()
+                    // Android 17 (set-hardening enable): verifica se a reprodução realmente iniciou
+                    // quando o app está em segundo plano; caso bloqueada, oferece notificação 1-toque.
+                    delay(1200)
+                    val player = delegate.player
+                    val startedPlaying =
+                        player.isPlaying ||
+                            (player.playWhenReady && player.playbackState == Player.STATE_BUFFERING)
+                    if (!startedPlaying && !delegate.isAppInForeground()) {
+                        Timber.tag("CarMode").w("Background car autoplay did not start; posting tap-to-play fallback")
+                        delegate.showCarTapToPlayFallback(deviceName)
+                    }
                 } else {
                     scheduleStopIfIdle()
                 }
@@ -704,9 +716,14 @@ class MusicServiceLifecycle(
         }
 
         if (intent?.action == CarConnectionReceiver.ACTION_CAR_CONNECTED) {
+            val deviceName = runCatching { intent.getStringExtra(CarConnectionReceiver.EXTRA_CAR_DEVICE_NAME) }.getOrNull()
             // Sempre de novo: pausado, o serviço pode ter saído do primeiro plano e o sistema exige voltar.
-            hasCalledStartForeground = delegate.startForegroundPlaybackService() || hasCalledStartForeground
-            startCarAutoplay()
+            val promoted = delegate.startForegroundPlaybackService()
+            hasCalledStartForeground = promoted || hasCalledStartForeground
+            if (!promoted && !delegate.isAppInForeground()) {
+                delegate.showCarTapToPlayFallback(deviceName)
+            }
+            startCarAutoplay(deviceName)
             callSuper()
             return Service.START_NOT_STICKY
         }

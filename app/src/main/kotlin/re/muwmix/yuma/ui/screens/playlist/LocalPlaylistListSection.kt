@@ -94,7 +94,9 @@ fun LocalPlaylistSortHeader(
             ) {
                 Icon(
                     painter = painterResource(if (locked) R.drawable.lock else R.drawable.lock_open),
-                    contentDescription = null,
+                    contentDescription = stringResource(
+                        if (locked) R.string.content_desc_unlock_playlist else R.string.content_desc_lock_playlist,
+                    ),
                 )
             }
         }
@@ -229,7 +231,7 @@ fun LazyItemScope.LocalPlaylistSongItem(
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.drag_handle),
-                                    contentDescription = null,
+                                    contentDescription = stringResource(R.string.content_desc_reorder_track),
                                 )
                             }
                         }

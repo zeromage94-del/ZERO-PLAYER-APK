@@ -86,7 +86,7 @@ class DownloadExportManager @Inject constructor(
                 throw e
             } catch (e: Exception) {
                 Timber.w(e, "Falha na exportação de downloads")
-                toast("Falha ao exportar downloads")
+                toast(context.getString(R.string.export_downloads_failed))
             } finally {
                 _progress.value = null
                 NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)

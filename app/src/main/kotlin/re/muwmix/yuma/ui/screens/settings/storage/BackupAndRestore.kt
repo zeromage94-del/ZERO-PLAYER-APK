@@ -62,6 +62,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import re.muwmix.yuma.LocalPlayerAwareWindowInsets
 import re.muwmix.yuma.R
@@ -69,12 +70,14 @@ import re.muwmix.yuma.constants.ShowSpotifyPlaylistsKey
 import re.muwmix.yuma.db.entities.Song
 import re.muwmix.yuma.download.LocalIntegrityReport
 import re.muwmix.yuma.spotify.SpotifyAccountViewModel
+import re.muwmix.yuma.storage.hasSavedAccountData
 import re.muwmix.yuma.ui.component.DefaultDialog
 import re.muwmix.yuma.ui.component.PreferenceEntry
 import re.muwmix.yuma.ui.component.PreferenceGroup
 import re.muwmix.yuma.ui.menu.AddToPlaylistDialogOnline
 import re.muwmix.yuma.ui.menu.LoadingScreen
 import re.muwmix.yuma.ui.utils.backToMain
+import re.muwmix.yuma.utils.dataStore
 import re.muwmix.yuma.utils.rememberPreference
 import re.muwmix.yuma.storage.BackupCategory
 import re.muwmix.yuma.storage.BackupRestoreViewModel
@@ -121,6 +124,16 @@ fun BackupAndRestore(
     val spotifyState by spotifyAccountViewModel.uiState.collectAsStateWithLifecycle()
     val (showSpotifyPlaylists, onShowSpotifyPlaylistsChange) = rememberPreference(ShowSpotifyPlaylistsKey, true)
     val context = LocalContext.current
+    val hasAccountData by remember(context) {
+        context.dataStore.data.map { prefs -> hasSavedAccountData(prefs.asMap()) }
+    }.collectAsStateWithLifecycle(initialValue = false)
+    val availableBackupCategories = remember(hasAccountData) {
+        if (hasAccountData) {
+            BackupCategory.entries.toSet()
+        } else {
+            setOf(BackupCategory.LIBRARY, BackupCategory.SETTINGS)
+        }
+    }
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -204,7 +217,7 @@ fun BackupAndRestore(
                         description = stringResource(R.string.backup_one_click_desc),
                         icon = { Icon(painterResource(R.drawable.backup), null) },
                         onClick = {
-                            pendingBackupCategories = BackupCategory.entries.toSet()
+                            pendingBackupCategories = availableBackupCategories
                             val formatter = DateTimeFormatter.ofPattern("yyyyMMdd_HHmm")
                             val filename = "ZeroPlayer_Completo_${LocalDateTime.now().format(formatter)}.backup"
                             backupLauncher.launch(filename)
@@ -319,6 +332,7 @@ fun BackupAndRestore(
         BackupOptionsDialog(
             title = stringResource(R.string.backup_options_title),
             confirmLabel = stringResource(R.string.action_backup),
+            availableCategories = availableBackupCategories,
             onConfirm = { categories ->
                 pendingBackupCategories = categories
                 showBackupOptionsDialog = false
@@ -337,6 +351,7 @@ fun BackupAndRestore(
             BackupOptionsDialog(
                 title = stringResource(R.string.restore_options_title),
                 confirmLabel = stringResource(R.string.action_restore),
+                availableCategories = pendingRestoreCategories,
                 onConfirm = { categories ->
                     pendingRestoreCategories = categories
                     showRestoreOptionsDialog = false
@@ -468,10 +483,14 @@ private fun IconBubble(
 private fun BackupOptionsDialog(
     title: String,
     confirmLabel: String,
+    availableCategories: Set<BackupCategory>,
     onConfirm: (Set<BackupCategory>) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var selected by remember { mutableStateOf(BackupCategory.entries.toSet()) }
+    val visibleCategories = remember(availableCategories) {
+        BackupCategory.entries.filter { it in availableCategories }
+    }
+    var selected by remember(availableCategories) { mutableStateOf(availableCategories) }
 
     DefaultDialog(
         onDismiss = onDismiss,
@@ -490,7 +509,7 @@ private fun BackupOptionsDialog(
         },
     ) {
         Spacer(Modifier.height(8.dp))
-        BackupCategory.entries.forEach { category ->
+        visibleCategories.forEach { category ->
             val isChecked = category in selected
             val labelRes =
                 when (category) {

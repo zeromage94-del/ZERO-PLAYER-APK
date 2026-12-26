@@ -75,7 +75,7 @@ internal fun TempoControls(
         ) {
             Icon(
                 painter = painterResource(R.drawable.remove),
-                contentDescription = null,
+                contentDescription = stringResource(R.string.content_desc_decrease_tempo),
             )
         }
 
@@ -103,7 +103,7 @@ internal fun TempoControls(
         ) {
             Icon(
                 painter = painterResource(R.drawable.add),
-                contentDescription = null,
+                contentDescription = stringResource(R.string.content_desc_increase_tempo),
             )
         }
     }

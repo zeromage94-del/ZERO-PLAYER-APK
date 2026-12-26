@@ -180,7 +180,7 @@ fun LibraryMixScreen(
                     ) {
                         re.muwmix.yuma.library.SmartPlaylistPreset.entries.forEach { preset ->
                             re.muwmix.yuma.ui.component.YumaChip(
-                                label = preset.title,
+                                label = stringResource(preset.titleRes),
                                 selected = false,
                                 onClick = { navController.navigate("smart_playlist/${preset.id}") },
                             )

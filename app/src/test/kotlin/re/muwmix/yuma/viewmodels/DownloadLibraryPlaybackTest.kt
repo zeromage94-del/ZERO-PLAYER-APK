@@ -223,7 +223,10 @@ class DownloadLibraryPlaybackTest {
                 section.copy(entries = section.entries.map { it.copy(sizeBytes = 10L) })
             }
 
-        assertEquals(DownloadedSummary(3, 1_020L), downloadedSummaryOf(sections, viewModel.qobuzDownloads.value))
+        assertEquals(
+            DownloadedSummary(songCount = 3, sizeBytes = 1_020L, flacBytes = 1_000L, youtubeBytes = 20L),
+            downloadedSummaryOf(sections, viewModel.qobuzDownloads.value),
+        )
     }
 
     @Test

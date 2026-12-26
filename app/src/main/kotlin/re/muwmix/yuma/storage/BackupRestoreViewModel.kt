@@ -720,6 +720,7 @@ class BackupRestoreViewModel
                     stream.use { inputStream ->
                         val zipStream = inputStream.zipInputStream()
                         val entryNames = mutableSetOf<String>()
+                        var parsedSettings: Map<Preferences.Key<*>, Any>? = null
                         zipStream.use { zip ->
                             var entry = zip.nextEntry
                             while (entry != null) {
@@ -731,6 +732,26 @@ class BackupRestoreViewModel
                                     )
                                 }
                                 entryNames.add(entry.name)
+                                when (entry.name) {
+                                    SETTINGS_XML_FILENAME -> {
+                                        val xmlBytes = readBoundedBytes(zip, MAX_SETTINGS_XML_BYTES)
+                                        parsedSettings = runCatching {
+                                            parseSettingsXml(xmlBytes.toString(Charsets.UTF_8))
+                                        }.getOrNull()
+                                    }
+                                    SETTINGS_FILENAME -> {
+                                        if (parsedSettings == null) {
+                                            val tempFile = File.createTempFile("validate_prefs_", ".preferences_pb", context.cacheDir)
+                                            try {
+                                                val pbBytes = readBoundedBytes(zip, MAX_SETTINGS_XML_BYTES)
+                                                tempFile.writeBytes(pbBytes)
+                                                parsedSettings = runCatching { readPreferencesFile(tempFile) }.getOrNull()
+                                            } finally {
+                                                tempFile.delete()
+                                            }
+                                        }
+                                    }
+                                }
                                 entry = zip.nextEntry
                             }
                         }
@@ -741,16 +762,12 @@ class BackupRestoreViewModel
                                 errorMessage = context.getString(R.string.restore_invalid_file),
                             )
                         }
-                        val categories = mutableSetOf<BackupCategory>()
-                        val hasSettings = SETTINGS_XML_FILENAME in entryNames || SETTINGS_FILENAME in entryNames
-                        val hasDb = entryNames.any { it.startsWith(InternalDatabase.DB_NAME) }
-                        if (hasSettings) {
-                            categories.add(BackupCategory.SETTINGS)
-                            categories.add(BackupCategory.ACCOUNT)
-                        }
-                        if (hasDb) {
-                            categories.add(BackupCategory.LIBRARY)
-                        }
+                        val categories =
+                            detectBackupCategories(
+                                entryNames = entryNames,
+                                settingsEntries = parsedSettings,
+                                dbPrefix = InternalDatabase.DB_NAME,
+                            )
                         if (categories.isEmpty()) {
                             return@withContext BackupValidationResult(
                                 isValid = false,

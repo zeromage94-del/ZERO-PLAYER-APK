@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,12 +33,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -48,15 +51,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import re.muwmix.yuma.R
+import re.muwmix.yuma.download.PlaylistDownloadProgressCalculator
 import re.muwmix.yuma.download.QobuzDownloadedItem
 import re.muwmix.yuma.downloads.QobuzQueueUiModel
-import re.muwmix.yuma.ui.main.LocalDatabase
+import re.muwmix.yuma.downloads.QobuzQueuedTrack
+import re.muwmix.yuma.ui.component.YumaDropdownMenu
+import re.muwmix.yuma.ui.component.YumaDropdownMenuItem
 import re.muwmix.yuma.ui.screens.settings.components.segmentedSettingsItemShape
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.ui.utils.formatFileSize
 import re.muwmix.yuma.viewmodels.QobuzAlbumGroup
 import re.muwmix.yuma.viewmodels.QobuzGroupMode
+import kotlin.math.roundToInt
 
 private const val CONTENT_TYPE_QOBUZ_HEADER = "qobuz_header"
 private const val CONTENT_TYPE_QOBUZ_ENTRY = "qobuz_entry"
@@ -75,6 +82,13 @@ internal fun LazyListScope.qobuzDownloadSection(
     onToggleExpandAlbum: (String) -> Unit,
     onPlayAlbum: (QobuzAlbumGroup) -> Unit,
     onPlay: (QobuzDownloadedItem) -> Unit,
+    onPlayNext: (QobuzDownloadedItem) -> Unit = {},
+    onAddToQueue: (QobuzDownloadedItem) -> Unit = {},
+    onAddToPlaylist: (QobuzDownloadedItem) -> Unit = {},
+    onGoToAlbum: (QobuzDownloadedItem) -> Unit = {},
+    onGoToArtist: (QobuzDownloadedItem) -> Unit = {},
+    onShare: (QobuzDownloadedItem) -> Unit = {},
+    onShowDetails: (QobuzDownloadedItem) -> Unit = {},
     onRemoveAll: () -> Unit,
     onRemove: (QobuzDownloadedItem) -> Unit,
 ) {
@@ -174,6 +188,13 @@ internal fun LazyListScope.qobuzDownloadSection(
                                 shape = segmentedSettingsItemShape(1 + trackIndex, groupCount),
                                 position = yumaSegmentPosition(1 + trackIndex, groupCount),
                                 onPlay = { onPlay(track) },
+                                onPlayNext = { onPlayNext(track) },
+                                onAddToQueue = { onAddToQueue(track) },
+                                onAddToPlaylist = { onAddToPlaylist(track) },
+                                onGoToAlbum = { onGoToAlbum(track) },
+                                onGoToArtist = { onGoToArtist(track) },
+                                onShare = { onShare(track) },
+                                onShowDetails = { onShowDetails(track) },
                                 onRemove = { onRemove(track) },
                                 modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp),
                             )
@@ -193,6 +214,13 @@ internal fun LazyListScope.qobuzDownloadSection(
                 shape = segmentedSettingsItemShape(index, items.size),
                 position = yumaSegmentPosition(index, items.size),
                 onPlay = { onPlay(item) },
+                onPlayNext = { onPlayNext(item) },
+                onAddToQueue = { onAddToQueue(item) },
+                onAddToPlaylist = { onAddToPlaylist(item) },
+                onGoToAlbum = { onGoToAlbum(item) },
+                onGoToArtist = { onGoToArtist(item) },
+                onShare = { onShare(item) },
+                onShowDetails = { onShowDetails(item) },
                 onRemove = { onRemove(item) },
                 modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp),
             )
@@ -268,10 +296,18 @@ private fun QobuzDownloadRow(
     shape: Shape,
     position: YumaSegmentPosition,
     onPlay: () -> Unit,
+    onPlayNext: () -> Unit,
+    onAddToQueue: () -> Unit,
+    onAddToPlaylist: () -> Unit,
+    onGoToAlbum: () -> Unit,
+    onGoToArtist: () -> Unit,
+    onShare: () -> Unit,
+    onShowDetails: () -> Unit,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalYumaColors.current
+    var menuExpanded by remember { mutableStateOf(false) }
     Row(
         modifier =
             modifier
@@ -306,10 +342,161 @@ private fun QobuzDownloadRow(
             )
             DownloadFormatLine(badge = item.badge, sizeBytes = item.sizeBytes)
         }
-        YdsHeaderActionButton(
-            icon = R.drawable.delete,
-            contentDescription = stringResource(R.string.remove_download),
-            onClick = onRemove,
+        Box {
+            YdsHeaderActionButton(
+                icon = R.drawable.more_vert,
+                contentDescription = stringResource(R.string.more_options),
+                onClick = { menuExpanded = true },
+            )
+            YumaDropdownMenu(
+                expanded = menuExpanded,
+                onDismissRequest = { menuExpanded = false },
+            ) {
+                YumaDropdownMenuItem(
+                    text = stringResource(R.string.play),
+                    selected = false,
+                    onClick = {
+                        menuExpanded = false
+                        onPlay()
+                    },
+                )
+                YumaDropdownMenuItem(
+                    text = stringResource(R.string.play_next),
+                    selected = false,
+                    onClick = {
+                        menuExpanded = false
+                        onPlayNext()
+                    },
+                )
+                YumaDropdownMenuItem(
+                    text = stringResource(R.string.add_to_queue),
+                    selected = false,
+                    onClick = {
+                        menuExpanded = false
+                        onAddToQueue()
+                    },
+                )
+                YumaDropdownMenuItem(
+                    text = stringResource(R.string.add_to_playlist),
+                    selected = false,
+                    onClick = {
+                        menuExpanded = false
+                        onAddToPlaylist()
+                    },
+                )
+                if (item.album.isNotBlank()) {
+                    YumaDropdownMenuItem(
+                        text = stringResource(R.string.downloads_go_to_album),
+                        selected = false,
+                        onClick = {
+                            menuExpanded = false
+                            onGoToAlbum()
+                        },
+                    )
+                }
+                if (item.artist.isNotBlank()) {
+                    YumaDropdownMenuItem(
+                        text = stringResource(R.string.downloads_go_to_artist),
+                        selected = false,
+                        onClick = {
+                            menuExpanded = false
+                            onGoToArtist()
+                        },
+                    )
+                }
+                if (item.fileUri != null) {
+                    YumaDropdownMenuItem(
+                        text = stringResource(R.string.share),
+                        selected = false,
+                        onClick = {
+                            menuExpanded = false
+                            onShare()
+                        },
+                    )
+                }
+                YumaDropdownMenuItem(
+                    text = stringResource(R.string.downloads_file_details_title),
+                    selected = false,
+                    onClick = {
+                        menuExpanded = false
+                        onShowDetails()
+                    },
+                )
+                YumaDropdownMenuItem(
+                    text = stringResource(R.string.remove_download),
+                    selected = false,
+                    onClick = {
+                        menuExpanded = false
+                        onRemove()
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun QobuzFileDetailsDialog(
+    item: QobuzDownloadedItem,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.downloads_file_details_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = item.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                if (item.artist.isNotBlank()) {
+                    Text(
+                        text = listOf(item.artist, item.album).filter(String::isNotBlank).joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                FileDetailLine(stringResource(R.string.downloads_file_details_codec), item.codec?.uppercase() ?: item.badge)
+                item.sampleRateHz?.let { hz ->
+                    val khz = if (hz % 1000 == 0) "${hz / 1000} kHz" else String.format(java.util.Locale.US, "%.1f kHz", hz / 1000.0)
+                    FileDetailLine(stringResource(R.string.downloads_file_details_sample_rate), khz)
+                }
+                item.bitsPerSample?.let { bits ->
+                    FileDetailLine(stringResource(R.string.downloads_file_details_bit_depth), "$bits-bit")
+                }
+                item.bitrateBps?.let { bps ->
+                    FileDetailLine(stringResource(R.string.downloads_file_details_bitrate), "${bps / 1000} kbps")
+                }
+                if (item.sizeBytes > 0L) {
+                    FileDetailLine(stringResource(R.string.downloads_file_details_size), formatFileSize(item.sizeBytes))
+                }
+                item.fileUri?.let { uri ->
+                    FileDetailLine(stringResource(R.string.downloads_file_details_path), Uri.decode(uri.toString()))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(android.R.string.ok))
+            }
+        },
+    )
+}
+
+@Composable
+private fun FileDetailLine(label: String, value: String) {
+    Column {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
         )
     }
 }
@@ -366,9 +553,14 @@ internal fun DownloadFormatLine(
     }
 }
 
-/** Fila do Qobuz na aba "Em andamento": quantas faixas faltam, progresso das que estão baixando e cancelar. */
+/** Fila expansível do Qobuz na aba "Em andamento": faixa atual, velocidade/ETA, lista de próximas, pausar/retomar e cancelar faixa individual. */
 internal fun LazyListScope.qobuzQueueItem(
     queue: QobuzQueueUiModel,
+    expanded: Boolean = false,
+    onToggleExpand: () -> Unit = {},
+    onPauseQueue: () -> Unit = {},
+    onResumeQueue: () -> Unit = {},
+    onCancelTrack: (String) -> Unit = {},
     onCancel: () -> Unit,
 ) {
     if (queue.count == 0) return
@@ -378,56 +570,188 @@ internal fun LazyListScope.qobuzQueueItem(
             color = MaterialTheme.colorScheme.surfaceContainer,
             modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp),
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(text = stringResource(R.string.downloads_qobuz_title), style = MaterialTheme.typography.bodyLarge)
-                    val songs = pluralStringResource(R.plurals.n_song, queue.count, queue.count)
-                    val speed = stringResource(R.string.download_speed, formatFileSize(queue.speedBytesPerSecond))
-                    val statusDetail =
-                        when {
-                            queue.progress != null -> "$songs · $speed"
-                            queue.retryingCount > 0 -> "$songs · ${stringResource(R.string.qobuz_queue_retrying)}"
-                            queue.waitingCount == queue.count && queue.count > 0 ->
-                                "$songs · ${stringResource(R.string.qobuz_queue_waiting)}"
-                            else -> songs
+            Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .yumaClickable(onClick = onToggleExpand),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(text = stringResource(R.string.downloads_qobuz_title), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                        val songs = pluralStringResource(R.plurals.n_song, queue.count, queue.count)
+                        val speed = stringResource(R.string.download_speed, formatFileSize(queue.speedBytesPerSecond))
+                        val pctText = queue.progress?.let { "${(it * 100f).roundToInt()}%" }
+                        val etaText = queue.estimatedRemainingSeconds?.let { sec ->
+                            PlaylistDownloadProgressCalculator.formatEta(sec)
+                                ?.takeIf(String::isNotBlank)
+                                ?.let { formatted -> stringResource(R.string.downloads_queue_eta, formatted) }
                         }
-                    Text(
-                        text = statusDetail,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    if (queue.fallbackCount > 0) {
+                        val statusDetail =
+                            when {
+                                queue.isPaused -> "$songs · ${stringResource(R.string.downloads_queue_paused)}"
+                                queue.progress != null ->
+                                    listOfNotNull(songs, pctText, speed.takeIf { queue.speedBytesPerSecond > 0L }, etaText)
+                                        .joinToString(" · ")
+                                queue.retryingCount > 0 -> "$songs · ${stringResource(R.string.qobuz_queue_retrying)}"
+                                queue.waitingCount == queue.count && queue.count > 0 ->
+                                    "$songs · ${stringResource(R.string.qobuz_queue_waiting)}"
+                                else -> songs
+                            }
                         Text(
-                            text = stringResource(R.string.qobuz_queue_fallback_summary, queue.fallbackCount),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(top = 2.dp),
+                            text = statusDetail,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        val activeTrack = queue.items.firstOrNull { it.isRunning }
+                        if (!expanded && activeTrack != null) {
+                            Text(
+                                text = listOf(activeTrack.title, activeTrack.artist).filter(String::isNotBlank).joinToString(" · "),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(top = 2.dp),
+                            )
+                        }
+                        if (queue.fallbackCount > 0) {
+                            Text(
+                                text = stringResource(R.string.qobuz_queue_fallback_summary, queue.fallbackCount),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(top = 2.dp),
+                            )
+                        }
+                    }
+                    YdsHeaderActionButton(
+                        icon = if (queue.isPaused) R.drawable.play else R.drawable.pause,
+                        contentDescription =
+                            stringResource(
+                                if (queue.isPaused) R.string.downloads_queue_resume else R.string.downloads_queue_pause,
+                            ),
+                        onClick = if (queue.isPaused) onResumeQueue else onPauseQueue,
+                    )
+                    if (queue.items.isNotEmpty()) {
+                        YdsHeaderActionButton(
+                            icon = if (expanded) R.drawable.expand_less else R.drawable.expand_more,
+                            contentDescription =
+                                stringResource(
+                                    if (expanded) R.string.downloads_queue_collapse else R.string.downloads_queue_expand,
+                                ),
+                            onClick = onToggleExpand,
                         )
                     }
-                    queue.progress?.let { progress ->
-                        LinearProgressIndicator(
-                            progress = { progress },
-                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                        )
+                    YdsHeaderActionButton(
+                        icon = R.drawable.close,
+                        contentDescription = stringResource(android.R.string.cancel),
+                        onClick = onCancel,
+                    )
+                }
+                queue.progress?.let { progress ->
+                    LinearProgressIndicator(
+                        progress = { progress },
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    )
+                }
+                if (expanded && queue.items.isNotEmpty()) {
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        queue.items.forEach { track ->
+                            QobuzQueueTrackRow(
+                                track = track,
+                                onCancel = { onCancelTrack(track.songId) },
+                            )
+                        }
                     }
                 }
-                YdsHeaderActionButton(
-                    icon = R.drawable.close,
-                    contentDescription = stringResource(android.R.string.cancel),
-                    onClick = onCancel,
-                )
             }
         }
     }
     item(key = "qobuz_queue_gap") { Spacer(Modifier.height(6.dp)) }
 }
 
-/** Faixas do Qobuz que falharam, cada uma com o motivo. O botão de tentar de novo fica no cartão do topo. */
-internal fun LazyListScope.qobuzFailedItems(items: List<QobuzFailedItem>) {
+@Composable
+private fun QobuzQueueTrackRow(
+    track: QobuzQueuedTrack,
+    onCancel: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = track.title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (track.isRunning) FontWeight.SemiBold else FontWeight.Normal,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val statusSub =
+                when {
+                    track.isPaused -> stringResource(R.string.downloads_queue_paused)
+                    track.isRunning && track.progress != null -> {
+                        val pct = "${(track.progress!! * 100f).roundToInt()}%"
+                        val speed =
+                            if (track.speedBytesPerSecond > 0L) {
+                                stringResource(R.string.download_speed, formatFileSize(track.speedBytesPerSecond))
+                            } else {
+                                null
+                            }
+                        val eta =
+                            track.estimatedRemainingSeconds?.let { sec ->
+                                PlaylistDownloadProgressCalculator.formatEta(sec)
+                                    ?.takeIf(String::isNotBlank)
+                                    ?.let { f -> stringResource(R.string.downloads_queue_eta, f) }
+                            }
+                        listOfNotNull(track.artist.takeIf(String::isNotBlank), pct, speed, eta).joinToString(" · ")
+                    }
+                    track.isRetrying -> listOfNotNull(track.artist.takeIf(String::isNotBlank), stringResource(R.string.qobuz_queue_retrying)).joinToString(" · ")
+                    else -> listOfNotNull(track.artist.takeIf(String::isNotBlank), stringResource(R.string.qobuz_queue_waiting)).joinToString(" · ")
+                }
+            if (statusSub.isNotBlank()) {
+                Text(
+                    text = statusSub,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (track.isRunning) {
+                val p = track.progress
+                if (p != null) {
+                    LinearProgressIndicator(
+                        progress = { p },
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    )
+                } else {
+                    LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    )
+                }
+            }
+        }
+        YdsHeaderActionButton(
+            icon = R.drawable.close,
+            contentDescription = stringResource(R.string.downloads_queue_cancel_track),
+            onClick = onCancel,
+        )
+    }
+}
+
+/** Faixas do Qobuz que falharam, cada uma com ações individuais: tentar novamente, baixar pelo YouTube e dispensar. */
+internal fun LazyListScope.qobuzFailedItems(
+    items: List<QobuzFailedItem>,
+    onRetryItem: (QobuzFailedItem) -> Unit = {},
+    onFallbackToYouTube: (QobuzFailedItem) -> Unit = {},
+    onDismissItem: (QobuzFailedItem) -> Unit = {},
+) {
     if (items.isEmpty()) return
     itemsIndexed(
         items = items,
@@ -439,29 +763,50 @@ internal fun LazyListScope.qobuzFailedItems(items: List<QobuzFailedItem>) {
             color = MaterialTheme.colorScheme.surfaceContainer,
             modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp),
         ) {
-            Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                Text(
-                    text = item.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (item.artist.isNotBlank()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = item.artist,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = item.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    if (item.artist.isNotBlank()) {
+                        Text(
+                            text = item.artist,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Text(
+                        text = item.reasonText(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
-                Text(
-                    text = item.reasonText(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                YdsHeaderActionButton(
+                    icon = R.drawable.replay,
+                    contentDescription = stringResource(R.string.downloads_failed_retry_track),
+                    onClick = { onRetryItem(item) },
+                )
+                YdsHeaderActionButton(
+                    icon = R.drawable.download,
+                    contentDescription = stringResource(R.string.downloads_failed_fallback_yt),
+                    onClick = { onFallbackToYouTube(item) },
+                )
+                YdsHeaderActionButton(
+                    icon = R.drawable.close,
+                    contentDescription = stringResource(R.string.downloads_failed_dismiss),
+                    onClick = { onDismissItem(item) },
                 )
             }
         }
@@ -513,15 +858,14 @@ internal fun CodecBadge(label: String, modifier: Modifier = Modifier) {
  */
 internal val LocalYoutubeCodecLabels = androidx.compose.runtime.compositionLocalOf<Map<String, String>> { emptyMap() }
 
+/** IDs de downloads do YouTube Music originados de fallback do Qobuz (expostos de forma reativa pelo ViewModel). */
+internal val LocalFallbackBadgeIds = androidx.compose.runtime.compositionLocalOf<Set<String>> { emptySet() }
+
 /** Selo de um download do YouTube Music: "YT", codec real (OPUS/AAC) e "· Fallback" quando veio do Qobuz. */
 @Composable
 internal fun youtubeBadge(songId: String): String {
-    val context = LocalContext.current
     val codec = LocalYoutubeCodecLabels.current[songId]
-    val badgeVersion by re.muwmix.yuma.download.DownloadFallbackGuard.badgeVersion.collectAsStateWithLifecycle()
-    val isFallback = remember(songId, badgeVersion) {
-        re.muwmix.yuma.download.DownloadFallbackGuard.hasFallbackBadge(songId, context)
-    }
+    val isFallback = songId in LocalFallbackBadgeIds.current
     val base = listOfNotNull("YT", codec).joinToString(" ")
     return if (isFallback) "$base · ${stringResource(R.string.download_badge_fallback)}" else base
 }

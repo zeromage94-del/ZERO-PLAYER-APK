@@ -226,8 +226,9 @@ fun ShowMediaInfoContent(
         }
     val audioSourceLabel =
         when {
-            song?.song?.isLocal == true || localPlaybackUri != null || currentFormat?.playbackUrl == LOCAL_FILE_PLAYBACK_URL -> "Local"
-            selectedSource == PlaybackSource.FLAC -> "FLAC (Lossless)"
+            song?.song?.isLocal == true || localPlaybackUri != null || currentFormat?.playbackUrl == LOCAL_FILE_PLAYBACK_URL ->
+                stringResource(R.string.media_info_source_local)
+            selectedSource == PlaybackSource.FLAC -> stringResource(R.string.media_info_source_flac_lossless)
             currentFormat != null -> "YouTube Music"
             else -> notInformedText
         }
@@ -386,7 +387,7 @@ fun ShowMediaInfoContent(
                                         horizontalArrangement = Arrangement.End,
                                     ) {
                                         TextButton(onClick = { showMetaEditor = true }) {
-                                            Text("Editar metadados")
+                                            Text(stringResource(R.string.media_info_edit_metadata))
                                         }
                                     }
                                 }
@@ -395,29 +396,30 @@ fun ShowMediaInfoContent(
                                     var editTitle by rememberSaveable(currentSongEntity.id) { mutableStateOf(currentSongEntity.title) }
                                     var editAlbum by rememberSaveable(currentSongEntity.id) { mutableStateOf(currentSongEntity.albumName.orEmpty()) }
                                     var editYear by rememberSaveable(currentSongEntity.id) { mutableStateOf(currentSongEntity.year?.toString().orEmpty()) }
+                                    val metadataUpdatedToast = stringResource(R.string.media_info_metadata_updated)
                                     androidx.compose.material3.AlertDialog(
                                         onDismissRequest = { showMetaEditor = false },
-                                        title = { Text("Editar metadados") },
+                                        title = { Text(stringResource(R.string.media_info_edit_metadata)) },
                                         text = {
                                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                                 androidx.compose.material3.OutlinedTextField(
                                                     value = editTitle,
                                                     onValueChange = { editTitle = it },
-                                                    label = { Text("Título") },
+                                                    label = { Text(stringResource(R.string.media_info_field_title)) },
                                                     singleLine = true,
                                                     modifier = Modifier.fillMaxWidth(),
                                                 )
                                                 androidx.compose.material3.OutlinedTextField(
                                                     value = editAlbum,
                                                     onValueChange = { editAlbum = it },
-                                                    label = { Text("Álbum") },
+                                                    label = { Text(stringResource(R.string.media_info_field_album)) },
                                                     singleLine = true,
                                                     modifier = Modifier.fillMaxWidth(),
                                                 )
                                                 androidx.compose.material3.OutlinedTextField(
                                                     value = editYear,
                                                     onValueChange = { editYear = it.filter(Char::isDigit).take(4) },
-                                                    label = { Text("Ano") },
+                                                    label = { Text(stringResource(R.string.media_info_field_year)) },
                                                     singleLine = true,
                                                     modifier = Modifier.fillMaxWidth(),
                                                 )
@@ -437,17 +439,17 @@ fun ShowMediaInfoContent(
                                                                 ),
                                                             )
                                                         }
-                                                        Toast.makeText(context, "Metadados atualizados", Toast.LENGTH_SHORT).show()
+                                                        Toast.makeText(context, metadataUpdatedToast, Toast.LENGTH_SHORT).show()
                                                         showMetaEditor = false
                                                     }
                                                 },
                                             ) {
-                                                Text("Salvar")
+                                                Text(stringResource(R.string.save))
                                             }
                                         },
                                         dismissButton = {
                                             TextButton(onClick = { showMetaEditor = false }) {
-                                                Text("Cancelar")
+                                                Text(stringResource(android.R.string.cancel))
                                             }
                                         },
                                     )

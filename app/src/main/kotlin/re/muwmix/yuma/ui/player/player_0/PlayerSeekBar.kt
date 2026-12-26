@@ -17,7 +17,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -142,38 +145,80 @@ fun PlayerSeekBar(
             (animatedProgress / maxRange).coerceIn(0f, 1f)
         }
 
-        PlayerProgressSlider(
-            value = baseProgress.coerceIn(0f, maxRange),
-            valueRange = 0f..maxRange,
-            onValueChange = {
-                isDragging = true
-                localSeekTarget = null
-                sliderPosition = it
-            },
-            onValueChangeStarted = {
-                isDragging = true
-                localSeekTarget = null
-                onSeekStarted()
-            },
-            onValueChangeFinished = {
-                localSeekTarget = sliderPosition
-                isDragging = false
-                onSeek(sliderPosition)
-            },
-            accentColor = animatedAccentColor,
-            progressFractionProvider = progressFractionProvider,
-            trackKey = state.trackUrl,
-            markerMs = markerMs,
-            durationMs = durationMs,
-            maxRange = maxRange,
-            enabled = enabled,
+        var sliderWidthPx by remember { mutableIntStateOf(0) }
+        var tooltipWidthPx by remember { mutableIntStateOf(0) }
+
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .graphicsLayer {
-                    val offset = slideOffset()
-                    alpha = if (offset > 0.5f) ((offset - 0.5f) / 0.5f) else 0f
+                .onSizeChanged { sliderWidthPx = it.width },
+        ) {
+            PlayerProgressSlider(
+                value = baseProgress.coerceIn(0f, maxRange),
+                valueRange = 0f..maxRange,
+                onValueChange = {
+                    isDragging = true
+                    localSeekTarget = null
+                    sliderPosition = it
+                },
+                onValueChangeStarted = {
+                    isDragging = true
+                    localSeekTarget = null
+                    onSeekStarted()
+                },
+                onValueChangeFinished = {
+                    localSeekTarget = sliderPosition
+                    isDragging = false
+                    onSeek(sliderPosition)
+                },
+                accentColor = animatedAccentColor,
+                progressFractionProvider = progressFractionProvider,
+                trackKey = state.trackUrl,
+                markerMs = markerMs,
+                durationMs = durationMs,
+                maxRange = maxRange,
+                enabled = enabled,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        val offset = slideOffset()
+                        alpha = if (offset > 0.5f) ((offset - 0.5f) / 0.5f) else 0f
+                    }
+            )
+
+            androidx.compose.animation.AnimatedVisibility(
+                visible = isDragging && durationMs > 0L,
+                enter = fadeIn(if (animationsDisabled) snap() else tween(120)),
+                exit = fadeOut(if (animationsDisabled) snap() else tween(140)),
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .onSizeChanged { tooltipWidthPx = it.width }
+                    .graphicsLayer {
+                        val fraction = (sliderPosition / maxRange).coerceIn(0f, 1f)
+                        val maxX = (sliderWidthPx - tooltipWidthPx).coerceAtLeast(0).toFloat()
+                        val rawX = fraction * sliderWidthPx - tooltipWidthPx / 2f
+                        translationX = rawX.coerceIn(0f, maxX)
+                        translationY = -30.dp.toPx()
+                    },
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(Color(0xE6141418), CircleShape)
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = TimeUtils.formatMs(sliderPosition.toLong().coerceAtLeast(0L)),
+                        color = Color.White,
+                        fontFamily = LocalArchiveTuneFontFamily.current,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
                 }
-        )
+            }
+        }
 
         val currentSecText by remember {
             derivedStateOf {
@@ -232,9 +277,11 @@ fun PlayerSeekBar(
                             enter = fadeIn(tween(300)),
                             exit = fadeOut(tween(300))
                         ) {
+                            val badgeActionDesc = stringResource(R.string.content_desc_open_signal_path)
                             Box(
                                 modifier = Modifier
                                     .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                    .semantics { contentDescription = badgeActionDesc }
                                     .yumaClickable(enabled = enabled, onClick = onBadgeClick),
                                 contentAlignment = Alignment.Center,
                             ) {

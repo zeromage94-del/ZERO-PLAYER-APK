@@ -218,7 +218,9 @@ internal fun DownloadEntry(
                                     painterResource(
                                         if (isExpanded) R.drawable.expand_less else R.drawable.expand_more,
                                     ),
-                                contentDescription = null,
+                                contentDescription = stringResource(
+                                    if (isExpanded) R.string.content_desc_collapse else R.string.content_desc_expand,
+                                ),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }

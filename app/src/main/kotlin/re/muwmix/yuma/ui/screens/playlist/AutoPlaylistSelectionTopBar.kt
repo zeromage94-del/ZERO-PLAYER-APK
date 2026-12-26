@@ -154,7 +154,9 @@ fun AutoPlaylistSelectionTopBar(
                             painterResource(
                                 if (state.selectedCount == state.totalCount) R.drawable.deselect else R.drawable.select_all,
                             ),
-                        contentDescription = null,
+                        contentDescription = stringResource(
+                            if (state.selectedCount == state.totalCount) R.string.clear_selection else R.string.select,
+                        ),
                     )
                 }
 
@@ -163,7 +165,7 @@ fun AutoPlaylistSelectionTopBar(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.more_vert),
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.more_options),
                     )
                 }
             } else if (!state.isSearching) {
@@ -172,7 +174,7 @@ fun AutoPlaylistSelectionTopBar(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_search),
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.search),
                     )
                 }
                 if (state.hasSongs) {

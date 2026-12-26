@@ -135,7 +135,7 @@ fun ScaffoldSearchBarHost(
                         if (isExpanded) {
                             if (searchState.query.text.isNotEmpty()) {
                                 IconButton(onClick = { searchState.onQueryChange(TextFieldValue("")) }) {
-                                    Icon(painterResource(R.drawable.close), null)
+                                    Icon(painterResource(R.drawable.close), stringResource(R.string.content_desc_clear_search))
                                 }
                             } else {
                                 IconButton(
@@ -163,7 +163,7 @@ fun ScaffoldSearchBarHost(
                                             SearchSource.ONLINE -> R.drawable.language
                                         },
                                     ),
-                                    null,
+                                    stringResource(R.string.content_desc_toggle_search_source),
                                 )
                             }
                         } else if (onlineSearchViewModel != null) {

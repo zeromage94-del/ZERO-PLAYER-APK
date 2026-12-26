@@ -51,6 +51,11 @@ data class QobuzDownloadedItem(
     val qualityRank: Int = 0,
     /** Instante aproximado do download (ms desde epoch) para listar mais recentes primeiro. */
     val downloadedAtMs: Long = 0L,
+    /** Especificações reais do arquivo para o diálogo "Detalhes do arquivo". */
+    val codec: String? = null,
+    val sampleRateHz: Int? = null,
+    val bitsPerSample: Int? = null,
+    val bitrateBps: Int? = null,
 )
 
 /** Resultado real da exclusão de downloads Qobuz, preservando integridade sob Scoped Storage. */
@@ -323,6 +328,14 @@ class QobuzDownloadLibrary internal constructor(
                     ?.toEpochMilli()
                 ?: 0L
 
+        val estimatedBitrateBps =
+            song.format?.bitrate?.takeIf { it > 0 }
+                ?: if (song.song.duration > 0 && local.sizeBytes > 0L) {
+                    ((local.sizeBytes * 8L) / song.song.duration).toInt().takeIf { it > 0 }
+                } else {
+                    null
+                }
+
         return QobuzDownloadedItem(
             songId = key,
             title = song.song.title,
@@ -335,6 +348,10 @@ class QobuzDownloadLibrary internal constructor(
             durationSec = song.song.duration.coerceAtLeast(0),
             qualityRank = LibraryCheck.qualityRank(local.codec, local.bitsPerSample),
             downloadedAtMs = downloadedAtMs,
+            codec = local.codec,
+            sampleRateHz = local.sampleRateHz?.takeIf { it > 0 },
+            bitsPerSample = local.bitsPerSample,
+            bitrateBps = estimatedBitrateBps,
         )
     }
 
@@ -443,13 +460,22 @@ class QobuzDownloadLibrary internal constructor(
         val sizeBytes = stat?.sizeBytes?.takeIf { it > 0L } ?: track.sizeBytes
         val dateModifiedMs = stat?.dateModifiedMs?.takeIf { it > 0L } ?: track.dateModifiedMs
 
-        val bitsPerSample: Int? =
-            if (codec == "flac") {
-                val header = readCachedFlacHeader(uri, canonical, sizeBytes, dateModifiedMs)
-                if (!header.healthy) return null
-                header.bitsPerSample
+        var bitsPerSample: Int? = null
+        var sampleRateHz: Int? = null
+        if (codec == "flac") {
+            val header = readCachedFlacHeader(uri, canonical, sizeBytes, dateModifiedMs)
+            if (!header.healthy) return null
+            bitsPerSample = header.bitsPerSample
+            sampleRateHz = header.sampleRateHz
+        } else {
+            if (sizeBytes < LibraryCheck.MIN_AUDIO_BYTES) return null
+        }
+
+        val durationSec = (track.durationSec ?: 0).coerceAtLeast(0)
+        val estimatedBitrateBps =
+            if (durationSec > 0 && sizeBytes > 0L) {
+                ((sizeBytes * 8L) / durationSec).toInt().takeIf { it > 0 }
             } else {
-                if (sizeBytes < LibraryCheck.MIN_AUDIO_BYTES) return null
                 null
             }
 
@@ -462,9 +488,13 @@ class QobuzDownloadLibrary internal constructor(
             badge = qobuzBadge(codec, bitsPerSample),
             sizeBytes = sizeBytes,
             fileUri = uri,
-            durationSec = (track.durationSec ?: 0).coerceAtLeast(0),
+            durationSec = durationSec,
             qualityRank = LibraryCheck.qualityRank(codec, bitsPerSample),
             downloadedAtMs = dateModifiedMs,
+            codec = codec,
+            sampleRateHz = sampleRateHz,
+            bitsPerSample = bitsPerSample,
+            bitrateBps = estimatedBitrateBps,
         )
     }
 

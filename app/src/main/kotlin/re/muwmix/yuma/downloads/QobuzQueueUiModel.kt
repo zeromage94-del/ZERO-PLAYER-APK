@@ -7,8 +7,35 @@
 package re.muwmix.yuma.downloads
 
 import re.muwmix.yuma.download.FlacDownloader
+import re.muwmix.yuma.download.FlacQueueState
+import re.muwmix.yuma.download.FlacQueueTrackSpec
 import androidx.compose.runtime.Immutable
 import androidx.work.WorkInfo
+
+/** Faixa individual na fila FLAC (baixando, enfileirada ou pausada). */
+@Immutable
+data class QobuzQueuedTrack(
+    val songId: String,
+    val title: String,
+    val artist: String,
+    val isRunning: Boolean,
+    val isPaused: Boolean = false,
+    val isRetrying: Boolean = false,
+    val doneBytes: Long = 0L,
+    val totalBytes: Long = -1L,
+    val speedBytesPerSecond: Long = 0L,
+) {
+    val progress: Float?
+        get() = if (totalBytes > 0L) (doneBytes.toFloat() / totalBytes).coerceIn(0f, 1f) else null
+
+    val estimatedRemainingSeconds: Long?
+        get() =
+            if (isRunning && totalBytes > doneBytes && speedBytesPerSecond > 0L) {
+                ((totalBytes - doneBytes) / speedBytesPerSecond).coerceAtLeast(1L)
+            } else {
+                null
+            }
+}
 
 /** Faixa do Qobuz que falhou, com o motivo guardado pelo worker. */
 @Immutable
@@ -16,6 +43,7 @@ data class QobuzFailedItem(
     val songId: String,
     val title: String,
     val artist: String,
+    val album: String = "",
     /** null = falha gravada por uma versão que não guardava o motivo. */
     val reason: FlacDownloader.FlacFailureReason?,
     /** Código de erro HTTP devolvido pelo servidor, quando houve. */
@@ -24,7 +52,7 @@ data class QobuzFailedItem(
 
 @Immutable
 data class QobuzQueueUiModel(
-    /** Tracks waiting or downloading. */
+    /** Tracks waiting, downloading, or paused. */
     val count: Int,
     /** Progress of the tracks being downloaded now; null while none has reported its size. */
     val progress: Float?,
@@ -39,13 +67,23 @@ data class QobuzQueueUiModel(
     val waitingCount: Int = 0,
     /** Faixas redirecionadas automaticamente para o YouTube Music neste lote. */
     val fallbackCount: Int = 0,
+    /** Lista detalhada da fila FLAC (em andamento + próximas + pausadas). */
+    val items: List<QobuzQueuedTrack> = emptyList(),
+    /** true quando a fila FLAC está pausada pelo usuário. */
+    val isPaused: Boolean = false,
+    /** Estimativa de segundos restantes das transferências ativas, quando conhecida. */
+    val estimatedRemainingSeconds: Long? = null,
 ) {
     companion object {
         val Empty = QobuzQueueUiModel(count = 0, progress = null, speedBytesPerSecond = 0L)
     }
 }
 
-internal fun qobuzQueueOf(infos: List<WorkInfo>): QobuzQueueUiModel {
+internal fun qobuzQueueOf(
+    infos: List<WorkInfo>,
+    pausedSpecs: List<FlacQueueTrackSpec> = emptyList(),
+    dismissedFailedIds: Set<String> = emptySet(),
+): QobuzQueueUiModel {
     val unfinished = infos.filterNot { it.state.isFinished }
     val transfers =
         unfinished
@@ -59,22 +97,84 @@ internal fun qobuzQueueOf(infos: List<WorkInfo>): QobuzQueueUiModel {
             it.state == WorkInfo.State.SUCCEEDED &&
                 it.outputData.getString(FlacDownloader.OUT_FALLBACK_SOURCE) != null
         }
+
+    val activeTracks =
+        unfinished
+            .mapNotNull { info ->
+                val songId =
+                    info.tags
+                        .firstOrNull { it.startsWith(FlacDownloader.SONG_TAG_PREFIX) }
+                        ?.removePrefix(FlacDownloader.SONG_TAG_PREFIX)
+                        ?: info.progress.getString("songId")
+                        ?: return@mapNotNull null
+                val spec = FlacQueueState.specFor(songId)
+                val title = info.progress.getString("title")?.takeIf(String::isNotBlank) ?: spec?.title ?: songId
+                val artist = info.progress.getString("artist")?.takeIf(String::isNotBlank) ?: spec?.artist.orEmpty()
+                val isRunning = info.state == WorkInfo.State.RUNNING
+                QobuzQueuedTrack(
+                    songId = songId,
+                    title = title,
+                    artist = artist,
+                    isRunning = isRunning,
+                    isPaused = false,
+                    isRetrying = info.state == WorkInfo.State.ENQUEUED && info.runAttemptCount > 0,
+                    doneBytes = if (isRunning) info.progress.getLong("done", 0L) else 0L,
+                    totalBytes = if (isRunning) info.progress.getLong("total", -1L) else -1L,
+                    speedBytesPerSecond = if (isRunning) info.progress.getLong("speed", 0L) else 0L,
+                )
+            }
+            .sortedWith(compareByDescending<QobuzQueuedTrack> { it.isRunning }.thenBy { it.title.lowercase() })
+
+    val activeIds = activeTracks.mapTo(HashSet(activeTracks.size)) { it.songId }
+    val pausedTracks =
+        pausedSpecs
+            .filter { it.songId !in activeIds }
+            .map { spec ->
+                QobuzQueuedTrack(
+                    songId = spec.songId,
+                    title = spec.title,
+                    artist = spec.artist,
+                    isRunning = false,
+                    isPaused = true,
+                )
+            }
+    val allQueuedItems = activeTracks + pausedTracks
+    val totalCount = unfinished.size + pausedTracks.size
+    val totalSpeed = transfers.sumOf { it.getLong("speed", 0L) }
+    val totalDone = transfers.sumOf { it.getLong("done", 0L) }
+    val totalBytes = transfers.sumOf { it.getLong("total", 0L) }
+    val etaSec =
+        if (totalBytes > totalDone && totalSpeed > 0L) {
+            ((totalBytes - totalDone) / totalSpeed).coerceAtLeast(1L)
+        } else {
+            null
+        }
+
+    val failedItems = failedItemsOf(infos).filterNot { it.songId in dismissedFailedIds }
+    val failedCount =
+        infos.count { info ->
+            info.state == WorkInfo.State.FAILED &&
+                info.outputData.getString("songId")?.let { it !in dismissedFailedIds } != false
+        }
+
     return QobuzQueueUiModel(
-        count = unfinished.size,
+        count = totalCount,
         progress =
-            if (transfers.isEmpty()) {
+            if (transfers.isEmpty() || totalBytes <= 0L) {
                 null
             } else {
-                val done = transfers.sumOf { it.getLong("done", 0L) }
-                (done.toFloat() / transfers.sumOf { it.getLong("total", 0L) }).coerceIn(0f, 1f)
+                (totalDone.toFloat() / totalBytes).coerceIn(0f, 1f)
             },
-        speedBytesPerSecond = transfers.sumOf { it.getLong("speed", 0L) },
-        failedCount = infos.count { it.state == WorkInfo.State.FAILED },
-        failedItems = failedItemsOf(infos),
+        speedBytesPerSecond = totalSpeed,
+        failedCount = failedCount,
+        failedItems = failedItems,
         batchItems = infos.mapNotNull { it.toBatchItem() },
         retryingCount = retryingCount,
         waitingCount = waitingCount,
         fallbackCount = fallbackCount,
+        items = allQueuedItems,
+        isPaused = unfinished.isEmpty() && pausedTracks.isNotEmpty(),
+        estimatedRemainingSeconds = etaSec,
     )
 }
 
@@ -89,6 +189,7 @@ private fun failedItemsOf(infos: List<WorkInfo>): List<QobuzFailedItem> =
                 songId = out.getString("songId") ?: return@mapNotNull null,
                 title = out.getString("title") ?: return@mapNotNull null,
                 artist = out.getString("artist").orEmpty(),
+                album = out.getString("album").orEmpty(),
                 reason =
                     FlacDownloader.FlacFailureReason.entries
                         .firstOrNull { it.name == out.getString(FlacDownloader.OUT_FAILURE_REASON) },

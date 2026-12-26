@@ -1,10 +1,12 @@
 package re.muwmix.yuma.download
 
+import androidx.annotation.StringRes
 import androidx.work.WorkInfo
 import androidx.core.app.NotificationManagerCompat
 import android.content.Context
 import android.net.Uri
 import android.widget.Toast
+import re.muwmix.yuma.R
 import androidx.work.Constraints
 import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
@@ -67,17 +69,23 @@ object FlacDownloader {
     const val KEY_ISRC = "isrc"
     const val KEY_DISC_NUMBER = "discNumber"
 
-    enum class FlacFailureReason(val userMessage: String) {
-        MISSING_INPUT("Dados da faixa incompletos"),
-        STORAGE_UNAVAILABLE("Pasta de destino indisponível ou sem permissão"),
-        SOURCE_UNAVAILABLE("Faixa não encontrada ou fonte lossless indisponível"),
-        NETWORK_ERROR("Erro de rede durante o download"),
-        TIMEOUT("Tempo limite excedido ao baixar o stream"),
-        INVALID_FORMAT("Arquivo retornado não é áudio válido (HTML/JSON/desconhecido)"),
-        CORRUPT_FILE("Arquivo FLAC/MP3 corrompido ou incompleto"),
-        WRITE_ERROR("Falha ao gravar arquivo no armazenamento"),
-        STORAGE_FULL("Sem espaço livre no aparelho"),
-        UNKNOWN("Falha inesperada no download"),
+    enum class FlacFailureReason(
+        @StringRes val messageRes: Int,
+        val userMessage: String,
+    ) {
+        MISSING_INPUT(R.string.qobuz_failed_missing_input, "Incomplete track data"),
+        STORAGE_UNAVAILABLE(R.string.qobuz_failed_storage, "Destination folder unavailable or missing permission"),
+        SOURCE_UNAVAILABLE(R.string.qobuz_failed_source, "Track not found or lossless source unavailable"),
+        NETWORK_ERROR(R.string.qobuz_failed_network, "Network error during download"),
+        TIMEOUT(R.string.qobuz_failed_timeout, "Stream download timed out"),
+        INVALID_FORMAT(R.string.qobuz_failed_invalid_format, "Server did not return a valid audio file"),
+        CORRUPT_FILE(R.string.qobuz_failed_corrupt_file, "Corrupt or incomplete audio file"),
+        WRITE_ERROR(R.string.qobuz_failed_write, "Failed to write file to storage"),
+        STORAGE_FULL(R.string.qobuz_failed_storage_full, "Not enough free storage on device"),
+        UNKNOWN(R.string.qobuz_failed_unknown, "Unexpected download error"),
+        ;
+
+        fun localizedMessage(context: Context): String = context.getString(messageRes)
     }
 
     /**
@@ -140,13 +148,28 @@ object FlacDownloader {
                 .setRequiresCharging(chargingOnly)
                 .build()
 
+        val queuedAtMs = System.currentTimeMillis()
+        FlacQueueState.registerEnqueued(
+            FlacQueueTrackSpec(
+                songId = songId,
+                title = title,
+                artist = artist,
+                album = album,
+                formatId = formatId,
+                trackNumber = trackNumber,
+                discNumber = discNumber,
+                allowFallback = allowFallback,
+                isrc = isrc?.trim()?.takeIf(String::isNotEmpty),
+                queuedAtMs = queuedAtMs,
+            ),
+        )
         val request =
             OneTimeWorkRequestBuilder<FlacDownloadWorker>()
                 .setConstraints(constraints)
                 .setInputData(data)
                 .addTag(TAG)
                 .addTag(SONG_TAG_PREFIX + songId)
-                .addTag(QUEUED_TAG_PREFIX + System.currentTimeMillis())
+                .addTag(QUEUED_TAG_PREFIX + queuedAtMs)
                 .build()
 
         val policy = if (replacePending) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP
@@ -167,6 +190,7 @@ object FlacDownloader {
      */
     suspend fun retryFailed(context: Context, songIds: Set<String>?): Set<String> {
         val app = context.applicationContext
+        FlacQueueState.clearDismissed(songIds)
         val retried = hashSetOf<String>()
         WorkManager.getInstance(app).getWorkInfosByTagFlow(TAG).first()
             .filter { it.state == WorkInfo.State.FAILED }
@@ -195,6 +219,7 @@ object FlacDownloader {
 
     /** Cancela o download de uma única faixa sem apagar arquivos já concluídos. */
     fun cancelTrack(context: Context, songId: String) {
+        FlacQueueState.removeTrack(context, songId)
         WorkManager.getInstance(context.applicationContext).cancelUniqueWork("flac_download_$songId")
     }
 

@@ -150,27 +150,34 @@ internal fun YdsHeaderActionButton(
     Box(
         modifier =
             Modifier
-                .size(38.dp)
+                .size(48.dp)
                 .yumaClickable(
                     pressedScale = SettingsAnimations.PressScale,
                     onClick = onClick,
-                )
-                .yumaGlassCard(
-                    shape = CircleShape,
-                    backgroundColor = colors.glassBackground,
-                    borderColor = colors.glassBorder,
-                    position = YumaSegmentPosition.Single,
-                    strokeWidth = SettingsDimensions.GlassBorderThickness,
-                )
-                .clip(CircleShape),
+                ),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            painter = painterResource(icon),
-            contentDescription = contentDescription,
-            tint = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.size(18.dp),
-        )
+        Box(
+            modifier =
+                Modifier
+                    .size(38.dp)
+                    .yumaGlassCard(
+                        shape = CircleShape,
+                        backgroundColor = colors.glassBackground,
+                        borderColor = colors.glassBorder,
+                        position = YumaSegmentPosition.Single,
+                        strokeWidth = SettingsDimensions.GlassBorderThickness,
+                    )
+                    .clip(CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = painterResource(icon),
+                contentDescription = contentDescription,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(18.dp),
+            )
+        }
     }
 }
 

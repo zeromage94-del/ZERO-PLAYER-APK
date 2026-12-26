@@ -60,30 +60,36 @@ class YouTubeLoginRepository
                     val normalizedCookie = cookie.trim()
                     check(hasYouTubeLoginCookie(normalizedCookie)) { "YouTube login cookie is missing" }
 
+                    val previousAuthState = YouTube.currentPlaybackAuthState()
                     val initialAuthState =
                         PlaybackAuthState(
                             cookie = normalizedCookie,
                             visitorData = visitorData,
                             dataSyncId = dataSyncId,
                         ).normalized()
-                    YouTube.authState = initialAuthState
+                    try {
+                        YouTube.authState = initialAuthState
 
-                    val resolvedDataSyncId = resolveRequiredDataSyncId(initialAuthState.dataSyncId)
-                    val resolvedAuthState = initialAuthState.copy(dataSyncId = resolvedDataSyncId).normalized()
-                    YouTube.authState = resolvedAuthState
+                        val resolvedDataSyncId = resolveRequiredDataSyncId(initialAuthState.dataSyncId)
+                        val resolvedAuthState = initialAuthState.copy(dataSyncId = resolvedDataSyncId).normalized()
+                        YouTube.authState = resolvedAuthState
 
-                    val accountInfo = YouTube.accountInfo().getOrThrow()
-                    persistLoginSession(
-                        authState = resolvedAuthState,
-                        accountInfo = accountInfo,
-                    )
+                        val accountInfo = YouTube.accountInfo().getOrThrow()
+                        persistLoginSession(
+                            authState = resolvedAuthState,
+                            accountInfo = accountInfo,
+                        )
 
-                    YouTubeLoginSession(
-                        authState = resolvedAuthState,
-                        accountName = accountInfo.name,
-                        accountEmail = accountInfo.email.orEmpty(),
-                        accountChannelHandle = accountInfo.channelHandle.orEmpty(),
-                    )
+                        YouTubeLoginSession(
+                            authState = resolvedAuthState,
+                            accountName = accountInfo.name,
+                            accountEmail = accountInfo.email.orEmpty(),
+                            accountChannelHandle = accountInfo.channelHandle.orEmpty(),
+                        )
+                    } catch (throwable: Throwable) {
+                        YouTube.authState = previousAuthState
+                        throw throwable
+                    }
                 }
             }
 
@@ -92,48 +98,54 @@ class YouTubeLoginRepository
                 runCatchingPreservingCancellation {
                     check(hasYouTubeLoginCookie(account.innerTubeCookie)) { "Saved account login cookie is missing" }
 
+                    val previousAuthState = YouTube.currentPlaybackAuthState()
                     val initialAuthState =
                         PlaybackAuthState(
                             cookie = account.innerTubeCookie,
                             visitorData = account.visitorData,
                             dataSyncId = account.dataSyncId,
                         ).normalized()
-                    YouTube.authState = initialAuthState
+                    try {
+                        YouTube.authState = initialAuthState
 
-                    val resolvedDataSyncId = resolveRequiredDataSyncId(initialAuthState.dataSyncId)
-                    val resolvedAuthState = initialAuthState.copy(dataSyncId = resolvedDataSyncId).normalized()
-                    YouTube.authState = resolvedAuthState
+                        val resolvedDataSyncId = resolveRequiredDataSyncId(initialAuthState.dataSyncId)
+                        val resolvedAuthState = initialAuthState.copy(dataSyncId = resolvedDataSyncId).normalized()
+                        YouTube.authState = resolvedAuthState
 
-                    context.dataStore.edit { preferences ->
-                        preferences[InnerTubeCookieKey] = account.innerTubeCookie
-                        account.visitorData
-                            .normalizeAuthValue()
-                            ?.let { preferences[VisitorDataKey] = it }
-                            ?: preferences.remove(VisitorDataKey)
-                        preferences[DataSyncIdKey] = resolvedDataSyncId
-                        preferences[AccountNameKey] = account.name
-                        preferences[AccountEmailKey] = account.email
-                        preferences[AccountChannelHandleKey] = account.channelHandle
-                        preferences[YtmSyncKey] = account.ytmSync
-                        preferences[SelectedYtmPlaylistsKey] = account.selectedYtmPlaylists
+                        context.dataStore.edit { preferences ->
+                            preferences[InnerTubeCookieKey] = account.innerTubeCookie
+                            account.visitorData
+                                .normalizeAuthValue()
+                                ?.let { preferences[VisitorDataKey] = it }
+                                ?: preferences.remove(VisitorDataKey)
+                            preferences[DataSyncIdKey] = resolvedDataSyncId
+                            preferences[AccountNameKey] = account.name
+                            preferences[AccountEmailKey] = account.email
+                            preferences[AccountChannelHandleKey] = account.channelHandle
+                            preferences[YtmSyncKey] = account.ytmSync
+                            preferences[SelectedYtmPlaylistsKey] = account.selectedYtmPlaylists
 
-                        val savedAccounts = decodeSavedAccounts(preferences[SavedAccountsKey].orEmpty())
-                        val repairedAccounts =
-                            savedAccounts.map { savedAccount ->
-                                if (savedAccount.id == account.id && savedAccount.dataSyncId != resolvedDataSyncId) {
-                                    savedAccount.copy(dataSyncId = resolvedDataSyncId)
-                                } else {
-                                    savedAccount
+                            val savedAccounts = decodeSavedAccounts(preferences[SavedAccountsKey].orEmpty())
+                            val repairedAccounts =
+                                savedAccounts.map { savedAccount ->
+                                    if (savedAccount.id == account.id && savedAccount.dataSyncId != resolvedDataSyncId) {
+                                        savedAccount.copy(dataSyncId = resolvedDataSyncId)
+                                    } else {
+                                        savedAccount
+                                    }
                                 }
+                            if (repairedAccounts != savedAccounts) {
+                                preferences[SavedAccountsKey] = encodeSavedAccounts(repairedAccounts)
                             }
-                        if (repairedAccounts != savedAccounts) {
-                            preferences[SavedAccountsKey] = encodeSavedAccounts(repairedAccounts)
                         }
-                    }
 
-                    context.dataStore.data
-                        .first()
-                        .toPlaybackAuthState()
+                        context.dataStore.data
+                            .first()
+                            .toPlaybackAuthState()
+                    } catch (throwable: Throwable) {
+                        YouTube.authState = previousAuthState
+                        throw throwable
+                    }
                 }
             }
 

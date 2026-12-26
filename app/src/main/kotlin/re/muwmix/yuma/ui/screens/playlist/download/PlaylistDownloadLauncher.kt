@@ -136,12 +136,14 @@ fun PlaylistDownloadLauncherDialogs(
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     CircularProgressIndicator()
-                    Text("Carregando a lista completa…")
+                    Text(androidx.compose.ui.res.stringResource(re.muwmix.yuma.R.string.playlist_download_loading_full_list))
                 }
             },
             confirmButton = {},
             dismissButton = {
-                TextButton(onClick = state::cancelLoading) { Text(context.getString(android.R.string.cancel)) }
+                TextButton(onClick = state::cancelLoading) {
+                    Text(androidx.compose.ui.res.stringResource(android.R.string.cancel))
+                }
             },
         )
     }
@@ -171,7 +173,11 @@ fun PlaylistDownloadLauncherDialogs(
                 playlistTitle = request.name,
             )
             if (!started) {
-                Toast.makeText(context, "Este download já está sendo preparado", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    context,
+                    context.getString(re.muwmix.yuma.R.string.playlist_download_already_preparing),
+                    Toast.LENGTH_SHORT,
+                ).show()
             }
             onStarted()
         },
@@ -350,7 +356,15 @@ fun ConfirmRemoveCollectionDownloadsDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(androidx.compose.ui.res.stringResource(re.muwmix.yuma.R.string.remove_download)) },
-        text = { Text(if (trackCount == 1) "Apagar o download da faixa desta lista? O arquivo baixado será removido do aparelho." else "Apagar os downloads das $trackCount faixas desta lista? Os arquivos baixados serão removidos do aparelho.") },
+        text = {
+            Text(
+                androidx.compose.ui.res.pluralStringResource(
+                    re.muwmix.yuma.R.plurals.playlist_download_remove_confirm,
+                    trackCount,
+                    trackCount,
+                ),
+            )
+        },
         confirmButton = {
             TextButton(onClick = onConfirm) {
                 Text(androidx.compose.ui.res.stringResource(re.muwmix.yuma.R.string.delete))

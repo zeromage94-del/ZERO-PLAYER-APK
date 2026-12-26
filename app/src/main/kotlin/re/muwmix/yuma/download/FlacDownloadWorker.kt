@@ -157,6 +157,7 @@ class FlacDownloadWorker(
         val entryPoint = EntryPointAccessors.fromApplication(app, FlacDownloaderEntryPoint::class.java)
         val duration = songId?.let { id -> entryPoint.database().song(id).first()?.song?.duration } ?: 0
         InFlightDownloads.shared.markFinished(trackKey, bytes, ext, duration)
+        FlacQueueState.markFinished(songId)
         hasSucceededSinceLastScan.set(true)
         schedulePostFinishRefresh(app, immediate = false)
     }
@@ -206,7 +207,19 @@ class FlacDownloadWorker(
                 createNotificationChannel()
                 queuedOthers = countQueuedOthers()
                 currentTitle = title
-                setProgress(workDataOf("active" to true, "done" to 0L, "total" to -1L, "speed" to 0L))
+                currentArtist = artist
+                currentSongId = songId
+                setProgress(
+                    workDataOf(
+                        "active" to true,
+                        "done" to 0L,
+                        "total" to -1L,
+                        "speed" to 0L,
+                        "songId" to songId,
+                        "title" to title,
+                        "artist" to artist,
+                    ),
+                )
                 // Mesmo intervalo global das atualizações de progresso: várias faixas começando juntas
                 // faziam o Android descartar notificações ("Package enqueue rate ... Shedding").
                 awaitNotificationSlot()
@@ -730,9 +743,12 @@ class FlacDownloadWorker(
     private fun canRetryAfterFailure(inTransfer: Boolean): Boolean =
         attemptLedger.record(id.toString(), inTransfer).total <= MAX_NETWORK_ATTEMPTS
 
-    /** true quando este trabalho foi cancelado (pelo usuário/app), e não parado por uma restrição. */
+    /** true quando este trabalho foi cancelado (pelo usuário/app), e não parado por restrição ou pausa da fila. */
     private suspend fun wasCancelledByUser(): Boolean =
         withContext(kotlinx.coroutines.NonCancellable) {
+            if (FlacQueueState.isPausedFor(inputData.getString("songId"))) {
+                return@withContext false
+            }
             runCatching {
                 WorkManager.getInstance(context).getWorkInfoById(id).await()?.state == WorkInfo.State.CANCELLED
             }.getOrDefault(false)
@@ -1237,6 +1253,8 @@ class FlacDownloadWorker(
     private var lastHttpError: Int = 0
 
     private var currentTitle: String = ""
+    private var currentArtist: String = ""
+    private var currentSongId: String = ""
     private var queuedOthers: Int = 0
 
     /** Copia o stream atualizando progresso local (500ms) e notificação foreground limitada globalmente (evita shedding do Android). */
@@ -1261,7 +1279,17 @@ class FlacDownloadWorker(
                 lastBytes = done
                 lastSpeedAt = now
                 lastUiAt = now
-                setProgress(workDataOf("active" to true, "done" to done, "total" to total, "speed" to speed))
+                setProgress(
+                    workDataOf(
+                        "active" to true,
+                        "done" to done,
+                        "total" to total,
+                        "speed" to speed,
+                        "songId" to currentSongId,
+                        "title" to currentTitle,
+                        "artist" to currentArtist,
+                    ),
+                )
                 val lastGlobal = lastForegroundNotifyNs.get()
                 if (shouldEmitForegroundUpdate(now, lastFgAt, lastGlobal) &&
                     lastForegroundNotifyNs.compareAndSet(lastGlobal, now)
@@ -1513,7 +1541,17 @@ class FlacDownloadWorker(
                                                 val prevSpBytes = lastSpeedBytes.getAndSet(doneTotal)
                                                 val dt = (now - prevSpNs).coerceAtLeast(1L)
                                                 val speed = ((doneTotal - prevSpBytes).coerceAtLeast(0L)) * 1_000_000_000L / dt
-                                                setProgress(workDataOf("active" to true, "done" to doneTotal, "total" to totalBytes, "speed" to speed))
+                                                setProgress(
+                                                    workDataOf(
+                                                        "active" to true,
+                                                        "done" to doneTotal,
+                                                        "total" to totalBytes,
+                                                        "speed" to speed,
+                                                        "songId" to currentSongId,
+                                                        "title" to currentTitle,
+                                                        "artist" to currentArtist,
+                                                    ),
+                                                )
                                                 val lastGlobal = lastForegroundNotifyNs.get()
                                                 val prevFg = lastFgNs.get()
                                                 if (shouldEmitForegroundUpdate(now, prevFg, lastGlobal) &&

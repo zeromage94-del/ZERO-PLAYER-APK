@@ -28,6 +28,39 @@ import java.io.StringReader
 internal fun isAccountPreference(name: String): Boolean =
     name in BackupRestoreViewModel.ACCOUNT_PREF_KEYS || name.startsWith(FlacKvStoreImpl.KEY_PREFIX)
 
+/** Existe ao menos uma preferência de conta efetivamente preenchida neste mapa? */
+internal fun hasSavedAccountData(preferences: Map<Preferences.Key<*>, Any>): Boolean =
+    preferences.any { (key, value) ->
+        if (!isAccountPreference(key.name)) return@any false
+        when (value) {
+            is String -> value.isNotBlank()
+            is Set<*> -> value.isNotEmpty()
+            is Boolean -> value
+            else -> true
+        }
+    }
+
+/** Determina as categorias reais presentes em um arquivo de backup (O1). */
+internal fun detectBackupCategories(
+    entryNames: Set<String>,
+    settingsEntries: Map<Preferences.Key<*>, Any>?,
+    dbPrefix: String,
+): Set<BackupCategory> {
+    val categories = LinkedHashSet<BackupCategory>()
+    if (entryNames.any { it.startsWith(dbPrefix) }) {
+        categories.add(BackupCategory.LIBRARY)
+    }
+    if (settingsEntries != null) {
+        if (settingsEntries.keys.any { !isAccountPreference(it.name) }) {
+            categories.add(BackupCategory.SETTINGS)
+        }
+        if (hasSavedAccountData(settingsEntries)) {
+            categories.add(BackupCategory.ACCOUNT)
+        }
+    }
+    return categories
+}
+
 /** A preferência entra no backup, ou volta dele, com estas categorias marcadas? */
 internal fun belongsToBackup(
     name: String,

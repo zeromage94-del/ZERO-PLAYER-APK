@@ -35,7 +35,7 @@ fun OnlineSearchSortMenu(
         IconButton(onClick = { expanded = true }) {
             Icon(
                 painter = painterResource(R.drawable.filter_alt),
-                contentDescription = null,
+                contentDescription = stringResource(R.string.content_desc_sort_filter),
             )
         }
 

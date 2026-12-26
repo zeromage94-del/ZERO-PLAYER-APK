@@ -85,9 +85,22 @@ internal fun DownloadSections(
     onToggleQobuzGroupMode: () -> Unit = {},
     onPlayQobuzAlbum: (QobuzAlbumGroup) -> Unit = {},
     onPlayQobuz: (QobuzDownloadedItem) -> Unit = {},
+    onPlayQobuzNext: (QobuzDownloadedItem) -> Unit = {},
+    onAddQobuzToQueue: (QobuzDownloadedItem) -> Unit = {},
+    onAddQobuzToPlaylist: (QobuzDownloadedItem) -> Unit = {},
+    onGoToQobuzAlbum: (QobuzDownloadedItem) -> Unit = {},
+    onGoToQobuzArtist: (QobuzDownloadedItem) -> Unit = {},
+    onShareQobuz: (QobuzDownloadedItem) -> Unit = {},
+    onShowQobuzDetails: (QobuzDownloadedItem) -> Unit = {},
     onRemoveQobuz: (List<QobuzDownloadedItem>) -> Unit = {},
     qobuzQueue: QobuzQueueUiModel = QobuzQueueUiModel.Empty,
     notMetRequirements: Int = 0,
+    onPauseQobuzQueue: () -> Unit = {},
+    onResumeQobuzQueue: () -> Unit = {},
+    onCancelQobuzTrack: (String) -> Unit = {},
+    onRetryFailedQobuzTrack: (re.muwmix.yuma.downloads.QobuzFailedItem) -> Unit = {},
+    onFallbackQobuzTrackToYouTube: (re.muwmix.yuma.downloads.QobuzFailedItem) -> Unit = {},
+    onDismissFailedQobuzTrack: (re.muwmix.yuma.downloads.QobuzFailedItem) -> Unit = {},
     onCancelQobuzQueue: () -> Unit = {},
     onCancelAll: () -> Unit = {},
     batch: DownloadBatchProgress? = null,
@@ -97,9 +110,11 @@ internal fun DownloadSections(
     onShuffleAll: () -> Unit = {},
     fallbackUpgradeCount: Int = 0,
     onUpgradeFallbackToFlac: () -> Unit = {},
+    onCleanOrphans: (() -> Unit)? = null,
 ) {
     var expandedItemIds by remember { mutableStateOf(emptySet<String>()) }
     var expandedQobuzAlbums by remember { mutableStateOf(emptySet<String>()) }
+    var qobuzQueueExpanded by remember { mutableStateOf(false) }
     val nothingListed =
         sections.isEmpty() &&
             if (inProgress) qobuzQueue.count == 0 && qobuzQueue.failedCount == 0 else qobuzItems.isEmpty()
@@ -219,8 +234,21 @@ internal fun DownloadSections(
                 Spacer(Modifier.height(6.dp))
             }
 
-            qobuzQueueItem(queue = qobuzQueue, onCancel = onCancelQobuzQueue)
-            qobuzFailedItems(qobuzQueue.failedItems)
+            qobuzQueueItem(
+                queue = qobuzQueue,
+                expanded = qobuzQueueExpanded,
+                onToggleExpand = { qobuzQueueExpanded = !qobuzQueueExpanded },
+                onPauseQueue = onPauseQobuzQueue,
+                onResumeQueue = onResumeQobuzQueue,
+                onCancelTrack = onCancelQobuzTrack,
+                onCancel = onCancelQobuzQueue,
+            )
+            qobuzFailedItems(
+                items = qobuzQueue.failedItems,
+                onRetryItem = onRetryFailedQobuzTrack,
+                onFallbackToYouTube = onFallbackQobuzTrackToYouTube,
+                onDismissItem = onDismissFailedQobuzTrack,
+            )
 
             itemsIndexed(
                 items = activeEntries,
@@ -249,6 +277,7 @@ internal fun DownloadSections(
                         onShuffleAll = onShuffleAll,
                         fallbackUpgradeCount = fallbackUpgradeCount,
                         onUpgradeFallbackToFlac = onUpgradeFallbackToFlac,
+                        onCleanOrphans = onCleanOrphans,
                         modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp),
                     )
                 }
@@ -281,6 +310,13 @@ internal fun DownloadSections(
                 },
                 onPlayAlbum = onPlayQobuzAlbum,
                 onPlay = onPlayQobuz,
+                onPlayNext = onPlayQobuzNext,
+                onAddToQueue = onAddQobuzToQueue,
+                onAddToPlaylist = onAddQobuzToPlaylist,
+                onGoToAlbum = onGoToQobuzAlbum,
+                onGoToArtist = onGoToQobuzArtist,
+                onShare = onShareQobuz,
+                onShowDetails = onShowQobuzDetails,
                 onRemoveAll = { onRemoveQobuz(qobuzItems) },
                 onRemove = { onRemoveQobuz(listOf(it)) },
             )

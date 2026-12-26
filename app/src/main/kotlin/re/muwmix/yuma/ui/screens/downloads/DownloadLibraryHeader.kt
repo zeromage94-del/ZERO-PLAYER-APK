@@ -75,6 +75,7 @@ internal fun DownloadedSummaryHeader(
     modifier: Modifier = Modifier,
     fallbackUpgradeCount: Int = 0,
     onUpgradeFallbackToFlac: () -> Unit = {},
+    onCleanOrphans: (() -> Unit)? = null,
 ) {
     Column(modifier = modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
         Text(
@@ -83,14 +84,51 @@ internal fun DownloadedSummaryHeader(
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
         )
-        Text(
-            text = stringResource(R.string.downloads_space_used, formatFileSize(summary.sizeBytes)),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 2.dp),
-        )
         Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.downloads_space_used, formatFileSize(summary.sizeBytes)),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (summary.flacBytes > 0L || summary.youtubeBytes > 0L) {
+                    Text(
+                        text = stringResource(
+                            R.string.downloads_storage_breakdown,
+                            formatFileSize(summary.flacBytes),
+                            formatFileSize(summary.youtubeBytes),
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            if (onCleanOrphans != null) {
+                TextButton(
+                    onClick = onCleanOrphans,
+                    modifier = Modifier.heightIn(min = ActionMinHeight),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.storage),
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = stringResource(R.string.downloads_clean_orphans),
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Button(onClick = onPlayAll, modifier = Modifier.weight(1f).heightIn(min = ActionMinHeight)) {

@@ -63,11 +63,19 @@ class CarConnectionReceiver : BroadcastReceiver() {
                     return@launch
                 }
                 if (prefs[CarOpenScreenKey] != false) CarMode.onCarConnected()
-                // Permitido em segundo plano: o sistema abre exceção para quem recebe a conexão Bluetooth.
-                ContextCompat.startForegroundService(
-                    appContext,
-                    Intent(appContext, MusicService::class.java).setAction(ACTION_CAR_CONNECTED),
-                )
+                // Permitido em segundo plano na maioria das versões; no Android 17+ sob hardening,
+                // se o sistema recusar FGS/áudio silencioso, cai para notificação interativa.
+                try {
+                    ContextCompat.startForegroundService(
+                        appContext,
+                        Intent(appContext, MusicService::class.java)
+                            .setAction(ACTION_CAR_CONNECTED)
+                            .putExtra(EXTRA_CAR_DEVICE_NAME, deviceName),
+                    )
+                } catch (blocked: Exception) {
+                    Timber.tag("CarMode").w(blocked, "Background FGS blocked for car; showing tap-to-play notification")
+                    CarConnectionNotification.showTapToPlay(appContext, deviceName)
+                }
             } catch (e: Exception) {
                 Timber.tag("CarMode").w(e, "Could not start playback for the car")
             } finally {
@@ -78,6 +86,7 @@ class CarConnectionReceiver : BroadcastReceiver() {
 
     companion object {
         const val ACTION_CAR_CONNECTED = "re.muwmix.yuma.CAR_CONNECTED"
+        const val EXTRA_CAR_DEVICE_NAME = "re.muwmix.yuma.EXTRA_CAR_DEVICE_NAME"
 
         fun setEnabled(
             context: Context,

@@ -174,7 +174,7 @@ internal fun LyricsMenuTranslate(
                         IconButton(onClick = { langExpanded = true }) {
                             Icon(
                                 imageVector = Icons.Default.ArrowDropDown,
-                                contentDescription = null,
+                                contentDescription = stringResource(R.string.content_desc_select_language),
                                 tint = Color.White
                             )
                         }

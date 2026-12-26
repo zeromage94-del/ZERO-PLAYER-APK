@@ -6,7 +6,10 @@
 package re.muwmix.yuma.ui.component
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -43,20 +46,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import re.muwmix.yuma.LocalAnimationsDisabled
 import re.muwmix.yuma.R
 import re.muwmix.yuma.download.DownloadBatchSummary
@@ -223,11 +229,17 @@ private fun DownloadBatchBannerCard(
             }
             is DownloadPopupState.Summary -> {
                 val summary = state.summary
+                val failuresLabel =
+                    if (summary.failed > 0) {
+                        pluralStringResource(R.plurals.download_batch_failures_short, summary.failed, summary.failed)
+                    } else {
+                        null
+                    }
                 val qualityParts = buildList {
                     if (summary.hiRes24Bit > 0) add("${summary.hiRes24Bit} Hi-Res 24-bit")
                     if (summary.cd16Bit > 0) add("${summary.cd16Bit} CD 16-bit")
                     if (summary.youtubeFallback > 0) add("${summary.youtubeFallback} YouTube")
-                    if (summary.failed > 0) add("${summary.failed} falha${if (summary.failed == 1) "" else "s"}")
+                    if (failuresLabel != null) add(failuresLabel)
                 }
                 val baseText =
                     if (qualityParts.isNotEmpty() && (summary.hiRes24Bit > 0 || summary.cd16Bit > 0 || summary.youtubeFallback > 0)) {
@@ -254,7 +266,8 @@ private fun DownloadBatchBannerCard(
         label = "downloadBatchProgress",
     )
 
-    var cumulativeDrag by remember { mutableFloatStateOf(0f) }
+    val dragOffsetY = remember { Animatable(0f) }
+    val dragScope = rememberCoroutineScope()
 
     Column(
         modifier =
@@ -266,6 +279,11 @@ private fun DownloadBatchBannerCard(
                 )
                 .widthIn(max = 440.dp)
                 .fillMaxWidth()
+                .graphicsLayer {
+                    val y = dragOffsetY.value
+                    translationY = y
+                    alpha = (1f + y / 180f).coerceIn(0.25f, 1f)
+                }
                 .yumaClickable(onClick = onOpenDownloads)
                 .yumaGlassCard(
                     shape = cardShape,
@@ -274,16 +292,42 @@ private fun DownloadBatchBannerCard(
                     position = YumaSegmentPosition.Single,
                 )
                 .clip(cardShape)
-                .pointerInput(onDismiss) {
+                .pointerInput(onDismiss, disableAnimations) {
                     detectVerticalDragGestures(
-                        onDragStart = { cumulativeDrag = 0f },
-                        onDragEnd = {
-                            if (cumulativeDrag < SWIPE_DISMISS_THRESHOLD_PX) onDismiss()
-                            cumulativeDrag = 0f
+                        onDragStart = {
+                            dragScope.launch { dragOffsetY.snapTo(0f) }
                         },
-                        onDragCancel = { cumulativeDrag = 0f },
+                        onDragEnd = {
+                            if (dragOffsetY.value < SWIPE_DISMISS_THRESHOLD_PX) {
+                                onDismiss()
+                            } else {
+                                dragScope.launch {
+                                    if (disableAnimations) {
+                                        dragOffsetY.snapTo(0f)
+                                    } else {
+                                        dragOffsetY.animateTo(
+                                            targetValue = 0f,
+                                            animationSpec = spring(
+                                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                                stiffness = Spring.StiffnessMedium,
+                                            ),
+                                        )
+                                    }
+                                }
+                            }
+                        },
+                        onDragCancel = {
+                            dragScope.launch {
+                                if (disableAnimations) {
+                                    dragOffsetY.snapTo(0f)
+                                } else {
+                                    dragOffsetY.animateTo(0f, spring(stiffness = Spring.StiffnessMedium))
+                                }
+                            }
+                        },
                         onVerticalDrag = { _, dragAmount ->
-                            cumulativeDrag += dragAmount
+                            val next = (dragOffsetY.value + dragAmount).coerceAtMost(0f)
+                            dragScope.launch { dragOffsetY.snapTo(next) }
                         },
                     )
                 }
@@ -377,8 +421,7 @@ private fun DownloadBatchBannerCard(
                 onClick = onDismiss,
                 modifier =
                     Modifier
-                        .padding(start = 2.dp)
-                        .size(36.dp)
+                        .size(48.dp)
                         .clip(CircleShape),
             ) {
                 Icon(
