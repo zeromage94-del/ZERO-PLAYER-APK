@@ -114,7 +114,7 @@ class DownloadDeduplicationTest {
         }
 
     @Test
-    fun finishedFlacServesFlacAndMp3RequestsButMp3OnlyServesMp3() {
+    fun finishedFlacServesFlacRequestsAndIgnoresNonFlacOrDifferentDuration() {
         var now = 0L
         val registry = InFlightDownloads(clock = { now })
         val flacKey = LibraryCheck.trackIdentity("Numb", "Linkin Park")
@@ -122,15 +122,13 @@ class DownloadDeduplicationTest {
         registry.markFinished(flacKey, 30_000_000L, "flac", 185)
         registry.markFinished(mp3Key, 7_000_000L, "mp3", 162)
 
-        assertNotNull(registry.reusable(flacKey, 186, wantsMp3 = false))
-        assertNotNull(registry.reusable(flacKey, 185, wantsMp3 = true))
-        assertNotNull(registry.reusable(mp3Key, 162, wantsMp3 = true))
-        assertNull(registry.reusable(mp3Key, 162, wantsMp3 = false))
+        assertNotNull(registry.reusable(flacKey, 186))
+        assertNull(registry.reusable(mp3Key, 162))
         // Outra gravação (duração bem diferente) não é aproveitada.
-        assertNull(registry.reusable(flacKey, 300, wantsMp3 = false))
+        assertNull(registry.reusable(flacKey, 300))
 
         now += InFlightDownloads.REUSE_WINDOW_MS + 1
-        assertNull(registry.reusable(flacKey, 185, wantsMp3 = false))
+        assertNull(registry.reusable(flacKey, 185))
     }
 
     @Test
@@ -139,6 +137,6 @@ class DownloadDeduplicationTest {
         val key = LibraryCheck.trackIdentity("Numb", "Linkin Park")
         registry.markFinished(key, 1L, "flac", 185)
         registry.clear()
-        assertNull(registry.reusable(key, 185, wantsMp3 = false))
+        assertNull(registry.reusable(key, 185))
     }
 }

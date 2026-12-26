@@ -41,9 +41,6 @@ object FlacDownloader {
     /** Tag "song:<id>" em cada pedido: o painel da playlist acompanha cada música pela fila. */
     const val SONG_TAG_PREFIX = "song:"
 
-    /** Só nos pedidos de MP3 320: um pedido novo em FLAC da mesma música troca o que ainda está na fila. */
-    const val MP3_TAG = "mp3_320"
-
     /** Tag "queued:<ms>" com a hora do pedido: com [OUT_FINISHED_AT] diz quais faixas formam o lote atual. */
     const val QUEUED_TAG_PREFIX = "queued:"
 
@@ -83,9 +80,6 @@ object FlacDownloader {
         UNKNOWN("Falha inesperada no download"),
     }
 
-    /** format_id do Qobuz para MP3 320 kbps — o arquivo que o próprio Qobuz entrega, sem conversão. */
-    const val FORMAT_MP3_320 = 5
-
     /**
      * Nome da pasta do álbum. O player nem sempre sabe o álbum na hora de pedir o download
      * (vinha vazio e virava a pasta "untitled"); aí vale o álbum salvo na biblioteca, e só sem
@@ -103,7 +97,7 @@ object FlacDownloader {
         formatId: Int? = null,
         trackNumber: Int? = null,
         discNumber: Int? = null,
-        /** Troca o pedido desta música que ainda não terminou (ex.: estava na fila em outro formato). */
+        /** Troca o pedido desta música que ainda não terminou. */
         replacePending: Boolean = false,
         /** Permite encaminhar para o YouTube Music se o Qobuz falhar. */
         allowFallback: Boolean = true,
@@ -119,7 +113,7 @@ object FlacDownloader {
                 title = title,
                 artist = artist,
                 album = album,
-                formatLabel = if (formatId == FORMAT_MP3_320) "MP3 320" else "FLAC",
+                formatLabel = "FLAC",
             )
         }
         val data =
@@ -153,7 +147,6 @@ object FlacDownloader {
                 .addTag(TAG)
                 .addTag(SONG_TAG_PREFIX + songId)
                 .addTag(QUEUED_TAG_PREFIX + System.currentTimeMillis())
-                .apply { if (formatId == FORMAT_MP3_320) addTag(MP3_TAG) }
                 .build()
 
         val policy = if (replacePending) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP
@@ -163,7 +156,9 @@ object FlacDownloader {
     /** Reenfileira, com o mesmo formato, tudo o que falhou (cada falha guarda os dados do pedido). */
     suspend fun retryAllFailed(context: Context) {
         retryFailed(context, songIds = null)
-        NotificationManagerCompat.from(context.applicationContext).cancel(FlacDownloadWorker.FAILED_SUMMARY_ID)
+        val nm = NotificationManagerCompat.from(context.applicationContext)
+        nm.cancel(FlacDownloadWorker.FAILED_SUMMARY_ID)
+        nm.cancel(FlacDownloadWorker.BATCH_SUMMARY_NOTIFICATION_ID)
     }
 
     /**
@@ -172,7 +167,6 @@ object FlacDownloader {
      */
     suspend fun retryFailed(context: Context, songIds: Set<String>?): Set<String> {
         val app = context.applicationContext
-        val notifications = NotificationManagerCompat.from(app)
         val retried = hashSetOf<String>()
         WorkManager.getInstance(app).getWorkInfosByTagFlow(TAG).first()
             .filter { it.state == WorkInfo.State.FAILED }
@@ -181,14 +175,12 @@ object FlacDownloader {
                 val songId = out.getString("songId") ?: return@forEach
                 val title = out.getString("title") ?: return@forEach
                 if (songIds != null && songId !in songIds) return@forEach
-                notifications.cancel(title.hashCode())
                 downloadFlac(
                     context = app,
                     songId = songId,
                     title = title,
                     artist = out.getString("artist").orEmpty(),
                     album = out.getString("album").orEmpty(),
-                    // O formato pedido (ex.: MP3 320) volta junto: antes a nova tentativa virava FLAC.
                     formatId = out.getInt(KEY_FORMAT_ID, -1).takeIf { it >= 0 },
                     trackNumber = out.getInt(KEY_TRACK_NUMBER, 0).takeIf { it > 0 },
                     discNumber = out.getInt(KEY_DISC_NUMBER, 0).takeIf { it > 0 },
@@ -230,7 +222,7 @@ object FlacDownloader {
     }
 
     /**
-     * Confere rapidamente no disco (pasta padrão ou SAF) se a faixa já existe íntegra na qualidade
+     * Confere rapidamente no disco (pasta padrão ou SAF) se a faixa já existe íntegra em FLAC na qualidade
      * pedida, evitando enfileirar um Worker só para descobrir que o arquivo já estava lá.
      */
     suspend fun hasHealthyLocalFile(
@@ -238,7 +230,6 @@ object FlacDownloader {
         title: String,
         artist: String,
         album: String,
-        wantsMp3: Boolean,
         safDirectoryManager: SafDirectoryManager? = null,
         songId: String? = null,
         durationSec: Int? = null,
@@ -255,22 +246,19 @@ object FlacDownloader {
                 ExistingDownloadLookup.sourceKnownNoBetter(appContext, songId, info, title, artist)
 
         // 0) Acabou de ser concluído nesta sessão ou já tem caminho verificado no LocalAudioIndex.
-        if (InFlightDownloads.shared.reusable(LibraryCheck.trackIdentity(title, artist), durationSec ?: 0, wantsMp3) != null) {
+        if (InFlightDownloads.shared.reusable(LibraryCheck.trackIdentity(title, artist), durationSec ?: 0) != null) {
             return true
         }
         val indexed = songId?.takeIf(String::isNotBlank)?.let { re.muwmix.yuma.playback.resolvers.LocalAudioIndex.known(appContext, it) }
-        if (indexed != null) {
-            if (wantsMp3) return true
-            if (indexed.codec.equals("flac", ignoreCase = true)) {
-                val indexedInfo =
-                    LibraryCheck.FlacInfo(
-                        sampleRate = indexed.sampleRateHz ?: 44100,
-                        bitsPerSample = indexed.bitsPerSample ?: 16,
-                        channels = 2,
-                        totalSamples = 1L,
-                    )
-                if (adequate(indexedInfo)) return true
-            }
+        if (indexed != null && indexed.codec.equals("flac", ignoreCase = true)) {
+            val indexedInfo =
+                LibraryCheck.FlacInfo(
+                    sampleRate = indexed.sampleRateHz ?: 44100,
+                    bitsPerSample = indexed.bitsPerSample ?: 16,
+                    channels = 2,
+                    totalSamples = 1L,
+                )
+            if (adequate(indexedInfo)) return true
         }
 
         val saf = safDirectoryManager ?: safManager(appContext)
@@ -278,17 +266,11 @@ object FlacDownloader {
         for (folder in folders) {
             val entries = folder.entries()
             val flac = DownloadStorage.findHealthyFlac(entries, title)
-            if (flac != null && (wantsMp3 || adequate(LibraryCheck.parseStreamInfo(flac.second)))) return true
-            if (wantsMp3 && DownloadStorage.findHealthyMp3(entries, title) != null) return true
+            if (flac != null && adequate(LibraryCheck.parseStreamInfo(flac.second))) return true
         }
         // Mesma música em outro álbum, em outra raiz ou gravada por uma versão anterior do app.
-        if (wantsMp3) {
-            if (ExistingDownloadLookup.findForMp3(appContext, title, artist, durationSec, album) != null) return true
-        } else {
-            val found = ExistingDownloadLookup.findFlac(appContext, title, artist, durationSec, album)
-            if (found != null && adequate(found.info)) return true
-        }
-        return false
+        val found = ExistingDownloadLookup.findFlac(appContext, title, artist, durationSec, album)
+        return found != null && adequate(found.info)
     }
 
     data class LocalAudioMatch(

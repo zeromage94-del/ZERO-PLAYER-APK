@@ -30,8 +30,12 @@ object PlaybackAuthCoordinator {
             )
         if (refreshedAuthState.fingerprint != authState.fingerprint) {
             YouTube.authState = refreshedAuthState
+            StreamUrlCache.clearPlaybackAuthCaches()
+        } else {
+            // Sem mudança de sessão/identidade: invalida apenas a faixa afetada, preservando o cache
+            // válido das demais faixas durante oscilações de rede (A7).
+            StreamUrlCache.invalidateCachedStreamUrls(videoId)
         }
-        StreamUrlCache.clearPlaybackAuthCaches()
     }
 
     internal suspend fun ensureVisitorDataReady(

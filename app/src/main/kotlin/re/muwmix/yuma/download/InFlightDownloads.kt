@@ -25,8 +25,8 @@ internal class InFlightDownloads(
         return mutex.withLock { block() }
     }
 
-    /** Arquivo concluído há menos de [reuseWindowMs] que atende ao pedido (FLAC sempre; MP3 só se MP3 foi pedido). */
-    fun reusable(key: String?, durationSec: Int, wantsMp3: Boolean): Finished? {
+    /** Arquivo FLAC concluído há menos de [reuseWindowMs] que atende ao pedido. */
+    fun reusable(key: String?, durationSec: Int): Finished? {
         if (key == null) return null
         val done = finished[key] ?: return null
         if (clock() - done.atMs > reuseWindowMs) {
@@ -34,11 +34,11 @@ internal class InFlightDownloads(
             return null
         }
         if (!LibraryCheck.durationsMatch(done.durationSec, durationSec)) return null
-        return done.takeIf { it.ext == "flac" || (wantsMp3 && it.ext == "mp3") }
+        return done.takeIf { it.ext == "flac" }
     }
 
     fun markFinished(key: String?, bytes: Long, ext: String, durationSec: Int) {
-        if (key == null || (ext != "flac" && ext != "mp3")) return
+        if (key == null || ext != "flac") return
         finished[key] = Finished(bytes, ext, durationSec, clock())
     }
 

@@ -36,6 +36,7 @@ import androidx.media3.exoplayer.offline.DownloadManager
 import androidx.media3.exoplayer.offline.DownloadNotificationHelper
 import androidx.media3.exoplayer.offline.DownloadProgress
 import androidx.media3.exoplayer.offline.DownloadService
+import androidx.media3.exoplayer.scheduler.Requirements
 import coil3.SingletonImageLoader
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
@@ -61,7 +62,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import re.muwmix.yuma.constants.AudioQuality
 import re.muwmix.yuma.constants.AudioQualityKey
+import re.muwmix.yuma.constants.FlacDownloadChargingOnlyKey
+import re.muwmix.yuma.constants.FlacDownloadWifiOnlyKey
 import re.muwmix.yuma.constants.PlaybackSource
+import re.muwmix.yuma.viewmodels.DownloadLibraryTab
 import re.muwmix.yuma.db.MusicDatabase
 import re.muwmix.yuma.db.entities.FormatEntity
 import re.muwmix.yuma.db.entities.SongEntity
@@ -185,6 +189,13 @@ class DownloadUtil
         /** Só muda quando um download muda de estado; o percentual sai em [downloadProgress]. */
         val downloads: StateFlow<Map<String, Download>> = _downloads.asStateFlow()
         val completedDownloadIds = MutableStateFlow<Set<String>>(emptySet())
+
+        /** Bitmask de [Requirements] não atendidos (ex.: NETWORK_UNMETERED / DEVICE_CHARGING) quando a fila está aguardando. */
+        private val _notMetRequirements = MutableStateFlow(0)
+        val notMetRequirements: StateFlow<Int> = _notMetRequirements.asStateFlow()
+
+        /** IDs que falharam no YouTube Music e estão com fallback assíncrono para Qobuz em andamento. */
+        private val pendingQobuzFallbacks: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
         // Removidos enquanto o índice ainda era lido: a leitura inicial não pode trazê-los de volta.
         private val removedBeforeMerge: MutableSet<String> = ConcurrentHashMap.newKeySet()
@@ -441,7 +452,32 @@ class DownloadUtil
                 addListener(
                     object : DownloadManager.Listener {
                         override fun onInitialized(downloadManager: DownloadManager) {
+                            updateWaitingRequirements(downloadManager)
                             updateNextDownloadPreload(downloadManager)
+                        }
+
+                        override fun onWaitingForRequirementsChanged(
+                            downloadManager: DownloadManager,
+                            waitingForRequirements: Boolean,
+                        ) {
+                            updateWaitingRequirements(downloadManager)
+                        }
+
+                        override fun onRequirementsStateChanged(
+                            downloadManager: DownloadManager,
+                            requirements: Requirements,
+                            notMetRequirements: Int,
+                        ) {
+                            updateWaitingRequirements(downloadManager)
+                        }
+
+                        private fun updateWaitingRequirements(downloadManager: DownloadManager) {
+                            _notMetRequirements.value =
+                                if (downloadManager.isWaitingForRequirements) {
+                                    downloadManager.notMetRequirements
+                                } else {
+                                    0
+                                }
                         }
 
                         override fun onDownloadChanged(
@@ -488,26 +524,39 @@ class DownloadUtil
                                 completedDownloadIds.update { it - downloadId }
                                 _failureReasons.update { it + (downloadId to reason) }
                                 failureReasonPrefs.edit { putString(downloadId, reason.name) }
-                                synchronized(batchLock) {
-                                    batchCompletedIds.remove(downloadId)
-                                    batchFailedIds.add(downloadId)
-                                    if (reason == DownloadFailureReason.MATCH_FAILED) {
-                                        batchMatchFailedIds.add(downloadId)
-                                    } else {
-                                        batchMatchFailedIds.remove(downloadId)
-                                    }
-                                }
                                 val cameFromQobuz = DownloadFallbackGuard.consumeFallbackFromQobuz(downloadId, context)
-                                if (!cameFromQobuz &&
-                                    DownloadFallbackPolicy.shouldFallbackYouTubeToQobuz(
-                                        reason = reason,
-                                        allowFallback = true,
-                                        qobuzEnabled = true,
-                                    )
-                                ) {
+                                val attemptQobuzFallback =
+                                    !cameFromQobuz &&
+                                        DownloadFallbackPolicy.shouldFallbackYouTubeToQobuz(
+                                            reason = reason,
+                                            allowFallback = true,
+                                            qobuzEnabled = true,
+                                        )
+                                if (attemptQobuzFallback) {
+                                    // Evita contabilizar como falha definitiva no resumo de lote enquanto
+                                    // o fallback para Qobuz ainda está decidindo/enfileirando.
+                                    pendingQobuzFallbacks.add(downloadId)
+                                    batchSummaryJob?.cancel()
                                     downloadScope.launch {
-                                        tryFallbackToQobuz(downloadId, reason)
+                                        val handedOff =
+                                            try {
+                                                tryFallbackToQobuz(downloadId, reason)
+                                            } finally {
+                                                pendingQobuzFallbacks.remove(downloadId)
+                                            }
+                                        if (!handedOff) {
+                                            recordBatchFailure(downloadId, reason)
+                                        }
+                                        if (pendingQobuzFallbacks.isEmpty()) {
+                                            withContext(Dispatchers.Main) {
+                                                if (downloadManager.isIdle) {
+                                                    scheduleBatchSummary(downloadManager)
+                                                }
+                                            }
+                                        }
                                     }
+                                } else {
+                                    recordBatchFailure(downloadId, reason)
                                 }
                             } else {
                                 if (download.state == Download.STATE_STOPPED) {
@@ -515,19 +564,44 @@ class DownloadUtil
                                 }
                                 clearFailureReason(downloadId)
                             }
+                            updateWaitingRequirements(downloadManager)
                             updateNextDownloadPreload(downloadManager)
                         }
 
                         override fun onIdle(downloadManager: DownloadManager) {
+                            updateWaitingRequirements(downloadManager)
+                            scheduleBatchSummary(downloadManager)
+                        }
+
+                        private fun recordBatchFailure(
+                            downloadId: String,
+                            reason: DownloadFailureReason,
+                        ) {
+                            synchronized(batchLock) {
+                                batchCompletedIds.remove(downloadId)
+                                batchFailedIds.add(downloadId)
+                                if (reason == DownloadFailureReason.MATCH_FAILED) {
+                                    batchMatchFailedIds.add(downloadId)
+                                } else {
+                                    batchMatchFailedIds.remove(downloadId)
+                                }
+                            }
+                        }
+
+                        private fun scheduleBatchSummary(downloadManager: DownloadManager) {
                             batchSummaryJob?.cancel()
+                            if (pendingQobuzFallbacks.isNotEmpty()) return
                             batchSummaryJob =
                                 downloadScope.launch(Dispatchers.Main) {
                                     delay(BATCH_SETTLE_MS)
-                                    if (downloadManager.isIdle) publishBatchSummary()
+                                    if (downloadManager.isIdle && pendingQobuzFallbacks.isEmpty()) {
+                                        publishBatchSummary()
+                                    }
                                 }
                         }
 
                         private fun publishBatchSummary() {
+                            if (pendingQobuzFallbacks.isNotEmpty()) return
                             val summary =
                                 synchronized(batchLock) {
                                     val completed = batchCompletedIds.size
@@ -602,6 +676,25 @@ class DownloadUtil
                             songUrlCache.clear()
                         }
                         previousFingerprint = fingerprint
+                    }
+            }
+            // Paridade de "Apenas Wi-Fi" e "Apenas carregando" no DownloadManager do ExoPlayer (YouTube Music).
+            downloadScope.launch {
+                context.dataStore.data
+                    .map { prefs ->
+                        (prefs[FlacDownloadWifiOnlyKey] ?: false) to (prefs[FlacDownloadChargingOnlyKey] ?: false)
+                    }.distinctUntilChanged()
+                    .collect { (wifiOnly, chargingOnly) ->
+                        val requirements = buildDownloadRequirements(wifiOnly = wifiOnly, chargingOnly = chargingOnly)
+                        withContext(Dispatchers.Main) {
+                            downloadManager.requirements = requirements
+                            _notMetRequirements.value =
+                                if (downloadManager.isWaitingForRequirements) {
+                                    downloadManager.notMetRequirements
+                                } else {
+                                    0
+                                }
+                        }
                     }
             }
         }
@@ -783,12 +876,14 @@ class DownloadUtil
                 } else {
                     baseText
                 }
+            val targetTab = if (summary.failed > 0) DownloadLibraryTab.PROGRESS else DownloadLibraryTab.DOWNLOADED
             val notification =
                 NotificationCompat
                     .Builder(context, ExoDownloadService.CHANNEL_ID)
                     .setSmallIcon(iconRes)
                     .setContentTitle(title)
                     .setContentText(text)
+                    .setContentIntent(createDownloadsPendingIntent(context, targetTab))
                     .setPriority(NotificationCompat.PRIORITY_DEFAULT)
                     .setAutoCancel(true)
                     .build()
@@ -842,19 +937,19 @@ class DownloadUtil
         private suspend fun tryFallbackToQobuz(
             downloadId: String,
             reason: DownloadFailureReason,
-        ) {
-            try {
+        ): Boolean {
+            return try {
                 val enabled = qbdlxSource.get().isEnabledForStreaming()
                 if (!DownloadFallbackPolicy.shouldFallbackYouTubeToQobuz(reason, allowFallback = true, qobuzEnabled = enabled)) {
-                    return
+                    return false
                 }
                 val dbSong = database.getSongByIdBlocking(downloadId)
                 val placeholderMeta = if (dbSong == null) SpotifyPlaceholders.metadataFor(downloadId) else null
-                val title = dbSong?.song?.title?.takeIf { it.isNotBlank() } ?: placeholderMeta?.title?.takeIf { it.isNotBlank() } ?: return
+                val title = dbSong?.song?.title?.takeIf { it.isNotBlank() } ?: placeholderMeta?.title?.takeIf { it.isNotBlank() } ?: return false
                 val artist =
                     dbSong?.artists?.mapNotNull { it.name.takeIf(String::isNotBlank) }?.joinToString(", ")?.takeIf { it.isNotBlank() }
                         ?: placeholderMeta?.artists?.mapNotNull { it.name.takeIf(String::isNotBlank) }?.joinToString(", ")?.takeIf { it.isNotBlank() }
-                        ?: return
+                        ?: return false
                 val album = dbSong?.song?.albumName.orEmpty().ifBlank { placeholderMeta?.album?.title.orEmpty() }
 
                 Timber.tag(TAG).w(
@@ -877,10 +972,12 @@ class DownloadUtil
                 }
                 clearFailureReason(downloadId)
                 DownloadService.sendRemoveDownload(context, ExoDownloadService::class.java, downloadId, false)
+                true
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Timber.tag(TAG).w(e, "Fallback YouTube Music -> Qobuz falhou para %s", downloadId)
+                false
             }
         }
 
@@ -911,6 +1008,17 @@ class DownloadUtil
             private const val BATCH_SUMMARY_NOTIFICATION_ID = 2001
         }
     }
+
+/** Constrói os [Requirements] do Media3 DownloadManager conforme as preferências Wi-Fi / Carregando. */
+internal fun buildDownloadRequirements(
+    wifiOnly: Boolean,
+    chargingOnly: Boolean,
+): Requirements {
+    var flags = Requirements.NETWORK
+    if (wifiOnly) flags = flags or Requirements.NETWORK_UNMETERED
+    if (chargingOnly) flags = flags or Requirements.DEVICE_CHARGING
+    return Requirements(flags)
+}
 
 /** Junta a leitura inicial do índice com o que o listener já publicou: o evento mais novo vence e o removido não volta. */
 internal fun <T> mergeIndexSnapshot(

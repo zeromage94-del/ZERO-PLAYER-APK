@@ -114,7 +114,24 @@ class MainIntentRouter(
         activity.lifecycleScope.launch {
             repeat(200) {
                 if (runCatching { navController.graph }.isSuccess) {
-                    navController.openRoute(route)
+                    val entry = navController.currentBackStackEntry
+                    val currentConcrete =
+                        re.muwmix.yuma.download.resolveConcreteNavRoute(entry?.destination?.route) { key ->
+                            entry?.arguments?.getString(key)
+                        }
+                    if (route.startsWith("auto_playlist/downloaded") &&
+                        re.muwmix.yuma.download.isSameDownloadDestinationRoute(currentConcrete, route)
+                    ) {
+                        val requestedTab =
+                            if (route.contains("tab=progress")) {
+                                re.muwmix.yuma.viewmodels.DownloadLibraryTab.PROGRESS
+                            } else {
+                                re.muwmix.yuma.viewmodels.DownloadLibraryTab.DOWNLOADED
+                            }
+                        re.muwmix.yuma.download.DownloadLibraryTabBus.requestTab(requestedTab)
+                    } else {
+                        navController.openRoute(route)
+                    }
                     return@launch
                 }
                 delay(50)

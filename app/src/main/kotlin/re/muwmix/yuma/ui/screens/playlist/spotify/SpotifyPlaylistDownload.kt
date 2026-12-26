@@ -139,10 +139,9 @@ object SpotifyPlaylistDownload {
         val queuedIdentities = ConcurrentHashMap.newKeySet<String>()
         val qobuz = format != PlaylistDownloadFormat.YOUTUBE
         val directQobuz = qobuz && !SpotifyPlaybackResolver.legacyBatchForBenchmark
-        val wantsMp3 = format == PlaylistDownloadFormat.MP3_320
         // Se vai baixar em lote usando Monochrome sem conta própria Qobuz e a sessão expirou, renova
         // proativamente agora (enquanto o app está em primeiro plano) para não travar com a tela apagada.
-        if (qobuz && !wantsMp3 && addYoutubeDownload == null) {
+        if (qobuz && addYoutubeDownload == null) {
             ensureMonochromeSessionForBatchIfNeeded(appContext)
         }
         val safManager = if (qobuz) FlacDownloader.safManager(appContext) else null
@@ -159,21 +158,20 @@ object SpotifyPlaylistDownload {
             } else {
                 emptyMap()
             }
-        // Downloads Qobuz já pendentes (de um pedido anterior ou do player): não entram de novo, a não
-        // ser que estejam na fila em outro formato; aí vale o último pedido.
+        // Downloads Qobuz já pendentes (de um pedido anterior ou do player): não entram de novo.
         // .await() é cancelável: cancelar o pedido não fica preso esperando o WorkManager.
-        val pendingQobuz: PendingQobuz =
+        val pendingQobuz: Set<String> =
             if (qobuz) {
                 try {
-                    pendingQobuzOf(WorkManager.getInstance(appContext).getWorkInfosByTag(FlacDownloader.TAG).await(), wantsMp3)
+                    pendingQobuzIds(WorkManager.getInstance(appContext).getWorkInfosByTag(FlacDownloader.TAG).await())
                 } catch (cancel: CancellationException) {
                     throw cancel
                 } catch (error: Exception) {
                     Timber.w(error, "Não deu para ler a fila de downloads; seguindo sem deduplicar a fila")
-                    PendingQobuz()
+                    emptySet()
                 }
             } else {
-                PendingQobuz()
+                emptySet()
             }
         // Playlists e álbuns do YouTube Music já vêm identificados: as músicas entram no banco em blocos, numa
         // transação cada, em vez de uma transação por faixa.
@@ -197,7 +195,6 @@ object SpotifyPlaylistDownload {
                             metadata = metadata,
                             format = format,
                             qobuz = qobuz,
-                            wantsMp3 = wantsMp3,
                             safManager = safManager,
                             queuedIds = queuedIds,
                             queuedIdentities = queuedIdentities,
@@ -259,21 +256,13 @@ object SpotifyPlaylistDownload {
             is DownloadTrackSeed.Spotify -> track.name
         }
 
-    /** Músicas na fila do Qobuz, separadas por já estarem ou não no formato pedido agora. */
-    internal class PendingQobuz(
-        val sameFormat: Set<String> = emptySet(),
-        val otherFormat: Set<String> = emptySet(),
-    )
-
-    internal fun pendingQobuzOf(infos: List<WorkInfo>, wantsMp3: Boolean): PendingQobuz {
-        fun idsOf(works: List<WorkInfo>) =
-            works.flatMap { info ->
+    /** Músicas já pendentes na fila FLAC do WorkManager. */
+    internal fun pendingQobuzIds(infos: List<WorkInfo>): Set<String> =
+        infos
+            .filter { !it.state.isFinished }
+            .flatMap { info ->
                 info.tags.mapNotNull { it.removePrefix(FlacDownloader.SONG_TAG_PREFIX).takeIf { id -> id != it } }
             }.toSet()
-        val (same, other) =
-            infos.filter { !it.state.isFinished }.partition { (FlacDownloader.MP3_TAG in it.tags) == wantsMp3 }
-        return PendingQobuz(idsOf(same), idsOf(other))
-    }
 
     private suspend fun enqueueOne(
         appContext: Context,
@@ -282,12 +271,11 @@ object SpotifyPlaylistDownload {
         metadata: MediaMetadata?,
         format: PlaylistDownloadFormat,
         qobuz: Boolean,
-        wantsMp3: Boolean,
         safManager: SafDirectoryManager?,
         queuedIds: MutableSet<String>,
         queuedIdentities: MutableSet<String>,
         storedMatches: Map<String, SpotifyMatchEntity>,
-        pendingQobuz: PendingQobuz,
+        pendingQobuz: Set<String>,
         pendingYoutubeIds: Set<String>,
         alreadyDownloadedIds: Set<String>,
         insertedIds: Set<String>,
@@ -311,7 +299,7 @@ object SpotifyPlaylistDownload {
             // Duas faixas que apontam para a mesma música (mesmo ID ou IDs diferentes Spotify/YT): baixa uma vez.
             !queuedIds.add(metadata.id) || (trackIdentity != null && !queuedIdentities.add(trackIdentity)) ->
                 PlaylistTrackEvent.AlreadyDownloaded(metadata.id, metadata.title)
-            qobuz && (metadata.id in pendingQobuz.sameFormat || (mappedYtId != null && mappedYtId in pendingQobuz.sameFormat)) ->
+            qobuz && (metadata.id in pendingQobuz || (mappedYtId != null && mappedYtId in pendingQobuz)) ->
                 PlaylistTrackEvent.AlreadyQueued(metadata.id, metadata.title, artistStr, albumStr)
             !qobuz && (metadata.id in pendingYoutubeIds || (mappedYtId != null && mappedYtId in pendingYoutubeIds)) ->
                 PlaylistTrackEvent.AlreadyQueued(metadata.id, metadata.title, artistStr, albumStr)
@@ -320,7 +308,6 @@ object SpotifyPlaylistDownload {
                 title = metadata.title,
                 artist = artistStr,
                 album = albumStr,
-                wantsMp3 = wantsMp3,
                 safDirectoryManager = safManager,
                 songId = metadata.id,
                 durationSec = metadata.duration.takeIf { it > 0 },
@@ -364,7 +351,7 @@ object SpotifyPlaylistDownload {
                     albumStr,
                     formatId = format.qobuzFormatId,
                     trackNumber = trackNumber,
-                    replacePending = metadata.id in pendingQobuz.otherFormat,
+                    replacePending = false,
                     fromBatch = true,
                     isrc = metadata.isrc,
                     requireWifi = wifiOnly,

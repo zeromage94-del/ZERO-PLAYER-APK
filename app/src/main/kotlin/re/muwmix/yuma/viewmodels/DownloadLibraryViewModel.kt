@@ -107,6 +107,13 @@ class DownloadLibraryViewModel
                 .catch { emit(QobuzQueueUiModel.Empty) }
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QobuzQueueUiModel.Empty)
 
+        /** Bitmask de [androidx.media3.exoplayer.scheduler.Requirements] aguardados pela fila (Wi-Fi / carregador). */
+        val notMetRequirements =
+            manageDownloads
+                .observeNotMetRequirements()
+                .catch { emit(0) }
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
         val pendingQobuzRemoval = MutableStateFlow<List<re.muwmix.yuma.download.QobuzDownloadedItem>?>(null)
         @Volatile
         private var pendingSystemDeleteItems: List<QobuzDownloadedItem> = emptyList()

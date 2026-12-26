@@ -1957,4 +1957,12 @@
     <string name="car_night_chip_auto">Noite Auto</string>
     <string name="car_lightweight_streaming_title">Streaming leve no Modo Carro</string>
     <string name="car_lightweight_streaming_desc">Usa áudio leve do YouTube (~128 kbps) para músicas online no Modo Carro, economizando internet e evitando engasgos. Músicas já baixadas continuam tocando em FLAC offline</string>
+    <string name="download_waiting_wifi">Aguardando Wi-Fi</string>
+    <string name="download_waiting_charging">Aguardando carregador</string>
+    <string name="download_waiting_wifi_and_charging">Aguardando Wi-Fi e carregador</string>
+    <string name="settings_downloads_group_title">Downloads (FLAC e YouTube Music)</string>
+    <string name="settings_download_wifi_only_title">Baixar só no Wi-Fi</string>
+    <string name="settings_download_wifi_only_desc">Vale para downloads em FLAC e YouTube Music. Aguarda uma rede sem limite de dados.</string>
+    <string name="settings_download_charging_only_title">Baixar só carregando</string>
+    <string name="settings_download_charging_only_desc">Vale para downloads em FLAC e YouTube Music. Útil para baixar playlists grandes à noite.</string>
 </resources>

@@ -65,32 +65,35 @@ internal object FlacLyricsSidecar {
         }
     }
 
-    suspend fun fetchAndSave(
+    /**
+     * Busca a letra (Room primeiro, depois uma única requisição ao LrcLib) e persiste no Room.
+     * Deve ser chamado fora do `diskWriteSemaphore` (em paralelo com o download de áudio) para
+     * nunca bloquear o slot de escrita em disco com I/O de rede.
+     */
+    suspend fun fetchLyrics(
         database: MusicDatabase,
-        target: AlbumFolder,
         songId: String,
         title: String,
         artist: String,
         durationSeconds: Int,
-        baseName: String,
         enabled: Boolean = PreferenceStore.get(AutoDownloadLyricsWithFlacKey) ?: true,
-    ) {
-        if (!enabled || songId.isBlank() || title.isBlank()) return
-        try {
+        timeoutMs: Long = FETCH_TIMEOUT_MS,
+    ): String? {
+        if (!enabled || songId.isBlank() || title.isBlank()) return null
+        return try {
             val existing = runCatching { database.getLyricsById(songId)?.lyrics }.getOrNull()
             if (isUsefulLyrics(existing)) {
-                writeSidecar(target, baseName, existing!!)
-                return
+                return existing!!.trim()
             }
             val fetched =
-                withTimeoutOrNull(FETCH_TIMEOUT_MS) {
+                withTimeoutOrNull(timeoutMs) {
                     LrcLib.getLyrics(
                         title = title,
                         artist = artist,
                         duration = durationSeconds.takeIf { it > 0 } ?: -1,
                     ).getOrNull()
                 }
-            if (!isUsefulLyrics(fetched)) return
+            if (!isUsefulLyrics(fetched)) return null
             val clean = fetched!!.trim()
             runCatching {
                 database.query {
@@ -103,12 +106,58 @@ internal object FlacLyricsSidecar {
                     )
                 }
             }
-            writeSidecar(target, baseName, clean)
-            Timber.tag(TAG).d("Letra offline salva para '%s' (%d chars)", title, clean.length)
+            Timber.tag(TAG).d("Letra offline obtida para '%s' (%d chars)", title, clean.length)
+            clean
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Timber.tag(TAG).d("Letra offline indisponível para '%s': %s", title, e.message.orEmpty())
+            null
         }
+    }
+
+    /**
+     * Grava o sidecar `.lrc` diretamente a partir do texto já resolvido (sem I/O de rede).
+     * Seguro para chamar dentro de `diskWriteSemaphore`.
+     */
+    fun saveResolvedSidecar(
+        target: AlbumFolder,
+        baseName: String,
+        resolvedLyrics: String?,
+        enabled: Boolean = PreferenceStore.get(AutoDownloadLyricsWithFlacKey) ?: true,
+    ): Boolean {
+        if (!enabled || !isUsefulLyrics(resolvedLyrics)) return false
+        return writeSidecar(target, baseName, resolvedLyrics!!.trim())
+    }
+
+    suspend fun fetchAndSave(
+        database: MusicDatabase,
+        target: AlbumFolder,
+        songId: String,
+        title: String,
+        artist: String,
+        durationSeconds: Int,
+        baseName: String,
+        enabled: Boolean = PreferenceStore.get(AutoDownloadLyricsWithFlacKey) ?: true,
+        resolvedLyrics: String? = null,
+        alreadyAttempted: Boolean = false,
+    ) {
+        if (!enabled || songId.isBlank() || title.isBlank()) return
+        if (isUsefulLyrics(resolvedLyrics)) {
+            writeSidecar(target, baseName, resolvedLyrics!!.trim())
+            return
+        }
+        if (alreadyAttempted) return
+        val clean =
+            fetchLyrics(
+                database = database,
+                songId = songId,
+                title = title,
+                artist = artist,
+                durationSeconds = durationSeconds,
+                enabled = enabled,
+            ) ?: return
+        writeSidecar(target, baseName, clean)
+        Timber.tag(TAG).d("Letra offline salva para '%s' (%d chars)", title, clean.length)
     }
 }

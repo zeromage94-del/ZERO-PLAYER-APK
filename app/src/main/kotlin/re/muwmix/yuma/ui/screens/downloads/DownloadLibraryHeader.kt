@@ -47,9 +47,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.media3.exoplayer.scheduler.Requirements
 import re.muwmix.yuma.LocalAnimationsDisabled
 import re.muwmix.yuma.R
+import re.muwmix.yuma.constants.FlacDownloadChargingOnlyKey
+import re.muwmix.yuma.constants.FlacDownloadWifiOnlyKey
 import re.muwmix.yuma.downloads.DownloadBatchProgress
+import re.muwmix.yuma.utils.rememberPreference
 import re.muwmix.yuma.ui.component.YumaChip
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.LocalYumaColors
@@ -165,6 +169,8 @@ internal fun DownloadBatchCard(
     canPause: Boolean,
     allPaused: Boolean,
     hasFailedSongs: Boolean,
+    notMetRequirements: Int = 0,
+    qobuzWaitingCount: Int = 0,
     onPauseAll: () -> Unit,
     onResumeAll: () -> Unit,
     onRetryAllFailed: () -> Unit,
@@ -173,6 +179,21 @@ internal fun DownloadBatchCard(
 ) {
     val colors = LocalYumaColors.current
     val shape = RoundedCornerShape(SettingsDimensions.SegmentedCornerLarge)
+    val (wifiOnlyPref) = rememberPreference(FlacDownloadWifiOnlyKey, false)
+    val (chargingOnlyPref) = rememberPreference(FlacDownloadChargingOnlyKey, false)
+    val waitingWifi =
+        (notMetRequirements and Requirements.NETWORK_UNMETERED) != 0 ||
+            (qobuzWaitingCount > 0 && speedBytesPerSecond == 0L && wifiOnlyPref)
+    val waitingCharging =
+        (notMetRequirements and Requirements.DEVICE_CHARGING) != 0 ||
+            (qobuzWaitingCount > 0 && speedBytesPerSecond == 0L && chargingOnlyPref)
+    val waitingLabel =
+        when {
+            waitingWifi && waitingCharging -> stringResource(R.string.download_waiting_wifi_and_charging)
+            waitingWifi -> stringResource(R.string.download_waiting_wifi)
+            waitingCharging -> stringResource(R.string.download_waiting_charging)
+            else -> null
+        }
     Column(
         modifier =
             modifier
@@ -204,6 +225,26 @@ internal fun DownloadBatchCard(
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 12.dp),
+                )
+            }
+        }
+        if (waitingLabel != null) {
+            Row(
+                modifier = Modifier.padding(top = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.download),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    text = waitingLabel,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.primary,
                 )
             }
         }

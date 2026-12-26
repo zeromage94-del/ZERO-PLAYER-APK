@@ -318,6 +318,7 @@ private fun DownloadPager(
     val qobuzAlbumGroups by viewModel.qobuzAlbumGroups.collectAsStateWithLifecycle()
     val qobuzGroupMode by viewModel.qobuzGroupMode.collectAsStateWithLifecycle()
     val qobuzQueue by viewModel.qobuzQueue.collectAsStateWithLifecycle()
+    val notMetRequirements by viewModel.notMetRequirements.collectAsStateWithLifecycle()
     val batch by viewModel.batch.collectAsStateWithLifecycle()
     val formatFilter by viewModel.formatFilter.collectAsStateWithLifecycle()
     val fallbackUpgradeIds by viewModel.fallbackUpgradeIds.collectAsStateWithLifecycle()
@@ -413,6 +414,7 @@ private fun DownloadPager(
             onPlayQobuz = viewModel::playQobuz,
             onRemoveQobuz = viewModel::requestRemoveQobuz,
             qobuzQueue = qobuzQueue,
+            notMetRequirements = notMetRequirements,
             onCancelQobuzQueue = viewModel::cancelQobuzQueue,
             onCancelAll = viewModel::cancelAll,
             batch = batch,

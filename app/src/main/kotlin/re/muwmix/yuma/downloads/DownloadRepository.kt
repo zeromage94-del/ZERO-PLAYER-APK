@@ -77,6 +77,9 @@ interface DownloadRepository {
 
     /** Faixas cujo último download FLAC falhou porque o Qobuz não tem a faixa (fica até o WorkManager limpar). */
     fun observeQobuzUnavailableIds(): Flow<Set<String>> = flowOf(emptySet())
+
+    /** Bitmask de [androidx.media3.exoplayer.scheduler.Requirements] aguardados (Wi-Fi / carregador). */
+    fun observeNotMetRequirements(): Flow<Int> = flowOf(0)
 }
 
 @Singleton
@@ -225,6 +228,8 @@ class Media3DownloadRepository
                 }
                 .distinctUntilChanged()
                 .flowOn(Dispatchers.IO)
+
+        override fun observeNotMetRequirements(): Flow<Int> = downloadUtil.notMetRequirements
 
         override suspend fun upgradeFallbackToFlac(songIds: Collection<String>): Int {
             val distinctIds = songIds.distinct().filter(String::isNotBlank)

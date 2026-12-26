@@ -183,7 +183,6 @@ internal fun SongMenuDownloadItems(
                     title = song.song.title,
                     artist = artistStr,
                     album = song.song.albumName.orEmpty(),
-                    wantsMp3 = false,
                     songId = song.id,
                     durationSec = song.song.duration.takeIf { it > 0 },
                 )

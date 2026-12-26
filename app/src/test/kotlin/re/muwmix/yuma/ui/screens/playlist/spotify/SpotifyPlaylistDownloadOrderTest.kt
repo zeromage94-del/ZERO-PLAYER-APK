@@ -78,7 +78,7 @@ class SpotifyPlaylistDownloadOrderTest {
 
     @Test
     fun qobuzDownloadIsQueuedAfterTheRowIsCommitted() {
-        coEvery { FlacDownloader.hasHealthyLocalFile(any(), any(), any(), any(), any(), any(), any(), any()) } returns false
+        coEvery { FlacDownloader.hasHealthyLocalFile(any(), any(), any(), any(), any(), any(), any()) } returns false
 
         assertEquals(1, start(PlaylistDownloadFormat.FLAC).queued)
         assertEquals(listOf("begin", "commit", "enqueue"), steps)
@@ -91,25 +91,19 @@ class SpotifyPlaylistDownloadOrderTest {
     }
 
     @Test
-    fun aTrackQueuedInAnotherFormatIsNotTakenAsAlreadyQueued() {
-        fun work(id: String, workState: WorkInfo.State, vararg extra: String) =
+    fun pendingQobuzIdsReturnsOnlyUnfinishedTracks() {
+        fun work(id: String, workState: WorkInfo.State) =
             mockk<WorkInfo> {
                 every { state } returns workState
-                every { tags } returns setOf(FlacDownloader.TAG, FlacDownloader.SONG_TAG_PREFIX + id) + extra
+                every { tags } returns setOf(FlacDownloader.TAG, FlacDownloader.SONG_TAG_PREFIX + id)
             }
         val queue =
             listOf(
                 work("flac", WorkInfo.State.ENQUEUED),
-                work("mp3", WorkInfo.State.ENQUEUED, FlacDownloader.MP3_TAG),
-                work("finished", WorkInfo.State.SUCCEEDED, FlacDownloader.MP3_TAG),
+                work("running", WorkInfo.State.RUNNING),
+                work("finished", WorkInfo.State.SUCCEEDED),
             )
 
-        val forFlac = SpotifyPlaylistDownload.pendingQobuzOf(queue, wantsMp3 = false)
-        assertEquals(setOf("flac"), forFlac.sameFormat)
-        assertEquals(setOf("mp3"), forFlac.otherFormat)
-
-        val forMp3 = SpotifyPlaylistDownload.pendingQobuzOf(queue, wantsMp3 = true)
-        assertEquals(setOf("mp3"), forMp3.sameFormat)
-        assertEquals(setOf("flac"), forMp3.otherFormat)
+        assertEquals(setOf("flac", "running"), SpotifyPlaylistDownload.pendingQobuzIds(queue))
     }
 }

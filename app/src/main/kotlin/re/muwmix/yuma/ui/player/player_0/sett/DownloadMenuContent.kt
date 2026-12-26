@@ -55,7 +55,6 @@ fun DownloadMenuContent(
                 title = state.title,
                 artist = state.artist,
                 album = "",
-                wantsMp3 = false,
                 songId = state.trackUrl,
             )
     }

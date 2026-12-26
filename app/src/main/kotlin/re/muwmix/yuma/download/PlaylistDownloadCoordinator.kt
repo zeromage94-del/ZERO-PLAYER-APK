@@ -37,8 +37,8 @@ enum class PlaylistDownloadFormat(val qobuzFormatId: Int?) {
     /** FLAC do Qobuz, na qualidade FLAC das configurações (CD / Hi-Res / máxima). */
     FLAC(null),
 
-    /** MP3 320 kbps do próprio Qobuz (format_id 5), sem conversão. */
-    MP3_320(FlacDownloader.FORMAT_MP3_320),
+    /** Legado da v2.0.66 e anteriores: mantido apenas para migração de preferências/jobs salvos para FLAC. */
+    MP3_320(null),
 
     /** Áudio do YouTube Music como ele vem (Opus/AAC), sem conversão. */
     YOUTUBE(null),

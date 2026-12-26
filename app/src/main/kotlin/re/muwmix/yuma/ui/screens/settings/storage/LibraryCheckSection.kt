@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.launch
@@ -76,11 +77,11 @@ fun LibraryCheckSection() {
     val (autoLyrics, onAutoLyrics) = rememberPreference(AutoDownloadLyricsWithFlacKey, true)
     val (removeYtAfterUpgrade, onRemoveYtAfterUpgrade) = rememberPreference(RemoveYoutubeCopyAfterFlacUpgradeKey, true)
     val (keep16BitFlac, onKeep16BitFlac) = rememberPreference(KeepExisting16BitFlacKey, true)
-    PreferenceGroup(title = "Downloads FLAC") {
+    PreferenceGroup(title = stringResource(R.string.settings_downloads_group_title)) {
         item {
             SwitchPreference(
-                title = { Text("Baixar só no Wi-Fi") },
-                description = "Downloads esperam uma rede sem limite de dados.",
+                title = { Text(stringResource(R.string.settings_download_wifi_only_title)) },
+                description = stringResource(R.string.settings_download_wifi_only_desc),
                 icon = { Icon(painterResource(R.drawable.download), contentDescription = null) },
                 checked = wifiOnly,
                 onCheckedChange = onWifiOnly,
@@ -88,8 +89,8 @@ fun LibraryCheckSection() {
         }
         item {
             SwitchPreference(
-                title = { Text("Baixar só carregando") },
-                description = "Útil para baixar playlists grandes à noite.",
+                title = { Text(stringResource(R.string.settings_download_charging_only_title)) },
+                description = stringResource(R.string.settings_download_charging_only_desc),
                 icon = { Icon(painterResource(R.drawable.download), contentDescription = null) },
                 checked = chargingOnly,
                 onCheckedChange = onChargingOnly,

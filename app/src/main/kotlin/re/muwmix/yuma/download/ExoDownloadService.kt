@@ -10,7 +10,9 @@ import re.muwmix.yuma.download.DownloadCanceller
 import re.muwmix.yuma.download.DownloadNotificationController
 import re.muwmix.yuma.download.DownloadUtil
 import re.muwmix.yuma.download.cancelDownloadRestart
+import re.muwmix.yuma.download.createDownloadsPendingIntent
 import re.muwmix.yuma.download.unfinishedDownloadIds
+import re.muwmix.yuma.viewmodels.DownloadLibraryTab
 
 import android.app.Notification
 import android.app.NotificationManager
@@ -30,6 +32,7 @@ import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.DownloadManager
 import androidx.media3.exoplayer.offline.DownloadService
 import androidx.media3.exoplayer.scheduler.PlatformScheduler
+import androidx.media3.exoplayer.scheduler.Requirements
 import androidx.media3.exoplayer.scheduler.Scheduler
 import dagger.hilt.android.AndroidEntryPoint
 import re.muwmix.yuma.R
@@ -94,7 +97,16 @@ class ExoDownloadService : DownloadService(FOREGROUND_NOTIFICATION_ID_NONE) {
             override fun onWaitingForRequirementsChanged(
                 downloadManager: DownloadManager,
                 waitingForRequirements: Boolean,
-            ) = updateRestartSchedule()
+            ) {
+                updateRestartSchedule()
+                updateNotification()
+            }
+
+            override fun onRequirementsStateChanged(
+                downloadManager: DownloadManager,
+                requirements: Requirements,
+                notMetRequirements: Int,
+            ) = updateNotification()
         }
 
     override fun onCreate() {
@@ -221,6 +233,15 @@ class ExoDownloadService : DownloadService(FOREGROUND_NOTIFICATION_ID_NONE) {
                     }
                 }.toInt()
         val hasKnownProgress = activeDownloads.any { it.getPercentDownloaded() != C.PERCENTAGE_UNSET.toFloat() }
+        val waitingWifi = (notMetRequirements and Requirements.NETWORK_UNMETERED) != 0
+        val waitingCharging = (notMetRequirements and Requirements.DEVICE_CHARGING) != 0
+        val contentTitle =
+            when {
+                waitingWifi && waitingCharging -> getString(R.string.download_waiting_wifi_and_charging)
+                waitingWifi -> getString(R.string.download_waiting_wifi)
+                waitingCharging -> getString(R.string.download_waiting_charging)
+                else -> getString(R.string.downloading)
+            }
         val contentText =
             if (downloads.size == 1) {
                 Util.fromUtf8Bytes(downloads[0].request.data)
@@ -230,12 +251,13 @@ class ExoDownloadService : DownloadService(FOREGROUND_NOTIFICATION_ID_NONE) {
         return Notification
             .Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.download)
-            .setContentTitle(getString(R.string.downloading))
+            .setContentTitle(contentTitle)
             .setContentText(contentText)
+            .setContentIntent(createDownloadsPendingIntent(this, DownloadLibraryTab.PROGRESS))
             .setProgress(
                 100 * activeDownloads.size,
                 totalPercentage,
-                !hasKnownProgress && activeDownloads.isNotEmpty(),
+                !hasKnownProgress && activeDownloads.isNotEmpty() && !waitingWifi && !waitingCharging,
             ).setOngoing(activeDownloads.isNotEmpty())
             .setShowWhen(false)
             .addAction(

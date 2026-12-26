@@ -17,6 +17,8 @@ import re.muwmix.yuma.innertube.models.YouTubeClient
 import re.muwmix.yuma.innertube.models.YouTubeClient.Companion.VISIONOS
 import re.muwmix.yuma.innertube.models.YouTubeClient.Companion.WEB_REMIX
 import re.muwmix.yuma.innertube.models.response.PlayerResponse
+import re.muwmix.yuma.playback.resolvers.isNetworkConnectionFailure
+import re.muwmix.yuma.playback.resolvers.isRequestTimeout
 import re.muwmix.yuma.spotify.SpotifyPlaceholders
 import re.muwmix.yuma.utils.PlaybackErrorMapper
 import re.muwmix.yuma.utils.StreamClientUtils
@@ -178,6 +180,7 @@ internal object PlaybackFallbackLadderResolver {
 
         val botDetectedClients = mutableSetOf<String>()
         var gateFailure: PlaybackErrorMapper.PlaybackGateFailure? = null
+        var lastNetworkFailure: Throwable? = null
 
         fun authMode(): String =
             when {
@@ -235,15 +238,21 @@ internal object PlaybackFallbackLadderResolver {
                     metadataPlayerResponse
                 } else {
                     Timber.tag(TAG).i("Fetching player response for fallback client: ${PlaybackClientSelector.describeClient(client)}")
-                    YouTube
-                        .player(
+                    val clientResult =
+                        YouTube.player(
                             videoId = videoId,
                             playlistId = playlistId,
                             client = client,
                             signatureTimestamp = signatureTimestamp,
                             setLogin = canUseLoggedInPlayback,
                             authState = authState,
-                        ).getPlaybackPlayerResponseOrNull(videoId, authState)
+                        )
+                    clientResult.exceptionOrNull()?.let { err ->
+                        if (err.isNetworkConnectionFailure() || err.isRequestTimeout()) {
+                            lastNetworkFailure = err
+                        }
+                    }
+                    clientResult.getPlaybackPlayerResponseOrNull(videoId, authState)
                 }
 
             if (streamPlayerResponse == null) {
@@ -436,6 +445,12 @@ internal object PlaybackFallbackLadderResolver {
                     targetUrl = "https://music.youtube.com/watch?v=$videoId",
                     reason = failure.reason,
                 )
+            }
+            // Oscilação transitória de rede não deve ser classificada como BadStreamPlayerResponseException
+            // (o que disparava limpeza de sessão/cache para outras faixas).
+            lastNetworkFailure?.let { networkError ->
+                Timber.tag(TAG).w(networkError, "All stream clients failed with network error for %s", videoId)
+                throw networkError
             }
             Timber.tag(TAG).e("Bad stream player response - all clients failed")
             throw BadStreamPlayerResponseException(videoId)

@@ -1,8 +1,12 @@
 package re.muwmix.yuma.download
 
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import re.muwmix.yuma.MainActivity
 import re.muwmix.yuma.viewmodels.DownloadLibraryTab
 
 /**
@@ -264,4 +268,34 @@ fun isSameDownloadDestinationRoute(
     val currentBase = currentConcreteRoute?.substringBefore('?')?.trim()?.takeIf { it.isNotEmpty() } ?: return false
     val targetBase = targetRoute.substringBefore('?').trim().takeIf { it.isNotEmpty() } ?: return false
     return currentBase == targetBase
+}
+
+/**
+ * PendingIntent centralizado para abrir a tela de Downloads (aba "Em andamento" ou "Baixados")
+ * a partir de qualquer notificação de progresso, conclusão ou falha.
+ */
+fun createDownloadsPendingIntent(
+    context: Context,
+    tab: DownloadLibraryTab = DownloadLibraryTab.PROGRESS,
+    requestCode: Int = if (tab == DownloadLibraryTab.PROGRESS) 0x5A_D001 else 0x5A_D002,
+): PendingIntent {
+    val route =
+        if (tab == DownloadLibraryTab.PROGRESS) {
+            "auto_playlist/downloaded?tab=progress"
+        } else {
+            "auto_playlist/downloaded?tab=downloaded"
+        }
+    val intent =
+        Intent(context, MainActivity::class.java).apply {
+            action = Intent.ACTION_MAIN
+            addCategory(Intent.CATEGORY_LAUNCHER)
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra("navigate_to", route)
+        }
+    return PendingIntent.getActivity(
+        context,
+        requestCode,
+        intent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
 }
