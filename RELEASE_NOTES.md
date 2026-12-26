@@ -3,6 +3,14 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.71
+- **Reprodução offline instantânea (0 ms de rede):**
+  - Faixas explicitamente baixadas no cache offline do YouTube Music (incluindo faixas de fallback) agora tocam direto do disco mesmo com a fonte principal configurada em FLAC, sem aguardar tentativas online no Qobuz/Monochrome/Comunidade.
+  - Pré-aquecimento imediato do `LocalAudioIndex` ao tocar pela tela de Downloads, dispensa da varredura síncrona de pasta para arquivos FLAC 24-bit+ e leitura de ReplayGain apenas quando a normalização de volume está ativada.
+- **Tela de Downloads mais clara e responsiva:**
+  - Cabeçalho reorganizado com **Limpar órfãos** ao lado do total de músicas e breakdown completo em largura total (`FLAC: N (tamanho) · YouTube: N (tamanho)`), sem truncar e deixando claro o total de cada fonte.
+  - Botão **Limpar órfãos** agora exibe indicador de progresso (*"Verificando…"*), evita reiniciar em toques repetidos e informa claramente o resultado ao terminar.
+
 ## 2.0.70
 - **Motor de downloads (FLAC + YouTube Music) mais rápido, seguro e inteligente:**
   - **Letras em paralelo fora do disco:** a busca ao LrcLib agora roda em paralelo ao download do áudio (sem travar `diskWriteSemaphore` nem fazer requisição duplicada para faixas sem letra).
