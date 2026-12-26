@@ -30,7 +30,7 @@ internal class InnerTubeLibraryRatings(private val http: InnerTubeHttp) {
                 }
                 setBody(
                     LikeBody(
-                        context = client.toContext(locale, authState.visitorData, authState.dataSyncId),
+                        context = client.toContext(locale, authState.visitorData, authState.accountDataSyncId),
                         target = LikeBody.Target.VideoTarget(videoId),
                     ),
                 )
@@ -53,7 +53,7 @@ internal class InnerTubeLibraryRatings(private val http: InnerTubeHttp) {
                 }
                 setBody(
                     LikeBody(
-                        context = client.toContext(locale, authState.visitorData, authState.dataSyncId),
+                        context = client.toContext(locale, authState.visitorData, authState.accountDataSyncId),
                         target = LikeBody.Target.VideoTarget(videoId),
                     ),
                 )
@@ -76,7 +76,7 @@ internal class InnerTubeLibraryRatings(private val http: InnerTubeHttp) {
                 }
                 setBody(
                     LikeBody(
-                        context = client.toContext(locale, authState.visitorData, authState.dataSyncId),
+                        context = client.toContext(locale, authState.visitorData, authState.accountDataSyncId),
                         target = LikeBody.Target.VideoTarget(videoId),
                     ),
                 )
@@ -98,7 +98,7 @@ internal class InnerTubeLibraryRatings(private val http: InnerTubeHttp) {
             }
             setBody(
                 SubscribeBody(
-                    context = client.toContext(locale, authState.visitorData, authState.dataSyncId),
+                    context = client.toContext(locale, authState.visitorData, authState.accountDataSyncId),
                     channelIds = listOf(channelId),
                 ),
             )
@@ -117,7 +117,7 @@ internal class InnerTubeLibraryRatings(private val http: InnerTubeHttp) {
             }
             setBody(
                 SubscribeBody(
-                    context = client.toContext(locale, authState.visitorData, authState.dataSyncId),
+                    context = client.toContext(locale, authState.visitorData, authState.accountDataSyncId),
                     channelIds = listOf(channelId),
                 ),
             )
@@ -136,7 +136,7 @@ internal class InnerTubeLibraryRatings(private val http: InnerTubeHttp) {
             }
             setBody(
                 LikeBody(
-                    context = client.toContext(locale, authState.visitorData, authState.dataSyncId),
+                    context = client.toContext(locale, authState.visitorData, authState.accountDataSyncId),
                     target = LikeBody.Target.PlaylistTarget(playlistId),
                 ),
             )
@@ -155,7 +155,7 @@ internal class InnerTubeLibraryRatings(private val http: InnerTubeHttp) {
             }
             setBody(
                 LikeBody(
-                    context = client.toContext(locale, authState.visitorData, authState.dataSyncId),
+                    context = client.toContext(locale, authState.visitorData, authState.accountDataSyncId),
                     target = LikeBody.Target.PlaylistTarget(playlistId),
                 ),
             )

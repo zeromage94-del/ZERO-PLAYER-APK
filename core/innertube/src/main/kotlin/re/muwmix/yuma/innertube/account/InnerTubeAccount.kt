@@ -27,7 +27,7 @@ internal class InnerTubeAccount(private val http: InnerTubeHttp) {
             with(http) {
                 ytClient(client, setLogin = true, authState = authState)
             }
-            setBody(AccountMenuBody(client.toContext(locale, authState.visitorData, authState.dataSyncId)))
+            setBody(AccountMenuBody(client.toContext(locale, authState.visitorData, authState.accountDataSyncId)))
         }
     }
 
@@ -48,7 +48,7 @@ internal class InnerTubeAccount(private val http: InnerTubeHttp) {
                     append("X-Goog-PageId", delegatedId)
                 }
             }
-            setBody(AccountsListBody(client.toContext(locale, authState.visitorData, authState.dataSyncId)))
+            setBody(AccountsListBody(client.toContext(locale, authState.visitorData, authState.accountDataSyncId)))
         }
     }
 }

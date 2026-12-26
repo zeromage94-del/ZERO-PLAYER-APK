@@ -137,22 +137,12 @@ class YouTubeLoginRepository
                 }
             }
 
-        suspend fun saveLoginContext(
-            visitorData: String? = null,
-            dataSyncId: String? = null,
-        ) {
+        suspend fun saveLoginContext(visitorData: String?) {
             withContext(Dispatchers.IO) {
-                val normalizedVisitorData = visitorData.normalizeAuthValue()
-                val normalizedDataSyncId = dataSyncId.normalizeDataSyncId()
-                if (normalizedVisitorData == null && normalizedDataSyncId == null) return@withContext
+                val normalizedVisitorData = visitorData.normalizeAuthValue() ?: return@withContext
 
-                context.dataStore.edit { preferences ->
-                    normalizedVisitorData?.let { preferences[VisitorDataKey] = it }
-                    normalizedDataSyncId?.let { preferences[DataSyncIdKey] = it }
-                }
-
-                normalizedVisitorData?.let { YouTube.visitorData = it }
-                normalizedDataSyncId?.let { YouTube.dataSyncId = it }
+                context.dataStore.edit { preferences -> preferences[VisitorDataKey] = normalizedVisitorData }
+                YouTube.visitorData = normalizedVisitorData
             }
         }
 
@@ -224,14 +214,8 @@ class UpdateYouTubeLoginContextUseCase
     constructor(
         private val repository: YouTubeLoginRepository,
     ) {
-        suspend operator fun invoke(
-            visitorData: String? = null,
-            dataSyncId: String? = null,
-        ) {
-            repository.saveLoginContext(
-                visitorData = visitorData,
-                dataSyncId = dataSyncId,
-            )
+        suspend operator fun invoke(visitorData: String?) {
+            repository.saveLoginContext(visitorData)
         }
     }
 

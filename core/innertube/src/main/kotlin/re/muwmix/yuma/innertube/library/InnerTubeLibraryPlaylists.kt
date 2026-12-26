@@ -32,7 +32,7 @@ internal class InnerTubeLibraryPlaylists(private val http: InnerTubeHttp) {
             }
             setBody(
                 EditPlaylistBody(
-                    context = client.toContext(locale, authState.visitorData, authState.dataSyncId),
+                    context = client.toContext(locale, authState.visitorData, authState.accountDataSyncId),
                     playlistId = playlistId.removePrefix("VL"),
                     actions =
                         listOf(
@@ -56,7 +56,7 @@ internal class InnerTubeLibraryPlaylists(private val http: InnerTubeHttp) {
             }
             setBody(
                 EditPlaylistBody(
-                    context = client.toContext(locale, authState.visitorData, authState.dataSyncId),
+                    context = client.toContext(locale, authState.visitorData, authState.accountDataSyncId),
                     playlistId = playlistId.removePrefix("VL"),
                     actions =
                         videoIds.map { videoId ->
@@ -80,7 +80,7 @@ internal class InnerTubeLibraryPlaylists(private val http: InnerTubeHttp) {
             }
             setBody(
                 EditPlaylistBody(
-                    context = client.toContext(locale, authState.visitorData, authState.dataSyncId),
+                    context = client.toContext(locale, authState.visitorData, authState.accountDataSyncId),
                     playlistId = playlistId.removePrefix("VL"),
                     actions =
                         listOf(
@@ -105,7 +105,7 @@ internal class InnerTubeLibraryPlaylists(private val http: InnerTubeHttp) {
             }
             setBody(
                 EditPlaylistBody(
-                    context = client.toContext(locale, authState.visitorData, authState.dataSyncId),
+                    context = client.toContext(locale, authState.visitorData, authState.accountDataSyncId),
                     playlistId = playlistId.removePrefix("VL"),
                     actions =
                         listOf(
@@ -133,7 +133,7 @@ internal class InnerTubeLibraryPlaylists(private val http: InnerTubeHttp) {
             }
             setBody(
                 EditPlaylistBody(
-                    context = client.toContext(locale, authState.visitorData, authState.dataSyncId),
+                    context = client.toContext(locale, authState.visitorData, authState.accountDataSyncId),
                     playlistId = playlistId,
                     actions =
                         listOf(
@@ -160,7 +160,7 @@ internal class InnerTubeLibraryPlaylists(private val http: InnerTubeHttp) {
             }
             setBody(
                 CreatePlaylistBody(
-                    context = client.toContext(locale, authState.visitorData, authState.dataSyncId),
+                    context = client.toContext(locale, authState.visitorData, authState.accountDataSyncId),
                     title = title,
                     videoIds = videoIds,
                 ),
@@ -181,7 +181,7 @@ internal class InnerTubeLibraryPlaylists(private val http: InnerTubeHttp) {
             }
             setBody(
                 EditPlaylistBody(
-                    context = client.toContext(locale, authState.visitorData, authState.dataSyncId),
+                    context = client.toContext(locale, authState.visitorData, authState.accountDataSyncId),
                     playlistId = playlistId,
                     actions =
                         listOf(
@@ -207,7 +207,7 @@ internal class InnerTubeLibraryPlaylists(private val http: InnerTubeHttp) {
             }
             setBody(
                 PlaylistDeleteBody(
-                    context = client.toContext(locale, authState.visitorData, authState.dataSyncId),
+                    context = client.toContext(locale, authState.visitorData, authState.accountDataSyncId),
                     playlistId = playlistId,
                 ),
             )

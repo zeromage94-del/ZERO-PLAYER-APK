@@ -26,6 +26,13 @@ data class PlaybackAuthState(
     val hasPlaybackLoginContext: Boolean
         get() = hasLoginCookie && !dataSyncId.isNullOrBlank()
 
+    /**
+     * Conta em nome de quem o pedido é feito. Só vale junto com o cookie de login: a página do YouTube também
+     * entrega um DATASYNC_ID a visitantes, e mandá-lo sem credencial faz todo pedido voltar com HTTP 401.
+     */
+    val accountDataSyncId: String?
+        get() = dataSyncId?.takeIf { hasLoginCookie }
+
     val delegatedSessionId: String?
         get() = dataSyncId
             ?.takeIf { it.contains("||") }

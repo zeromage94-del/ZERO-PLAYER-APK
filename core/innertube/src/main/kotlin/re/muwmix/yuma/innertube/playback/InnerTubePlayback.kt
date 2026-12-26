@@ -36,7 +36,7 @@ internal class InnerTubePlayback(private val http: InnerTubeHttp) {
         authState: PlaybackAuthState,
         locale: YouTubeLocale,
     ): HttpResponse = http.withRetry {
-        val includeDataSyncId = setLogin && client.loginSupported && !authState.dataSyncId.isNullOrBlank()
+        val includeDataSyncId = setLogin && client.loginSupported && authState.hasPlaybackLoginContext
         try {
             executePlayerRequest(
                 client = client,
@@ -87,7 +87,7 @@ internal class InnerTubePlayback(private val http: InnerTubeHttp) {
                             .toContext(
                                 locale = locale,
                                 visitorData = authState.visitorData,
-                                dataSyncId = if (includeDataSyncId) authState.dataSyncId else null,
+                                dataSyncId = if (includeDataSyncId) authState.accountDataSyncId else null,
                             ).let {
                                 if (client.isEmbedded) {
                                     it.copy(

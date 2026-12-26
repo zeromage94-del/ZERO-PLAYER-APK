@@ -7,8 +7,6 @@
 package re.muwmix.yuma.playback.service
 
 import android.content.Intent
-import android.net.Uri
-import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.datasource.DataSpec
@@ -58,6 +56,7 @@ import re.muwmix.yuma.playback.resolvers.shouldBypassFlac
 import re.muwmix.yuma.spotify.SpotifyPlaceholders
 import re.muwmix.yuma.storage.StorageFolderKind
 import re.muwmix.yuma.storage.StorageLocationRepository
+import re.muwmix.yuma.ui.screens.login.buildLoginRoute
 import re.muwmix.yuma.utils.AuthScopedCacheValue
 import re.muwmix.yuma.utils.StreamUrlCache
 import re.muwmix.yuma.utils.get
@@ -477,9 +476,10 @@ internal fun MusicService.createPlaybackRecoveryEngine(): PlaybackRecoveryEngine
         loginPrompt = object : PlaybackRecoveryEngine.LoginPrompt {
             override fun isAppInForeground(): Boolean = this@createPlaybackRecoveryEngine.isAppInForeground()
             override fun openLogin(mediaId: String, targetUrl: String) {
-                val deepLink = "archivetune://login?url=${Uri.encode(targetUrl)}".toUri()
                 val intent =
-                    Intent(Intent.ACTION_VIEW, deepLink, this@createPlaybackRecoveryEngine, MainActivity::class.java).apply {
+                    Intent(this@createPlaybackRecoveryEngine, MainActivity::class.java).apply {
+                        action = Intent.ACTION_VIEW
+                        putExtra("navigate_to", buildLoginRoute(targetUrl))
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
                         addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)

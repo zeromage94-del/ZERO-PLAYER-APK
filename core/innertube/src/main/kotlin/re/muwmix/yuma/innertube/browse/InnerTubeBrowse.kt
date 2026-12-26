@@ -52,7 +52,7 @@ internal class InnerTubeBrowse(private val http: InnerTubeHttp) {
                         client.toContext(
                             locale,
                             if (useAccountContext) authState.visitorData else null,
-                            if (useAccountContext && useLoginForBrowse) authState.dataSyncId else null,
+                            if (useAccountContext && useLoginForBrowse) authState.accountDataSyncId else null,
                         ),
                     query = query,
                     params = params,
@@ -87,7 +87,7 @@ internal class InnerTubeBrowse(private val http: InnerTubeHttp) {
                         client.toContext(
                             locale,
                             authState.visitorData,
-                            if (setLogin || useLoginForBrowse) authState.dataSyncId else null,
+                            if (setLogin || useLoginForBrowse) authState.accountDataSyncId else null,
                         ),
                     browseId = browseId,
                     params = params,
@@ -114,7 +114,7 @@ internal class InnerTubeBrowse(private val http: InnerTubeHttp) {
             }
             setBody(
                 NextBody(
-                    context = client.toContext(queueLocale, authState.visitorData, authState.dataSyncId),
+                    context = client.toContext(queueLocale, authState.visitorData, authState.accountDataSyncId),
                     videoId = videoId,
                     playlistId = playlistId,
                     playlistSetVideoId = playlistSetVideoId,

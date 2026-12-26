@@ -22,6 +22,7 @@ import re.muwmix.yuma.auth.MissingYouTubeDataSyncIdException
 import re.muwmix.yuma.auth.SaveYouTubePoTokenUseCase
 import re.muwmix.yuma.auth.UpdateYouTubeLoginContextUseCase
 import re.muwmix.yuma.innertube.network.PlaybackAuthState
+import re.muwmix.yuma.innertube.utils.hasYouTubeLoginCookie
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -80,7 +81,7 @@ class LoginViewModel
             val normalized = visitorData.normalizeAuthValue() ?: return
             latestVisitorData = normalized
             viewModelScope.launch {
-                updateYouTubeLoginContext(visitorData = normalized)
+                updateYouTubeLoginContext(normalized)
             }
         }
 
@@ -89,10 +90,9 @@ class LoginViewModel
             val currentState = _screenState.value
             if (currentState is LoginScreenState.Success && currentState.account.dataSyncId != normalized) return
 
+            // Só é gravado quando o login termina: antes disso pode ser o ID de um visitante, que tomaria o lugar do da
+            // conta em uso e faria todo pedido voltar com HTTP 401.
             latestDataSyncId = normalized
-            viewModelScope.launch {
-                updateYouTubeLoginContext(dataSyncId = normalized)
-            }
             if (currentState is LoginScreenState.Error && currentState.error == LoginError.MissingDataSyncId) {
                 onCookiesCaptured(activeCookie)
             }
@@ -107,6 +107,8 @@ class LoginViewModel
 
         fun onCookiesCaptured(cookie: String?) {
             val normalizedCookie = cookie.normalizeAuthValue() ?: return
+            // A página já tem cookies antes de a pessoa entrar: ainda não há login para concluir.
+            if (!hasYouTubeLoginCookie(normalizedCookie)) return
             if (completedCookie == normalizedCookie) return
             if (loginJob?.isActive == true && activeCookie == normalizedCookie) return
 
