@@ -26,13 +26,10 @@ import re.muwmix.yuma.constants.LyricsRomanizeKoreanKey
 import re.muwmix.yuma.constants.LyricsRomanizeOtherLanguagesKey
 import re.muwmix.yuma.constants.LyricsScrollKey
 import re.muwmix.yuma.constants.LyricsTextSizeKey
-import re.muwmix.yuma.constants.PlayerBackgroundStyle
-import re.muwmix.yuma.constants.PlayerBackgroundStyleKey
 import re.muwmix.yuma.constants.ShowLyricsRomanizationKey
 import re.muwmix.yuma.constants.ShowLyricsTranslationKey
 import re.muwmix.yuma.lyrics.language.LyricsRomanizationPreferences
 import re.muwmix.yuma.ui.theme.rememberArchiveTuneLyricsFontFamily
-import re.muwmix.yuma.utils.rememberEnumPreference
 import re.muwmix.yuma.utils.rememberPreference
 
 @Stable
@@ -86,13 +83,7 @@ internal fun rememberLyricsStyleState(
         }
 
     val lyricsFontFamily = rememberArchiveTuneLyricsFontFamily()
-    val playerBackground by rememberEnumPreference(PlayerBackgroundStyleKey, PlayerBackgroundStyle.DEFAULT)
-    val textColor =
-        textColorOverride ?: if (playerBackground == PlayerBackgroundStyle.DEFAULT) {
-            MaterialTheme.colorScheme.onBackground
-        } else {
-            Color.White
-        }
+    val textColor = textColorOverride ?: MaterialTheme.colorScheme.onBackground
     val lyricsLineBlur = lyricsLineBlurOverride ?: lyricsLineBlurPreference
 
     val typography = MaterialTheme.typography

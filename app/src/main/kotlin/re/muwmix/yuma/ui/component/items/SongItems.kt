@@ -44,7 +44,6 @@ import re.muwmix.yuma.innertube.models.ArtistItem
 import re.muwmix.yuma.innertube.models.PlaylistItem
 import re.muwmix.yuma.innertube.models.SongItem
 import re.muwmix.yuma.innertube.models.YTItem
-import re.muwmix.yuma.models.MediaMetadata
 import re.muwmix.yuma.playback.queues.LocalAlbumRadio
 import re.muwmix.yuma.ui.theme.coverBorder
 import re.muwmix.yuma.ui.utils.resize
@@ -125,46 +124,6 @@ fun SongGridItem(
     thumbnailHeight = thumbnailHeight,
     modifier = modifier,
 )
-
-@Composable
-fun MediaMetadataListItem(
-    mediaMetadata: MediaMetadata,
-    modifier: Modifier = Modifier,
-    isSelected: Boolean = false,
-    isActive: Boolean = false,
-    isPlaying: Boolean = false,
-    shouldLoadImage: Boolean = true,
-    isSheetActive: Boolean = true,
-    cropToSquare: Boolean? = null,
-    trailingContent: @Composable RowScope.() -> Unit = {},
-) {
-    val context = LocalContext.current
-    ListItem(
-        title = mediaMetadata.title,
-        subtitle =
-            joinByBullet(
-                mediaMetadata.artists.joinToString { it.name },
-                makeTimeString(mediaMetadata.duration * 1000L, context),
-            ),
-        thumbnailContent = {
-            ItemThumbnail(
-                thumbnailUrl = mediaMetadata.thumbnailUrl,
-                albumIndex = null,
-                isSelected = isSelected,
-                isActive = isActive,
-                isPlaying = isPlaying,
-                shouldLoadImage = shouldLoadImage,
-                shape = RoundedCornerShape(YumaThumbnailCornerRadius),
-                cropToSquare = cropToSquare,
-                modifier = Modifier.size(ListThumbnailSize),
-            )
-        },
-        trailingContent = trailingContent,
-        modifier = modifier,
-        isActive = isActive,
-        isSheetActive = isSheetActive,
-    )
-}
 
 @Composable
 fun YouTubeListItem(

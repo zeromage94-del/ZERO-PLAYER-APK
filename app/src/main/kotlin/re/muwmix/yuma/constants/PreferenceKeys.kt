@@ -52,13 +52,11 @@ enum class ScreenOrientation {
     LANDSCAPE,
 }
 val EnableHapticFeedbackKey = booleanPreferencesKey("enableHapticFeedback")
-val UseSystemFontKey = booleanPreferencesKey("useSystemFont")
 val FontPreferenceKey = stringPreferencesKey("fontPreference")
 val CustomFontUriKey = stringPreferencesKey("customFontUri")
 val CustomFontNameKey = stringPreferencesKey("customFontName")
 val DefaultOpenTabKey = stringPreferencesKey("defaultOpenTab")
 val SwipeToSongKey = booleanPreferencesKey("SwipeToSong")
-val PlayerDesignStyleKey = stringPreferencesKey("playerDesignStyle")
 val CropThumbnailToSquareKey = booleanPreferencesKey("cropThumbnailToSquare")
 
 val DisableBlurKey = booleanPreferencesKey("disableBlur")
@@ -444,29 +442,6 @@ fun deserializeLyricsProviderOrder(orderStr: String?): List<PreferredLyricsProvi
     return parsed + missing
 }
 
-enum class PlayerDesignStyle {
-    V1,
-    V2,
-    V3,
-    V4,
-    V5,
-    V6,
-    V7,
-    V8,
-    V9,
-}
-
-enum class PlayerBackgroundStyle {
-    DEFAULT,
-    GRADIENT,
-    CUSTOM,
-    BLUR,
-    COLORING,
-    BLUR_GRADIENT,
-    GLOW,
-    GLOW_ANIMATED,
-}
-
 enum class HomeBackgroundStyle {
     OFF,
     TONAL,
@@ -484,7 +459,6 @@ val TopSize = stringPreferencesKey("topSize")
 val HISTORY_DURATION_LEGACY_FLOAT_KEY = floatPreferencesKey("historyDuration")
 val HistoryDuration = intPreferencesKey("historyDuration")
 
-val PlayerBackgroundStyleKey = stringPreferencesKey("playerBackgroundStyle")
 val ShowLyricsKey = booleanPreferencesKey("showLyrics")
 val ShowLyricsPlayerControlsKey = booleanPreferencesKey("showLyricsPlayerControls")
 val ShowLyricsRomanizationKey = booleanPreferencesKey("showLyricsRomanization")

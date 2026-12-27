@@ -7,14 +7,14 @@
 package re.muwmix.yuma.home.account
 
 import android.content.Context
-import androidx.compose.ui.graphics.Color
 import androidx.datastore.preferences.core.edit
 import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
@@ -49,8 +50,6 @@ import re.muwmix.yuma.utils.get
 import re.muwmix.yuma.utils.reportException
 import re.muwmix.yuma.utils.toPlaybackAuthState
 import timber.log.Timber
-import javax.inject.Inject
-import javax.inject.Singleton
 
 @Singleton
 class HomeAccountCoordinator
@@ -72,15 +71,11 @@ class HomeAccountCoordinator
         private val _accountPlaylists = MutableStateFlow<List<PlaylistItem>?>(null)
         val accountPlaylists: StateFlow<List<PlaylistItem>?> = _accountPlaylists.asStateFlow()
 
-        private val accentColorObserver = HomeAccountAccentColorObserver(context, accountImageUrl)
-        val accountAccentColor: StateFlow<Color?> = accentColorObserver.accountAccentColor
-
         fun clearAccountData() {
             _accountName.value = ""
             _accountImageUrl.value = null
             _accountPlaylists.value = null
             _accountChannelsState.value = AccountChannelsState.Empty
-            accentColorObserver.clear()
         }
 
         private fun prepareYouTubeAccount(cookie: String): Boolean =
@@ -360,9 +355,5 @@ class HomeAccountCoordinator
                     Timber.e(e, "Error in onAuthCleared callback")
                 }
             }
-        }
-
-        fun observeAccentColor(scope: CoroutineScope) {
-            accentColorObserver.observe(scope)
         }
     }

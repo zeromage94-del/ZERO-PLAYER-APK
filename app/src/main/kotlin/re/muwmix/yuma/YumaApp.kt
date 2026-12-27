@@ -22,26 +22,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.datastore.preferences.core.edit
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
-import kotlinx.coroutines.flow.first
 import re.muwmix.yuma.app.init.rememberAppSplashState
 import re.muwmix.yuma.constants.AppFontPreference
 import re.muwmix.yuma.constants.CustomFontUriKey
-import re.muwmix.yuma.constants.ForceHighRefreshRateKey
-import re.muwmix.yuma.ui.component.CopiedLinkPrompt
 import re.muwmix.yuma.constants.CustomThemeColorKey
+import re.muwmix.yuma.constants.DarkModeKey
 import re.muwmix.yuma.constants.DefaultCustomThemeColor
 import re.muwmix.yuma.constants.DefaultDynamicTheme
-import re.muwmix.yuma.ui.screens.settings.ApplyRefreshRate
-import re.muwmix.yuma.ui.screens.settings.graphics.GraphicsContract
-import re.muwmix.yuma.ui.screens.settings.rememberSupportedHighestFps
-import re.muwmix.yuma.ui.theme.ZeroTheme
-import re.muwmix.yuma.constants.DarkModeKey
 import re.muwmix.yuma.constants.DisableAnimationsKey
 import re.muwmix.yuma.constants.DynamicThemeKey
 import re.muwmix.yuma.constants.FontPreferenceKey
+import re.muwmix.yuma.constants.ForceHighRefreshRateKey
 import re.muwmix.yuma.constants.HomeBackgroundBrightnessKey
 import re.muwmix.yuma.constants.HomeBackgroundParallaxEnabledKey
 import re.muwmix.yuma.constants.HomeBackgroundParallaxStrengthKey
@@ -51,22 +44,25 @@ import re.muwmix.yuma.constants.MarqueeEnabledKey
 import re.muwmix.yuma.constants.PureBlackKey
 import re.muwmix.yuma.constants.RandomHomeBackgroundOnStartupKey
 import re.muwmix.yuma.constants.UpdateChannelKey
-import re.muwmix.yuma.constants.UseSystemFontKey
 import re.muwmix.yuma.db.MusicDatabase
-import re.muwmix.yuma.onboarding.OnboardingViewModel
 import re.muwmix.yuma.download.DownloadUtil
+import re.muwmix.yuma.onboarding.OnboardingViewModel
 import re.muwmix.yuma.playback.PlayerConnection
 import re.muwmix.yuma.ui.PlayerViewModel
 import re.muwmix.yuma.ui.component.BottomSheetPageState
+import re.muwmix.yuma.ui.component.CopiedLinkPrompt
 import re.muwmix.yuma.ui.component.MenuState
 import re.muwmix.yuma.ui.rememberDynamicThemeColor
 import re.muwmix.yuma.ui.scaffold.ScaffoldShell
 import re.muwmix.yuma.ui.screens.onboarding.OnboardingRoute
+import re.muwmix.yuma.ui.screens.settings.ApplyRefreshRate
 import re.muwmix.yuma.ui.screens.settings.DarkMode
+import re.muwmix.yuma.ui.screens.settings.graphics.GraphicsContract
+import re.muwmix.yuma.ui.screens.settings.rememberSupportedHighestFps
 import re.muwmix.yuma.ui.system.SystemBarController
 import re.muwmix.yuma.ui.theme.ArchiveTuneTheme
+import re.muwmix.yuma.ui.theme.ZeroTheme
 import re.muwmix.yuma.utils.SyncUtils
-import re.muwmix.yuma.utils.dataStore
 import re.muwmix.yuma.utils.isLowRamDevice
 import re.muwmix.yuma.utils.rememberEnumPreference
 import re.muwmix.yuma.utils.rememberPreference
@@ -165,7 +161,6 @@ fun YumaApp(
     val homeBackgroundBrightness by rememberPreference(HomeBackgroundBrightnessKey, defaultValue = 1f)
     val fontPreference by rememberEnumPreference(FontPreferenceKey, defaultValue = AppFontPreference.DEFAULT)
     val customFontUri by rememberPreference(CustomFontUriKey, defaultValue = "")
-    val legacyUseSystemFont by rememberPreference(UseSystemFontKey, defaultValue = false)
     val isSystemInDarkTheme = isSystemInDarkTheme()
     val useDarkTheme =
         remember(darkTheme, isSystemInDarkTheme) {
@@ -182,14 +177,6 @@ fun YumaApp(
             customThemeColorValue = customThemeColorValue,
             isSystemInDarkTheme = isSystemInDarkTheme,
         )
-
-    LaunchedEffect(legacyUseSystemFont) {
-        if (!legacyUseSystemFont) return@LaunchedEffect
-        val preferences = activity.dataStore.data.first()
-        if (preferences[FontPreferenceKey] == null) {
-            activity.dataStore.edit { it[FontPreferenceKey] = AppFontPreference.SYSTEM.name }
-        }
-    }
 
     LaunchedEffect(isReady, darkTheme) {
         if (!isReady) return@LaunchedEffect

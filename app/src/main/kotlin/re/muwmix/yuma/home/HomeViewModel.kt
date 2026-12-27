@@ -7,11 +7,13 @@
 package re.muwmix.yuma.home
 
 import android.content.Context
-import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.util.concurrent.atomic.AtomicLong
+import javax.inject.Inject
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -54,11 +56,7 @@ import re.muwmix.yuma.network.NetworkMonitor
 import re.muwmix.yuma.network.onNetworkReconnected
 import re.muwmix.yuma.utils.SavedAccount
 import re.muwmix.yuma.utils.SyncUtils
-import re.muwmix.yuma.utils.dataStore
 import re.muwmix.yuma.utils.reportException
-import java.util.concurrent.atomic.AtomicLong
-import javax.inject.Inject
-import kotlin.time.Duration.Companion.milliseconds
 
 @HiltViewModel
 class HomeViewModel
@@ -141,7 +139,6 @@ constructor(
     val accountName: StateFlow<String> = accountCoordinator.accountName
     val accountImageUrl: StateFlow<String?> = accountCoordinator.accountImageUrl
     val accountChannelsState: StateFlow<AccountChannelsState> = accountCoordinator.accountChannelsState
-    val accountAccentColor: StateFlow<Color?> = accountCoordinator.accountAccentColor
 
     private val presentationPreferences = observeHomePresentationPreferences()
 
@@ -432,7 +429,6 @@ constructor(
                 }
             },
         )
-        accountCoordinator.observeAccentColor(viewModelScope)
 
         viewModelScope.launch(Dispatchers.IO) {
             networkMonitor.isOnline.onNetworkReconnected().collect {

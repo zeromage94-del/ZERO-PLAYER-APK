@@ -159,9 +159,9 @@ Nenhuma opção some sem estar na lista de decisões (seção g). "Manter" quer 
 | Arrastar música para enfileirar, letreiro, orientação | `AppearanceMiscSection.kt` | Manter. |
 | Recortar capa em quadrado | `CropThumbnailToSquareKey` | Manter. |
 | Tamanho e espaço das letras, desfoque de linhas | `LyricsStyleState.kt` | Manter. |
-| `PlayerDesignStyleKey` V1 a V9 | só em `ui/system/PlayerSystemBars.kt` | Sem tela que escolha. **D7.** |
-| `PlayerBackgroundStyleKey` | só em `LyricsStyleState.kt` | Sem tela que escolha. **D7.** |
-| `UseSystemFontKey` | `YumaApp.kt` | Migração antiga. Manter até D7. |
+| `PlayerDesignStyleKey` V1 a V9 | só em `ui/system/PlayerSystemBars.kt` | Removida na limpeza final (**D7**). |
+| `PlayerBackgroundStyleKey` | só em `LyricsStyleState.kt` | Removida na limpeza final (**D7**). |
+| `UseSystemFontKey` | `YumaApp.kt` | Migração antiga. Removida na limpeza final (**D7**). |
 
 ## a.3 Desvios medidos no código
 

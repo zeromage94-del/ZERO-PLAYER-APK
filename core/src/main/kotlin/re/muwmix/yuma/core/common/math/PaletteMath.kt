@@ -22,58 +22,6 @@ const val ACCURATE_REPRESENTATIVE_BLEND_RATIO = 0.42f
 const val MIN_REPRESENTATIVE_PIXEL_RATIO = 0.04
 const val MIN_REFINEMENT_PIXEL_RATIO = 0.08
 
-const val GREYSCALE_SATURATION_THRESHOLD = 0.22f
-
-
-fun hueShift(hue: Float, degrees: Float): Float {
-    return ((hue + degrees) % 360f + 360f) % 360f
-}
-
-fun hueShift(hsv: FloatArray, degrees: Float) {
-    hsv[0] = ((hsv[0] + degrees) % 360f + 360f) % 360f
-}
-
-fun tuneColorForMesh(
-    hsv: FloatArray,
-    saturationMin: Float,
-    saturationBoost: Float,
-    valueTarget: Float,
-    valueMin: Float,
-    valueMax: Float,
-) {
-    hsv[1] = (kotlin.math.max(hsv[1], saturationMin) * saturationBoost).coerceIn(0f, 1f)
-    hsv[2] = (hsv[2] * 0.85f + valueTarget * 0.15f).coerceIn(valueMin, valueMax)
-}
-
-fun enhanceColorVividness(
-    hsv: FloatArray,
-    saturationFactor: Float = 1.4f,
-) {
-    hsv[1] = (hsv[1] * saturationFactor).coerceAtMost(1.0f)
-    hsv[2] = (hsv[2] * 1.02f).coerceIn(0.32f, 0.88f)
-}
-
-fun calculateSaturationFactor(saturation: Float): Float =
-    if (saturation > 0.3f) 1.25f else 1.05f
-
-fun calculateGreyStops(
-    baseBrightness: Float,
-    stops: FloatArray = FloatArray(6),
-): FloatArray {
-    stops[0] = (baseBrightness * 1.2f).coerceIn(0.06f, 0.40f)
-    stops[1] = (baseBrightness * 0.9f).coerceIn(0.04f, 0.28f)
-    stops[2] = (baseBrightness * 0.6f).coerceIn(0.02f, 0.16f)
-    stops[3] = (baseBrightness * 1.4f).coerceIn(0.08f, 0.44f)
-    stops[4] = (baseBrightness * 0.7f).coerceIn(0.03f, 0.20f)
-    stops[5] = (baseBrightness * 0.5f).coerceIn(0.01f, 0.12f)
-    return stops
-}
-
-fun isGreyscaleImage(
-    weightedSaturation: Float,
-    isDominantNearGray: Boolean,
-): Boolean = weightedSaturation < GREYSCALE_SATURATION_THRESHOLD || isDominantNearGray
-
 fun blendArgb(firstArgb: Int, secondArgb: Int, ratio: Float): Int {
     val clampedRatio = ratio.coerceIn(0f, 1f)
     val inverseRatio = 1f - clampedRatio
@@ -180,17 +128,3 @@ fun calculateMonetScore(
     val chromaScore = (chroma - effectiveTargetChroma) * chromaWeight
     return proportionScore + chromaScore + fidelityScore - excessChromaPenalty
 }
-
-fun calculateGradientDistanceScore(
-    h1: Float, s1: Float, v1: Float,
-    h2: Float, s2: Float, v2: Float,
-): Float {
-    val hueDiffRaw = kotlin.math.abs(h2 - h1)
-    val hueDiff = kotlin.math.min(hueDiffRaw, 360f - hueDiffRaw) / 180f
-    val satDiff = kotlin.math.abs(s2 - s1)
-    val valueDiff = kotlin.math.abs(v2 - v1)
-    return hueDiff * 0.65f + satDiff * 0.2f + valueDiff * 0.15f
-}
-
-fun calculateGradientDistanceScore(hsv1: FloatArray, hsv2: FloatArray): Float =
-    calculateGradientDistanceScore(hsv1[0], hsv1[1], hsv1[2], hsv2[0], hsv2[1], hsv2[2])

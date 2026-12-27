@@ -62,7 +62,6 @@ internal fun PlayerEffectsCoordinator(
         systemBarController = systemBarController,
         useDarkTheme = useDarkTheme,
         isHeaderOverArtwork = isHeaderOverArtwork,
-        sheetState = sheetState,
         isYearInMusic = isYearInMusic,
         isPlayerOpen = isPlayerOpen,
     )

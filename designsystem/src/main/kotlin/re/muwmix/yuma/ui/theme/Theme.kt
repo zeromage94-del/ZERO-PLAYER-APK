@@ -6,7 +6,6 @@
 
 package re.muwmix.yuma.ui.theme
 
-import android.graphics.Bitmap
 import android.os.Build
 import android.util.Base64
 import androidx.compose.animation.core.FiniteAnimationSpec
@@ -29,18 +28,15 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
-import androidx.palette.graphics.Palette
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import re.muwmix.yuma.constants.AppFontPreference
-import re.muwmix.yuma.core.common.math.calculateGradientDistanceScore
 
 val DefaultThemeColor = Color(0xFFED5564)
 val LocalArchiveTuneFontPreference = staticCompositionLocalOf { AppFontPreference.DEFAULT }
@@ -204,27 +200,6 @@ private object DisabledMotionScheme : MotionScheme {
 }
 
 private fun Int.toComposeColor(): Color = Color(this.toLong() and 0xFFFFFFFFL)
-
-fun Bitmap.extractGradientColors(): List<Color> {
-    val palette = Palette.from(this).maximumColorCount(48).generate()
-    val swatches = palette.swatches.filter { it.population > 0 }.sortedByDescending { it.population }
-
-    if (swatches.isEmpty()) {
-        return listOf(Color(0xFF595959), Color(0xFF0D0D0D))
-    }
-
-    val first = swatches.first()
-    val firstHsv = FloatArray(3)
-    android.graphics.Color.colorToHSV(first.rgb, firstHsv)
-
-    val second = swatches.drop(1).maxByOrNull { candidate ->
-        val hsv = FloatArray(3)
-        android.graphics.Color.colorToHSV(candidate.rgb, hsv)
-        calculateGradientDistanceScore(firstHsv, hsv)
-    } ?: first
-
-    return listOf(first.rgb.toComposeColor(), second.rgb.toComposeColor()).sortedByDescending { it.luminance() }
-}
 
 fun ColorScheme.pureBlack(apply: Boolean) =
     if (apply) {
