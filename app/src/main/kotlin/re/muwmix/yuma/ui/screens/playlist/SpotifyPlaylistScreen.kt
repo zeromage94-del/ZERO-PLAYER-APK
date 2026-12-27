@@ -66,8 +66,9 @@ import re.muwmix.yuma.ui.screens.collection.CollectionSearch
 import re.muwmix.yuma.ui.screens.collection.CollectionSkeleton
 import re.muwmix.yuma.ui.screens.collection.ZeroCollectionScreen
 import re.muwmix.yuma.ui.screens.collection.ZeroCollectionTopBar
+import re.muwmix.yuma.ui.screens.playlist.download.DownloadFormatSheet
+import re.muwmix.yuma.ui.screens.playlist.download.DownloadFormatTarget
 import re.muwmix.yuma.ui.screens.playlist.download.pendingYoutubeIds
-import re.muwmix.yuma.ui.screens.playlist.spotify.PlaylistDownloadFormatDialog
 import re.muwmix.yuma.ui.screens.playlist.spotify.PlaylistTrackSkeletonRow
 import re.muwmix.yuma.ui.screens.playlist.spotify.SpotifyPlaylistHeader
 import re.muwmix.yuma.ui.screens.playlist.spotify.spotifyPlaylistTrackRows
@@ -459,10 +460,11 @@ fun SpotifyPlaylistScreen(
 
     if (showDownloadFormatDialog) {
         playlist?.let { currentPlaylist ->
-            PlaylistDownloadFormatDialog(
-                playlistName = currentPlaylist.name,
+            DownloadFormatSheet(
+                name = currentPlaylist.name,
                 trackCount = tracks.distinctBy { it.id }.size,
-                canDownloadQobuz = canDownloadFlac,
+                target = DownloadFormatTarget.Playlist,
+                canDownloadFlac = canDownloadFlac,
                 initialFormat = savedFormat,
                 onDismiss = {
                     showDownloadFormatDialog = false

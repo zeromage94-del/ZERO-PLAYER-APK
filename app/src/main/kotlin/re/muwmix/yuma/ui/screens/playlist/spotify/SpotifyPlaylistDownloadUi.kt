@@ -13,9 +13,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,8 +27,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -38,224 +34,32 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import re.muwmix.yuma.R
 import re.muwmix.yuma.constants.DownloadLocationUriKey
-import re.muwmix.yuma.constants.FlacDownloadQualityKey
-import re.muwmix.yuma.constants.FlacQuality
-import re.muwmix.yuma.extensions.toEnum
 import re.muwmix.yuma.download.PlaylistDownloadFormat
-import re.muwmix.yuma.download.PlaylistDownloadFormatOptions
 import re.muwmix.yuma.download.PlaylistDownloadProgressCalculator
 import re.muwmix.yuma.download.PlaylistDownloadSnapshot
 import re.muwmix.yuma.download.PlaylistOfflineStatus
 import re.muwmix.yuma.download.TrackTransferState
+import re.muwmix.yuma.ui.theme.ZeroRadius
 import re.muwmix.yuma.utils.dataStore
 import re.muwmix.yuma.utils.getAsync
-
-@Composable
-internal fun PlaylistDownloadFormatDialog(
-    playlistName: String,
-    trackCount: Int,
-    canDownloadQobuz: Boolean,
-    initialFormat: PlaylistDownloadFormat,
-    onDismiss: () -> Unit,
-    onConfirm: (PlaylistDownloadFormat) -> Unit,
-    isAlbum: Boolean = false,
-    isSingleTrack: Boolean = false,
-    /** Músicas avulsas escolhidas na seleção: não há playlist com nome para citar. */
-    isSelection: Boolean = false,
-    /** Músicas de um artista, do histórico etc.: também não é uma playlist. */
-    isSongList: Boolean = false,
-) {
-    val safeInitial = PlaylistDownloadFormatOptions.initialSelection(initialFormat, canDownloadQobuz)
-    var selected by remember(safeInitial) { mutableStateOf(safeInitial) }
-    val context = LocalContext.current
-    val freeBytes by produceState<Long?>(initialValue = null) {
-        value = withContext(Dispatchers.IO) { availableDownloadBytes(context.applicationContext) }
-    }
-    val flacQuality by produceState(initialValue = FlacQuality.HI_RES) {
-        value = withContext(Dispatchers.IO) {
-            context.applicationContext.dataStore
-                .getAsync(FlacDownloadQualityKey, FlacQuality.HI_RES.name)
-                .toEnum(FlacQuality.HI_RES)
-        }
-    }
-    val selectedEstimatedBytes = remember(trackCount, selected, flacQuality) {
-        PlaylistDownloadProgressCalculator.estimatePlaylistBytes(trackCount, selected, flacQuality)
-    }
-    val lowSpaceWarning = freeBytes?.let { selectedEstimatedBytes > it } == true
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        icon = {
-            Icon(
-                painter = painterResource(R.drawable.download),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-            )
-        },
-        title = {
-            Text(
-                text =
-                    when {
-                        isSingleTrack -> stringResource(R.string.action_download)
-                        isAlbum -> stringResource(R.string.album_download_title)
-                        isSelection -> stringResource(R.string.selection_download_title)
-                        isSongList -> stringResource(R.string.download_all_songs)
-                        else -> stringResource(R.string.playlist_download_title)
-                    },
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                val freeLabel = freeBytes?.let {
-                    " · " + stringResource(R.string.playlist_download_free_space, PlaylistDownloadProgressCalculator.formatBytes(it))
-                }.orEmpty()
-                val songCount = pluralStringResource(R.plurals.n_song, trackCount, trackCount)
-                Text(
-                    text =
-                        if (isSelection) {
-                            stringResource(R.string.selection_download_summary, songCount, freeLabel)
-                        } else {
-                            stringResource(R.string.playlist_download_summary, playlistName, songCount, freeLabel)
-                        },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                val free = freeBytes
-                if (lowSpaceWarning && free != null) {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.errorContainer,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            text = stringResource(
-                                R.string.playlist_download_low_space,
-                                PlaylistDownloadProgressCalculator.formatBytes(selectedEstimatedBytes),
-                                PlaylistDownloadProgressCalculator.formatBytes(free),
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                        )
-                    }
-                }
-
-                // As 3 opções aparecem SEMPRE (Spotify e YouTube Music): FLAC, MP3 320 e YouTube Music.
-                for (option in PlaylistDownloadFormatOptions.options(canDownloadQobuz)) {
-                    val est = PlaylistDownloadProgressCalculator.formatBytes(
-                        PlaylistDownloadProgressCalculator.estimatePlaylistBytes(trackCount, option.format, flacQuality),
-                    )
-                    val (optionTitle, optionSubtitle) = when (option.format) {
-                        PlaylistDownloadFormat.FLAC ->
-                            stringResource(R.string.playlist_format_flac_title) to
-                                if (canDownloadQobuz) stringResource(R.string.playlist_format_flac_desc, est)
-                                else stringResource(R.string.playlist_format_flac_needs_qobuz)
-                        PlaylistDownloadFormat.MP3_320 ->
-                            stringResource(R.string.playlist_format_mp3_title) to
-                                if (canDownloadQobuz) stringResource(R.string.playlist_format_mp3_desc, est)
-                                else stringResource(R.string.playlist_format_mp3_needs_qobuz)
-                        PlaylistDownloadFormat.YOUTUBE ->
-                            stringResource(R.string.playlist_format_youtube_title) to
-                                stringResource(R.string.playlist_format_youtube_desc, est)
-                    }
-                    FormatOptionCard(
-                        title = optionTitle,
-                        subtitle = optionSubtitle,
-                        selected = selected == option.format,
-                        enabled = option.enabled,
-                        onClick = { selected = option.format },
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            Button(onClick = { onConfirm(selected) }) {
-                Text(stringResource(R.string.playlist_download_now))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel))
-            }
-        },
-    )
-}
-
-@Composable
-private fun FormatOptionCard(
-    title: String,
-    subtitle: String,
-    selected: Boolean,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-        } else {
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-        },
-        border = BorderStroke(
-            width = if (selected) 1.5.dp else 1.dp,
-            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-        ),
-        modifier = Modifier
-            .fillMaxWidth()
-            .alpha(if (enabled) 1f else 0.55f)
-            .clickable(enabled = enabled, onClick = onClick),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            RadioButton(
-                selected = selected,
-                onClick = if (enabled) onClick else null,
-                enabled = enabled,
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -286,16 +90,15 @@ internal fun SpotifyPlaylistDownloadPanel(
     val etaText = PlaylistDownloadProgressCalculator.formatEta(snapshot.estimatedRemainingSeconds)
 
     Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+        shape = RoundedCornerShape(ZeroRadius.Large),
+        color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -317,9 +120,8 @@ internal fun SpotifyPlaylistDownloadPanel(
                         ),
                         contentDescription = null,
                         tint = when (snapshot.status) {
-                            PlaylistOfflineStatus.COMPLETED -> MaterialTheme.colorScheme.primary
                             PlaylistOfflineStatus.FAILED -> MaterialTheme.colorScheme.error
-                            else -> MaterialTheme.colorScheme.primary
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
                         },
                         modifier = Modifier.size(20.dp),
                     )
@@ -335,7 +137,7 @@ internal fun SpotifyPlaylistDownloadPanel(
                     text = "$pct%",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
             }
 
@@ -360,7 +162,7 @@ internal fun SpotifyPlaylistDownloadPanel(
                             text = PlaylistDownloadProgressCalculator.formatSpeed(snapshot.speedBytesPerSec),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
                     if (snapshot.averageSpeedBytesPerSec > 0L && snapshot.averageSpeedBytesPerSec != snapshot.speedBytesPerSec) {
@@ -505,7 +307,7 @@ internal fun SpotifyPlaylistDownloadPanel(
                             }
                             IconButton(
                                 onClick = { onCancelTrack(track.songId) },
-                                modifier = Modifier.size(32.dp),
+                                modifier = Modifier.size(48.dp),
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.close),
@@ -608,7 +410,7 @@ private fun MetricPill(
         color = if (isError) {
             MaterialTheme.colorScheme.errorContainer
         } else {
-            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
+            MaterialTheme.colorScheme.surfaceContainerHighest
         },
     ) {
         Text(
@@ -617,7 +419,7 @@ private fun MetricPill(
             color = if (isError) {
                 MaterialTheme.colorScheme.onErrorContainer
             } else {
-                MaterialTheme.colorScheme.onSecondaryContainer
+                MaterialTheme.colorScheme.onSurface
             },
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
         )

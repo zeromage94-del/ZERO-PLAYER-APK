@@ -22,3 +22,6 @@ val LocalDownloadUtil = staticCompositionLocalOf<DownloadUtil> { error("No Downl
 val LocalDownloadedTracks = staticCompositionLocalOf<State<DownloadedTracks?>> { mutableStateOf(null) }
 val LocalSyncUtils = staticCompositionLocalOf<SyncUtils> { error("No SyncUtils provided") }
 val LocalSnackbarHostState = staticCompositionLocalOf<SnackbarHostState?> { null }
+
+/** Abre uma tela a partir de uma folha ou menu, que não recebem o NavController: fecha o que está por cima. */
+val LocalOpenRoute = staticCompositionLocalOf<(String) -> Unit> { {} }

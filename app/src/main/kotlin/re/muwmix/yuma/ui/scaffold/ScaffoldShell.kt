@@ -18,7 +18,6 @@ import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -31,6 +30,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import com.valentinilk.shimmer.LocalShimmerTheme
 import dagger.hilt.android.EntryPointAccessors
@@ -60,9 +60,11 @@ import re.muwmix.yuma.ui.haptics.LocalYumaHaptics
 import re.muwmix.yuma.ui.main.LocalDatabase
 import re.muwmix.yuma.ui.main.LocalDownloadUtil
 import re.muwmix.yuma.ui.main.LocalDownloadedTracks
+import re.muwmix.yuma.ui.main.LocalOpenRoute
 import re.muwmix.yuma.ui.main.LocalPlayerConnection
 import re.muwmix.yuma.ui.main.LocalSnackbarHostState
 import re.muwmix.yuma.ui.main.LocalSyncUtils
+import re.muwmix.yuma.ui.navigation.openRoute
 import re.muwmix.yuma.ui.player.host.PlayerOverlayHost
 import re.muwmix.yuma.ui.screens.Screens
 import re.muwmix.yuma.ui.settings.SettingsDimensions
@@ -194,6 +196,11 @@ fun ScaffoldShell(
             LocalShimmerTheme provides ShimmerTheme,
             LocalSyncUtils provides syncUtils,
             LocalSnackbarHostState provides snackbarHostState,
+            LocalOpenRoute provides { route ->
+                menuState.dismiss()
+                appState.playerBottomSheetState.collapseSoft()
+                navController.openRoute(route)
+            },
             LocalBottomSheetPageState provides bottomSheetPageState,
             LocalMenuState provides menuState,
             LocalGlobalVisibility provides isHomeScreenVisible,

@@ -2,9 +2,6 @@ package re.muwmix.yuma.ui.screens.playlist.download
 
 import android.content.Context
 import android.widget.Toast
-import androidx.core.net.toUri
-import androidx.media3.exoplayer.offline.DownloadRequest
-import androidx.media3.exoplayer.offline.DownloadService
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.AlertDialog
@@ -20,6 +17,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import androidx.media3.exoplayer.offline.DownloadRequest
+import androidx.media3.exoplayer.offline.DownloadService
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -31,11 +31,11 @@ import re.muwmix.yuma.db.MusicDatabase
 import re.muwmix.yuma.download.DownloadDestinationTracker
 import re.muwmix.yuma.download.DownloadTrackSeed
 import re.muwmix.yuma.download.FlacDownloader
-import re.muwmix.yuma.innertube.utils.completed
 import re.muwmix.yuma.download.PlaylistDownloadCoordinator
 import re.muwmix.yuma.download.PlaylistDownloadFormat
 import re.muwmix.yuma.download.PlaylistDownloadFormatOptions
 import re.muwmix.yuma.download.shortBadgeLabel
+import re.muwmix.yuma.innertube.utils.completed
 import re.muwmix.yuma.models.MediaMetadata
 import re.muwmix.yuma.playback.ExoDownloadService
 import re.muwmix.yuma.spotify.Spotify
@@ -44,7 +44,6 @@ import re.muwmix.yuma.spotify.models.SpotifyTrack
 import re.muwmix.yuma.spotify.toPlaceholderMetadata
 import re.muwmix.yuma.ui.main.LocalDatabase
 import re.muwmix.yuma.ui.main.LocalDownloadUtil
-import re.muwmix.yuma.ui.screens.playlist.spotify.PlaylistDownloadFormatDialog
 import re.muwmix.yuma.utils.rememberCanDownloadFlac
 import re.muwmix.yuma.utils.rememberPreference
 import timber.log.Timber
@@ -111,7 +110,7 @@ class PlaylistDownloadLauncherState internal constructor() {
 @Composable
 fun rememberPlaylistDownloadLauncher(): PlaylistDownloadLauncherState = remember { PlaylistDownloadLauncherState() }
 
-/** Diálogos do launcher: "carregando lista completa" e o seletor de 3 formatos. */
+/** Diálogos do launcher: "carregando lista completa" e a escolha do formato. */
 @Composable
 fun PlaylistDownloadLauncherDialogs(
     state: PlaylistDownloadLauncherState,
@@ -150,14 +149,18 @@ fun PlaylistDownloadLauncherDialogs(
     }
 
     val request = state.request ?: return
-    PlaylistDownloadFormatDialog(
-        playlistName = request.name,
+    DownloadFormatSheet(
+        name = request.name,
         trackCount = request.seeds.distinctBy { it.key }.size,
-        canDownloadQobuz = canDownloadQobuz,
+        target =
+            when {
+                request.jobId.startsWith("album:") || request.jobId.startsWith("spotify_album:") -> DownloadFormatTarget.Album
+                request.jobId.startsWith("selection:") -> DownloadFormatTarget.Selection
+                request.jobId.startsWith(SONG_LIST_JOB_PREFIX) -> DownloadFormatTarget.SongList
+                else -> DownloadFormatTarget.Playlist
+            },
+        canDownloadFlac = canDownloadQobuz,
         initialFormat = PlaylistDownloadFormatOptions.fromSavedName(savedFormatName, canDownloadQobuz),
-        isAlbum = request.jobId.startsWith("album:") || request.jobId.startsWith("spotify_album:"),
-        isSelection = request.jobId.startsWith("selection:"),
-        isSongList = request.jobId.startsWith(SONG_LIST_JOB_PREFIX),
         onDismiss = state::clear,
         onConfirm = { format ->
             state.clear()
@@ -321,7 +324,7 @@ suspend fun enqueueSingleSpotifyTrackDownload(
     true
 }
 
-/** Seletor de 3 formatos (FLAC / MP3 320 / YouTube Opus) para baixar uma única faixa. */
+/** Escolha do formato (FLAC ou YouTube Music) para baixar uma única faixa. */
 @Composable
 fun SingleTrackFormatDialog(
     trackTitle: String,
@@ -333,12 +336,12 @@ fun SingleTrackFormatDialog(
         PlaylistDownloadFormatKey,
         defaultValue = if (canDownloadQobuz) PlaylistDownloadFormat.FLAC.name else PlaylistDownloadFormat.YOUTUBE.name,
     )
-    PlaylistDownloadFormatDialog(
-        playlistName = trackTitle,
+    DownloadFormatSheet(
+        name = trackTitle,
         trackCount = 1,
-        canDownloadQobuz = canDownloadQobuz,
+        target = DownloadFormatTarget.Track,
+        canDownloadFlac = canDownloadQobuz,
         initialFormat = PlaylistDownloadFormatOptions.fromSavedName(savedFormatName, canDownloadQobuz),
-        isSingleTrack = true,
         onDismiss = onDismiss,
         onConfirm = { format ->
             setSavedFormatName(format.name)
