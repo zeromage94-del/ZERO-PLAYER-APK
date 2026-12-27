@@ -147,25 +147,33 @@ class SafDirectoryManager internal constructor(
     }
 
     /**
-     * Raiz da árvore com escrita garantida. Permissão revogada (SecurityException) ou pasta sem
-     * escrita: limpa a preferência salva para os próximos downloads usarem a pasta padrão.
+     * Raiz da árvore com escrita garantida, ou null: aí este download usa a pasta padrão. A escolha do
+     * usuário só é esquecida se a permissão da pasta não existe mais. Com o cartão SD fora ela continua
+     * salva, e os downloads voltam para lá quando ele voltar.
      */
     private suspend fun getRootDirectory(treeUri: Uri): DocumentFile? {
         val root = try {
             rootResolver(treeUri)?.takeIf { it.canWrite() }
         } catch (e: SecurityException) {
-            Timber.tag(TAG).w(e, "Permissão da pasta SAF revogada")
+            Timber.tag(TAG).w(e, "Sem acesso à pasta SAF")
             null
         } catch (e: Exception) {
             Timber.tag(TAG).w(e, "Pasta SAF inacessível")
             null
         }
         if (root == null) {
-            Timber.tag(TAG).w("Pasta SAF sem escrita; voltando para a pasta padrão")
-            clearTreeUri()
+            if (hasPersistedPermission(treeUri)) {
+                Timber.tag(TAG).w("Pasta SAF indisponível agora; este download usa a pasta padrão")
+            } else {
+                Timber.tag(TAG).w("Permissão da pasta SAF revogada; voltando para a pasta padrão")
+                clearTreeUri()
+            }
         }
         return root
     }
+
+    private fun hasPersistedPermission(treeUri: Uri): Boolean =
+        context.contentResolver.persistedUriPermissions.any { it.uri == treeUri }
 
     private fun cachedDir(key: String): DocumentFile? {
         val cached = folderCache[key] ?: return null

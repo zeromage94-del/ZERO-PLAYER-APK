@@ -2,6 +2,7 @@ package re.muwmix.yuma.download
 
 import android.content.ContentResolver
 import android.content.Context
+import android.content.UriPermission
 import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
 import io.mockk.every
@@ -40,6 +41,11 @@ class SafDirectoryManagerTest {
             every { canWrite() } returns writable
         }
 
+    private fun permissionIsSaved() {
+        val permission = mockk<UriPermission> { every { uri } returns treeUri }
+        every { resolver.persistedUriPermissions } returns listOf(permission)
+    }
+
     @Test
     fun `revoked permission clears the saved folder`() = runBlocking {
         val saf = manager(root = { throw SecurityException("revogada") })
@@ -48,7 +54,32 @@ class SafDirectoryManagerTest {
     }
 
     @Test
-    fun `read only root clears the saved folder`() = runBlocking {
+    fun `a folder that is out for now keeps the user choice`() = runBlocking {
+        permissionIsSaved()
+        val roots = listOf<() -> DocumentFile?>({ dir("root", writable = false) }, { null }, { throw SecurityException("cartão fora") })
+        for (root in roots) {
+            assertNull(manager(root = root).getOrCreateAlbumDirectory(treeUri, "Artista", "Album"))
+        }
+        assertEquals(emptyList<String?>(), stored)
+    }
+
+    @Test
+    fun `the chosen folder is used again when it comes back`() = runBlocking {
+        permissionIsSaved()
+        val album = dir("Album")
+        val artist = dir("Artista").also { every { it.findFile("Album") } returns album }
+        val root = dir("root").also { every { it.findFile("Artista") } returns artist }
+        var cardIsIn = false
+        val saf = manager(root = { root.takeIf { cardIsIn } })
+
+        assertNull(saf.getOrCreateAlbumDirectory(treeUri, "Artista", "Album"))
+        cardIsIn = true
+        assertSame(album, saf.getOrCreateAlbumDirectory(treeUri, "Artista", "Album"))
+        assertEquals(emptyList<String?>(), stored)
+    }
+
+    @Test
+    fun `a folder without write access and without the permission is cleared`() = runBlocking {
         val saf = manager(root = { dir("root", writable = false) })
         assertNull(saf.getOrCreateAlbumDirectory(treeUri, "Artista", "Album"))
         assertEquals(listOf<String?>(null), stored)
