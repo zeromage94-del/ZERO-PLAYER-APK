@@ -261,7 +261,7 @@ class DownloadedTrackCatalog
                     val now = SystemClock.elapsedRealtime()
                     if (!force && lastReconcileAt > 0L && now - lastReconcileAt < RECONCILE_MIN_INTERVAL_MS) return@launch
                     lastReconcileAt = now
-                    val report = OfflineConsistencyAuditor.auditAndRepair(context, database, downloadUtil.completedDownloadIds.value)
+                    val report = OfflineConsistencyAuditor.auditAndRepair(context, database, downloadUtil.completedIdsOnceLoaded())
                     if (report.repaired > 0) {
                         Timber.tag(TAG).i("Reconciliação offline: %d registro(s) órfão(s) corrigido(s)", report.repaired)
                         refresh()

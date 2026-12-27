@@ -43,6 +43,19 @@ class OfflineConsistencyPlannerTest {
     }
 
     @Test
+    fun `every format the app saves keeps the mark`() {
+        val songs = listOf("M4A", "OGG", "Apagada").map { OfflineCandidateSong(id = it, title = "Musica $it", isLocal = false) }
+
+        val orphaned = OfflineConsistencyPlanner.findOrphanedDownloads(
+            songsMarkedDownloaded = songs,
+            completedYoutubeIds = emptySet(),
+            healthyLocalTrackNames = listOf("Musica M4A.m4a", "Musica OGG.ogg", "Musica Apagada.txt"),
+        )
+
+        assertEquals(listOf("Apagada"), orphaned.map { it.id })
+    }
+
+    @Test
     fun `local songs whose file was deleted outside the app are found`() {
         val songs = listOf(
             OfflineCandidateSong(id = "content://media/external/audio/media/1", title = "Ainda Aqui", isLocal = true),

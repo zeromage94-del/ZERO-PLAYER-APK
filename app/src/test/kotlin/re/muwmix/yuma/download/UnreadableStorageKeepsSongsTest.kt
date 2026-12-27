@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Environment
 import android.os.storage.StorageManager
 import android.os.storage.StorageVolume
+import android.provider.DocumentsContract
 import androidx.core.content.ContextCompat
 import io.mockk.coEvery
 import io.mockk.every
@@ -57,7 +58,10 @@ class UnreadableStorageKeepsSongsTest {
 
     @Before
     fun setUp() {
-        mockkStatic(Environment::class, Uri::class, ContentUris::class, ContextCompat::class)
+        mockkStatic(Environment::class, Uri::class, ContentUris::class, ContextCompat::class, DocumentsContract::class)
+        // O índice é um só para todos os testes: outro teste pode ter deixado nele um arquivo que não é do MediaStore.
+        every { DocumentsContract.isTreeUri(any()) } returns false
+        every { Environment.getExternalStorageState(any()) } returns Environment.MEDIA_UNMOUNTED
         every { Environment.getExternalStoragePublicDirectory(any()) } answers { temp.root }
         every { Environment.getExternalStorageDirectory() } answers { temp.root }
         every { Uri.parse(any()) } answers { uri(firstArg()) }

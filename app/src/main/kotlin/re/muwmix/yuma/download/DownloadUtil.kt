@@ -13,6 +13,7 @@ import re.muwmix.yuma.playback.MusicService
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.database.SQLException
 import android.net.ConnectivityManager
 import android.os.Build
 import android.os.SystemClock
@@ -42,6 +43,7 @@ import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -201,6 +203,9 @@ class DownloadUtil
         private val removedBeforeMerge: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
         @Volatile private var indexMerged = false
+
+        /** Termina com [indexMerged] quando a leitura inicial do índice acaba, inclusive se ela falhar. */
+        private val indexRead = CompletableDeferred<Boolean>()
         private val _failureReasons = MutableStateFlow<Map<String, DownloadFailureReason>>(emptyMap())
         val failureReasons: StateFlow<Map<String, DownloadFailureReason>> = _failureReasons.asStateFlow()
 
@@ -649,9 +654,17 @@ class DownloadUtil
             downloadScope.launch { DownloadFallbackGuard.warmUp(context) }
             downloadScope.launch {
                 val result = mutableMapOf<String, Download>()
-                downloadManager.downloadIndex.forEachDownload {
-                    val download = it.toProgressSnapshot()
-                    result[download.request.id] = download
+                try {
+                    downloadManager.downloadIndex.forEachDownload {
+                        val download = it.toProgressSnapshot()
+                        result[download.request.id] = download
+                    }
+                } catch (e: IOException) {
+                    Timber.tag(TAG).e(e, "Could not read the download index")
+                    return@launch
+                } catch (e: SQLException) {
+                    Timber.tag(TAG).e(e, "Could not read the download index")
+                    return@launch
                 }
                 _failureReasons.update { savedFailureReasons(failureReasonPrefs.all) + it }
                 // O listener já emite eventos enquanto o índice é lido: o que ele publicou é mais novo.
@@ -663,7 +676,7 @@ class DownloadUtil
                 indexMerged = true
                 removedBeforeMerge.clear()
                 updateNextDownloadPreload(downloadManager)
-            }
+            }.invokeOnCompletion { indexRead.complete(indexMerged) }
             // Cada download que começa ou termina reinicia a leitura; sem nenhum baixando, ela para.
             downloadScope.launch(Dispatchers.Default) { runningDownloads.collectLatest(::pollProgress) }
             downloadScope.launch {
@@ -698,6 +711,12 @@ class DownloadUtil
                     }
             }
         }
+
+        /**
+         * [completedDownloadIds] depois de lido o índice do disco: antes disso o conjunto está vazio ou pela
+         * metade. null quando o índice não pôde ser lido, e aí não dá para dizer que um download sumiu.
+         */
+        suspend fun completedIdsOnceLoaded(): Set<String>? = if (indexRead.await()) completedDownloadIds.value else null
 
         fun getDownload(songId: String): Flow<Download?> = downloads.map { it[songId] }.distinctUntilChanged()
 

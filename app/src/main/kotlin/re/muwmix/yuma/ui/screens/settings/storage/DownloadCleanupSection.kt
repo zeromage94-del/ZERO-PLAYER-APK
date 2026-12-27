@@ -85,7 +85,7 @@ fun DownloadCleanupSection() {
             EntryPointAccessors
                 .fromApplication(context.applicationContext, FlacDownloaderEntryPoint::class.java)
                 .database()
-        OfflineConsistencyAuditor.auditAndRepair(context, database, downloadUtil.completedDownloadIds.value)
+        OfflineConsistencyAuditor.auditAndRepair(context, database, downloadUtil.completedIdsOnceLoaded())
         busy = false
         Toast.makeText(context, resultText(context, gone, left), Toast.LENGTH_LONG).show()
     }

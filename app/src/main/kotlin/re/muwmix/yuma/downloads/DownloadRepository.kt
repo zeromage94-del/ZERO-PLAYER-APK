@@ -273,7 +273,7 @@ class Media3DownloadRepository
             OfflineConsistencyAuditor.auditAndRepair(
                 context = context,
                 database = database,
-                completedYoutubeIds = downloadUtil.completedDownloadIds.value,
+                completedYoutubeIds = downloadUtil.completedIdsOnceLoaded(),
             )
 
         override fun remove(songIds: Collection<String>) {

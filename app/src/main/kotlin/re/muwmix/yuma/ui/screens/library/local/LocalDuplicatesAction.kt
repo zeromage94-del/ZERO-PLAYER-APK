@@ -83,7 +83,7 @@ fun LocalDuplicatesAction(onFinished: () -> Unit) {
                 .fromApplication(context.applicationContext, FlacDownloaderEntryPoint::class.java)
                 .database()
         // Tira a marca de "baixada" de quem ficou sem arquivo.
-        OfflineConsistencyAuditor.auditAndRepair(context, database, downloadUtil.completedDownloadIds.value)
+        OfflineConsistencyAuditor.auditAndRepair(context, database, downloadUtil.completedIdsOnceLoaded())
         if (gone.isNotEmpty()) {
             // Downloads descarta na hora os arquivos lidos em cache (sem esperar o MediaStore avisar).
             InFlightDownloads.shared.clear()

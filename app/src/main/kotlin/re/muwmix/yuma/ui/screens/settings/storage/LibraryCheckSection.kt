@@ -180,7 +180,7 @@ fun LibraryCheckSection() {
                                 OfflineConsistencyAuditor.auditAndRepair(
                                     context = context.applicationContext,
                                     database = db,
-                                    completedYoutubeIds = downloadUtil.completedDownloadIds.value,
+                                    completedYoutubeIds = downloadUtil.completedIdsOnceLoaded(),
                                 )
                             }.getOrNull()
                         } else {

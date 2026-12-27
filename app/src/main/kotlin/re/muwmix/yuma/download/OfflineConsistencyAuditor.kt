@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.Uri
 import android.os.Environment
 import android.provider.DocumentsContract
+import android.provider.MediaStore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -18,7 +20,7 @@ import re.muwmix.yuma.localmedia.FileState
 import re.muwmix.yuma.localmedia.LocalFileEvidence
 import re.muwmix.yuma.playback.resolvers.LocalAudioIndex
 import re.muwmix.yuma.utils.dataStore
-import re.muwmix.yuma.utils.getAsync
+import timber.log.Timber
 import java.io.File
 import java.io.InputStream
 
@@ -42,25 +44,61 @@ data class OfflineAuditReport(
  * Garante que o app nunca indique uma faixa como disponível offline se o arquivo estiver ausente ou inválido.
  */
 object OfflineConsistencyPlanner {
+    /** Extensões que o [FlacFinalizer] grava, além de `.flac`. */
+    private val LOSSY_EXTENSIONS = setOf("mp3", "m4a", "ogg")
+
+    /** Bytes que [LibraryCheck.parseStreamInfo] precisa. Com menos do que isso, o arquivo não abriu. */
+    private const val FLAC_HEADER_BYTES = 42
+
     /**
      * Devolve a lista de faixas marcadas como baixadas no banco cujo arquivo não está nem no
      * cache concluído do YouTube/ExoPlayer, nem como música local do aparelho, nem como arquivo
-     * FLAC/MP3 íntegro na pasta de downloads.
+     * íntegro na pasta de downloads ([healthyLocalTrackNames]), nem no registro do próprio download
+     * ([registeredFile], null quando não há registro: o arquivo pode ter outro título no banco).
+     *
+     * Sem o índice de downloads ([completedYoutubeIds] null) ou com alguma pasta sem resposta
+     * ([everyFolderRead] false), não dá para dizer que um arquivo sumiu: nenhuma faixa é devolvida.
      */
-    fun findOrphanedDownloads(
+    internal fun findOrphanedDownloads(
         songsMarkedDownloaded: List<OfflineCandidateSong>,
-        completedYoutubeIds: Set<String>,
+        completedYoutubeIds: Set<String>?,
         healthyLocalTrackNames: Collection<String>,
+        everyFolderRead: Boolean = true,
+        registeredFile: (String) -> FileState? = { null },
     ): List<OfflineCandidateSong> {
-        if (songsMarkedDownloaded.isEmpty()) return emptyList()
+        if (songsMarkedDownloaded.isEmpty() || completedYoutubeIds == null || !everyFolderRead) return emptyList()
         return songsMarkedDownloaded.filter { song ->
             if (song.isLocal) return@filter false
             if (song.id in completedYoutubeIds) return@filter false
-            val hasHealthyFlac = LibraryCheck.findExisting(song.title, healthyLocalTrackNames) != null
-            val hasHealthyMp3 = healthyLocalTrackNames.any { LibraryCheck.isMp3Of(song.title, it) }
-            !hasHealthyFlac && !hasHealthyMp3
+            if (healthyLocalTrackNames.any { isDownloadOf(song.title, it) }) return@filter false
+            val registered = registeredFile(song.id)
+            registered == null || registered == FileState.GONE
         }
     }
+
+    private fun isDownloadOf(
+        title: String,
+        fileName: String,
+    ): Boolean =
+        LibraryCheck.isFlacOf(title, fileName) ||
+            (extensionOf(fileName) in LOSSY_EXTENSIONS && LibraryCheck.sameTrack(title, fileName.substringBeforeLast('.')))
+
+    /**
+     * Este arquivo da pasta de downloads segura a marca de "baixada"? Um FLAC que não abriu agora (o
+     * [header] veio incompleto) segura: só um cabeçalho lido por inteiro prova que ele está ruim.
+     */
+    internal fun keepsMark(
+        fileName: String,
+        size: Long,
+        header: () -> ByteArray,
+    ): Boolean =
+        when (extensionOf(fileName)) {
+            "flac" -> size >= 64 * 1024L && header().let { it.size < FLAC_HEADER_BYTES || LibraryCheck.isHealthy(size, it) }
+            in LOSSY_EXTENSIONS -> size >= LibraryCheck.MIN_AUDIO_BYTES
+            else -> false
+        }
+
+    private fun extensionOf(fileName: String): String = fileName.substringAfterLast('.', "").lowercase()
 
     /**
      * Músicas locais (MediaStore) cujo arquivo sumiu do aparelho. Só entram as que têm um URI
@@ -80,18 +118,19 @@ object OfflineConsistencyPlanner {
 
 /**
  * Varredura real no dispositivo: confere todas as músicas com `dateDownload != null` no banco
- * contra o cache do Media3 e os arquivos FLAC/MP3 íntegros na pasta configurada, limpando
+ * contra o cache do Media3 e os arquivos íntegros na pasta configurada, limpando
  * `dateDownload = null` apenas nos registros órfãos (sem apagar nenhum arquivo nem música).
  */
 object OfflineConsistencyAuditor {
+    /** [completedYoutubeIds] vem de [DownloadUtil.completedIdsOnceLoaded]: null quando o índice não pôde ser lido. */
     suspend fun auditAndRepair(
         context: Context,
         database: MusicDatabase,
-        completedYoutubeIds: Set<String>,
+        completedYoutubeIds: Set<String>?,
     ): OfflineAuditReport = withContext(Dispatchers.IO) {
         val appContext = context.applicationContext
-        val stalePartRemoved = cleanStalePartFiles(appContext)
         val allSongs = database.allSongs().first()
+        val stalePartRemoved = cleanStalePartFiles(appContext)
         // Uma única consulta em lote ao MediaStore substitui milhares de openFileDescriptor() IPCs.
         val evidence = LocalFileEvidence.collect(appContext)
         // Registros da varredura local cujo arquivo foi apagado no gerenciador de arquivos.
@@ -121,12 +160,16 @@ object OfflineConsistencyAuditor {
         }
 
         // Só varre pastas/cabeçalhos se houver faixas baixadas não-locais fora do cache do YouTube.
-        val nonLocalNonYoutube = downloadedSongs.filter { !it.song.isLocal && it.song.id !in completedYoutubeIds }
+        val nonLocalNonYoutube =
+            if (completedYoutubeIds == null) emptyList() else downloadedSongs.filter { !it.song.isLocal && it.song.id !in completedYoutubeIds }
+        // As pastas padrão ficam no armazenamento principal: sem a leitura dele, elas parecem vazias. O resultado
+        // é null quando alguma pasta não respondeu.
+        val defaultFoldersAnswer = evidence.reading?.readVolumes.orEmpty().contains(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         val healthyFileNames =
-            if (nonLocalNonYoutube.isEmpty()) {
-                emptyList()
-            } else {
-                collectHealthyAudioFileNames(appContext, nonLocalNonYoutube.map { it.song.title })
+            when {
+                nonLocalNonYoutube.isEmpty() -> emptyList()
+                defaultFoldersAnswer -> collectHealthyAudioFileNames(appContext, nonLocalNonYoutube.map { it.song.title })
+                else -> null
             }
         val candidates = downloadedSongs.map { s ->
             OfflineCandidateSong(
@@ -138,7 +181,9 @@ object OfflineConsistencyAuditor {
         val orphaned = OfflineConsistencyPlanner.findOrphanedDownloads(
             songsMarkedDownloaded = candidates,
             completedYoutubeIds = completedYoutubeIds,
-            healthyLocalTrackNames = healthyFileNames,
+            healthyLocalTrackNames = healthyFileNames.orEmpty(),
+            everyFolderRead = healthyFileNames != null,
+            registeredFile = { id -> LocalAudioIndex.peekStored(appContext, id)?.let { evidence.stateOf(it.uri.toString()) } },
         )
         val orphanedIds = orphaned.map { it.id }.toSet()
         if (orphanedIds.isNotEmpty()) {
@@ -183,10 +228,11 @@ object OfflineConsistencyAuditor {
         return removed
     }
 
+    /** Nomes dos arquivos que seguram a marca de baixada, ou null quando a pasta escolhida não pôde ser lida até o fim. */
     private suspend fun collectHealthyAudioFileNames(
         context: Context,
         candidateTitles: List<String>,
-    ): List<String> {
+    ): List<String>? {
         val out = ArrayList<String>()
         val targetTitleKeys =
             candidateTitles
@@ -198,13 +244,13 @@ object OfflineConsistencyAuditor {
             return key in targetTitleKeys
         }
 
-        val treeUriString = context.dataStore.getAsync(DownloadLocationUriKey, "")
+        // Sem limite de tempo: com ele, uma leitura lenta da preferência pareceria "sem pasta escolhida".
+        val treeUriString = context.dataStore.data.first()[DownloadLocationUriKey].orEmpty()
         if (treeUriString.isNotEmpty()) {
             val treeUri = runCatching { Uri.parse(treeUriString) }.getOrNull()
             val rootDocId = treeUri?.let { runCatching { DocumentsContract.getTreeDocumentId(it) }.getOrNull() }
-            if (treeUri != null && rootDocId != null) {
-                walkSafFast(context, treeUri, rootDocId, 0, ::mightMatchCandidate, out)
-            }
+            if (treeUri == null || rootDocId == null) return null
+            if (!walkSafFast(context, treeUri, rootDocId, 0, ::mightMatchCandidate, out)) return null
         }
         // Sempre também as pastas padrão (Music/ZeroPlayer, Music/YumaPlayer) e a legada (Download/Zeroplayer),
         // as mesmas que o catálogo de downloads lê: um download antigo fica lá mesmo com uma pasta SAF escolhida.
@@ -219,20 +265,7 @@ object OfflineConsistencyAuditor {
                 rootEntries.map { entry ->
                     async(Dispatchers.IO) {
                         semaphore.withPermit {
-                            val name = entry.name
-                            when {
-                                name.endsWith(".flac", ignoreCase = true) -> {
-                                    if (entry.length >= 64 * 1024L && LibraryCheck.isHealthy(entry.length, DownloadStorage.readHeader(entry))) {
-                                        name
-                                    } else {
-                                        null
-                                    }
-                                }
-                                name.endsWith(".mp3", ignoreCase = true) -> {
-                                    if (entry.length >= LibraryCheck.MIN_AUDIO_BYTES) name else null
-                                }
-                                else -> null
-                            }
+                            entry.name.takeIf { OfflineConsistencyPlanner.keepsMark(it, entry.length) { DownloadStorage.readHeader(entry) } }
                         }
                     }
                 }.awaitAll().filterNotNull()
@@ -241,6 +274,7 @@ object OfflineConsistencyAuditor {
         return out
     }
 
+    /** Devolve false quando alguma pasta não respondeu: aí a ausência em [out] não prova que um arquivo sumiu. */
     private fun walkSafFast(
         context: Context,
         treeUri: Uri,
@@ -248,8 +282,8 @@ object OfflineConsistencyAuditor {
         depth: Int,
         mightMatch: (String) -> Boolean,
         out: MutableList<String>,
-    ) {
-        if (depth > 4) return
+    ): Boolean {
+        if (depth > 4) return true
         val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId)
         val projection =
             arrayOf(
@@ -258,41 +292,43 @@ object OfflineConsistencyAuditor {
                 DocumentsContract.Document.COLUMN_MIME_TYPE,
                 DocumentsContract.Document.COLUMN_SIZE,
             )
-        runCatching {
+        return try {
             context.contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
                 val idCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
                 val nameCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
                 val mimeCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
                 val sizeCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE)
-                if (idCol < 0 || nameCol < 0 || mimeCol < 0) return@use
+                if (idCol < 0 || nameCol < 0 || mimeCol < 0) return@use false
+                var everyFolderRead = true
                 while (cursor.moveToNext()) {
                     val docId = cursor.getString(idCol) ?: continue
                     val name = cursor.getString(nameCol) ?: continue
                     val mime = cursor.getString(mimeCol).orEmpty()
                     if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
                         if (name == "_Revisar (Zero Player)") continue
-                        walkSafFast(context, treeUri, docId, depth + 1, mightMatch, out)
+                        if (!walkSafFast(context, treeUri, docId, depth + 1, mightMatch, out)) everyFolderRead = false
                     } else {
                         if (!mightMatch(name)) continue
                         val size = if (sizeCol >= 0 && !cursor.isNull(sizeCol)) cursor.getLong(sizeCol) else 0L
-                        when {
-                            name.endsWith(".flac", ignoreCase = true) -> {
-                                if (size >= 64 * 1024L) {
-                                    val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
-                                    val header = readHeader { context.contentResolver.openInputStream(docUri) }
-                                    if (LibraryCheck.isHealthy(size, header)) out.add(name)
-                                }
+                        val keeps =
+                            OfflineConsistencyPlanner.keepsMark(name, size) {
+                                val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
+                                readHeader { context.contentResolver.openInputStream(docUri) }
                             }
-                            name.endsWith(".mp3", ignoreCase = true) -> {
-                                if (size >= LibraryCheck.MIN_AUDIO_BYTES) out.add(name)
-                            }
-                        }
+                        if (keeps) out.add(name)
                     }
                 }
-            }
+                everyFolderRead
+            } ?: false
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (e: RuntimeException) {
+            Timber.tag(LOG_TAG).w(e, "Não deu para ler uma pasta de downloads")
+            false
         }
     }
 
+    private const val LOG_TAG = "OfflineConsistencyAuditor"
     private const val SQL_BATCH = 500
     private const val HEALTH_CHECK_CONCURRENCY = 8
 
