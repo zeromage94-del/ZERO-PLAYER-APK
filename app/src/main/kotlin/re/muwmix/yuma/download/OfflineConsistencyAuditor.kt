@@ -1,12 +1,9 @@
 package re.muwmix.yuma.download
 
-import android.content.ContentUris
 import android.content.Context
 import android.net.Uri
-import android.os.Build
 import android.os.Environment
 import android.provider.DocumentsContract
-import android.provider.MediaStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -17,6 +14,8 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import re.muwmix.yuma.constants.DownloadLocationUriKey
 import re.muwmix.yuma.db.MusicDatabase
+import re.muwmix.yuma.localmedia.FileState
+import re.muwmix.yuma.localmedia.LocalFileEvidence
 import re.muwmix.yuma.playback.resolvers.LocalAudioIndex
 import re.muwmix.yuma.utils.dataStore
 import re.muwmix.yuma.utils.getAsync
@@ -65,16 +64,17 @@ object OfflineConsistencyPlanner {
 
     /**
      * Músicas locais (MediaStore) cujo arquivo sumiu do aparelho. Só entram as que têm um URI
-     * `content://` ou `file://` como ID: as outras não dá para conferir.
+     * `content://` ou `file://` como ID: as outras não dá para conferir. [mayExist] é true também quando
+     * não dá para saber (sem permissão, cartão SD fora): apagar a música a tira também das playlists.
      */
     fun findMissingLocalSongs(
         localSongs: List<OfflineCandidateSong>,
-        fileExists: (String) -> Boolean,
+        mayExist: (String) -> Boolean,
     ): List<OfflineCandidateSong> =
         localSongs.filter { song ->
             song.isLocal &&
                 (song.id.startsWith("content://") || song.id.startsWith("file://")) &&
-                !fileExists(song.id)
+                !mayExist(song.id)
         }
 }
 
@@ -93,32 +93,22 @@ object OfflineConsistencyAuditor {
         val stalePartRemoved = cleanStalePartFiles(appContext)
         val allSongs = database.allSongs().first()
         // Uma única consulta em lote ao MediaStore substitui milhares de openFileDescriptor() IPCs.
-        val existingMediaStoreIds = queryAllMediaStoreAudioIds(appContext)
+        val evidence = LocalFileEvidence.collect(appContext)
         // Registros da varredura local cujo arquivo foi apagado no gerenciador de arquivos.
         val missingLocal =
             OfflineConsistencyPlanner.findMissingLocalSongs(
                 localSongs = allSongs.filter { it.song.isLocal }.map { OfflineCandidateSong(it.song.id, it.song.title, isLocal = true) },
-                fileExists = { id ->
-                    val uri = Uri.parse(id)
-                    if (existingMediaStoreIds != null && uri.authority == MediaStore.AUTHORITY) {
-                        val mediaId = runCatching { ContentUris.parseId(uri) }.getOrNull()
-                        if (mediaId != null && mediaId >= 0L) {
-                            mediaId in existingMediaStoreIds
-                        } else {
-                            isReadable(appContext, uri)
-                        }
-                    } else {
-                        isReadable(appContext, uri)
-                    }
-                },
+                mayExist = { id -> evidence.stateOf(id) != FileState.GONE },
             )
         val missingLocalIds = missingLocal.mapTo(HashSet()) { m -> m.id }
         if (missingLocal.isNotEmpty()) {
-            database.transaction {
+            // Espera terminar: o volume dos arquivos que sumiram só é esquecido depois que as linhas saíram.
+            database.withTransaction {
                 missingLocal.map { it.id }.chunked(SQL_BATCH).forEach(::deleteSongsByIds)
             }
         }
-        LocalAudioIndex.purgeMissing(appContext, existingMediaStoreIds)
+        LocalAudioIndex.purgeMissing(appContext, evidence::stateOf)
+        evidence.rememberVolumes(dropMissing = true)
         val downloadedSongs = allSongs.filter { it.song.dateDownload != null && it.song.id !in missingLocalIds }
         if (downloadedSongs.isEmpty()) {
             return@withContext OfflineAuditReport(
@@ -168,30 +158,6 @@ object OfflineConsistencyAuditor {
             stalePartFilesRemoved = stalePartRemoved,
         )
     }
-
-    /** Uma única consulta leve de _ID no MediaStore (O(1) para milhares de faixas locais). */
-    internal fun queryAllMediaStoreAudioIds(context: Context): Set<Long>? =
-        runCatching {
-            val collection =
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
-                } else {
-                    MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
-                }
-            val ids = HashSet<Long>(512)
-            context.contentResolver.query(
-                collection,
-                arrayOf(MediaStore.MediaColumns._ID),
-                null,
-                null,
-                null,
-            )?.use { cursor ->
-                while (cursor.moveToNext()) {
-                    ids.add(cursor.getLong(0))
-                }
-            } ?: return@runCatching null
-            ids
-        }.getOrNull()
 
     private val PARTIAL_SUFFIXES = listOf(".part", ".part.meta", ".part.meta.tmp", ".part.src")
 
@@ -329,15 +295,6 @@ object OfflineConsistencyAuditor {
 
     private const val SQL_BATCH = 500
     private const val HEALTH_CHECK_CONCURRENCY = 8
-
-    private fun isReadable(context: Context, uri: Uri): Boolean =
-        runCatching {
-            if (uri.scheme == "file") {
-                File(requireNotNull(uri.path)).isFile
-            } else {
-                context.contentResolver.openFileDescriptor(uri, "r")?.use { true } ?: false
-            }
-        }.getOrElse { it is SecurityException }
 
     private fun readHeader(open: () -> InputStream?): ByteArray =
         try {

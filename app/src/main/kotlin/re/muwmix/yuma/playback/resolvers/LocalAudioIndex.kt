@@ -16,6 +16,7 @@ import re.muwmix.yuma.download.DownloadStorage
 import re.muwmix.yuma.download.DownloadedTrack
 import re.muwmix.yuma.download.FlacDownloader
 import re.muwmix.yuma.download.LibraryCheck
+import re.muwmix.yuma.localmedia.FileState
 import timber.log.Timber
 import java.util.concurrent.ConcurrentHashMap
 
@@ -69,11 +70,9 @@ internal object LocalAudioIndex {
         }
         if (isRecentMiss(mediaId)) return null
         val stored = runCatching { decode(preferences(context).getString(mediaId, null)) }.getOrNull() ?: return null
-        if (!isReadable(context, stored.uri)) {
-            // Arquivo apagado fora do app: o registro morto sai do disco, senão volta a cada abertura.
-            forget(context, mediaId)
-            return null
-        }
+        // Apagado fora do app, cartão SD fora ou permissão revogada: daqui não dá para saber qual. O registro
+        // em disco fica, e [purgeMissing] o tira quando houver prova de que o arquivo sumiu.
+        if (!isReadable(context, stored.uri)) return null
         // O registro pode ser de antes de uma copia melhor chegar na pasta (ex.: 16-bit -> 24-bit).
         // Se já é FLAC 24-bit+, pula a varredura de pasta para iniciar a faixa em 0 ms.
         val better =
@@ -173,13 +172,9 @@ internal object LocalAudioIndex {
         misses.clear()
     }
 
-    /** O arquivo desta faixa sumiu (apagado fora do app ou `ENOENT` ao tocar): esquece memória e disco. */
-    fun forget(
-        context: Context,
-        mediaId: String,
-    ) {
+    /** O arquivo desta faixa não abriu ao tocar (`ENOENT`): esquece só a memória. O disco é com [purgeMissing]. */
+    fun forget(mediaId: String) {
         hits.remove(mediaId)
-        runCatching { preferences(context).edit().remove(mediaId).apply() }
     }
 
     /** Consulta rápida em memória/preferências sem abrir descritores de arquivo nem varrer pastas. */
@@ -191,25 +186,22 @@ internal object LocalAudioIndex {
         return runCatching { decode(preferences(context).getString(mediaId, null)) }.getOrNull()
     }
 
-    /** Tira do índice (memória e disco) todo arquivo que não abre mais. Devolve quantos saíram. */
+    /**
+     * Tira do índice (memória e disco) todo arquivo que sumiu do aparelho segundo [stateOf]. Na dúvida
+     * (cartão SD fora, sem permissão) o registro fica. Devolve quantos saíram.
+     */
     fun purgeMissing(
         context: Context,
-        existingMediaStoreIds: Set<Long>? = null,
+        stateOf: (String) -> FileState,
     ): Int {
-        fun uriExistsFast(uri: Uri): Boolean {
-            if (existingMediaStoreIds != null && uri.authority == android.provider.MediaStore.AUTHORITY) {
-                val id = runCatching { android.content.ContentUris.parseId(uri) }.getOrNull()
-                if (id != null && id >= 0L) return id in existingMediaStoreIds
-            }
-            return isReadable(context, uri)
-        }
+        fun isGone(uri: Uri): Boolean = stateOf(uri.toString()) == FileState.GONE
         var removed = 0
-        hits.entries.removeIf { entry -> !uriExistsFast(entry.value.uri).also { if (!it) removed++ } }
+        hits.entries.removeIf { entry -> isGone(entry.value.uri).also { if (it) removed++ } }
         val preferences = preferences(context)
         val dead =
             preferences.all.mapNotNull { (mediaId, value) ->
                 val uri = decode(value as? String)?.uri ?: return@mapNotNull mediaId
-                mediaId.takeUnless { uriExistsFast(uri) }
+                mediaId.takeIf { isGone(uri) }
             }
         if (dead.isNotEmpty()) {
             val editor = preferences.edit()

@@ -6,15 +6,12 @@
 
 package re.muwmix.yuma.localmedia
 
-import android.Manifest
 import android.content.ContentUris
 import android.content.Context
-import android.content.pm.PackageManager
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
-import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -114,15 +111,7 @@ class LocalSongScanner
         private val _isScanning = MutableStateFlow(false)
         val isScanning: StateFlow<Boolean> = _isScanning.asStateFlow()
 
-        fun hasAudioPermission(): Boolean {
-            val permission =
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    Manifest.permission.READ_MEDIA_AUDIO
-                } else {
-                    Manifest.permission.READ_EXTERNAL_STORAGE
-                }
-            return ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
-        }
+        fun hasAudioPermission(): Boolean = hasAudioReadPermission(context)
 
         /**
          * Executa varredura usando as preferências salvas caso a permissão de áudio já esteja concedida.
@@ -160,14 +149,25 @@ class LocalSongScanner
                         // incremental: arquivos com mesma data/tamanho pulam releitura de disco, capa e letras.
                         val existingLocalIds = database.localSongIds()
                         val existingSongsPreload = loadSongs(existingLocalIds)
-                        val snapshot = queryTracks(scanConfig, existingSongsPreload)
-                        val scannedIds = snapshot.tracks.map(LocalTrackRecord::id)
-                        val scannedIdSet = scannedIds.toSet()
-                        val removedIds = existingLocalIds.filterNot(scannedIdSet::contains)
+                        val mountedBefore = LocalFileEvidence.readableVolumes(context)
+                        // Sem resposta do MediaStore não há varredura: a lista vazia não quer dizer aparelho vazio.
+                        val snapshot =
+                            queryTracks(scanConfig, existingSongsPreload)
+                                ?: return@withContext LocalSongScanSummary(scannedSongs = 0, removedSongs = 0)
+                        val scannedIdSet = snapshot.tracks.mapTo(HashSet(), LocalTrackRecord::id)
+                        // Fora da varredura não é o mesmo que apagado: pode faltar a permissão ou o cartão SD.
+                        val evidence = LocalFileEvidence.collect(context, mountedBefore)
+                        val removedIds =
+                            LocalFileRules.removableAfterScan(
+                                missingFromScan = existingLocalIds.filterNot(scannedIdSet::contains),
+                                reading = evidence.reading,
+                                stateOf = evidence::stateOf,
+                            )
+                        evidence.rememberVolumes(dropMissing = false)
                         val changedTracks = snapshot.tracks.filterNot(LocalTrackRecord::unchanged)
 
                         // Nada mudou e nada foi removido: evita bloquear o SQLite e re-emitir todos os Flows do app.
-                        if (removedIds.isEmpty() && changedTracks.isEmpty() && existingLocalIds.size == scannedIds.size) {
+                        if (removedIds.isEmpty() && changedTracks.isEmpty()) {
                             return@withContext LocalSongScanSummary(
                                 scannedSongs = snapshot.tracks.size,
                                 removedSongs = 0,
@@ -175,11 +175,7 @@ class LocalSongScanner
                         }
 
                         database.withTransaction {
-                            if (scannedIds.isEmpty()) {
-                                clearLocalSongs()
-                            } else if (removedIds.isNotEmpty()) {
-                                removedIds.chunked(SqlBatchSize).forEach(::deleteSongsByIds)
-                            }
+                            removedIds.chunked(SqlBatchSize).forEach(::deleteSongsByIds)
 
                             val existingSongs = loadSongs(changedTracks.map(LocalTrackRecord::id))
                             val existingLyrics = loadLyrics(changedTracks.map(LocalTrackRecord::id))
@@ -367,11 +363,12 @@ class LocalSongScanner
                 .flatMap { chunk -> database.getAlbumEntitiesByIds(chunk) }
                 .associateBy { item -> item.id }
 
+        /** null quando o MediaStore não respondeu. */
         @Suppress("DEPRECATION")
         private fun queryTracks(
             scanConfig: LocalSongScanConfig,
             existingSongsById: Map<String, Song> = emptyMap(),
-        ): LocalScanSnapshot {
+        ): LocalScanSnapshot? {
             val sanitizedMinimumDurationMs = scanConfig.sanitizedMinimumDurationSeconds.toLong() * 1000L
             val sanitizedIncludedFolders =
                 scanConfig.sanitizedIncludedFolders
@@ -701,7 +698,7 @@ class LocalSongScanner
                                 unchanged = false,
                             )
                     }
-                }
+                } ?: return null
             pruneUnusedArtworkFiles(retainedArtworkFileNames)
 
             val albums =

@@ -93,12 +93,12 @@ internal fun MusicService.rejectLocalFirstFile(mediaId: String) {
 }
 
 /**
- * O arquivo local desta faixa não existe mais (`ENOENT`, apagado fora do app): sai do índice em
- * memória e em disco, para a próxima tentativa ir direto ao streaming sem travar a fila.
+ * O arquivo local desta faixa não abriu (`ENOENT`, apagado fora do app ou cartão SD retirado): sai do
+ * índice em memória, para a próxima tentativa ir direto ao streaming sem travar a fila.
  */
 internal fun MusicService.forgetMissingLocalFirstFile(mediaId: String) {
     val ids = runCatching { localFirstIds(mediaId) }.getOrDefault(listOf(mediaId))
-    ids.forEach { LocalAudioIndex.forget(this, it) }
+    ids.forEach(LocalAudioIndex::forget)
     ids.forEach(LocalAudioIndex::reject)
 }
 
