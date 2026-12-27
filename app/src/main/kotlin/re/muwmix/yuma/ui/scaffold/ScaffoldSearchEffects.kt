@@ -11,7 +11,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,23 +21,18 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.util.fastAny
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
-import kotlinx.coroutines.delay
-import re.muwmix.yuma.ui.main.ACTION_SEARCH
-import re.muwmix.yuma.constants.SearchSource
-import re.muwmix.yuma.constants.SearchSourceKey
 import re.muwmix.yuma.ui.PlayerViewModel
+import re.muwmix.yuma.ui.main.ACTION_SEARCH
 import re.muwmix.yuma.ui.screens.Screens
 import re.muwmix.yuma.ui.screens.search.OnlineSearchResultArgument
 import re.muwmix.yuma.ui.screens.search.OnlineSearchResultRoutePrefix
+import re.muwmix.yuma.ui.screens.search.SearchRequest
 import re.muwmix.yuma.ui.screens.search.decodeOnlineSearchQuery
 import re.muwmix.yuma.ui.screens.search.onlineSearchResultRoute
-import re.muwmix.yuma.utils.rememberEnumPreference
-import re.muwmix.yuma.ui.screens.search.OnlineSearchSort
-import re.muwmix.yuma.ui.screens.search.OnlineSearchViewModel
+import re.muwmix.yuma.ui.screens.search.searchRequest
 
 @Stable
 class ScaffoldSearchState(
@@ -46,8 +40,6 @@ class ScaffoldSearchState(
     val onQueryChange: (TextFieldValue) -> Unit,
     val active: Boolean,
     val onActiveChange: (Boolean) -> Unit,
-    val searchSource: SearchSource,
-    val onSearchSourceChange: (SearchSource) -> Unit,
     val searchBarFocusRequester: FocusRequester,
     val tvRailFocusRequester: FocusRequester,
     val contentAreaFocusRequester: FocusRequester,
@@ -67,31 +59,39 @@ fun rememberScaffoldSearchState(
 ): ScaffoldSearchState {
     val (query, onQueryChange) = rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
     var active by rememberSaveable { mutableStateOf(false) }
-    var searchSource by rememberEnumPreference(SearchSourceKey, SearchSource.ONLINE)
+    var openedOnEntry by rememberSaveable { mutableStateOf<String?>(null) }
     val searchBarFocusRequester = remember { FocusRequester() }
     val tvRailFocusRequester = remember { FocusRequester() }
     val contentAreaFocusRequester = remember { FocusRequester() }
 
+    val shownQuery = navBackStackEntry?.searchedQuery()
+
     val onActiveChange: (Boolean) -> Unit = { newActive ->
         active = newActive
-        if (!newActive) {
+        if (newActive) {
+            openedOnEntry = navBackStackEntry?.id
+        } else {
             focusManager.clearFocus()
-            if (navigationItems.fastAny { it.route == navBackStackEntry?.destination?.route }) {
-                onQueryChange(TextFieldValue())
-            }
+            // Desistiu de digitar: o campo volta a dizer o que os resultados mostram.
+            onQueryChange(shownQuery.orEmpty().toFieldValue())
         }
     }
 
-    val openSearch: () -> Unit = {
-        onActiveChange(true)
-        searchBarFocusRequester.requestFocus()
-    }
+    val openSearch: () -> Unit = { onActiveChange(true) }
 
-    val onSearch: (String) -> Unit = { queryText ->
-        if (queryText.isNotEmpty()) {
-            onActiveChange(false)
-            navController.navigate(onlineSearchResultRoute(queryText))
-            playerViewModel.addSearchHistory(queryText)
+    // Todo caminho passa por aqui: teclado, voz, sugestão, histórico e link colado.
+    val onSearch: (String) -> Unit = { text ->
+        when (val request = searchRequest(text)) {
+            null -> Unit
+            is SearchRequest.OpenLink -> {
+                onActiveChange(false)
+                navController.navigate(request.route)
+            }
+            is SearchRequest.Find -> {
+                onActiveChange(false)
+                if (request.query != shownQuery) navController.navigate(onlineSearchResultRoute(request.query))
+                playerViewModel.addSearchHistory(request.query)
+            }
         }
     }
 
@@ -104,10 +104,6 @@ fun rememberScaffoldSearchState(
     LaunchedEffect(shouldShowSearchBar, openSearchImmediately) {
         if (shouldShowSearchBar && openSearchImmediately) {
             onActiveChange(true)
-            runCatching {
-                delay(100)
-                searchBarFocusRequester.requestFocus()
-            }
             openSearchImmediately = false
         }
     }
@@ -122,27 +118,25 @@ fun rememberScaffoldSearchState(
         }
     }
 
-    LaunchedEffect(active) {
-        if (active) searchBarFocusRequester.requestFocus()
+    // Abrir um álbum, um artista ou uma playlist a partir da digitação fecha o campo.
+    LaunchedEffect(navBackStackEntry?.id) {
+        if (active && navBackStackEntry != null && navBackStackEntry.id != openedOnEntry) onActiveChange(false)
     }
 
     LaunchedEffect(navBackStackEntry) {
-        if (navBackStackEntry?.destination?.route?.startsWith(OnlineSearchResultRoutePrefix) == true) {
-            val searchQuery = decodeOnlineSearchQuery(navBackStackEntry.arguments?.getString(OnlineSearchResultArgument).orEmpty())
-            onQueryChange(TextFieldValue(searchQuery, TextRange(searchQuery.length)))
+        if (shownQuery != null) {
+            onQueryChange(shownQuery.toFieldValue())
         } else if (navigationItems.fastAny { it.route == navBackStackEntry?.destination?.route } || navBackStackEntry?.destination?.route in topLevelScreens) {
             onQueryChange(TextFieldValue())
         }
     }
 
-    return remember(query, active, searchSource, searchBarFocusRequester, tvRailFocusRequester, contentAreaFocusRequester) {
+    return remember(query, active, navBackStackEntry, searchBarFocusRequester, tvRailFocusRequester, contentAreaFocusRequester) {
         ScaffoldSearchState(
             query = query,
             onQueryChange = onQueryChange,
             active = active,
             onActiveChange = onActiveChange,
-            searchSource = searchSource,
-            onSearchSourceChange = { searchSource = it },
             searchBarFocusRequester = searchBarFocusRequester,
             tvRailFocusRequester = tvRailFocusRequester,
             contentAreaFocusRequester = contentAreaFocusRequester,
@@ -151,6 +145,16 @@ fun rememberScaffoldSearchState(
         )
     }
 }
+
+/** O texto buscado, quando esta entrada é a página de resultados. */
+private fun NavBackStackEntry.searchedQuery(): String? =
+    if (destination.route?.startsWith(OnlineSearchResultRoutePrefix) == true) {
+        decodeOnlineSearchQuery(arguments?.getString(OnlineSearchResultArgument).orEmpty())
+    } else {
+        null
+    }
+
+private fun String.toFieldValue() = TextFieldValue(this, TextRange(length))
 
 @Composable
 fun rememberVoiceSearchLauncher(
@@ -165,19 +169,4 @@ fun rememberVoiceSearchLauncher(
             }
         }
     }
-}
-
-@Composable
-fun rememberOnlineSearchSort(
-    navBackStackEntry: NavBackStackEntry?,
-): Pair<OnlineSearchViewModel?, State<OnlineSearchSort>> {
-    val currentRoute = navBackStackEntry?.destination?.route
-    val viewModel: OnlineSearchViewModel? =
-        if (currentRoute?.startsWith(OnlineSearchResultRoutePrefix) == true && navBackStackEntry != null) {
-            hiltViewModel(navBackStackEntry)
-        } else {
-            null
-        }
-    val sortState = viewModel?.sort?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(OnlineSearchSort.DEFAULT) }
-    return viewModel to sortState
 }

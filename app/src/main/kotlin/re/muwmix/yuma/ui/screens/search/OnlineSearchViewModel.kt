@@ -1,280 +1,152 @@
 /*
- * YumaPlayer (2026) | Modified work by MuwMix
- * ArchiveTune (2026) | Original work by © Rukamori
+ * YumaPlayer (2026) | Original work by MuwMix
  * GPL-3.0 License | Contributors: see git history
  */
 
 package re.muwmix.yuma.ui.screens.search
 
 import android.content.Context
+import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CancellationException
+import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import re.muwmix.yuma.R
 import re.muwmix.yuma.constants.HideExplicitKey
 import re.muwmix.yuma.constants.HideVideoKey
-import re.muwmix.yuma.innertube.YouTube
+import re.muwmix.yuma.innertube.SearchFilter
 import re.muwmix.yuma.innertube.SearchFilter.Companion.FILTER_ALBUM
 import re.muwmix.yuma.innertube.SearchFilter.Companion.FILTER_ARTIST
 import re.muwmix.yuma.innertube.SearchFilter.Companion.FILTER_COMMUNITY_PLAYLIST
 import re.muwmix.yuma.innertube.SearchFilter.Companion.FILTER_FEATURED_PLAYLIST
 import re.muwmix.yuma.innertube.SearchFilter.Companion.FILTER_SONG
 import re.muwmix.yuma.innertube.SearchFilter.Companion.FILTER_VIDEO
+import re.muwmix.yuma.innertube.YouTube
 import re.muwmix.yuma.innertube.models.SongItem
 import re.muwmix.yuma.innertube.models.YTItem
 import re.muwmix.yuma.innertube.models.filterExplicit
 import re.muwmix.yuma.innertube.models.filterVideo
-import re.muwmix.yuma.innertube.pages.SearchSummaryPage
-import re.muwmix.yuma.models.ItemsPage
 import re.muwmix.yuma.network.NetworkMonitor
 import re.muwmix.yuma.network.onNetworkReconnected
-import re.muwmix.yuma.ui.screens.search.OnlineSearchResultArgument
-import re.muwmix.yuma.ui.screens.search.decodeOnlineSearchQuery
 import re.muwmix.yuma.utils.dataStore
-import re.muwmix.yuma.utils.reportException
-import javax.inject.Inject
 
-enum class OnlineSearchSort {
-    DEFAULT,
-    VIEWS,
+/** Onde procurar. "Tudo" junta um resumo de cada fonte. */
+internal enum class SearchTab(
+    @param:StringRes val labelRes: Int,
+) {
+    ALL(R.string.library_filter_everything),
+    LIBRARY(R.string.filter_library),
+    YOUTUBE(R.string.home_provider_youtube_music),
+    SPOTIFY(R.string.spotify_integration),
 }
 
+internal enum class YouTubeSearchType(
+    val filter: SearchFilter?,
+    @param:StringRes val labelRes: Int,
+) {
+    TOP(null, R.string.search_type_top),
+    SONGS(FILTER_SONG, R.string.filter_songs),
+    VIDEOS(FILTER_VIDEO, R.string.filter_videos),
+    ALBUMS(FILTER_ALBUM, R.string.filter_albums),
+    ARTISTS(FILTER_ARTIST, R.string.filter_artists),
+    COMMUNITY_PLAYLISTS(FILTER_COMMUNITY_PLAYLIST, R.string.filter_community_playlists),
+    FEATURED_PLAYLISTS(FILTER_FEATURED_PLAYLIST, R.string.filter_featured_playlists),
+    ;
+
+    /** Só músicas e vídeos informam visualizações. */
+    val canSortByViews: Boolean get() = this == TOP || this == SONGS || this == VIDEOS
+}
+
+internal enum class OnlineSearchSort(
+    @param:StringRes val labelRes: Int,
+) {
+    DEFAULT(R.string.default_style),
+    VIEWS(R.string.views),
+}
+
+/** Mais vistas primeiro. O que não informa visualizações vai para o fim, na ordem em que veio. */
+internal fun List<YTItem>.sortedFor(sort: OnlineSearchSort): List<YTItem> =
+    when (sort) {
+        OnlineSearchSort.DEFAULT -> this
+        OnlineSearchSort.VIEWS -> sortedByDescending { (it as? SongItem)?.viewCount ?: Long.MIN_VALUE }
+    }
+
 @HiltViewModel
-class OnlineSearchViewModel
+internal class OnlineSearchViewModel
     @Inject
     constructor(
-        @ApplicationContext val context: Context,
-        savedStateHandle: SavedStateHandle,
-        private val networkMonitor: NetworkMonitor,
+        @param:ApplicationContext private val context: Context,
+        private val savedStateHandle: SavedStateHandle,
+        networkMonitor: NetworkMonitor,
     ) : ViewModel() {
-        val query =
-            decodeOnlineSearchQuery(
-                savedStateHandle.get<String>(OnlineSearchResultArgument).orEmpty(),
-            )
-        val filter = MutableStateFlow<YouTube.SearchFilter?>(null)
-        val sort = MutableStateFlow(OnlineSearchSort.DEFAULT)
-        var summaryPage by mutableStateOf<SearchSummaryPage?>(null)
-        val viewStateMap = mutableStateMapOf<String, ItemsPage?>()
+        val query = decodeOnlineSearchQuery(savedStateHandle.get<String>(OnlineSearchResultArgument).orEmpty())
 
-        var isSummaryLoading by mutableStateOf(false)
-            private set
-        var summaryLoadFailed by mutableStateOf(false)
-            private set
-        val loadingFilterKeys = mutableStateMapOf<String, Boolean>()
-        val filterLoadFailed = mutableStateMapOf<String, Boolean>()
+        val tab: StateFlow<SearchTab> = savedStateHandle.getStateFlow(TAB_KEY, SearchTab.ALL)
+        val type: StateFlow<YouTubeSearchType> = savedStateHandle.getStateFlow(TYPE_KEY, YouTubeSearchType.TOP)
+        val sort: StateFlow<OnlineSearchSort> = savedStateHandle.getStateFlow(SORT_KEY, OnlineSearchSort.DEFAULT)
 
-        private val allModeFilters =
-            listOf(
-                FILTER_SONG,
-                FILTER_VIDEO,
-                FILTER_ALBUM,
-                FILTER_ARTIST,
-                FILTER_COMMUNITY_PLAYLIST,
-                FILTER_FEATURED_PLAYLIST,
-            )
-
-        val isAllModeLoading: Boolean
-            get() = isSummaryLoading || allModeFilters.any { loadingFilterKeys[it.value] == true }
-
-        val hasAllModeError: Boolean
-            get() = summaryLoadFailed || allModeFilters.any { filterLoadFailed[it.value] == true }
-
-        fun isFilterLoading(filter: YouTube.SearchFilter): Boolean = loadingFilterKeys[filter.value] == true
-
-        fun hasFilterError(filter: YouTube.SearchFilter): Boolean = filterLoadFailed[filter.value] == true
+        private val pagers =
+            YouTubeSearchType.entries.associateWith { type ->
+                SearchPager(viewModelScope, YTItem::id) { next -> loadPage(type, next) }
+            }
 
         init {
+            results(YouTubeSearchType.TOP).start()
+            // Voltando do sistema com outro tipo aberto, a lista dele também precisa carregar.
+            results(type.value).start()
             viewModelScope.launch {
-                filter.collect { selectedFilter ->
-                    loadForFilter(selectedFilter)
-                }
-            }
-            viewModelScope.launch {
-                networkMonitor.isOnline.onNetworkReconnected().collect {
-                    val selected = filter.value
-                    val shouldRetry =
-                        if (selected == null) {
-                            summaryPage == null && (hasAllModeError || !isAllModeLoading)
-                        } else {
-                            viewStateMap[selected.value] == null && (hasFilterError(selected) || !isFilterLoading(selected))
-                        }
-                    if (shouldRetry) {
-                        retry()
-                    }
-                }
+                networkMonitor.isOnline.onNetworkReconnected().collect { pagers.values.forEach { it.retryIfFailed() } }
             }
         }
 
-        fun retry() {
-            val selected = filter.value
-            if (selected == null) {
-                summaryLoadFailed = false
-                allModeFilters.forEach { filterLoadFailed.remove(it.value) }
-                loadForFilter(null)
-            } else {
-                filterLoadFailed.remove(selected.value)
-                loadForFilter(selected)
-            }
+        fun results(type: YouTubeSearchType): SearchPager<YTItem> = pagers.getValue(type)
+
+        fun selectTab(tab: SearchTab) {
+            savedStateHandle[TAB_KEY] = tab
         }
 
-        private fun loadForFilter(selectedFilter: YouTube.SearchFilter?) {
-            if (selectedFilter == null) {
-                viewModelScope.launch {
-                    loadSummaryIfNeeded()
-                }
-                allModeFilters.forEach { allModeFilter ->
-                    viewModelScope.launch {
-                        loadFilterIfNeeded(allModeFilter)
-                    }
-                }
-            } else {
-                viewModelScope.launch {
-                    loadFilterIfNeeded(selectedFilter)
-                }
-            }
+        fun selectType(type: YouTubeSearchType) {
+            savedStateHandle[TYPE_KEY] = type
+            results(type).start()
         }
 
-        private suspend fun readFilterPrefs(): Pair<Boolean, Boolean> =
+        fun selectSort(sort: OnlineSearchSort) {
+            savedStateHandle[SORT_KEY] = sort
+        }
+
+        // Sem a conta: os resultados personalizados pelo histórico tiravam a faixa buscada do primeiro lugar.
+        private suspend fun loadPage(type: YouTubeSearchType, next: String?): SearchPage<YTItem> =
             withContext(Dispatchers.IO) {
+                val page =
+                    when {
+                        next != null ->
+                            YouTube.searchContinuation(next, useAccountContext = false).getOrThrow().let { SearchPage(it.items, it.continuation) }
+                        type.filter == null ->
+                            SearchPage(YouTube.searchSummary(query, useAccountContext = false).getOrThrow().summaries.flatMap { it.items })
+                        else ->
+                            YouTube.search(query, type.filter, useAccountContext = false).getOrThrow().let { SearchPage(it.items, it.continuation) }
+                    }
                 val prefs = context.dataStore.data.first()
-                (prefs[HideExplicitKey] ?: false) to (prefs[HideVideoKey] ?: false)
+                page.copy(
+                    items =
+                        page.items
+                            .filterExplicit(prefs[HideExplicitKey] ?: false)
+                            .filterVideo(prefs[HideVideoKey] ?: false),
+                )
             }
 
-        private suspend fun loadSummaryIfNeeded() {
-            if (summaryPage != null || isSummaryLoading) return
-
-            isSummaryLoading = true
-            summaryLoadFailed = false
-            try {
-                // Sem a conta: o card de topo personalizado pelo histórico tirava a faixa buscada do 1º lugar.
-                // Anônimo, o YouTube devolve a mesma ordem que mostra para quem busca deslogado.
-                YouTube
-                    .searchSummary(query, useAccountContext = false)
-                    .onSuccess {
-                        val (hideExplicit, hideVideo) = readFilterPrefs()
-                        summaryPage =
-                            it
-                                .filterExplicit(hideExplicit)
-                                .filterVideo(hideVideo)
-                    }.onFailure {
-                        if (it is CancellationException) throw it
-                        summaryLoadFailed = true
-                        reportException(it)
-                    }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                summaryLoadFailed = true
-                reportException(e)
-            } finally {
-                isSummaryLoading = false
-            }
+        private companion object {
+            const val TAB_KEY = "searchTab"
+            const val TYPE_KEY = "searchType"
+            const val SORT_KEY = "searchSort"
         }
-
-        private suspend fun loadFilterIfNeeded(filter: YouTube.SearchFilter) {
-            val filterKey = filter.value
-            if (viewStateMap.containsKey(filterKey) || loadingFilterKeys[filterKey] == true) return
-
-            loadingFilterKeys[filterKey] = true
-            filterLoadFailed[filterKey] = false
-            try {
-                YouTube
-                    .search(query, filter, useAccountContext = false)
-                    .onSuccess { result ->
-                        val (hideExplicit, hideVideo) = readFilterPrefs()
-                        val filteredItems =
-                            result.items
-                                .distinctBy { it.id }
-                                .filterExplicit(hideExplicit)
-                                .filterVideo(hideVideo)
-                        viewStateMap[filterKey] =
-                            ItemsPage(
-                                filteredItems,
-                                result.continuation,
-                            )
-                    }.onFailure {
-                        if (it is CancellationException) throw it
-                        filterLoadFailed[filterKey] = true
-                        reportException(it)
-                    }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                filterLoadFailed[filterKey] = true
-                reportException(e)
-            } finally {
-                loadingFilterKeys.remove(filterKey)
-            }
-        }
-
-        /** Filtros com uma continuação em andamento: a rolagem pede de novo antes da primeira responder. */
-        private val loadingMoreKeys = mutableSetOf<String>()
-
-        fun loadMore() {
-            val filter = filter.value?.value ?: return
-            if (!loadingMoreKeys.add(filter)) return
-            viewModelScope.launch {
-                try {
-                    loadMoreFor(filter)
-                } finally {
-                    loadingMoreKeys.remove(filter)
-                }
-            }
-        }
-
-        private suspend fun loadMoreFor(filter: String) {
-            run {
-                val viewState = viewStateMap[filter] ?: return
-                val continuation = viewState.continuation
-                if (continuation != null) {
-                    val searchResult =
-                        YouTube.searchContinuation(continuation, useAccountContext = false).getOrNull() ?: return
-                    val (hideExplicit, hideVideo) = readFilterPrefs()
-                    val continuedItems =
-                        searchResult.items
-                            .filterExplicit(hideExplicit)
-                            .filterVideo(hideVideo)
-                    viewStateMap[filter] =
-                        ItemsPage(
-                            (viewState.items + continuedItems).distinctBy { it.id },
-                            searchResult.continuation,
-                        )
-                }
-            }
-        }
-
-        fun updateSort(sort: OnlineSearchSort) {
-            this.sort.value = sort
-        }
-
-        fun sortedItems(
-            items: List<YTItem>,
-            sort: OnlineSearchSort = this.sort.value,
-        ): List<YTItem> =
-            when (sort) {
-                OnlineSearchSort.DEFAULT -> {
-                    items
-                }
-
-                OnlineSearchSort.VIEWS -> {
-                    items
-                        .withIndex()
-                        .sortedWith(
-                            compareByDescending<IndexedValue<YTItem>> {
-                                (it.value as? SongItem)?.viewCount ?: Long.MIN_VALUE
-                            }.thenBy { it.index },
-                        ).map { it.value }
-                }
-            }
     }

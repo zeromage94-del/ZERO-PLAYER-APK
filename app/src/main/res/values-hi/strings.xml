@@ -24,7 +24,6 @@
     <string name="this_week">इस सप्ताह</string>
     <string name="last_week">पिछले सप्ताह</string>
     <string name="search">ढूंढ़े</string>
-    <string name="search_yt_music">YouTube संगीत ढुंढे…</string>
     <string name="search_library">लाइब्रेरी खोजें…</string>
     <string name="filter_library">लाइब्रेरी</string>
     <string name="filter_downloaded">अधथभारण</string>
@@ -45,11 +44,9 @@
     <string name="flac_streaming_quality">FLAC क्वालिटी (स्ट्रीमिंग)</string>
     <string name="flac_download_quality">FLAC क्वालिटी (डाउनलोड)</string>
     <string name="folder_persist_failed">फ़ोल्डर की अनुमति सेव करने में विफल</string>
-    <string name="top_results">सबसे अच्छे नतीजे</string>
     <string name="play_all">सभी चलाएँ</string>
     <string name="cached">कैश में संग्रहीत</string>
     <string name="local_files">लोकल फ़ाइलें</string>
-    <string name="explore">समन्वेषन करिए</string>
     <string name="instant_playback">तुरंत प्लेबैक</string>
     <string name="recently_played">हाल ही में खेला गया</string>
     <string name="top_mixes">आपके लिए टॉप मिक्स</string>

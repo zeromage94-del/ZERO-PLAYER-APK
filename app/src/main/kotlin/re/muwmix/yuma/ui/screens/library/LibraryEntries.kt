@@ -53,6 +53,31 @@ internal sealed interface LibraryEntry {
     }
 }
 
+/** Junta playlists, álbuns e artistas. A playlist do Spotify que já tem cópia no app aparece uma vez só (a cópia). */
+internal fun libraryEntries(
+    playlists: List<Playlist>,
+    spotifyPlaylists: List<SpotifyPlaylist>,
+    albums: List<Album>,
+    artists: List<Artist>,
+): List<LibraryEntry> {
+    val shownPlaylists =
+        withoutSpotifyMirrorsOfCopies(playlists.filterNot { it.playlist.isHidden }) { it.playlist }
+            .filterNot { it.playlist.name.contains("episode", ignoreCase = true) }
+    val accountPlaylists =
+        visibleSpotifyLibraryPlaylists(
+            playlists = spotifyPlaylists,
+            filter = PlaylistSourceFilter.ALL,
+            query = "",
+            copiedSpotifyIds = copiedSpotifyPlaylistIds(playlists.map { it.playlist }),
+        )
+    val entries =
+        shownPlaylists.map(LibraryEntry::AppPlaylist) +
+            accountPlaylists.map(LibraryEntry::AccountPlaylist) +
+            albums.map(LibraryEntry::SavedAlbum) +
+            artists.map(LibraryEntry::FollowedArtist)
+    return entries.distinctBy { it.key }
+}
+
 /** Ordem da aba "Tudo". */
 internal enum class LibraryOrder { NEWEST, OLDEST, NAME, NAME_DESCENDING }
 

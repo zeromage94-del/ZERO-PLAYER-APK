@@ -74,30 +74,11 @@ internal fun LibraryAllPage(
 
     val entries =
         remember(playlists, spotifyPlaylists, albums, artists, isSpotifyActive, order, query) {
-            val shownPlaylists =
-                withoutSpotifyMirrorsOfCopies(playlists.filterNot { it.playlist.isHidden }) { it.playlist }
-                    .filterNot { it.playlist.name.contains("episode", ignoreCase = true) }
-            // A playlist do Spotify que já tem cópia no app aparece uma vez só (a cópia).
-            val accountPlaylists =
-                if (isSpotifyActive) {
-                    visibleSpotifyLibraryPlaylists(
-                        playlists = spotifyPlaylists,
-                        filter = PlaylistSourceFilter.ALL,
-                        query = "",
-                        copiedSpotifyIds = copiedSpotifyPlaylistIds(playlists.map { it.playlist }),
-                    )
-                } else {
-                    emptyList()
-                }
             orderedLibrary(
-                entries =
-                    shownPlaylists.map(LibraryEntry::AppPlaylist) +
-                        accountPlaylists.map(LibraryEntry::AccountPlaylist) +
-                        albums.map(LibraryEntry::SavedAlbum) +
-                        artists.map(LibraryEntry::FollowedArtist),
+                entries = libraryEntries(playlists, if (isSpotifyActive) spotifyPlaylists else emptyList(), albums, artists),
                 order = order,
                 query = query,
-            ).distinctBy { it.key }
+            )
         }
     val isSearching = query.isNotBlank()
     val foundSongs = if (isSearching) rememberFoundSongs(query).take(SEARCH_SONG_LIMIT) else emptyList()

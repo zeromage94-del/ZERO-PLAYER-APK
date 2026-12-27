@@ -23,7 +23,6 @@
     <string name="this_week">本週</string>
     <string name="last_week">上週</string>
     <string name="search">搜尋</string>
-    <string name="search_yt_music">在YouTube Music上搜尋</string>
     <string name="search_library">搜尋媒體庫</string>
     <string name="filter_library">媒體庫</string>
     <string name="filter_downloaded">已下載</string>
@@ -36,7 +35,6 @@
     <string name="filter_community_playlists">社區資源</string>
     <string name="filter_featured_playlists">精選歌單</string>
     <string name="no_results_found">未找到結果</string>
-    <string name="top_results">最佳匹配</string>
     <string name="play_all">全部播放</string>
     <string name="cached">已快取</string>
     <string name="local_files">本地歌曲</string>
@@ -532,7 +530,6 @@
     <string name="flac_streaming_quality">FLAC 品質 (串流)</string>
     <string name="flac_download_quality">FLAC 品質 (下載)</string>
     <string name="folder_persist_failed">無法儲存資料夾權限</string>
-    <string name="explore">探索</string>
     <string name="suggestions">建議</string>
     <string name="local_history">本地</string>
     <string name="history_local_summary">在此裝置上播放</string>
@@ -629,7 +626,4 @@
     <string name="good_afternoon">午安</string>
     <string name="good_evening">晚安</string>
     <string name="good_night">晚安</string>
-    <string name="top_albums">推薦專輯</string>
-    <string name="stats_unique_songs">推薦音樂</string>
-    <string name="stats_unique_artists">推薦藝人</string>
 </resources>

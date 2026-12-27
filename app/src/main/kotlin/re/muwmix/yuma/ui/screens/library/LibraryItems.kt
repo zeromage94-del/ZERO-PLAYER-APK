@@ -213,8 +213,8 @@ internal fun LibraryRow(
             .yumaClickable(onLongClick = onMenuClick.takeIf { trailing == null }, onClick = onClick)
             .semantics { selected = isActive }
             .graphicsLayer { alpha = if (isDimmed) HIDDEN_ALPHA else 1f }
-            // O botão tem folga própria em volta do ícone: com 4 dp o desenho fica alinhado à margem.
-            .padding(start = margin, end = if (hasAction) margin - 12.dp else margin, top = 8.dp, bottom = 8.dp),
+            // O botão tem folga própria em volta do ícone: com 8 dp ele fica na mesma linha do botão das músicas.
+            .padding(start = margin, end = if (hasAction) margin - 8.dp else margin, top = 8.dp, bottom = 8.dp),
     ) {
         LibraryCover(imageUrl, iconRes, isRound, ZeroRadius.Small, Modifier.size(RowCoverSize))
         Column(

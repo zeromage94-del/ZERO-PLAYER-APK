@@ -32,7 +32,6 @@
     <string name="this_week">ഈ ആഴ്ച</string>
     <string name="last_week">കഴിഞ്ഞ ആഴ്ച</string>
     <string name="search">തിരയുക</string>
-    <string name="search_yt_music">യൂട്യൂബ് മ്യൂസിക്കിൽ തിരയുക</string>
     <string name="search_library">ലൈബ്രറിയിൽ തിരയുക</string>
     <string name="filter_library">ലൈബ്രറി</string>
     <string name="filter_downloaded">ഡൗൺലോഡ് ചെയ്തവ</string>
@@ -45,7 +44,6 @@
     <string name="filter_community_playlists">കമ്മ്യൂണിറ്റി പ്ലേലിസ്റ്റുകൾ</string>
     <string name="filter_featured_playlists">ഫീച്ചർ ചെയ്ത പ്ലേലിസ്റ്റുകൾ</string>
     <string name="no_results_found">ഫലങ്ങളൊന്നും കണ്ടെത്തിയില്ല</string>
-    <string name="top_results">പ്രധാന ഫലങ്ങൾ</string>
     <string name="play_all">എല്ലാം പ്ലേ ചെയ്യുക</string>
     <string name="cached">കാഷെ ചെയ്തവ</string>
     <string name="local_files">ലോക്കൽ ഫയലുകൾ</string>

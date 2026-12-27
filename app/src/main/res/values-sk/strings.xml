@@ -29,7 +29,6 @@
     <string name="this_week">Tento Týždeň</string>
     <string name="last_week">Minulý týždeň</string>
     <string name="search">Vyhľadávanie</string>
-    <string name="search_yt_music">Vyhľadajte YouTube Music</string>
     <string name="search_library">Hľadať v knižnici</string>
     <string name="filter_library">Knižnica</string>
     <string name="filter_downloaded">Stiahnuté</string>
@@ -42,7 +41,6 @@
     <string name="filter_community_playlists">Komunitné playlisty</string>
     <string name="filter_featured_playlists">Odporúčané playlisty</string>
     <string name="no_results_found">Nenašli sa žiadne výsledky</string>
-    <string name="top_results">Top výsledky</string>
     <string name="play_all">Prehrať všetko</string>
     <string name="cached">Vo vyrovnávacej pamäti</string>
     <string name="local_files">Lokálne súbory</string>
@@ -337,7 +335,6 @@
     <string name="audio_lab_transitions_title">Prechody</string>
     <string name="audio_lab_eq_title">Ekvalizér</string>
     <string name="audio_lab_eq_enabled">Povoliť ekvalizér</string>
-    <string name="explore">Preskúmať</string>
     <string name="refresh_suggestions">Obnoviť návrhy</string>
     <string name="suggestions">Návrhy</string>
     <string name="content_desc_suggestions_available">Dostupné návrhy</string>

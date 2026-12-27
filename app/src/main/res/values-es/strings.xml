@@ -24,7 +24,6 @@
     <string name="this_week">Esta semana</string>
     <string name="last_week">Última semana</string>
     <string name="search">Buscar</string>
-    <string name="search_yt_music">Buscar en YouTube Music</string>
     <string name="search_library">Buscar en la biblioteca</string>
     <string name="filter_library">Biblioteca</string>
     <string name="filter_downloaded">Descargado</string>
@@ -317,7 +316,6 @@
     <string name="got_it">Entendido</string>
     <string name="stream_bypass_proxy">Proxy de derivación para transmisiones</string>
     <string name="stream_bypass_proxy_desc">Utiliza tu dirección IP directa para la reproducción de transmisiones y evita las incompatibilidades de IP</string>
-    <string name="top_results">Resultados destacados</string>
     <string name="sort_by_most_played">Los más escuchados</string>
     <string name="no_matching_playlists">No hay listas de reproducción que coincidan</string>
     <string name="playback_confirmation_required">Se requiere confirmación de reproducción</string>
@@ -724,7 +722,6 @@
     <string name="release_state_expanded">Expandido</string>
     <string name="release_badge_latest">Último</string>
     <string name="login_browser">Navegador web</string>
-    <string name="explore">Explorar</string>
     <string name="local_history">Local</string>
     <string name="charts">Rankings</string>
     <string name="back_button_desc">Atrás</string>
@@ -908,8 +905,6 @@
     <string name="quick_picks_display_mode">Modo de visualización «Selecciones rápidas»</string>
     <string name="quick_picks_display_mode_card">Tarjeta</string>
     <string name="quick_picks_display_mode_list">Lista</string>
-    <string name="stats_unique_songs">Canciones únicas</string>
-    <string name="stats_unique_artists">Artistas únicos</string>
     <string name="backup_options_title">¿Qué respaldar?</string>
     <string name="restore_options_title">¿Qué restaurar?</string>
     <string name="backup_category_library">Datos de la biblioteca</string>

@@ -23,7 +23,6 @@
     <string name="this_week">Minggu iki</string>
     <string name="last_week">Minggu wingi</string>
     <string name="search">Golek</string>
-    <string name="search_yt_music">Telusuri YouTube Music</string>
     <string name="search_library">Golek pustaka</string>
     <string name="filter_library">Pustaka</string>
     <string name="filter_downloaded">Diunduh</string>
@@ -36,7 +35,6 @@
     <string name="filter_community_playlists">Playlist komunitas</string>
     <string name="filter_featured_playlists">Playlist unggulan</string>
     <string name="no_results_found">Ora ana hasil yang ditemukan</string>
-    <string name="top_results">Hasil Teratas</string>
     <string name="other_versions">Versi lainnya</string>
     <string name="liked_songs">Lagu yang disukai</string>
     <string name="downloaded_songs">Lagu yang diunduh</string>
@@ -410,7 +408,6 @@
     <string name="save_current_account">Simpen akun saat ini</string>
     <string name="remove_account">Busak akun</string>
     <string name="play_all">Setel kabeh</string>
-    <string name="explore">Jelajah</string>
     <string name="local_history">Lokal</string>
     <string name="history_local_summary">Diputar di perangkat ini</string>
     <string name="history_remote_summary">Disinkronkan dari YouTube Music</string>
@@ -619,8 +616,6 @@
     <string name="settings_storage_subtitle">Cache, unduhan, dan penyimpanan offline</string>
     <string name="settings_updates_subtitle">Versi, catatan rilis, dan saluran pembaruan</string>
     <string name="settings_account_subtitle">Mlebu dan kelola sinkronisasi akun</string>
-    <string name="stats_unique_songs">Lagu Unik</string>
-    <string name="stats_unique_artists">Artis Unik</string>
     <string name="copy">Salin</string>
     <string name="backup_in_progress">Pencadangan sedang berlangsung</string>
     <string name="restore_in_progress">Pemulihan sedang berlangsung</string>

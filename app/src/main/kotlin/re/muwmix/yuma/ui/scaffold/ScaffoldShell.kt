@@ -40,7 +40,6 @@ import re.muwmix.yuma.LocalBlurDisabled
 import re.muwmix.yuma.LocalMarqueeEnabled
 import re.muwmix.yuma.LocalPlayerAwareWindowInsets
 import re.muwmix.yuma.constants.HomeBackgroundStyle
-import re.muwmix.yuma.constants.SearchSource
 import re.muwmix.yuma.constants.UpdateChannel
 import re.muwmix.yuma.db.MusicDatabase
 import re.muwmix.yuma.download.DownloadUtil
@@ -282,10 +281,7 @@ fun ScaffoldShell(
                             navBackStackEntry = appState.navBackStackEntry,
                             selectedTab = appState.selectedTab,
                             handlePrimaryNavigationClick = appState.handlePrimaryNavigationClick,
-                            onSearchItemDoubleClick = {
-                                appState.searchState.onSearchSourceChange(SearchSource.ONLINE)
-                                appState.searchState.openSearch()
-                            },
+                            onSearchItemDoubleClick = appState.searchState.openSearch,
                             disableAnimations = disableAnimations,
                             navVisibleHeight = appState.navVisibleHeight,
                             floatingToolbarBottomPadding = appState.floatingToolbarBottomPadding,

@@ -30,7 +30,6 @@
     <string name="similar_to">இதனைப் போன்ற</string>
     <string name="new_release_albums">புதிய வெளியீட்டு ஆல்பங்கள்</string>
     <string name="integration">ஒருங்கிணைப்பு</string>
-    <string name="search_yt_music">யூடியூப் மியூசிக்கில் தேடு</string>
     <string name="search_library">தேடல் லைப்ரரி</string>
     <string name="filter_library">லைப்ரரி</string>
     <string name="filter_downloaded">பதிவிறக்கப்பட்டவை</string>
@@ -43,7 +42,6 @@
     <string name="filter_community_playlists">சமூக பிளேலிஸ்ட்கள்</string>
     <string name="filter_featured_playlists">சிறப்புப் பிளேலிஸ்ட்கள்</string>
     <string name="no_results_found">முடிவுகள் எதுவும் காணப்படவில்லை</string>
-    <string name="top_results">சிறந்த முடிவுகள்</string>
     <string name="play_all">அனைத்தையும் இயக்கவும்</string>
     <string name="cached">தற்காலிக சேமிப்பு</string>
     <string name="local_files">லோக்கல் கோப்புகள்</string>

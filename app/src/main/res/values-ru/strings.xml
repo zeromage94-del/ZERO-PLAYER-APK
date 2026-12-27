@@ -34,7 +34,6 @@
     <string name="this_week">На этой неделе</string>
     <string name="last_week">На последней неделе</string>
     <string name="search">Поиск</string>
-    <string name="search_yt_music">Поиск на YouTube Music…</string>
     <string name="search_library">Поиск в библиотеке…</string>
     <string name="filter_library">Библиотека</string>
     <string name="filter_downloaded">Скачанные</string>
@@ -368,7 +367,6 @@
     <string name="loading">Загрузка</string>
     <string name="copy_link">Скопировать ссылку</string>
     <string name="got_it">Ясно</string>
-    <string name="top_results">Лучшие результаты</string>
     <string name="stream_bypass_proxy">Не использовать прокси для потоков</string>
     <string name="stream_bypass_proxy_desc">Использует прямой IP для воспроизведения, чтобы избежать несовпадения адресов</string>
     <string name="pause_on_device_mute">Пауза при нулевой громкости</string>
@@ -752,7 +750,6 @@
     <string name="lyrics_provider_checking">Проверка…</string>
     <string name="lyrics_provider_found">Найдено</string>
     <string name="lyrics_provider_not_found">Не найдено</string>
-    <string name="explore">Исследовать</string>
     <string name="local_history">Локальная</string>
     <string name="remote_history">Онлайн</string>
     <string name="charts">Чарты</string>

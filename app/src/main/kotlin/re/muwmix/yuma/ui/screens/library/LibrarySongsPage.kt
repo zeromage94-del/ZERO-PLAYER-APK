@@ -24,6 +24,7 @@ import androidx.navigation.NavController
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -46,6 +47,21 @@ import re.muwmix.yuma.ui.main.LocalPlayerConnection
 import re.muwmix.yuma.utils.rememberEnumPreference
 import re.muwmix.yuma.utils.rememberPreference
 
+/** Tudo que é do usuário: salvo, curtido, baixado ou achado no aparelho, cada música uma vez. */
+internal fun librarySongs(
+    database: MusicDatabase,
+    qobuzDownloads: QobuzDownloadLibrary,
+    downloadUtil: DownloadUtil,
+): Flow<List<Song>> =
+    combine(
+        database.librarySongs(),
+        qobuzDownloads.observe(),
+        downloadUtil.completedDownloadIds,
+    ) { songs, files, youtubeIds ->
+        val downloadedIds = files.mapTo(HashSet(youtubeIds)) { it.songId }
+        songs.filter { it.belongsToLibrary(downloadedIds) }.withoutFileCopies()
+    }
+
 @HiltViewModel
 internal class LibrarySongsViewModel
     @Inject
@@ -56,14 +72,8 @@ internal class LibrarySongsViewModel
     ) : ViewModel() {
         /** Nulo enquanto o banco não respondeu, para a tela não piscar "vazia". */
         val songs: StateFlow<List<Song>?> =
-            combine(
-                database.librarySongs(),
-                qobuzDownloads.observe(),
-                downloadUtil.completedDownloadIds,
-            ) { songs, files, youtubeIds ->
-                val downloadedIds = files.mapTo(HashSet(youtubeIds)) { it.songId }
-                songs.filter { it.belongsToLibrary(downloadedIds) }.withoutFileCopies()
-            }.flowOn(Dispatchers.IO)
+            librarySongs(database, qobuzDownloads, downloadUtil)
+                .flowOn(Dispatchers.IO)
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     }
 

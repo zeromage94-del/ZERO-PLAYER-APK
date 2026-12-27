@@ -24,7 +24,6 @@
     <string name="this_week">Sel nädalal</string>
     <string name="last_week">Eelmisel nädalal</string>
     <string name="search">Otsi</string>
-    <string name="search_yt_music">Otsi YouTube Musicust…</string>
     <string name="search_library">Otsi muusikakogust…</string>
     <string name="filter_library">Muusikakogu</string>
     <string name="filter_downloaded">Allalaaditud</string>
@@ -209,7 +208,6 @@
     <string name="share_lyrics">Jaga laulusõnu</string>
     <string name="share_as_text">Jaga tekstina</string>
     <string name="share_as_image">Jaga pildina</string>
-    <string name="explore">Uuri ja tutvu</string>
     <string name="max_selection_limit">Valiku ülempiir: %1$d</string>
     <string name="share_selected">Jaga valitut</string>
     <string name="customize_colors">Kohenda värve</string>

@@ -7,24 +7,46 @@
 
 package re.muwmix.yuma.ui.screens.search
 
-import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -32,22 +54,38 @@ import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import re.muwmix.yuma.LocalPlayerAwareWindowInsets
 import re.muwmix.yuma.R
-import re.muwmix.yuma.ui.component.NavigationTitle
+import re.muwmix.yuma.innertube.models.YTItem
+import re.muwmix.yuma.innertube.pages.MoodAndGenres
+import re.muwmix.yuma.search.SearchDiscoveryUiModel
+import re.muwmix.yuma.ui.component.LocalMenuState
+import re.muwmix.yuma.ui.component.shimmer.ListItemPlaceHolder
+import re.muwmix.yuma.ui.component.shimmer.ShimmerHost
+import re.muwmix.yuma.ui.component.shimmer.TextPlaceholder
+import re.muwmix.yuma.ui.main.LocalPlayerConnection
+import re.muwmix.yuma.ui.navigation.buildYouTubeBrowseRoute
 import re.muwmix.yuma.ui.scaffold.BindHeaderScroll
-import re.muwmix.yuma.ui.screens.search.SearchDiscoveryScreenState
-import re.muwmix.yuma.ui.screens.search.SearchDiscoveryTab
-import re.muwmix.yuma.ui.screens.search.SearchDiscoveryViewModel
+import re.muwmix.yuma.ui.screens.Screens
+import re.muwmix.yuma.ui.screens.home.HomeLayoutConfig
+import re.muwmix.yuma.ui.screens.home.HomeSectionHeader
+import re.muwmix.yuma.ui.screens.home.YouTubeGridItemWrapper
+import re.muwmix.yuma.ui.screens.library.LibraryEmpty
+import re.muwmix.yuma.ui.screens.library.rememberLibraryNowPlaying
+import re.muwmix.yuma.ui.theme.ZeroRadius
+import re.muwmix.yuma.ui.theme.yumaClickable
 
-@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
+/** Quantos humores e gêneros aparecem antes de "Ver tudo". */
+private const val MOOD_LIMIT = 8
+private const val SONG_LIMIT = 6
+
+/** Aba Buscar: o campo no topo e, embaixo, o que explorar sem digitar nada. */
 @Composable
-fun SearchScreen(
+internal fun SearchScreen(
     navController: NavController,
     onSearchClick: () -> Unit,
     headerScrollConnection: NestedScrollConnection? = null,
     viewModel: SearchDiscoveryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val selectedTab by viewModel.selectedTab.collectAsStateWithLifecycle()
     val lazyListState = rememberLazyListState()
 
     BindHeaderScroll(
@@ -71,170 +109,192 @@ fun SearchScreen(
         }
     }
 
-    Box(
+    LazyColumn(
+        state = lazyListState,
+        contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
         modifier =
             Modifier
                 .fillMaxSize()
-                .then(
-                    // Step 2b: attach the shell's floating-header connection here so Search's
-                    // scroll/fling writes Search's own header state and can't leak elsewhere.
-                    if (headerScrollConnection != null) {
-                        Modifier.nestedScroll(headerScrollConnection)
-                    } else {
-                        Modifier
-                    },
-                ),
+                // A rolagem daqui só mexe no cabeçalho desta aba.
+                .then(if (headerScrollConnection != null) Modifier.nestedScroll(headerScrollConnection) else Modifier),
     ) {
-        LazyColumn(
-            state = lazyListState,
-            contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
-            modifier = Modifier.fillMaxSize(),
+        item(key = "search_field", contentType = "search_field") {
+            SearchFieldButton(
+                text = "",
+                onClick = onSearchClick,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
+            )
+        }
+
+        when (val current = state) {
+            SearchDiscoveryScreenState.Loading ->
+                item(key = "search_loading", contentType = "search_loading") { DiscoveryLoading() }
+
+            SearchDiscoveryScreenState.Empty ->
+                item(key = "search_empty", contentType = "search_empty") {
+                    DiscoveryFailed(stringResource(R.string.no_results_found), viewModel::retry)
+                }
+
+            is SearchDiscoveryScreenState.Error ->
+                item(key = "search_error", contentType = "search_error") {
+                    DiscoveryFailed(stringResource(current.messageResId), viewModel::retry)
+                }
+
+            is SearchDiscoveryScreenState.Success -> discovery(current.data, navController)
+        }
+    }
+}
+
+private fun LazyListScope.discovery(data: SearchDiscoveryUiModel, navController: NavController) {
+    if (data.moodAndGenres.isNotEmpty()) {
+        item(key = "moods_title", contentType = "section_title") {
+            HomeSectionHeader(
+                title = stringResource(R.string.mood_and_genres),
+                onClick = { navController.navigate(Screens.MoodAndGenres.route) },
+            )
+        }
+        item(key = "moods", contentType = "moods") { MoodTiles(data.moodAndGenres.take(MOOD_LIMIT), navController) }
+    }
+    if (data.suggestedSongs.isNotEmpty()) {
+        item(key = "songs_title", contentType = "section_title") {
+            HomeSectionHeader(stringResource(R.string.search_suggested_songs), Modifier.padding(top = 16.dp))
+        }
+        items(data.suggestedSongs.take(SONG_LIMIT), key = { "song:${it.id}" }, contentType = { "song" }) { song ->
+            YouTubeResultRow(song, 16.dp, rememberLibraryNowPlaying(), rememberSearchActions(navController))
+        }
+    }
+    shelf("artists", R.string.search_suggested_artists, data.suggestedArtists, navController)
+    shelf("albums", R.string.search_trending_albums, data.trendingAlbums, navController)
+}
+
+private fun LazyListScope.shelf(
+    key: String,
+    @StringRes titleRes: Int,
+    items: List<YTItem>,
+    navController: NavController,
+) {
+    if (items.isEmpty()) return
+    item(key = "${key}_title", contentType = "section_title") {
+        HomeSectionHeader(stringResource(titleRes), Modifier.padding(top = 16.dp))
+    }
+    item(key = key, contentType = "shelf") { DiscoveryShelf(items, navController) }
+}
+
+/** Fileira de capas, com o mesmo cartão do Início. */
+@Composable
+private fun DiscoveryShelf(items: List<YTItem>, navController: NavController) {
+    val connection = LocalPlayerConnection.current ?: return
+    val menuState = LocalMenuState.current
+    val scope = rememberCoroutineScope()
+    val metadata by connection.mediaMetadata.collectAsStateWithLifecycle()
+    val isPlaying by connection.isPlaying.collectAsStateWithLifecycle()
+    BoxWithConstraints {
+        val cardWidth = HomeLayoutConfig.cardWidth(maxWidth)
+        val artistSize = HomeLayoutConfig.artistSize(maxWidth)
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = HomeLayoutConfig.shelfHorizontalPadding),
+            horizontalArrangement = Arrangement.spacedBy(HomeLayoutConfig.shelfSpacing),
         ) {
-            item(
-                key = "search_field",
-                contentType = "search_field",
-            ) {
-                SearchEntryField(
-                    onClick = onSearchClick,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
-                            .animateItem(),
+            items(items, key = { it.id }, contentType = { "card" }) { item ->
+                YouTubeGridItemWrapper(
+                    item = item,
+                    mediaMetadata = { metadata },
+                    isPlaying = { isPlaying },
+                    navController = navController,
+                    playerConnection = connection,
+                    menuState = menuState,
+                    scope = scope,
+                    cardWidth = cardWidth,
+                    artistSize = artistSize,
                 )
             }
+        }
+    }
+}
 
-            item(
-                key = "search_tabs",
-                contentType = "search_tabs",
-            ) {
-                SearchDiscoveryTabs(
-                    selectedTab = selectedTab,
-                    onTabSelected = viewModel::selectTab,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .animateItem(),
-                )
+/** Humores e gêneros em cartões grafite; a cor de cada um fica só na faixa lateral. */
+@Composable
+private fun MoodTiles(moods: List<MoodAndGenres.Item>, navController: NavController) {
+    BoxWithConstraints(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+        val isLargeFont = LocalDensity.current.fontScale > 1.3f
+        val columns =
+            when {
+                maxWidth >= 600.dp -> if (isLargeFont) 2 else 4
+                isLargeFont -> 1
+                else -> 2
             }
-
-            when (val currentState = state) {
-                SearchDiscoveryScreenState.Loading -> {
-                    item(
-                        key = "search_loading",
-                        contentType = "search_loading",
-                    ) {
-                        SearchDiscoveryLoading(modifier = Modifier.animateItem())
-                    }
-                }
-
-                SearchDiscoveryScreenState.Empty -> {
-                    item(
-                        key = "search_empty",
-                        contentType = "search_empty",
-                    ) {
-                        SearchStateMessage(
-                            message = stringResource(R.string.no_results_found),
-                            modifier = Modifier.animateItem(),
-                        )
-                    }
-                }
-
-                is SearchDiscoveryScreenState.Error -> {
-                    item(
-                        key = "search_error",
-                        contentType = "search_error",
-                    ) {
-                        SearchStateMessage(
-                            message = stringResource(currentState.messageResId),
-                            action = {
-                                Button(onClick = viewModel::retry) {
-                                    Text(stringResource(R.string.retry_button))
-                                }
-                            },
-                            modifier = Modifier.animateItem(),
-                        )
-                    }
-                }
-
-                is SearchDiscoveryScreenState.Success -> {
-                    when (selectedTab) {
-                        SearchDiscoveryTab.EXPLORE -> {
-                            if (currentState.data.moodAndGenres.isNotEmpty()) {
-                                item(
-                                    key = "search_explore_moods_title",
-                                    contentType = "section_title",
-                                ) {
-                                    NavigationTitle(
-                                        title = stringResource(R.string.mood_and_genres),
-                                        modifier = Modifier.animateItem(),
-                                    )
-                                }
-                                item(
-                                    key = "search_explore_moods",
-                                    contentType = "mood_genres_grid",
-                                ) {
-                                    SearchMoodAndGenresGrid(
-                                        data = currentState.data,
-                                        navController = navController,
-                                        modifier = Modifier.animateItem(),
-                                    )
-                                }
-                            } else {
-                                item(
-                                    key = "search_explore_empty",
-                                    contentType = "search_explore_empty",
-                                ) {
-                                    SearchStateMessage(
-                                        message = stringResource(R.string.no_results_found),
-                                        action = {
-                                            Button(onClick = viewModel::retry) {
-                                                Text(stringResource(R.string.retry_button))
-                                            }
-                                        },
-                                        modifier = Modifier.animateItem(),
-                                    )
-                                }
-                            }
-                        }
-
-                        SearchDiscoveryTab.SUGGESTIONS -> {
-                            item(
-                                key = "search_suggestions_songs",
-                                contentType = "suggestion_songs",
-                            ) {
-                                SuggestedSongsSection(
-                                    songs = currentState.data.suggestedSongs,
-                                    navController = navController,
-                                    modifier = Modifier.animateItem(),
-                                )
-                            }
-
-                            item(
-                                key = "search_suggestions_artists",
-                                contentType = "suggestion_artists",
-                            ) {
-                                SuggestedArtistsSection(
-                                    artists = currentState.data.suggestedArtists,
-                                    navController = navController,
-                                    modifier = Modifier.animateItem(),
-                                )
-                            }
-
-                            item(
-                                key = "search_suggestions_albums",
-                                contentType = "suggestion_albums",
-                            ) {
-                                TrendingAlbumsSection(
-                                    albums = currentState.data.trendingAlbums,
-                                    navController = navController,
-                                    modifier = Modifier.animateItem(),
-                                )
-                            }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            moods.chunked(columns).forEach { line ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.height(IntrinsicSize.Min)) {
+                    line.forEach { mood ->
+                        MoodTile(mood, Modifier.weight(1f)) {
+                            navController.navigate(buildYouTubeBrowseRoute(mood.endpoint.browseId, mood.endpoint.params))
                         }
                     }
+                    repeat(columns - line.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun MoodTile(mood: MoodAndGenres.Item, modifier: Modifier, onClick: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            modifier
+                .fillMaxHeight()
+                .heightIn(min = 56.dp)
+                .yumaClickable(onClick = onClick)
+                .clip(RoundedCornerShape(ZeroRadius.Medium))
+                .background(MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        Box(
+            Modifier
+                .fillMaxHeight()
+                .width(4.dp)
+                .background(Color(mood.stripeColor).copy(alpha = 1f)),
+        )
+        Text(
+            text = mood.title,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+        )
+    }
+}
+
+@Composable
+private fun DiscoveryLoading() {
+    ShimmerHost(Modifier.fillMaxWidth()) {
+        TextPlaceholder(height = 24.dp, modifier = Modifier.padding(horizontal = 16.dp))
+        repeat(4) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            ) {
+                repeat(2) {
+                    Spacer(
+                        Modifier
+                            .weight(1f)
+                            .height(56.dp)
+                            .clip(RoundedCornerShape(ZeroRadius.Medium))
+                            .background(MaterialTheme.colorScheme.onSurface),
+                    )
+                }
+            }
+        }
+        repeat(3) { ListItemPlaceHolder(Modifier.padding(horizontal = 4.dp)) }
+    }
+}
+
+@Composable
+private fun DiscoveryFailed(message: String, onRetry: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+        LibraryEmpty(R.drawable.search_off, message, stringResource(R.string.search_discovery_failed))
+        Button(onClick = onRetry) { Text(stringResource(R.string.retry_button)) }
     }
 }

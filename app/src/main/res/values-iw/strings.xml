@@ -18,7 +18,6 @@
     <string name="this_week">השבוע הזה</string>
     <string name="last_week">שבוע שעבר</string>
     <string name="search">חיפוש</string>
-    <string name="search_yt_music">חיפוש ב- YouTube Music</string>
     <string name="search_library">חיפוש בספרייה</string>
     <string name="filter_library">ספרייה</string>
     <string name="filter_downloaded">הורד</string>
@@ -31,7 +30,6 @@
     <string name="filter_community_playlists">פלייליסטים מהקהילה</string>
     <string name="filter_featured_playlists">פלייליסטים נבחרים</string>
     <string name="no_results_found">לא נמצאו תוצאות</string>
-    <string name="top_results">תוצאות מובילות</string>
     <string name="play_all">נגן הכל</string>
     <string name="cached">מאוחסן במטמון</string>
     <string name="local_files">קבצים מקומיים</string>
@@ -536,7 +534,6 @@
     <string name="hidden_playlists_description">פלייליסטים שהוסתרו מהספרייה מופיעים כאן</string>
     <string name="no_hidden_playlists">אין פלייליסטים מוסתרים</string>
     <string name="unhide">ביטול הסתרה</string>
-    <string name="explore">עיון</string>
     <string name="local_history">מקומי</string>
     <string name="history_local_summary">נוגן במכשיר זה</string>
     <string name="history_remote_summary">מסונכרן מ-YouTube Music</string>

@@ -40,11 +40,6 @@ sealed interface SearchDiscoveryScreenState {
     ) : SearchDiscoveryScreenState
 }
 
-enum class SearchDiscoveryTab {
-    EXPLORE,
-    SUGGESTIONS,
-}
-
 @HiltViewModel
 class SearchDiscoveryViewModel
     @Inject
@@ -54,9 +49,6 @@ class SearchDiscoveryViewModel
     ) : ViewModel() {
         private val _state = MutableStateFlow<SearchDiscoveryScreenState>(SearchDiscoveryScreenState.Loading)
         val state: StateFlow<SearchDiscoveryScreenState> = _state.asStateFlow()
-
-        private val _selectedTab = MutableStateFlow(SearchDiscoveryTab.EXPLORE)
-        val selectedTab: StateFlow<SearchDiscoveryTab> = _selectedTab.asStateFlow()
 
         private var loadJob: Job? = null
 
@@ -81,10 +73,6 @@ class SearchDiscoveryViewModel
                     }
                 }
             }
-        }
-
-        fun selectTab(tab: SearchDiscoveryTab) {
-            _selectedTab.value = tab
         }
 
         fun retry() {

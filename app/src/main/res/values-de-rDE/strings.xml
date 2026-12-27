@@ -24,7 +24,6 @@
     <string name="this_week">Diese Woche</string>
     <string name="last_week">Letzte Woche</string>
     <string name="search">Suchen</string>
-    <string name="search_yt_music">Durchsuche YouTube Music</string>
     <string name="search_library">Bibliothek durchsuchen</string>
     <string name="filter_library">Bibliothek</string>
     <string name="filter_downloaded">Heruntergeladen</string>
@@ -234,7 +233,6 @@
     <string name="added_n_songs_to_n_playlists">%1$d Lieder zu %2$d Playlists hinzugefügt</string>
     <string name="random_theme_on_startup">Zufälliges Theme beim start</string>
     <string name="random_theme_on_startup_desc">Wende eine zufällige Farbpalette bei jedem Appstart an</string>
-    <string name="top_results">Top-Ergebnisse</string>
     <string name="enable_unison_lyrics">Unison Songtexte aktivieren</string>
     <string name="low_data_mode_title">Datensparmodus</string>
     <string name="library_top_mixes_configure_ai">Konfiguriere KI</string>
@@ -482,7 +480,6 @@
     <string name="copy_reason_search_failed">Suche fehlgeschlagen</string>
     <string name="copy_reason_local_file">lokale Dateien können nicht auf YouTube hochgeladen werden</string>
     <string name="page_not_found_on_youtube">Auf YouTube nicht gefunden</string>
-    <string name="explore">Erkunden</string>
     <string name="local_history">Lokal</string>
     <string name="remote_history">Online</string>
     <string name="charts">Charts</string>
@@ -693,8 +690,6 @@
     <string name="settings_storage_subtitle">Cache, Downloads und Offline-Speicher</string>
     <string name="settings_updates_subtitle">Version, Versionshinweise und Update-Kanal</string>
     <string name="settings_account_subtitle">Anmeldung und Kontosynchronisierung verwalten</string>
-    <string name="stats_unique_songs">Einzigartige Songs</string>
-    <string name="stats_unique_artists">Einzigartige Künstler</string>
     <string name="copy">Kopieren</string>
     <string name="backup_in_progress">Backup wird erstellt</string>
     <string name="restore_in_progress">Wiederherstellung wird durchgeführt</string>

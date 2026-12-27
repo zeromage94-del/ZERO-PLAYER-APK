@@ -23,7 +23,6 @@
     <string name="this_week">Tuần này</string>
     <string name="last_week">Tuần trước</string>
     <string name="search">Tìm kiếm</string>
-    <string name="search_yt_music">Tìm kiếm trên YouTube Music</string>
     <string name="search_library">Tìm kiếm trong thư viện</string>
     <string name="filter_library">Thư viện</string>
     <string name="filter_downloaded">Đã tải xuống</string>
@@ -361,7 +360,6 @@
     <string name="got_it">Hiểu rồi</string>
     <string name="stream_bypass_proxy">Bypass proxy cho các luồng</string>
     <string name="stream_bypass_proxy_desc">Sử dụng địa chỉ IP trực tiếp của bạn để phát lại luồng nhằm tránh lỗi không khớp IP</string>
-    <string name="top_results">Kết quả hàng đầu</string>
     <string name="sort_by_most_played">Phát nhiều nhất</string>
     <string name="no_matching_playlists">Không tìm thấy danh sách phát phù hợp</string>
     <string name="playback_confirmation_required">Cần xác nhận phát lại</string>
@@ -533,7 +531,6 @@
     <string name="onboarding_permission_app_installation_desc">Cài đặt bản cập nhật APK đã tải từ Zero Player.</string>
     <string name="onboarding_permission_bluetooth_scan_title">Quét Bluetooth</string>
     <string name="onboarding_permission_bluetooth_scan_desc">Khám phá thiết bị Cast và phát lại gần đó.</string>
-    <string name="explore">Khám phá</string>
     <string name="local_history">Trên thiết bị</string>
     <string name="remote_history">Từ xa</string>
     <string name="charts">Bảng xếp hạng</string>
@@ -713,8 +710,6 @@
     <string name="quick_picks_display_mode">Chế độ hiển thị chọn nhanh</string>
     <string name="quick_picks_display_mode_card">Thẻ</string>
     <string name="quick_picks_display_mode_list">Danh sách</string>
-    <string name="stats_unique_songs">Bài hát riêng biệt</string>
-    <string name="stats_unique_artists">Nghệ sĩ riêng biệt</string>
     <string name="backup_options_title">Muốn sao lưu cái gì?</string>
     <string name="restore_options_title">Muốn khôi phục cái gì?</string>
     <string name="backup_category_library">Dữ liệu thư viện</string>
@@ -848,7 +843,6 @@
     <string name="about_contributor_translation">Bản dịch của người đóng góp</string>
     <string name="about_license">GIẤY PHÉP</string>
     <string name="about_license_unknown">Giấy phép không xác định</string>
-    <string name="top_albums">Album hàng đầu</string>
     <string name="about_position_developers">Nhà phát triển | Nhóm</string>
     <string name="low_data_mode_description">Giảm sử dụng dữ liệu di động bằng cách sử dụng luồng chất lượng thấp và tắt bộ nhớ đệm phát lại, canvas và tải trước lời bài hát nền trên mạng có đồng hồ</string>
     <string name="backup_category_account_desc">Thông tin đăng nhập YouTube, Spotify, Last.fm, Discord và proxy</string>

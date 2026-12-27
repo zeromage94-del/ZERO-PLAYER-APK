@@ -2,210 +2,116 @@ package re.muwmix.yuma.ui.scaffold
 
 import android.content.Intent
 import android.speech.RecognizerIntent
-import androidx.compose.animation.AnimatedContent
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SearchBarDefaults
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.fastAny
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
-import dev.chrisbanes.haze.HazeState
+import kotlinx.coroutines.launch
+import re.muwmix.yuma.LocalPlayerAwareWindowInsets
 import re.muwmix.yuma.R
-import re.muwmix.yuma.constants.SearchSource
-import re.muwmix.yuma.ui.component.IconButton
-import re.muwmix.yuma.ui.component.TopSearch
-import re.muwmix.yuma.ui.screens.Screens
+import re.muwmix.yuma.constants.AppBarHeight
 import re.muwmix.yuma.ui.screens.search.OnlineSearchResultRoutePrefix
-import re.muwmix.yuma.ui.screens.search.OnlineSearchSortMenu
-import re.muwmix.yuma.ui.utils.backToMain
+import re.muwmix.yuma.ui.screens.search.SearchFieldButton
+import re.muwmix.yuma.ui.screens.search.SearchFieldInput
+import re.muwmix.yuma.ui.screens.search.SearchTypingPage
+import re.muwmix.yuma.ui.theme.YdsInsets
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** O campo de busca sobre as telas: aberto com o teclado, ou parado no topo da página de resultados. */
 @Composable
-fun ScaffoldSearchBarHost(
+internal fun ScaffoldSearchBarHost(
     searchState: ScaffoldSearchState,
     navController: NavHostController,
     navBackStackEntry: NavBackStackEntry?,
-    navigationItems: List<Screens>,
-    searchHazeState: HazeState?,
-    isMiniPlayerVisible: Boolean,
     disableAnimations: Boolean,
     pureBlack: Boolean,
-    blurRadius: Float,
     modifier: Modifier = Modifier,
 ) {
     val voiceSearchLauncher = rememberVoiceSearchLauncher(searchState)
-    val (onlineSearchViewModel, onlineSearchSortState) = rememberOnlineSearchSort(navBackStackEntry)
-    val onlineSearchSort by onlineSearchSortState
-    val currentRoute = navBackStackEntry?.destination?.route
+    val isOnResults = navBackStackEntry?.destination?.route?.startsWith(OnlineSearchResultRoutePrefix) == true
+    val insets = LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Horizontal)
+    val fieldModifier =
+        Modifier
+            .windowInsetsPadding(YdsInsets.stableSystemBars.only(WindowInsetsSides.Top))
+            .windowInsetsPadding(insets)
+            .height(AppBarHeight)
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+    val close = { searchState.onActiveChange(false) }
+    val paneTitle = stringResource(R.string.search)
 
     AnimatedVisibility(
-        visible = searchState.active || currentRoute?.startsWith(OnlineSearchResultRoutePrefix) == true,
-        enter = fadeIn(animationSpec = tween(durationMillis = if (disableAnimations) 0 else 300)),
-        exit = fadeOut(animationSpec = tween(durationMillis = if (disableAnimations) 0 else 200)),
+        visible = searchState.active || isOnResults,
+        enter = fadeIn(animationSpec = tween(durationMillis = if (disableAnimations) 0 else 200)),
+        exit = fadeOut(animationSpec = tween(durationMillis = if (disableAnimations) 0 else 150)),
+        modifier = modifier,
     ) {
-        TopSearch(
-            query = searchState.query,
-            onQueryChange = searchState.onQueryChange,
-            onSearch = searchState.onSearch,
-            active = searchState.active,
-            onActiveChange = searchState.onActiveChange,
-            searchContentDescription = stringResource(R.string.content_desc_search),
-            suggestionsAvailableDescription = stringResource(R.string.content_desc_suggestions_available),
-            placeholder = {
-                Text(
-                    text = stringResource(
-                        when (searchState.searchSource) {
-                            SearchSource.LOCAL -> R.string.search_library
-                            SearchSource.ONLINE -> R.string.search_yt_music
-                        },
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+        if (searchState.active) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .background(if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface)
+                    // A tela de baixo não recebe os toques que caem no vazio desta, nem é lida pelo leitor de tela.
+                    .pointerInput(Unit) {}
+                    .semantics { this.paneTitle = paneTitle },
+            ) {
+                SearchFieldInput(
+                    value = searchState.query,
+                    onValueChange = searchState.onQueryChange,
+                    onSearch = searchState.onSearch,
+                    onBack = close,
+                    onVoiceSearch = {
+                        val intent =
+                            Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                        runCatching { voiceSearchLauncher.launch(intent) }
+                    },
+                    focusRequester = searchState.searchBarFocusRequester,
+                    modifier = fieldModifier,
                 )
-            },
-            leadingIcon = {
-                val iconMotionDuration = if (disableAnimations) 0 else 300
-                IconButton(
-                    onClick = {
-                        if (searchState.active) searchState.onActiveChange(false) else searchState.onActiveChange(true)
-                    },
-                    onLongClick = {
-                        if (!searchState.active && !navigationItems.fastAny { it.route == currentRoute }) navController.backToMain()
-                    },
-                ) {
-                    AnimatedContent(
-                        targetState = searchState.active,
-                        transitionSpec = {
-                            (fadeIn(tween(iconMotionDuration)) + scaleIn(initialScale = 0.8f, animationSpec = tween(iconMotionDuration)))
-                                .togetherWith(fadeOut(tween(iconMotionDuration)) + scaleOut(targetScale = 0.8f, animationSpec = tween(iconMotionDuration)))
-                        },
-                        label = "LeadingIconMorph",
-                    ) { isExpanded ->
-                        if (isExpanded) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_arrow_right),
-                                contentDescription = null,
-                                modifier = Modifier
-                                    .size(22.dp)
-                                    .graphicsLayer(scaleX = -1f),
-                            )
-                        } else {
-                            Icon(painterResource(R.drawable.ic_search), null)
-                        }
-                    }
-                }
-            },
-            trailingIcon = {
-                val iconMotionDuration = if (disableAnimations) 0 else 300
-                AnimatedContent(
-                    targetState = searchState.active,
-                    transitionSpec = {
-                        (fadeIn(tween(iconMotionDuration)) + scaleIn(initialScale = 0.85f, animationSpec = tween(iconMotionDuration)))
-                            .togetherWith(fadeOut(tween(iconMotionDuration)) + scaleOut(targetScale = 0.85f, animationSpec = tween(iconMotionDuration)))
-                    },
-                    label = "TrailingIconMorph",
-                ) { isExpanded ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (isExpanded) {
-                            if (searchState.query.text.isNotEmpty()) {
-                                IconButton(onClick = { searchState.onQueryChange(TextFieldValue("")) }) {
-                                    Icon(painterResource(R.drawable.close), stringResource(R.string.content_desc_clear_search))
-                                }
-                            } else {
-                                IconButton(
-                                    onClick = {
-                                        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                                            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                                        }
-                                        runCatching { voiceSearchLauncher.launch(intent) }
-                                    },
-                                ) {
-                                    Icon(painterResource(R.drawable.mic), stringResource(R.string.voice_search))
-                                }
-                            }
-                            IconButton(
-                                onClick = {
-                                    searchState.onSearchSourceChange(
-                                        if (searchState.searchSource == SearchSource.ONLINE) SearchSource.LOCAL else SearchSource.ONLINE,
-                                    )
-                                },
-                            ) {
-                                Icon(
-                                    painterResource(
-                                        when (searchState.searchSource) {
-                                            SearchSource.LOCAL -> R.drawable.library_music
-                                            SearchSource.ONLINE -> R.drawable.language
-                                        },
-                                    ),
-                                    stringResource(R.string.content_desc_toggle_search_source),
-                                )
-                            }
-                        } else if (onlineSearchViewModel != null) {
-                            OnlineSearchSortMenu(selectedSort = onlineSearchSort, onSortSelected = onlineSearchViewModel::updateSort)
-                        }
-                    }
-                }
-            },
-            modifier = modifier.focusRequester(searchState.searchBarFocusRequester),
-            focusRequester = searchState.searchBarFocusRequester,
-            leftFocusRequester = searchState.tvRailFocusRequester,
-            colors = if (pureBlack && searchState.active) {
-                SearchBarDefaults.colors(
-                    containerColor = Color.Black,
-                    dividerColor = Color.DarkGray,
-                    inputFieldColors = TextFieldDefaults.colors(
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.Gray,
-                        focusedContainerColor = Color.Transparent,
-                        unfocusedContainerColor = Color.Transparent,
-                        cursorColor = Color.White,
-                        focusedIndicatorColor = Color.Transparent,
-                        unfocusedIndicatorColor = Color.Transparent,
-                    ),
+                SearchTypingPage(
+                    query = searchState.query.text,
+                    navController = navController,
+                    onFill = { searchState.onQueryChange(TextFieldValue(it, TextRange(it.length))) },
+                    onSearch = searchState.onSearch,
+                    onClose = close,
                 )
-            } else {
-                SearchBarDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
-            },
-            hazeState = searchHazeState,
-            pureBlack = pureBlack,
-            blurRadius = blurRadius,
-        ) {
-            ScaffoldSearchResults(
-                searchSource = searchState.searchSource,
-                query = searchState.query,
-                onQueryChange = searchState.onQueryChange,
-                onDismiss = { searchState.onActiveChange(false) },
-                navController = navController,
-                isMiniPlayerVisible = isMiniPlayerVisible,
-                disableAnimations = disableAnimations,
-                pureBlack = pureBlack,
+            }
+        } else {
+            SearchFieldButton(
+                text = searchState.query.text,
+                onClick = searchState.openSearch,
+                onBack = navController::navigateUp,
+                onClear = {
+                    searchState.onQueryChange(TextFieldValue())
+                    searchState.openSearch()
+                },
+                focusRequester = searchState.searchBarFocusRequester,
+                leftFocusRequester = searchState.tvRailFocusRequester,
+                modifier = fieldModifier,
             )
         }
     }
+
+    BackHandler(enabled = searchState.active, onBack = close)
 }

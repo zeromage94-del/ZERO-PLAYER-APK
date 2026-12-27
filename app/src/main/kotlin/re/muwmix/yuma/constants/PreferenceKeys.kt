@@ -507,20 +507,6 @@ val QueueLyricsPreloadCountKey = intPreferencesKey("queue_lyrics_preload_count")
 val PlayerVolumeKey = floatPreferencesKey("playerVolume")
 val RepeatModeKey = intPreferencesKey("repeatMode")
 
-val SearchSourceKey = stringPreferencesKey("searchSource")
-
-enum class SearchSource {
-    LOCAL,
-    ONLINE,
-    ;
-
-    fun toggle() =
-        when (this) {
-            LOCAL -> ONLINE
-            ONLINE -> LOCAL
-        }
-}
-
 val VisitorDataKey = stringPreferencesKey("visitorData")
 val DataSyncIdKey = stringPreferencesKey("dataSyncId")
 val InnerTubeCookieKey = stringPreferencesKey("innerTubeCookie")

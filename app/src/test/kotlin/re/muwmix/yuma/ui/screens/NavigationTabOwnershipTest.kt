@@ -49,7 +49,7 @@ class NavigationTabOwnershipTest {
                 "auto_playlist/{playlist}?tab={tab}",
                 "spotify_liked_songs",
                 "youtube_browse/{browseId}?params={params}",
-                "online_search_result/{query}",
+                "search/{encodedQuery}",
                 "history",
             )
         routes.forEach { route -> assertTrue("$route", showsNavigationBar(route, tabs)) }

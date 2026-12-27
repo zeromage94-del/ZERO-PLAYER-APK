@@ -25,7 +25,6 @@
     <string name="this_week">Cette semaine</string>
     <string name="last_week">La semaine dernière</string>
     <string name="search">Rechercher</string>
-    <string name="search_yt_music">Rechercher sur YouTube Music</string>
     <string name="search_library">Rechercher dans la bibliothèque</string>
     <string name="filter_library">Bibliothèque</string>
     <string name="filter_downloaded">Téléchargé</string>
@@ -316,7 +315,6 @@
     <string name="got_it">Compris</string>
     <string name="stream_bypass_proxy">Contourner le proxy pour les flux</string>
     <string name="stream_bypass_proxy_desc">Utilisez votre adresse IP directe pour la lecture en continu afin d\'éviter les problèmes de correspondance d\'adresses IP</string>
-    <string name="top_results">Meilleurs Résultats</string>
     <string name="pause_on_device_mute">Mettre en pause lorsque le volume de l\'appareil est à 0</string>
     <string name="auto_start_on_bluetooth">Démarrage automatique lors de la connexion Bluetooth</string>
     <string name="preload_queue_lyrics">Précharger les paroles de la file d\'attente</string>
@@ -537,7 +535,6 @@
     <string name="add_another_account">Ajouter un autre compte</string>
     <string name="unsaved_account_dialog_title">Compte non enregistré</string>
     <string name="enable_youlyplus_lyrics">Activer les paroles de YouLyPlus</string>
-    <string name="explore">Explorer</string>
     <string name="local_history">Locale</string>
     <string name="remote_history">Distant</string>
     <string name="charts">Graphiques</string>
@@ -721,8 +718,6 @@
     <string name="quick_picks_display_mode">Mode d\'affichage « Sélection Rapide »</string>
     <string name="quick_picks_display_mode_card">Fiche</string>
     <string name="quick_picks_display_mode_list">Liste</string>
-    <string name="stats_unique_songs">Titres Uniques</string>
-    <string name="stats_unique_artists">Artistes Uniques</string>
     <string name="backup_options_title">Que faut-il sauvegarder ?</string>
     <string name="restore_options_title">Que faut-il restaurer ?</string>
     <string name="backup_category_library">Données de la bibliothèque</string>
@@ -861,7 +856,6 @@
     <string name="storage_clear_downloads_progress">Suppression des téléchargements... %1$d %%</string>
     <string name="storage_clear_image_cache_progress">Effacement du cache d\'images... %1$d %%</string>
     <string name="storage_cache_clear_warning">Laissez Zero Player ouvert pendant la suppression des fichiers de cache.</string>
-    <string name="top_albums">Meilleurs Albums</string>
     <string name="restore_invalid_file">Le fichier sélectionné n\'est pas une archive de sauvegarde valide.</string>
     <string name="about_contributor_translation">Traduction par un Contributeur</string>
     <string name="block_artist">Bloquer l\'artiste</string>

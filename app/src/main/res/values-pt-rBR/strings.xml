@@ -25,7 +25,6 @@
     <string name="this_week">Esta semana</string>
     <string name="last_week">Semana passada</string>
     <string name="search">Buscar</string>
-    <string name="search_yt_music">Pesquisar no YouTube Music</string>
     <string name="search_library">Pesquisar na biblioteca</string>
     <string name="filter_library">Biblioteca</string>
     <string name="filter_downloaded">Baixadas</string>
@@ -38,7 +37,6 @@
     <string name="filter_community_playlists">Playlists da comunidade</string>
     <string name="filter_featured_playlists">Playlists em destaque</string>
     <string name="no_results_found">Nenhum resultado encontrado</string>
-    <string name="top_results">Principais resultados</string>
     <string name="play_all">Tocar tudo</string>
     <string name="cached">Em cache</string>
     <string name="local_files">Arquivos locais</string>
@@ -581,7 +579,6 @@
     <string name="system_equalizer_not_found">Sistema de equalização não encontrado nesse dispositivo</string>
     <string name="immersive_mode">Modo imersivo</string>
     <string name="home_screen_provider">Tela principal</string>
-    <string name="explore">Explorar</string>
     <string name="suggestions">Sugestões</string>
     <string name="local_history">Local</string>
     <string name="history_local_summary">Reproduzidas neste dispositivo</string>
@@ -833,9 +830,6 @@
     <string name="settings_storage_subtitle">Cache, downloads e armazenamento offline</string>
     <string name="settings_updates_subtitle">Versão, notas de versão e canal de atualização</string>
     <string name="settings_account_subtitle">Entre e gerencie a sincronização da conta</string>
-    <string name="top_albums">Principais álbuns</string>
-    <string name="stats_unique_songs">Músicas únicas</string>
-    <string name="stats_unique_artists">Artistas únicos</string>
     <string name="copy">Copiar</string>
     <string name="backup_in_progress">Backup em andamento</string>
     <string name="restore_in_progress">Restauração em andamento</string>
@@ -1245,7 +1239,6 @@
     <string name="crash_report_app_crashed">O app parou</string>
     <string name="crash_report_device_info">Informações do aparelho</string>
     <string name="crash_report_stack_trace">Rastreamento da pilha</string>
-    <string name="search_section_other">Outros</string>
     <string name="audio_lab_title">Audio Lab</string>
     <string name="audio_lab_subtitle">Equalizador, áudio espacial e efeitos DSP</string>
     <string name="audio_lab_fx_title">Efeitos de áudio</string>
@@ -2033,14 +2026,12 @@
     <string name="content_desc_increase_tempo">Aumentar velocidade</string>
     <string name="content_desc_select_language">Selecionar idioma de tradução</string>
     <string name="content_desc_clear_search">Limpar busca</string>
-    <string name="content_desc_toggle_search_source">Alternar origem da busca</string>
     <string name="content_desc_expand">Expandir</string>
     <string name="content_desc_collapse">Recolher</string>
     <string name="content_desc_close_search">Fechar busca</string>
     <string name="content_desc_lock_playlist">Travar ordem da playlist</string>
     <string name="content_desc_unlock_playlist">Destravar ordem da playlist</string>
     <string name="content_desc_reorder_track">Reordenar faixa</string>
-    <string name="content_desc_sort_filter">Ordenar e filtrar</string>
     <string name="content_desc_back">Voltar</string>
     <string name="content_desc_open_signal_path">Detalhes do caminho de áudio</string>
     <string name="player_timer">Timer</string>
@@ -2106,4 +2097,18 @@
         <item quantity="many">%1$d músicas vieram do YouTube. Procurar em FLAC.</item>
         <item quantity="other">%1$d músicas vieram do YouTube. Procurar em FLAC.</item>
     </plurals>
+    <string name="search_hint">Músicas, artistas, álbuns…</string>
+    <string name="search_type_top">Principais</string>
+    <string name="search_in_library">Na sua biblioteca</string>
+    <string name="search_recent">Buscas recentes</string>
+    <string name="search_intro_title">Uma busca só, em todo lugar</string>
+    <string name="search_intro_detail">Sua biblioteca, YouTube Music e Spotify juntos. Também dá para colar o link de uma playlist ou de um álbum do Spotify.</string>
+    <string name="search_open_spotify_playlist">Abrir playlist do Spotify</string>
+    <string name="search_open_spotify_album">Abrir álbum do Spotify</string>
+    <string name="search_fill">Editar esta busca</string>
+    <string name="search_source_failed">%1$s não respondeu.</string>
+    <string name="search_suggested_songs">Músicas sugeridas</string>
+    <string name="search_suggested_artists">Artistas sugeridos</string>
+    <string name="search_trending_albums">Álbuns em alta</string>
+    <string name="search_discovery_failed">Você ainda pode buscar o que quiser.</string>
 </resources>

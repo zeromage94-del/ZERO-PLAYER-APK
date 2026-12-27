@@ -27,12 +27,11 @@ import re.muwmix.yuma.ui.screens.moodandgenres.MoodAndGenresScreen
 import re.muwmix.yuma.ui.screens.newrelease.NewReleaseScreen
 import re.muwmix.yuma.ui.screens.news.NewsScreen
 import re.muwmix.yuma.ui.screens.news.ViewNewsScreen
-import re.muwmix.yuma.ui.screens.search.OnlineSearchResult
 import re.muwmix.yuma.ui.screens.search.OnlineSearchResultArgument
 import re.muwmix.yuma.ui.screens.search.OnlineSearchResultRoute
+import re.muwmix.yuma.ui.screens.search.SearchResultsScreen
 import re.muwmix.yuma.ui.screens.search.SearchScreen
 import re.muwmix.yuma.ui.state.UpdateState
-
 
 @OptIn(ExperimentalMaterial3Api::class)
 fun NavGraphBuilder.navigationBuilder(
@@ -123,7 +122,7 @@ fun NavGraphBuilder.navigationBuilder(
                 },
             ),
     ) {
-        OnlineSearchResult(navController)
+        SearchResultsScreen(navController)
     }
 
     mediaNavigationRoutes(navController, scrollBehavior)

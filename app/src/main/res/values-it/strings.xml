@@ -25,7 +25,6 @@
     <string name="this_week">Questa settimana</string>
     <string name="last_week">La settimana scorsa</string>
     <string name="search">Cerca</string>
-    <string name="search_yt_music">Cerca su YouTube Music</string>
     <string name="search_library">Cerca nella libreria</string>
     <string name="filter_library">Libreria</string>
     <string name="filter_downloaded">Scaricati</string>
@@ -275,7 +274,6 @@
     <string name="permission_status_allowed">Consentito</string>
     <string name="next">Successivo</string>
     <string name="allow">Consenti</string>
-    <string name="top_results">Risultati principali</string>
     <string name="change_playlist_cover">Cambia la copertina della playlist</string>
     <string name="refetch">Ricarica</string>
     <string name="tempo">Velocità</string>
@@ -778,7 +776,6 @@
     <string name="no_matching_downloads">Nessuna corrispondenza</string>
     <string name="remove_download_confirm">Sei sicuro di voler eliminare l\'oggetto di questo download? Questa azione è irreversibile.</string>
     <string name="remove_download_section_confirm">Sei sicuro di voler eliminare tutti i download in questa sezione? Questa azione è irreversibile.</string>
-    <string name="explore">Esplora</string>
     <string name="local_history">Locale</string>
     <string name="remote_history">Remoto</string>
     <string name="charts">Grafici</string>
@@ -960,8 +957,6 @@
     <string name="restore_step_restarting">Riavviando app</string>
     <string name="lyrics_share_background_dim_value">%1$d%%</string>
     <string name="suggestions">Suggerimenti</string>
-    <string name="stats_unique_songs">Canzoni che potrebbero piacerti</string>
-    <string name="stats_unique_artists">Artisti che potrebbero piacerti</string>
     <plurals name="n_track">
         <item quantity="one">%d brano</item>
         <item quantity="many">%d brani</item>
@@ -1056,7 +1051,6 @@
     <string name="settings_storage_subtitle">Cache, download e archiviazione offline</string>
     <string name="settings_updates_subtitle">Versione, note di rilascio e canale di aggiornamento</string>
     <string name="settings_account_subtitle">Accedi e gestisci la sincronizzazione</string>
-    <string name="top_albums">Top Album</string>
     <string name="backup_options_title">Cosa vuoi backuppare?</string>
     <string name="restore_options_title">Cosa vuoi ripristinare?</string>
     <string name="backup_category_library">Dati Libreria</string>
@@ -1142,7 +1136,6 @@
     <string name="crash_report_app_crashed">Applicazione crashata</string>
     <string name="crash_report_device_info">Info dispositivo</string>
     <string name="crash_report_stack_trace">Traccia dello Stack</string>
-    <string name="search_section_other">Altro</string>
     <string name="settings_po_token_subtitle">Verifica della riproduzione e dati dei visitatori</string>
     <string name="audio_lab_title">Audio Lab</string>
     <string name="audio_lab_subtitle">Equalizzatore e audio spaziale</string>

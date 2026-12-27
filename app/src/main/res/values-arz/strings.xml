@@ -24,7 +24,6 @@
     <string name="this_week">الأسبوع ده</string>
     <string name="last_week">الأسبوع اللي فات</string>
     <string name="search">البحث</string>
-    <string name="search_yt_music">دور في يوتيوب ميوزك…</string>
     <string name="search_library">دور في المكتبة…</string>
     <string name="filter_library">المكتبة</string>
     <string name="filter_downloaded">متنزلة</string>
@@ -37,7 +36,6 @@
     <string name="filter_community_playlists">قايمات الناس</string>
     <string name="filter_featured_playlists">قايمات مميزة</string>
     <string name="no_results_found">مفيش نتايج لقيناها</string>
-    <string name="top_results">أهم النتايج</string>
     <string name="retry">جرب تاني</string>
     <string name="liked_songs">أغاني عجبتك</string>
     <string name="downloaded_songs">الأغاني المتنزلة</string>
@@ -102,5 +100,4 @@
     <string name="remove_from_history">شيل من السجل</string>
     <string name="remove_from_playlist">شيل من القايمة</string>
     <string name="remove_from_queue">شيل من الدور</string>
-    <string name="explore">استكشف</string>
 </resources>

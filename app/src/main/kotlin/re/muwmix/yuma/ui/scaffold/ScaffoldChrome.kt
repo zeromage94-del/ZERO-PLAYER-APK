@@ -81,12 +81,8 @@ internal fun ScaffoldTopBarChrome(
             searchState = appState.searchState,
             navController = navController,
             navBackStackEntry = appState.navBackStackEntry,
-            navigationItems = appState.navigationItems,
-            searchHazeState = scaffoldHazeState.effectiveSearchHazeState,
-            isMiniPlayerVisible = appState.isMiniPlayerVisible,
             disableAnimations = disableAnimations,
             pureBlack = pureBlack,
-            blurRadius = appState.blurRadius,
             modifier = Modifier.align(Alignment.TopCenter),
         )
     }

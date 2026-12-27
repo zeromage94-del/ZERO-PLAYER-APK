@@ -23,7 +23,6 @@
     <string name="this_week">今週</string>
     <string name="last_week">先週</string>
     <string name="search">検索</string>
-    <string name="search_yt_music">YouTube Musicを検索</string>
     <string name="search_library">ライブラリを検索</string>
     <string name="filter_library">ライブラリ</string>
     <string name="filter_downloaded">ダウンロード済み</string>
@@ -36,7 +35,6 @@
     <string name="filter_community_playlists">コミュニティのプレイリスト</string>
     <string name="filter_featured_playlists">注目のプレイリスト</string>
     <string name="no_results_found">結果が見つからない</string>
-    <string name="top_results">上位の結果</string>
     <string name="play_all">すべて再生</string>
     <string name="cached">キャッシュ済み</string>
     <string name="local_files">ローカルファイル</string>
@@ -694,7 +692,6 @@
     <string name="good_afternoon">こんにちは</string>
     <string name="good_evening">こんばんは</string>
     <string name="good_night">おやすみ</string>
-    <string name="explore">探索</string>
     <string name="suggestions">おすすめ</string>
     <string name="local_history">ローカル</string>
     <string name="history_local_summary">この端末で再生</string>
@@ -944,9 +941,6 @@
     <string name="settings_storage_subtitle">キャッシュ、ダウンロード、オフラインストレージ</string>
     <string name="settings_updates_subtitle">バージョン、リリースノート、更新チャンネル</string>
     <string name="settings_account_subtitle">ログインとアカウント同期を管理</string>
-    <string name="top_albums">トップアルバム</string>
-    <string name="stats_unique_songs">ユニーク曲数</string>
-    <string name="stats_unique_artists">ユニークアーティスト数</string>
     <string name="copy">コピー</string>
     <string name="backup_in_progress">バックアップ中</string>
     <string name="restore_in_progress">復元中</string>

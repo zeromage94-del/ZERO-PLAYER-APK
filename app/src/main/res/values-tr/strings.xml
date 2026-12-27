@@ -24,7 +24,6 @@
     <string name="this_week">Bu hafta</string>
     <string name="last_week">Geçen hafta</string>
     <string name="search">Ara</string>
-    <string name="search_yt_music">YouTube Müzik\'te ara</string>
     <string name="search_library">Kütüphanede ara</string>
     <string name="filter_library">Kütüphane</string>
     <string name="filter_downloaded">İndirilenler</string>
@@ -277,7 +276,6 @@
     <string name="disable_animations">Animasyonları devre dışı bırak</string>
     <string name="disable_animations_desc">Çoğu uygulama animasyonunu devre dışı bırakın. Düşük özellikli cihazlar için önerilir</string>
     <string name="pause_on_device_mute">Cihaz ses seviyesi 0 olduğunda duraklat</string>
-    <string name="top_results">En İyi Sonuçlar</string>
     <string name="play_all">Hepsini oynat</string>
     <string name="cached">Önbellekte</string>
     <string name="local_files">Yerel Dosyalar</string>
@@ -356,7 +354,6 @@
     <string name="unhide_playlist">Oynatma listesini saklama</string>
     <string name="show_hidden_playlists">Gizleneni göster</string>
     <string name="hide_playlist_confirm">\"%1$s\" kütüphaneden saklamak istermisiniz?</string>
-    <string name="explore">Keşfet</string>
     <string name="local_history">Yerel</string>
     <string name="remote_history">Uzaktan</string>
     <string name="charts">Grafikler</string>

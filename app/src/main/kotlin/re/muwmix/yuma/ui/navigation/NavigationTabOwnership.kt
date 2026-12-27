@@ -1,6 +1,7 @@
 package re.muwmix.yuma.ui.navigation
 
 import re.muwmix.yuma.ui.screens.Screens
+import re.muwmix.yuma.ui.screens.search.OnlineSearchResultRoutePrefix
 
 /** A aba acesa: a da rota ou, nas páginas abertas a partir de uma aba, a última aba visitada. */
 internal fun selectedTab(
@@ -21,7 +22,7 @@ private val BrowseRoutes =
         Screens.MoodAndGenres.route,
     )
 
-private val BrowsePrefixes = listOf("browse/", "youtube_browse/", "online_search_result")
+private val BrowsePrefixes = listOf("browse/", "youtube_browse/", OnlineSearchResultRoutePrefix)
 
 /** As abas e as páginas de música (álbum, playlist, artista, listas). Configurações, conta e login ficam sem barra. */
 internal fun showsNavigationBar(

@@ -23,7 +23,6 @@
     <string name="this_week">这周</string>
     <string name="last_week">上周</string>
     <string name="search">搜索</string>
-    <string name="search_yt_music">从YT Music中搜索…</string>
     <string name="search_library">从库中搜索…</string>
     <string name="filter_library">媒体库</string>
     <string name="filter_downloaded">已下载</string>
@@ -293,7 +292,6 @@
     <string name="eq_import_success">已导入%1$d个配置文件</string>
     <string name="size_used">%s已使用</string>
     <string name="change_playlist_cover">更改播放列表封面</string>
-    <string name="top_results">最佳匹配</string>
     <string name="random_theme_on_startup">启动时随机主题</string>
     <string name="random_theme_on_startup_desc">每次启动应用时随机应用一套配色方案</string>
     <string name="stream_bypass_proxy">流媒体绕过代理</string>
@@ -338,7 +336,6 @@
     <string name="open_account_before_extract">提取前请先打开并登录 youtube.com/account</string>
     <string name="token_copied">令牌已复制到剪贴板</string>
     <string name="extracting_from_url">正在从 URL 提取令牌…</string>
-    <string name="explore">浏览</string>
     <string name="local_history">本地</string>
     <string name="remote_history">远程</string>
     <string name="charts">排行榜</string>

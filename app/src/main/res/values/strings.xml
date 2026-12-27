@@ -32,7 +32,6 @@
     <string name="this_week">This week</string>
     <string name="last_week">Last week</string>
     <string name="search">Search</string>
-    <string name="search_yt_music">Search YouTube Music</string>
     <string name="search_library">Search library</string>
     <string name="filter_library">Library</string>
     <string name="filter_downloaded">Downloaded</string>
@@ -53,7 +52,6 @@
     </string-array>
     <string name="filter_featured_playlists">Featured playlists</string>
     <string name="no_results_found">No results found</string>
-    <string name="top_results">Top Results</string>
     <string name="play_all">Play all</string>
     <string name="cached">Cached</string>
     <string name="local_files">Local Files</string>
@@ -821,7 +819,6 @@
     <string name="no_matching_downloads">No matching downloads</string>
     <string name="remove_download_confirm">Are you sure you want to remove this downloaded item? This action cannot be undone.</string>
     <string name="remove_download_section_confirm">Are you sure you want to remove all downloads in this section? This action cannot be undone.</string>
-    <string name="explore">Explore</string>
     <string name="suggestions">Suggestions</string>
     <string name="local_history">Local</string>
     <string name="history_local_summary">Played on this device</string>
@@ -1087,9 +1084,6 @@
     <string name="settings_storage_subtitle">Cache, downloads, and offline storage</string>
     <string name="settings_updates_subtitle">Version, release notes, and update channel</string>
     <string name="settings_account_subtitle">Sign in and manage account sync</string>
-    <string name="top_albums">Top Albums</string>
-    <string name="stats_unique_songs">Unique Songs</string>
-    <string name="stats_unique_artists">Unique Artists</string>
     <string name="copy">Copy</string>
     <string name="backup_in_progress">Backup in progress</string>
     <string name="restore_in_progress">Restore in progress</string>
@@ -1208,7 +1202,6 @@
     <string name="crash_report_app_crashed">Application crashed</string>
     <string name="crash_report_device_info">Device info</string>
     <string name="crash_report_stack_trace">Stack trace</string>
-    <string name="search_section_other">Other</string>
 
     <!-- AudioLab & Stage DSP -->
     <string name="audio_lab_title">Audio Lab</string>
@@ -2037,14 +2030,12 @@
     <string name="content_desc_increase_tempo">Increase tempo</string>
     <string name="content_desc_select_language">Select translation language</string>
     <string name="content_desc_clear_search">Clear search</string>
-    <string name="content_desc_toggle_search_source">Switch search source</string>
     <string name="content_desc_expand">Expand</string>
     <string name="content_desc_collapse">Collapse</string>
     <string name="content_desc_close_search">Close search</string>
     <string name="content_desc_lock_playlist">Lock playlist order</string>
     <string name="content_desc_unlock_playlist">Unlock playlist order</string>
     <string name="content_desc_reorder_track">Reorder track</string>
-    <string name="content_desc_sort_filter">Sort and filter</string>
     <string name="content_desc_back">Back</string>
     <string name="content_desc_open_signal_path">Audio signal path details</string>
     <string name="player_timer">Timer</string>
@@ -2109,4 +2100,18 @@
         <item quantity="one">%1$d song came from YouTube. Look for it in FLAC.</item>
         <item quantity="other">%1$d songs came from YouTube. Look for them in FLAC.</item>
     </plurals>
+    <string name="search_hint">Songs, artists, albums…</string>
+    <string name="search_type_top">Top</string>
+    <string name="search_in_library">In your library</string>
+    <string name="search_recent">Recent searches</string>
+    <string name="search_intro_title">Search once, find everywhere</string>
+    <string name="search_intro_detail">Your library, YouTube Music and Spotify together. You can also paste a Spotify playlist or album link.</string>
+    <string name="search_open_spotify_playlist">Open Spotify playlist</string>
+    <string name="search_open_spotify_album">Open Spotify album</string>
+    <string name="search_fill">Edit this search</string>
+    <string name="search_source_failed">%1$s didn’t respond.</string>
+    <string name="search_suggested_songs">Suggested songs</string>
+    <string name="search_suggested_artists">Suggested artists</string>
+    <string name="search_trending_albums">Trending albums</string>
+    <string name="search_discovery_failed">You can still search for what you want.</string>
 </resources>

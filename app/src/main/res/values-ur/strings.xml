@@ -24,7 +24,6 @@
     <string name="this_week">اس ہفتے</string>
     <string name="last_week">پچھلے ہفتے</string>
     <string name="search">تلاش کریں</string>
-    <string name="search_yt_music">یوٹیوب میوسک پر تلاش کریں</string>
     <string name="search_library">فہرست میں تلاش کریں</string>
     <string name="filter_library">فہرست</string>
     <string name="filter_downloaded">ڈائونلوڈ کردہ</string>
@@ -37,7 +36,6 @@
     <string name="filter_community_playlists">سماجی مجموعہ گیت</string>
     <string name="filter_featured_playlists">نمایاں مجموعہ گیت</string>
     <string name="no_results_found">کوئ نتیجہ میسر نہیں</string>
-    <string name="top_results">اہم نتائج</string>
     <string name="play_all">سب سنیں</string>
     <string name="cached">کیش شدہ</string>
     <string name="local_files">مقامی فائلیں</string>

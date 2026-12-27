@@ -23,7 +23,6 @@
     <string name="this_week">이번 주</string>
     <string name="last_week">지난주</string>
     <string name="search">검색</string>
-    <string name="search_yt_music">YouTube Music 검색</string>
     <string name="search_library">보관함 검색</string>
     <string name="filter_library">보관함</string>
     <string name="filter_downloaded">오프라인 저장한 음악</string>
@@ -36,7 +35,6 @@
     <string name="filter_community_playlists">커뮤니티 재생목록</string>
     <string name="filter_featured_playlists">추천 재생목록</string>
     <string name="no_results_found">검색 결과가 없습니다.</string>
-    <string name="top_results">가장 일치하는 검색결과</string>
     <string name="other_versions">다른 버전</string>
     <string name="liked_songs">좋아요 표시한 음악</string>
     <string name="downloaded_songs">오프라인 저장한 음악</string>
@@ -529,7 +527,6 @@
     <string name="no_hidden_playlists">숨겨진 재생목록이 존재하지 않습니다.</string>
     <string name="unhide">숨기기 해제</string>
     <string name="enable_youlyplus_lyrics">YouLyPlus 자막 활성화</string>
-    <string name="explore">둘러보기</string>
     <string name="local_history">기기 재생 기록</string>
     <string name="history_local_summary">이 기기에서 재생됨</string>
     <string name="history_remote_summary">YouTube Music에서 동기화됨</string>
@@ -734,8 +731,6 @@
     <string name="settings_storage_subtitle">캐시, 다운로드 및 오프라인 저장소 설정</string>
     <string name="settings_updates_subtitle">버전 확인, 업데이트 노트 및 릴리즈 채널 관리</string>
     <string name="settings_account_subtitle">로그인 및 계정 동기화 설정</string>
-    <string name="stats_unique_songs">감상한 곡</string>
-    <string name="stats_unique_artists">감상한 아티스트</string>
     <string name="copy">복사</string>
     <string name="backup_in_progress">백업 진행 중</string>
     <string name="restore_in_progress">복원 진행 중</string>
@@ -840,7 +835,6 @@
     <string name="storage_clear_downloads_progress">오프라인 저장한 음악 삭제 중...%1$d%%</string>
     <string name="storage_clear_image_cache_progress">이미지 캐시 삭제 중...%1$d%%</string>
     <string name="storage_cache_clear_warning">정말로 캐시 데이터를 모두 삭제하시겠습니까? (이 작업은 되돌릴 수 없습니다.)</string>
-    <string name="top_albums">인기 앨범</string>
     <string name="restore_invalid_file">유효하지 않은 백업 파일입니다.</string>
     <string name="restore_missing_content">백업 데이터의 일부 내용이 누락되었습니다.</string>
     <string name="restore_corrupted">손상된 백업 파일입니다.</string>

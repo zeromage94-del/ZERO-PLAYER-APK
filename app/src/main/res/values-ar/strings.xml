@@ -28,7 +28,6 @@
     <string name="this_week">هذا الاسبوع</string>
     <string name="last_week">الأسبوع الماضي</string>
     <string name="search">البحث</string>
-    <string name="search_yt_music">البحث في YouTube Music</string>
     <string name="search_library">ابحث في المكتبة…</string>
     <string name="filter_library">المكتبة</string>
     <string name="filter_downloaded">تم التنزيل</string>
@@ -289,11 +288,9 @@
     <string name="playback_confirmation_required">يُلزم تأكيد المشغل</string>
     <string name="playback_login_refresh_required">تحديث تسجيل الدخول إلى YouTube Music</string>
     <string name="playback_requires_youtube_music_login_refresh">قم بتحديث بيانات تسجيل الدخول الخاصة بك على YouTube Music، ثم عد إلى Zero Player</string>
-    <string name="top_results">أفضل النتائج</string>
     <string name="play_all">تشغيل الكل</string>
     <string name="cached">مخزن مؤقتًا</string>
     <string name="local_files">ملفات الجهاز</string>
-    <string name="explore">تصفح</string>
     <string name="local_history">على الجهاز</string>
     <string name="remote_history">عن بعد</string>
     <string name="charts">القوائم</string>

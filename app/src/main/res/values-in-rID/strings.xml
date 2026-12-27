@@ -23,7 +23,6 @@
     <string name="this_week">Minggu ini</string>
     <string name="last_week">Minggu lalu</string>
     <string name="search">Telusuri</string>
-    <string name="search_yt_music">Telusuri YouTube Music</string>
     <string name="search_library">Telusuri koleksi</string>
     <string name="filter_library">Koleksi</string>
     <string name="filter_downloaded">Diunduh</string>
@@ -36,7 +35,6 @@
     <string name="filter_community_playlists">Playlist komunitas</string>
     <string name="filter_featured_playlists">Playlist unggulan</string>
     <string name="no_results_found">Tidak ada hasil yang ditemukan</string>
-    <string name="top_results">Hasil Teratas</string>
     <string name="other_versions">Versi lainnya</string>
     <string name="liked_songs">Lagu yang disukai</string>
     <string name="downloaded_songs">Lagu yang diunduh</string>
@@ -753,7 +751,6 @@
     <string name="lyrics_provider_desc">Pilih penyedia untuk mengambil lirik</string>
     <string name="disable_player_cover_animations">Nonaktifkan animasi sampul</string>
     <string name="disable_player_cover_animations_desc">Nonaktifkan pantulan sampul saat putar/jeda dan pergantian lagu</string>
-    <string name="explore">Jelajahi</string>
     <string name="suggestions">Saran</string>
     <string name="local_history">Lokal</string>
     <string name="history_local_summary">Diputar di perangkat ini</string>
@@ -1006,9 +1003,6 @@
     <string name="settings_storage_subtitle">Cache, unduhan, dan penyimpanan offline</string>
     <string name="settings_updates_subtitle">Versi, catatan rilis, dan channel pembaruan</string>
     <string name="settings_account_subtitle">Masuk dan kelola sinkronisasi akun</string>
-    <string name="top_albums">Album Teratas</string>
-    <string name="stats_unique_songs">Lagu Unik</string>
-    <string name="stats_unique_artists">Artis Unik</string>
     <string name="copy">Salin</string>
     <string name="backup_in_progress">Pencadangan sedang berlangsung</string>
     <string name="restore_in_progress">Pemulihan sedang berlangsung</string>
@@ -1103,7 +1097,6 @@
     <string name="remove_download_confirm">Apakah Anda yakin ingin menghapus item yang diunduh ini? Tindakan ini tidak dapat diurungkan.</string>
     <string name="remove_download_section_confirm">Apakah Anda yakin ingin menghapus semua unduhan di bagian ini? Tindakan ini tidak dapat diurungkan.</string>
     <string name="crash_report_device_info">Info perangkat</string>
-    <string name="search_section_other">Lainnya</string>
     <plurals name="n_track">
         <item quantity="other">%d lagu</item>
     </plurals>
