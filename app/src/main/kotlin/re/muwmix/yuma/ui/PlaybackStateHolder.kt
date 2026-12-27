@@ -156,12 +156,13 @@ class PlaybackStateHolder(
         coroutineScope.launch {
             connectionFlow
                 .filterNotNull()
-                .flatMapLatest { it.playbackState }
-                .collect { playbackState ->
+                .flatMapLatest { connection -> combine(connection.playbackState, connection.isPlaying, ::Pair) }
+                .collect { (playbackState, isPlaying) ->
                     val realDuration = audioPlayerProvider()?.duration?.takeIf { it > 0L && it != C.TIME_UNSET }
                     updateUiState { current ->
                         current.copy(
-                            isLoading = playbackState == Player.STATE_BUFFERING,
+                            // Pausada, a música não está carregando: o botão tem de aceitar o toque.
+                            isLoading = isPlaying && playbackState == Player.STATE_BUFFERING,
                             isReady = playbackState == Player.STATE_READY,
                             durationMs = if (realDuration != null && current.durationMs <= 0L) realDuration else current.durationMs,
                         )
@@ -247,11 +248,18 @@ class PlaybackStateHolder(
 
     fun togglePlayPause() {
         val player = audioPlayerProvider() ?: return
+        val connection = playerConnectionProvider()
+        if (connection?.error?.value != null) {
+            connection.dismissPlaybackError()
+            player.prepare()
+            player.play()
+            return
+        }
         if (player.playbackState == Player.STATE_BUFFERING) {
             if (player.playWhenReady) {
                 player.pause()
             } else {
-                playerConnectionProvider()?.service?.forceRevivePlayback()
+                connection?.service?.forceRevivePlayback()
             }
             return
         }

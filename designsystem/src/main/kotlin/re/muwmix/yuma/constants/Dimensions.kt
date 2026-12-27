@@ -18,15 +18,15 @@ const val CONTENT_TYPE_SONG = 2
 const val CONTENT_TYPE_ARTIST = 3
 const val CONTENT_TYPE_ALBUM = 4
 const val CONTENT_TYPE_PLAYLIST = 5
-val FloatingToolbarHeight = 56.dp
-val FloatingToolbarHorizontalPadding = 16.dp
+val FloatingToolbarHeight = 60.dp
+val FloatingToolbarHorizontalPadding = 12.dp
 val FloatingToolbarBottomPadding = 8.dp
 
 // --- Navigation Bar Tokens (Telegram-inspired) ---
 // Bar shell geometry
-val NavigationBarHeight = 56.dp
-val NavigationBarMaxWidth = 392.dp
-val NavigationBarCornerRadius = 28.dp
+val NavigationBarHeight = 60.dp
+val NavigationBarMaxWidth = 480.dp
+val NavigationBarCornerRadius = 30.dp
 val NavigationBarInnerPaddingHorizontal = 4.dp
 
 // Bar shadow
@@ -43,24 +43,23 @@ const val NavigationBarVisibilityDurationMs = 380
 // Tab slots and content
 val NavigationTabSlotPaddingHorizontal = 0.dp
 val NavigationTabSlotPaddingVertical = 2.dp
-val NavigationTabIconSize = 22.dp
-val NavigationTabLabelSize = 11.sp
+val NavigationTabIconSize = 24.dp
+val NavigationTabLabelSize = 12.sp
+val NavigationTabLabelLineHeight = 16.sp
+val NavigationTabActivityDotSize = 6.dp
 val NavigationTabLabelTopPadding = 1.dp
 val NavigationTabContentPaddingVertical = 2.dp
 const val NavigationTabPressedScale = 0.95f
-const val NavigationTabSelectorVisibleThreshold = 0.001f
 
 // Tab selector island
 const val NavigationTabSelectorAlpha = 0.09f
-const val NavigationTabSelectorInitialScale = 0.85f
-const val NavigationTabSelectionDurationMs = 320
 const val NavigationTabContentDurationMs = 250
 
 // Overflow menu slot
 
 
 val MiniPlayerHeight = 64.dp
-val MiniPlayerBottomSpacing = 4.dp // Space between MiniPlayer and NavigationBar
+val MiniPlayerBottomSpacing = 8.dp // Space between MiniPlayer and NavigationBar
 val AppBarHeight = 64.dp
 
 val ListItemHeight = 72.dp

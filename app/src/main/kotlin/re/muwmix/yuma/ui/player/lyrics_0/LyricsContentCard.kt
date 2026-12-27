@@ -142,6 +142,8 @@ fun LyricsContentCard(
                     .padding(vertical = 12.dp),
                 contentAlignment = Alignment.Center,
             ) {
+                // Lido antes do tema interno, que trocaria o dourado pela cor padrão do Material.
+                val accentColor = PlayerColors.accent
                 val darkScheme = darkColorScheme()
                 MaterialTheme(colorScheme = darkScheme) {
                     CompositionLocalProvider(
@@ -157,7 +159,7 @@ fun LyricsContentCard(
                                 state = state,
                                 playbackProgress = playbackProgress,
                                 durationMs = state.durationMs,
-                                accentColor = PlayerColors.accent,
+                                accentColor = accentColor,
                                 slideOffset = { 1f },
                                 onSeek = onSeek,
                                 onSeekStarted = onSeekStarted,

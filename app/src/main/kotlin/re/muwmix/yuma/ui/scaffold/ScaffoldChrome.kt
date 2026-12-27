@@ -29,6 +29,7 @@ internal fun ScaffoldNavigationRailChrome(
         active = appState.searchState.active,
         currentRoute = appState.currentRoute,
         navigationItems = appState.navigationItems,
+        selectedTab = appState.selectedTab,
         topLevelScreens = appState.topLevelScreens,
         navBackStackEntry = appState.navBackStackEntry,
         disableAnimations = disableAnimations,

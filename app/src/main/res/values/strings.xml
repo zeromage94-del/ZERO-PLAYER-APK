@@ -2102,4 +2102,7 @@
     <string name="playing_from_album">Playing from album</string>
     <string name="signal_flac_unavailable">FLAC unavailable</string>
     <string name="signal_offline">Offline</string>
+    <string name="mini_player_open">Open player</string>
+    <string name="mini_player_loading">Loading…</string>
+    <string name="mini_player_failed">Couldn’t play</string>
 </resources>

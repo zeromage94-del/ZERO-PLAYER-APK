@@ -7,12 +7,14 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -25,6 +27,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import dev.chrisbanes.haze.HazeInput
@@ -44,20 +50,14 @@ import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.glassStroke
 
 internal object NavBarColors {
-    @Composable
-    fun container(pureBlack: Boolean) = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer
-
-    @Composable
-    fun iconActive(pureBlack: Boolean) = if (pureBlack) Color.White else MaterialTheme.colorScheme.primary
-
-    @Composable
-    fun iconInactive(pureBlack: Boolean) = if (pureBlack) Color.White.copy(alpha = 0.6f) else MaterialTheme.colorScheme.onSurfaceVariant
+    val container @Composable get() = MaterialTheme.colorScheme.surfaceContainer
+    val iconActive @Composable get() = MaterialTheme.colorScheme.primary
+    val iconInactive @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
 }
 
 @Composable
 fun FloatingNavigationToolbar(
     items: List<Screens>,
-    pureBlack: Boolean,
     modifier: Modifier = Modifier,
     capsuleShape: Shape = RoundedCornerShape(NavigationBarCornerRadius),
     hazeState: HazeState? = null,
@@ -74,13 +74,14 @@ fun FloatingNavigationToolbar(
     isSelected: (Screens) -> Boolean,
     onItemClick: (Screens, Boolean) -> Unit,
     onSearchItemDoubleClick: (() -> Unit)? = null,
+    /** Aba com trabalho em andamento: ganha um ponto e [activityDescription] para o leitor de tela. */
+    activeWorkScreen: Screens? = null,
+    activityDescription: String = "",
 ) {
-    val containerColor = NavBarColors.container(pureBlack)
-    val fallbackContainerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainerHigh
+    val containerColor = NavBarColors.container
 
-    val fixedTintAlpha = if (pureBlack) SettingsDimensions.HazePureBlackTintAlpha else SettingsDimensions.HazeDefaultTintAlpha
-    val hazeStyle = remember(containerColor, blurRadius, pureBlack, blurEnabled) {
-        val tintEffect = HazeColorEffect.tint(containerColor.copy(alpha = fixedTintAlpha))
+    val hazeStyle = remember(containerColor, blurRadius, blurEnabled) {
+        val tintEffect = HazeColorEffect.tint(containerColor.copy(alpha = SettingsDimensions.DockTintAlpha))
         HazeBlurStyle {
             blurEnabled(blurEnabled)
             backgroundColor(containerColor)
@@ -155,8 +156,7 @@ fun FloatingNavigationToolbar(
                         performanceMode = HazePerformanceMode.Fixed(SettingsDimensions.HazeQualityFraction),
                     )
                 } else {
-                    // Waiting for the blur, the bar keeps the color it has with it.
-                    Modifier.background(if (hazeState != null && blurNavBar) containerColor else fallbackContainerColor)
+                    Modifier.background(containerColor)
                 },
             )
             .then(
@@ -175,13 +175,15 @@ fun FloatingNavigationToolbar(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = NavigationBarInnerPaddingHorizontal),
             contentAlignment = Alignment.CenterStart,
         ) {
-            NavigationDragSelectorOverlay(gestureState.selectorState)
+            val showLabels = tabLabelsFit(items, maxWidth / items.size)
+            // A aba ativa se vê pela cor e pelo ícone cheio; a pílula só aparece ao arrastar de uma aba para outra.
+            if (gestureState.isDragging) NavigationDragSelectorOverlay(gestureState.selectorState)
 
             Row(
                 modifier = Modifier
@@ -194,8 +196,8 @@ fun FloatingNavigationToolbar(
                     NavigationTabItem(
                         screen = screen,
                         selected = selected,
-                        pureBlack = pureBlack,
-                        drawSelector = false,
+                        showLabel = showLabels,
+                        activityDescription = activityDescription.takeIf { screen == activeWorkScreen },
                         onClick = {
                             gestureState.selectorState.onTabTap(screen, selected)
                         },
@@ -206,5 +208,21 @@ fun FloatingNavigationToolbar(
                 }
             }
         }
+    }
+}
+
+/** Se um rótulo não cabe na largura da aba, todas ficam só com o ícone. */
+@Composable
+private fun tabLabelsFit(
+    items: List<Screens>,
+    tabWidth: Dp,
+): Boolean {
+    val measurer = rememberTextMeasurer()
+    val labels = items.map { stringResource(it.titleId) }
+    val style = LocalTextStyle.current.merge(NavigationTabLabelStyle)
+    val density = LocalDensity.current
+    return remember(labels, tabWidth, style, density) {
+        val available = with(density) { (tabWidth - 4.dp).toPx() }
+        labels.all { measurer.measure(it, style, maxLines = 1, softWrap = false).size.width <= available }
     }
 }

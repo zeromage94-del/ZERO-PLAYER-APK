@@ -15,28 +15,22 @@ import re.muwmix.yuma.constants.MiniPlayerBottomSpacing
 @Stable
 class MiniPlayerDropState(
     val slideOffset: Dp = 0.dp,
-    val isDocked: Boolean = true,
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is MiniPlayerDropState) return false
-        return slideOffset == other.slideOffset && isDocked == other.isDocked
+        return slideOffset == other.slideOffset
     }
 
-    override fun hashCode(): Int {
-        var result = slideOffset.hashCode()
-        result = 31 * result + isDocked.hashCode()
-        return result
-    }
+    override fun hashCode(): Int = slideOffset.hashCode()
 
     override fun toString(): String {
-        return "MiniPlayerDropState(slideOffset=$slideOffset, isDocked=$isDocked)"
+        return "MiniPlayerDropState(slideOffset=$slideOffset)"
     }
 
     companion object {
         val Default = MiniPlayerDropState(
             slideOffset = 0.dp,
-            isDocked = true,
         )
     }
 }
@@ -56,7 +50,6 @@ fun rememberMiniPlayerDropState(
         label = "MiniPlayerDropFactor",
     )
 
-    val isDocked = bottomNavigationBarHeight > 0.dp && scrollVisibilityFactor > 0.01f
     val dropDistance = if (navSlideDistance > 0.dp && bottomNavigationBarHeight > 0.dp) {
         bottomNavigationBarHeight + MiniPlayerBottomSpacing
     } else {
@@ -64,10 +57,5 @@ fun rememberMiniPlayerDropState(
     }
     val slideOffset = dropDistance * (1f - animatedVisibilityFactor).coerceIn(0f, 1f)
 
-    return remember(slideOffset, isDocked) {
-        MiniPlayerDropState(
-            slideOffset = slideOffset,
-            isDocked = isDocked,
-        )
-    }
+    return remember(slideOffset) { MiniPlayerDropState(slideOffset) }
 }

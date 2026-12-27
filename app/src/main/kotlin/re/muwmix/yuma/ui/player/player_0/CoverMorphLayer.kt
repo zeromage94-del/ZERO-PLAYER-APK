@@ -6,9 +6,6 @@
 
 package re.muwmix.yuma.ui.player.player_0
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationVector1D
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,14 +14,12 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -54,10 +49,7 @@ import androidx.compose.ui.util.lerp
 import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
-import kotlinx.coroutines.delay
-import kotlin.math.min
 import kotlin.math.roundToInt
-import re.muwmix.yuma.LocalAnimationsDisabled
 import re.muwmix.yuma.ui.player.player_0.full.FullPlayerCoverHorizontalPadding
 import re.muwmix.yuma.ui.state.PlayerUiState
 import re.muwmix.yuma.ui.theme.ZeroRadius
@@ -101,12 +93,9 @@ internal data class MorphEndpointsPx(
 internal class CoverMorphState(
     val expansionFraction: () -> Float,
     val isImmersive: () -> Boolean,
-    val vinylRotation: Animatable<Float, AnimationVector1D>,
     val collapsedYProvider: () -> Float,
     endpoints: MorphEndpointsPx,
 ) {
-    val vinylRotationDeg: () -> Float = { vinylRotation.value }
-
     var endpoints by mutableStateOf(endpoints)
     var cardTopPx by mutableFloatStateOf(0f)
         private set
@@ -167,8 +156,6 @@ internal class CoverMorphState(
 
 @Composable
 internal fun rememberCoverMorphState(
-    isPlaying: Boolean,
-    isReady: Boolean,
     isImmersive: () -> Boolean,
     expansionFraction: () -> Float,
     collapsedYProvider: () -> Float,
@@ -186,9 +173,9 @@ internal fun rememberCoverMorphState(
         density,
     ) {
         val safeW = screenWidthPx.coerceAtLeast(1f)
-        val miniSizePx = with(density) { 40.dp.toPx() }
-        val miniLeftPx = collapsedHorizontalInsetPx + with(density) { 16.dp.toPx() }
-        val miniTopInsetPx = with(density) { 12.dp.toPx() }
+        val miniSizePx = with(density) { MiniPlayerCoverSize.toPx() }
+        val miniLeftPx = collapsedHorizontalInsetPx + with(density) { MiniPlayerCoverInset.toPx() }
+        val miniTopInsetPx = with(density) { MiniPlayerCoverInset.toPx() }
         val cardHorizontalPaddingPx = with(density) { FullPlayerCoverHorizontalPadding.toPx() }
         val cardWidthPx = (safeW - cardHorizontalPaddingPx * 2f).coerceAtLeast(1f)
         // Alinha o fallback ao layout real do FullPlayer (statusBar + toolbar ~56dp + centralização vertical)
@@ -207,48 +194,19 @@ internal fun rememberCoverMorphState(
             cardWidthPx = cardWidthPx,
         )
     }
-    val vinylRotation = remember { Animatable(0f) }
     val morphState = remember(
         expansionFraction,
         isImmersive,
-        vinylRotation,
         collapsedYProvider,
     ) {
         CoverMorphState(
             expansionFraction = expansionFraction,
             isImmersive = isImmersive,
-            vinylRotation = vinylRotation,
             collapsedYProvider = collapsedYProvider,
             endpoints = endpoints,
         )
     }
     morphState.endpoints = endpoints
-
-    val animationsDisabled = LocalAnimationsDisabled.current
-    val isMiniSpinning by remember(isPlaying, isReady, animationsDisabled) {
-        derivedStateOf {
-            !animationsDisabled && isPlaying && isReady && expansionFraction() <= 0.01f
-        }
-    }
-
-    LaunchedEffect(isMiniSpinning, animationsDisabled) {
-        if (animationsDisabled) {
-            if (vinylRotation.value != 0f) vinylRotation.snapTo(0f)
-            return@LaunchedEffect
-        }
-        if (isMiniSpinning) {
-            // Gira a ~20 fps em vez de a cada quadro da tela (120 Hz): no giro lento (24°/s) cada passo
-            // é de 1,2°, imperceptível no disco pequeno, e o app redesenha bem menos enquanto toca.
-            var lastFrameNanos = withFrameNanos { it }
-            while (true) {
-                delay(MiniSpinFrameMs)
-                val now = withFrameNanos { it }
-                val elapsedSec = (now - lastFrameNanos) / 1_000_000_000f
-                lastFrameNanos = now
-                vinylRotation.snapTo((vinylRotation.value + elapsedSec * MiniSpinDegreesPerSecond) % 360f)
-            }
-        }
-    }
 
     return morphState
 }
@@ -297,6 +255,7 @@ internal fun CoverMorphLayer(
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
+    val miniCornerRadiusPx = remember(density) { with(density) { ZeroRadius.Small.toPx() } }
     val cardCornerRadiusPx = remember(density) { with(density) { ZeroRadius.Large.toPx() } }
     val midImmersiveRadiusPx = remember(density) { with(density) { 28.dp.toPx() } }
 
@@ -349,7 +308,7 @@ internal fun CoverMorphLayer(
     val displayPainter = currentPainter ?: previousPainter ?: placeholder
 
     // Medição estável no tamanho final da capa (sem re-medir nem realocar RenderTarget Offscreen
-    // a 120 Hz); toda a transformação (posição, escala, rotação e recorte) roda na fase de desenho.
+    // a 120 Hz); toda a transformação (posição, escala e recorte) roda na fase de desenho.
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -400,10 +359,9 @@ internal fun CoverMorphLayer(
                     translationX = cx - baseW / 2f
                     translationY = cy - baseH / 2f
 
-                    val startRadius = min(start.width, start.height) / 2f
                     val midTargetRadius = if (immersive) midImmersiveRadiusPx else cardCornerRadiusPx
                     val targetRadius = if (immersive) 0f else cardCornerRadiusPx
-                    val midRadius = lerp(startRadius, midTargetRadius, p)
+                    val midRadius = lerp(miniCornerRadiusPx, midTargetRadius, p)
                     val settleT = ((p - 0.85f) / 0.15f).coerceIn(0f, 1f)
                     val visualRadius = lerp(midRadius, targetRadius, settleT)
                     // Quantiza em 0,5 px no espaço local para garantir invalidação limpa sem churn excessivo.
@@ -411,12 +369,6 @@ internal fun CoverMorphLayer(
                     val localRy = ((visualRadius / sy) * 2f).roundToInt() / 2f
                     shape = MorphRoundedRectShape(localRx, localRy)
                     clip = true
-
-                    val angle = morphState.vinylRotationDeg()
-                    val norm = ((angle % 360f) + 540f) % 360f - 180f
-                    val alignT = (p / 0.30f).coerceIn(0f, 1f)
-                    val easedAlign = FastOutSlowInEasing.transform(alignT)
-                    rotationZ = norm * (1f - easedAlign)
 
                     val sideFade = sideEdgeFade(p)
                     val bottomFade = if (immersive) ((p - 0.5f) / 0.45f).coerceIn(0f, 1f) else 0f
@@ -480,6 +432,3 @@ internal fun CoverMorphLayer(
         }
     }
 }
-
-private const val MiniSpinFrameMs = 50L
-private const val MiniSpinDegreesPerSecond = 360f / 15f

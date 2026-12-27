@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import re.muwmix.yuma.MainActivity
 import re.muwmix.yuma.viewmodels.DownloadLibraryTab
+import re.muwmix.yuma.ui.screens.Screens
 
 /**
  * Destino contextual do download mais recente (coleção ou faixa única).
@@ -265,7 +266,11 @@ fun isSameDownloadDestinationRoute(
     currentConcreteRoute: String?,
     targetRoute: String,
 ): Boolean {
-    val currentBase = currentConcreteRoute?.substringBefore('?')?.trim()?.takeIf { it.isNotEmpty() } ?: return false
+    // A aba Downloads mostra a mesma tela que a rota antiga, usada pelos avisos.
+    val currentBase =
+        currentConcreteRoute?.substringBefore('?')?.trim()?.takeIf { it.isNotEmpty() }
+            ?.let { if (it == Screens.Downloads.route) "auto_playlist/downloaded" else it }
+            ?: return false
     val targetBase = targetRoute.substringBefore('?').trim().takeIf { it.isNotEmpty() } ?: return false
     return currentBase == targetBase
 }

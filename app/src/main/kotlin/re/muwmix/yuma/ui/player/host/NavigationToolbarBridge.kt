@@ -11,25 +11,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.navigation.NavBackStackEntry
-import androidx.navigation.NavDestination.Companion.hierarchy
-import androidx.navigation.NavHostController
 import dev.chrisbanes.haze.HazeState
 import re.muwmix.yuma.R
 import re.muwmix.yuma.ui.component.FloatingNavigationToolbar
 import re.muwmix.yuma.ui.screens.Screens
-import re.muwmix.yuma.ui.navigation.findTabForRoute
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 
 @Composable
 internal fun BoxScope.NavigationToolbarBridge(
-    barShape: Shape,
     navigationItems: List<Screens>,
-    pureBlack: Boolean,
     hazeState: HazeState?,
     blurNavBar: Boolean,
     blurRadius: Float,
@@ -41,8 +34,7 @@ internal fun BoxScope.NavigationToolbarBridge(
     floatingToolbarBottomPadding: Dp,
     shouldShowHomeShuffleButton: Boolean,
     onShuffleClick: (() -> Unit)?,
-    navController: NavHostController,
-    navBackStackEntry: NavBackStackEntry?,
+    selectedTab: Screens,
     handlePrimaryNavigationClick: (Screens, Boolean) -> Unit,
     onSearchItemDoubleClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -55,10 +47,10 @@ internal fun BoxScope.NavigationToolbarBridge(
         derivedStateOf { playerExpansion.floatValue < PLAYER_AT_REST_FRACTION }
     }
 
+    val hasActiveDownloads by rememberHasActiveDownloads()
+
     FloatingNavigationToolbar(
         items = navigationItems,
-        pureBlack = pureBlack,
-        capsuleShape = barShape,
         hazeState = hazeState,
         blurNavBar = blurNavBar,
         blurRadius = blurRadius,
@@ -83,23 +75,13 @@ internal fun BoxScope.NavigationToolbarBridge(
             } else {
                 ""
             },
-        isSelected = { screen ->
-            val destinationRoute = navBackStackEntry?.destination?.route
-            if (destinationRoute == screen.route) {
-                true
-            } else {
-                val owningTab = findTabForRoute(destinationRoute)
-                if (owningTab != null) {
-                    owningTab == screen
-                } else {
-                    navBackStackEntry?.destination?.hierarchy?.any { it.route == screen.route } == true
-                }
-            }
-        },
+        isSelected = { it == selectedTab },
         onItemClick = { screen, isSelected ->
             handlePrimaryNavigationClick(screen, isSelected)
         },
         onSearchItemDoubleClick = onSearchItemDoubleClick,
+        activeWorkScreen = Screens.Downloads.takeIf { hasActiveDownloads },
+        activityDescription = stringResource(R.string.download_in_progress),
     )
 }
 

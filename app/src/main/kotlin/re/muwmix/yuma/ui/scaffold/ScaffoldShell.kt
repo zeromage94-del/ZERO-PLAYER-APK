@@ -282,6 +282,7 @@ fun ScaffoldShell(
                             shouldShowHomeShuffleButton = appState.shouldShowHomeShuffleButton,
                             navigationItems = appState.navigationItems,
                             navBackStackEntry = appState.navBackStackEntry,
+                            selectedTab = appState.selectedTab,
                             handlePrimaryNavigationClick = appState.handlePrimaryNavigationClick,
                             onSearchItemDoubleClick = {
                                 appState.searchState.onSearchSourceChange(SearchSource.ONLINE)

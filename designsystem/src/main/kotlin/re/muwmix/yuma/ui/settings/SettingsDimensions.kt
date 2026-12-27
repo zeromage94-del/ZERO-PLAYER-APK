@@ -150,6 +150,9 @@ object SettingsDimensions {
     const val HazeQualityFraction = 0.25f
     const val HazePureBlackTintAlpha = 0.65f
     const val HazeDefaultTintAlpha = 0.55f
+
+    /** Mini-player e barra inferior: com menos que isto o rótulo some sobre uma capa clara. */
+    const val DockTintAlpha = 0.88f
     val HeaderFadeFeather: Dp = 14.dp
 
     // -- Bottom Sheet ------------------------------------------------------

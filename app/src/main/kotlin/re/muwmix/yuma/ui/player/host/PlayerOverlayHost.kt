@@ -70,6 +70,7 @@ fun PlayerOverlayHost(
     shouldShowHomeShuffleButton: Boolean = false,
     navigationItems: List<Screens> = Screens.MainScreens,
     navBackStackEntry: NavBackStackEntry? = null,
+    selectedTab: Screens = Screens.Home,
     handlePrimaryNavigationClick: (Screens, Boolean) -> Unit = { _, _ -> },
     onSearchItemDoubleClick: () -> Unit = {},
     disableAnimations: Boolean = false,
@@ -144,8 +145,8 @@ fun PlayerOverlayHost(
         bottomNavigationBarHeight = bottomNavigationBarHeight,
     )
 
-    // Em telas de configuração e login o mini player só atrapalha (cobre campos e botões):
-    // ele desliza para fora e volta ao sair delas. Com o player aberto nada muda.
+    // No login o mini player cobre campos e botões da página: ele desliza para fora e volta ao sair dela.
+    // Com o player aberto nada muda.
     val hideMiniPlayer = MiniPlayerRoutes.hides(navBackStackEntry?.destination?.route) && !isPlayerExpandedForZIndex
     val miniPlayerHideFraction by animateFloatAsState(
         targetValue = if (hideMiniPlayer) 1f else 0f,
@@ -183,7 +184,6 @@ fun PlayerOverlayHost(
             isPlayerExpandedForZIndex = isPlayerExpandedForZIndex,
             bottomNavigationBarHeight = bottomNavigationBarHeight,
             useRail = useRail,
-            pureBlack = pureBlack,
             hazeState = hazeState,
             blurNavBar = blurNavBar,
             blurRadius = blurRadius,
@@ -195,7 +195,7 @@ fun PlayerOverlayHost(
             shouldShowHomeShuffleButton = shouldShowHomeShuffleButton,
             onShuffleClick = onShuffleClick,
             navController = navController,
-            navBackStackEntry = navBackStackEntry,
+            selectedTab = selectedTab,
             handlePrimaryNavigationClick = handlePrimaryNavigationClick,
             onSearchItemDoubleClick = onSearchItemDoubleClick,
         )
@@ -204,8 +204,5 @@ fun PlayerOverlayHost(
 
 /** Telas em que o mini player sai da frente. */
 internal object MiniPlayerRoutes {
-    fun hides(route: String?): Boolean {
-        if (route == null) return false
-        return route == "settings" || route.startsWith("settings/") || route.startsWith("login") || route == "account"
-    }
+    fun hides(route: String?): Boolean = route?.startsWith("login") == true
 }

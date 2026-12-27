@@ -18,6 +18,7 @@ import androidx.navigation.navArgument
 import re.muwmix.yuma.constants.SpotifySpDcKey
 import re.muwmix.yuma.constants.UseSpotifyHomeKey
 import re.muwmix.yuma.spotify.library.clearSpotifySession
+import re.muwmix.yuma.ui.screens.downloads.DownloadLibraryScreen
 import re.muwmix.yuma.ui.screens.Screens
 import re.muwmix.yuma.ui.screens.account.AccountScreen
 import re.muwmix.yuma.ui.screens.browse.BrowseScreen
@@ -81,6 +82,9 @@ fun NavGraphBuilder.navigationBuilder(
             },
             headerScrollConnection = searchScrollConnection,
         )
+    }
+    yumaComposable(Screens.Downloads.route) {
+        DownloadLibraryScreen(navController, isTab = true)
     }
     yumaComposable("local_songs") {
         LocalSongScreen(navController)

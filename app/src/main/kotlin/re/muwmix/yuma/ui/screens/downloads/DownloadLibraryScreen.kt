@@ -58,7 +58,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.SavedStateHandle
 import androidx.navigation.NavController
+import androidx.navigation.compose.currentBackStackEntryAsState
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import re.muwmix.yuma.R
@@ -78,6 +81,8 @@ import re.muwmix.yuma.viewmodels.DownloadLibraryViewModel
 @Composable
 fun DownloadLibraryScreen(
     navController: NavController,
+    /** Como aba da barra inferior: sem Voltar, e tocar de novo na aba sobe a lista. */
+    isTab: Boolean = false,
     viewModel: DownloadLibraryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.screenState.collectAsStateWithLifecycle()
@@ -145,11 +150,13 @@ fun DownloadLibraryScreen(
         }
     }
 
+    val backStackEntry by navController.currentBackStackEntryAsState()
     DownloadLibraryScreenContent(
         state = state,
         snackbarHostState = snackbarHostState,
         viewModel = viewModel,
-        onBack = navController::navigateUp,
+        scrollToTop = if (isTab) backStackEntry?.savedStateHandle else null,
+        onBack = if (isTab) null else ({ navController.navigateUp() }),
         onBackToMain = navController::backToMain,
     )
 }
@@ -160,7 +167,8 @@ private fun DownloadLibraryScreenContent(
     state: DownloadLibraryScreenState,
     snackbarHostState: SnackbarHostState,
     viewModel: DownloadLibraryViewModel,
-    onBack: () -> Unit,
+    scrollToTop: SavedStateHandle?,
+    onBack: (() -> Unit)?,
     onBackToMain: () -> Unit,
 ) {
     val selectedTab = state.selectedTab()
@@ -177,6 +185,15 @@ private fun DownloadLibraryScreenContent(
         } else {
             downloadedListState
         }
+    val shouldScrollToTop by remember(scrollToTop) {
+        scrollToTop?.getStateFlow("scrollToTop", false) ?: MutableStateFlow(false)
+    }.collectAsStateWithLifecycle()
+    LaunchedEffect(shouldScrollToTop) {
+        if (shouldScrollToTop) {
+            activeListState.animateScrollToItem(0)
+            scrollToTop?.set("scrollToTop", false)
+        }
+    }
     val collapseProgressState = rememberCollapseProgress(activeListState)
     val animationsDisabled = LocalAnimationsDisabled.current
     val smoothCollapseProgress by animateFloatAsState(
@@ -217,7 +234,7 @@ private fun DownloadLibraryScreenContent(
             .fillMaxSize()
             .background(scaffoldBackground),
         onBack = onBack,
-        onBackLongClick = onBackToMain,
+        onBackLongClick = onBackToMain.takeIf { onBack != null },
         progressProvider = { smoothCollapseProgress },
         actions = {
             DownloadDuplicatesAction()

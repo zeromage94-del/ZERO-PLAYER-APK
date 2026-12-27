@@ -39,6 +39,13 @@ sealed class Screens(
         route = "library",
     )
 
+    object Downloads : Screens(
+        titleId = R.string.downloads,
+        iconIdInactive = R.drawable.ic_downloads_outline,
+        iconIdActive = R.drawable.ic_downloads,
+        route = "downloads",
+    )
+
     object MoodAndGenres : Screens(
         titleId = R.string.mood_and_genres,
         iconIdInactive = R.drawable.style,
@@ -47,7 +54,8 @@ sealed class Screens(
     )
 
     companion object {
-        val MainScreens = listOf(Home, Search, Library)
-        val TvMainScreens = listOf(Home, Search, Library)
+        // `lazy`: se a primeira tela usada for uma destas, a lista pronta na carga da classe guardaria nulo no lugar dela.
+        val MainScreens: List<Screens> by lazy { listOf(Home, Search, Library, Downloads) }
+        val TvMainScreens: List<Screens> by lazy { listOf(Home, Search, Library, Downloads) }
     }
 }

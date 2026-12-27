@@ -1,45 +1,64 @@
 package re.muwmix.yuma.ui.screens
 
-import re.muwmix.yuma.ui.navigation.findTabForRoute
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import re.muwmix.yuma.ui.navigation.selectedTab
+import re.muwmix.yuma.ui.navigation.showsNavigationBar
 
-@RunWith(JUnit4::class)
 class NavigationTabOwnershipTest {
+    private val tabs = Screens.MainScreens
 
     @Test
-    fun libraryTab_ownsLibraryAndCacheAndLocalRoutes() {
-        assertEquals(Screens.Library, findTabForRoute(Screens.Library.route))
-        assertEquals(Screens.Library, findTabForRoute("cache_playlist/cached"))
-        assertEquals(Screens.Library, findTabForRoute("cache_playlist/{playlist}"))
-        assertEquals(Screens.Library, findTabForRoute("local_playlist/favs"))
-        assertEquals(Screens.Library, findTabForRoute("local_songs"))
-        assertEquals(Screens.Library, findTabForRoute("history"))
-        assertEquals(Screens.Library, findTabForRoute("spotify_liked_songs"))
+    fun mainScreens_areHomeSearchLibraryAndDownloads() {
+        assertEquals(listOf("home", "search", "library", "downloads"), tabs.map { it.route })
     }
 
     @Test
-    fun searchTab_ownsSearchAndBrowseRoutes() {
-        assertEquals(Screens.Search, findTabForRoute(Screens.Search.route))
-        assertEquals(Screens.Search, findTabForRoute(Screens.MoodAndGenres.route))
-        assertEquals(Screens.Search, findTabForRoute("charts_screen"))
-        assertEquals(Screens.Search, findTabForRoute("youtube_browse/FEmusic_charts"))
-        assertEquals(Screens.Search, findTabForRoute("online_search_result/test"))
+    fun tabRoute_selectsItsOwnTab() {
+        tabs.forEach { tab -> assertEquals(tab, selectedTab(tab.route, Screens.Home.route, tabs)) }
     }
 
     @Test
-    fun homeTab_ownsHomeAndAccountRoutes() {
-        assertEquals(Screens.Home, findTabForRoute(Screens.Home.route))
-        assertEquals(Screens.Home, findTabForRoute("account"))
-        assertEquals(Screens.Home, findTabForRoute("new_release"))
+    fun innerPage_keepsTheTabItWasOpenedFrom() {
+        assertEquals(Screens.Search, selectedTab("album/{albumId}", Screens.Search.route, tabs))
+        assertEquals(Screens.Library, selectedTab("spotify_playlist/{playlistId}", Screens.Library.route, tabs))
+        assertEquals(Screens.Home, selectedTab("history", Screens.Home.route, tabs))
     }
 
     @Test
-    fun nullOrUnknownRoute_returnsNull() {
-        assertNull(findTabForRoute(null))
-        assertNull(findTabForRoute("unknown/arbitrary_route"))
+    fun unknownLastTab_fallsBackToTheFirst() {
+        assertEquals(Screens.Home, selectedTab("album/{albumId}", "removed_tab", tabs))
+    }
+
+    @Test
+    fun navigationBar_staysOnMusicPages() {
+        val routes =
+            listOf(
+                null,
+                "home",
+                "downloads",
+                "album/{albumId}",
+                "artist/{artistId}",
+                "artist/{artistId}/items?browseId={browseId}&params={params}",
+                "local_playlist/{playlistId}",
+                "online_playlist/{playlistId}",
+                "spotify_playlist/{playlistId}",
+                "spotify_album/{albumId}",
+                "auto_playlist/{playlist}?tab={tab}",
+                "spotify_liked_songs",
+                "youtube_browse/{browseId}?params={params}",
+                "online_search_result/{query}",
+                "history",
+            )
+        routes.forEach { route -> assertTrue("$route", showsNavigationBar(route, tabs)) }
+    }
+
+    @Test
+    fun navigationBar_leavesSettingsAccountAndLogin() {
+        listOf("settings", "settings/appearance", "account", "login?url={url}", "news").forEach { route ->
+            assertFalse(route, showsNavigationBar(route, tabs))
+        }
     }
 }

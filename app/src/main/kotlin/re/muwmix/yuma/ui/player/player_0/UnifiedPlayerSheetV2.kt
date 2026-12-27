@@ -134,24 +134,10 @@ fun UnifiedPlayerSheetV2(
         val pillShape = rememberPlayerSheetPillShape(
             density = density,
             expansionFraction = motionScope.expansionFraction,
-            isDocked = dropState.isDocked,
         )
-        val miniHazeStyle = rememberMiniHazeStyle(
-            pureBlack = pureBlack,
-            blurRadius = blurRadius
-        )
-        val miniContentColor = rememberMiniPlayerContentColor(
-            hazeState = hazeState,
-            pureBlack = pureBlack,
-            gradientColor = state.gradientColor,
-        )
-        val containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer
-
-        val backgroundGradient = rememberBackgroundGradient(state.gradientColor)
+        val miniHazeStyle = rememberMiniHazeStyle(blurRadius = blurRadius)
         val statusBarTopPx = WindowInsets.statusBars.getTop(density).toFloat()
         val coverMorphState = rememberCoverMorphState(
-            isPlaying = state.isPlaying,
-            isReady = state.isReady,
             isImmersive = { state.isImmersiveEnabled },
             expansionFraction = { motionScope.expansionFraction.value },
             collapsedYProvider = remember(motionScope, dropState, density) {
@@ -183,8 +169,7 @@ fun UnifiedPlayerSheetV2(
                     .playerSheetBackdrop(
                         hazeState = hazeState,
                         hazeStyle = miniHazeStyle,
-                        backgroundBrush = backgroundGradient,
-                        pureBlack = pureBlack,
+                        playerColor = if (pureBlack) Color.Black else Color(state.gradientColor),
                         expansionFractionProvider = { motionScope.expansionFraction.value },
                         inMotionProvider = { motionScope.isInMotion },
                     )
@@ -207,7 +192,6 @@ fun UnifiedPlayerSheetV2(
                                 updateState = updateState,
                                 likeBurst = likeBurstState,
                                 miniHorizontalInset = collapsedHorizontalInset,
-                                miniContentColor = miniContentColor,
                                 expansionFractionProvider = { motionScope.expansionFraction.value },
                                 lyricsFractionProvider = motionScope.lyricsFractionProvider,
                                 queueFractionProvider = motionScope.queueFractionProvider,

@@ -14,7 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -33,7 +32,6 @@ internal fun BoxScope.PlayerDockHost(
     bottomNavigationBarHeight: Dp,
     useRail: Boolean,
     modifier: Modifier = Modifier,
-    pureBlack: Boolean = false,
     hazeState: HazeState? = null,
     blurNavBar: Boolean = true,
     blurRadius: Float = SettingsDimensions.BlurRadiusDefault,
@@ -53,7 +51,7 @@ internal fun BoxScope.PlayerDockHost(
     shouldShowHomeShuffleButton: Boolean = false,
     onShuffleClick: (() -> Unit)? = null,
     navController: NavHostController,
-    navBackStackEntry: NavBackStackEntry? = null,
+    selectedTab: Screens = Screens.Home,
     handlePrimaryNavigationClick: (Screens, Boolean) -> Unit = { _, _ -> },
     onSearchItemDoubleClick: () -> Unit = {},
 ) {
@@ -76,12 +74,10 @@ internal fun BoxScope.PlayerDockHost(
         modifier = modifier
             .align(Alignment.BottomCenter)
             .zIndex(if (isPlayerExpandedForZIndex) 0f else 1f),
-        isPillVisible = isMiniPlayerActive,
-        isBarVisible = dropState.isDocked,
         barHeight = navSlideDistance,
         scrollVisibilityFactor = scrollVisibilityFactor,
         miniPlayerSlot = {},
-        barSlot = { barShape ->
+        barSlot = {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -89,9 +85,7 @@ internal fun BoxScope.PlayerDockHost(
                     .offset { navigationSlideOffset.value },
             ) {
                 NavigationToolbarBridge(
-                    barShape = barShape,
                     navigationItems = navigationItems,
-                    pureBlack = pureBlack,
                     hazeState = hazeState,
                     blurNavBar = blurNavBar,
                     blurRadius = blurRadius,
@@ -103,8 +97,7 @@ internal fun BoxScope.PlayerDockHost(
                     floatingToolbarBottomPadding = floatingToolbarBottomPadding,
                     shouldShowHomeShuffleButton = shouldShowHomeShuffleButton,
                     onShuffleClick = onShuffleClick,
-                    navController = navController,
-                    navBackStackEntry = navBackStackEntry,
+                    selectedTab = selectedTab,
                     handlePrimaryNavigationClick = handlePrimaryNavigationClick,
                     onSearchItemDoubleClick = onSearchItemDoubleClick,
                 )

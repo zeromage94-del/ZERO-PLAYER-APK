@@ -851,7 +851,7 @@ private fun BackupRestoreFromIntentDialog(
     )
 }
 
-private fun Download.isActiveDownload(): Boolean =
+internal fun Download.isActiveDownload(): Boolean =
     state == Download.STATE_QUEUED ||
         state == Download.STATE_DOWNLOADING ||
         state == Download.STATE_RESTARTING

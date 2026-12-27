@@ -2,35 +2,34 @@ package re.muwmix.yuma.ui.navigation
 
 import re.muwmix.yuma.ui.screens.Screens
 
-internal fun findTabForRoute(route: String?): Screens? {
-    if (route == null) return null
-    return when {
-        route == Screens.Home.route -> Screens.Home
-        route == Screens.Search.route -> Screens.Search
-        route == Screens.Library.route -> Screens.Library
+/** A aba acesa: a da rota ou, nas páginas abertas a partir de uma aba, a última aba visitada. */
+internal fun selectedTab(
+    route: String?,
+    lastTabRoute: String,
+    tabs: List<Screens>,
+): Screens =
+    tabs.firstOrNull { it.route == route }
+        ?: tabs.firstOrNull { it.route == lastTabRoute }
+        ?: tabs.first()
 
-        // Library sub-routes (e.g. Cache playlist, local library screens)
-        route == "local_songs" ||
-            route == "history" ||
-            route == "spotify_liked_songs" ||
-            route.startsWith("cache_playlist") ||
-            route.startsWith("local_playlist") ||
-            route.startsWith("auto_playlist") ||
-            route.startsWith("top_playlist") ||
-            route.startsWith("smart_playlist") -> Screens.Library
+private val BrowseRoutes =
+    setOf(
+        "local_songs",
+        "history",
+        "charts_screen",
+        "new_release",
+        Screens.MoodAndGenres.route,
+    )
 
-        // Search sub-routes
-        route == Screens.MoodAndGenres.route ||
-            route == "charts_screen" ||
-            route.startsWith("youtube_browse") ||
-            route.startsWith("online_search_result") -> Screens.Search
+private val BrowsePrefixes = listOf("browse/", "youtube_browse/", "online_search_result")
 
-        // Home sub-routes
-        route == "account" ||
-            route == "new_release" ||
-            route == "news" ||
-            route.startsWith("view_news") -> Screens.Home
-
-        else -> null
-    }
-}
+/** As abas e as páginas de música (álbum, playlist, artista, listas). Configurações, conta e login ficam sem barra. */
+internal fun showsNavigationBar(
+    route: String?,
+    tabs: List<Screens>,
+): Boolean =
+    route == null ||
+        tabs.any { it.route == route } ||
+        isArtworkDetailRoute(route) ||
+        route in BrowseRoutes ||
+        BrowsePrefixes.any(route::startsWith)

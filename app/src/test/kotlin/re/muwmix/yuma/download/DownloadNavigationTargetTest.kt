@@ -178,6 +178,8 @@ class DownloadNavigationTargetTest {
         assertTrue(isSameDownloadDestinationRoute(downloadsConcrete, "auto_playlist/downloaded?tab=progress"))
         assertTrue(isSameDownloadDestinationRoute(downloadsConcrete, "auto_playlist/downloaded"))
         assertTrue(!isSameDownloadDestinationRoute(downloadsConcrete, "auto_playlist/liked"))
+        assertTrue(isSameDownloadDestinationRoute("downloads", "auto_playlist/downloaded?tab=progress"))
+        assertTrue(!isSameDownloadDestinationRoute("downloads", "auto_playlist/liked"))
 
         assertNull(resolveConcreteNavRoute("spotify_album/{albumId}") { null })
     }

@@ -31,6 +31,7 @@ import re.muwmix.yuma.data.repository.SettingsRepository
 import re.muwmix.yuma.ui.state.PlayerUiState
 import re.muwmix.yuma.ui.player.player_0.buttons.PlayerAction
 import re.muwmix.yuma.models.MediaMetadata
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import re.muwmix.yuma.ui.state.QueueUiState
@@ -51,6 +52,10 @@ class PlayerViewModelHandleActionTest {
     private lateinit var audioPlayer: Player
     private val queueWindowsFlow = MutableStateFlow<List<Timeline.Window>>(emptyList())
     private val currentWindowIndexFlow = MutableStateFlow(-1)
+    private val playbackErrorFlow = MutableStateFlow<PlaybackException?>(null)
+    private val playbackStateFlow = MutableStateFlow(Player.STATE_IDLE)
+    private val isPlayingFlow = MutableStateFlow(false)
+    private lateinit var playerConnection: PlayerConnection
 
     @Before
     fun setup() {
@@ -67,7 +72,10 @@ class PlayerViewModelHandleActionTest {
         database = mockk(relaxed = true)
         audioPlayer = mockk(relaxed = true)
         
-        val playerConnection = mockk<PlayerConnection>(relaxed = true)
+        playerConnection = mockk(relaxed = true)
+        every { playerConnection.error } returns playbackErrorFlow
+        every { playerConnection.playbackState } returns playbackStateFlow
+        every { playerConnection.isPlaying } returns isPlayingFlow
         every { playerConnection.database } returns database
         every { playerConnection.player } returns audioPlayer
         every { playerConnection.queueWindows } returns queueWindowsFlow
@@ -169,6 +177,35 @@ class PlayerViewModelHandleActionTest {
         verify(exactly = 1) { audioPlayer.playWhenReady = true }
         verify(exactly = 0) { audioPlayer.pause() }
         verify(exactly = 0) { audioPlayer.playWhenReady = false }
+    }
+
+    @Test
+    fun `play after a failure tries the same song again with one tap`() = runTest {
+        playbackErrorFlow.value = mockk<PlaybackException>(relaxed = true) { every { cause } returns null }
+        every { audioPlayer.playbackState } returns Player.STATE_IDLE
+        every { audioPlayer.playWhenReady } returns true
+
+        viewModel.handleAction(PlayerAction.PlayPause)
+
+        verify(exactly = 1) { playerConnection.dismissPlaybackError() }
+        verify(exactly = 1) { audioPlayer.prepare() }
+        verify(exactly = 1) { audioPlayer.play() }
+        verify(exactly = 0) { audioPlayer.pause() }
+    }
+
+    @Test
+    fun `a paused song that is buffering is not shown as loading`() = runTest {
+        playbackStateFlow.value = Player.STATE_BUFFERING
+        testDispatcher.scheduler.runCurrent()
+        assertEquals(false, viewModel.uiState.value.isLoading)
+
+        isPlayingFlow.value = true
+        testDispatcher.scheduler.runCurrent()
+        assertEquals(true, viewModel.uiState.value.isLoading)
+
+        // Tocando, o relógio do progresso roda sem fim: precisa parar antes de o teste acabar.
+        isPlayingFlow.value = false
+        testDispatcher.scheduler.runCurrent()
     }
 
     @Test

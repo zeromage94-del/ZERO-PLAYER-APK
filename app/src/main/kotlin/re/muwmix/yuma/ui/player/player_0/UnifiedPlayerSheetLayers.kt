@@ -42,7 +42,6 @@ internal fun UnifiedPlayerSheetLayers(
     updateState: UpdateState,
     likeBurst: LikeBurstState? = null,
     miniHorizontalInset: Dp = FloatingToolbarHorizontalPadding,
-    miniContentColor: Color = Color.White,
     expansionFractionProvider: () -> Float,
     lyricsFractionProvider: () -> Float,
     queueFractionProvider: () -> Float,
@@ -108,12 +107,10 @@ internal fun UnifiedPlayerSheetLayers(
             ) {
                 MiniPlayerContentInternal(
                     state = state,
-                    expansionFractionProvider = expansionFractionProvider,
                     playbackProgress = playbackProgress,
                     onAction = onAction,
                     onMediaAreaClick = onExpandClick,
                     isVisible = isMiniPlayerVisible,
-                    contentColor = miniContentColor,
                 )
             }
         }

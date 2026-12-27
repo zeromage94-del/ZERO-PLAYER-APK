@@ -49,7 +49,8 @@ import re.muwmix.yuma.ui.haptics.YumaHapticsImpl
 import re.muwmix.yuma.ui.main.ACTION_LIBRARY
 import re.muwmix.yuma.ui.main.ACTION_SEARCH
 import re.muwmix.yuma.ui.screens.Screens
-import re.muwmix.yuma.ui.navigation.findTabForRoute
+import re.muwmix.yuma.ui.navigation.selectedTab
+import re.muwmix.yuma.ui.navigation.showsNavigationBar
 import re.muwmix.yuma.ui.screens.settings.NavigationTab
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.system.rememberPlayerAwareWindowInsets
@@ -78,6 +79,7 @@ class ScaffoldAppState(
     val currentRoute: String?,
     val isYearInMusicScreen: Boolean,
     val navigationItems: List<Screens>,
+    val selectedTab: Screens,
     val defaultOpenTab: NavigationTab,
     val blurNavBar: Boolean,
     val blurRadius: Float,
@@ -152,11 +154,16 @@ fun rememberScaffoldAppState(
         playerViewModel = playerViewModel, focusManager = LocalFocusManager.current,
     )
 
-    val shouldShowNavigationBar = remember(navBackStackEntry, searchState.active) {
-        navBackStackEntry?.destination?.route == null ||
-            navigationItems.fastAny { it.route == navBackStackEntry?.destination?.route } && !searchState.active
+    var lastTabRoute by rememberSaveable { mutableStateOf(Screens.Home.route) }
+    LaunchedEffect(currentRoute) {
+        if (currentRoute != null && navigationItems.fastAny { it.route == currentRoute }) lastTabRoute = currentRoute
     }
-    val shouldShowTopBar = !searchState.active && currentRoute in topLevelScreens && currentRoute != "settings"
+    val selectedTab = selectedTab(currentRoute, lastTabRoute, navigationItems)
+
+    val shouldShowNavigationBar = currentRoute == null || !searchState.active && showsNavigationBar(currentRoute, navigationItems)
+    // Downloads tem o próprio cabeçalho, com busca, ordenação e exportação.
+    val shouldShowTopBar =
+        !searchState.active && currentRoute in topLevelScreens && currentRoute != "settings" && currentRoute != Screens.Downloads.route
 
     val hasLocalItems by remember(homeViewModel) {
         homeViewModel.allLocalItems.map { it.isNotEmpty() }.distinctUntilChanged()
@@ -196,23 +203,26 @@ fun rememberScaffoldAppState(
     )
 
     val handlePrimaryNavigationClick: (Screens, Boolean) -> Unit = { screen, isSelected ->
-        if (isSelected) {
+        val openTab = {
+            lastTabRoute = screen.route
+            navController.navigate(screen.route) {
+                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                launchSingleTop = true
+                restoreState = true
+            }
+        }
+        if (!isSelected) {
+            openTab()
+        } else if (navController.currentDestination?.route != screen.route) {
+            // Numa página de dentro, tocar na aba acesa volta para a raiz dela.
+            if (!navController.popBackStack(screen.route, inclusive = false)) openTab()
+        } else {
             if (screen == Screens.Search) {
                 searchState.openSearch()
                 coroutineScope.launch { scrollController.resetSearchOffset() }
             } else {
                 navController.currentBackStackEntry?.savedStateHandle?.set("scrollToTop", true)
                 if (screen == Screens.Home) coroutineScope.launch { scrollController.resetHomeOffset() }
-            }
-        } else {
-            val currentRoute = navController.currentDestination?.route
-            val isCurrentTabOwner = findTabForRoute(currentRoute) == screen
-            if (!isCurrentTabOwner || currentRoute != screen.route) {
-                navController.navigate(screen.route) {
-                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                    launchSingleTop = true
-                    restoreState = true
-                }
             }
         }
     }
@@ -252,7 +262,7 @@ fun rememberScaffoldAppState(
 
     return remember(
         topInset, bottomInset, isTvDevice, useRail, updateViewModel, updateState, coroutineScope, homeViewModel,
-        networkBannerState, navBackStackEntry, currentRoute, isYearInMusicScreen, navigationItems, defaultOpenTab,
+        networkBannerState, navBackStackEntry, currentRoute, isYearInMusicScreen, navigationItems, selectedTab, defaultOpenTab,
         blurNavBar, blurRadius, tabOpenedFromShortcut, topLevelScreens,
         searchState, shouldShowNavigationBar, shouldShowTopBar, shouldShowHomeShuffleButton, floatingToolbarBottomPadding,
         navVisibleHeight, playerBottomSheetState, isMiniPlayerVisible, playerAwareWindowInsets, scrollController,
@@ -263,7 +273,7 @@ fun rememberScaffoldAppState(
             updateViewModel = updateViewModel, updateState = updateState, coroutineScope = coroutineScope,
             homeViewModel = homeViewModel, networkBannerState = networkBannerState, navBackStackEntry = navBackStackEntry,
             currentRoute = currentRoute, isYearInMusicScreen = isYearInMusicScreen, navigationItems = navigationItems,
-            defaultOpenTab = defaultOpenTab, blurNavBar = blurNavBar, blurRadius = blurRadius,
+            selectedTab = selectedTab, defaultOpenTab = defaultOpenTab, blurNavBar = blurNavBar, blurRadius = blurRadius,
             tabOpenedFromShortcut = tabOpenedFromShortcut,
             topLevelScreens = topLevelScreens, searchState = searchState, shouldShowNavigationBar = shouldShowNavigationBar,
             shouldShowTopBar = shouldShowTopBar, shouldShowHomeShuffleButton = shouldShowHomeShuffleButton,

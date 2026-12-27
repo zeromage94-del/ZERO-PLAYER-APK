@@ -7,7 +7,6 @@
 package re.muwmix.yuma.ui.player.player_0
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.background
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -24,7 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -43,26 +42,16 @@ import re.muwmix.yuma.constants.BlurNavBarKey
 import re.muwmix.yuma.constants.DisableBlurKey
 import re.muwmix.yuma.ui.player.player_0.scoped.isMiniPlayerBlurAllowed
 import re.muwmix.yuma.ui.settings.SettingsDimensions
+import re.muwmix.yuma.ui.theme.ZeroRadius
 import re.muwmix.yuma.utils.rememberPreference
 
 @Composable
-internal fun rememberMiniHazeStyle(
-    pureBlack: Boolean,
-    blurRadius: Float,
-    gradientColor: Int = 0,
-): HazeBlurStyle {
-    val defaultContainer = MaterialTheme.colorScheme.surfaceContainer
-    val tintColor = remember(pureBlack, gradientColor, defaultContainer) {
-        if (pureBlack) Color.Black
-        else if (gradientColor != 0) Color(gradientColor)
-        else defaultContainer
-    }
-    val fixedTintAlpha = if (pureBlack) SettingsDimensions.HazePureBlackTintAlpha else SettingsDimensions.HazeDefaultTintAlpha
-
-    return remember(tintColor, blurRadius, pureBlack, defaultContainer) {
-        val tintEffect = HazeColorEffect.tint(tintColor.copy(alpha = fixedTintAlpha))
+internal fun rememberMiniHazeStyle(blurRadius: Float): HazeBlurStyle {
+    val container = MaterialTheme.colorScheme.surfaceContainer
+    return remember(container, blurRadius) {
+        val tintEffect = HazeColorEffect.tint(container.copy(alpha = SettingsDimensions.DockTintAlpha))
         HazeBlurStyle {
-            backgroundColor(if (pureBlack) Color.Black else defaultContainer)
+            backgroundColor(container)
             colorEffects(listOf(tintEffect))
             fallbackColorEffect(tintEffect)
             blurRadius(blurRadius.dp)
@@ -71,51 +60,11 @@ internal fun rememberMiniHazeStyle(
     }
 }
 
-@Composable
-internal fun rememberBackgroundGradient(gradientColor: Int): Brush {
-    val defaultContainer = MaterialTheme.colorScheme.surfaceContainer
-    val color = remember(gradientColor, defaultContainer) {
-        if (gradientColor != 0) Color(gradientColor) else defaultContainer
-    }
-
-    return remember(color) {
-        Brush.verticalGradient(
-            colors = listOf(color, color)
-        )
-    }
-}
-
-/** Cor de texto e botões do mini player que contrasta com o fundo desenhado por [playerSheetBackdrop]. */
-@Composable
-internal fun rememberMiniPlayerContentColor(
-    hazeState: HazeState?,
-    pureBlack: Boolean,
-    gradientColor: Int,
-): Color {
-    val (blurNavBar) = rememberPreference(BlurNavBarKey, defaultValue = true)
-    val (disableBlur) = rememberPreference(DisableBlurKey, defaultValue = false)
-    val container = MaterialTheme.colorScheme.surfaceContainer
-    val background =
-        when {
-            pureBlack -> Color.Black
-            (hazeState != null && blurNavBar && !disableBlur) || gradientColor == 0 -> container
-            else -> Color(gradientColor)
-        }
-    return miniPlayerContentColor(background)
-}
-
-internal fun miniPlayerContentColor(background: Color): Color =
-    if (background.luminance() > MiniPlayerLightBackground) Color.Black.copy(alpha = 0.87f) else Color.White
-
-// Acima disto o preto contrasta mais que o branco.
-private const val MiniPlayerLightBackground = 0.18f
-
 @OptIn(ExperimentalHazeApi::class)
 internal fun Modifier.playerSheetBackdrop(
     hazeState: HazeState?,
     hazeStyle: HazeBlurStyle,
-    backgroundBrush: Brush,
-    pureBlack: Boolean = false,
+    playerColor: Color,
     blurNavBar: Boolean? = null,
     expansionFractionProvider: () -> Float = { 0f },
     inMotionProvider: () -> Boolean = { false },
@@ -124,10 +73,16 @@ internal fun Modifier.playerSheetBackdrop(
     val (disableBlur) = rememberPreference(DisableBlurKey, defaultValue = false)
     val effectiveBlurNavBar = blurNavBar ?: blurNavBarPref
 
-    if (pureBlack) {
-        Modifier.background(Color.Black)
-    } else if (hazeState != null && effectiveBlurNavBar && !disableBlur) {
-        val currentFraction by rememberUpdatedState(expansionFractionProvider)
+    // A cor da capa só entra quando o player abre: parado, o mini-player é grafite como a barra.
+    val restColor = MaterialTheme.colorScheme.surfaceContainer
+    val currentPlayerColor by rememberUpdatedState(playerColor)
+    val currentFraction by rememberUpdatedState(expansionFractionProvider)
+    val opaqueBackdrop = Modifier.drawBehind {
+        val covered = (currentFraction() / RestColorFadeFraction).coerceIn(0f, 1f)
+        drawRect(lerp(restColor, currentPlayerColor, covered))
+    }
+
+    if (hazeState != null && effectiveBlurNavBar && !disableBlur) {
         val currentInMotion by rememberUpdatedState(inMotionProvider)
         val isBlurEnabled by remember {
             derivedStateOf { isMiniPlayerBlurAllowed(currentFraction(), currentInMotion()) }
@@ -139,16 +94,10 @@ internal fun Modifier.playerSheetBackdrop(
                 performanceMode = HazePerformanceMode.Fixed(SettingsDimensions.HazeQualityFraction),
             )
         } else {
-            // Starts from the color of the blurred mini player, so that leaving and returning to the blur does not flash.
-            val restColor = MaterialTheme.colorScheme.surfaceContainer
-            Modifier.drawBehind {
-                val covered = (currentFraction() / RestColorFadeFraction).coerceIn(0f, 1f)
-                if (covered < 1f) drawRect(restColor)
-                if (covered > 0f) drawRect(backgroundBrush, alpha = covered)
-            }
+            opaqueBackdrop
         }
     } else {
-        Modifier.background(backgroundBrush)
+        opaqueBackdrop
     }
 }
 
@@ -173,7 +122,7 @@ internal fun Modifier.playerSheetGlassBorder(
             val borderFade = (1f - (fraction / SettingsDimensions.ExpansionThresholdFraction)).coerceIn(0f, 1f)
             if (borderFade > 0f) {
                 val radiusPx = with(density) {
-                    androidx.compose.ui.unit.lerp(32.dp, 0.dp, fraction.coerceIn(0f, 1f)).toPx()
+                    androidx.compose.ui.unit.lerp(ZeroRadius.Large, 0.dp, fraction.coerceIn(0f, 1f)).toPx()
                 }
                 drawRoundRect(
                     brush = borderBrush,
@@ -192,8 +141,7 @@ internal fun Modifier.playerSheetGlassBorder(
 internal fun rememberPlayerSheetPillShape(
     density: Density,
     expansionFraction: Animatable<Float, *>,
-    isDocked: Boolean = true,
-): Shape = remember(density, isDocked) {
+): Shape = remember(density) {
     object : Shape {
         override fun createOutline(
             size: Size,
@@ -203,25 +151,16 @@ internal fun rememberPlayerSheetPillShape(
             if (size.width <= 0f || size.height <= 0f) return Outline.Rectangle(Rect.Zero)
             val fraction = expansionFraction.value
             if (fraction >= 0.99f) return Outline.Rectangle(Rect(0f, 0f, size.width, size.height))
-            val topRadiusPx = with(density) {
-                androidx.compose.ui.unit.lerp(32.dp, 0.dp, fraction.coerceIn(0f, 1f)).toPx()
+            val radiusPx = with(density) {
+                androidx.compose.ui.unit.lerp(ZeroRadius.Large, 0.dp, fraction.coerceIn(0f, 1f)).toPx()
             }
-            val bottomCornerDp = if (isDocked) 10.dp else 28.dp
-            val bottomRadiusPx = with(density) {
-                androidx.compose.ui.unit.lerp(bottomCornerDp, 0.dp, fraction.coerceIn(0f, 1f)).toPx()
-            }
-            val topCorner = CornerRadius(topRadiusPx, topRadiusPx)
-            val bottomCorner = CornerRadius(bottomRadiusPx, bottomRadiusPx)
             return Outline.Rounded(
                 RoundRect(
                     left = 0f,
                     top = 0f,
                     right = size.width,
                     bottom = size.height,
-                    topLeftCornerRadius = topCorner,
-                    topRightCornerRadius = topCorner,
-                    bottomRightCornerRadius = bottomCorner,
-                    bottomLeftCornerRadius = bottomCorner
+                    cornerRadius = CornerRadius(radiusPx, radiusPx),
                 )
             )
         }

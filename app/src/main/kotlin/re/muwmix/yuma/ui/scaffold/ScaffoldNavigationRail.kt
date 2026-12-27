@@ -24,7 +24,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import androidx.navigation.NavBackStackEntry
-import androidx.navigation.NavDestination.Companion.hierarchy
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.delay
@@ -41,6 +40,7 @@ fun ScaffoldNavigationRail(
     active: Boolean,
     currentRoute: String?,
     navigationItems: List<Screens>,
+    selectedTab: Screens,
     topLevelScreens: List<String>,
     navBackStackEntry: NavBackStackEntry?,
     disableAnimations: Boolean,
@@ -69,7 +69,7 @@ fun ScaffoldNavigationRail(
         if (isTvDevice) {
             TvNavigationRail(
                 items = navigationItems,
-                selectedItemRoute = if (active) Screens.Search.route else currentRoute,
+                selectedItemRoute = if (active) Screens.Search.route else selectedTab.route,
                 modifier = Modifier,
                 firstItemFocusRequester = tvRailFocusRequester,
                 contentFocusRequester =
@@ -83,7 +83,7 @@ fun ScaffoldNavigationRail(
                     if (wasPlayerActive) {
                         playerBottomSheetState.collapse(if (disableAnimations) snap() else spring())
                     }
-                    val isSelected = navBackStackEntry?.destination?.hierarchy?.any { it.route == screen.route } == true
+                    val isSelected = screen == selectedTab
                     if (wasPlayerActive && isSelected) return@TvNavigationRail
                     onPrimaryNavigationClick(screen, isSelected)
                 },
@@ -96,7 +96,7 @@ fun ScaffoldNavigationRail(
                 header = { Spacer(Modifier.height(24.dp)) },
             ) {
                 navigationItems.fastForEach { screen ->
-                    val isSelected = navBackStackEntry?.destination?.hierarchy?.any { it.route == screen.route } == true
+                    val isSelected = screen == selectedTab
 
                     NavigationRailItem(
                         selected = isSelected,

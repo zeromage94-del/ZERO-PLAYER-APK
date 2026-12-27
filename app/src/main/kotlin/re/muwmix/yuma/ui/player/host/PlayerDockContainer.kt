@@ -1,6 +1,5 @@
 package re.muwmix.yuma.ui.player.host
 
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,75 +12,37 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import re.muwmix.yuma.constants.NavigationBarAnimationSpec
+import re.muwmix.yuma.constants.FloatingToolbarHorizontalPadding
+import re.muwmix.yuma.constants.MiniPlayerBottomSpacing
+import re.muwmix.yuma.constants.MiniPlayerHeight
+import re.muwmix.yuma.constants.NavigationBarCornerRadius
 import re.muwmix.yuma.constants.NavigationBarHeight
 import re.muwmix.yuma.constants.NavigationBarMaxWidth
 import re.muwmix.yuma.ui.theme.TestThemeWrapper
 import re.muwmix.yuma.ui.theme.ThemePreviews
-
-object PlayerDockDefaults {
-    val MaxWidth: Dp = NavigationBarMaxWidth
-    val HorizontalPadding: Dp = 16.dp
-    val SlotGap: Dp = 2.dp
-    val SoloCornerRadius: Dp = 28.dp
-    val DockedCornerRadius: Dp = 10.dp
-}
+import re.muwmix.yuma.ui.theme.ZeroRadius
 
 @Composable
 fun PlayerDockContainer(
     modifier: Modifier = Modifier,
-    isPillVisible: Boolean = false,
-    isBarVisible: Boolean = true,
     barHeight: Dp = NavigationBarHeight,
     scrollVisibilityFactor: Float = 1f,
-    miniPlayerSlot: @Composable (pillShape: RoundedCornerShape) -> Unit = {},
-    barSlot: @Composable (barShape: RoundedCornerShape) -> Unit = {},
+    miniPlayerSlot: @Composable () -> Unit = {},
+    barSlot: @Composable () -> Unit = {},
 ) {
-    val junctionRadius by animateDpAsState(
-        targetValue = if (isPillVisible && isBarVisible) {
-            PlayerDockDefaults.DockedCornerRadius
-        } else {
-            PlayerDockDefaults.SoloCornerRadius
-        },
-        animationSpec = NavigationBarAnimationSpec,
-        label = "DockJunctionRadius",
-    )
-
-    val animatedBarHeight = barHeight
-
-    val pillShape = remember(junctionRadius) {
-        RoundedCornerShape(
-            topStart = PlayerDockDefaults.SoloCornerRadius,
-            topEnd = PlayerDockDefaults.SoloCornerRadius,
-            bottomStart = junctionRadius,
-            bottomEnd = junctionRadius,
-        )
-    }
-
-    val barShape = remember(junctionRadius) {
-        RoundedCornerShape(
-            topStart = junctionRadius,
-            topEnd = junctionRadius,
-            bottomStart = PlayerDockDefaults.SoloCornerRadius,
-            bottomEnd = PlayerDockDefaults.SoloCornerRadius,
-        )
-    }
-
     Column(
         modifier = modifier
-            .widthIn(max = PlayerDockDefaults.MaxWidth)
+            .widthIn(max = NavigationBarMaxWidth)
             .fillMaxWidth()
-            .padding(horizontal = PlayerDockDefaults.HorizontalPadding),
+            .padding(horizontal = FloatingToolbarHorizontalPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(PlayerDockDefaults.SlotGap),
+        verticalArrangement = Arrangement.spacedBy(MiniPlayerBottomSpacing),
     ) {
         Box(
             modifier = Modifier
@@ -90,14 +51,14 @@ fun PlayerDockContainer(
                     translationY = barHeight.toPx() * (1f - scrollVisibilityFactor)
                 },
         ) {
-            miniPlayerSlot(pillShape)
+            miniPlayerSlot()
         }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(animatedBarHeight),
+                .height(barHeight),
         ) {
-            barSlot(barShape)
+            barSlot()
         }
     }
 }
@@ -113,26 +74,24 @@ private fun PlayerDockContainerPreview() {
             contentAlignment = Alignment.BottomCenter,
         ) {
             PlayerDockContainer(
-                isPillVisible = true,
-                isBarVisible = true,
-                miniPlayerSlot = { pillShape ->
+                miniPlayerSlot = {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(64.dp)
-                            .clip(pillShape)
+                            .height(MiniPlayerHeight)
+                            .clip(RoundedCornerShape(ZeroRadius.Large))
                             .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(text = "MiniPlayer Pill Slot")
                     }
                 },
-                barSlot = { barShape ->
+                barSlot = {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(68.dp)
-                            .clip(barShape)
+                            .height(NavigationBarHeight)
+                            .clip(RoundedCornerShape(NavigationBarCornerRadius))
                             .background(MaterialTheme.colorScheme.surfaceContainer),
                         contentAlignment = Alignment.Center,
                     ) {

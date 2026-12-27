@@ -24,7 +24,7 @@
     <string name="yesterday">Ontem</string>
     <string name="this_week">Esta semana</string>
     <string name="last_week">Semana passada</string>
-    <string name="search">Pesquisar</string>
+    <string name="search">Buscar</string>
     <string name="search_yt_music">Pesquisar no YouTube Music</string>
     <string name="search_library">Pesquisar na biblioteca</string>
     <string name="filter_library">Biblioteca</string>
@@ -2100,4 +2100,7 @@
     <string name="playing_from_album">Tocando do álbum</string>
     <string name="signal_flac_unavailable">FLAC indisponível</string>
     <string name="signal_offline">Offline</string>
+    <string name="mini_player_open">Abrir player</string>
+    <string name="mini_player_loading">Carregando…</string>
+    <string name="mini_player_failed">Não tocou</string>
 </resources>
