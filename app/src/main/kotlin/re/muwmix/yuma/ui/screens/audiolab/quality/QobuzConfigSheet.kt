@@ -11,31 +11,32 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import re.muwmix.yuma.R
+import re.muwmix.yuma.constants.EnableQobuzKey
+import re.muwmix.yuma.constants.QobuzAppIdKey
+import re.muwmix.yuma.constants.QobuzAppSecretKey
+import re.muwmix.yuma.constants.QobuzUserAuthTokenKey
 import re.muwmix.yuma.ui.component.PreferenceGroup
 import re.muwmix.yuma.ui.component.SwitchPreference
 import re.muwmix.yuma.ui.screens.settings.player.FlacTokenInputs
 import re.muwmix.yuma.ui.settings.SettingsDimensions
+import re.muwmix.yuma.utils.rememberPreference
 import re.muwmix.yuma.viewmodels.QobuzAccountViewModel
 
 @Composable
 internal fun QobuzConfigSheet(
-    enabled: Boolean,
-    onEnabledChange: (Boolean) -> Unit,
-    appId: String,
-    onAppIdChange: (String) -> Unit,
-    appSecret: String,
-    onAppSecretChange: (String) -> Unit,
-    userAuthToken: String,
-    onUserAuthTokenChange: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val (enabled, onEnabledChange) = rememberPreference(EnableQobuzKey, true)
+    val (appId, onAppIdChange) = rememberPreference(QobuzAppIdKey, "")
+    val (appSecret, onAppSecretChange) = rememberPreference(QobuzAppSecretKey, "")
+    val (userAuthToken, onUserAuthTokenChange) = rememberPreference(QobuzUserAuthTokenKey, "")
     val accountViewModel: QobuzAccountViewModel = hiltViewModel()
     val accountState by accountViewModel.uiState.collectAsStateWithLifecycle()
     QualityConfigSheetShell(

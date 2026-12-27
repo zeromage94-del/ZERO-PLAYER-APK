@@ -20,16 +20,17 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -58,6 +59,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import re.muwmix.yuma.LocalPlayerAwareWindowInsets
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 
 object YumaSheetTokens {
@@ -86,6 +88,8 @@ fun YumaPopupSheet(
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
     showDragHandle: Boolean = true,
+    /** O mini-player fica por cima do conteúdo da tela: sem esta folga ele cobre o fim da folha. */
+    bottomInsets: WindowInsets = LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Bottom),
     onProgressProviderChanged: (((() -> Float)) -> Unit)? = null,
     onDismissFinished: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
@@ -100,7 +104,7 @@ fun YumaPopupSheet(
     val scope = rememberCoroutineScope()
 
     val density = LocalDensity.current
-    val navBarBottomPx = WindowInsets.navigationBars.getBottom(density).toFloat()
+    val bottomInsetPx = bottomInsets.getBottom(density).toFloat()
     val extraClearancePx = with(density) { YumaSheetTokens.DismissExtraClearance.toPx() }
 
     var sheetHeightPx by remember { mutableFloatStateOf(0f) }
@@ -129,7 +133,7 @@ fun YumaPopupSheet(
             dampingRatio = Spring.DampingRatioNoBouncy,
             stiffness = Spring.StiffnessMediumLow,
         )
-        val offscreenY = sheetHeightPx + navBarBottomPx + extraClearancePx
+        val offscreenY = sheetHeightPx + bottomInsetPx + extraClearancePx
         if (visible) {
             if (sheetHeightPx <= 0f) return@LaunchedEffect
             if (!hasInitializedEnter) {
@@ -233,16 +237,17 @@ fun YumaPopupSheet(
             contentAlignment = Alignment.BottomCenter,
         ) {
             val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+            val bottomInset = with(density) { bottomInsetPx.toDp() }
             val maxSheetHeight = minOf(
                 maxHeight * YumaSheetTokens.MaxHeightFraction,
-                (maxHeight - statusBarTop - YumaSheetTokens.TopClearance).coerceAtLeast(120.dp),
+                (maxHeight - statusBarTop - bottomInset - YumaSheetTokens.TopClearance).coerceAtLeast(120.dp),
             )
 
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
                     .imePadding()
-                    .navigationBarsPadding()
+                    .windowInsetsPadding(bottomInsets)
                     .padding(horizontal = YumaSheetTokens.HorizontalMargin)
                     .heightIn(max = maxSheetHeight)
                     .onSizeChanged { sheetHeightPx = it.height.toFloat() }

@@ -70,11 +70,11 @@ object SettingsDimensions {
     val SegmentGap = SegmentedItemGap
     val SegmentedCornerLarge = ZeroRadius.Large
     val SegmentedCornerSmall = ZeroRadius.Small
-    val SegmentedItemMinHeight = 72.dp
+    val SegmentedItemMinHeight = 64.dp
     val SegmentedItemPaddingHorizontal = 18.dp
     val SegmentedItemPaddingVertical = 12.dp
     val SegmentedIconBoxSize = 46.dp
-    val SegmentedIconSize = 25.dp
+    val SegmentedIconSize = 24.dp
     val SegmentedIconSpacing = 16.dp
     val SegmentedBadgeSize = 8.dp
     val SegmentedRowSpacing = 2.dp

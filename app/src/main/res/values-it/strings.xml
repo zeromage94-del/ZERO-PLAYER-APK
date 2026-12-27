@@ -1200,9 +1200,6 @@
     <string name="audio_quality_streaming">Qualità Streaming</string>
     <string name="provider_qobuz">Qobuz</string>
     <string name="provider_yt_music">YouTube Music</string>
-    <string name="provider_status_qobuz_disabled">Disattivato</string>
-    <string name="provider_status_qobuz_ready">Hi-Res FLAC · Tokens</string>
-    <string name="provider_status_qobuz_unconfigured">Non configurato</string>
     <string name="provider_status_yt_fallback">Opus / AAC · Fallback</string>
     <string name="qobuz_config_title">Qobuz</string>
     <string name="qobuz_config_subtitle">Configura le credenziali dell\'API di Qobuz e i token di autenticazione utente.</string>

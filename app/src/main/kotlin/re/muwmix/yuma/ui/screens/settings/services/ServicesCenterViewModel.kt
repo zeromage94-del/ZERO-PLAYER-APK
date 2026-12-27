@@ -1,11 +1,13 @@
 package re.muwmix.yuma.ui.screens.settings.services
 
 import android.content.Context
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -15,6 +17,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import okhttp3.OkHttpClient
 import re.muwmix.yuma.constants.AccountEmailKey
 import re.muwmix.yuma.constants.AccountNameKey
 import re.muwmix.yuma.constants.EnableQobuzKey
@@ -29,9 +32,10 @@ import re.muwmix.yuma.flaccore.qbdlx.QbdlxApiClient
 import re.muwmix.yuma.flaccore.qbdlx.QbdlxAuthException
 import re.muwmix.yuma.flaccore.qbdlx.QobuzConnectionResult
 import re.muwmix.yuma.flaccore.qbdlx.QobuzConnectionTester
+import re.muwmix.yuma.lossless.FlacKvStoreImpl
+import re.muwmix.yuma.lossless.QobuzAccount
+import re.muwmix.yuma.lossless.qobuzAccountOf
 import re.muwmix.yuma.utils.dataStore
-import okhttp3.OkHttpClient
-import javax.inject.Inject
 
 /** Estado de cada serviço, lido das configurações salvas. Nenhum segredo sai daqui. */
 data class ServicesSnapshot(
@@ -40,14 +44,9 @@ data class ServicesSnapshot(
     val spotifyConnected: Boolean = false,
     val spotifyAccount: String? = null,
     val qobuzEnabled: Boolean = true,
-    val qobuzHasAppId: Boolean = false,
-    val qobuzHasAppSecret: Boolean = false,
-    /** Quantos App Secrets foram colados (só a contagem; o conteúdo nunca sai daqui). */
-    val qobuzSecretCount: Int = 0,
-    val qobuzHasToken: Boolean = false,
-) {
-    val qobuzConfigured: Boolean get() = qobuzHasAppId && qobuzHasAppSecret && qobuzHasToken
-}
+    /** Só a origem da conta; o conteúdo das credenciais nunca sai daqui. */
+    val qobuzAccount: QobuzAccount = QobuzAccount.None,
+)
 
 sealed interface QobuzCheck {
     data object Idle : QobuzCheck
@@ -74,15 +73,22 @@ class ServicesCenterViewModel @Inject constructor(
                 spotifyConnected = !p[SpotifySpDcKey].isNullOrBlank(),
                 spotifyAccount = p[SpotifyAccountNameKey]?.takeIf { it.isNotBlank() },
                 qobuzEnabled = p[EnableQobuzKey] ?: true,
-                qobuzHasAppId = !p[QobuzAppIdKey].isNullOrBlank(),
-                qobuzHasAppSecret = !p[QobuzAppSecretKey].isNullOrBlank(),
-                qobuzSecretCount = re.muwmix.yuma.flaccore.qbdlx.QobuzSecrets.parse(p[QobuzAppSecretKey]).size,
-                qobuzHasToken = !p[QobuzUserAuthTokenKey].isNullOrBlank(),
+                qobuzAccount = qobuzAccountIn(p),
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ServicesSnapshot())
 
     private val _qobuzCheck = MutableStateFlow<QobuzCheck>(QobuzCheck.Idle)
     val qobuzCheck: StateFlow<QobuzCheck> = _qobuzCheck.asStateFlow()
+
+    private fun qobuzAccountIn(prefs: Preferences): QobuzAccount =
+        qobuzAccountOf(
+            pasted = listOf(prefs[QobuzAppIdKey], prefs[QobuzAppSecretKey], prefs[QobuzUserAuthTokenKey]),
+            emailLogin = listOf(
+                prefs[FlacKvStoreImpl.EmailLoginAppIdKey],
+                prefs[FlacKvStoreImpl.EmailLoginAppSecretKey],
+                prefs[FlacKvStoreImpl.EmailLoginTokenKey],
+            ),
+        )
 
     /** Consulta o Qobuz com o token salvo (o primeiro, se houver mais de um) e mostra o que a conta permite. */
     fun validateQobuz() {
@@ -90,7 +96,8 @@ class ServicesCenterViewModel @Inject constructor(
         _qobuzCheck.value = QobuzCheck.Checking
         viewModelScope.launch {
             val prefs = store.data.first()
-            val raw = prefs[QobuzUserAuthTokenKey].orEmpty()
+            val isEmailLogin = qobuzAccountIn(prefs) == QobuzAccount.Email
+            val raw = prefs[if (isEmailLogin) FlacKvStoreImpl.EmailLoginTokenKey else QobuzUserAuthTokenKey].orEmpty()
             val token = raw.split(",").firstOrNull()?.substringBefore(":")?.trim().orEmpty()
             _qobuzCheck.value = if (token.isEmpty()) {
                 QobuzCheck.Rejected
@@ -108,6 +115,11 @@ class ServicesCenterViewModel @Inject constructor(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: QbdlxAuthException) {
+                    if (isEmailLogin) {
+                        // O login traz o próprio App ID: não há par para recuperar, só entrar de novo.
+                        _qobuzCheck.value = QobuzCheck.Rejected
+                        return@launch
+                    }
                     // O Qobuz vincula o token ao app_id de origem: se o app_id salvo não bater
                     // (ex.: open.qobuz.com vs play.qobuz.com), tenta recuperar automaticamente.
                     val fallback =

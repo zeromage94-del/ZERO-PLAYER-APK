@@ -44,7 +44,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ProvideTextStyle
@@ -55,10 +54,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberSliderState
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -77,7 +74,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
@@ -103,20 +99,11 @@ val LocalPreferenceInGroup = compositionLocalOf { false }
 enum class PreferenceGroupPosition { Single, First, Middle, Last }
 
 val LocalPreferenceGroupPosition = compositionLocalOf<PreferenceGroupPosition?> { null }
-val LocalPreferenceItemIndex = compositionLocalOf { 0 }
+
+/** A descrição explica a opção: melhor quebrar a linha do que cortar ou correr na tela. */
+private const val DescriptionMaxLines = 4
 
 private val PreferenceGroupHorizontalPadding = SettingsDimensions.ScreenHorizontalPadding
-
-@Composable
-fun rememberPreferenceIconShape(key: Any? = LocalPreferenceItemIndex.current): Shape {
-    val seed = kotlin.math.abs(key?.hashCode() ?: 0)
-    return when (seed % 4) {
-        0 -> MaterialShapes.Ghostish.toShape()
-        1 -> MaterialShapes.Clover4Leaf.toShape()
-        2 -> MaterialShapes.Cookie9Sided.toShape()
-        else -> MaterialShapes.Pill.toShape()
-    }
-}
 
 private fun segmentedPreferenceItemShape(
     index: Int,
@@ -239,30 +226,12 @@ fun PreferenceEntry(
                 )
         ) {
             if (icon != null) {
-                val iconShape = rememberPreferenceIconShape()
-                val effectiveAccent = MaterialTheme.colorScheme.primary
-                val iconContentCandidate = contentColorFor(effectiveAccent)
-                val iconContentColor =
-                    if (iconContentCandidate.isSpecified) {
-                        iconContentCandidate
-                    } else {
-                        MaterialTheme.colorScheme.surface
-                    }
-
-                Box(
-                    modifier = Modifier
-                        .size(SettingsDimensions.SegmentedIconBoxSize)
-                        .clip(iconShape)
-                        .background(effectiveAccent),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CompositionLocalProvider(LocalContentColor provides iconContentColor) {
-                        Box(
-                            modifier = Modifier.size(SettingsDimensions.SegmentedIconSize),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            icon()
-                        }
+                CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
+                    Box(
+                        modifier = Modifier.size(SettingsDimensions.SegmentedIconSize),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        icon()
                     }
                 }
                 Spacer(Modifier.width(SettingsDimensions.SegmentedIconSpacing))
@@ -282,12 +251,12 @@ fun PreferenceEntry(
                 }
                 if (description != null) {
                     Spacer(Modifier.height(SettingsDimensions.SegmentedRowSpacing))
-                    MarqueeText(
+                    Text(
                         text = description,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        modifier = Modifier,
+                        maxLines = DescriptionMaxLines,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 content?.invoke()
@@ -575,7 +544,7 @@ private fun PreferenceValueChip(text: String) {
             Modifier
                 .height(38.dp)
                 .clip(RoundedCornerShape(20.dp))
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
                 .padding(horizontal = 14.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -583,7 +552,7 @@ private fun PreferenceValueChip(text: String) {
             text = text,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
+            color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -910,7 +879,6 @@ fun PreferenceGroup(
                 CompositionLocalProvider(
                     LocalPreferenceInGroup provides true,
                     LocalPreferenceGroupPosition provides position,
-                    LocalPreferenceItemIndex provides index,
                 ) {
                     itemContent()
                 }
@@ -926,7 +894,7 @@ fun PreferenceGroupTitle(
 ) {
     MarqueeText(
         text = title,
-        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary),
+        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant),
         maxLines = 1,
         modifier = modifier.padding(
             horizontal = SettingsDimensions.SectionHeaderHorizontalPadding,

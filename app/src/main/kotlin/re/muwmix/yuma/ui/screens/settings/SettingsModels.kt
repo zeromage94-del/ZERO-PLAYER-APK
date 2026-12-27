@@ -7,7 +7,6 @@
 package re.muwmix.yuma.ui.screens.settings
 
 import androidx.compose.runtime.Immutable
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 
 @Immutable
@@ -24,7 +23,6 @@ data class SettingsItem(
     val subtitle: String? = null,
     val badge: String? = null,
     val showUpdateIndicator: Boolean = false,
-    val accentColor: Color = Color.Unspecified,
     val keywords: List<String> = emptyList(),
     val onClick: () -> Unit,
 )

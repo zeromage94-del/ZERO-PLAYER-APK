@@ -7,7 +7,6 @@
 package re.muwmix.yuma.ui.screens.settings.components
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -30,7 +29,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -39,12 +37,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import re.muwmix.yuma.R
 import re.muwmix.yuma.ui.component.MarqueeText
-import re.muwmix.yuma.ui.component.rememberPreferenceIconShape
 import re.muwmix.yuma.ui.screens.settings.SettingsItem
 import re.muwmix.yuma.ui.settings.SettingsAnimations
 import re.muwmix.yuma.ui.settings.SettingsDimensions
@@ -58,11 +55,10 @@ fun SettingsSectionLabel(
     modifier: Modifier = Modifier,
 ) {
     Text(
-        text = text.uppercase(),
-        style = MaterialTheme.typography.labelSmall,
+        text = text,
+        style = MaterialTheme.typography.titleSmall,
         fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        letterSpacing = MaterialTheme.typography.labelSmall.letterSpacing * 1.2f,
         modifier = modifier.padding(
             horizontal = SettingsDimensions.SectionHeaderHorizontalPadding,
             vertical = SettingsDimensions.SectionHeaderBottomPadding,
@@ -77,9 +73,6 @@ fun SettingsSegmentedItem(
     count: Int,
     modifier: Modifier = Modifier,
 ) {
-    val effectiveAccent = if (item.accentColor.isSpecified) item.accentColor else MaterialTheme.colorScheme.primary
-    val iconContentCandidate = contentColorFor(effectiveAccent)
-    val iconContentColor = if (iconContentCandidate.isSpecified) iconContentCandidate else MaterialTheme.colorScheme.surface
     val shape = remember(index, count) { segmentedSettingsItemShape(index, count) }
     val position = remember(index, count) { yumaSegmentPosition(index, count) }
     val interactionSource = remember { MutableInteractionSource() }
@@ -107,24 +100,16 @@ fun SettingsSegmentedItem(
                 .padding(horizontal = SettingsDimensions.SegmentedItemPaddingHorizontal, vertical = SettingsDimensions.SegmentedItemPaddingVertical),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val iconShape = rememberPreferenceIconShape(item.title)
-            Box(
-                modifier = Modifier
-                    .size(SettingsDimensions.SegmentedIconBoxSize)
-                    .clip(iconShape)
-                    .background(effectiveAccent),
-                contentAlignment = Alignment.Center,
-            ) {
-                val iconModifier = Modifier.size(SettingsDimensions.SegmentedIconSize)
-                if (item.showUpdateIndicator) {
-                    BadgedBox(
-                        badge = { Badge(containerColor = MaterialTheme.colorScheme.error, modifier = Modifier.size(SettingsDimensions.BadgeSize)) },
-                    ) {
-                        Icon(painter = item.icon, contentDescription = null, tint = iconContentColor, modifier = iconModifier)
-                    }
-                } else {
-                    Icon(painter = item.icon, contentDescription = null, tint = iconContentColor, modifier = iconModifier)
+            val iconTint = MaterialTheme.colorScheme.onSurfaceVariant
+            val iconModifier = Modifier.size(SettingsDimensions.SegmentedIconSize)
+            if (item.showUpdateIndicator) {
+                BadgedBox(
+                    badge = { Badge(containerColor = MaterialTheme.colorScheme.error, modifier = Modifier.size(SettingsDimensions.BadgeSize)) },
+                ) {
+                    Icon(painter = item.icon, contentDescription = null, tint = iconTint, modifier = iconModifier)
                 }
+            } else {
+                Icon(painter = item.icon, contentDescription = null, tint = iconTint, modifier = iconModifier)
             }
 
             Spacer(modifier = Modifier.width(SettingsDimensions.SegmentedIconSpacing))
@@ -140,10 +125,12 @@ fun SettingsSegmentedItem(
                 )
                 item.subtitle?.let { subtitle ->
                     Spacer(modifier = Modifier.height(SettingsDimensions.SegmentedRowSpacing))
-                    MarqueeText(
+                    Text(
                         text = subtitle,
-                        style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
-                        maxLines = 1,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }

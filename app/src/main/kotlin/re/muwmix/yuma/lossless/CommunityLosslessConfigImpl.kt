@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.edit
 import re.muwmix.yuma.constants.CommunityCustomServerUrlKey
 import re.muwmix.yuma.constants.CommunityLosslessBackendKey
 import re.muwmix.yuma.constants.CommunityLosslessRegionKey
+import re.muwmix.yuma.constants.DefaultCommunityLossless
 import re.muwmix.yuma.constants.EnableCommunityLosslessKey
 import re.muwmix.yuma.constants.EnableLosslessKey
 import re.muwmix.yuma.constants.MonochromeSessionExpiresKey
@@ -26,7 +27,7 @@ class CommunityLosslessConfigImpl(private val context: Context) : CommunityLossl
     }
 
     override suspend fun enabled(): Boolean =
-        context.dataStore.getAsync(EnableCommunityLosslessKey, false)
+        context.dataStore.getAsync(EnableCommunityLosslessKey, DefaultCommunityLossless)
 
     override suspend fun selectedBackend(): CommunityBackend =
         CommunityBackend.fromId(

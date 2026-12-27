@@ -55,10 +55,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import kotlin.math.roundToInt
 import re.muwmix.yuma.LocalAnimationsDisabled
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.yumaGlassCard
-import kotlin.math.roundToInt
 
 private val ArrowGap = 24.dp
 
@@ -202,7 +202,7 @@ private fun ProviderRow(
     handleModifier: Modifier = Modifier,
 ) {
     val rowBg = if (isDragged) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainerLow
-    val dotColor = if (ui.active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+    val dotColor = if (ui.active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
     val titleColor = if (ui.active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
     val handleColor = MaterialTheme.colorScheme.onSurfaceVariant
 

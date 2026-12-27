@@ -1,25 +1,26 @@
 package re.muwmix.yuma.ui.screens.settings.services
 
 import android.widget.Toast
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
-import re.muwmix.yuma.utils.SpotifyLinks
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -29,9 +30,16 @@ import androidx.navigation.NavController
 import re.muwmix.yuma.R
 import re.muwmix.yuma.ui.component.PreferenceEntry
 import re.muwmix.yuma.ui.component.PreferenceGroup
+import re.muwmix.yuma.ui.component.PreferenceGroupTitle
+import re.muwmix.yuma.ui.component.ServiceTone
+import re.muwmix.yuma.ui.component.ZeroServiceCard
 import re.muwmix.yuma.ui.navigation.SettingsRoutes
+import re.muwmix.yuma.ui.screens.audiolab.quality.CommunityLosslessConfigSheet
+import re.muwmix.yuma.ui.screens.audiolab.quality.QobuzConfigSheet
 import re.muwmix.yuma.ui.screens.settings.components.YumaSettingsScaffold
 import re.muwmix.yuma.ui.settings.SettingsDimensions
+import re.muwmix.yuma.utils.SpotifyLinks
+import re.muwmix.yuma.utils.rememberFlacEnabled
 
 /**
  * Central de serviços: um lugar só para ver e configurar as contas que o app usa de verdade
@@ -45,6 +53,8 @@ fun ServicesCenterScreen(
     val snapshot by viewModel.snapshot.collectAsStateWithLifecycle()
     val qobuzCheck by viewModel.qobuzCheck.collectAsStateWithLifecycle()
     var showImport by remember { mutableStateOf(false) }
+    var openSheet by rememberSaveable { mutableStateOf<FlacSheet?>(null) }
+    val openAccount = { navController.navigate(SettingsRoutes.ACCOUNT) }
 
     if (showImport) {
         ImportPlaylistDialog(
@@ -70,6 +80,57 @@ fun ServicesCenterScreen(
             ),
         )
 
+        ServiceSection(R.string.services_section_accounts) {
+            ZeroServiceCard(
+                name = stringResource(R.string.provider_yt_music),
+                purpose = stringResource(R.string.service_youtube_purpose),
+                status = accountStatusText(snapshot.youtubeConnected, snapshot.youtubeAccount),
+                tone = if (snapshot.youtubeConnected) ServiceTone.Ready else ServiceTone.Off,
+                actionLabel = accountActionLabel(snapshot.youtubeConnected),
+                onAction = openAccount,
+                onClick = openAccount,
+            )
+            ZeroServiceCard(
+                name = stringResource(R.string.service_spotify),
+                purpose = stringResource(R.string.service_spotify_purpose),
+                status = accountStatusText(snapshot.spotifyConnected, snapshot.spotifyAccount),
+                tone = if (snapshot.spotifyConnected) ServiceTone.Ready else ServiceTone.Off,
+                actionLabel = accountActionLabel(snapshot.spotifyConnected),
+                onAction = openAccount,
+                onClick = openAccount,
+            )
+        }
+
+        ServiceSection(R.string.services_section_flac) {
+            QobuzServiceCard(
+                isEnabled = snapshot.qobuzEnabled,
+                account = snapshot.qobuzAccount,
+                check = qobuzCheck,
+                onTest = viewModel::validateQobuz,
+                onOpen = { openSheet = FlacSheet.Qobuz },
+            )
+            MonochromeServiceCard(onOpen = { openSheet = FlacSheet.Monochrome })
+            PreferenceEntry(
+                title = { Text(stringResource(R.string.audio_quality_sources_title)) },
+                description = stringResource(
+                    if (rememberFlacEnabled()) R.string.services_flac_order_hint else R.string.services_flac_off_hint,
+                ),
+                icon = { Icon(painterResource(R.drawable.graphic_eq), null) },
+                onClick = { navController.navigate(SettingsRoutes.AUDIO_LAB_QUALITY) },
+                showChevron = true,
+            )
+        }
+        Text(
+            text = stringResource(R.string.service_qobuz_permissions),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(
+                horizontal = SettingsDimensions.SectionHeaderHorizontalPadding,
+                vertical = SettingsDimensions.SectionHeaderBottomPadding,
+            ),
+        )
+        Spacer(Modifier.height(SettingsDimensions.SectionSpacing))
+
         PreferenceGroup(title = stringResource(R.string.import_playlist_title)) {
             item {
                 PreferenceEntry(
@@ -83,92 +144,42 @@ fun ServicesCenterScreen(
         }
         Spacer(Modifier.height(SettingsDimensions.SectionSpacing))
 
-        PreferenceGroup(title = stringResource(R.string.provider_yt_music)) {
-            item {
-                PreferenceEntry(
-                    title = {
-                        Text(
-                            stringResource(
-                                if (snapshot.youtubeConnected) R.string.service_connected else R.string.service_not_connected,
-                            ),
-                        )
-                    },
-                    description = snapshot.youtubeAccount
-                        ?: stringResource(R.string.service_youtube_hint),
-                    icon = { Icon(painterResource(R.drawable.account), null) },
-                    onClick = { navController.navigate(SettingsRoutes.ACCOUNT) },
-                    showChevron = true,
-                )
-            }
-        }
-        Spacer(Modifier.height(SettingsDimensions.SectionSpacing))
+    }
 
-        PreferenceGroup(title = stringResource(R.string.service_spotify)) {
-            item {
-                PreferenceEntry(
-                    title = {
-                        Text(
-                            stringResource(
-                                if (snapshot.spotifyConnected) R.string.service_connected else R.string.service_not_connected,
-                            ),
-                        )
-                    },
-                    description = snapshot.spotifyAccount ?: stringResource(R.string.service_spotify_hint),
-                    icon = { Icon(painterResource(R.drawable.music_note), null) },
-                    onClick = { navController.navigate(SettingsRoutes.ACCOUNT) },
-                    showChevron = true,
-                )
-            }
-        }
-        Spacer(Modifier.height(SettingsDimensions.SectionSpacing))
-
-        PreferenceGroup(title = stringResource(R.string.provider_qobuz)) {
-            item {
-                PreferenceEntry(
-                    title = {
-                        Text(
-                            stringResource(
-                                when {
-                                    !snapshot.qobuzEnabled -> R.string.service_disabled
-                                    snapshot.qobuzConfigured -> R.string.service_configured
-                                    else -> R.string.service_not_configured
-                                },
-                            ),
-                        )
-                    },
-                    description = qobuzMissingText(snapshot),
-                    icon = { Icon(painterResource(R.drawable.lock), null) },
-                    onClick = { navController.navigate(SettingsRoutes.AUDIO_LAB_QUALITY) },
-                    showChevron = true,
-                )
-            }
-            item {
-                PreferenceEntry(
-                    title = { Text(stringResource(R.string.service_validate)) },
-                    description = qobuzCheckText(qobuzCheck),
-                    icon = { Icon(painterResource(R.drawable.sync), null) },
-                    trailingContent = {
-                        if (qobuzCheck == QobuzCheck.Checking) {
-                            CircularProgressIndicator(modifier = Modifier.size(24.dp))
-                        }
-                    },
-                    onClick = viewModel::validateQobuz,
-                    isEnabled = snapshot.qobuzHasToken && qobuzCheck != QobuzCheck.Checking,
-                )
-            }
-        }
-        Text(
-            text = stringResource(R.string.service_qobuz_permissions),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(
-                horizontal = SettingsDimensions.SectionHeaderHorizontalPadding,
-                vertical = SettingsDimensions.SectionHeaderBottomPadding,
-            ),
-        )
-        Spacer(Modifier.height(SettingsDimensions.SectionSpacing))
+    when (openSheet) {
+        FlacSheet.Qobuz -> QobuzConfigSheet(onDismiss = { openSheet = null })
+        FlacSheet.Monochrome -> CommunityLosslessConfigSheet(onDismiss = { openSheet = null })
+        null -> Unit
     }
 }
+
+private enum class FlacSheet { Qobuz, Monochrome }
+
+@Composable
+private fun ServiceSection(
+    @StringRes titleRes: Int,
+    content: @Composable () -> Unit,
+) {
+    PreferenceGroupTitle(title = stringResource(titleRes))
+    Column(
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(horizontal = SettingsDimensions.ScreenHorizontalPadding),
+    ) {
+        content()
+    }
+    Spacer(Modifier.height(SettingsDimensions.SectionSpacing))
+}
+
+@Composable
+private fun accountStatusText(isConnected: Boolean, account: String?): String = when {
+    !isConnected -> stringResource(R.string.service_not_connected)
+    account == null -> stringResource(R.string.service_connected)
+    else -> stringResource(R.string.service_connected_as, account)
+}
+
+@Composable
+private fun accountActionLabel(isConnected: Boolean): String =
+    stringResource(if (isConnected) R.string.service_action_manage else R.string.service_action_connect)
 
 private val YoutubePlaylistId = Regex("[?&]list=([A-Za-z0-9_-]+)")
 
@@ -211,45 +222,4 @@ private fun ImportPlaylistDialog(
             TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
         },
     )
-}
-
-@Composable
-private fun qobuzMissingText(s: ServicesSnapshot): String {
-    if (s.qobuzConfigured) return stringResource(R.string.service_qobuz_ready, s.qobuzSecretCount)
-    val missing = buildList {
-        if (!s.qobuzHasAppId) add(stringResource(R.string.qobuz_app_id))
-        if (!s.qobuzHasAppSecret) add(stringResource(R.string.qobuz_app_secret))
-        if (!s.qobuzHasToken) add(stringResource(R.string.qobuz_user_auth_token))
-    }
-    return stringResource(R.string.service_missing_fields, missing.joinToString(", "))
-}
-
-@Composable
-private fun qobuzCheckText(check: QobuzCheck): String = when (check) {
-    QobuzCheck.Idle -> stringResource(R.string.service_validate_hint)
-    QobuzCheck.Checking -> stringResource(R.string.service_checking)
-    QobuzCheck.Rejected -> stringResource(R.string.service_qobuz_rejected)
-    is QobuzCheck.Failed -> stringResource(R.string.service_check_failed, check.reason)
-    is QobuzCheck.Valid -> {
-        val info = check.info
-        val quality = stringResource(
-            when {
-                info.hiRes -> R.string.service_qobuz_quality_hires
-                info.lossless -> R.string.service_qobuz_quality_lossless
-                else -> R.string.service_qobuz_quality_lossy
-            },
-        )
-        val signing = when (check.signingOk) {
-            true -> stringResource(R.string.service_qobuz_signing_ok)
-            false -> stringResource(R.string.service_qobuz_signing_bad)
-            null -> null
-        }
-        listOfNotNull(
-            info.name.takeIf { it.isNotBlank() },
-            info.plan?.takeIf { it.isNotBlank() },
-            info.country?.takeIf { it.isNotBlank() },
-            quality,
-            signing,
-        ).joinToString(" · ")
-    }
 }

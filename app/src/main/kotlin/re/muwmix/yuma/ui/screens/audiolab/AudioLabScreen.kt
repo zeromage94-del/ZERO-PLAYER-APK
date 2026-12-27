@@ -10,7 +10,6 @@ package re.muwmix.yuma.ui.screens.audiolab
 
 import android.widget.Toast
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -44,10 +44,10 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import re.muwmix.yuma.R
-import re.muwmix.yuma.ui.navigation.SettingsRoutes
 import re.muwmix.yuma.audiodsp.AudioLabEqPresets
 import re.muwmix.yuma.audiodsp.AudioLabSoundProfiles
 import re.muwmix.yuma.constants.AudioNormalizationKey
@@ -56,30 +56,33 @@ import re.muwmix.yuma.constants.AudioQualityKey
 import re.muwmix.yuma.constants.AutomixEnabledKey
 import re.muwmix.yuma.constants.CrossfadeDurationKey
 import re.muwmix.yuma.constants.CrossfadeEnabledKey
-import re.muwmix.yuma.constants.DeviceAudioProfilesKey
 import re.muwmix.yuma.constants.DefaultHiResOutput
+import re.muwmix.yuma.constants.DeviceAudioProfilesKey
 import re.muwmix.yuma.constants.EnableLosslessKey
 import re.muwmix.yuma.constants.HiResOutputKey
 import re.muwmix.yuma.constants.LosslessProviderOrderKey
 import re.muwmix.yuma.constants.PlaybackSource
 import re.muwmix.yuma.constants.PlaybackSourceKey
-import re.muwmix.yuma.constants.QobuzAppIdKey
-import re.muwmix.yuma.constants.QobuzAppSecretKey
-import re.muwmix.yuma.constants.QobuzUserAuthTokenKey
 import re.muwmix.yuma.constants.TransitionMode
 import re.muwmix.yuma.constants.TransitionModeKey
+import re.muwmix.yuma.flaccore.community.CommunityStreamResolver
+import re.muwmix.yuma.lossless.CommunitySourceState
+import re.muwmix.yuma.lossless.QobuzAccount
 import re.muwmix.yuma.playback.audio.AudioOutputs
 import re.muwmix.yuma.playback.audio.AudioSignalPathState
 import re.muwmix.yuma.playback.audio.DeviceAudioProfileMap
 import re.muwmix.yuma.playback.audio.DeviceAudioProfileMode
 import re.muwmix.yuma.ui.component.ActionPromptDialog
 import re.muwmix.yuma.ui.main.LocalPlayerConnection
+import re.muwmix.yuma.ui.navigation.SettingsRoutes
+import re.muwmix.yuma.ui.screens.audiolab.quality.normalizeProviderOrder
 import re.muwmix.yuma.ui.screens.settings.components.YumaSettingsScaffold
 import re.muwmix.yuma.ui.settings.SettingsDimensions
+import re.muwmix.yuma.utils.rememberCommunitySourceState
 import re.muwmix.yuma.utils.rememberEnumPreference
 import re.muwmix.yuma.utils.rememberPreference
+import re.muwmix.yuma.utils.rememberQobuzAccount
 import re.muwmix.yuma.viewmodels.AudioLabViewModel
-import kotlin.math.roundToInt
 
 @Composable
 fun AudioLabScreen(
@@ -96,9 +99,6 @@ fun AudioLabScreen(
     val (enableLossless) = rememberPreference(EnableLosslessKey, defaultValue = false)
     val (playbackSource) = rememberEnumPreference(PlaybackSourceKey, defaultValue = PlaybackSource.YT_MUSIC)
     val (providerOrderRaw) = rememberPreference(LosslessProviderOrderKey, defaultValue = "qbdlx")
-    val (qobuzAppId) = rememberPreference(QobuzAppIdKey, defaultValue = "")
-    val (qobuzAppSecret) = rememberPreference(QobuzAppSecretKey, defaultValue = "")
-    val (qobuzUserAuthToken) = rememberPreference(QobuzUserAuthTokenKey, defaultValue = "")
     val context = LocalContext.current
     val resources = androidx.compose.ui.platform.LocalResources.current
     val signalPath by remember(playerConnection) {
@@ -549,15 +549,16 @@ val autoEqResources = androidx.compose.ui.platform.LocalResources.current
         Spacer(Modifier.height(SettingsDimensions.SectionSpacing))
 
         val losslessEnabled = enableLossless || playbackSource == PlaybackSource.FLAC
-        val qobuzReady = qobuzAppId.isNotBlank() && qobuzAppSecret.isNotBlank() && qobuzUserAuthToken.isNotBlank()
+        val qobuzReady = rememberQobuzAccount() != QobuzAccount.None
+        val isCommunityOn = rememberCommunitySourceState() != CommunitySourceState.Off
+        val monochromeLabel = stringResource(R.string.provider_monochrome)
         val qobuzLabel = stringResource(R.string.provider_qobuz)
         val ytMusicLabel = stringResource(R.string.provider_yt_music)
-        val activeLosslessProviders = providerOrderRaw
-            .split(",")
-            .map { it.trim() }
+        val activeLosslessProviders = normalizeProviderOrder(providerOrderRaw)
             .mapNotNull { id ->
                 when (id) {
                     "qbdlx" -> if (qobuzReady) qobuzLabel else null
+                    CommunityStreamResolver.PROVIDER_ID -> if (isCommunityOn) monochromeLabel else null
                     else -> null
                 }
             }

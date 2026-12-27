@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -34,8 +33,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -46,7 +43,6 @@ import re.muwmix.yuma.LocalMarqueeEnabled
 import re.muwmix.yuma.R
 import re.muwmix.yuma.ui.component.LocalPreferenceGroupPosition
 import re.muwmix.yuma.ui.component.PreferenceGroupPosition
-import re.muwmix.yuma.ui.component.rememberPreferenceIconShape
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.LocalYumaColors
 import re.muwmix.yuma.ui.theme.yumaGlassCard
@@ -106,11 +102,7 @@ fun ExpressiveSegmentedRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(SettingsDimensions.RowIconSpacing),
             ) {
-                ExpressiveRowIcon(
-                    icon = icon,
-                    title = title,
-                    tint = MaterialTheme.colorScheme.primary,
-                )
+                ExpressiveRowIcon(icon = icon)
 
                 val marqueeEnabled = LocalMarqueeEnabled.current
                 Column(
@@ -224,34 +216,13 @@ fun ExpressiveSegmentedRow(
 @Composable
 fun ExpressiveRowIcon(
     icon: Painter,
-    title: String,
-    tint: Color,
-    emphasized: Boolean = false,
 ) {
-    val iconShape = rememberPreferenceIconShape(title)
-    val bgColor = if (emphasized) {
-        MaterialTheme.colorScheme.primaryContainer
-    } else {
-        tint.copy(alpha = 0.18f).compositeOver(MaterialTheme.colorScheme.surfaceContainerHigh)
-    }
-    val iconTint = if (emphasized) {
-        MaterialTheme.colorScheme.onPrimaryContainer
-    } else {
-        tint
-    }
-
-    Surface(
-        modifier = Modifier.size(RowIconSize),
-        shape = iconShape,
-        color = bgColor,
-    ) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-            Icon(
-                painter = icon,
-                contentDescription = null,
-                modifier = Modifier.size(SettingsDimensions.SegmentedIconSize),
-                tint = iconTint,
-            )
-        }
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(RowIconSize)) {
+        Icon(
+            painter = icon,
+            contentDescription = null,
+            modifier = Modifier.size(SettingsDimensions.SegmentedIconSize),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }

@@ -543,11 +543,17 @@ val QobuzAppIdKey = stringPreferencesKey("qobuz_app_id")
 val QobuzAppSecretKey = stringPreferencesKey("qobuz_app_secret")
 val QobuzUserAuthTokenKey = stringPreferencesKey("qobuz_user_auth_token")
 val EnableCommunityLosslessKey = booleanPreferencesKey("enable_community_lossless")
+
+/** Ligada de fábrica: quem não tem Qobuz já conta com o Monochrome. A ordem das fontes continua editável. */
+const val DefaultCommunityLossless = true
 val CommunityLosslessBackendKey = stringPreferencesKey("community_lossless_backend")
 val CommunityLosslessRegionKey = stringPreferencesKey("community_lossless_region")
 val CommunityCustomServerUrlKey = stringPreferencesKey("community_custom_server_url")
 val MonochromeSessionTokenKey = stringPreferencesKey("monochrome_session_token")
 val MonochromeSessionExpiresKey = longPreferencesKey("monochrome_session_expires")
+
+/** Hora do último teste em que nenhum servidor comunitário respondeu (0 = respondeu). */
+val CommunityUnreachableAtKey = longPreferencesKey("community_unreachable_at")
 
 val WebClientPoTokenEnabledKey = booleanPreferencesKey("webClientPoTokenEnabled")
 val PoTokenGvsKey = stringPreferencesKey("poTokenGvs")

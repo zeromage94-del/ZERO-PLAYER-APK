@@ -2,10 +2,14 @@ package re.muwmix.yuma.ui.screens.playlist.spotify
 
 import android.content.Context
 import androidx.core.net.toUri
+import androidx.datastore.preferences.core.edit
 import androidx.media3.exoplayer.offline.DownloadRequest
 import androidx.media3.exoplayer.offline.DownloadService
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import java.time.LocalDateTime
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -15,9 +19,9 @@ import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
-import androidx.datastore.preferences.core.edit
 import re.muwmix.yuma.constants.CommunityCustomServerUrlKey
 import re.muwmix.yuma.constants.CommunityLosslessBackendKey
+import re.muwmix.yuma.constants.DefaultCommunityLossless
 import re.muwmix.yuma.constants.EnableCommunityLosslessKey
 import re.muwmix.yuma.constants.EnableQobuzKey
 import re.muwmix.yuma.constants.MonochromeSessionExpiresKey
@@ -35,8 +39,6 @@ import re.muwmix.yuma.download.SafDirectoryManager
 import re.muwmix.yuma.flaccore.community.CommunityBackend
 import re.muwmix.yuma.flaccore.community.CommunityLosslessSource
 import re.muwmix.yuma.lossless.MonochromeWebCheckImpl
-import re.muwmix.yuma.utils.dataStore
-import re.muwmix.yuma.utils.getAsync
 import re.muwmix.yuma.models.MediaMetadata
 import re.muwmix.yuma.playback.ExoDownloadService
 import re.muwmix.yuma.playback.resolvers.LocalAudioIndex
@@ -46,10 +48,9 @@ import re.muwmix.yuma.spotify.mapping.SpotifyEntityMapper
 import re.muwmix.yuma.spotify.models.SpotifyTrack
 import re.muwmix.yuma.spotify.toPlaceholderMetadata
 import re.muwmix.yuma.utils.LikeSourceResolver
+import re.muwmix.yuma.utils.dataStore
+import re.muwmix.yuma.utils.getAsync
 import timber.log.Timber
-import java.time.LocalDateTime
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicInteger
 
 /** Resultado de "Baixar playlist" numa playlist do Spotify. */
 data class SpotifyPlaylistDownloadResult(
@@ -450,7 +451,7 @@ object SpotifyPlaylistDownload {
 
     private suspend fun ensureMonochromeSessionForBatchIfNeeded(appContext: Context) {
         runCatching {
-            val communityEnabled = appContext.dataStore.getAsync(EnableCommunityLosslessKey, false)
+            val communityEnabled = appContext.dataStore.getAsync(EnableCommunityLosslessKey, DefaultCommunityLossless)
             if (!communityEnabled) return
             val qobuzEnabled = appContext.dataStore.getAsync(EnableQobuzKey, true)
             val qobuzReady = qobuzEnabled && appContext.dataStore.getAsync(QobuzUserAuthTokenKey, "").isNotBlank()

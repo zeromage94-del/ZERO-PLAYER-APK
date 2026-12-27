@@ -6,13 +6,11 @@
 
 package re.muwmix.yuma.ui.screens.settings
 
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import android.widget.Toast
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -40,7 +38,6 @@ fun buildSettingsGroups(
                             icon = painterResource(R.drawable.account),
                             title = stringResource(R.string.account),
                             subtitle = stringResource(R.string.settings_account_subtitle),
-                            accentColor = MaterialTheme.colorScheme.primary,
                             onClick = { navController.navigate(SettingsRoutes.ACCOUNT) },
                         ),
                         SettingsItem(
@@ -48,7 +45,6 @@ fun buildSettingsGroups(
                             icon = painterResource(R.drawable.lock),
                             title = stringResource(R.string.services_center_title),
                             subtitle = stringResource(R.string.settings_services_subtitle),
-                            accentColor = MaterialTheme.colorScheme.tertiary,
                             onClick = { navController.navigate(SettingsRoutes.SERVICES) },
                         ),
                         SettingsItem(
@@ -56,7 +52,6 @@ fun buildSettingsGroups(
                             icon = painterResource(R.drawable.ai),
                             title = stringResource(R.string.ai_integration),
                             subtitle = stringResource(R.string.ai_integration_desc),
-                            accentColor = MaterialTheme.colorScheme.secondary,
                             onClick = { navController.navigate(SettingsRoutes.AI_INTEGRATION) },
                         ),
                     ),
@@ -74,7 +69,6 @@ fun buildSettingsGroups(
                             icon = painterResource(R.drawable.ic_palette),
                             title = stringResource(R.string.appearance),
                             subtitle = stringResource(R.string.settings_appearance_subtitle),
-                            accentColor = MaterialTheme.colorScheme.secondary,
                             onClick = { navController.navigate(SettingsRoutes.APPEARANCE) },
                         ),
                         SettingsItem(
@@ -82,7 +76,6 @@ fun buildSettingsGroups(
                             icon = painterResource(R.drawable.lyrics),
                             title = stringResource(R.string.lyrics),
                             subtitle = stringResource(R.string.settings_lyrics_subtitle),
-                            accentColor = MaterialTheme.colorScheme.primary,
                             onClick = { navController.navigate(SettingsRoutes.LYRICS) },
                         ),
                     ),
@@ -100,7 +93,6 @@ fun buildSettingsGroups(
                             icon = painterResource(R.drawable.play),
                             title = stringResource(R.string.player_and_audio),
                             subtitle = stringResource(R.string.settings_player_subtitle),
-                            accentColor = MaterialTheme.colorScheme.primary,
                             onClick = { navController.navigate(SettingsRoutes.PLAYER) },
                         ),
                         SettingsItem(
@@ -108,7 +100,6 @@ fun buildSettingsGroups(
                             icon = painterResource(R.drawable.car),
                             title = stringResource(R.string.car_mode),
                             subtitle = stringResource(R.string.car_settings_subtitle),
-                            accentColor = MaterialTheme.colorScheme.tertiary,
                             onClick = { navController.navigate(SettingsRoutes.CAR) },
                         ),
                         SettingsItem(
@@ -116,7 +107,6 @@ fun buildSettingsGroups(
                             icon = painterResource(R.drawable.equalizer),
                             title = stringResource(R.string.audio_lab_title),
                             subtitle = stringResource(R.string.audio_lab_subtitle),
-                            accentColor = MaterialTheme.colorScheme.secondary,
                             onClick = { navController.navigate(SettingsRoutes.AUDIO_LAB) },
                         ),
                         SettingsItem(
@@ -124,7 +114,6 @@ fun buildSettingsGroups(
                             icon = painterResource(R.drawable.language),
                             title = stringResource(R.string.content),
                             subtitle = stringResource(R.string.settings_content_subtitle),
-                            accentColor = MaterialTheme.colorScheme.secondary,
                             onClick = { navController.navigate(SettingsRoutes.CONTENT) },
                         ),
                         SettingsItem(
@@ -132,7 +121,6 @@ fun buildSettingsGroups(
                             icon = painterResource(R.drawable.storage),
                             title = stringResource(R.string.storage),
                             subtitle = stringResource(R.string.settings_storage_subtitle),
-                            accentColor = MaterialTheme.colorScheme.tertiary,
                             onClick = { navController.navigate(SettingsRoutes.STORAGE) },
                         ),
                         SettingsItem(
@@ -140,7 +128,6 @@ fun buildSettingsGroups(
                             icon = painterResource(R.drawable.backup),
                             title = stringResource(R.string.backup_restore),
                             subtitle = stringResource(R.string.settings_backup_restore_subtitle),
-                            accentColor = MaterialTheme.colorScheme.primary,
                             onClick = { navController.navigate(SettingsRoutes.BACKUP_RESTORE) },
                         ),
                     ),
@@ -158,7 +145,6 @@ fun buildSettingsGroups(
                             icon = painterResource(R.drawable.wifi_proxy),
                             title = stringResource(R.string.internet),
                             subtitle = stringResource(R.string.settings_internet_subtitle),
-                            accentColor = MaterialTheme.colorScheme.tertiary,
                             onClick = { navController.navigate(SettingsRoutes.INTERNET) },
                         ),
                     ),
@@ -177,7 +163,6 @@ fun buildSettingsGroups(
                                 icon = painterResource(R.drawable.swipe),
                                 title = stringResource(R.string.settings_behavior_title),
                                 subtitle = stringResource(R.string.settings_behavior_subtitle),
-                                accentColor = MaterialTheme.colorScheme.primary,
                                 onClick = { navController.navigate(SettingsRoutes.PRIVACY) },
                             ),
                         )
@@ -188,7 +173,6 @@ fun buildSettingsGroups(
                                     icon = painterResource(R.drawable.link),
                                     title = stringResource(R.string.default_links),
                                     subtitle = stringResource(R.string.open_supported_links),
-                                    accentColor = MaterialTheme.colorScheme.secondary,
                                     onClick = {
                                         try {
                                             val intent =
@@ -223,7 +207,6 @@ fun buildSettingsGroups(
                                         },
                                     showUpdateIndicator = hasUpdate,
                                     badge = if (hasUpdate) "v${BuildConfig.VERSION_NAME}" else BuildConfig.VERSION_NAME,
-                                    accentColor = MaterialTheme.colorScheme.primary,
                                     onClick = { navController.navigate(SettingsRoutes.UPDATE) },
                                 ),
                             )
@@ -234,7 +217,6 @@ fun buildSettingsGroups(
                                 icon = painterResource(R.drawable.manage_search),
                                 title = stringResource(R.string.debug_logs),
                                 subtitle = stringResource(R.string.experiment_settings),
-                                accentColor = MaterialTheme.colorScheme.secondary,
                                 onClick = { navController.navigate(SettingsRoutes.MISC) },
                             ),
                         )
@@ -245,7 +227,6 @@ fun buildSettingsGroups(
                                 title = stringResource(R.string.about),
                                 subtitle = "v${BuildConfig.VERSION_NAME}",
                                 showUpdateIndicator = false,
-                                accentColor = MaterialTheme.colorScheme.primary,
                                 onClick = { navController.navigate(SettingsRoutes.ABOUT) },
                             ),
                         )

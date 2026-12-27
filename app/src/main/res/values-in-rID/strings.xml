@@ -1110,7 +1110,6 @@
     <string name="spoiler_revealed">Ditampilkan</string>
     <string name="cache_songs_queue_title">Lagu yang tersimpan di cache</string>
     <string name="audio_lab_title">Audio Lab</string>
-    <string name="provider_status_qobuz_disabled">Nonaktif</string>
     <string name="audiopass_value_yes">Ya</string>
     <string name="audiopass_value_no">Tidak</string>
     <string name="duration_days_hours_minutes_seconds">%1$dh %2$dj %3$dm %4$dd</string>
@@ -1197,9 +1196,7 @@
     <string name="stream_priority_hint">Seret sumber lossless untuk mengatur prioritas cadangan. Ketuk sumber untuk mengonfigurasi.</string>
     <string name="quality_settings_section">Kualitas &amp; Penyimpanan</string>
     <string name="audio_quality_streaming">Kualitas Streaming</string>
-    <string name="provider_status_qobuz_ready">FLAC Resolusi Tinggi · Token</string>
     <string name="audiopass_hires">Output resolusi tinggi (32-bit)</string>
-    <string name="provider_status_qobuz_unconfigured">Belum dikonfigurasi</string>
     <string name="provider_status_yt_fallback">Opus / AAC · Cadangan</string>
     <string name="qobuz_config_title">Qobuz</string>
     <string name="qobuz_config_subtitle">Konfigurasikan kredensial API Qobuz dan user auth token pool.</string>

@@ -1,6 +1,8 @@
 package re.muwmix.yuma.ui.player.player_0
 
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalContentColor
@@ -64,6 +66,7 @@ internal fun PlayerMenuSheet(
             modifier = modifier,
             containerColor = PlayerColors.Palette.surface3,
             contentColor = PlayerColors.Text,
+            bottomInsets = WindowInsets.navigationBars,
             onDismissFinished = onDismissFinished,
             content = content,
         )
