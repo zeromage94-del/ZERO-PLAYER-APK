@@ -50,6 +50,7 @@ import re.muwmix.yuma.ui.haptics.rememberYumaHaptics
 import re.muwmix.yuma.ui.player.player_0.buttons.MiniPlayerButtons
 import re.muwmix.yuma.ui.player.player_0.buttons.PlayerAction
 import re.muwmix.yuma.ui.state.PlayerUiState
+import re.muwmix.yuma.ui.theme.LocalArchiveTuneFontFamily
 import re.muwmix.yuma.ui.theme.SoftTextShadow
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -166,6 +167,7 @@ internal fun MiniPlayerContentInternal(
             MarqueeText(
                 text = state.title,
                 style = TextStyle(
+                    fontFamily = LocalArchiveTuneFontFamily.current,
                     color = contentColor,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
@@ -178,6 +180,7 @@ internal fun MiniPlayerContentInternal(
             MarqueeText(
                 text = state.artist,
                 style = TextStyle(
+                    fontFamily = LocalArchiveTuneFontFamily.current,
                     color = contentColor.copy(alpha = contentColor.alpha * 0.9f),
                     fontSize = 12.sp,
                     shadow = textShadow

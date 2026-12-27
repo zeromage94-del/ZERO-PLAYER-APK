@@ -293,9 +293,9 @@ Branco sobre `ouro` claro: 6,18. `ouroClaro` sobre `#F6E3A8`: 6,92.
 
 As licenças foram lidas do campo de licença gravado em cada arquivo. O release usa `isShrinkResources = true` (`app/build.gradle.kts:169`), que deve descartar a Google Sans enquanto ninguém a usa. Não medi o APK.
 
-**Custo no APK.** Recortei a Google Sans para latim estendido, vietnamita, grego e cirílico (923 caracteres) e medi: 66 KB por peso, 132 KB os dois, cerca de 71 KB comprimidos. O recorte da medição não leva as tabelas de kerning (`GPOS`) nem de variantes (`GSUB`). O definitivo precisa das duas, porque os algarismos da fonte têm larguras diferentes e só a variante `tnum` os iguala. Ele vai pesar mais; o valor exato sai na fatia 2. Mesmo assim o saldo é menor: saem Poppins (154 KB) e SF Pro (425 KB).
+**Custo no APK.** Os dois arquivos completos somam 3,9 MB, cerca de 1,5 MB comprimidos. Saem Poppins (154 KB) e SF Pro (425 KB). A etapa 2 usa os arquivos completos: eles trazem kerning (`GPOS`) e algarismos de largura fixa (`tnum`), e não exigem ferramenta de recorte. Recortar para as escritas usadas reduz o peso e pode ser feito depois, trocando só os dois arquivos.
 
-**Outras escritas** (árabe, hebraico, devanágari, tailandês, georgiano, tâmil, japonês, coreano, chinês) caem na fonte do sistema, como já acontece com quase todas hoje. Exceção: a Poppins atual tem 94 sinais de devanágari, e hindi passaria a usar a fonte do sistema.
+**Outras escritas.** A Google Sans completa tem todos os caracteres das traduções do app em latim, cirílico, vietnamita, hindi, hebraico, tâmil, malaiala e tailandês. Árabe, urdu, japonês, coreano e chinês caem na fonte do sistema, como antes. `AppFontCoverageTest` confere isso em cada peso.
 
 **Largura.** Em uma frase de teste em português, a Google Sans ocupa 13% menos que a Poppins no peso 400. Títulos de faixa cortam menos.
 

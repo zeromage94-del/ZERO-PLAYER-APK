@@ -61,6 +61,7 @@ import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import re.muwmix.yuma.R
+import re.muwmix.yuma.ui.theme.LocalArchiveTuneFontFamily
 import re.muwmix.yuma.ui.theme.rememberArchiveTuneLyricsFontFamily
 
 @Stable
@@ -438,7 +439,7 @@ private fun SongTextBlock(
             overflow = TextOverflow.Ellipsis,
             textAlign = if (centered) TextAlign.Center else TextAlign.Start,
             modifier = Modifier.fillMaxWidth(),
-            style = TextStyle(letterSpacing = (-0.02).em),
+            style = TextStyle(fontFamily = LocalArchiveTuneFontFamily.current, letterSpacing = (-0.02).em),
         )
         Spacer(modifier = Modifier.height(2.dp))
         androidx.compose.material3.Text(

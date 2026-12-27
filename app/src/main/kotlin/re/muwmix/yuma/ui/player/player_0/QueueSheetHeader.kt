@@ -57,6 +57,7 @@ import re.muwmix.yuma.ui.haptics.rememberYumaHaptics
 import re.muwmix.yuma.ui.player.player_0.buttons.PlayerAction
 import re.muwmix.yuma.ui.state.PlayerUiState
 import re.muwmix.yuma.ui.state.QueueUiState
+import re.muwmix.yuma.ui.theme.LocalArchiveTuneFontFamily
 import re.muwmix.yuma.ui.theme.SoftTextShadow
 import re.muwmix.yuma.utils.makeTimeString
 
@@ -146,7 +147,7 @@ internal fun QueueSheetHeader(
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = TextStyle(shadow = SoftTextShadow),
+                    style = TextStyle(fontFamily = LocalArchiveTuneFontFamily.current, shadow = SoftTextShadow),
                     modifier = if (originRoute != null) {
                         Modifier.clickable {
                             haptics.click()
@@ -162,7 +163,7 @@ internal fun QueueSheetHeader(
                     fontSize = 12.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = TextStyle(shadow = SoftTextShadow)
+                    style = TextStyle(fontFamily = LocalArchiveTuneFontFamily.current, shadow = SoftTextShadow)
                 )
             }
             Box(

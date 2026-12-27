@@ -45,6 +45,7 @@ import re.muwmix.yuma.ui.component.MarqueeText
 import re.muwmix.yuma.ui.player.player_0.CapsuleDefaults
 import re.muwmix.yuma.ui.player.player_0.OverlayCapsuleShell
 import re.muwmix.yuma.ui.state.PlayerUiState
+import re.muwmix.yuma.ui.theme.LocalArchiveTuneFontFamily
 import re.muwmix.yuma.ui.theme.SoftTextShadow
 
 @Composable
@@ -141,6 +142,7 @@ fun LyricsHeader(
                     MarqueeText(
                         text = state.title,
                         style = TextStyle(
+                            fontFamily = LocalArchiveTuneFontFamily.current,
                             color = Color.White,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
@@ -155,6 +157,7 @@ fun LyricsHeader(
                     MarqueeText(
                         text = state.artist,
                         style = TextStyle(
+                            fontFamily = LocalArchiveTuneFontFamily.current,
                             color = Color(0xD9FFFFFF),
                             fontSize = 12.sp,
                             shadow = SoftTextShadow
