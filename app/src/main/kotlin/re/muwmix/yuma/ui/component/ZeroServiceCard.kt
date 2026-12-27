@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import re.muwmix.yuma.ui.theme.LocalYumaColors
 import re.muwmix.yuma.ui.theme.ZeroPalette
 import re.muwmix.yuma.ui.theme.ZeroRadius
 
@@ -85,7 +86,7 @@ fun ZeroServiceCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(ZeroRadius.Large))
-            .background(colors.surfaceContainer)
+            .background(LocalYumaColors.current.glassBackground)
             .clickable(onClick = onClick)
             .heightIn(min = 72.dp)
             .padding(16.dp),
