@@ -28,24 +28,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import re.muwmix.yuma.ui.screens.settings.components.YumaSettingsScaffold
-import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -59,7 +51,6 @@ import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -89,8 +80,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import kotlinx.coroutines.launch
-import re.muwmix.yuma.LocalPlayerAwareWindowInsets
 import re.muwmix.yuma.R
+import re.muwmix.yuma.ai.AiIntegrationSettingsViewModel
 import re.muwmix.yuma.ai.AiModelOption
 import re.muwmix.yuma.ai.AiProvider
 import re.muwmix.yuma.ai.AiTextService
@@ -103,11 +94,11 @@ import re.muwmix.yuma.ui.component.DefaultDialog
 import re.muwmix.yuma.ui.component.IconButton
 import re.muwmix.yuma.ui.component.PreferenceEntry
 import re.muwmix.yuma.ui.component.PreferenceGroup
+import re.muwmix.yuma.ui.screens.settings.components.YumaSettingsScaffold
+import re.muwmix.yuma.ui.theme.ZeroRadius
 import re.muwmix.yuma.ui.utils.backToMain
 import re.muwmix.yuma.utils.rememberEnumPreference
 import re.muwmix.yuma.utils.rememberPreference
-import re.muwmix.yuma.ai.AiIntegrationSettingsViewModel
-import re.muwmix.yuma.ui.settings.SettingsDimensions
 
 private const val OpenRouterKeysUrl = "https://openrouter.ai/keys"
 private const val GeminiKeysUrl = "https://aistudio.google.com/apikey"
@@ -465,8 +456,8 @@ private fun ModelPickerPreference(
         ModalBottomSheet(
             onDismissRequest = { showSheet = false },
             sheetState = sheetState,
-            shape = RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp),
-            containerColor = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(topStart = ZeroRadius.Sheet, topEnd = ZeroRadius.Sheet),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
             Text(
                 text = stringResource(R.string.ai_model),

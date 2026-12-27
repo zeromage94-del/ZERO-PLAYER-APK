@@ -6,6 +6,7 @@
 
 package re.muwmix.yuma.ui.component.shimmer
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.infiniteRepeatable
@@ -14,6 +15,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -31,13 +34,16 @@ fun ShimmerHost(
     verticalArrangement: Arrangement.Vertical = Arrangement.Top,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    // Carga rápida não pisca: o esqueleto ocupa o lugar desde o início e só aparece depois de um instante.
+    val visibility = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { visibility.animateTo(1f, tween(durationMillis = 150, delayMillis = 150)) }
     Column(
         horizontalAlignment = horizontalAlignment,
         verticalArrangement = verticalArrangement,
         modifier =
             modifier
                 .shimmer()
-                .graphicsLayer(alpha = 0.99f)
+                .graphicsLayer { alpha = 0.99f * visibility.value }
                 .drawWithContent {
                     drawContent()
                     drawRect(

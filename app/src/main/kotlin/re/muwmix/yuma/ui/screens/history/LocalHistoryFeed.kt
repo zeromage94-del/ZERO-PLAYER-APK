@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -33,6 +32,7 @@ import re.muwmix.yuma.R
 import re.muwmix.yuma.db.entities.EventWithSong
 import re.muwmix.yuma.ui.component.NavigationTitle
 import re.muwmix.yuma.ui.component.YumaTrackRow
+import re.muwmix.yuma.ui.component.ZeroStatePanel
 import re.muwmix.yuma.ui.screens.history.DateAgo
 
 @Composable
@@ -77,16 +77,16 @@ internal fun LocalHistoryFeed(
 
         if (visibleEvents.isEmpty()) {
             item("local_history_empty") {
-                HistoryStateCard(
+                ZeroStatePanel(
+                    iconRes = if (isSearchActive) R.drawable.search_off else R.drawable.history,
                     title =
                         stringResource(
                             if (isSearchActive) R.string.history_no_results_title else R.string.history_local_empty_title,
                         ),
-                    description =
+                    message =
                         stringResource(
                             if (isSearchActive) R.string.history_no_results_desc else R.string.history_local_empty_desc,
                         ),
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                 )
             }
         } else {

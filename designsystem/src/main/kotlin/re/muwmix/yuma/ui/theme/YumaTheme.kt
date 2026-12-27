@@ -35,7 +35,7 @@ fun lightYumaColorScheme(
         glassBorder = glassBorder,
         cardBackgroundOpaque = colorScheme.surfaceContainerLow,
         textPrimary = colorScheme.onSurface,
-        textSecondary = colorScheme.onSurface.copy(alpha = 0.65f),
+        textSecondary = colorScheme.onSurfaceVariant,
         rippleColor = colorScheme.onSurface.copy(alpha = 0.12f),
         chipSelectedBackground = colorScheme.primaryContainer,
         chipSelectedContent = colorScheme.onPrimaryContainer,
@@ -48,14 +48,15 @@ fun lightYumaColorScheme(
 fun darkYumaColorScheme(
     colorScheme: ColorScheme
 ): YumaColorScheme {
-    val glassBackground = colorScheme.onSurface.copy(alpha = 0.08f) // или 0.12f, если нужно чуть плотнее
+    // Véu neutro: clareia a superfície de baixo um degrau, na tela ou dentro de uma folha.
+    val glassBackground = Color.White.copy(alpha = 0.08f)
     val glassBorder = colorScheme.primary.copy(alpha = 0.10f)
     return YumaColorScheme(
         glassBackground = glassBackground,
         glassBorder = glassBorder,
         cardBackgroundOpaque = colorScheme.surfaceContainer,
         textPrimary = colorScheme.onSurface,
-        textSecondary = colorScheme.onSurface.copy(alpha = 0.65f),
+        textSecondary = colorScheme.onSurfaceVariant,
         rippleColor = colorScheme.onSurface.copy(alpha = 0.16f),
         chipSelectedBackground = colorScheme.primaryContainer,
         chipSelectedContent = colorScheme.onPrimaryContainer,

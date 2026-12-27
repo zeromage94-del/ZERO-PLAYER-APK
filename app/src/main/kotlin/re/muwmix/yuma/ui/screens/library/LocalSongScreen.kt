@@ -8,27 +8,22 @@ package re.muwmix.yuma.ui.screens.library
 
 import android.Manifest
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -38,13 +33,11 @@ import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -54,9 +47,9 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import re.muwmix.yuma.LocalPlayerAwareWindowInsets
-import re.muwmix.yuma.ui.main.LocalPlayerConnection
 import re.muwmix.yuma.R
 import re.muwmix.yuma.constants.CONTENT_TYPE_HEADER
 import re.muwmix.yuma.constants.CONTENT_TYPE_SONG
@@ -68,14 +61,18 @@ import re.muwmix.yuma.constants.LocalSongsSortTypeKey
 import re.muwmix.yuma.extensions.toMediaItem
 import re.muwmix.yuma.extensions.togglePlayPause
 import re.muwmix.yuma.localmedia.LocalSongScanConfig
+import re.muwmix.yuma.localmedia.LocalSongsViewModel
 import re.muwmix.yuma.playback.queues.ListQueue
-import re.muwmix.yuma.ui.component.longListItemAnimation
-import re.muwmix.yuma.ui.component.LibraryEmptyState
 import re.muwmix.yuma.ui.component.LocalMenuState
-import re.muwmix.yuma.ui.component.YumaTrackRow
 import re.muwmix.yuma.ui.component.YumaCollapsingScaffold
+import re.muwmix.yuma.ui.component.YumaTrackRow
+import re.muwmix.yuma.ui.component.ZeroStateAction
+import re.muwmix.yuma.ui.component.ZeroStateKind
+import re.muwmix.yuma.ui.component.ZeroStatePanel
+import re.muwmix.yuma.ui.component.longListItemAnimation
 import re.muwmix.yuma.ui.component.rememberCollapseProgress
 import re.muwmix.yuma.ui.haptics.rememberYumaHaptics
+import re.muwmix.yuma.ui.main.LocalPlayerConnection
 import re.muwmix.yuma.ui.menu.SongMenu
 import re.muwmix.yuma.ui.screens.library.local.LocalDuplicatesAction
 import re.muwmix.yuma.ui.screens.library.local.LocalSongControlsCard
@@ -86,7 +83,6 @@ import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.utils.isPermissionPermanentlyDenied
 import re.muwmix.yuma.ui.utils.openAppDetailsSettings
 import re.muwmix.yuma.utils.rememberPreference
-import re.muwmix.yuma.localmedia.LocalSongsViewModel
 
 @OptIn(
     ExperimentalFoundationApi::class,
@@ -357,31 +353,29 @@ fun LocalSongScreen(
                     key = "empty",
                     contentType = CONTENT_TYPE_HEADER,
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = SettingsDimensions.ScreenHorizontalPadding, vertical = 24.dp),
-                    ) {
-                        LibraryEmptyState(
-                            iconRes = if (query.isBlank()) R.drawable.music_note else R.drawable.ic_search,
-                            titleRes =
+                    ZeroStatePanel(
+                        iconRes = if (query.isBlank()) R.drawable.music_note else R.drawable.search_off,
+                        title =
+                            stringResource(
                                 when {
                                     scanState.isScanning -> R.string.scanning_device
                                     query.isBlank() -> R.string.local_songs_empty_title
                                     else -> R.string.local_songs_no_matches_title
                                 },
-                            subtitleRes =
+                            ),
+                        message =
+                            stringResource(
                                 when {
                                     scanState.isScanning -> R.string.local_songs_ready_desc
                                     query.isBlank() -> R.string.local_songs_empty_desc
                                     else -> R.string.local_songs_no_matches_desc
                                 },
-                        )
-                        if (query.isBlank()) {
-                            Spacer(Modifier.height(16.dp))
-                            Button(
-                                enabled = !scanState.isScanning,
+                            ),
+                        kind = if (scanState.isScanning) ZeroStateKind.Loading else ZeroStateKind.Empty,
+                        action =
+                            ZeroStateAction(
+                                label = stringResource(if (hasStoragePermission) R.string.scan_device else R.string.allow),
+                                isEnabled = !scanState.isScanning,
                                 onClick = {
                                     if (hasStoragePermission) {
                                         viewModel.scanDevice(scanConfig)
@@ -391,18 +385,8 @@ fun LocalSongScreen(
                                         permissionLauncher.launch(storagePermission)
                                     }
                                 },
-                            ) {
-                                Text(
-                                    text =
-                                        if (hasStoragePermission) {
-                                            stringResource(R.string.scan_device)
-                                        } else {
-                                            stringResource(R.string.allow)
-                                        },
-                                )
-                            }
-                        }
-                    }
+                            ).takeIf { query.isBlank() },
+                    )
                 }
             } else {
                 itemsIndexed(

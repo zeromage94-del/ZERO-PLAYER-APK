@@ -7,43 +7,33 @@
 package re.muwmix.yuma.ui.screens.charts
 
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import re.muwmix.yuma.LocalPlayerAwareWindowInsets
-import re.muwmix.yuma.ui.main.LocalPlayerConnection
 import re.muwmix.yuma.R
+import re.muwmix.yuma.extensions.toMediaItem
 import re.muwmix.yuma.extensions.togglePlayPause
 import re.muwmix.yuma.innertube.models.AlbumItem
 import re.muwmix.yuma.innertube.models.ArtistItem
@@ -51,26 +41,29 @@ import re.muwmix.yuma.innertube.models.PlaylistItem
 import re.muwmix.yuma.innertube.models.SongItem
 import re.muwmix.yuma.innertube.models.WatchEndpoint
 import re.muwmix.yuma.models.toMediaMetadata
-import re.muwmix.yuma.playback.queues.YouTubeQueue
-import re.muwmix.yuma.extensions.toMediaItem
 import re.muwmix.yuma.playback.queues.ListQueue
+import re.muwmix.yuma.playback.queues.YouTubeQueue
 import re.muwmix.yuma.ui.component.LocalMenuState
 import re.muwmix.yuma.ui.component.NavigationTitle
 import re.muwmix.yuma.ui.component.YouTubeGridItem
 import re.muwmix.yuma.ui.component.YumaCollapsingScaffold
+import re.muwmix.yuma.ui.component.ZeroStateAction
+import re.muwmix.yuma.ui.component.ZeroStateKind
+import re.muwmix.yuma.ui.component.ZeroStatePanel
 import re.muwmix.yuma.ui.component.rememberCollapseProgress
 import re.muwmix.yuma.ui.haptics.rememberYumaHaptics
-import re.muwmix.yuma.ui.navigation.containerTransformSource
+import re.muwmix.yuma.ui.main.LocalPlayerConnection
 import re.muwmix.yuma.ui.menu.YouTubeSongMenu
+import re.muwmix.yuma.ui.navigation.containerTransformSource
 import re.muwmix.yuma.ui.screens.charts.CONTENT_TYPE_CHARTS_HEADER
 import re.muwmix.yuma.ui.screens.charts.CONTENT_TYPE_CHARTS_ROW
 import re.muwmix.yuma.ui.screens.charts.ChartsShimmer
+import re.muwmix.yuma.ui.screens.charts.ChartsUiState
+import re.muwmix.yuma.ui.screens.charts.ChartsViewModel
 import re.muwmix.yuma.ui.screens.charts.TOP_MUSIC_VIDEOS_SECTION_TITLE
 import re.muwmix.yuma.ui.screens.charts.chartsSongSections
 import re.muwmix.yuma.ui.screens.charts.chartsTopVideosSection
 import re.muwmix.yuma.ui.utils.backToMain
-import re.muwmix.yuma.ui.screens.charts.ChartsUiState
-import re.muwmix.yuma.ui.screens.charts.ChartsViewModel
 
 @Composable
 fun ChartsScreen(
@@ -189,49 +182,23 @@ fun ChartsScreen(
                 }
 
                 ChartsUiState.Empty -> {
-                    Column(
-                        modifier =
-                            Modifier
-                                .fillMaxSize()
-                                .padding(combinedPadding)
-                                .padding(32.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.no_results_found),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Button(onClick = viewModel::retry) {
-                            Text(stringResource(R.string.retry))
-                        }
-                    }
+                    ZeroStatePanel(
+                        title = stringResource(R.string.no_results_found),
+                        iconRes = R.drawable.music_note,
+                        action = ZeroStateAction(stringResource(R.string.retry), onClick = viewModel::retry),
+                        modifier = Modifier.fillMaxSize().padding(combinedPadding),
+                    )
                 }
 
                 is ChartsUiState.Error -> {
-                    Column(
-                        modifier =
-                            Modifier
-                                .fillMaxSize()
-                                .padding(combinedPadding)
-                                .padding(32.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Text(
-                            text = stringResource(state.messageResId),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.error,
-                            textAlign = TextAlign.Center,
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Button(onClick = viewModel::retry) {
-                            Text(stringResource(R.string.retry))
-                        }
-                    }
+                    ZeroStatePanel(
+                        title = stringResource(state.messageResId),
+                        iconRes = R.drawable.error,
+                        message = stringResource(R.string.state_error_hint),
+                        kind = ZeroStateKind.Error,
+                        action = ZeroStateAction(stringResource(R.string.retry), onClick = viewModel::retry),
+                        modifier = Modifier.fillMaxSize().padding(combinedPadding),
+                    )
                 }
 
                 is ChartsUiState.Success -> {

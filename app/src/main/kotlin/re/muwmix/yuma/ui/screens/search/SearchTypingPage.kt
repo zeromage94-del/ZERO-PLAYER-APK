@@ -44,7 +44,7 @@ import re.muwmix.yuma.R
 import re.muwmix.yuma.db.entities.SearchHistory
 import re.muwmix.yuma.db.entities.Song
 import re.muwmix.yuma.ui.component.DefaultDialog
-import re.muwmix.yuma.ui.screens.library.LibraryEmpty
+import re.muwmix.yuma.ui.component.ZeroStatePanel
 import re.muwmix.yuma.ui.screens.library.LibraryEntry
 import re.muwmix.yuma.ui.screens.library.LibraryGrid
 import re.muwmix.yuma.ui.screens.library.LibraryLayout
@@ -177,7 +177,11 @@ private fun LazyGridScope.recentSearches(
 ) {
     if (history.isEmpty()) {
         wideItem("search_intro", layout) {
-            LibraryEmpty(R.drawable.ic_search, stringResource(R.string.search_intro_title), stringResource(R.string.search_intro_detail))
+            ZeroStatePanel(
+                title = stringResource(R.string.search_intro_title),
+                iconRes = R.drawable.ic_search,
+                message = stringResource(R.string.search_intro_detail),
+            )
         }
         return
     }

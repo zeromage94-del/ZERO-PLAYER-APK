@@ -8,7 +8,6 @@
 
 package re.muwmix.yuma.ui.component
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -103,11 +102,6 @@ fun DefaultDialog(
                 modifier = Modifier.heightIn(max = maxHeight),
                 shape = RoundedCornerShape(SettingsDimensions.BottomSheetCornerRadius),
                 color = AlertDialogDefaults.containerColor,
-                border = BorderStroke(
-                    width = SettingsDimensions.GlassBorderThickness,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                ),
-                tonalElevation = AlertDialogDefaults.TonalElevation,
             ) {
                 Column(
                     modifier = modifier.padding(24.dp),
@@ -184,6 +178,8 @@ fun ActionPromptDialog(
     onConfirm: () -> Unit,
     onReset: (() -> Unit)? = null,
     onCancel: (() -> Unit)? = null,
+    /** O verbo do que vai acontecer. Sem ele, o botão diz "OK". */
+    confirmLabel: String? = null,
     content: @Composable ColumnScope.() -> Unit = {},
 ) {
     Dialog(
@@ -203,11 +199,6 @@ fun ActionPromptDialog(
                 modifier = Modifier.heightIn(max = maxHeight),
                 shape = RoundedCornerShape(SettingsDimensions.BottomSheetCornerRadius),
                 color = AlertDialogDefaults.containerColor,
-                border = BorderStroke(
-                    width = SettingsDimensions.GlassBorderThickness,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                ),
-                tonalElevation = AlertDialogDefaults.TonalElevation,
             ) {
                 Column(
                     modifier = Modifier.padding(24.dp),
@@ -262,7 +253,7 @@ fun ActionPromptDialog(
                             shapes = ButtonDefaults.shapes(),
                             modifier = Modifier.yumaClickable(pressedScale = 0.96f, onClick = { onConfirm() }),
                         ) {
-                            Text(stringResource(android.R.string.ok))
+                            Text(confirmLabel ?: stringResource(android.R.string.ok))
                         }
                     }
                 }
@@ -294,11 +285,6 @@ fun ListDialog(
                 modifier = Modifier.heightIn(max = maxHeight),
                 shape = RoundedCornerShape(SettingsDimensions.BottomSheetCornerRadius),
                 color = AlertDialogDefaults.containerColor,
-                border = BorderStroke(
-                    width = SettingsDimensions.GlassBorderThickness,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                ),
-                tonalElevation = AlertDialogDefaults.TonalElevation,
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,

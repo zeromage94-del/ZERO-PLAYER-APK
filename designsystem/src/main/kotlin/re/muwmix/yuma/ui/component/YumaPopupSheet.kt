@@ -9,7 +9,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
@@ -28,7 +27,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -56,6 +54,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -72,7 +71,7 @@ object YumaSheetTokens {
     val HandleHeight = 4.dp
     val HandleBottomPadding = 12.dp
     val DismissExtraClearance = 24.dp
-    const val ScrimMaxAlpha = 0.55f
+    const val ScrimMaxAlpha = 0.6f
     const val DismissDragFraction = 0.35f
     const val DismissVelocityPx = 1200f
 }
@@ -84,7 +83,7 @@ fun YumaPopupSheet(
     visible: Boolean,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.colorScheme.surface,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
     showDragHandle: Boolean = true,
     onProgressProviderChanged: (((() -> Float)) -> Unit)? = null,
@@ -275,12 +274,6 @@ fun YumaPopupSheet(
                 shape = RoundedCornerShape(SettingsDimensions.BottomSheetCornerRadius),
                 color = containerColor,
                 contentColor = contentColor,
-                border = BorderStroke(
-                    width = SettingsDimensions.GlassBorderThickness,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                ),
-                tonalElevation = 6.dp,
-                shadowElevation = 10.dp,
             ) {
                 Column(
                     modifier = Modifier

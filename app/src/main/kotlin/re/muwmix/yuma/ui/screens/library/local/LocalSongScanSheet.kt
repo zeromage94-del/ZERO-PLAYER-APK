@@ -59,11 +59,11 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import re.muwmix.yuma.R
 import re.muwmix.yuma.localmedia.LocalSongScanConfig
+import re.muwmix.yuma.localmedia.LocalSongsScanState
 import re.muwmix.yuma.ui.component.YumaPopupSheet
 import re.muwmix.yuma.ui.settings.SettingsAnimations
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.yumaClickable
-import re.muwmix.yuma.localmedia.LocalSongsScanState
 
 @OptIn(
     ExperimentalMaterial3ExpressiveApi::class,
@@ -177,7 +177,7 @@ internal fun LocalSongScanSheet(
     YumaPopupSheet(
         visible = visible,
         onDismiss = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,

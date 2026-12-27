@@ -2115,4 +2115,7 @@
     <string name="search_suggested_artists">Suggested artists</string>
     <string name="search_trending_albums">Trending albums</string>
     <string name="search_discovery_failed">You can still search for what you want.</string>
+    <string name="state_error_title">Could not load this</string>
+    <string name="state_error_hint">Check your internet and try again. What you downloaded is still in Downloads.</string>
+    <string name="state_open_downloads">Open Downloads</string>
 </resources>

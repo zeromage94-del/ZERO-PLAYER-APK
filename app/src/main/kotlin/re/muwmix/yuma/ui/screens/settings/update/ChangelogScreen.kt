@@ -8,20 +8,16 @@
 
 package re.muwmix.yuma.ui.screens.settings
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,6 +38,9 @@ import re.muwmix.yuma.BuildConfig
 import re.muwmix.yuma.R
 import re.muwmix.yuma.constants.UpdateChannel
 import re.muwmix.yuma.ui.component.YumaCollapsingScaffold
+import re.muwmix.yuma.ui.component.ZeroStateAction
+import re.muwmix.yuma.ui.component.ZeroStateKind
+import re.muwmix.yuma.ui.component.ZeroStatePanel
 import re.muwmix.yuma.ui.component.rememberCollapseProgress
 import re.muwmix.yuma.ui.screens.settings.components.playerAwareBottomInset
 import re.muwmix.yuma.ui.settings.SettingsDimensions
@@ -147,32 +146,21 @@ fun ChangelogScreen(
                     }
 
                     error != null && releases.isEmpty() -> {
-                        Column(
-                            modifier =
-                                Modifier
-                                    .align(Alignment.Center)
-                                    .padding(SettingsDimensions.ScreenHorizontalPadding),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(SettingsDimensions.SectionSpacing),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.error_loading_changelog),
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.error,
-                            )
-                            TextButton(
-                                onClick = {
+                        ZeroStatePanel(
+                            title = stringResource(R.string.error_loading_changelog),
+                            iconRes = R.drawable.error,
+                            message = stringResource(R.string.state_error_hint),
+                            kind = ZeroStateKind.Error,
+                            action =
+                                ZeroStateAction(stringResource(R.string.retry)) {
                                     isLoading = releases.isEmpty()
                                     error = null
                                     coroutineScope.launch {
                                         loadReleases(forceRefresh = true)
                                     }
                                 },
-                                shapes = ButtonDefaults.shapes(),
-                            ) {
-                                Text(stringResource(R.string.retry))
-                            }
-                        }
+                            modifier = Modifier.align(Alignment.Center),
+                        )
                     }
 
                     releases.isEmpty() -> {

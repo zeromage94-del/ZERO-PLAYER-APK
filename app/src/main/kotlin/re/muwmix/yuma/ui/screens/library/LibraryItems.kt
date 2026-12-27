@@ -70,6 +70,7 @@ import re.muwmix.yuma.LocalPlayerAwareWindowInsets
 import re.muwmix.yuma.R
 import re.muwmix.yuma.ui.component.YumaDropdownMenu
 import re.muwmix.yuma.ui.component.YumaDropdownMenuItem
+import re.muwmix.yuma.ui.component.ZeroStatePanel
 import re.muwmix.yuma.ui.navigation.containerTransformSource
 import re.muwmix.yuma.ui.theme.ZeroRadius
 import re.muwmix.yuma.ui.theme.yumaClickable
@@ -516,46 +517,6 @@ internal fun LibraryViewModeButton(isGridView: Boolean, onChange: (Boolean) -> U
     )
 }
 
-/** Vazio de uma página: ícone, título e uma frase dizendo o que fazer. */
-@Composable
-internal fun LibraryEmpty(
-    @DrawableRes iconRes: Int,
-    title: String,
-    detail: String?,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 32.dp, vertical = 48.dp),
-    ) {
-        Icon(
-            painter = painterResource(iconRes),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .padding(bottom = 8.dp)
-                .size(40.dp),
-        )
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center,
-        )
-        if (detail != null) {
-            Text(
-                text = detail,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-        }
-    }
-}
-
 /** Vazio que distingue "nada bate com a busca" de "ainda não há nada aqui". */
 internal fun LazyGridScope.emptyItem(
     layout: LibraryLayout,
@@ -566,9 +527,9 @@ internal fun LazyGridScope.emptyItem(
 ) {
     wideItem("library_empty", layout) {
         if (query.isBlank()) {
-            LibraryEmpty(iconRes, stringResource(titleRes), stringResource(detailRes))
+            ZeroStatePanel(stringResource(titleRes), iconRes, message = stringResource(detailRes))
         } else {
-            LibraryEmpty(R.drawable.search_off, stringResource(R.string.library_search_empty, query.trim()), null)
+            ZeroStatePanel(stringResource(R.string.library_search_empty, query.trim()), R.drawable.search_off)
         }
     }
 }

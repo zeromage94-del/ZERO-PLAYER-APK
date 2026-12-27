@@ -135,6 +135,7 @@ internal fun QueueHeader(
             title = stringResource(R.string.clear_queue),
             onDismiss = { confirmClear = false },
             onCancel = { confirmClear = false },
+            confirmLabel = stringResource(R.string.clear),
             onConfirm = {
                 confirmClear = false
                 onAction(PlayerAction.ClearQueue)

@@ -15,12 +15,11 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -36,9 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -50,12 +47,10 @@ import re.muwmix.yuma.R
 import re.muwmix.yuma.auth.LoginEvent
 import re.muwmix.yuma.auth.LoginScreenState
 import re.muwmix.yuma.auth.LoginViewModel
-import re.muwmix.yuma.ui.component.IconButton
 import re.muwmix.yuma.ui.utils.backToMain
 import re.muwmix.yuma.utils.AppSecurityPolicies
 import re.muwmix.yuma.utils.getCleanChromeUserAgent
 import re.muwmix.yuma.utils.keepScrollGestures
-import re.muwmix.yuma.utils.resetAuthWebViewSession
 
 const val LOGIN_ROUTE = "login"
 const val LOGIN_URL_ARGUMENT = "url"
@@ -127,7 +122,6 @@ fun LoginScreen(
                     re.muwmix.yuma.ui.component.YumaBackButton(
                         onClick = navController::navigateUp,
                         onLongClick = navController::backToMain,
-                        modifier = Modifier.padding(start = 8.dp),
                     )
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),

@@ -40,12 +40,12 @@ import re.muwmix.yuma.ui.scaffold.HeaderHazeBackdrop
 import re.muwmix.yuma.ui.scaffold.rememberHeaderScrollProgress
 import re.muwmix.yuma.ui.screens.settings.AccountSettingsUiActions
 import re.muwmix.yuma.ui.screens.settings.AccountSettingsUiState
-import re.muwmix.yuma.ui.screens.settings.components.SettingsScreenBackground
 import re.muwmix.yuma.ui.screens.settings.account.header.ProfileHeroHeader
 import re.muwmix.yuma.ui.screens.settings.account.sections.AccountGeneralSection
 import re.muwmix.yuma.ui.screens.settings.account.sections.AccountIntegrationSection
 import re.muwmix.yuma.ui.screens.settings.account.sections.AccountMiscSection
 import re.muwmix.yuma.ui.screens.settings.account.sections.VersionStamp
+import re.muwmix.yuma.ui.screens.settings.components.SettingsScreenBackground
 import re.muwmix.yuma.ui.screens.settings.components.playerAwareBottomInset
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 
@@ -166,7 +166,6 @@ internal fun AccountSettingsContent(
                         YumaBackButton(
                             onClick = actions.onNavigateUp,
                             onLongClick = actions.onNavigateHome,
-                            modifier = Modifier.padding(start = 8.dp),
                         )
                     },
                     windowInsets = TopAppBarDefaults.windowInsets,

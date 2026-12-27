@@ -6,40 +6,35 @@
 
 package re.muwmix.yuma.ui.screens.library
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
 import re.muwmix.yuma.R
 import re.muwmix.yuma.constants.SwipeToSongKey
 import re.muwmix.yuma.models.MediaMetadata
 import re.muwmix.yuma.spotify.SpotifyMapper
 import re.muwmix.yuma.spotify.models.SpotifyTrack
-import re.muwmix.yuma.ui.component.LibraryEmptyState
 import re.muwmix.yuma.ui.component.SwipeToSongBox
 import re.muwmix.yuma.ui.component.YumaTrackRow
+import re.muwmix.yuma.ui.component.ZeroStateKind
+import re.muwmix.yuma.ui.component.ZeroStatePanel
+import re.muwmix.yuma.ui.component.shimmer.ListItemPlaceHolder
+import re.muwmix.yuma.ui.component.shimmer.ShimmerHost
 import re.muwmix.yuma.ui.main.LocalDatabase
 import re.muwmix.yuma.ui.main.LocalPlayerConnection
 import re.muwmix.yuma.ui.menu.enqueueSpotifyTrack
-import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.utils.isTrackLiked
 import re.muwmix.yuma.utils.rememberPreference
-import kotlin.math.abs
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 fun LazyListScope.spotifyLikedTrackList(
@@ -61,33 +56,25 @@ fun LazyListScope.spotifyLikedTrackList(
 ) {
     if (isLoading && tracksIsEmpty) {
         item(key = "loading") {
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .height(160.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                CircularWavyProgressIndicator()
-            }
+            ShimmerHost { repeat(8) { ListItemPlaceHolder() } }
         }
     }
 
     error?.let { errorMessage ->
         item(key = "error") {
-            Text(
-                text = errorMessage,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+            ZeroStatePanel(
+                title = errorMessage,
+                iconRes = R.drawable.error,
+                message = stringResource(R.string.state_error_hint),
+                kind = ZeroStateKind.Error,
             )
         }
     }
 
     if (!isLoading && error == null && filteredTracks.isEmpty()) {
         item(key = "empty") {
-            LibraryEmptyState(
-                iconRes = R.drawable.favorite,
+            ZeroStatePanel(
+                iconRes = if (isQueryBlank) R.drawable.favorite else R.drawable.search_off,
                 title =
                     stringResource(
                         if (isQueryBlank) {
@@ -96,7 +83,6 @@ fun LazyListScope.spotifyLikedTrackList(
                             R.string.no_results_found
                         },
                     ),
-                modifier = Modifier.padding(horizontal = SettingsDimensions.ScreenHorizontalPadding, vertical = 24.dp),
             )
         }
     }

@@ -50,12 +50,12 @@ import re.muwmix.yuma.R
 import re.muwmix.yuma.innertube.models.YTItem
 import re.muwmix.yuma.models.MediaMetadata
 import re.muwmix.yuma.ui.component.YumaChip
+import re.muwmix.yuma.ui.component.ZeroStatePanel
 import re.muwmix.yuma.ui.component.shimmer.ListItemPlaceHolder
 import re.muwmix.yuma.ui.component.shimmer.ShimmerHost
 import re.muwmix.yuma.ui.main.LocalPlayerConnection
 import re.muwmix.yuma.ui.screens.library.LibraryActions
 import re.muwmix.yuma.ui.screens.library.LibraryControls
-import re.muwmix.yuma.ui.screens.library.LibraryEmpty
 import re.muwmix.yuma.ui.screens.library.LibraryGrid
 import re.muwmix.yuma.ui.screens.library.LibraryLayout
 import re.muwmix.yuma.ui.screens.library.LibraryNowPlaying
@@ -330,7 +330,7 @@ private fun LazyGridScope.blockTitle(
 
 private fun LazyGridScope.nothingFound(query: String, layout: LibraryLayout) {
     wideItem("nothing_found", layout) {
-        LibraryEmpty(R.drawable.search_off, stringResource(R.string.library_search_empty, query.trim()), null)
+        ZeroStatePanel(stringResource(R.string.library_search_empty, query.trim()), R.drawable.search_off)
     }
 }
 

@@ -38,7 +38,7 @@ import re.muwmix.yuma.R
 import re.muwmix.yuma.constants.HideExplicitKey
 import re.muwmix.yuma.download.PlaylistDownloadCoordinator
 import re.muwmix.yuma.ui.component.LocalMenuState
-import re.muwmix.yuma.ui.component.YumaEmptyState
+import re.muwmix.yuma.ui.component.ZeroStatePanel
 import re.muwmix.yuma.ui.haptics.rememberYumaHaptics
 import re.muwmix.yuma.ui.main.LocalDatabase
 import re.muwmix.yuma.ui.main.LocalDownloadUtil
@@ -216,7 +216,7 @@ fun OnlinePlaylistScreen(
                     )
                 }
             } else if (searchState.wrappedSongs.isEmpty()) {
-                item(key = "no_results") { YumaEmptyState(title = stringResource(R.string.no_results_found)) }
+                item(key = "no_results") { ZeroStatePanel(title = stringResource(R.string.no_results_found), iconRes = R.drawable.search_off) }
             }
 
             if (uiState.songs.isEmpty() && uiState.error == null && !searchState.isSearching) {

@@ -4,34 +4,31 @@
 
 package re.muwmix.yuma.ui.component
 
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import re.muwmix.yuma.LocalAnimationsDisabled
-import re.muwmix.yuma.ui.settings.SettingsAnimations
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.LocalYumaColors
 import re.muwmix.yuma.ui.theme.TestThemeWrapper
 import re.muwmix.yuma.ui.theme.ThemePreviews
 import re.muwmix.yuma.ui.theme.yumaClickable
-import re.muwmix.yuma.ui.theme.yumaGlassCard
 
 @Composable
 fun YumaChip(
@@ -41,25 +38,6 @@ fun YumaChip(
     modifier: Modifier = Modifier,
     leadingIcon: (@Composable () -> Unit)? = null,
 ) {
-    val animationsDisabled = LocalAnimationsDisabled.current
-    val cornerRadius by animateDpAsState(
-        targetValue = if (selected) {
-            SettingsDimensions.YumaChipSelectedCornerRadius
-        } else {
-            SettingsDimensions.YumaChipUnselectedCornerRadius
-        },
-        animationSpec = if (animationsDisabled) {
-            snap()
-        } else {
-            spring(
-                dampingRatio = SettingsAnimations.ChipMorphDampingRatio,
-                stiffness = SettingsAnimations.ChipMorphStiffness,
-            )
-        },
-        label = "yumaChipCornerRadius",
-    )
-    val shape = RoundedCornerShape(cornerRadius)
-
     val yumaColors = LocalYumaColors.current
     val contentColor = if (selected) {
         yumaColors.chipSelectedContent
@@ -68,21 +46,12 @@ fun YumaChip(
     }
 
     val containerModifier = modifier
+        .minimumInteractiveComponentSize()
         .height(SettingsDimensions.YumaChipHeight)
         .yumaClickable(onClick = onClick)
-        .let { clickableModifier ->
-            if (selected) {
-                clickableModifier
-                    .clip(shape)
-                    .background(yumaColors.chipSelectedBackground, shape)
-            } else {
-                clickableModifier.yumaGlassCard(
-                    shape = shape,
-                    backgroundColor = yumaColors.chipUnselectedBackground,
-                    borderColor = yumaColors.chipUnselectedBorder,
-                )
-            }
-        }
+        .semantics { this.selected = selected }
+        .clip(CircleShape)
+        .background(if (selected) yumaColors.chipSelectedBackground else yumaColors.chipUnselectedBackground)
 
     Row(
         modifier = containerModifier.padding(horizontal = SettingsDimensions.YumaChipPaddingH),

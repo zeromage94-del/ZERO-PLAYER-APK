@@ -57,7 +57,6 @@ internal fun ScaffoldTopBarChrome(
 ) {
     val accountName by appState.homeViewModel.accountName.collectAsStateWithLifecycle()
     val accountImageUrl by appState.homeViewModel.accountImageUrl.collectAsStateWithLifecycle()
-    val accountAccentColor by appState.homeViewModel.accountAccentColor.collectAsStateWithLifecycle()
 
     Box(modifier = modifier.fillMaxWidth()) {
         ScaffoldTopAppBar(
@@ -71,7 +70,6 @@ internal fun ScaffoldTopBarChrome(
             updateState = appState.updateState,
             avatarUrl = accountImageUrl,
             accountName = accountName,
-            accentColor = accountAccentColor,
             hazeState = scaffoldHazeState.effectiveHazeState,
             blurRadius = appState.blurRadius,
             blurNavBar = appState.blurNavBar,

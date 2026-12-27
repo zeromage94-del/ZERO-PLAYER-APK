@@ -49,6 +49,8 @@ import re.muwmix.yuma.spotify.models.SpotifyTrack
 import re.muwmix.yuma.spotify.sync.SpotifyLibraryMutations
 import re.muwmix.yuma.ui.component.ExpressivePullToRefreshBox
 import re.muwmix.yuma.ui.component.LocalMenuState
+import re.muwmix.yuma.ui.component.ZeroStateAction
+import re.muwmix.yuma.ui.component.ZeroStateKind
 import re.muwmix.yuma.ui.haptics.rememberYumaHaptics
 import re.muwmix.yuma.ui.main.LocalPlayerConnection
 import re.muwmix.yuma.ui.menu.SpotifyAlbumMenu
@@ -59,8 +61,11 @@ import re.muwmix.yuma.ui.menu.SpotifyTrackMenu
 import re.muwmix.yuma.ui.menu.loadSpotifyAlbumTracks
 import re.muwmix.yuma.ui.menu.loadSpotifyPlaylistTracks
 import re.muwmix.yuma.ui.menu.runSpotifyCollectionAction
+import re.muwmix.yuma.ui.navigation.openRoute
 import re.muwmix.yuma.ui.scaffold.BindHeaderScroll
+import re.muwmix.yuma.ui.screens.Screens
 import re.muwmix.yuma.ui.screens.home.HomeSectionHeader
+import re.muwmix.yuma.ui.screens.home.HomeSkeleton
 import re.muwmix.yuma.ui.screens.home.HomeStatePane
 import re.muwmix.yuma.ui.screens.home.arrangeSpotifySections
 import re.muwmix.yuma.ui.screens.home.sectionSpacer
@@ -146,38 +151,36 @@ fun SpotifyHomeScreen(
     ) {
         when (val state = screenState) {
             SpotifyHomeScreenState.Loading -> {
-                HomeStatePane(
-                    iconResId = null,
-                    messageResId = null,
-                    showLoadingIndicator = true,
-                    header = sourceSelector,
-                )
+                HomeSkeleton(header = sourceSelector)
             }
             SpotifyHomeScreenState.Empty -> {
                 HomeStatePane(
-                    iconResId = R.drawable.music_note,
-                    messageResId = R.string.no_results_found,
+                    title = stringResource(R.string.no_results_found),
+                    iconRes = R.drawable.music_note,
+                    action = ZeroStateAction(stringResource(R.string.retry)) { viewModel.onAction(SpotifyHomeAction.Refresh) },
                     header = sourceSelector,
-                    actionResId = R.string.retry,
-                    onAction = { viewModel.onAction(SpotifyHomeAction.Refresh) },
                 )
             }
             is SpotifyHomeScreenState.Error -> {
                 if (state.notAuthenticated == true) {
                     HomeStatePane(
-                        iconResId = R.drawable.ic_about,
-                        messageResId = R.string.spotify_not_connected,
+                        title = stringResource(R.string.spotify_not_connected),
+                        iconRes = R.drawable.account,
+                        action = ZeroStateAction(stringResource(R.string.home_switch_to_yt), onClick = onSwitchToYoutube),
                         header = sourceSelector,
-                        actionResId = R.string.home_switch_to_yt,
-                        onAction = onSwitchToYoutube,
                     )
                 } else {
                     HomeStatePane(
-                        iconResId = R.drawable.ic_about,
-                        messageResId = state.messageResId,
+                        title = stringResource(state.messageResId),
+                        iconRes = R.drawable.error,
+                        message = stringResource(R.string.state_error_hint),
+                        kind = ZeroStateKind.Error,
+                        action = ZeroStateAction(stringResource(R.string.retry)) { viewModel.onAction(SpotifyHomeAction.Refresh) },
+                        secondaryAction =
+                            ZeroStateAction(stringResource(R.string.state_open_downloads)) {
+                                navController.openRoute(Screens.Downloads.route)
+                            },
                         header = sourceSelector,
-                        actionResId = R.string.retry,
-                        onAction = { viewModel.onAction(SpotifyHomeAction.Refresh) },
                     )
                 }
             }

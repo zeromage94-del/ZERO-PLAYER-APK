@@ -27,8 +27,8 @@ import re.muwmix.yuma.extensions.togglePlayPause
 import re.muwmix.yuma.library.SmartPlaylistEngine
 import re.muwmix.yuma.library.SmartPlaylistPreset
 import re.muwmix.yuma.playback.queues.ListQueue
-import re.muwmix.yuma.ui.component.YumaEmptyState
 import re.muwmix.yuma.ui.component.YumaTrackRow
+import re.muwmix.yuma.ui.component.ZeroStatePanel
 import re.muwmix.yuma.ui.main.LocalDatabase
 import re.muwmix.yuma.ui.main.LocalPlayerConnection
 import re.muwmix.yuma.ui.screens.collection.ZeroCollectionHeader
@@ -126,7 +126,7 @@ fun SmartPlaylistScreen(
         }
 
         if (songs.isEmpty()) {
-            item(key = "empty") { YumaEmptyState(title = stringResource(R.string.smart_playlist_empty, presetTitle)) }
+            item(key = "empty") { ZeroStatePanel(title = stringResource(R.string.smart_playlist_empty, presetTitle), iconRes = R.drawable.queue_music) }
         }
 
         itemsIndexed(songs, key = { index, item -> "${item.id}_$index" }) { index, song ->

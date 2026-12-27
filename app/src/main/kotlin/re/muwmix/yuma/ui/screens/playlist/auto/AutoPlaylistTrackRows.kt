@@ -28,8 +28,8 @@ import re.muwmix.yuma.extensions.togglePlayPause
 import re.muwmix.yuma.models.MediaMetadata
 import re.muwmix.yuma.playback.PlayerConnection
 import re.muwmix.yuma.ui.component.MenuState
-import re.muwmix.yuma.ui.component.YumaEmptyState
 import re.muwmix.yuma.ui.component.YumaTrackRow
+import re.muwmix.yuma.ui.component.ZeroStatePanel
 import re.muwmix.yuma.ui.haptics.YumaHaptics
 import re.muwmix.yuma.ui.main.LocalDownloadUtil
 import re.muwmix.yuma.ui.menu.SongMenu
@@ -75,9 +75,7 @@ internal fun LazyListScope.autoPlaylistEmptyState() {
         key = "empty",
         contentType = CONTENT_TYPE_EMPTY,
     ) {
-        YumaEmptyState(
-            title = stringResource(R.string.playlist_is_empty),
-        )
+        ZeroStatePanel(title = stringResource(R.string.playlist_is_empty), iconRes = R.drawable.queue_music)
     }
 }
 

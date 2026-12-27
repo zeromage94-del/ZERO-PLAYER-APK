@@ -6,7 +6,6 @@
 
 package re.muwmix.yuma.ui.screens.settings.account.menu
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,12 +53,6 @@ internal fun AccountMenuSheet(
                 .navigationBarsPadding(),
             shape = RoundedCornerShape(SettingsDimensions.BottomSheetCornerRadius),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            border = BorderStroke(
-                width = SettingsDimensions.GlassBorderThickness,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-            ),
-            tonalElevation = SettingsDimensions.BottomSheetTonalElevation,
-            shadowElevation = SettingsDimensions.BottomSheetShadowElevation,
         ) {
             Column(
                 modifier = Modifier

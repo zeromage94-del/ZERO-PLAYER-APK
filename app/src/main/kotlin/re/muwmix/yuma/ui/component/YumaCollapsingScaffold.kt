@@ -19,8 +19,8 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,6 +50,9 @@ import re.muwmix.yuma.constants.PureBlackKey
 import re.muwmix.yuma.ui.scaffold.HeaderHazeBackdrop
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.utils.rememberPreference
+
+/** A seta fica na mesma margem de 16 dp do conteúdo: 4 dp mais a folga da área de toque. */
+private val BackButtonStart = 4.dp
 
 @Composable
 fun YumaCollapsingScaffold(
@@ -125,8 +128,9 @@ internal fun YumaCollapsingScaffoldInternal(
     val density = LocalDensity.current
     val horizontalPaddingPx = with(density) { SettingsDimensions.ScreenHorizontalPadding.toPx() }
     val appBarHeightPx = with(density) { AppBarHeight.toPx() }
-    val backButtonSizePx = with(density) { 36.dp.toPx() }
-    val backTitleGapPx = with(density) { 12.dp.toPx() }
+    val backStartPx = with(density) { BackButtonStart.toPx() }
+    val backButtonSizePx = with(density) { YumaBackButtonSize.toPx() }
+    val backTitleGapPx = with(density) { 4.dp.toPx() }
     val titleClearancePx = with(density) { 8.dp.toPx() }
     val titleBottomSpacingPx = with(density) { 12.dp.roundToPx() }
     val targetScale = 20f / 32f
@@ -149,7 +153,7 @@ internal fun YumaCollapsingScaffoldInternal(
                         .fillMaxWidth()
                         .statusBarsPadding()
                         .height(AppBarHeight)
-                        .padding(horizontal = SettingsDimensions.ScreenHorizontalPadding),
+                        .padding(start = BackButtonStart, end = SettingsDimensions.ScreenHorizontalPadding),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (onBack != null) {
@@ -191,7 +195,7 @@ internal fun YumaCollapsingScaffoldInternal(
 
         val expandedY = topBarHeightPx.toFloat()
         val collapsedX = if (onBack != null) {
-            horizontalPaddingPx + backButtonSizePx + backTitleGapPx
+            backStartPx + backButtonSizePx + backTitleGapPx
         } else {
             horizontalPaddingPx
         }

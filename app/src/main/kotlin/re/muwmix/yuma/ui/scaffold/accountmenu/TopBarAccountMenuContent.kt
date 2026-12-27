@@ -7,12 +7,12 @@
 package re.muwmix.yuma.ui.scaffold.accountmenu
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -26,7 +26,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
@@ -38,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import re.muwmix.yuma.R
 import re.muwmix.yuma.ui.settings.SettingsDimensions
+import re.muwmix.yuma.ui.theme.LocalYumaColors
 import re.muwmix.yuma.ui.theme.yumaClickable
 
 @Composable
@@ -49,12 +49,8 @@ internal fun TopBarAccountMenuContent(
     onNavigateNewRelease: () -> Unit,
     onNavigateSettings: () -> Unit,
     modifier: Modifier = Modifier,
-    accentColor: Color? = null,
     hasUpdate: Boolean = false,
 ) {
-    val gradientStart = accentColor?.copy(alpha = 0.35f)
-        ?: MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -67,19 +63,8 @@ internal fun TopBarAccountMenuContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
-                .background(
-                    Brush.horizontalGradient(
-                        colors = listOf(
-                            gradientStart,
-                            Color.Transparent,
-                        ),
-                    ),
-                )
-                .border(
-                    width = SettingsDimensions.GlassBorderThickness,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.30f),
-                    shape = RoundedCornerShape(16.dp),
-                )
+                .background(LocalYumaColors.current.glassBackground)
+                .heightIn(min = 56.dp)
                 .padding(horizontal = 12.dp, vertical = 10.dp),
         ) {
             Row(
@@ -97,12 +82,7 @@ internal fun TopBarAccountMenuContent(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                        .border(
-                            width = SettingsDimensions.GlassBorderThickness,
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.40f),
-                            shape = CircleShape,
-                        ),
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                 )
 
                 Column(modifier = Modifier.weight(1f)) {
@@ -176,7 +156,8 @@ private fun TopBarDropdownMenuItem(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .heightIn(min = 48.dp)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {

@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,8 +42,10 @@ import re.muwmix.yuma.downloads.DownloadEntryUiModel
 import re.muwmix.yuma.downloads.DownloadMediaType
 import re.muwmix.yuma.downloads.DownloadSectionUiModel
 import re.muwmix.yuma.innertube.YouTube
+import re.muwmix.yuma.ui.component.ZeroStatePanel
+import re.muwmix.yuma.ui.component.shimmer.ListItemPlaceHolder
+import re.muwmix.yuma.ui.component.shimmer.ShimmerHost
 import re.muwmix.yuma.ui.screens.library.LibraryControls
-import re.muwmix.yuma.ui.screens.library.LibraryEmpty
 import re.muwmix.yuma.ui.screens.library.LibraryGrid
 import re.muwmix.yuma.ui.screens.library.LibraryLayout
 import re.muwmix.yuma.ui.screens.library.LibraryRow
@@ -163,14 +164,14 @@ internal fun DownloadList(
 
         if (state is DownloadLibraryScreenState.Loading && items.isEmpty()) {
             wideItem("loading", layout) {
-                Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { LoadingIndicator() }
+                ShimmerHost { repeat(6) { ListItemPlaceHolder() } }
             }
         } else if (items.isEmpty() && !isFiltering) {
             wideItem("empty", layout) {
-                LibraryEmpty(
+                ZeroStatePanel(
                     iconRes = R.drawable.offline,
                     title = stringResource(R.string.no_downloads),
-                    detail = stringResource(R.string.downloads_empty_detail),
+                    message = stringResource(R.string.downloads_empty_detail),
                 )
             }
         } else {
@@ -203,7 +204,7 @@ internal fun DownloadList(
             }
             if (items.isEmpty()) {
                 wideItem("no_match", layout) {
-                    LibraryEmpty(R.drawable.search_off, stringResource(R.string.no_matching_downloads), null)
+                    ZeroStatePanel(stringResource(R.string.no_matching_downloads), R.drawable.search_off)
                 }
             }
 

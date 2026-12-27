@@ -59,8 +59,9 @@ import re.muwmix.yuma.constants.RemoveYoutubeCopyAfterFlacUpgradeKey
 import re.muwmix.yuma.download.QobuzDownloadedItem
 import re.muwmix.yuma.extensions.toMediaItem
 import re.muwmix.yuma.playback.queues.ListQueue
+import re.muwmix.yuma.ui.component.ZeroStateKind
+import re.muwmix.yuma.ui.component.ZeroStatePanel
 import re.muwmix.yuma.ui.main.LocalPlayerConnection
-import re.muwmix.yuma.ui.screens.library.LibraryEmpty
 import re.muwmix.yuma.ui.screens.library.LibrarySearchField
 import re.muwmix.yuma.ui.utils.backToMain
 import re.muwmix.yuma.utils.rememberCanDownloadFlac
@@ -210,7 +211,7 @@ private fun DownloadLibraryContent(
                 )
             }
             if (state is DownloadLibraryScreenState.Error) {
-                LibraryEmpty(R.drawable.error, stringResource(state.messageRes), null)
+                ZeroStatePanel(stringResource(state.messageRes), R.drawable.error, kind = ZeroStateKind.Error)
             } else {
                 DownloadList(
                     state = state,

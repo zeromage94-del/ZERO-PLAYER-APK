@@ -55,7 +55,7 @@ internal fun YouTubeSongMenuHeader(
     val context = LocalContext.current
     Surface(
         shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = Color.Transparent,
         modifier = Modifier.fillMaxWidth(),
     ) {
         ListItem(

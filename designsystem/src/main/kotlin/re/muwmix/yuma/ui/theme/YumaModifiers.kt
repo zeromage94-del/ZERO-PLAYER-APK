@@ -8,9 +8,11 @@ package re.muwmix.yuma.ui.theme
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -31,8 +33,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
 import re.muwmix.yuma.ui.haptics.LocalYumaHaptics
 import re.muwmix.yuma.ui.settings.SettingsAnimations
 import re.muwmix.yuma.ui.settings.SettingsDimensions
@@ -131,29 +131,17 @@ fun Modifier.coverBorder(
     shape = shape,
 )
 
-private val PseudoGlassSpecularBrush = Brush.verticalGradient(
-    0.0f to Color.White.copy(alpha = 0.06f),
-    0.4f to Color.Transparent,
-    1.0f to Color.Black.copy(alpha = 0.04f)
-)
-
+/** Superfície lisa. A borda só aparece quando a tela pede uma cor própria, como em "selecionado" ou erro. */
 @Composable
 fun Modifier.pseudoGlass(
     shape: Shape = RoundedCornerShape(SettingsDimensions.GlassCornerRadius),
     pseudoBlur: PseudoBlur = PseudoBlur.default(),
 ): Modifier {
+    val hasOwnBorder = pseudoBlur.borderColor != LocalYumaColors.current.glassBorder && pseudoBlur.borderColor.alpha > 0f
     return this
         .clip(shape)
-        .background(pseudoBlur.backgroundColor, shape)
-        .background(PseudoGlassSpecularBrush, shape)
-        .glassStroke(
-            shape = shape,
-            strokeWidth = pseudoBlur.strokeWidth,
-            topAlpha = pseudoBlur.topAlpha,
-            bottomAlpha = pseudoBlur.bottomAlpha,
-            topColor = pseudoBlur.borderColor,
-            bottomColor = pseudoBlur.shadowColor
-        )
+        .background(pseudoBlur.backgroundColor)
+        .then(if (hasOwnBorder) Modifier.border(pseudoBlur.strokeWidth, pseudoBlur.borderColor, shape) else Modifier)
 }
 
 @Composable

@@ -8,7 +8,6 @@
 
 package re.muwmix.yuma.ui.component
 
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,13 +32,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSpecified
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.LocalYumaColors
+import re.muwmix.yuma.ui.theme.ZeroRadius
 import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.ui.theme.yumaGlassCard
 import re.muwmix.yuma.ui.theme.yumaSegmentPosition
@@ -55,7 +54,7 @@ fun NewActionButton(
     contentColor: Color = Color.Unspecified,
 ) {
     val colors = LocalYumaColors.current
-    val containerColor = if (backgroundColor.isSpecified) backgroundColor else colors.glassBorder.copy(alpha = 0.10f)
+    val containerColor = if (backgroundColor.isSpecified) backgroundColor else colors.glassBackground
     val actionContentColor = if (contentColor.isSpecified) contentColor else colors.textPrimary
 
     Box(
@@ -65,7 +64,7 @@ fun NewActionButton(
                 .heightIn(min = 84.dp)
                 .yumaClickable(enabled = enabled, pressedScale = 0.96f, onClick = onClick)
                 .yumaGlassCard(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(ZeroRadius.Medium),
                     backgroundColor = containerColor,
                     borderColor = Color.Transparent,
                 )
@@ -87,7 +86,6 @@ fun NewActionButton(
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
                 color = actionContentColor,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
@@ -137,7 +135,9 @@ fun NewMenuItem(
                 strokeWidth = SettingsDimensions.GlassBorderThickness,
                 position = position,
             )
-            .padding(horizontal = 18.dp, vertical = 14.dp)
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        contentAlignment = Alignment.CenterStart,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -189,7 +189,6 @@ fun NewActionGrid(
 ) {
     if (actions.isEmpty()) return
 
-    val colors = LocalYumaColors.current
     val columnCount = columns.coerceAtLeast(1)
     val rows = actions.chunked(columnCount)
 
@@ -197,22 +196,16 @@ fun NewActionGrid(
         modifier =
             modifier
                 .fillMaxWidth()
-                .yumaGlassCard(
-                    shape = RoundedCornerShape(SettingsDimensions.SegmentedCornerLarge),
-                    backgroundColor = colors.glassBackground,
-                    borderColor = colors.glassBorder,
-                    strokeWidth = SettingsDimensions.GlassBorderThickness,
-                )
-                .padding(horizontal = 12.dp, vertical = 12.dp),
+                .padding(bottom = 4.dp),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             rows.forEach { row ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     row.forEach { action ->
                         NewActionButton(

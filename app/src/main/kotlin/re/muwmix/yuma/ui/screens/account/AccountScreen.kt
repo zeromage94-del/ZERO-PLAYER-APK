@@ -8,7 +8,6 @@
 
 package re.muwmix.yuma.ui.screens.account
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -22,7 +21,6 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -30,7 +28,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
@@ -47,23 +44,24 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import re.muwmix.yuma.LocalPlayerAwareWindowInsets
 import re.muwmix.yuma.R
-import re.muwmix.yuma.ui.navigation.SettingsRoutes
 import re.muwmix.yuma.constants.GridThumbnailHeight
-import re.muwmix.yuma.ui.component.EmptyPlaceholder
 import re.muwmix.yuma.ui.component.LocalMenuState
 import re.muwmix.yuma.ui.component.YouTubeGridItem
 import re.muwmix.yuma.ui.component.YumaChip
+import re.muwmix.yuma.ui.component.ZeroStateKind
+import re.muwmix.yuma.ui.component.ZeroStatePanel
 import re.muwmix.yuma.ui.component.shimmer.GridItemPlaceHolder
 import re.muwmix.yuma.ui.component.shimmer.ShimmerHost
-import re.muwmix.yuma.ui.navigation.containerTransformSource
 import re.muwmix.yuma.ui.haptics.rememberYumaHaptics
 import re.muwmix.yuma.ui.menu.YouTubeAlbumMenu
 import re.muwmix.yuma.ui.menu.YouTubeArtistMenu
 import re.muwmix.yuma.ui.menu.YouTubePlaylistMenu
-import re.muwmix.yuma.ui.screens.settings.account.header.ProfileHeroHeader
+import re.muwmix.yuma.ui.navigation.SettingsRoutes
+import re.muwmix.yuma.ui.navigation.containerTransformSource
 import re.muwmix.yuma.ui.screens.account.AccountContentType
 import re.muwmix.yuma.ui.screens.account.AccountScreenUiState
 import re.muwmix.yuma.ui.screens.account.AccountViewModel
+import re.muwmix.yuma.ui.screens.settings.account.header.ProfileHeroHeader
 
 @Composable
 fun AccountScreen(
@@ -132,18 +130,21 @@ fun AccountScreen(
 
             AccountScreenUiState.Empty -> {
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    EmptyPlaceholder(
-                        icon = R.drawable.account,
-                        text = stringResource(if (profile.name.isBlank()) R.string.not_logged_in else R.string.no_results_found),
+                    ZeroStatePanel(
+                        iconRes = R.drawable.account,
+                        title = stringResource(if (profile.name.isBlank()) R.string.not_logged_in else R.string.no_results_found),
                     )
                 }
             }
 
             is AccountScreenUiState.Error -> {
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    EmptyPlaceholder(
-                        icon = R.drawable.error,
-                        text = state.message ?: stringResource(R.string.error_unknown),
+                    ZeroStatePanel(
+                        iconRes = R.drawable.error,
+                        title = stringResource(R.string.state_error_title),
+                        message = stringResource(R.string.state_error_hint),
+                        detail = state.message,
+                        kind = ZeroStateKind.Error,
                     )
                 }
             }

@@ -61,6 +61,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import re.muwmix.yuma.LocalAnimationsDisabled
@@ -73,7 +74,6 @@ import re.muwmix.yuma.ui.theme.ThemePreviews
 import re.muwmix.yuma.ui.theme.YumaSegmentPosition
 import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.ui.theme.yumaGlassCard
-import kotlin.math.roundToInt
 
 private const val AUTO_DISMISS_DELAY_MS = 6_000L
 private const val SWIPE_DISMISS_THRESHOLD_PX = -72f
@@ -287,7 +287,7 @@ private fun DownloadBatchBannerCard(
                 .yumaClickable(onClick = onOpenDownloads)
                 .yumaGlassCard(
                     shape = cardShape,
-                    backgroundColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
+                    backgroundColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     borderColor = borderColor,
                     position = YumaSegmentPosition.Single,
                 )

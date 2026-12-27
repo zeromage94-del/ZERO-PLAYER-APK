@@ -21,19 +21,25 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
-import re.muwmix.yuma.ui.main.LocalPlayerConnection
 import re.muwmix.yuma.R
 import re.muwmix.yuma.home.HomeAction
 import re.muwmix.yuma.home.HomeScreenState
-import re.muwmix.yuma.ui.component.LocalMenuState
-import re.muwmix.yuma.ui.screens.home.HomeContent
-import re.muwmix.yuma.ui.screens.home.HomeStatePane
 import re.muwmix.yuma.home.HomeViewModel
+import re.muwmix.yuma.ui.component.LocalMenuState
+import re.muwmix.yuma.ui.component.ZeroStateAction
+import re.muwmix.yuma.ui.component.ZeroStateKind
+import re.muwmix.yuma.ui.main.LocalPlayerConnection
+import re.muwmix.yuma.ui.navigation.openRoute
+import re.muwmix.yuma.ui.screens.Screens
+import re.muwmix.yuma.ui.screens.home.HomeContent
+import re.muwmix.yuma.ui.screens.home.HomeSkeleton
+import re.muwmix.yuma.ui.screens.home.HomeStatePane
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -122,31 +128,30 @@ fun HomeScreen(
     ) {
         when (val state = screenState) {
             HomeScreenState.Loading -> {
-                HomeStatePane(
-                    iconResId = null,
-                    messageResId = null,
-                    showLoadingIndicator = true,
-                    header = sourceSelector,
-                )
+                HomeSkeleton(header = sourceSelector)
             }
 
             HomeScreenState.Empty -> {
                 HomeStatePane(
-                    iconResId = R.drawable.music_note,
-                    messageResId = R.string.no_results_found,
+                    title = stringResource(R.string.no_results_found),
+                    iconRes = R.drawable.music_note,
+                    action = ZeroStateAction(stringResource(R.string.retry)) { viewModel.onAction(HomeAction.Refresh) },
                     header = sourceSelector,
-                    actionResId = R.string.retry,
-                    onAction = { viewModel.onAction(HomeAction.Refresh) },
                 )
             }
 
             is HomeScreenState.Error -> {
                 HomeStatePane(
-                    iconResId = R.drawable.ic_about,
-                    messageResId = state.messageResId,
+                    title = stringResource(state.messageResId),
+                    iconRes = R.drawable.error,
+                    message = stringResource(R.string.state_error_hint),
+                    kind = ZeroStateKind.Error,
+                    action = ZeroStateAction(stringResource(R.string.retry)) { viewModel.onAction(HomeAction.Refresh) },
+                    secondaryAction =
+                        ZeroStateAction(stringResource(R.string.state_open_downloads)) {
+                            navController.openRoute(Screens.Downloads.route)
+                        },
                     header = sourceSelector,
-                    actionResId = R.string.retry,
-                    onAction = { viewModel.onAction(HomeAction.Refresh) },
                 )
             }
 

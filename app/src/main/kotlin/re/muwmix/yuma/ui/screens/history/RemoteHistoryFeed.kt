@@ -34,6 +34,9 @@ import re.muwmix.yuma.innertube.pages.HistoryPage
 import re.muwmix.yuma.ui.component.NavigationTitle
 import re.muwmix.yuma.ui.component.SwipeToSongBox
 import re.muwmix.yuma.ui.component.YumaTrackRow
+import re.muwmix.yuma.ui.component.ZeroStateAction
+import re.muwmix.yuma.ui.component.ZeroStateKind
+import re.muwmix.yuma.ui.component.ZeroStatePanel
 import re.muwmix.yuma.ui.screens.history.RemoteHistoryUiState
 import re.muwmix.yuma.utils.rememberPreference
 
@@ -75,33 +78,33 @@ internal fun RemoteHistoryFeed(
         when (remoteHistoryState) {
             RemoteHistoryUiState.Loading -> {
                 item("remote_history_loading") {
-                    HistoryStateCard(
+                    ZeroStatePanel(
                         title = stringResource(R.string.history_remote_loading),
-                        description = stringResource(R.string.history_remote_summary),
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                        loading = true,
+                        iconRes = R.drawable.history,
+                        message = stringResource(R.string.history_remote_summary),
+                        kind = ZeroStateKind.Loading,
                     )
                 }
             }
 
             RemoteHistoryUiState.Empty -> {
                 item("remote_history_empty") {
-                    HistoryStateCard(
+                    ZeroStatePanel(
                         title = stringResource(R.string.history_remote_empty_title),
-                        description = stringResource(R.string.history_remote_empty_desc),
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        iconRes = R.drawable.history,
+                        message = stringResource(R.string.history_remote_empty_desc),
                     )
                 }
             }
 
             RemoteHistoryUiState.Error -> {
                 item("remote_history_error") {
-                    HistoryStateCard(
+                    ZeroStatePanel(
                         title = stringResource(R.string.history_remote_error_title),
-                        description = stringResource(R.string.history_remote_error_desc),
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                        actionLabel = stringResource(R.string.retry),
-                        onActionClick = onRetry,
+                        iconRes = R.drawable.error,
+                        message = stringResource(R.string.history_remote_error_desc),
+                        kind = ZeroStateKind.Error,
+                        action = ZeroStateAction(stringResource(R.string.retry), onClick = onRetry),
                     )
                 }
             }
@@ -109,10 +112,10 @@ internal fun RemoteHistoryFeed(
             is RemoteHistoryUiState.Success -> {
                 if (filteredSections.isEmpty()) {
                     item("remote_history_search_empty") {
-                        HistoryStateCard(
+                        ZeroStatePanel(
                             title = stringResource(R.string.history_no_results_title),
-                            description = stringResource(R.string.history_no_results_desc),
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                            iconRes = R.drawable.search_off,
+                            message = stringResource(R.string.history_no_results_desc),
                         )
                     }
                 } else {

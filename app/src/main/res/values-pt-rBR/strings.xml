@@ -2112,4 +2112,7 @@
     <string name="search_suggested_artists">Artistas sugeridos</string>
     <string name="search_trending_albums">Álbuns em alta</string>
     <string name="search_discovery_failed">Você ainda pode buscar o que quiser.</string>
+    <string name="state_error_title">Não foi possível carregar</string>
+    <string name="state_error_hint">Verifique a internet e tente de novo. O que você baixou continua em Downloads.</string>
+    <string name="state_open_downloads">Abrir Downloads</string>
 </resources>

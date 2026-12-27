@@ -27,8 +27,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,18 +36,12 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularWavyProgressIndicator
-import androidx.compose.material3.ElevatedButton
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -82,7 +74,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -93,22 +84,23 @@ import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
-import re.muwmix.yuma.LocalPlayerAwareWindowInsets
-import re.muwmix.yuma.R
-import re.muwmix.yuma.models.NewsItem
-import re.muwmix.yuma.ui.component.YumaCollapsingScaffold
-import re.muwmix.yuma.ui.component.rememberCollapseProgress
-import re.muwmix.yuma.ui.settings.SettingsDimensions
-import re.muwmix.yuma.ui.theme.yumaClickable
-import re.muwmix.yuma.ui.theme.yumaGlassCard
-import re.muwmix.yuma.ui.utils.backToMain
-import re.muwmix.yuma.ui.screens.news.NewsUiState
-import re.muwmix.yuma.ui.screens.news.NewsViewModel
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import re.muwmix.yuma.LocalPlayerAwareWindowInsets
+import re.muwmix.yuma.R
+import re.muwmix.yuma.models.NewsItem
 import re.muwmix.yuma.ui.component.IconButton as AppIconButton
+import re.muwmix.yuma.ui.component.YumaCollapsingScaffold
+import re.muwmix.yuma.ui.component.ZeroStatePanel
+import re.muwmix.yuma.ui.component.rememberCollapseProgress
+import re.muwmix.yuma.ui.screens.news.NewsUiState
+import re.muwmix.yuma.ui.screens.news.NewsViewModel
+import re.muwmix.yuma.ui.settings.SettingsDimensions
+import re.muwmix.yuma.ui.theme.yumaClickable
+import re.muwmix.yuma.ui.theme.yumaGlassCard
+import re.muwmix.yuma.ui.utils.backToMain
 
 @Composable
 fun NewsScreen(
@@ -228,7 +220,7 @@ fun NewsScreen(
         ) { state ->
             when (state) {
                 is NewsUiState.Loading -> {
-                    NewsLoadingState(
+                    ViewNewsLoadingState(
                         modifier =
                             Modifier
                                 .fillMaxSize()
@@ -237,7 +229,7 @@ fun NewsScreen(
                 }
 
                 is NewsUiState.Error -> {
-                    NewsErrorState(
+                    ViewNewsErrorState(
                         message = state.message,
                         onRetry = viewModel::fetchNews,
                         modifier =
@@ -752,157 +744,14 @@ private fun NewsCarouselIndicator(
 }
 
 @Composable
-private fun NewsLoadingState(modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(SettingsDimensions.GroupCardCornerRadius)
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = modifier.padding(SettingsDimensions.ScreenBottomPadding),
-    ) {
-        Box(
-            modifier =
-                Modifier
-                    .yumaGlassCard(shape = shape)
-                    .padding(32.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(SettingsDimensions.PlayerControlsHorizontalPadding),
-            ) {
-                CircularWavyProgressIndicator(modifier = Modifier.size(64.dp))
-                Text(
-                    text = stringResource(R.string.news_loading),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun NewsEmptyState(
     isSearching: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    NewsStatePanel(
-        icon = R.drawable.newspaper,
-        title =
-            stringResource(
-                if (isSearching) R.string.news_no_results_title else R.string.news_empty_title,
-            ),
-        description =
-            stringResource(
-                if (isSearching) R.string.news_no_results_desc else R.string.news_empty_desc,
-            ),
-        iconColor = MaterialTheme.colorScheme.primary,
+    ZeroStatePanel(
+        iconRes = if (isSearching) R.drawable.search_off else R.drawable.newspaper,
+        title = stringResource(if (isSearching) R.string.news_no_results_title else R.string.news_empty_title),
+        message = stringResource(if (isSearching) R.string.news_no_results_desc else R.string.news_empty_desc),
         modifier = modifier,
     )
-}
-
-@Composable
-private fun NewsErrorState(
-    message: String,
-    onRetry: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    NewsStatePanel(
-        icon = R.drawable.ic_about,
-        title = stringResource(R.string.news_error_title),
-        description = stringResource(R.string.news_error_desc),
-        iconColor = MaterialTheme.colorScheme.error,
-        modifier = modifier,
-        supportingText = message.takeIf { it.isNotBlank() },
-        action = {
-            ElevatedButton(
-                onClick = onRetry,
-                shape = CircleShape,
-                colors =
-                    ButtonDefaults.elevatedButtonColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    ),
-            ) {
-                Text(text = stringResource(R.string.news_retry))
-            }
-        },
-    )
-}
-
-@Composable
-private fun NewsStatePanel(
-    icon: Int,
-    title: String,
-    description: String,
-    iconColor: Color,
-    modifier: Modifier = Modifier,
-    supportingText: String? = null,
-    action: (@Composable () -> Unit)? = null,
-) {
-    val shape = RoundedCornerShape(SettingsDimensions.GroupCardCornerRadius)
-
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = modifier.padding(SettingsDimensions.ScreenBottomPadding),
-    ) {
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 560.dp)
-                    .yumaGlassCard(shape = shape)
-                    .padding(28.dp),
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(SettingsDimensions.SectionSpacing),
-            ) {
-                Surface(
-                    shape = CircleShape,
-                    color = iconColor.copy(alpha = 0.14f),
-                    contentColor = iconColor,
-                    modifier = Modifier.size(72.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            painter = painterResource(icon),
-                            contentDescription = null,
-                            modifier = Modifier.size(36.dp),
-                        )
-                    }
-                }
-
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodyMedium,
-                    textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-
-                if (supportingText != null) {
-                    Text(
-                        text = supportingText,
-                        style = MaterialTheme.typography.labelMedium,
-                        textAlign = TextAlign.Center,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
-                    )
-                }
-
-                if (action != null) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    action()
-                }
-            }
-        }
-    }
 }

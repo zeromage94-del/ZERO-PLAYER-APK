@@ -42,9 +42,9 @@ import re.muwmix.yuma.extensions.toMediaItem
 import re.muwmix.yuma.extensions.togglePlayPause
 import re.muwmix.yuma.playback.queues.ListQueue
 import re.muwmix.yuma.ui.component.LocalMenuState
-import re.muwmix.yuma.ui.component.YumaEmptyState
 import re.muwmix.yuma.ui.component.YumaSortHeader
 import re.muwmix.yuma.ui.component.YumaTrackRow
+import re.muwmix.yuma.ui.component.ZeroStatePanel
 import re.muwmix.yuma.ui.component.longListItemAnimation
 import re.muwmix.yuma.ui.haptics.rememberYumaHaptics
 import re.muwmix.yuma.ui.main.LocalDatabase
@@ -268,7 +268,10 @@ fun TopPlaylistScreen(
 
         if (filteredSongs.isEmpty()) {
             item(key = "empty") {
-                YumaEmptyState(title = stringResource(if (isSearching) R.string.no_results_found else R.string.playlist_is_empty))
+                ZeroStatePanel(
+                    title = stringResource(if (isSearching) R.string.no_results_found else R.string.playlist_is_empty),
+                    iconRes = if (isSearching) R.drawable.search_off else R.drawable.queue_music,
+                )
             }
         }
 

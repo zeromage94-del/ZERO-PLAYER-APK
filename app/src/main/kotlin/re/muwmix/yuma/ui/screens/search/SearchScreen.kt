@@ -31,7 +31,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,6 +57,9 @@ import re.muwmix.yuma.innertube.models.YTItem
 import re.muwmix.yuma.innertube.pages.MoodAndGenres
 import re.muwmix.yuma.search.SearchDiscoveryUiModel
 import re.muwmix.yuma.ui.component.LocalMenuState
+import re.muwmix.yuma.ui.component.ZeroStateAction
+import re.muwmix.yuma.ui.component.ZeroStateKind
+import re.muwmix.yuma.ui.component.ZeroStatePanel
 import re.muwmix.yuma.ui.component.shimmer.ListItemPlaceHolder
 import re.muwmix.yuma.ui.component.shimmer.ShimmerHost
 import re.muwmix.yuma.ui.component.shimmer.TextPlaceholder
@@ -68,7 +70,6 @@ import re.muwmix.yuma.ui.screens.Screens
 import re.muwmix.yuma.ui.screens.home.HomeLayoutConfig
 import re.muwmix.yuma.ui.screens.home.HomeSectionHeader
 import re.muwmix.yuma.ui.screens.home.YouTubeGridItemWrapper
-import re.muwmix.yuma.ui.screens.library.LibraryEmpty
 import re.muwmix.yuma.ui.screens.library.rememberLibraryNowPlaying
 import re.muwmix.yuma.ui.theme.ZeroRadius
 import re.muwmix.yuma.ui.theme.yumaClickable
@@ -293,8 +294,11 @@ private fun DiscoveryLoading() {
 
 @Composable
 private fun DiscoveryFailed(message: String, onRetry: () -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-        LibraryEmpty(R.drawable.search_off, message, stringResource(R.string.search_discovery_failed))
-        Button(onClick = onRetry) { Text(stringResource(R.string.retry_button)) }
-    }
+    ZeroStatePanel(
+        title = message,
+        iconRes = R.drawable.error,
+        message = stringResource(R.string.search_discovery_failed),
+        kind = ZeroStateKind.Error,
+        action = ZeroStateAction(stringResource(R.string.retry_button), onClick = onRetry),
+    )
 }

@@ -13,12 +13,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import dev.chrisbanes.haze.HazeState
 import re.muwmix.yuma.ui.scaffold.accountmenu.TopBarAccountAnchor
 import re.muwmix.yuma.ui.scaffold.accountmenu.TopBarAccountDropdownMenu
 import re.muwmix.yuma.ui.scaffold.accountmenu.TopBarAccountMenuContent
-import re.muwmix.yuma.ui.settings.SettingsDimensions
 
 @Composable
 fun HomeTopBarAccountMenu(
@@ -30,11 +27,6 @@ fun HomeTopBarAccountMenu(
     onNavigateNewRelease: () -> Unit,
     onNavigateSettings: () -> Unit,
     modifier: Modifier = Modifier,
-    accentColor: Color? = null,
-    hazeState: HazeState? = null,
-    blurRadius: Float = SettingsDimensions.BlurRadiusDefault,
-    blurNavBar: Boolean = true,
-    pureBlack: Boolean = false,
 ) {
     var expanded by remember { mutableStateOf(false) }
 
@@ -48,15 +40,10 @@ fun HomeTopBarAccountMenu(
         TopBarAccountDropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            hazeState = hazeState,
-            blurRadius = blurRadius,
-            blurNavBar = blurNavBar,
-            pureBlack = pureBlack,
         ) {
             TopBarAccountMenuContent(
                 avatarUrl = avatarUrl,
                 accountName = accountName,
-                accentColor = accentColor,
                 hasUpdate = hasUpdate,
                 onNavigateProfile = {
                     expanded = false

@@ -26,8 +26,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -39,7 +37,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
@@ -47,6 +44,8 @@ import re.muwmix.yuma.R
 import re.muwmix.yuma.innertube.models.AlbumItem
 import re.muwmix.yuma.ui.component.YouTubeGridItem
 import re.muwmix.yuma.ui.component.YumaChip
+import re.muwmix.yuma.ui.component.ZeroStateAction
+import re.muwmix.yuma.ui.component.ZeroStatePanel
 import re.muwmix.yuma.ui.navigation.containerTransformSource
 import re.muwmix.yuma.ui.screens.newrelease.NewReleaseContent
 import re.muwmix.yuma.ui.settings.SettingsAnimations
@@ -180,27 +179,11 @@ private fun NewReleaseTabs(
 }
 @Composable
 internal fun NewReleaseCategoryEmptyState(onRefresh: () -> Unit) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 56.dp),
-    ) {
-        Text(
-            text = stringResource(R.string.no_releases_found),
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(24.dp))
-        Button(
-            onClick = onRefresh,
-            shapes = ButtonDefaults.shapes(),
-        ) {
-            Text(stringResource(R.string.refresh))
-        }
-    }
+    ZeroStatePanel(
+        title = stringResource(R.string.no_releases_found),
+        iconRes = R.drawable.album,
+        action = ZeroStateAction(stringResource(R.string.refresh), onClick = onRefresh),
+    )
 }
 internal fun NewReleaseContent.releasesFor(tab: NewReleaseTab): List<AlbumItem> =
     when (tab) {

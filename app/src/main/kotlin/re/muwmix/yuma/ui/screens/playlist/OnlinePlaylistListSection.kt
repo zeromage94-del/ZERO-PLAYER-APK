@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -40,8 +38,10 @@ import re.muwmix.yuma.constants.SwipeToSongKey
 import re.muwmix.yuma.extensions.toMediaItem
 import re.muwmix.yuma.innertube.models.SongItem
 import re.muwmix.yuma.ui.component.SwipeToSongBox
-import re.muwmix.yuma.ui.component.YumaEmptyState
 import re.muwmix.yuma.ui.component.YumaTrackRow
+import re.muwmix.yuma.ui.component.ZeroStateAction
+import re.muwmix.yuma.ui.component.ZeroStateKind
+import re.muwmix.yuma.ui.component.ZeroStatePanel
 import re.muwmix.yuma.ui.component.longListItemAnimation
 import re.muwmix.yuma.ui.component.shimmer.ListItemPlaceHolder
 import re.muwmix.yuma.ui.component.shimmer.ShimmerHost
@@ -68,9 +68,10 @@ fun filterPlaylistSongs(
 
 fun LazyListScope.onlinePlaylistEmptyItem() {
     item(key = ONLINE_PLAYLIST_KEY_EMPTY, contentType = CONTENT_TYPE_ONLINE_PLAYLIST_EMPTY) {
-        YumaEmptyState(
+        ZeroStatePanel(
             title = stringResource(R.string.empty_playlist),
-            subtitle = stringResource(R.string.empty_playlist_desc),
+            iconRes = R.drawable.queue_music,
+            message = stringResource(R.string.empty_playlist_desc),
         )
     }
 }
@@ -174,63 +175,38 @@ fun LazyListScope.onlinePlaylistErrorItem(
 ) {
     val isPrivatePlaylist = error?.contains("PLAYLIST_PRIVATE") == true
     item(key = ONLINE_PLAYLIST_KEY_ERROR, contentType = CONTENT_TYPE_ONLINE_PLAYLIST_ERROR) {
+        if (!isPrivatePlaylist) {
+            ZeroStatePanel(
+                title = stringResource(if (error != null) R.string.state_error_title else R.string.playlist_not_found),
+                iconRes = R.drawable.error,
+                message = stringResource(if (error != null) R.string.state_error_hint else R.string.playlist_not_found_desc),
+                kind = ZeroStateKind.Error,
+                action = ZeroStateAction(stringResource(R.string.retry), onClick = onRetry).takeIf { error != null },
+            )
+            return@item
+        }
         Column(
             modifier = Modifier.fillMaxWidth().padding(32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (isPrivatePlaylist) {
-                Image(
-                    painter = painterResource(R.drawable.zero_private_seal),
-                    contentDescription = null,
-                    modifier = Modifier.size(120.dp),
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                Text(
-                    text = stringResource(R.string.playlist_private_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = stringResource(R.string.playlist_private_desc),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
-            } else {
-                Text(
-                    text =
-                        if (error != null) {
-                            stringResource(R.string.error_unknown)
-                        } else {
-                            stringResource(R.string.playlist_not_found)
-                        },
-                    style = MaterialTheme.typography.titleLarge,
-                    color =
-                        if (error != null) {
-                            MaterialTheme.colorScheme.error
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text =
-                        if (error != null) {
-                            error
-                        } else {
-                            stringResource(R.string.playlist_not_found_desc)
-                        },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (error != null) {
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Button(onClick = onRetry, shapes = ButtonDefaults.shapes()) {
-                        Text(stringResource(R.string.retry))
-                    }
-                }
-            }
+            Image(
+                painter = painterResource(R.drawable.zero_private_seal),
+                contentDescription = null,
+                modifier = Modifier.size(120.dp),
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+                text = stringResource(R.string.playlist_private_title),
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.playlist_private_desc),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
         }
     }
 }

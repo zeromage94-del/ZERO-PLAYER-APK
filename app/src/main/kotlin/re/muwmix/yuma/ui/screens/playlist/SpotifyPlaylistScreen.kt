@@ -9,9 +9,7 @@
 package re.muwmix.yuma.ui.screens.playlist
 
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,7 +50,9 @@ import re.muwmix.yuma.spotify.sync.SpotifyLibraryMutations
 import re.muwmix.yuma.spotify.toPlaceholderId
 import re.muwmix.yuma.spotify.toPlaceholderMetadata
 import re.muwmix.yuma.ui.component.LocalMenuState
-import re.muwmix.yuma.ui.component.YumaEmptyState
+import re.muwmix.yuma.ui.component.ZeroStateAction
+import re.muwmix.yuma.ui.component.ZeroStateKind
+import re.muwmix.yuma.ui.component.ZeroStatePanel
 import re.muwmix.yuma.ui.haptics.rememberYumaHaptics
 import re.muwmix.yuma.ui.main.LocalDownloadUtil
 import re.muwmix.yuma.ui.main.LocalPlayerConnection
@@ -386,16 +386,20 @@ fun SpotifyPlaylistScreen(
 
         state.errorMessage?.let { error ->
             item(key = "error") {
-                YumaEmptyState(
+                ZeroStatePanel(
                     title = error,
-                    action = { Button(onClick = viewModel::reload) { Text(stringResource(R.string.retry)) } },
+                    iconRes = R.drawable.error,
+                    message = stringResource(R.string.state_error_hint),
+                    kind = ZeroStateKind.Error,
+                    action = ZeroStateAction(stringResource(R.string.retry), onClick = viewModel::reload),
                 )
             }
         }
 
         if (!state.isLoading && state.errorMessage == null && filteredTracks.isEmpty()) {
             item(key = "empty") {
-                YumaEmptyState(
+                ZeroStatePanel(
+                    iconRes = if (query.text.isBlank()) R.drawable.queue_music else R.drawable.search_off,
                     title =
                         stringResource(
                             if (query.text.isBlank()) {
