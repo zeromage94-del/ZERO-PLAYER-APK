@@ -42,8 +42,9 @@ import kotlin.properties.ReadOnlyProperty
 
 val Context.dataStore: DataStore<Preferences> by preferencesDataStore(
     name = "settings",
-    produceMigrations = { _ ->
+    produceMigrations = { context ->
         listOf(
+            CachedTextsMigration(context),
             object : DataMigration<Preferences> {
                 override suspend fun shouldMigrate(currentData: Preferences): Boolean =
                     currentData[HISTORY_DURATION_LEGACY_FLOAT_KEY] != null &&

@@ -26,6 +26,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
 import re.muwmix.yuma.app.init.SplashGate
 import re.muwmix.yuma.auth.SwitchSavedYouTubeAccountUseCase
 import re.muwmix.yuma.constants.AccountChannelHandleKey
@@ -43,6 +44,9 @@ import re.muwmix.yuma.innertube.models.PlaylistItem
 import re.muwmix.yuma.innertube.models.withHighResAvatar
 import re.muwmix.yuma.innertube.utils.completed
 import re.muwmix.yuma.innertube.utils.hasYouTubeLoginCookie
+import re.muwmix.yuma.innertube.utils.youtubeLoginCookieValue
+import re.muwmix.yuma.utils.PageCache
+import re.muwmix.yuma.utils.PageSource
 import re.muwmix.yuma.utils.SavedAccount
 import re.muwmix.yuma.utils.SyncUtils
 import re.muwmix.yuma.utils.dataStore
@@ -59,6 +63,8 @@ class HomeAccountCoordinator
         private val syncUtils: SyncUtils,
         private val switchSavedYouTubeAccount: SwitchSavedYouTubeAccountUseCase,
     ) {
+        private val pages by lazy { PageCache(context.cacheDir) }
+
         private val _accountName = MutableStateFlow("")
         val accountName: StateFlow<String> = _accountName.asStateFlow()
 
@@ -87,10 +93,29 @@ class HomeAccountCoordinator
                 false
             }
 
-        suspend fun refreshIdentity() =
+        /** Nome e foto da última vez, para o topo do app já abrir com eles. */
+        private suspend fun showSavedIdentity() {
+            val saved = pages.load(PageSource.YOUTUBE, identityPageName(), SavedIdentity.serializer()) ?: return
+            _accountName.value = saved.name
+            _accountImageUrl.value = saved.imageUrl
+        }
+
+        /** Só pelo login: a escolha do canal pode ser lida depois da primeira tela. */
+        private fun identityPageName() = "account@${youtubeLoginCookieValue(YouTube.cookie).orEmpty()}"
+
+        @Serializable
+        private data class SavedIdentity(
+            val name: String,
+            val imageUrl: String?,
+        )
+
+        /** Com [keepShown] o nome e a foto que já estão na tela ficam até chegarem os novos. */
+        suspend fun refreshIdentity(keepShown: Boolean = false) =
             withContext(Dispatchers.IO) {
-                _accountName.value = ""
-                _accountImageUrl.value = null
+                if (!keepShown) {
+                    _accountName.value = ""
+                    _accountImageUrl.value = null
+                }
                 _accountChannelsState.value = AccountChannelsState.Loading
 
                 try {
@@ -98,7 +123,9 @@ class HomeAccountCoordinator
                         .accountInfo()
                         .onSuccess { info ->
                             _accountName.value = info.name
-                            _accountImageUrl.value = info.thumbnailUrl?.withHighResAvatar()
+                            val imageUrl = info.thumbnailUrl?.withHighResAvatar()
+                            _accountImageUrl.value = imageUrl
+                            pages.save(PageSource.YOUTUBE, identityPageName(), SavedIdentity.serializer(), SavedIdentity(info.name, imageUrl))
                         }.onFailure { error ->
                             Timber.w(error, "Failed to fetch account info")
                         }
@@ -280,6 +307,7 @@ class HomeAccountCoordinator
                                 val isLoggedIn = hasYouTubeLoginCookie(cookie)
                                 val isInitial = isInitialEmission
                                 val loginTransition = !isInitialEmission && isLoggedIn && !wasPreviouslyLoggedIn
+                                if (wasPreviouslyLoggedIn && !isLoggedIn) pages.clear(PageSource.YOUTUBE)
                                 wasPreviouslyLoggedIn = isLoggedIn
                                 isInitialEmission = false
 
@@ -291,13 +319,14 @@ class HomeAccountCoordinator
                                     }
 
                                     if (isInitial) {
+                                        showSavedIdentity()
                                         SplashGate.awaitSplashDone(5000L)
                                         delay(1500L)
                                     }
 
                                     supervisorScope {
                                         delay(100)
-                                        launch { refreshIdentity() }
+                                        launch { refreshIdentity(keepShown = isInitial) }
                                         launch { refreshPlaylists() }
                                     }
 

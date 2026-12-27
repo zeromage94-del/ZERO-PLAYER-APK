@@ -6,6 +6,7 @@
 
 package re.muwmix.yuma.innertube.pages
 
+import kotlinx.serialization.Serializable
 import re.muwmix.yuma.innertube.models.Album
 import re.muwmix.yuma.innertube.models.AlbumItem
 import re.muwmix.yuma.innertube.models.Artist
@@ -22,11 +23,13 @@ import re.muwmix.yuma.innertube.models.YTItem
 import re.muwmix.yuma.innertube.models.getItems
 import re.muwmix.yuma.innertube.models.oddElements
 
+@Serializable
 enum class ArtistSectionLayout {
     LIST,
     GRID,
 }
 
+@Serializable
 data class ArtistSection(
     val title: String,
     val items: List<YTItem>,
@@ -34,6 +37,7 @@ data class ArtistSection(
     val layout: ArtistSectionLayout,
 )
 
+@Serializable
 data class ArtistPage(
     val artist: ArtistItem,
     val sections: List<ArtistSection>,

@@ -19,8 +19,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
 import re.muwmix.yuma.spotify.models.SpotifyPlaylist
 import re.muwmix.yuma.spotify.models.SpotifyTrack
+import re.muwmix.yuma.utils.PageCache
+import re.muwmix.yuma.utils.PageSource
 import re.muwmix.yuma.utils.reportException
 
 @HiltViewModel
@@ -29,6 +32,7 @@ class SpotifyPlaylistViewModel
     constructor(
         savedStateHandle: SavedStateHandle,
         private val repository: SpotifyLibraryRepository,
+        private val pageCache: PageCache,
     ) : ViewModel() {
         val playlistId: String = savedStateHandle.get<String>("playlistId").orEmpty()
 
@@ -36,16 +40,21 @@ class SpotifyPlaylistViewModel
         val uiState: StateFlow<SpotifyPlaylistUiState> = _uiState.asStateFlow()
 
         init {
-            reload()
+            load(isOpening = true)
         }
 
-        fun reload() {
+        fun reload() = load(isOpening = false)
+
+        private fun load(isOpening: Boolean) {
             if (playlistId.isBlank()) {
                 _uiState.value = SpotifyPlaylistUiState(errorMessage = "Missing Spotify playlist")
                 return
             }
             viewModelScope.launch(Dispatchers.IO) {
                 _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+                val saved = if (isOpening) pageCache.load(PageSource.SPOTIFY, pageName, SavedPlaylist.serializer()) else null
+                // Com a playlist salva na tela, a versão nova chega sem indicador e sem apagar nada.
+                if (saved != null) _uiState.value = SpotifyPlaylistUiState(playlist = saved.playlist, tracks = saved.tracks)
                 try {
                     val playlist = repository.playlist(playlistId)
                     val tracks = repository.playlistTracks(playlistId)
@@ -55,6 +64,7 @@ class SpotifyPlaylistViewModel
                             tracks = tracks,
                             isLoading = false,
                         )
+                    pageCache.save(PageSource.SPOTIFY, pageName, SavedPlaylist.serializer(), SavedPlaylist(playlist, tracks))
                 } catch (error: CancellationException) {
                     throw error
                 } catch (error: Throwable) {
@@ -62,12 +72,20 @@ class SpotifyPlaylistViewModel
                     _uiState.update {
                         it.copy(
                             isLoading = false,
-                            errorMessage = error.message,
+                            errorMessage = error.message.takeIf { saved == null },
                         )
                     }
                 }
             }
         }
+
+        private val pageName get() = "playlist:$playlistId"
+
+        @Serializable
+        private data class SavedPlaylist(
+            val playlist: SpotifyPlaylist,
+            val tracks: List<SpotifyTrack>,
+        )
     }
 
 @Immutable

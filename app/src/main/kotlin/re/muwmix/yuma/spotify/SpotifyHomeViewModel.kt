@@ -113,7 +113,7 @@ class SpotifyHomeViewModel @Inject constructor(
                 _isRefreshing.value = true
             }
 
-            val cachedData = profileCache.restoreFromDataStore()
+            val cachedData = profileCache.restore()
             val hasCachedData =
                 cachedData.recentItems.isNotEmpty() ||
                     cachedData.topTracks.isNotEmpty() ||
@@ -137,13 +137,12 @@ class SpotifyHomeViewModel @Inject constructor(
                             emptyList()
                         }
                     showingCachedOnly = true
-                    _screenState.update {
+                    _screenState.value =
                         SpotifyHomeScreenState.Success(
-                            sections = cachedSections,
+                            sections = SpotifyFromListening.place(cachedSections, fromListening.saved()),
                             recentItems = cachedData.recentItems,
                             frequentArtists = cachedData.frequentArtists,
                         )
-                    }
                 }
             } else if (_screenState.value !is SpotifyHomeScreenState.Success) {
                 _screenState.update { SpotifyHomeScreenState.Loading }
@@ -153,6 +152,11 @@ class SpotifyHomeViewModel @Inject constructor(
                 val session = repository.restoreSession()
                 if (session.isExpired) {
                     onSessionExpired()
+                    return@launch
+                }
+                if (!force && hasCachedData && System.currentTimeMillis() - cachedData.timestamp in 0 until SavedPageTtlMs) {
+                    showingCachedOnly = false
+                    addListeningRows()
                     return@launch
                 }
                 // Sem rede: a sessão pode ser válida, então ela fica e a tela oferece tentar de novo.
@@ -269,11 +273,14 @@ class SpotifyHomeViewModel @Inject constructor(
                 val allNetworkCallsFailed = feed.all.none { it.isSuccess }
 
                 if (!allNetworkCallsFailed && (recentItems.isNotEmpty() || topTracksList.isNotEmpty() || frequentArtists.isNotEmpty() || sections.isNotEmpty())) {
-                    profileCache.persistToDataStore(
-                        recentItems = recentItems,
-                        topTracks = topTracksList.ifEmpty { cachedData.topTracks },
-                        frequentArtists = frequentArtists,
-                        sections = sections,
+                    profileCache.persist(
+                        SpotifyProfileCachedData(
+                            recentItems = recentItems,
+                            topTracks = topTracksList.ifEmpty { cachedData.topTracks },
+                            frequentArtists = frequentArtists,
+                            sections = sections.toList(),
+                            timestamp = System.currentTimeMillis(),
+                        ),
                     )
                 }
 
@@ -285,9 +292,14 @@ class SpotifyHomeViewModel @Inject constructor(
                         _screenState.update { SpotifyHomeScreenState.Empty }
                     }
                 } else {
+                    val shown = (_screenState.value as? SpotifyHomeScreenState.Success)?.sections.orEmpty()
                     val success =
                         SpotifyHomeScreenState.Success(
-                            sections = SpotifyFromListening.place(sections, fromListening.saved()),
+                            sections =
+                                SpotifyFromListening.place(
+                                    if (force) sections else keepShownOrder(shown, sections),
+                                    fromListening.saved(),
+                                ),
                             recentItems = recentItems,
                             frequentArtists = frequentArtists,
                         )
@@ -383,6 +395,9 @@ class SpotifyHomeViewModel @Inject constructor(
 
     private companion object {
         const val NetworkCacheTtlMs = 5 * 60_000L
+
+        /** O Início salvo há menos que isto vale como o de agora; puxar para atualizar sempre busca de novo. */
+        const val SavedPageTtlMs = 15 * 60_000L
 
         @Volatile
         var lastNetworkSuccess: NetworkSnapshot? = null

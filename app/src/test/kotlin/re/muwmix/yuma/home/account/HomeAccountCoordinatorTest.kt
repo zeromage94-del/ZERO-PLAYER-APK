@@ -18,6 +18,8 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.junit.Rule
+import org.junit.rules.TemporaryFolder
 import re.muwmix.yuma.app.init.SplashGate
 import re.muwmix.yuma.auth.SwitchSavedYouTubeAccountUseCase
 import re.muwmix.yuma.constants.InnerTubeCookieKey
@@ -38,6 +40,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 class HomeAccountCoordinatorTest {
 
+    @get:Rule
+    val folder = TemporaryFolder()
+
     private val context: Context = mockk(relaxed = true)
     private val syncUtils: SyncUtils = mockk(relaxed = true)
     private val switchSavedYouTubeAccount: SwitchSavedYouTubeAccountUseCase = mockk(relaxed = true)
@@ -54,6 +59,7 @@ class HomeAccountCoordinatorTest {
         mockkStatic("re.muwmix.yuma.utils.DataStoreKt")
 
         every { context.dataStore } returns dataStore
+        every { context.cacheDir } returns folder.root
         every { dataStore.data } returns preferencesFlow
         every { any<DataStore<Preferences>>().get(YtmSyncKey, any()) } returns true
 

@@ -18,8 +18,6 @@ import io.ktor.http.HttpStatusCode
 import re.muwmix.yuma.App
 import re.muwmix.yuma.BuildConfig
 import re.muwmix.yuma.constants.GitHubReleasesEtagKey
-import re.muwmix.yuma.constants.GitHubReleasesFingerprintKey
-import re.muwmix.yuma.constants.GitHubReleasesJsonKey
 import re.muwmix.yuma.constants.GitHubReleasesLastCheckedAtKey
 import org.json.JSONArray
 import org.json.JSONObject
@@ -58,9 +56,8 @@ object Updater {
     internal const val StableReleaseBaseUrl = "https://github.com/$GITHUB_REPO/releases"
     private const val CanaryReleaseBaseUrl = "https://github.com/$GITHUB_REPO/releases"
     private val GitHubCanaryReleasesEtagKey = stringPreferencesKey("github_canary_releases_etag")
-    private val GitHubCanaryReleasesJsonKey = stringPreferencesKey("github_canary_releases_json")
     private val GitHubCanaryReleasesLastCheckedAtKey = longPreferencesKey("github_canary_releases_last_checked_at")
-    private val GitHubCanaryReleasesFingerprintKey = stringPreferencesKey("github_canary_releases_fingerprint")
+    private val releasesCache by lazy { ReleasesCache(App.instance) }
     var lastCheckTime = -1L
         private set
     private var latestReleaseTag: String? = null
@@ -379,28 +376,6 @@ object Updater {
             }
         }.toString()
 
-    private fun getTopReleaseFingerprint(
-        releases: List<ReleaseInfo>,
-        isCanary: Boolean = false,
-    ): String {
-        val latest =
-            if (isCanary) {
-                findLatestCanaryRelease(releases)
-            } else {
-                findLatestRelease(releases) ?: findLatestCanaryRelease(releases)
-            } ?: return ""
-        return listOf(
-            latest.tagName,
-            latest.name,
-            latest.publishedAt,
-            latest.body.orEmpty(),
-            latest.htmlUrl,
-            latest.prerelease.toString(),
-            latest.imageUrl.orEmpty(),
-            latest.downloadUrl.orEmpty(),
-        ).joinToString("||")
-    }
-
     private suspend fun fetchReleasesNetwork(
         perPage: Int,
         cachedEtag: String?,
@@ -442,7 +417,7 @@ object Updater {
             return emptyList()
         }
 
-        val cachedJson = App.instance.dataStore.getAsync(GitHubReleasesJsonKey)
+        val cachedJson = releasesCache.read(isPreview = false)
         return cachedJson
             ?.takeIf { it.isNotBlank() }
             ?.let { runCatching { parseReleasesJson(it) }.getOrNull() }
@@ -454,7 +429,7 @@ object Updater {
             return emptyList()
         }
 
-        val cachedJson = App.instance.dataStore.getAsync(GitHubCanaryReleasesJsonKey)
+        val cachedJson = releasesCache.read(isPreview = true)
         return cachedJson
             ?.takeIf { it.isNotBlank() }
             ?.let {
@@ -511,10 +486,9 @@ object Updater {
             }
 
             val now = System.currentTimeMillis()
-            val cachedJson = App.instance.dataStore.getAsync(GitHubCanaryReleasesJsonKey)
+            val cachedJson = releasesCache.read(isPreview = true)
             val cachedEtag = App.instance.dataStore.getAsync(GitHubCanaryReleasesEtagKey)
             val lastCheckedAt = App.instance.dataStore.getAsync(GitHubCanaryReleasesLastCheckedAtKey, 0L)
-            val cachedFingerprint = App.instance.dataStore.getAsync(GitHubCanaryReleasesFingerprintKey)
 
             val cachedReleases =
                 cachedJson
@@ -537,7 +511,8 @@ object Updater {
                 runCatchingCancellable {
                     fetchReleasesNetwork(
                         perPage = perPage,
-                        cachedEtag = cachedEtag,
+                        // Sem a lista guardada, "não mudou" deixaria a tela vazia.
+                        cachedEtag = cachedEtag.takeUnless { cachedReleases.isNullOrEmpty() },
                         isCanary = true,
                     )
                 }.getOrNull()
@@ -569,17 +544,10 @@ object Updater {
                         }.getOrNull().orEmpty()
 
                     if (releases.isNotEmpty()) {
-                        val newFingerprint = getTopReleaseFingerprint(releases, isCanary = true)
-                        val hasPayloadChanged = cachedJson != networkBody
-                        val hasTopReleaseChanged = cachedFingerprint != newFingerprint
-
+                        if (cachedJson != networkBody) releasesCache.write(isPreview = true, json = networkBody)
                         App.instance.dataStore.edit { settings ->
                             settings[GitHubCanaryReleasesLastCheckedAtKey] = now
                             networkResult.etag?.let { settings[GitHubCanaryReleasesEtagKey] = it }
-                            if (hasPayloadChanged || hasTopReleaseChanged || cachedJson.isNullOrBlank()) {
-                                settings[GitHubCanaryReleasesJsonKey] = networkBody
-                                settings[GitHubCanaryReleasesFingerprintKey] = newFingerprint
-                            }
                         }
                         lastCheckTime = now
                         releases
@@ -697,10 +665,9 @@ object Updater {
 
         return runCatchingCancellable {
             val now = System.currentTimeMillis()
-            val cachedJson = App.instance.dataStore.getAsync(GitHubReleasesJsonKey)
+            val cachedJson = releasesCache.read(isPreview = false)
             val cachedEtag = App.instance.dataStore.getAsync(GitHubReleasesEtagKey)
             val lastCheckedAt = App.instance.dataStore.getAsync(GitHubReleasesLastCheckedAtKey, 0L)
-            val cachedFingerprint = App.instance.dataStore.getAsync(GitHubReleasesFingerprintKey)
 
             val cachedReleases =
                 cachedJson
@@ -719,7 +686,8 @@ object Updater {
                 runCatchingCancellable {
                     fetchReleasesNetwork(
                         perPage = perPage,
-                        cachedEtag = cachedEtag,
+                        // Sem a lista guardada, "não mudou" deixaria a tela vazia.
+                        cachedEtag = cachedEtag.takeUnless { cachedReleases.isNullOrEmpty() },
                     )
                 }.getOrNull()
 
@@ -747,17 +715,10 @@ object Updater {
                     val networkBody = networkResult.body
                     val releases = runCatching { parseReleasesJson(networkBody) }.getOrNull().orEmpty()
                     if (releases.isNotEmpty()) {
-                        val newFingerprint = getTopReleaseFingerprint(releases)
-                        val hasPayloadChanged = cachedJson != networkBody
-                        val hasTopReleaseChanged = cachedFingerprint != newFingerprint
-
+                        if (cachedJson != networkBody) releasesCache.write(isPreview = false, json = networkBody)
                         App.instance.dataStore.edit { settings ->
                             settings[GitHubReleasesLastCheckedAtKey] = now
                             networkResult.etag?.let { settings[GitHubReleasesEtagKey] = it }
-                            if (hasPayloadChanged || hasTopReleaseChanged || cachedJson.isNullOrBlank()) {
-                                settings[GitHubReleasesJsonKey] = networkBody
-                                settings[GitHubReleasesFingerprintKey] = newFingerprint
-                            }
                         }
                         lastCheckTime = now
                         releases

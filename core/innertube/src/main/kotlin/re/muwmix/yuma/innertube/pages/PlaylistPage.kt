@@ -6,6 +6,7 @@
 
 package re.muwmix.yuma.innertube.pages
 
+import kotlinx.serialization.Serializable
 import re.muwmix.yuma.innertube.models.Album
 import re.muwmix.yuma.innertube.models.Artist
 import re.muwmix.yuma.innertube.models.MusicResponsiveListItemRenderer
@@ -18,6 +19,7 @@ import re.muwmix.yuma.innertube.models.oddElements
 import re.muwmix.yuma.innertube.models.splitBySeparator
 import re.muwmix.yuma.innertube.utils.parseTime
 
+@Serializable
 data class PlaylistPage(
     val playlist: PlaylistItem,
     val songs: List<SongItem>,

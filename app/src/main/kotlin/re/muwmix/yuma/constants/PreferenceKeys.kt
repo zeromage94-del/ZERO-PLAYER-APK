@@ -499,13 +499,6 @@ val SpotifyAccountAvatarUrlKey = stringPreferencesKey("spotify_account_avatar_ur
 val ShowSpotifyPlaylistsKey = booleanPreferencesKey("show_spotify_playlists")
 val EnableSpotifyKey = ShowSpotifyPlaylistsKey
 val UseSpotifyHomeKey = booleanPreferencesKey("use_spotify_home")
-val SpotifyLibraryPlaylistsCacheKey = stringPreferencesKey("spotify_library_playlists_cache")
-val SpotifyLikedSongsCacheKey = stringPreferencesKey("spotify_liked_songs_cache")
-val SpotifyProfileRecentItemsKey = stringPreferencesKey("spotify_profile_recent_items_json")
-val SpotifyProfileTopTracksKey = stringPreferencesKey("spotify_profile_top_tracks_json")
-val SpotifyProfileArtistsKey = stringPreferencesKey("spotify_profile_artists_json")
-val SpotifyProfileSectionsKey = stringPreferencesKey("spotify_profile_sections_json")
-val SpotifyProfileCacheTsKey = longPreferencesKey("spotify_profile_cache_ts")
 val SpotifySyncLikesKey = booleanPreferencesKey("spotify_sync_likes")
 val HideYtmLikedSongsKey = booleanPreferencesKey("hide_ytm_liked_songs")
 val EnableLosslessKey = booleanPreferencesKey("enable_lossless")
@@ -649,9 +642,7 @@ val GitHubTranslationContributorsJsonKey = stringPreferencesKey("github_translat
 val GitHubTranslationContributorsLastCheckedAtKey = longPreferencesKey("github_translation_contributors_last_checked_at")
 
 val GitHubReleasesEtagKey = stringPreferencesKey("github_releases_etag")
-val GitHubReleasesJsonKey = stringPreferencesKey("github_releases_json")
 val GitHubReleasesLastCheckedAtKey = longPreferencesKey("github_releases_last_checked_at")
-val GitHubReleasesFingerprintKey = stringPreferencesKey("github_releases_fingerprint")
 val DismissedUpdateVersionKey = stringPreferencesKey("dismissed_update_version")
 
 enum class UpdateChannel {

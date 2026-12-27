@@ -11,26 +11,22 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.sync.withPermit
 import re.muwmix.yuma.db.MusicDatabase
 import re.muwmix.yuma.extensions.filterBlockedArtists
 import re.muwmix.yuma.innertube.YouTube
 import re.muwmix.yuma.innertube.models.PlaylistItem
 import re.muwmix.yuma.innertube.models.SongItem
+import re.muwmix.yuma.innertube.pages.PlaylistPage
+import re.muwmix.yuma.utils.PageCache
+import re.muwmix.yuma.utils.PageSource
 import re.muwmix.yuma.utils.reportException
 import javax.inject.Inject
+import re.muwmix.yuma.utils.youtubePageName
 
 @HiltViewModel
 class OnlinePlaylistViewModel
@@ -38,6 +34,7 @@ class OnlinePlaylistViewModel
     constructor(
         savedStateHandle: SavedStateHandle,
         private val database: MusicDatabase,
+        private val pageCache: PageCache,
     ) : ViewModel() {
         val playlistId = savedStateHandle.get<String>("playlistId").orEmpty()
 
@@ -64,12 +61,10 @@ class OnlinePlaylistViewModel
                 .playlistByBrowseId(playlistId)
                 .stateIn(viewModelScope, SharingStarted.Lazily, null)
 
-        private val _viewCounts = MutableStateFlow<Map<String, Int>>(emptyMap())
-        val viewCounts = _viewCounts.asStateFlow()
+        private val visibleViewCounts = VisibleViewCounts(viewModelScope)
+        val viewCounts = visibleViewCounts.counts
 
-        private val viewCountsMutex = Mutex()
-        private val viewCountsInFlight = mutableSetOf<String>()
-        private val viewCountsSemaphore = Semaphore(permits = 4)
+        fun onSongsShown(videoIds: List<String>) = visibleViewCounts.request(videoIds)
 
         var continuation: String? = null
             private set
@@ -97,7 +92,6 @@ class OnlinePlaylistViewModel
                             currentSongs.addAll(visibleSongs)
                             _playlistSongs.value = currentSongs
                             continuation = playlistContinuationPage.continuation
-                            prefetchViewCounts(visibleSongs.map { song -> song.id })
                             _isLoadingMore.value = false
                         }.onFailure { throwable ->
                             _isLoadingMore.value = false
@@ -122,6 +116,19 @@ class OnlinePlaylistViewModel
 
             viewModelScope.launch(Dispatchers.IO) {
                 _error.value = null
+                val pageName = youtubePageName("playlist:$playlistId")
+                val saved =
+                    if (initial && _playlist.value == null) {
+                        pageCache.load(PageSource.YOUTUBE, pageName, PlaylistPage.serializer())
+                    } else {
+                        null
+                    }
+                if (saved != null) {
+                    // A lista só continua depois da versão nova: a marca de continuação salva pode ter vencido.
+                    _playlist.value = saved.playlist
+                    _playlistSongs.value = saved.songs.filterBlockedArtists(database.getBlockedArtistIds().toSet())
+                    _isLoading.value = false
+                }
 
                 YouTube
                     .playlist(playlistId)
@@ -130,9 +137,9 @@ class OnlinePlaylistViewModel
                         _playlist.value = playlistPage.playlist
                         _playlistSongs.value = visibleSongs
                         continuation = playlistPage.songsContinuation ?: playlistPage.continuation
-                        prefetchViewCounts(visibleSongs.map { song -> song.id })
+                        pageCache.save(PageSource.YOUTUBE, pageName, PlaylistPage.serializer(), playlistPage)
                     }.onFailure { throwable ->
-                        _error.value = throwable.message ?: "Failed to load playlist"
+                        if (saved == null) _error.value = throwable.message ?: "Failed to load playlist"
                         reportException(throwable)
                     }
 
@@ -140,43 +147,6 @@ class OnlinePlaylistViewModel
                     _isLoading.value = false
                 } else {
                     _isRefreshing.value = false
-                }
-            }
-        }
-
-        private fun prefetchViewCounts(videoIds: List<String>) {
-            val uniqueIds = videoIds.distinct().filter { it.isNotBlank() }
-            if (uniqueIds.isEmpty()) return
-
-            viewModelScope.launch(Dispatchers.IO) {
-                coroutineScope {
-                    uniqueIds
-                        .map { videoId ->
-                            async {
-                                val shouldFetch =
-                                    viewCountsMutex.withLock {
-                                        if (_viewCounts.value.containsKey(videoId) || viewCountsInFlight.contains(videoId)) {
-                                            false
-                                        } else {
-                                            viewCountsInFlight.add(videoId)
-                                            true
-                                        }
-                                    }
-
-                                if (!shouldFetch) return@async
-
-                                try {
-                                    viewCountsSemaphore.withPermit {
-                                        val count = YouTube.getMediaInfo(videoId).getOrNull()?.viewCount
-                                        if (count != null && count >= 0) {
-                                            _viewCounts.update { current -> current + (videoId to count) }
-                                        }
-                                    }
-                                } finally {
-                                    viewCountsMutex.withLock { viewCountsInFlight.remove(videoId) }
-                                }
-                            }
-                        }.awaitAll()
                 }
             }
         }

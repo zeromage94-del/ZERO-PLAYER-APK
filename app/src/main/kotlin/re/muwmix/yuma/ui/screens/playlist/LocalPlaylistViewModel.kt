@@ -14,9 +14,6 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -27,14 +24,13 @@ import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import re.muwmix.yuma.R
 import re.muwmix.yuma.constants.HideExplicitKey
@@ -128,7 +124,7 @@ class LocalPlaylistViewModel
                         visibleSongs.sortedBy { it.song.song.totalPlayTime }
                     }
                 }.reversed(sortDescending && sortType != PlaylistSongSortType.CUSTOM)
-            }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+            }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
         fun updateSortPreference(
             newSortType: PlaylistSongSortType,
@@ -143,12 +139,10 @@ class LocalPlaylistViewModel
             }
         }
 
-        private val _viewCounts = MutableStateFlow<Map<String, Int>>(emptyMap())
-        val viewCounts = _viewCounts.asStateFlow()
+        private val visibleViewCounts = VisibleViewCounts(viewModelScope)
+        val viewCounts = visibleViewCounts.counts
 
-        private val viewCountsMutex = Mutex()
-        private val viewCountsInFlight = mutableSetOf<String>()
-        private val viewCountsSemaphore = Semaphore(permits = 4)
+        fun onSongsShown(videoIds: List<String>) = visibleViewCounts.request(videoIds)
 
         // Playlist Suggestions State
         private val _playlistSuggestions = MutableStateFlow<PlaylistSuggestion?>(null)
@@ -205,18 +199,6 @@ class LocalPlaylistViewModel
                 }
             }
 
-            viewModelScope.launch {
-                playlistSongs.collect { songs ->
-                    prefetchViewCounts(
-                        songs
-                            .asSequence()
-                            .filter { !it.song.song.isLocal }
-                            .map { it.song.id }
-                            .toList(),
-                    )
-                }
-            }
-
             // Auto-load suggestions when playlist or songs change
             viewModelScope.launch {
                 combine(playlist, playlistSongs) { playlist, songs ->
@@ -234,43 +216,6 @@ class LocalPlaylistViewModel
                     if (suggestions != null && suggestions.items.isEmpty() && suggestions.hasMore && !_isLoadingSuggestions.value) {
                         loadMoreSuggestions()
                     }
-                }
-            }
-        }
-
-        private fun prefetchViewCounts(videoIds: List<String>) {
-            val uniqueIds = videoIds.distinct().filter { it.isNotBlank() }
-            if (uniqueIds.isEmpty()) return
-
-            viewModelScope.launch(Dispatchers.IO) {
-                coroutineScope {
-                    uniqueIds
-                        .map { videoId ->
-                            async {
-                                val shouldFetch =
-                                    viewCountsMutex.withLock {
-                                        if (_viewCounts.value.containsKey(videoId) || viewCountsInFlight.contains(videoId)) {
-                                            false
-                                        } else {
-                                            viewCountsInFlight.add(videoId)
-                                            true
-                                        }
-                                    }
-
-                                if (!shouldFetch) return@async
-
-                                try {
-                                    viewCountsSemaphore.withPermit {
-                                        val count = YouTube.getMediaInfo(videoId).getOrNull()?.viewCount
-                                        if (count != null && count >= 0) {
-                                            _viewCounts.update { current -> current + (videoId to count) }
-                                        }
-                                    }
-                                } finally {
-                                    viewCountsMutex.withLock { viewCountsInFlight.remove(videoId) }
-                                }
-                            }
-                        }.awaitAll()
                 }
             }
         }

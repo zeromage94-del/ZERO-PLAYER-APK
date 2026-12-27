@@ -20,6 +20,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
+import org.junit.Rule
+import org.junit.rules.TemporaryFolder
 import re.muwmix.yuma.constants.SpotifyAccessTokenExpiresAtKey
 import re.muwmix.yuma.constants.SpotifyAccessTokenKey
 import re.muwmix.yuma.db.MusicDatabase
@@ -41,6 +43,9 @@ import java.util.concurrent.atomic.AtomicLong
 
 /** Runs the sync with the real Spotify repository, from the pages Spotify sends to what leaves the database. */
 class SpotifyPlaylistSyncRemovalTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
     private val context = mockk<Context>(relaxed = true)
     private val store = InMemoryPreferences()
     private val database = mockk<MusicDatabase>(relaxed = true)
@@ -52,6 +57,7 @@ class SpotifyPlaylistSyncRemovalTest {
         mockkStatic("re.muwmix.yuma.utils.DataStoreKt")
         mockkObject(Spotify)
         every { context.dataStore } returns store
+        every { context.cacheDir } returns folder.root
         runBlocking {
             store.edit {
                 it[SpotifyAccessTokenKey] = "test"

@@ -52,10 +52,13 @@ import re.muwmix.yuma.innertube.YouTube
 import re.muwmix.yuma.innertube.models.SongItem
 import re.muwmix.yuma.innertube.models.filterExplicit
 import re.muwmix.yuma.innertube.pages.ArtistPage
+import re.muwmix.yuma.utils.PageCache
+import re.muwmix.yuma.utils.PageSource
 import re.muwmix.yuma.utils.dataStore
 import re.muwmix.yuma.utils.get
 import re.muwmix.yuma.utils.reportException
 import javax.inject.Inject
+import re.muwmix.yuma.utils.youtubePageName
 
 sealed interface ArtistBlockState {
     data object Loading : ArtistBlockState
@@ -108,6 +111,7 @@ class ArtistViewModel
         observeArtistBlocked: ObserveArtistBlockedUseCase,
         private val setArtistBlocked: SetArtistBlockedUseCase,
         private val artistItemsPrefetcher: ArtistItemsPrefetcher,
+        private val pageCache: PageCache,
         savedStateHandle: SavedStateHandle,
     ) : ViewModel() {
         val artistId = savedStateHandle.get<String>("artistId")!!
@@ -169,6 +173,13 @@ class ArtistViewModel
                 // músicas voltam na hora.
                 val blockedArtistIds = database.getBlockedArtistIds().toSet() - artistId
                 loadFailed = false
+                val pageName = youtubePageName("artist:$artistId")
+                if (artistPage == null) {
+                    artistPage =
+                        pageCache
+                            .load(PageSource.YOUTUBE, pageName, ArtistPage.serializer())
+                            ?.visible(hideExplicit, blockedArtistIds)
+                }
                 YouTube
                     .artist(artistId)
                     .recoverCatching { error ->
@@ -176,18 +187,8 @@ class ArtistViewModel
                         delay(RETRY_DELAY_MS)
                         YouTube.artist(artistId).getOrThrow()
                     }.onSuccess { page ->
-                        val filteredSections =
-                            page.sections
-                                .map { section ->
-                                    section.copy(
-                                        items =
-                                            section.items
-                                                .filterExplicit(hideExplicit)
-                                                .filterBlockedArtists(blockedArtistIds),
-                                    )
-                                }
-
-                        artistPage = page.copy(sections = filteredSections)
+                        artistPage = page.visible(hideExplicit, blockedArtistIds)
+                        pageCache.save(PageSource.YOUTUBE, pageName, ArtistPage.serializer(), page)
                         artistItemsPrefetcher.prefetchAlbums(page.sections)
 
                         withContext(Dispatchers.IO) {
@@ -201,6 +202,22 @@ class ArtistViewModel
                     }
             }
         }
+
+        private fun ArtistPage.visible(
+            hideExplicit: Boolean,
+            blockedArtistIds: Set<String>,
+        ): ArtistPage =
+            copy(
+                sections =
+                    sections.map { section ->
+                        section.copy(
+                            items =
+                                section.items
+                                    .filterExplicit(hideExplicit)
+                                    .filterBlockedArtists(blockedArtistIds),
+                        )
+                    },
+            )
 
         /** Músicas do "ver tudo" da primeira seção de músicas; sem ele, as que a página já mostra. */
         suspend fun allSongs(): List<SongItem> {

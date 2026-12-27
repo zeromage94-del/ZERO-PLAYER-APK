@@ -65,7 +65,7 @@ class SpotifyHomeFallbackTest {
         mockkObject(SpotifyAuth, Spotify)
         every { context.dataStore } returns store
         coEvery { clearWebAuthSession(any()) } returns Unit
-        coEvery { profileCache.restoreFromDataStore() } returns SpotifyProfileCachedData()
+        coEvery { profileCache.restore() } returns SpotifyProfileCachedData()
         coEvery { Spotify.me() } returns Result.failure(IOException("not needed"))
         repository = SpotifyLibraryRepository(context, profileCache)
     }

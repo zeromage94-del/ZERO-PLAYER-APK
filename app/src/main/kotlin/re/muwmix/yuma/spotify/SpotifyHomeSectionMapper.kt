@@ -15,6 +15,18 @@ import re.muwmix.yuma.spotify.models.SpotifyPlaylist
 import re.muwmix.yuma.spotify.models.SpotifyPlaylistOwner
 import re.muwmix.yuma.spotify.models.SpotifyPlaylistTracksRef
 
+/**
+ * As seções que já estavam na tela ficam na ordem em que estavam e as novas entram depois: a resposta da rede
+ * não pode trocar de lugar o que está sendo lido.
+ */
+internal fun keepShownOrder(
+    shown: List<SpotifyHomeSection>,
+    fresh: List<SpotifyHomeSection>,
+): List<SpotifyHomeSection> {
+    val places = shown.withIndex().associate { (index, section) -> section.title to index }
+    return fresh.sortedBy { places[it.title] ?: Int.MAX_VALUE }
+}
+
 internal fun convertHomeSection(feedSection: SpotifyHomeFeedSection): SpotifyHomeSection? {
     val title = feedSection.title ?: return null
 

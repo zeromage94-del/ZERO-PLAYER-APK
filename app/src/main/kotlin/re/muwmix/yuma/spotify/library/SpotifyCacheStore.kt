@@ -7,19 +7,12 @@
 package re.muwmix.yuma.spotify.library
 
 import android.content.Context
-import androidx.datastore.preferences.core.edit
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.json.Json
-import re.muwmix.yuma.constants.SpotifyLibraryPlaylistsCacheKey
-import re.muwmix.yuma.constants.SpotifyLikedSongsCacheKey
 import re.muwmix.yuma.spotify.models.SpotifyPlaylist
 import re.muwmix.yuma.spotify.models.SpotifyTrack
-import re.muwmix.yuma.utils.dataStore
-import re.muwmix.yuma.utils.reportException
+import re.muwmix.yuma.utils.PageCache
+import re.muwmix.yuma.utils.PageSource
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -29,93 +22,26 @@ class SpotifyCacheStore
     constructor(
         @ApplicationContext private val context: Context,
     ) {
-        suspend fun loadPlaylists(): List<SpotifyPlaylist> =
-            withContext(Dispatchers.IO) {
-                val cached =
-                    context.dataStore.data
-                        .first()[SpotifyLibraryPlaylistsCacheKey]
-                        .orEmpty()
-                if (cached.isBlank()) return@withContext emptyList()
-                runCatching {
-                    spotifyCacheJson.decodeFromString(
-                        ListSerializer(SpotifyPlaylist.serializer()),
-                        cached,
-                    )
-                }.getOrElse { error ->
-                    reportException(error)
-                    context.dataStore.edit { prefs ->
-                        prefs.remove(SpotifyLibraryPlaylistsCacheKey)
-                    }
-                    emptyList()
-                }
-            }
+        private val pages by lazy { PageCache(context.cacheDir) }
 
-        suspend fun savePlaylists(playlists: List<SpotifyPlaylist>) {
-            withContext(Dispatchers.IO) {
-                context.dataStore.edit { prefs ->
-                    prefs[SpotifyLibraryPlaylistsCacheKey] =
-                        spotifyCacheJson.encodeToString(
-                            ListSerializer(SpotifyPlaylist.serializer()),
-                            playlists,
-                        )
-                }
-            }
-        }
+        suspend fun loadPlaylists(): List<SpotifyPlaylist> =
+            pages.load(PageSource.SPOTIFY, PLAYLISTS, ListSerializer(SpotifyPlaylist.serializer())).orEmpty()
+
+        suspend fun savePlaylists(playlists: List<SpotifyPlaylist>) =
+            pages.save(PageSource.SPOTIFY, PLAYLISTS, ListSerializer(SpotifyPlaylist.serializer()), playlists)
 
         suspend fun loadLikedSongs(): List<SpotifyTrack> =
-            withContext(Dispatchers.IO) {
-                val cached =
-                    context.dataStore.data
-                        .first()[SpotifyLikedSongsCacheKey]
-                        .orEmpty()
-                if (cached.isBlank()) return@withContext emptyList()
-                runCatching {
-                    spotifyCacheJson.decodeFromString(
-                        ListSerializer(SpotifyTrack.serializer()),
-                        cached,
-                    )
-                }.getOrElse { error ->
-                    reportException(error)
-                    context.dataStore.edit { prefs ->
-                        prefs.remove(SpotifyLikedSongsCacheKey)
-                    }
-                    emptyList()
-                }
-            }
+            pages.load(PageSource.SPOTIFY, LIKED_SONGS, ListSerializer(SpotifyTrack.serializer())).orEmpty()
 
-        suspend fun saveLikedSongs(tracks: List<SpotifyTrack>) {
-            withContext(Dispatchers.IO) {
-                context.dataStore.edit { prefs ->
-                    prefs[SpotifyLikedSongsCacheKey] =
-                        spotifyCacheJson.encodeToString(
-                            ListSerializer(SpotifyTrack.serializer()),
-                            tracks,
-                        )
-                }
-            }
-        }
+        suspend fun saveLikedSongs(tracks: List<SpotifyTrack>) =
+            pages.save(PageSource.SPOTIFY, LIKED_SONGS, ListSerializer(SpotifyTrack.serializer()), tracks)
 
-        suspend fun clearPlaylistsCache() {
-            withContext(Dispatchers.IO) {
-                context.dataStore.edit { prefs ->
-                    prefs.remove(SpotifyLibraryPlaylistsCacheKey)
-                }
-            }
-        }
+        suspend fun clearPlaylistsCache() = savePlaylists(emptyList())
 
-        suspend fun clearLikedSongsCache() {
-            withContext(Dispatchers.IO) {
-                context.dataStore.edit { prefs ->
-                    prefs.remove(SpotifyLikedSongsCacheKey)
-                }
-            }
-        }
+        suspend fun clearLikedSongsCache() = saveLikedSongs(emptyList())
 
-        companion object {
-            private val spotifyCacheJson =
-                Json {
-                    ignoreUnknownKeys = true
-                    encodeDefaults = true
-                }
+        internal companion object {
+            const val PLAYLISTS = "library-playlists"
+            const val LIKED_SONGS = "liked-songs"
         }
     }

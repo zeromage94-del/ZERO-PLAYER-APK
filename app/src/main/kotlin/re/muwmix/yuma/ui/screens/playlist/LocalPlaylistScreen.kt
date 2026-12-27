@@ -106,6 +106,10 @@ fun LocalPlaylistScreen(
         }
 
     val lazyListState = rememberLazyListState()
+    ItemsAtRestEffect(lazyListState) { keys ->
+        val shown = keys.toSet()
+        viewModel.onSongsShown(songs.filter { it.map.id in shown && !it.song.song.isLocal }.map { it.song.id })
+    }
     val hasSongs = (playlist?.songCount ?: 0) > 0
     val headerItems =
         when {

@@ -10,9 +10,13 @@ import android.content.Context
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.edit
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -21,8 +25,6 @@ import re.muwmix.yuma.constants.SpotifyAccessTokenExpiresAtKey
 import re.muwmix.yuma.constants.SpotifyAccessTokenKey
 import re.muwmix.yuma.constants.SpotifyAccountAvatarUrlKey
 import re.muwmix.yuma.constants.SpotifyAccountNameKey
-import re.muwmix.yuma.constants.SpotifyLibraryPlaylistsCacheKey
-import re.muwmix.yuma.constants.SpotifyLikedSongsCacheKey
 import re.muwmix.yuma.constants.SpotifySpDcKey
 import re.muwmix.yuma.constants.SpotifySpKeyKey
 import re.muwmix.yuma.constants.UseSpotifyHomeKey
@@ -44,8 +46,6 @@ internal fun MutablePreferences.clearSpotifySession() {
     remove(SpotifyAccessTokenExpiresAtKey)
     remove(SpotifyAccountNameKey)
     remove(SpotifyAccountAvatarUrlKey)
-    remove(SpotifyLibraryPlaylistsCacheKey)
-    remove(SpotifyLikedSongsCacheKey)
     this[UseSpotifyHomeKey] = false
 }
 
@@ -60,6 +60,8 @@ class SpotifySessionRepository
         private val profileCache: SpotifyProfileCache,
     ) {
         private val tokenMutex = Mutex()
+        private val profileScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        private val isProfileRequested = AtomicBoolean(false)
 
         suspend fun restoreSession(): SpotifyAccountSession =
             withContext(Dispatchers.IO) {
@@ -69,7 +71,12 @@ class SpotifySessionRepository
 
                 if (token.isNotBlank() && expiresAt > System.currentTimeMillis() + TOKEN_EXPIRY_GRACE_MS) {
                     Spotify.accessToken = token
-                    refreshProfile()
+                    if (prefs[SpotifyAccountNameKey].isNullOrBlank()) {
+                        refreshProfile()
+                    } else if (isProfileRequested.compareAndSet(false, true)) {
+                        // Nome e foto já salvos: a conferência deles não segura o que a tela veio buscar.
+                        profileScope.launch { refreshProfile() }
+                    }
                     val updated = context.dataStore.data.first()
                     return@withContext SpotifyAccountSession(
                         isAuthenticated = true,
@@ -107,8 +114,6 @@ class SpotifySessionRepository
                 profileCache.clearCache()
                 context.dataStore.edit { prefs ->
                     prefs[SpotifySpDcKey] = spDc
-                    prefs.remove(SpotifyLibraryPlaylistsCacheKey)
-                    prefs.remove(SpotifyLikedSongsCacheKey)
                     if (spKey.isNotBlank()) {
                         prefs[SpotifySpKeyKey] = spKey
                     } else {

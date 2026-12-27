@@ -93,6 +93,10 @@ fun OnlinePlaylistScreen(
     }.collectAsStateWithLifecycle(initialValue = emptySet())
 
     val searchState = rememberOnlinePlaylistSearchState(songs)
+    ItemsAtRestEffect(lazyListState) { keys ->
+        val shown = keys.toSet()
+        viewModel.onSongsShown(searchState.wrappedSongs.filter { onlinePlaylistSongKey(it) in shown }.map { it.item.second.id })
+    }
     val downloadLauncher = rememberPlaylistDownloadLauncher()
     var pendingRemoveIds by remember { mutableStateOf<List<String>?>(null) }
     LaunchedEffect(Unit) { PlaylistDownloadCoordinator.ensureLoaded(context) }

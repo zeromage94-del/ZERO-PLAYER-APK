@@ -16,6 +16,8 @@ import re.muwmix.yuma.spotify.Spotify
 import re.muwmix.yuma.spotify.models.SpotifyAlbum
 import re.muwmix.yuma.spotify.models.SpotifyTrack
 import re.muwmix.yuma.ui.screens.playlist.download.toSimpleAlbum
+import re.muwmix.yuma.utils.PageCache
+import re.muwmix.yuma.utils.PageSource
 import re.muwmix.yuma.utils.reportException
 import javax.inject.Inject
 
@@ -38,6 +40,7 @@ class SpotifyAlbumViewModel
     @Inject
     constructor(
         savedStateHandle: SavedStateHandle,
+        private val pageCache: PageCache,
     ) : ViewModel() {
         val albumId: String =
             savedStateHandle.get<String>("albumId")
@@ -62,21 +65,17 @@ class SpotifyAlbumViewModel
                 return
             }
             if (_isRefreshing.value) return
-            val hasContent = _uiState.value is SpotifyAlbumUiState.Success
+            val wasShown = _uiState.value is SpotifyAlbumUiState.Success
             viewModelScope.launch(Dispatchers.IO) {
-                if (hasContent) _isRefreshing.value = true else _uiState.value = SpotifyAlbumUiState.Loading
+                if (wasShown) _isRefreshing.value = true else _uiState.value = SpotifyAlbumUiState.Loading
+                val saved = if (wasShown) null else pageCache.load(PageSource.SPOTIFY, "album:$albumId", SpotifyAlbum.serializer())
+                if (saved != null) _uiState.value = saved.toUiState()
+                val hasContent = wasShown || saved != null
                 try {
                     Spotify.album(albumId)
                         .onSuccess { album ->
-                            // As faixas do álbum vêm sem o álbum: preenchido aqui, a fila, o menu e o download
-                            // recebem capa, nome do álbum e número da faixa.
-                            val simpleAlbum = album.toSimpleAlbum()
-                            val tracks =
-                                album.tracks?.items.orEmpty().mapIndexed { index, track ->
-                                    val enriched = if (track.album == null) track.copy(album = simpleAlbum) else track
-                                    enriched.copy(trackNumber = enriched.trackNumber ?: (index + 1))
-                                }
-                            _uiState.value = SpotifyAlbumUiState.Success(album = album, tracks = tracks)
+                            _uiState.value = album.toUiState()
+                            pageCache.save(PageSource.SPOTIFY, "album:$albumId", SpotifyAlbum.serializer(), album)
                         }
                         .onFailure { error ->
                             if (error is CancellationException) throw error
@@ -88,5 +87,17 @@ class SpotifyAlbumViewModel
                     _isRefreshing.value = false
                 }
             }
+        }
+
+        private fun SpotifyAlbum.toUiState(): SpotifyAlbumUiState.Success {
+            // As faixas do álbum vêm sem o álbum: preenchido aqui, a fila, o menu e o download
+            // recebem capa, nome do álbum e número da faixa.
+            val simpleAlbum = toSimpleAlbum()
+            val tracks =
+                tracks?.items.orEmpty().mapIndexed { index, track ->
+                    val enriched = if (track.album == null) track.copy(album = simpleAlbum) else track
+                    enriched.copy(trackNumber = enriched.trackNumber ?: (index + 1))
+                }
+            return SpotifyAlbumUiState.Success(album = this, tracks = tracks)
         }
     }
