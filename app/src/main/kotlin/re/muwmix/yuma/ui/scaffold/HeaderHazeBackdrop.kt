@@ -142,14 +142,14 @@ fun HeaderHazeBackdrop(
             )
         }
     val fallbackGradient =
-        remember(effectiveSurfaceColor) {
+        remember(effectiveSurfaceColor, effectiveHeight) {
+            // Sem desfoque só a cor separa o título da lista: cheia até o fim dele, e some depois.
+            val titleEnd = (effectiveHeight - SettingsDimensions.HeaderFadeFeather) / effectiveHeight
             Brush.verticalGradient(
-                listOf(
-                    effectiveSurfaceColor.copy(alpha = 0.95f),
-                    effectiveSurfaceColor.copy(alpha = 0.85f),
-                    effectiveSurfaceColor.copy(alpha = 0.6f),
-                    Color.Transparent,
-                ),
+                0f to effectiveSurfaceColor.copy(alpha = 0.97f),
+                titleEnd * 0.85f to effectiveSurfaceColor.copy(alpha = 0.95f),
+                titleEnd to effectiveSurfaceColor.copy(alpha = 0.8f),
+                1f to effectiveSurfaceColor.copy(alpha = 0f),
             )
         }
 

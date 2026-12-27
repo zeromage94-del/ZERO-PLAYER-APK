@@ -7,9 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ThumbDown
-import androidx.compose.material.icons.rounded.ThumbDown
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -168,7 +165,7 @@ private fun QueueItemMenu(
             text = { Text(stringResource(if (isDisliked) R.string.remove_dislike else R.string.dislike)) },
             leadingIcon = {
                 Icon(
-                    imageVector = if (isDisliked) Icons.Rounded.ThumbDown else Icons.Outlined.ThumbDown,
+                    painter = painterResource(if (isDisliked) R.drawable.thumb_down_filled else R.drawable.thumb_down),
                     contentDescription = null,
                 )
             },

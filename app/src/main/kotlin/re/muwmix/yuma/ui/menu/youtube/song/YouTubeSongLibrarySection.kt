@@ -10,9 +10,6 @@ package re.muwmix.yuma.ui.menu.youtube.song
 
 import android.content.Context
 import android.widget.Toast
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ThumbDown
-import androidx.compose.material.icons.rounded.ThumbDown
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -135,7 +132,7 @@ internal fun YouTubeSongLibrarySection(
             },
             leadingContent = {
                 Icon(
-                    imageVector = if (isDisliked) Icons.Rounded.ThumbDown else Icons.Outlined.ThumbDown,
+                    painter = painterResource(if (isDisliked) R.drawable.thumb_down_filled else R.drawable.thumb_down),
                     contentDescription = null,
                 )
             },

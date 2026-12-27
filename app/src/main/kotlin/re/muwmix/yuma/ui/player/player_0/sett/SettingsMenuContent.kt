@@ -12,9 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ThumbDown
-import androidx.compose.material.icons.rounded.ThumbDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -149,7 +146,7 @@ fun SettingsMenuContent(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = if (isDisliked) Icons.Rounded.ThumbDown else Icons.Outlined.ThumbDown,
+                        painter = painterResource(if (isDisliked) R.drawable.thumb_down_filled else R.drawable.thumb_down),
                         contentDescription = stringResource(if (isDisliked) R.string.remove_dislike else R.string.dislike),
                         tint = if (isDisliked) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = SettingsDimensions.YumaRowIconAlpha),
                         modifier = Modifier.size(24.dp),

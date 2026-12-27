@@ -68,9 +68,9 @@ val LocalNavAnimatedContentScope = compositionLocalOf<AnimatedVisibilityScope?> 
 
 internal object ContainerTransformTokens {
     val DefaultCardCornerRadius = 16.dp
-    const val OpenDamping = 0.86f
-    const val OpenStiffness = 380f
-    const val CloseMillis = 300
+    const val OpenDamping = 0.9f
+    const val OpenStiffness = 520f
+    const val CloseMillis = 260
     val CloseEasing = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)
     val RecedeSpring =
         spring<Float>(
@@ -296,8 +296,8 @@ fun Modifier.containerTransformSource(
             .sharedBounds(
                 sharedContentState = sharedState,
                 animatedVisibilityScope = animatedContentScope,
-                enter = fadeIn(tween(220, delayMillis = 100)),
-                exit = fadeOut(tween(220, delayMillis = 40)),
+                enter = fadeIn(tween(180, delayMillis = 80)),
+                exit = fadeOut(tween(160, delayMillis = 20)),
                 boundsTransform = ContainerBoundsTransform,
                 resizeMode =
                     SharedTransitionScope.ResizeMode.scaleToBounds(
@@ -373,8 +373,8 @@ fun Modifier.containerTransformTarget(
             .sharedBounds(
                 sharedContentState = sharedState,
                 animatedVisibilityScope = animatedContentScope,
-                enter = fadeIn(tween(280)),
-                exit = fadeOut(tween(200, delayMillis = 120)),
+                enter = fadeIn(tween(200)),
+                exit = fadeOut(tween(160, delayMillis = 90)),
                 boundsTransform = ContainerBoundsTransform,
                 resizeMode =
                     SharedTransitionScope.ResizeMode.scaleToBounds(

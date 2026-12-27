@@ -1,13 +1,11 @@
 package re.muwmix.yuma.ui.player.player_0.buttons
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -19,8 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import re.muwmix.yuma.R
@@ -52,7 +49,7 @@ internal fun MiniPlayerButtons(
     ) {
         if (showPrevious) {
             SkipButton(
-                icon = Icons.Rounded.SkipPrevious,
+                iconRes = R.drawable.skip_previous,
                 contentDescription = stringResource(R.string.prev),
                 tint = contentColor,
                 onClick = { onAction(PlayerAction.Previous()) },
@@ -85,7 +82,7 @@ internal fun MiniPlayerButtons(
         }
 
         SkipButton(
-            icon = Icons.Rounded.SkipNext,
+            iconRes = R.drawable.skip_next,
             contentDescription = stringResource(R.string.next),
             tint = contentColor,
             onClick = { onAction(PlayerAction.Next) },
@@ -95,7 +92,7 @@ internal fun MiniPlayerButtons(
 
 @Composable
 private fun SkipButton(
-    icon: ImageVector,
+    @DrawableRes iconRes: Int,
     contentDescription: String,
     tint: Color,
     onClick: () -> Unit,
@@ -108,7 +105,7 @@ private fun SkipButton(
         contentAlignment = Alignment.Center,
     ) {
         Image(
-            painter = rememberVectorPainter(icon),
+            painter = painterResource(iconRes),
             contentDescription = contentDescription,
             modifier = Modifier.size(SkipIconSize),
             colorFilter = ColorFilter.tint(tint),

@@ -11,9 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -24,7 +21,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -96,7 +92,7 @@ fun PlayerTransportControls(
                 },
             )
             TransportButton(
-                painter = rememberVectorPainter(Icons.Rounded.SkipPrevious),
+                painter = painterResource(R.drawable.skip_previous),
                 contentDescription = stringResource(R.string.previous_track),
                 tint = PlayerColors.Text,
                 buttonSize = SkipButtonSize,
@@ -136,7 +132,7 @@ fun PlayerTransportControls(
                 }
             }
             TransportButton(
-                painter = rememberVectorPainter(Icons.Rounded.SkipNext),
+                painter = painterResource(R.drawable.skip_next),
                 contentDescription = stringResource(R.string.next_track),
                 tint = PlayerColors.Text,
                 buttonSize = SkipButtonSize,

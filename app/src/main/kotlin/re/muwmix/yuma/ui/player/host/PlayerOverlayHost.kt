@@ -121,6 +121,16 @@ fun PlayerOverlayHost(
     )
 
     Box(modifier = modifier) {
+        if (!useRail) {
+            DockScrim(
+                playerViewModel = playerViewModel,
+                navSlideDistance = navSlideDistance,
+                bottomPadding = floatingToolbarBottomPadding,
+                barVisibility = (bottomNavigationBarHeight / navVisibleHeight).coerceIn(0f, 1f) * scrollVisibilityFactor,
+                miniPlayerHideFraction = { miniPlayerHideFraction },
+                pureBlack = pureBlack,
+            )
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()

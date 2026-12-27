@@ -28,7 +28,7 @@ sealed class Screens(
     object Search : Screens(
         titleId = R.string.search,
         iconIdInactive = R.drawable.ic_search,
-        iconIdActive = R.drawable.ic_search,
+        iconIdActive = R.drawable.ic_search_active,
         route = "search",
     )
 

@@ -53,7 +53,7 @@ const val NavigationTabPressedScale = 0.95f
 
 // Tab selector island
 const val NavigationTabSelectorAlpha = 0.09f
-const val NavigationTabContentDurationMs = 250
+const val NavigationTabContentDurationMs = 180
 
 // Overflow menu slot
 

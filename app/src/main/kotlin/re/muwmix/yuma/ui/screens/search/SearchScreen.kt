@@ -24,12 +24,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -253,9 +255,9 @@ private fun MoodTile(mood: MoodAndGenres.Item, modifier: Modifier, onClick: () -
     ) {
         Box(
             Modifier
-                .fillMaxHeight()
-                .width(4.dp)
-                .background(Color(mood.stripeColor).copy(alpha = 1f)),
+                .padding(start = 12.dp)
+                .size(width = 3.dp, height = 20.dp)
+                .background(Color(mood.stripeColor).copy(alpha = 1f), CircleShape),
         )
         Text(
             text = mood.title,

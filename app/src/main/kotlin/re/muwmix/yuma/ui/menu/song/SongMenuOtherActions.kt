@@ -8,9 +8,6 @@ package re.muwmix.yuma.ui.menu.song
 
 import android.content.Context
 import android.widget.Toast
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ThumbDown
-import androidx.compose.material.icons.rounded.ThumbDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -113,7 +110,7 @@ internal fun SongMenuLibrarySection(
             },
             leadingContent = {
                 Icon(
-                    imageVector = if (isDisliked) Icons.Rounded.ThumbDown else Icons.Outlined.ThumbDown,
+                    painter = painterResource(if (isDisliked) R.drawable.thumb_down_filled else R.drawable.thumb_down),
                     contentDescription = null,
                 )
             },

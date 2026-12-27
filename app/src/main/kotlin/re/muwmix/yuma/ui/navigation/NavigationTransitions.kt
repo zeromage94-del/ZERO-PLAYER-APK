@@ -4,6 +4,8 @@ import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -15,18 +17,28 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.navigation.NavBackStackEntry
 
 internal object NavigationTransitions {
-    private const val StackingDurationMs = 350
-    private const val OutgoingFadeMs = 150
-    private const val PopExitFadeMs = 200
-    private const val TopLevelFadeInDurationMs = 250
-    private const val TopLevelFadeOutDurationMs = 200
+    private const val StackingDurationMs = 300
+    private const val OutgoingFadeMs = 110
+    private const val PopExitFadeMs = 160
+    private const val TopLevelEnterMs = 220
+    private const val TopLevelEnterDelayMs = 40
+    private const val TopLevelExitMs = 70
+    private const val ArtworkDetailFadeMs = 200
 
     private val StackingEasing = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)
 
     private val ImmediateFadeIn = fadeIn(tween(0))
     private val ImmediateFadeOut = fadeOut(tween(0))
-    private val TopLevelFadeIn = fadeIn(tween(TopLevelFadeInDurationMs))
-    private val TopLevelFadeOut = fadeOut(tween(TopLevelFadeOutDurationMs))
+
+    // A aba que sai some antes de a outra aparecer: as duas juntas embaralhavam os textos no meio da troca.
+    private val TopLevelEnter: EnterTransition =
+        fadeIn(
+            animationSpec = tween(TopLevelEnterMs - TopLevelEnterDelayMs, delayMillis = TopLevelEnterDelayMs, easing = LinearOutSlowInEasing),
+        ) + scaleIn(
+            initialScale = 0.985f,
+            animationSpec = tween(TopLevelEnterMs, easing = StackingEasing),
+        )
+    private val TopLevelExit: ExitTransition = fadeOut(tween(TopLevelExitMs, easing = LinearEasing))
 
     private val StackEnter: EnterTransition =
         slideInHorizontally(
@@ -87,8 +99,8 @@ internal object NavigationTransitions {
         val initialRoute = scope.initialState.destination.route
         val targetRoute = scope.targetState.destination.route
         return when {
-            isTopLevelTransition(initialRoute, targetRoute, topLevelScreens) -> TopLevelFadeIn
-            isArtworkDetailRoute(targetRoute) -> fadeIn(tween(260, easing = StackingEasing))
+            isTopLevelTransition(initialRoute, targetRoute, topLevelScreens) -> TopLevelEnter
+            isArtworkDetailRoute(targetRoute) -> fadeIn(tween(ArtworkDetailFadeMs, easing = StackingEasing))
             else -> StackEnter
         }
     }
@@ -102,7 +114,7 @@ internal object NavigationTransitions {
         val initialRoute = scope.initialState.destination.route
         val targetRoute = scope.targetState.destination.route
         return when {
-            isTopLevelTransition(initialRoute, targetRoute, topLevelScreens) -> TopLevelFadeOut
+            isTopLevelTransition(initialRoute, targetRoute, topLevelScreens) -> TopLevelExit
             isArtworkDetailRoute(targetRoute) ->
                 scaleOut(
                     ContainerTransformTokens.RecedeSpring,
@@ -124,7 +136,7 @@ internal object NavigationTransitions {
         val initialRoute = scope.initialState.destination.route
         val targetRoute = scope.targetState.destination.route
         return when {
-            isTopLevelTransition(initialRoute, targetRoute, topLevelScreens) -> TopLevelFadeIn
+            isTopLevelTransition(initialRoute, targetRoute, topLevelScreens) -> TopLevelEnter
             isArtworkDetailRoute(initialRoute) ->
                 scaleIn(
                     ContainerTransformTokens.ReturnSpec,
@@ -146,7 +158,7 @@ internal object NavigationTransitions {
         val initialRoute = scope.initialState.destination.route
         val targetRoute = scope.targetState.destination.route
         return when {
-            isTopLevelTransition(initialRoute, targetRoute, topLevelScreens) -> TopLevelFadeOut
+            isTopLevelTransition(initialRoute, targetRoute, topLevelScreens) -> TopLevelExit
             isArtworkDetailRoute(initialRoute) ->
                 scaleOut(
                     tween(ContainerTransformTokens.CloseMillis, easing = ContainerTransformTokens.CloseEasing),
