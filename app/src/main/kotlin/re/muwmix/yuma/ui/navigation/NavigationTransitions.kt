@@ -20,9 +20,9 @@ internal object NavigationTransitions {
     private const val StackingDurationMs = 300
     private const val OutgoingFadeMs = 110
     private const val PopExitFadeMs = 160
-    private const val TopLevelEnterMs = 220
-    private const val TopLevelEnterDelayMs = 40
-    private const val TopLevelExitMs = 70
+    const val TopLevelEnterMs = 220
+    const val TopLevelEnterDelayMs = 40
+    const val TopLevelExitMs = 70
     private const val ArtworkDetailFadeMs = 200
 
     private val StackingEasing = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)

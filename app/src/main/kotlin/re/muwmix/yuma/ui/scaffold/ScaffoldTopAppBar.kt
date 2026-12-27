@@ -6,7 +6,16 @@
 package re.muwmix.yuma.ui.scaffold
 
 import android.os.Build
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -30,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -51,6 +61,7 @@ import re.muwmix.yuma.LocalAnimationsDisabled
 import re.muwmix.yuma.R
 import re.muwmix.yuma.constants.AppBarHeight
 import re.muwmix.yuma.constants.DisableBlurKey
+import re.muwmix.yuma.ui.navigation.NavigationTransitions
 import re.muwmix.yuma.ui.navigation.SettingsRoutes
 import re.muwmix.yuma.ui.screens.Screens
 import re.muwmix.yuma.ui.screens.library.LIBRARY_CREATE_PLAYLIST_KEY
@@ -59,6 +70,13 @@ import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.state.UpdateState
 import re.muwmix.yuma.ui.theme.YdsInsets
 import re.muwmix.yuma.utils.rememberPreference
+
+private val HeaderArrival =
+    tween<Float>(
+        durationMillis = NavigationTransitions.TopLevelEnterMs - NavigationTransitions.TopLevelEnterDelayMs,
+        delayMillis = NavigationTransitions.TopLevelEnterDelayMs,
+        easing = LinearOutSlowInEasing,
+    )
 
 @Composable
 fun ScaffoldTopAppBar(
@@ -119,8 +137,13 @@ fun ScaffoldTopAppBar(
         label = "HomeTitleColor",
     )
 
+    // No mesmo tempo da troca de abas: pronto antes, o título ficava por cima do da tela que ainda saía.
+    val arrival = remember { Animatable(if (animationsDisabled) 1f else 0f) }
+    LaunchedEffect(Unit) { arrival.animateTo(1f, HeaderArrival) }
+
     Box(
         modifier = modifier
+            .graphicsLayer { alpha = arrival.value }
             .onSizeChanged { if (it.height > 0) headerHeightPx = it.height }
             .offset { IntOffset(0, if (isLibraryRoute) 0 else currentScrollBehavior.state.heightOffset.roundToInt()) },
     ) {
@@ -185,21 +208,33 @@ fun ScaffoldTopAppBar(
                 (if (useRail) WindowInsetsSides.Right else WindowInsetsSides.Horizontal) + WindowInsetsSides.Top,
             ),
             title = {
-                Text(
-                    text = stringResource(
+                AnimatedContent(
+                    targetState =
                         when (currentRoute) {
                             Screens.Search.route -> R.string.search
                             Screens.Library.route -> R.string.filter_library
                             else -> R.string.home
                         },
-                    ),
-                    style = MaterialTheme.typography.headlineMedium,
-                    maxLines = 1,
-                    // Com letra muito grande o nome encolhe em vez de ser cortado pelos botões.
-                    autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = MaterialTheme.typography.headlineMedium.fontSize),
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.semantics { heading() },
-                )
+                    transitionSpec = {
+                        if (animationsDisabled) {
+                            EnterTransition.None togetherWith ExitTransition.None
+                        } else {
+                            fadeIn(HeaderArrival) togetherWith fadeOut(tween(NavigationTransitions.TopLevelExitMs))
+                        } using null
+                    },
+                    contentAlignment = Alignment.CenterStart,
+                    label = "HeaderTitle",
+                ) { title ->
+                    Text(
+                        text = stringResource(title),
+                        style = MaterialTheme.typography.headlineMedium,
+                        maxLines = 1,
+                        // Com letra muito grande o nome encolhe em vez de ser cortado pelos botões.
+                        autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = MaterialTheme.typography.headlineMedium.fontSize),
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                }
             },
             actions = {
                 if (isHomeRoute) {

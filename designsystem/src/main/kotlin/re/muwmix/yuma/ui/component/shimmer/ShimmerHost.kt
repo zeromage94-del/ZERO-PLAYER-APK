@@ -67,10 +67,11 @@ val ShimmerTheme =
                     ),
                 repeatMode = RepeatMode.Restart,
             ),
+        // Só o alfa conta: os blocos ficam no tom dos cartões e o brilho passa por cima sem ofuscar nem apagá-los.
         shaderColors =
             listOf(
-                Color.Unspecified.copy(alpha = 0.25f),
-                Color.Unspecified.copy(alpha = 0.50f),
-                Color.Unspecified.copy(alpha = 0.25f),
+                Color.Black.copy(alpha = 0.10f),
+                Color.Black.copy(alpha = 0.18f),
+                Color.Black.copy(alpha = 0.10f),
             ),
     )
