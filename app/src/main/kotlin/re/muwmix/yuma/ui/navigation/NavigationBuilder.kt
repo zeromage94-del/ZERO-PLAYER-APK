@@ -125,6 +125,6 @@ fun NavGraphBuilder.navigationBuilder(
         SearchResultsScreen(navController)
     }
 
-    mediaNavigationRoutes(navController, scrollBehavior)
+    mediaNavigationRoutes(navController)
     settingsNavigationRoutes(navController, updateState)
 }

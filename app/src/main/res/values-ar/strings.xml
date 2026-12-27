@@ -137,7 +137,6 @@
     <string name="repeat_mode_off">إيقاف وضع التكرار</string>
     <string name="repeat_mode_one">تكرار الأغنية الحالية</string>
     <string name="repeat_mode_all">تكرار قائمة الانتظار</string>
-    <string name="queue_all_songs">جميع الأغاني</string>
     <string name="queue_searched_songs">الأغاني التي تم البحث عنها</string>
     <string name="music_player">مشغل الموسيقى</string>
     <string name="settings">الإعدادات</string>
@@ -388,7 +387,6 @@
     <string name="information">معلومات</string>
     <string name="description">الوصف</string>
     <string name="numbers">الأرقام</string>
-    <string name="subscribers">المشتركين</string>
     <string name="views">المشاهدات</string>
     <string name="likes">الإعجابات</string>
     <string name="dislikes">عدم الإعجاب</string>

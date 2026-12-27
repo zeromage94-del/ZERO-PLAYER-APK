@@ -136,7 +136,6 @@
     <string name="repeat_mode_off">Режим повторення вимкнено</string>
     <string name="repeat_mode_one">Повторити поточну пісню</string>
     <string name="repeat_mode_all">Повторити чергу відтворення</string>
-    <string name="queue_all_songs">Усі пісні</string>
     <string name="queue_searched_songs">Пісні, які Ви шукали</string>
     <string name="sort_by_most_played">Найбільш відтворювані</string>
     <string name="no_matching_playlists">Не знайдено відповідних плейлистів</string>
@@ -494,7 +493,6 @@
     <string name="information">Інформація</string>
     <string name="description">Опис</string>
     <string name="numbers">Числа</string>
-    <string name="subscribers">Підписники</string>
     <string name="views">Перегляди</string>
     <string name="likes">Подобається</string>
     <string name="dislikes">Не подобається</string>

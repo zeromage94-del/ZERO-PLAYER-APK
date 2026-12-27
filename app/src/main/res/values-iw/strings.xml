@@ -229,7 +229,6 @@
     <string name="view_all">הצג הכל</string>
     <string name="default_open_tab">כרטיסייה פתוחה כברירת מחדל</string>
     <string name="eq_custom_profile">פרופיל מותאם אישית</string>
-    <string name="queue_all_songs">כל השירים</string>
     <string name="content">תוכן</string>
     <string name="tempo_and_pitch">קצב וגובה צליל</string>
     <string name="song_artists">אמני שיר</string>
@@ -741,8 +740,6 @@
     <string name="information">מידע כללי</string>
     <string name="description">תיאור</string>
     <string name="numbers">מספרים</string>
-    <string name="subscribers">מנויים</string>
-    <string name="monthly_listeners">מאזינים חודשיים</string>
     <string name="views">צפיות</string>
     <string name="likes">לייקים</string>
     <string name="dislikes">דיסלייקים</string>

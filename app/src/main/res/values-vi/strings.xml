@@ -149,7 +149,6 @@
     <string name="repeat_mode_off">Lặp lại: Tắt</string>
     <string name="repeat_mode_one">Lặp 1 bài</string>
     <string name="repeat_mode_all">Lặp tất cả</string>
-    <string name="queue_all_songs">Tất cả bài hát</string>
     <string name="queue_searched_songs">Bài hát đã tìm kiếm</string>
     <string name="music_player">Trình phát nhạc</string>
     <string name="settings">Cài đặt</string>
@@ -623,7 +622,6 @@
     <string name="information">Thông tin</string>
     <string name="description">Mô tả</string>
     <string name="numbers">Số</string>
-    <string name="subscribers">Người đăng ký</string>
     <string name="views">Lượt xem</string>
     <string name="likes">Lượt thích</string>
     <string name="dislikes">Lượt không thích</string>
@@ -750,7 +748,6 @@
     <string name="settings_storage_subtitle">Cache, tải xuống và lưu trữ ngoại tuyến</string>
     <string name="settings_updates_subtitle">Phiên bản, ghi chú phát hành và kênh cập nhật</string>
     <string name="settings_account_subtitle">Đăng nhập và quản lý đồng bộ tài khoản</string>
-    <string name="monthly_listeners">Người nghe hàng tháng</string>
     <string name="new_releases">Bản phát hành mới</string>
     <string name="total_releases">Tổng số bản phát hành</string>
     <string name="singles">Đĩa đơn</string>

@@ -121,7 +121,6 @@
     <string name="repeat_mode_off">Kordus pole kasutusel</string>
     <string name="repeat_mode_one">Korda seda lugu</string>
     <string name="repeat_mode_all">Korda esitusjärjekorda</string>
-    <string name="queue_all_songs">Kõik lood</string>
     <string name="queue_searched_songs">Otsitud lood</string>
     <string name="music_player">Muusikamängija</string>
     <string name="settings">Seadistused</string>
@@ -255,7 +254,6 @@
     <string name="information">Teave</string>
     <string name="description">Kirjeldus</string>
     <string name="numbers">Numbrid</string>
-    <string name="subscribers">Tellijaid</string>
     <string name="views">Vaateid</string>
     <string name="likes">Meeldimisi</string>
     <string name="dislikes">Mittemeeldimisi</string>

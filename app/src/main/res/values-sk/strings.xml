@@ -204,7 +204,6 @@
     <string name="repeat_mode_off">Opakovaný režim vypnutý</string>
     <string name="repeat_mode_one">Opakujte aktuálnu pieseň</string>
     <string name="repeat_mode_all">Opakujte fronty</string>
-    <string name="queue_all_songs">Všetky piesne</string>
     <string name="queue_searched_songs">Vyhľadávanie skladieb</string>
     <string name="queue_mix_from_playlist">Mix z playlistu</string>
     <string name="selection_title">Výber</string>

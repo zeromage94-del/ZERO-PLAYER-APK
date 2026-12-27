@@ -74,6 +74,7 @@ internal fun ZeroCollectionTopBar(
     modifier: Modifier = Modifier,
     search: CollectionSearch? = null,
     selection: CollectionSelection? = null,
+    buttonModifier: Modifier = Modifier,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val base = MaterialTheme.colorScheme.surface
@@ -102,7 +103,7 @@ internal fun ZeroCollectionTopBar(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.height(AppBarHeight).padding(horizontal = 4.dp),
                 ) {
-                    LongClickIconButton(onClick = onBack, onLongClick = onBackToMain) {
+                    LongClickIconButton(onClick = onBack, onLongClick = onBackToMain, modifier = buttonModifier) {
                         Icon(painterResource(R.drawable.arrow_back), contentDescription = stringResource(R.string.back_button_desc))
                     }
                     Box(Modifier.weight(1f).padding(horizontal = 4.dp)) {
@@ -143,9 +144,10 @@ internal fun CollectionBarButton(
     @DrawableRes iconRes: Int,
     @StringRes labelRes: Int,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     isEnabled: Boolean = true,
 ) {
-    IconButton(onClick = onClick, enabled = isEnabled) {
+    IconButton(onClick = onClick, enabled = isEnabled, modifier = modifier) {
         Icon(painterResource(iconRes), contentDescription = stringResource(labelRes))
     }
 }

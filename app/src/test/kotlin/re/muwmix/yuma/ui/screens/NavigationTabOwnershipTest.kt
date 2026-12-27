@@ -41,7 +41,7 @@ class NavigationTabOwnershipTest {
                 "downloads",
                 "album/{albumId}",
                 "artist/{artistId}",
-                "artist/{artistId}/items?browseId={browseId}&params={params}",
+                "artist/{artistId}/items?browseId={browseId}&params={params}&title={title}",
                 "local_playlist/{playlistId}",
                 "online_playlist/{playlistId}",
                 "spotify_playlist/{playlistId}",

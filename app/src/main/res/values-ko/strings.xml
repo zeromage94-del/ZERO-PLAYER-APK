@@ -132,7 +132,6 @@
     <string name="repeat_mode_off">반복 모드 꺼짐</string>
     <string name="repeat_mode_one">한 곡 반복</string>
     <string name="repeat_mode_all">전체 반복</string>
-    <string name="queue_all_songs">모든 노래</string>
     <string name="queue_searched_songs">검색된 노래</string>
     <string name="music_player">뮤직 플레이어</string>
     <string name="settings">설정</string>
@@ -694,8 +693,6 @@
     <string name="information">정보</string>
     <string name="description">설명</string>
     <string name="numbers">수치</string>
-    <string name="subscribers">구독자</string>
-    <string name="monthly_listeners">월별 청취자 수</string>
     <string name="views">조회수</string>
     <string name="likes">좋아요</string>
     <string name="dislikes">싫어요</string>

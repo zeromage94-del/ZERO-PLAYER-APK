@@ -127,7 +127,6 @@
     <string name="repeat_mode_off">Ripetizione disattivata</string>
     <string name="repeat_mode_one">Ripeti il brano corrente</string>
     <string name="repeat_mode_all">Ripeti la coda</string>
-    <string name="queue_all_songs">Tutti i brani</string>
     <string name="queue_searched_songs">Brani cercati</string>
     <string name="music_player">Lettore musicale</string>
     <string name="settings">Impostazioni</string>
@@ -870,7 +869,6 @@
     <string name="information">Informazioni</string>
     <string name="description">Descrizione</string>
     <string name="numbers">Numeri</string>
-    <string name="subscribers">Abbonati</string>
     <string name="views">Visualizzazioni</string>
     <string name="likes">Mi piace</string>
     <string name="dislikes">Non mi piace</string>
@@ -1031,7 +1029,6 @@
     <string name="storage_clear_image_cache_progress">Eliminando la cache delle immagini...%1$d%%</string>
     <string name="storage_cache_clear_warning">Tieni Zero PlayerPLayer aperto mentre elimini la cache dei file.</string>
     <string name="storage_size_ratio">%1$s / %2$s</string>
-    <string name="monthly_listeners">Ascoltatori mensili</string>
     <string name="new_releases">Nuove uscite</string>
     <string name="total_releases">Pubblicazioni totali</string>
     <string name="singles">Singoli</string>

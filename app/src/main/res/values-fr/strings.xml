@@ -124,7 +124,6 @@
     <string name="repeat_mode_off">Répétition désactivé</string>
     <string name="repeat_mode_one">Répéter le titre en cours</string>
     <string name="repeat_mode_all">Répéter la file d\'attente</string>
-    <string name="queue_all_songs">Tous les titres</string>
     <string name="queue_searched_songs">Titres recherchés</string>
     <string name="music_player">Lecteur de musique</string>
     <string name="settings">Paramètres</string>
@@ -616,7 +615,6 @@
     <string name="information">Information</string>
     <string name="description">Description</string>
     <string name="numbers">Nombres</string>
-    <string name="subscribers">Abonnés</string>
     <string name="views">Vues</string>
     <string name="likes">J\'aimes</string>
     <string name="dislikes">Je n\'aime pas</string>
@@ -744,7 +742,6 @@
     <string name="lyrics_share_style_frosted_dark">Noir givré</string>
     <string name="local_songs_scan_included_folders_desc">Analyser uniquement les morceaux stockés dans des dossiers dont le chemin d\'accès correspond à l\'un de ces chemins.</string>
     <string name="android_auto_sort_option_format">%1$s - %2$s</string>
-    <string name="monthly_listeners">Auditeurs mensuels</string>
     <string name="about_position_zion_huang">Créateur d\'InnerTune · À l\'origine de Metrolist, d\'Yuma et d\'autres dérivés</string>
     <string name="about_position_mo_agamy">Cadre de base | Metrolist</string>
     <string name="ai_api_key_configured">Configuré</string>

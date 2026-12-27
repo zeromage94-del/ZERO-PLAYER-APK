@@ -248,7 +248,6 @@
     <string name="repeat_mode_off">Repeat mode off</string>
     <string name="repeat_mode_one">Repeat current song</string>
     <string name="repeat_mode_all">Repeat queue</string>
-    <string name="queue_all_songs">All songs</string>
     <string name="queue_searched_songs">Searched songs</string>
     <string name="queue_mix_from_playlist">Mix from Playlist</string>
     <string name="selection_title">Selection</string>
@@ -945,6 +944,7 @@
     <string name="link_copied">Link copied to clipboard</string>
     <string name="block_artist">Block artist</string>
     <string name="unblock_artist">Unblock artist</string>
+    <string name="artist_blocked">Artist blocked. Unblock from the menu to see the songs.</string>
     <string name="now_playing">Now Playing</string>
     <string name="close">Close</string>
     <string name="show_home_category_chips">Show home category chips</string>
@@ -1034,8 +1034,7 @@
     <string name="information">Information</string>
     <string name="description">Description</string>
     <string name="numbers">Numbers</string>
-    <string name="subscribers">Subscribers</string>
-    <string name="monthly_listeners">Monthly listeners</string>
+    <string name="artist_subscriber_count">%1$s subscribers</string>
     <string name="views">Views</string>
     <string name="likes">Likes</string>
     <string name="dislikes">Dislikes</string>

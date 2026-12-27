@@ -198,7 +198,6 @@
     <string name="repeat_mode_off">Modo repetir desativado</string>
     <string name="repeat_mode_one">Repetir música atual</string>
     <string name="repeat_mode_all">Repetir fila</string>
-    <string name="queue_all_songs">Todas as músicas</string>
     <string name="queue_searched_songs">Músicas pesquisadas</string>
     <string name="music_player">Player de música</string>
     <string name="settings">Configurações</string>
@@ -787,8 +786,7 @@
     <string name="information">Informações</string>
     <string name="description">Descrição</string>
     <string name="numbers">Números</string>
-    <string name="subscribers">Inscritos</string>
-    <string name="monthly_listeners">Ouvintes mensais</string>
+    <string name="artist_subscriber_count">%1$s inscritos</string>
     <string name="views">Visualizações</string>
     <string name="likes">Curtidas</string>
     <string name="dislikes">Descurtidas</string>
@@ -1198,6 +1196,7 @@
     <string name="written_by">Escrita por %1$s</string>
     <string name="block_artist">Bloquear artista</string>
     <string name="unblock_artist">Desbloquear artista</string>
+    <string name="artist_blocked">Artista bloqueado. Desbloqueie no menu para ver as músicas.</string>
     <string name="quick_picks_display_mode_hero">Carrossel</string>
     <string name="quick_picks_hero_roll_title">Sorteie uma faixa</string>
     <string name="quick_picks_hero_roll_action">Sortear</string>

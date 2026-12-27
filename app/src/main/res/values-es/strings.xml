@@ -131,7 +131,6 @@
     <string name="repeat_mode_off">Apagar modo repetición</string>
     <string name="repeat_mode_one">Repetir canción actual</string>
     <string name="repeat_mode_all">Repetir cola</string>
-    <string name="queue_all_songs">Todas las canciones</string>
     <string name="queue_searched_songs">Canciones buscadas</string>
     <string name="music_player">Reproductor de música</string>
     <string name="settings">Ajustes</string>
@@ -819,7 +818,6 @@
     <string name="information">Información</string>
     <string name="description">Descripción</string>
     <string name="numbers">Números</string>
-    <string name="subscribers">Suscriptores</string>
     <string name="views">Vistas</string>
     <string name="likes">Me gustas</string>
     <string name="dislikes">No me gustas</string>
@@ -937,7 +935,6 @@
     </plurals>
     <string name="force_sync_on_switch_account">Sincronización forzada desde la cuenta de Switch</string>
     <string name="force_sync_on_switch_account_desc">Volver a sincronizar las listas de reproducción, las canciones marcadas como favoritas, los artistas y los álbumes de la cuenta seleccionada tras el cambio</string>
-    <string name="monthly_listeners">Oyentes mensuales</string>
     <string name="new_releases">Nuevas publicaciones</string>
     <string name="total_releases">Total de publicaciones</string>
     <string name="singles">Individual</string>

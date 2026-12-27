@@ -6,10 +6,7 @@
 
 package re.muwmix.yuma.ui.screens.artist
 
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import kotlinx.coroutines.CoroutineScope
 import re.muwmix.yuma.R
@@ -28,24 +25,10 @@ import re.muwmix.yuma.models.toMediaMetadata
 import re.muwmix.yuma.playback.PlayerConnection
 import re.muwmix.yuma.playback.queues.YouTubeQueue
 import re.muwmix.yuma.ui.component.MenuState
-import re.muwmix.yuma.ui.component.YumaBackButton
 import re.muwmix.yuma.ui.menu.YouTubeAlbumMenu
 import re.muwmix.yuma.ui.menu.YouTubeArtistMenu
 import re.muwmix.yuma.ui.menu.YouTubePlaylistMenu
 import re.muwmix.yuma.ui.menu.YouTubeSongMenu
-import re.muwmix.yuma.ui.utils.backToMain
-
-@Composable
-fun TopAppBarBackButton(
-    navController: NavController,
-    modifier: Modifier = Modifier,
-) {
-    YumaBackButton(
-        onClick = navController::navigateUp,
-        onLongClick = navController::backToMain,
-        modifier = modifier.padding(start = 8.dp),
-    )
-}
 
 val YTItem.contentKey: String
     get() {

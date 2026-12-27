@@ -77,7 +77,7 @@ internal val CollectionCoverSize = 208.dp
 private val WideWidth = 600.dp
 private val WideActionsMaxWidth = 420.dp
 private val ActionSize = 48.dp
-private const val LARGE_FONT_SCALE = 1.3f
+internal const val LARGE_FONT_SCALE = 1.3f
 private const val COLLAPSED_DESCRIPTION_LINES = 2
 
 /** Quem fez o álbum ou é dono da playlist. Sem [onClick] é só texto. */
@@ -276,11 +276,13 @@ private fun CollectionTexts(
     }
 }
 
-/** Duas linhas; tocar mostra o texto inteiro. */
+/** Só o começo do texto; tocar mostra o resto. */
 @Composable
-private fun CollectionDescription(
+internal fun CollectionDescription(
     description: String,
     align: TextAlign,
+    modifier: Modifier = Modifier,
+    collapsedLines: Int = COLLAPSED_DESCRIPTION_LINES,
 ) {
     var isExpanded by rememberSaveable(description) { mutableStateOf(false) }
     Text(
@@ -288,9 +290,9 @@ private fun CollectionDescription(
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = align,
-        maxLines = if (isExpanded) Int.MAX_VALUE else COLLAPSED_DESCRIPTION_LINES,
+        maxLines = if (isExpanded) Int.MAX_VALUE else collapsedLines,
         overflow = TextOverflow.Ellipsis,
-        modifier = Modifier
+        modifier = modifier
             .clickable { isExpanded = !isExpanded }
             .padding(vertical = 8.dp),
     )
@@ -298,7 +300,7 @@ private fun CollectionDescription(
 
 /** Tocar, Aleatório e Baixar. Com letra grande, Tocar ganha uma linha só dele para nenhum nome ser cortado. */
 @Composable
-private fun CollectionActions(
+internal fun CollectionActions(
     onPlay: (() -> Unit)?,
     onShuffle: (() -> Unit)?,
     download: CollectionDownload?,

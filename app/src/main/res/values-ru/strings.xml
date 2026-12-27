@@ -146,7 +146,6 @@
     <string name="repeat_mode_off">Повтор отключён</string>
     <string name="repeat_mode_one">Повторять эту песню</string>
     <string name="repeat_mode_all">Повторять очередь</string>
-    <string name="queue_all_songs">Все песни</string>
     <string name="queue_searched_songs">Песни которые вы искали</string>
     <string name="music_player">Плеер</string>
     <string name="settings">Настройки</string>
@@ -851,7 +850,6 @@
     <string name="information">Информация</string>
     <string name="description">Описание</string>
     <string name="numbers">Цифры</string>
-    <string name="subscribers">Подписчики</string>
     <string name="views">Просмотры</string>
     <string name="likes">Лайки</string>
     <string name="dislikes">Дизлайки</string>

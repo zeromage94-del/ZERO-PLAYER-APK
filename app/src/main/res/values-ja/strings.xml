@@ -190,7 +190,6 @@
     <string name="repeat_mode_off">リピートオフ</string>
     <string name="repeat_mode_one">現在の曲をリピート</string>
     <string name="repeat_mode_all">キューをリピート</string>
-    <string name="queue_all_songs">すべての曲</string>
     <string name="queue_searched_songs">検索した曲</string>
     <string name="music_player">音楽プレイヤー</string>
     <string name="settings">設定</string>
@@ -899,8 +898,6 @@
     <string name="information">情報</string>
     <string name="description">説明</string>
     <string name="numbers">数値</string>
-    <string name="subscribers">登録者</string>
-    <string name="monthly_listeners">月間リスナー</string>
     <string name="views">再生回数</string>
     <string name="likes">高評価</string>
     <string name="dislikes">低評価</string>

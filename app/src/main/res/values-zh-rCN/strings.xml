@@ -111,7 +111,6 @@
     <string name="repeat_mode_off">关闭循环</string>
     <string name="repeat_mode_one">单曲循环</string>
     <string name="repeat_mode_all">列表循环</string>
-    <string name="queue_all_songs">所有歌曲</string>
     <string name="queue_searched_songs">已搜索歌曲</string>
     <string name="music_player">音乐播放器</string>
     <string name="settings">设置</string>
@@ -414,7 +413,6 @@
     <string name="information">信息</string>
     <string name="description">描述</string>
     <string name="numbers">数字</string>
-    <string name="subscribers">订阅者</string>
     <string name="views">浏览</string>
     <string name="likes">喜欢</string>
     <string name="dislikes">不喜欢</string>

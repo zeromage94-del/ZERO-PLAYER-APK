@@ -11,131 +11,163 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedListItem
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
-import androidx.palette.graphics.Palette
-import coil3.imageLoader
-import coil3.request.ImageRequest
-import coil3.request.allowHardware
-import coil3.size.Size
-import coil3.toBitmap
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import androidx.core.content.getSystemService
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import re.muwmix.yuma.R
+import re.muwmix.yuma.db.MusicDatabase
 import re.muwmix.yuma.db.entities.Album
 import re.muwmix.yuma.db.entities.Artist
+import re.muwmix.yuma.db.entities.ArtistEntity
 import re.muwmix.yuma.db.entities.Song
+import re.muwmix.yuma.extensions.toMediaItem
 import re.muwmix.yuma.innertube.pages.ArtistPage
-import re.muwmix.yuma.ui.component.MenuState
-import re.muwmix.yuma.ui.component.shimmer.ButtonPlaceholder
-import re.muwmix.yuma.ui.component.shimmer.ListItemPlaceHolder
-import re.muwmix.yuma.ui.component.shimmer.ShimmerHost
-import re.muwmix.yuma.ui.component.shimmer.TextPlaceholder
-import re.muwmix.yuma.ui.theme.PlayerColorExtractor
-import re.muwmix.yuma.ui.screens.artist.ArtistAction
-import re.muwmix.yuma.ui.screens.artist.ArtistBlockState
-import re.muwmix.yuma.ui.screens.artist.ArtistEvent
-import re.muwmix.yuma.ui.screens.artist.ArtistViewModel
+import re.muwmix.yuma.playback.PlayerConnection
+import re.muwmix.yuma.playback.queues.ListQueue
+import re.muwmix.yuma.playback.queues.YouTubeQueue
+import re.muwmix.yuma.ui.main.LocalDatabase
+import re.muwmix.yuma.ui.menu.CollectionMenuAction
+import re.muwmix.yuma.ui.menu.CollectionMenuActionList
 
 @Composable
-fun rememberArtistUiState(
+internal fun rememberArtistUiState(
     loadedArtistPage: ArtistPage?,
     libraryArtist: Artist?,
     loadedLibrarySongs: List<Song>,
     loadedLibraryAlbums: List<Album>,
     blockState: ArtistBlockState,
-    showLocal: Boolean,
-): ArtistUiState {
-    val isArtistBlocked = (blockState as? ArtistBlockState.Success)?.isBlocked == true
-    val artistPage =
-        remember(loadedArtistPage, isArtistBlocked) {
-            if (isArtistBlocked) {
-                loadedArtistPage?.copy(
-                    artist =
-                        loadedArtistPage.artist.copy(
-                            playEndpoint = null,
-                            shuffleEndpoint = null,
-                            radioEndpoint = null,
-                        ),
-                    sections = emptyList(),
-                )
-            } else {
-                loadedArtistPage
-            }
-        }
-    val librarySongs = remember(loadedLibrarySongs, isArtistBlocked) { loadedLibrarySongs.takeUnless { isArtistBlocked }.orEmpty() }
-    val libraryAlbums = remember(loadedLibraryAlbums, isArtistBlocked) { loadedLibraryAlbums.takeUnless { isArtistBlocked }.orEmpty() }
-
-    return remember(artistPage, libraryArtist, librarySongs, libraryAlbums, blockState, showLocal) {
+    showsLibrary: Boolean,
+): ArtistUiState =
+    remember(loadedArtistPage, libraryArtist, loadedLibrarySongs, loadedLibraryAlbums, blockState, showsLibrary) {
+        val isBlocked = (blockState as? ArtistBlockState.Success)?.isBlocked == true
         ArtistUiState(
-            artistPage = artistPage,
+            artistPage =
+                if (isBlocked) {
+                    loadedArtistPage?.copy(
+                        artist =
+                            loadedArtistPage.artist.copy(
+                                playEndpoint = null,
+                                shuffleEndpoint = null,
+                                radioEndpoint = null,
+                            ),
+                        sections = emptyList(),
+                    )
+                } else {
+                    loadedArtistPage
+                },
             libraryArtist = libraryArtist,
-            librarySongs = librarySongs,
-            libraryAlbums = libraryAlbums,
+            librarySongs = loadedLibrarySongs.takeUnless { isBlocked }.orEmpty(),
+            libraryAlbums = loadedLibraryAlbums.takeUnless { isBlocked }.orEmpty(),
             blockState = blockState,
-            showLocal = showLocal,
+            showsLibrary = showsLibrary,
         )
     }
-}
 
 @Composable
-fun rememberArtistActions(
-    viewModel: ArtistViewModel,
-    onShowLocalChange: (Boolean) -> Unit = {},
+internal fun rememberArtistActions(
+    uiState: ArtistUiState,
+    playerConnection: PlayerConnection,
 ): ArtistActions {
-    return remember(viewModel, onShowLocalChange) {
+    val database = LocalDatabase.current
+    val unknownArtist = stringResource(R.string.unknown_artist)
+    return remember(uiState, playerConnection, database, unknownArtist) {
+        val title = uiState.name ?: unknownArtist
+        val artist = uiState.artistPage?.artist
         ArtistActions(
-            onBlock = { viewModel.onAction(ArtistAction.ToggleBlock) },
-            onShare = { viewModel.onAction(ArtistAction.Share) },
-            onShowLocal = onShowLocalChange,
+            onPlay = artistPlayback(uiState, title, playerConnection, isShuffled = false),
+            onShuffle = artistPlayback(uiState, title, playerConnection, isShuffled = true),
+            onRadio = artist?.radioEndpoint?.let { endpoint -> { playerConnection.playQueue(YouTubeQueue(endpoint)) } },
+            onFollow =
+                if (uiState.isLocal || (artist == null && uiState.libraryArtist == null)) {
+                    null
+                } else {
+                    { toggleArtistFollow(database, uiState) }
+                },
         )
     }
 }
 
+/**
+ * Tocar ou Aleatório. No YouTube Music usa o link do artista; sem link, ou se ele falhar, toca as principais
+ * músicas que a página já trouxe. Nulo quando não há o que tocar.
+ */
+private fun artistPlayback(
+    uiState: ArtistUiState,
+    title: String,
+    playerConnection: PlayerConnection,
+    isShuffled: Boolean,
+): (() -> Unit)? {
+    if (uiState.showsLibrary) {
+        val songs = uiState.librarySongs.ifEmpty { return null }
+        return {
+            val ordered = if (isShuffled) songs.shuffled() else songs
+            playerConnection.playQueue(ListQueue(title = title, items = ordered.map { it.toMediaItem() }))
+        }
+    }
+    val artist = uiState.artistPage?.artist
+    val endpoint = if (isShuffled) artist?.shuffleEndpoint else artist?.playEndpoint ?: artist?.shuffleEndpoint
+    val topSongs = uiState.topSongs
+    if (endpoint == null && topSongs.isEmpty()) return null
+    return {
+        val items = (if (isShuffled) topSongs.shuffled() else topSongs).map { it.toMediaItem() }
+        playerConnection.playQueue(
+            if (endpoint != null) {
+                YouTubeQueue(endpoint, fallbackItems = items, fallbackTitle = title)
+            } else {
+                ListQueue(title = title, items = items)
+            },
+        )
+    }
+}
+
+private fun toggleArtistFollow(
+    database: MusicDatabase,
+    uiState: ArtistUiState,
+) {
+    val saved = uiState.libraryArtist?.artist
+    val online = uiState.artistPage?.artist
+    database.transaction {
+        if (saved != null) {
+            update(saved.toggleLike())
+        } else if (online != null) {
+            insert(
+                ArtistEntity(
+                    id = online.id,
+                    name = online.title,
+                    channelId = online.channelId,
+                    thumbnailUrl = online.thumbnail,
+                ).toggleLike(),
+            )
+        }
+    }
+}
+
 @Composable
-fun ArtistEffects(
+internal fun ArtistEffects(
     viewModel: ArtistViewModel,
     snackbarHostState: SnackbarHostState,
-    context: Context,
-    libraryArtist: Artist?,
-    onShowLocalChange: (Boolean) -> Unit,
 ) {
+    val context = LocalContext.current
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
@@ -160,376 +192,53 @@ fun ArtistEffects(
             }
         }
     }
-
-    LaunchedEffect(libraryArtist) {
-        onShowLocalChange(libraryArtist?.artist?.isLocal == true)
-    }
 }
 
+/** "Mais opções" da página: rádio, sobre, compartilhar, copiar link e bloquear. */
 @Composable
-fun rememberArtistGradientState(
-    thumbnailUrl: String?,
-    context: Context,
-    fallbackColor: Int,
-    lazyListState: LazyListState,
-): Pair<List<Color>, Float> {
-    var gradientColors by remember { mutableStateOf<List<Color>>(emptyList()) }
-
-    LaunchedEffect(thumbnailUrl) {
-        if (thumbnailUrl != null) {
-            val request =
-                ImageRequest
-                    .Builder(context)
-                    .data(thumbnailUrl)
-                    .size(Size(PlayerColorExtractor.Config.IMAGE_SIZE, PlayerColorExtractor.Config.IMAGE_SIZE))
-                    .allowHardware(false)
-                    .build()
-
-            val result =
-                runCatching {
-                    context.imageLoader.execute(request)
-                }.getOrNull()
-
-            if (result != null) {
-                val bitmap = result.image?.toBitmap()
-                if (bitmap != null) {
-                    val palette =
-                        withContext(Dispatchers.Default) {
-                            Palette
-                                .from(bitmap)
-                                .maximumColorCount(PlayerColorExtractor.Config.MAX_COLOR_COUNT)
-                                .resizeBitmapArea(PlayerColorExtractor.Config.BITMAP_AREA)
-                                .generate()
-                        }
-
-                    val extractedColors =
-                        PlayerColorExtractor.extractGradientColors(
-                            palette = palette,
-                            fallbackColor = fallbackColor,
-                        )
-                    gradientColors = extractedColors
-                }
-            }
-        } else {
-            gradientColors = emptyList()
-        }
-    }
-
-    val gradientAlpha by remember {
-        derivedStateOf {
-            if (lazyListState.firstVisibleItemIndex == 0) {
-                val offset = lazyListState.firstVisibleItemScrollOffset
-                (1f - (offset / 800f)).coerceIn(0f, 1f)
-            } else {
-                0f
-            }
-        }
-    }
-
-    return gradientColors to gradientAlpha
-}
-
-@Composable
-fun ArtistGradientBackground(
-    gradientColors: List<Color>,
-    gradientAlpha: Float,
-    surfaceColor: Color,
-    modifier: Modifier = Modifier,
-) {
-    if (gradientColors.isNotEmpty() && gradientAlpha > 0f) {
-        Box(
-            modifier =
-                modifier
-                    .fillMaxWidth()
-                    .fillMaxSize(0.65f)
-                    .zIndex(-1f)
-                    .drawBehind {
-                        val width = size.width
-                        val height = size.height
-
-                        if (gradientColors.size >= 3) {
-                            val c0 = gradientColors[0]
-                            val c1 = gradientColors[1]
-                            val c2 = gradientColors[2]
-                            val c3 = gradientColors.getOrElse(3) { c0 }
-                            val c4 = gradientColors.getOrElse(4) { c1 }
-                            drawRect(
-                                brush =
-                                    Brush.radialGradient(
-                                        colors =
-                                            listOf(
-                                                c0.copy(alpha = gradientAlpha * 0.72f),
-                                                c0.copy(alpha = gradientAlpha * 0.4f),
-                                                Color.Transparent,
-                                            ),
-                                        center = Offset(width * 0.5f, height * 0.2f),
-                                        radius = width * 0.7f,
-                                    ),
-                            )
-                            drawRect(
-                                brush =
-                                    Brush.radialGradient(
-                                        colors =
-                                            listOf(
-                                                c1.copy(alpha = gradientAlpha * 0.56f),
-                                                c1.copy(alpha = gradientAlpha * 0.3f),
-                                                Color.Transparent,
-                                            ),
-                                        center = Offset(width * 0.15f, height * 0.35f),
-                                        radius = width * 0.6f,
-                                    ),
-                            )
-                            drawRect(
-                                brush =
-                                    Brush.radialGradient(
-                                        colors =
-                                            listOf(
-                                                c2.copy(alpha = gradientAlpha * 0.52f),
-                                                c2.copy(alpha = gradientAlpha * 0.26f),
-                                                Color.Transparent,
-                                            ),
-                                        center = Offset(width * 0.85f, height * 0.45f),
-                                        radius = width * 0.65f,
-                                    ),
-                            )
-                            drawRect(
-                                brush =
-                                    Brush.radialGradient(
-                                        colors =
-                                            listOf(
-                                                c3.copy(alpha = gradientAlpha * 0.34f),
-                                                c3.copy(alpha = gradientAlpha * 0.18f),
-                                                Color.Transparent,
-                                            ),
-                                        center = Offset(width * 0.35f, height * 0.6f),
-                                        radius = width * 0.8f,
-                                    ),
-                            )
-                            drawRect(
-                                brush =
-                                    Brush.radialGradient(
-                                        colors =
-                                            listOf(
-                                                c4.copy(alpha = gradientAlpha * 0.28f),
-                                                c4.copy(alpha = gradientAlpha * 0.14f),
-                                                Color.Transparent,
-                                            ),
-                                        center = Offset(width * 0.55f, height * 0.85f),
-                                        radius = width * 0.95f,
-                                    ),
-                            )
-                        } else if (gradientColors.isNotEmpty()) {
-                            drawRect(
-                                brush =
-                                    Brush.radialGradient(
-                                        colors =
-                                            listOf(
-                                                gradientColors[0].copy(alpha = gradientAlpha * 0.6f),
-                                                gradientColors[0].copy(alpha = gradientAlpha * 0.3f),
-                                                Color.Transparent,
-                                            ),
-                                        center = Offset(width * 0.5f, height * 0.3f),
-                                        radius = width * 0.8f,
-                                    ),
-                            )
-                        }
-
-                        drawRect(
-                            brush =
-                                Brush.verticalGradient(
-                                    colors =
-                                        listOf(
-                                            Color.Transparent,
-                                            Color.Transparent,
-                                            surfaceColor.copy(alpha = gradientAlpha * 0.22f),
-                                            surfaceColor.copy(alpha = gradientAlpha * 0.55f),
-                                            surfaceColor,
-                                        ),
-                                    startY = height * 0.4f,
-                                    endY = height,
-                                ),
-                        )
-                    },
-        )
-    }
-}
-
-fun LazyListScope.artistShimmerItem(
-    expandedHeight: Dp,
-    topPadding: Dp,
-) {
-    item(key = ARTIST_KEY_SHIMMER, contentType = "shimmer") {
-        ShimmerHost {
-            Column(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(top = topPadding),
-            ) {
-                Spacer(modifier = Modifier.height(expandedHeight * 0.55f))
-
-                TextPlaceholder(
-                    height = 32.dp,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth(0.5f)
-                            .align(Alignment.CenterHorizontally),
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 48.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                ) {
-                    repeat(3) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            TextPlaceholder(
-                                height = 20.dp,
-                                modifier = Modifier.width(40.dp),
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            TextPlaceholder(
-                                height = 14.dp,
-                                modifier = Modifier.width(50.dp),
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 24.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
-                ) {
-                    ButtonPlaceholder(
-                        modifier =
-                            Modifier
-                                .weight(1f)
-                                .height(48.dp),
-                    )
-                    ButtonPlaceholder(
-                        modifier =
-                            Modifier
-                                .weight(1f)
-                                .height(48.dp),
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(32.dp))
-            }
-
-            repeat(5) {
-                ListItemPlaceHolder()
-            }
-        }
-    }
-}
-
-fun showArtistOverflowMenu(
-    menuState: MenuState,
+internal fun ArtistPageMenu(
     uiState: ArtistUiState,
+    onRadio: (() -> Unit)?,
+    onAbout: (() -> Unit)?,
     onAction: (ArtistAction) -> Unit,
+    onDismiss: () -> Unit,
 ) {
-    val isArtistBlocked = (uiState.blockState as? ArtistBlockState.Success)?.isBlocked == true
-    val blockActionEnabled =
-        uiState.blockState !is ArtistBlockState.Loading &&
-            (
-                uiState.artistPage?.artist?.title.orEmpty().isNotBlank() ||
-                    uiState.libraryArtist?.artist?.name.orEmpty().isNotBlank()
-            )
-    menuState.show {
-        ArtistOverflowMenu(
-            isBlocked = isArtistBlocked,
-            blockActionEnabled = blockActionEnabled,
-            onAction = { action ->
-                onAction(action)
-                menuState.dismiss()
-            },
-        )
-    }
-}
+    val canBlock = uiState.blockState !is ArtistBlockState.Loading && !uiState.name.isNullOrBlank()
 
-@Composable
-fun ArtistOverflowMenu(
-    isBlocked: Boolean,
-    blockActionEnabled: Boolean,
-    onAction: (ArtistAction) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .padding(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        ArtistOverflowMenuItem(
-            text = stringResource(R.string.share),
-            iconRes = R.drawable.ic_share,
-            index = 0,
-            count = ArtistOverflowMenuItemCount,
-            onClick = { onAction(ArtistAction.Share) },
-        )
-        ArtistOverflowMenuItem(
-            text = stringResource(R.string.copy_link),
-            iconRes = R.drawable.copy,
-            index = 1,
-            count = ArtistOverflowMenuItemCount,
-            onClick = { onAction(ArtistAction.CopyLink) },
-        )
-        ArtistOverflowMenuItem(
-            text = stringResource(if (isBlocked) R.string.unblock_artist else R.string.block_artist),
-            iconRes = R.drawable.block,
-            index = 2,
-            count = ArtistOverflowMenuItemCount,
-            enabled = blockActionEnabled,
-            onClick = { onAction(ArtistAction.ToggleBlock) },
-        )
-    }
-}
-
-@Composable
-private fun ArtistOverflowMenuItem(
-    text: String,
-    iconRes: Int,
-    index: Int,
-    count: Int,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-) {
-    SegmentedListItem(
-        onClick = onClick,
-        enabled = enabled,
-        shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .heightIn(min = 56.dp),
-        colors =
-            ListItemDefaults.segmentedColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            ),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-        leadingContent = {
-            Icon(
-                painter = painterResource(iconRes),
-                contentDescription = null,
-            )
+    @Composable
+    fun action(
+        @StringRes labelRes: Int,
+        @DrawableRes iconRes: Int,
+        onClick: () -> Unit,
+    ) = CollectionMenuAction(
+        label = stringResource(labelRes),
+        iconRes = iconRes,
+        onClick = {
+            onDismiss()
+            onClick()
         },
+    )
+
+    Column(
+        Modifier
+            .verticalScroll(rememberScrollState())
+            .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Bottom))
+            .padding(bottom = 8.dp),
     ) {
-        Text(text = text)
+        CollectionMenuActionList(
+            listOfNotNull(
+                onRadio?.let { action(R.string.start_radio, R.drawable.radio, it) },
+                onAbout?.let { action(R.string.about, R.drawable.ic_about, it) },
+                action(R.string.share, R.drawable.ic_share) { onAction(ArtistAction.Share) },
+                action(R.string.copy_link, R.drawable.copy) { onAction(ArtistAction.CopyLink) },
+                if (canBlock) {
+                    action(if (uiState.isBlocked) R.string.unblock_artist else R.string.block_artist, R.drawable.block) {
+                        onAction(ArtistAction.ToggleBlock)
+                    }
+                } else {
+                    null
+                },
+            ),
+        )
     }
 }
-
-private const val ArtistOverflowMenuItemCount = 3

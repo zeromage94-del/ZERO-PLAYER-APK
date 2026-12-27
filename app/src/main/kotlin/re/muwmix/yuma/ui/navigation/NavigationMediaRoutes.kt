@@ -6,8 +6,6 @@
 
 package re.muwmix.yuma.ui.navigation
 
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -59,10 +57,8 @@ internal fun isArtworkDetailRoute(route: String?): Boolean {
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 internal fun NavGraphBuilder.mediaNavigationRoutes(
     navController: NavHostController,
-    scrollBehavior: TopAppBarScrollBehavior,
 ) {
     yumaComposable(
         route = "album/{albumId}",
@@ -85,7 +81,7 @@ internal fun NavGraphBuilder.mediaNavigationRoutes(
                 },
             ),
     ) {
-        ArtistScreen(navController, scrollBehavior)
+        ArtistScreen(navController)
     }
     yumaComposable(
         route = "artist/{artistId}/songs",
@@ -96,7 +92,7 @@ internal fun NavGraphBuilder.mediaNavigationRoutes(
                 },
             ),
     ) {
-        ArtistSongsScreen(navController, scrollBehavior)
+        ArtistSongsScreen(navController)
     }
     yumaComposable(
         route = "artist/{artistId}/albums",
@@ -107,10 +103,10 @@ internal fun NavGraphBuilder.mediaNavigationRoutes(
                 },
             ),
     ) {
-        ArtistAlbumsScreen(navController, scrollBehavior)
+        ArtistAlbumsScreen(navController)
     }
     yumaComposable(
-        route = "artist/{artistId}/items?browseId={browseId}&params={params}",
+        route = "artist/{artistId}/items?browseId={browseId}&params={params}&title={title}",
         arguments =
             listOf(
                 navArgument("artistId") {
@@ -124,9 +120,13 @@ internal fun NavGraphBuilder.mediaNavigationRoutes(
                     type = NavType.StringType
                     nullable = true
                 },
+                navArgument("title") {
+                    type = NavType.StringType
+                    nullable = true
+                },
             ),
     ) {
-        ArtistItemsScreen(navController, scrollBehavior)
+        ArtistItemsScreen(navController)
     }
 
     yumaComposable(

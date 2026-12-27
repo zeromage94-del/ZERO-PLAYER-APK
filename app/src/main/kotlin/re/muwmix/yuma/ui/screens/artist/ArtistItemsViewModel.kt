@@ -53,7 +53,10 @@ class ArtistItemsViewModel
                 .get<String>("params")
                 ?.takeUnless { it.isBlank() || it == "null" }
 
-        val title = MutableStateFlow("")
+        // Nas grades o YouTube Music não manda o título: vale o nome da seção em que a pessoa tocou.
+        private val sectionTitle = savedStateHandle.get<String>("title").orEmpty()
+
+        val title = MutableStateFlow(sectionTitle)
         val itemsPage = MutableStateFlow<ItemsPage?>(null)
         val itemsLayout = MutableStateFlow(ArtistItemsPageLayout.LIST)
 
@@ -76,7 +79,7 @@ class ArtistItemsViewModel
                         delay(RETRY_DELAY_MS)
                         YouTube.artistItems(endpoint).getOrThrow()
                     }.onSuccess { artistItemsPage ->
-                        title.value = artistItemsPage.title
+                        title.value = sectionTitle.ifBlank { artistItemsPage.title }
                         itemsLayout.value = artistItemsPage.layout
                         val hideExplicit = withContext(Dispatchers.IO) { context.dataStore.data.first()[HideExplicitKey] ?: false }
                         val blockedArtistIds = database.getBlockedArtistIds().toSet()

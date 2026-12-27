@@ -197,7 +197,6 @@
     <string name="repeat_mode_off">Wyłącz tryb powtórzeń</string>
     <string name="repeat_mode_one">Powtórz obecną piosenkę</string>
     <string name="repeat_mode_all">Powtórz kolejkę</string>
-    <string name="queue_all_songs">Wszystkie piosenki</string>
     <string name="queue_searched_songs">Wyszukane piosenki</string>
     <string name="queue_mix_from_playlist">Miks z playlisty</string>
     <string name="selection_title">Wybór</string>

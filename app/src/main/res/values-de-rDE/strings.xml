@@ -121,7 +121,6 @@
     <string name="repeat_mode_off">Wiederholungsmodus aus</string>
     <string name="repeat_mode_one">Aktuelles Lied wiederholen</string>
     <string name="repeat_mode_all">Warteschlange wiederholen</string>
-    <string name="queue_all_songs">Alle Lieder</string>
     <string name="queue_searched_songs">Gesuchte Lieder</string>
     <string name="music_player">Musik-Player</string>
     <string name="settings">Einstellungen</string>
@@ -558,7 +557,6 @@
     <string name="information">Information</string>
     <string name="description">Beschreibung</string>
     <string name="numbers">Zahlen</string>
-    <string name="subscribers">Abonnenten</string>
     <string name="views">Ansichten</string>
     <string name="likes">Gefällt mir</string>
     <string name="dislikes">Abneigungen</string>
@@ -666,7 +664,6 @@
     <string name="force_sync_on_switch_account">Synchronisation bei Kontowechsel erzwingen</string>
     <string name="force_sync_on_switch_account_desc">Nach dem Wechsel das ausgewählte Konto erneut synchronisieren: Wiedergabelisten, favorisierte Titel, Interpreten und Alben</string>
     <string name="dont_show">Nicht anzeigen</string>
-    <string name="monthly_listeners">Monatlich Zuhörer</string>
     <string name="album_not_found">Album nicht gefunden</string>
     <string name="album_not_found_desc">Das angeforderte Album konnte nicht geladen werden</string>
     <string name="new_releases">Neue Veröffentlichungen</string>

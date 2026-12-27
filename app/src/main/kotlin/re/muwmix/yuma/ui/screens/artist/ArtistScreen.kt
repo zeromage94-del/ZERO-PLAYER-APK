@@ -6,31 +6,14 @@
 
 package re.muwmix.yuma.ui.screens.artist
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.systemBars
+import android.widget.Toast
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,59 +22,47 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import re.muwmix.yuma.ui.main.LocalDatabase
-import re.muwmix.yuma.LocalAnimationsDisabled
 import re.muwmix.yuma.LocalPlayerAwareWindowInsets
-import re.muwmix.yuma.ui.main.LocalPlayerConnection
 import re.muwmix.yuma.R
 import re.muwmix.yuma.constants.AppBarHeight
-import re.muwmix.yuma.constants.DisableBlurKey
-import re.muwmix.yuma.constants.HideExplicitKey
-import re.muwmix.yuma.ui.component.HeaderType
-import re.muwmix.yuma.ui.screens.album.AlbumErrorContent
-import re.muwmix.yuma.ui.component.HideOnScrollFAB
-import re.muwmix.yuma.ui.component.IconButton
-import re.muwmix.yuma.ui.component.LocalMenuState
-import re.muwmix.yuma.ui.component.asScrollContract
-import re.muwmix.yuma.ui.component.rememberArtistCollapseFraction
-import re.muwmix.yuma.ui.haptics.rememberYumaHaptics
-import re.muwmix.yuma.ui.navigation.containerTransformCover
-import re.muwmix.yuma.ui.scaffold.HeaderHazeBackdrop
-import re.muwmix.yuma.utils.rememberPreference
-import androidx.compose.foundation.layout.Column
-import re.muwmix.yuma.artist.songsSection
+import re.muwmix.yuma.constants.CONTENT_TYPE_HEADER
+import re.muwmix.yuma.constants.SwipeToSongKey
 import re.muwmix.yuma.download.DownloadTrackSeed
-import re.muwmix.yuma.ui.screens.playlist.download.DownloadAllButton
+import re.muwmix.yuma.download.PlaylistDownloadCoordinator
+import re.muwmix.yuma.ui.component.LocalMenuState
+import re.muwmix.yuma.ui.haptics.rememberYumaHaptics
+import re.muwmix.yuma.ui.main.LocalPlayerConnection
+import re.muwmix.yuma.ui.navigation.containerTransformCover
+import re.muwmix.yuma.ui.screens.album.AlbumErrorContent
+import re.muwmix.yuma.ui.screens.collection.CollectionBarButton
+import re.muwmix.yuma.ui.screens.collection.CollectionDownload
+import re.muwmix.yuma.ui.screens.collection.CollectionHeaderWithDownload
+import re.muwmix.yuma.ui.screens.collection.ZeroCollectionScreen
+import re.muwmix.yuma.ui.screens.collection.ZeroCollectionTopBar
+import re.muwmix.yuma.ui.screens.collection.rememberCollectionDownload
+import re.muwmix.yuma.ui.screens.collection.toCollectionTrack
 import re.muwmix.yuma.ui.screens.playlist.download.DownloadAllPanel
+import re.muwmix.yuma.ui.screens.playlist.download.PlaylistDownloadLauncherDialogs
 import re.muwmix.yuma.ui.screens.playlist.download.artistSongsDownloadJobId
 import re.muwmix.yuma.ui.screens.playlist.download.artistTopSongsDownloadJobId
+import re.muwmix.yuma.ui.screens.playlist.download.rememberPlaylistDownloadLauncher
+import re.muwmix.yuma.ui.utils.backToMain
+import re.muwmix.yuma.utils.rememberPreference
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ArtistScreen(
     navController: NavController,
-    scrollBehavior: TopAppBarScrollBehavior,
     viewModel: ArtistViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
-    val database = LocalDatabase.current
     val menuState = LocalMenuState.current
     val haptics = rememberYumaHaptics()
     val coroutineScope = rememberCoroutineScope()
@@ -99,289 +70,214 @@ fun ArtistScreen(
     val isPlaying by playerConnection.isPlaying.collectAsStateWithLifecycle()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
 
-    val loadedArtistPage = viewModel.artistPage
     val libraryArtist by viewModel.libraryArtist.collectAsStateWithLifecycle()
-    val loadedLibrarySongs by viewModel.librarySongs.collectAsStateWithLifecycle()
-    val loadedLibraryAlbums by viewModel.libraryAlbums.collectAsStateWithLifecycle()
+    val librarySongs by viewModel.librarySongs.collectAsStateWithLifecycle()
+    val libraryAlbums by viewModel.libraryAlbums.collectAsStateWithLifecycle()
     val blockState by viewModel.blockState.collectAsStateWithLifecycle()
-    val hideExplicit by rememberPreference(key = HideExplicitKey, defaultValue = false)
-    val (disableBlur) = rememberPreference(DisableBlurKey, false)
+    val isSwipeEnabled by rememberPreference(SwipeToSongKey, defaultValue = false)
+    var isLibraryChosen by rememberSaveable { mutableStateOf(false) }
 
-    val lazyListState = rememberLazyListState()
-    val snackbarHostState = remember { SnackbarHostState() }
-    var showLocal by rememberSaveable { mutableStateOf(false) }
-
+    val isPageMissing = viewModel.artistPage == null
     val uiState =
         rememberArtistUiState(
-            loadedArtistPage = loadedArtistPage,
+            loadedArtistPage = viewModel.artistPage,
             libraryArtist = libraryArtist,
-            loadedLibrarySongs = loadedLibrarySongs,
-            loadedLibraryAlbums = loadedLibraryAlbums,
+            loadedLibrarySongs = librarySongs,
+            loadedLibraryAlbums = libraryAlbums,
             blockState = blockState,
-            showLocal = showLocal,
+            showsLibrary =
+                showsArtistLibrary(
+                    isLocal = libraryArtist?.artist?.isLocal == true,
+                    hasSongs = librarySongs.isNotEmpty(),
+                    isChosen = isLibraryChosen,
+                    isPageFailed = isPageMissing && viewModel.loadFailed,
+                ),
         )
-
-    val actions =
-        rememberArtistActions(
-            viewModel = viewModel,
-            onShowLocalChange = { showLocal = it },
-        )
-
-    ArtistEffects(
-        viewModel = viewModel,
-        snackbarHostState = snackbarHostState,
-        context = context,
-        libraryArtist = libraryArtist,
-        onShowLocalChange = { showLocal = it },
-    )
-
-    val screenWidthDp = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
-    val expandedHeight = screenWidthDp * HeaderType.ARTIST.heightRatio
-    val systemBarsTopPadding = WindowInsets.systemBars.asPaddingValues().calculateTopPadding()
-    val topPadding = systemBarsTopPadding + AppBarHeight
+    val actions = rememberArtistActions(uiState, playerConnection)
+    val listState = rememberLazyListState()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val downloadLauncher = rememberPlaylistDownloadLauncher()
+    ArtistEffects(viewModel, snackbarHostState)
+    LaunchedEffect(Unit) { PlaylistDownloadCoordinator.ensureLoaded(context) }
 
     val fallbackCover = remember(viewModel.artistId) { containerTransformCover("artist-${viewModel.artistId}") }
-    val thumbnail = uiState.artistPage?.artist?.thumbnail ?: uiState.libraryArtist?.artist?.thumbnailUrl ?: fallbackCover
-    val (gradientColors, gradientAlpha) =
-        rememberArtistGradientState(
-            thumbnailUrl = thumbnail,
-            context = context,
-            fallbackColor = MaterialTheme.colorScheme.surface.toArgb(),
-            lazyListState = lazyListState,
-        )
+    val photo =
+        uiState.artistPage?.artist?.thumbnail
+            ?: libraryArtist?.artist?.thumbnailUrl
+            ?: fallbackCover
+            // Artista de arquivos do aparelho não tem foto: entra a capa de um disco dele.
+            ?: (libraryAlbums.firstNotNullOfOrNull { it.album.thumbnailUrl } ?: librarySongs.firstNotNullOfOrNull { it.song.thumbnailUrl })
+                .takeIf { uiState.isLocal }
+    val hasContent = !isPageMissing || uiState.showsLibrary
+    val isFailed = !hasContent && viewModel.loadFailed
+    val aboutText = uiState.artistPage?.description?.takeIf { it.isNotBlank() }
+    val shelfCardWidth = artistShelfCardWidth()
+    val downloadFailed = stringResource(R.string.download_all_failed)
 
-    val transparentAppBar by remember {
-        derivedStateOf {
-            lazyListState.firstVisibleItemIndex == 0 && lazyListState.firstVisibleItemScrollOffset < 100
+    fun openMenu() {
+        menuState.show {
+            ArtistPageMenu(
+                uiState = uiState,
+                onRadio = actions.onRadio,
+                onAbout =
+                    aboutText?.let {
+                        { coroutineScope.launch { listState.animateScrollToItem(listState.layoutInfo.totalItemsCount - 1) } }
+                    },
+                onAction = viewModel::onAction,
+                onDismiss = menuState::dismiss,
+            )
         }
     }
 
-    val collapseFraction by rememberArtistCollapseFraction(
-        lazyListState = lazyListState,
-    )
-    val fabHazeState = remember { HazeState() }
-
-    Box(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .background(Color.Transparent),
-    ) {
-        ArtistGradientBackground(
-            gradientColors = gradientColors,
-            gradientAlpha = gradientAlpha,
-            surfaceColor = MaterialTheme.colorScheme.surface,
-            modifier = Modifier.align(Alignment.TopCenter),
-        )
-
-        ArtistMorphingHeader(
-            imageUrl = thumbnail,
-            collapseFraction = collapseFraction,
-            disableBlur = disableBlur,
-        )
-
-        LazyColumn(
-            state = lazyListState,
-            contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .hazeSource(fabHazeState),
-        ) {
-            if (uiState.artistPage == null && !uiState.showLocal && viewModel.loadFailed) {
-                item(key = "artist_error") {
-                    AlbumErrorContent(
-                        isNotFound = false,
-                        topPadding = topPadding,
-                        onRetry = viewModel::fetchArtistsFromYTM,
-                    )
-                }
-            } else if (uiState.artistPage == null && !uiState.showLocal) {
-                artistShimmerItem(
-                    expandedHeight = expandedHeight,
-                    topPadding = topPadding,
-                )
-            } else {
-                item(key = ARTIST_KEY_HEADER, contentType = "header") {
-                    ArtistHeroContent(
-                        artistPage = uiState.artistPage,
-                        libraryArtist = uiState.libraryArtist,
-                        librarySongs = uiState.librarySongs,
-                        libraryAlbums = uiState.libraryAlbums,
-                        showLocal = uiState.showLocal,
-                        expandedHeight = expandedHeight,
-                        topPadding = topPadding,
-                        playerConnection = playerConnection,
-                        database = database,
-                        downloadButton = {
-                            val shownIds =
-                                remember(uiState.showLocal, uiState.artistPage, uiState.librarySongs) {
-                                    if (uiState.showLocal) {
-                                        uiState.librarySongs.map { it.id }
-                                    } else {
-                                        uiState.artistPage?.songsSection()?.items.orEmpty().map { it.id }
-                                    }
-                                }
-                            if (shownIds.isNotEmpty()) {
-                                DownloadAllButton(
-                                    jobId = artistSongsDownloadJobId(viewModel.artistId),
-                                    name = uiState.artistPage?.artist?.title ?: uiState.libraryArtist?.artist?.name.orEmpty(),
-                                    shownIds = shownIds,
-                                    loadSeeds = {
-                                        if (uiState.showLocal) {
-                                            uiState.librarySongs.map { DownloadTrackSeed.of(it) }
-                                        } else {
-                                            viewModel.allSongs().map { DownloadTrackSeed.of(it) }
-                                        }
-                                    },
-                                    glass = true,
-                                    showsWholeList = uiState.showLocal || uiState.artistPage?.songsSection()?.moreEndpoint == null,
-                                )
-                            }
-                        },
-                    )
-                }
-                item(key = "artist_download_panel") {
-                    Column {
-                        DownloadAllPanel(artistSongsDownloadJobId(viewModel.artistId))
-                        DownloadAllPanel(artistTopSongsDownloadJobId(viewModel.artistId))
+    ZeroCollectionScreen(
+        title = uiState.name.orEmpty(),
+        cover = null,
+        listState = listState,
+        isHeaderShown = !isFailed,
+        collapseDistance = artistPhotoHeight() - AppBarHeight,
+        hasScrollbar = false,
+        topBar = { scrollProgress ->
+            val buttonModifier = if (isFailed) Modifier else Modifier.photoButton(scrollProgress)
+            ZeroCollectionTopBar(
+                title = uiState.name.orEmpty(),
+                scrollProgress = scrollProgress,
+                onBack = { navController.navigateUp() },
+                onBackToMain = { navController.backToMain() },
+                buttonModifier = buttonModifier,
+                actions = {
+                    if (hasContent) {
+                        CollectionBarButton(R.drawable.more_vert, R.string.more_options, ::openMenu, buttonModifier)
                     }
-                }
-                item(key = ARTIST_KEY_HERO_PAGER, contentType = "hero_pager") {
-                    ArtistHeroPagerSection(
-                        artistPage = uiState.artistPage,
-                        artistName =
-                            uiState.artistPage?.artist?.title
-                                ?: uiState.libraryArtist?.artist?.name,
-                        playerConnection = playerConnection,
-                        onAboutClick = {
-                            val aboutIndex =
-                                artistAboutItemIndex(
-                                    artistPage = uiState.artistPage,
-                                    showLocal = uiState.showLocal,
-                                    librarySongs = uiState.librarySongs,
-                                    libraryAlbums = uiState.libraryAlbums,
-                                    hideExplicit = hideExplicit,
-                                )
-                            val maxIndex = (lazyListState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)
-                            coroutineScope.launch {
-                                lazyListState.animateScrollToItem(aboutIndex.coerceIn(0, maxIndex))
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-
-                if (uiState.showLocal) {
-                    artistLibrarySections(
-                        artistId = viewModel.artistId,
-                        libraryArtist = uiState.libraryArtist,
-                        librarySongs = uiState.librarySongs,
-                        libraryAlbums = uiState.libraryAlbums,
-                        hideExplicit = hideExplicit,
-                        navController = navController,
-                        playerConnection = playerConnection,
-                        mediaMetadata = mediaMetadata,
-                        isPlaying = isPlaying,
-                        menuState = menuState,
-                        haptics = haptics,
-                        coroutineScope = coroutineScope,
-                    )
-                } else {
-                    artistOnlineSections(
-                        artistPage = uiState.artistPage,
-                        artistId = viewModel.artistId,
-                        navController = navController,
-                        playerConnection = playerConnection,
-                        mediaMetadata = mediaMetadata,
-                        isPlaying = isPlaying,
-                        menuState = menuState,
-                        haptics = haptics,
-                        coroutineScope = coroutineScope,
-                    )
-                }
-
-                val aboutArtistPage = uiState.artistPage
-                val aboutDescription = aboutArtistPage?.description?.takeIf { it.isNotBlank() }
-                val aboutArtistName =
-                    aboutArtistPage?.artist?.title ?: uiState.libraryArtist?.artist?.name
-                if (aboutArtistPage != null && aboutDescription != null) {
-                    item(key = ARTIST_KEY_ABOUT, contentType = "about") {
-                        ArtistAboutSection(
-                            description = aboutDescription,
-                            artistName = aboutArtistName,
-                        )
-                    }
-                }
-
-                item {
-                    Spacer(modifier = Modifier.height(16.dp))
-                }
-            }
-        }
-
-        HeaderHazeBackdrop(
-            progress = { collapseFraction },
-            hasCollapsibleHeader = true,
-            hazeState = fabHazeState,
-            alwaysShowFallback = true,
-            modifier = Modifier.align(Alignment.TopCenter),
-        )
-
-        TopAppBar(
-            modifier = Modifier.align(Alignment.TopCenter),
-            colors =
-                TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                    scrolledContainerColor = Color.Transparent,
-                ),
-            scrollBehavior = null,
-            title = {
-                re.muwmix.yuma.ui.component.YumaTopBarTitle(
-                    visible = !transparentAppBar,
-                    text = uiState.artistPage?.artist?.title ?: uiState.libraryArtist?.artist?.name ?: "",
-                )
-            },
-            navigationIcon = {
-                TopAppBarBackButton(navController = navController)
-            },
-            actions = {
-                IconButton(
-                    onClick = {
-                        showArtistOverflowMenu(
-                            menuState = menuState,
-                            uiState = uiState,
-                            onAction = viewModel::onAction,
-                        )
-                    },
-                    onLongClick = {},
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.more_vert),
-                        contentDescription = stringResource(R.string.more_options),
-                    )
-                }
-            },
-        )
-
-        HideOnScrollFAB(
-            visible = uiState.librarySongs.isNotEmpty() && uiState.libraryArtist?.artist?.isLocal != true,
-            scrollContract = lazyListState.asScrollContract(),
-            icon = if (showLocal) R.drawable.language else R.drawable.library_music,
-            label = if (showLocal) stringResource(R.string.artist_filter_online) else stringResource(R.string.filter_library),
-            hazeState = fabHazeState,
-            onClick = {
-                showLocal = showLocal.not()
-                if (!showLocal && uiState.artistPage == null) viewModel.fetchArtistsFromYTM()
-            },
-        )
-
-        SnackbarHost(
-            hostState = snackbarHostState,
-            modifier =
-                Modifier
+                },
+            )
+        },
+        overlay = {
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier
                     .windowInsetsPadding(LocalPlayerAwareWindowInsets.current)
                     .align(Alignment.BottomCenter),
-        )
+            )
+        },
+    ) {
+        if (isFailed) {
+            item(key = ARTIST_KEY_ERROR) {
+                AlbumErrorContent(isNotFound = false, topPadding = 16.dp, onRetry = viewModel::fetchArtistsFromYTM)
+            }
+            return@ZeroCollectionScreen
+        }
+        if (!hasContent) {
+            item(key = ARTIST_KEY_LOADING) { ArtistSkeleton(name = uiState.name, photoUrl = photo) }
+            return@ZeroCollectionScreen
+        }
+
+        item(key = ARTIST_KEY_HEADER, contentType = CONTENT_TYPE_HEADER) {
+            ArtistHeaderWithDownload(
+                artistId = viewModel.artistId,
+                uiState = uiState,
+                photoUrl = photo,
+                actions = actions,
+                onDownload = {
+                    downloadLauncher.open(
+                        scope = coroutineScope,
+                        jobId = artistSongsDownloadJobId(viewModel.artistId),
+                        name = uiState.name.orEmpty(),
+                        loadSeeds = {
+                            if (uiState.showsLibrary) {
+                                uiState.librarySongs.map { DownloadTrackSeed.of(it) }
+                            } else {
+                                viewModel.allSongs().map { DownloadTrackSeed.of(it) }
+                            }
+                        },
+                        onLoadFailed = { Toast.makeText(context, downloadFailed, Toast.LENGTH_SHORT).show() },
+                    )
+                },
+                onShowLibraryChange = { showsLibrary ->
+                    isLibraryChosen = showsLibrary
+                    if (!showsLibrary && isPageMissing) viewModel.fetchArtistsFromYTM()
+                },
+            )
+        }
+
+        if (uiState.showsLibrary) {
+            artistLibrarySections(
+                artistId = viewModel.artistId,
+                uiState = uiState,
+                cardWidth = shelfCardWidth,
+                navController = navController,
+                playerConnection = playerConnection,
+                mediaMetadata = mediaMetadata,
+                isPlaying = isPlaying,
+                menuState = menuState,
+                haptics = haptics,
+                coroutineScope = coroutineScope,
+            )
+        } else {
+            artistOnlineSections(
+                artistId = viewModel.artistId,
+                uiState = uiState,
+                cardWidth = shelfCardWidth,
+                isSwipeEnabled = isSwipeEnabled,
+                navController = navController,
+                playerConnection = playerConnection,
+                mediaMetadata = mediaMetadata,
+                isPlaying = isPlaying,
+                menuState = menuState,
+                haptics = haptics,
+                coroutineScope = coroutineScope,
+            )
+        }
+
+        // Sempre o último item: "Sobre", no menu, rola até o fim da lista.
+        if (aboutText != null) {
+            item(key = ARTIST_KEY_ABOUT, contentType = ARTIST_KEY_ABOUT) {
+                ArtistAboutSection(description = aboutText, artistName = uiState.name)
+            }
+        }
+    }
+
+    PlaylistDownloadLauncherDialogs(downloadLauncher)
+}
+
+/** O cabeçalho e os dois pedidos de download que esta página abre: todas as músicas e só as principais. */
+@Composable
+private fun ArtistHeaderWithDownload(
+    artistId: String,
+    uiState: ArtistUiState,
+    photoUrl: String?,
+    actions: ArtistActions,
+    onDownload: () -> Unit,
+    onShowLibraryChange: (Boolean) -> Unit,
+) {
+    val shownSongs = if (uiState.showsLibrary) uiState.librarySongs.map { it.id } else uiState.topSongs.map { it.id }
+    val tracks =
+        remember(uiState.showsLibrary, uiState.librarySongs, uiState.topSongs) {
+            if (uiState.showsLibrary) {
+                uiState.librarySongs.map { it.toCollectionTrack() }
+            } else {
+                uiState.topSongs.map { it.toCollectionTrack() }
+            }
+        }
+    Column {
+        CollectionHeaderWithDownload(
+            jobId = artistSongsDownloadJobId(artistId),
+            tracks = tracks,
+            downloadOf = { queue, files ->
+                val shown = rememberCollectionDownload(shownSongs, queue, files)
+                if (shown is CollectionDownload.Done && !uiState.showsAllSongs) CollectionDownload.Available else shown
+            },
+            onResume = null,
+        ) { download, quality ->
+            ArtistHeader(
+                uiState = uiState,
+                photoUrl = photoUrl,
+                actions = actions,
+                quality = quality.takeIf { uiState.showsAllSongs },
+                download = download.takeIf { shownSongs.isNotEmpty() },
+                onDownload = onDownload,
+                onShowLibraryChange = onShowLibraryChange,
+            )
+        }
+        DownloadAllPanel(artistTopSongsDownloadJobId(artistId))
     }
 }

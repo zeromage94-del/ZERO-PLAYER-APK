@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import re.muwmix.yuma.LocalPlayerAwareWindowInsets
 import re.muwmix.yuma.R
@@ -75,6 +76,8 @@ internal fun ZeroCollectionScreen(
     topBar: @Composable (scrollProgress: () -> Float) -> Unit,
     modifier: Modifier = Modifier,
     itemsBeforeTracks: Int = 0,
+    collapseDistance: Dp = CollectionCoverSize + 40.dp,
+    hasScrollbar: Boolean = true,
     isRefreshing: Boolean = false,
     onRefresh: (() -> Unit)? = null,
     overlay: @Composable BoxScope.() -> Unit = {},
@@ -84,7 +87,7 @@ internal fun ZeroCollectionScreen(
         rememberHeaderScrollProgress(
             lazyListState = listState,
             hasCollapsibleHeader = isHeaderShown,
-            collapseDistance = CollectionCoverSize + 40.dp,
+            collapseDistance = collapseDistance,
         )
     val insets = LocalPlayerAwareWindowInsets.current
     val listInsets = if (isHeaderShown) insets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom) else insets
@@ -97,13 +100,15 @@ internal fun ZeroCollectionScreen(
             modifier = Modifier.fillMaxSize(),
             content = content,
         )
-        DraggableScrollbar(
-            scrollState = listState,
-            headerItems = itemsBeforeTracks,
-            modifier = Modifier
-                .padding(insets.union(WindowInsets.ime).asPaddingValues())
-                .align(Alignment.CenterEnd),
-        )
+        if (hasScrollbar) {
+            DraggableScrollbar(
+                scrollState = listState,
+                headerItems = itemsBeforeTracks,
+                modifier = Modifier
+                    .padding(insets.union(WindowInsets.ime).asPaddingValues())
+                    .align(Alignment.CenterEnd),
+            )
+        }
         topBar(scrollProgress)
         overlay()
     }

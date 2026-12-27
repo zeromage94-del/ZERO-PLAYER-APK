@@ -147,7 +147,7 @@ class ArtistViewModel
                 .map { it[HideExplicitKey] ?: false }
                 .distinctUntilChanged()
                 .flatMapLatest { hideExplicit ->
-                    database.artistAlbumsPreview(artistId).map { it.filterExplicitAlbums(hideExplicit) }
+                    database.artistAlbumsPreview(artistId, previewSize = Int.MAX_VALUE).map { it.filterExplicitAlbums(hideExplicit) }
                 }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
         init {
@@ -165,7 +165,9 @@ class ArtistViewModel
         fun fetchArtistsFromYTM() {
             viewModelScope.launch {
                 val hideExplicit = withContext(Dispatchers.IO) { context.dataStore.data.first()[HideExplicitKey] ?: false }
-                val blockedArtistIds = database.getBlockedArtistIds().toSet()
+                // O próprio artista fica de fora do filtro: bloqueado, a tela já esconde tudo, e ao desbloquear as
+                // músicas voltam na hora.
+                val blockedArtistIds = database.getBlockedArtistIds().toSet() - artistId
                 loadFailed = false
                 YouTube
                     .artist(artistId)

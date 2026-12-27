@@ -125,7 +125,6 @@
     <string name="repeat_mode_off">Tekrarlama modu kapalı</string>
     <string name="repeat_mode_one">Geçerli şarkıyı tekrarla</string>
     <string name="repeat_mode_all">Sırayı tekrarla</string>
-    <string name="queue_all_songs">Tüm şarkılar</string>
     <string name="queue_searched_songs">Aranan şarkılar</string>
     <string name="music_player">Müzik Çalar</string>
     <string name="settings">Ayarlar</string>
@@ -447,7 +446,6 @@
     <string name="information">Bilgi</string>
     <string name="description">Açıklama</string>
     <string name="numbers">Sayılar</string>
-    <string name="subscribers">Aboneler</string>
     <string name="views">Görünümler</string>
     <string name="likes">Beğeniler</string>
     <string name="dislikes">Beğenmedikleri</string>

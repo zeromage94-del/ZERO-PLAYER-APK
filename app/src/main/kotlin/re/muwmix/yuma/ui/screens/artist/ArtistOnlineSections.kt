@@ -7,56 +7,63 @@
 package re.muwmix.yuma.ui.screens.artist
 
 import android.net.Uri
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
-import re.muwmix.yuma.models.MediaMetadata
 import androidx.navigation.NavController
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import re.muwmix.yuma.constants.CONTENT_TYPE_HEADER
 import re.muwmix.yuma.constants.CONTENT_TYPE_LIST
 import re.muwmix.yuma.constants.CONTENT_TYPE_SONG
-import re.muwmix.yuma.constants.SwipeToSongKey
+import re.muwmix.yuma.download.DownloadTrackSeed
 import re.muwmix.yuma.extensions.toMediaItem
 import re.muwmix.yuma.extensions.togglePlayPause
-import re.muwmix.yuma.innertube.models.AlbumItem
-import re.muwmix.yuma.innertube.models.ArtistItem
 import re.muwmix.yuma.innertube.models.BrowseEndpoint
-import re.muwmix.yuma.innertube.models.PlaylistItem
 import re.muwmix.yuma.innertube.models.SongItem
-import re.muwmix.yuma.innertube.pages.ArtistPage
+import re.muwmix.yuma.innertube.models.WatchEndpoint
+import re.muwmix.yuma.innertube.models.YTItem
+import re.muwmix.yuma.innertube.pages.ArtistSection
 import re.muwmix.yuma.innertube.pages.ArtistSectionLayout
+import re.muwmix.yuma.models.MediaMetadata
 import re.muwmix.yuma.playback.PlayerConnection
+import re.muwmix.yuma.playback.queues.YouTubeQueue
 import re.muwmix.yuma.ui.component.MenuState
-import re.muwmix.yuma.ui.component.NavigationTitle
 import re.muwmix.yuma.ui.component.SwipeToSongBox
-import re.muwmix.yuma.ui.component.YouTubeGridItem
 import re.muwmix.yuma.ui.component.YumaTrackRow
 import re.muwmix.yuma.ui.haptics.YumaHaptics
-import re.muwmix.yuma.ui.navigation.containerTransformSource
 import re.muwmix.yuma.ui.screens.home.HomeLayoutConfig
-import re.muwmix.yuma.ui.theme.yumaClickable
-import re.muwmix.yuma.utils.rememberPreference
-import timber.log.Timber
-import androidx.compose.runtime.remember
-import re.muwmix.yuma.download.DownloadTrackSeed
+import re.muwmix.yuma.ui.screens.home.HomeSectionHeader
+import re.muwmix.yuma.ui.screens.home.YouTubeGridItemWrapper
 import re.muwmix.yuma.ui.screens.playlist.download.DownloadAllButton
 import re.muwmix.yuma.ui.screens.playlist.download.artistTopSongsDownloadJobId
+import timber.log.Timber
 
-@OptIn(ExperimentalFoundationApi::class)
-fun LazyListScope.artistOnlineSections(
-    artistPage: ArtistPage?,
+/** Largura dos cartões, a mesma das prateleiras do Início. */
+@Composable
+internal fun artistShelfCardWidth(): Dp =
+    with(LocalDensity.current) { HomeLayoutConfig.cardWidth(LocalWindowInfo.current.containerSize.width.toDp()) }
+
+internal fun LazyListScope.artistOnlineSections(
     artistId: String,
+    uiState: ArtistUiState,
+    cardWidth: Dp,
+    isSwipeEnabled: Boolean,
     navController: NavController,
     playerConnection: PlayerConnection,
     mediaMetadata: MediaMetadata?,
@@ -65,167 +72,85 @@ fun LazyListScope.artistOnlineSections(
     haptics: YumaHaptics,
     coroutineScope: CoroutineScope,
 ) {
-    artistPage?.sections?.fastForEach { section ->
-        if (section.items.isNotEmpty()) {
-            item(
-                key = "youtube_section_header_${section.title}_${section.items.firstOrNull()?.id.orEmpty()}_${section.moreEndpoint?.browseId.orEmpty()}",
-                contentType = CONTENT_TYPE_HEADER,
-            ) {
-                val songs = remember(section) { section.items.filterIsInstance<SongItem>().distinctBy { it.id } }
-                NavigationTitle(
-                    title = section.title,
-                    action =
-                        if (section.layout == ArtistSectionLayout.LIST && songs.isNotEmpty()) {
-                            {
-                                DownloadAllButton(
-                                    jobId = artistTopSongsDownloadJobId(artistId),
-                                    name = "${artistPage.artist.title} · ${section.title}",
-                                    shownIds = remember(songs) { songs.map { it.id } },
-                                    loadSeeds = { songs.map { DownloadTrackSeed.of(it) } },
-                                )
-                            }
-                        } else {
-                            null
-                        },
-                    onClick =
-                        section.moreEndpoint?.let { endpoint ->
-                            {
-                                val route = buildArtistItemsRoute(artistId, endpoint)
-                                val safeRoute =
-                                    "artist/${Uri.encode(artistId)}/items?browseId=${Uri.encode(endpoint.browseId)}" +
-                                        if (endpoint.params.isNullOrBlank()) "" else "&params=<masked_len_${endpoint.params?.length}>"
-                                Timber.tag("ArtistItemsTrace").d(
-                                    "HeaderClick: sectionTitle=\"${section.title}\", browseId=${endpoint.browseId}, " +
-                                        "paramsPresent=${!endpoint.params.isNullOrEmpty()}, paramsLength=${endpoint.params?.length ?: 0}, " +
-                                        "safeRoute=$safeRoute"
-                                )
-                                navController.navigate(route)
-                            }
-                        },
-                )
-            }
+    val artistPage = uiState.artistPage ?: return
+
+    fun openMenu(item: YTItem) = showYTItemMenu(menuState, item, navController, coroutineScope)
+
+    findArtistLatestRelease(artistPage)?.let { album ->
+        item(key = ARTIST_KEY_LATEST_RELEASE, contentType = ARTIST_KEY_LATEST_RELEASE) {
+            ArtistLatestReleaseCard(
+                album = album,
+                onOpen = { navController.navigate("album/${album.id}") },
+                onPlay = { playerConnection.playQueue(YouTubeQueue(WatchEndpoint(playlistId = album.playlistId))) },
+                onMenu = {
+                    haptics.longPress()
+                    openMenu(album)
+                },
+            )
+        }
+    }
+
+    artistPage.sections.fastForEach { section ->
+        if (section.items.isEmpty()) return@fastForEach
+        val sectionKey = "${section.title}_${section.items.first().id}_${section.moreEndpoint?.browseId.orEmpty()}"
+        val isSongList = section.layout == ArtistSectionLayout.LIST && section.items.all { it is SongItem }
+        item(key = "youtube_section_header_$sectionKey", contentType = CONTENT_TYPE_HEADER) {
+            ArtistSectionHeader(
+                section = section,
+                artistId = artistId,
+                artistName = artistPage.artist.title,
+                onOpenAll = section.moreEndpoint?.let { endpoint -> { openArtistItems(navController, artistId, section.title, endpoint) } },
+            )
         }
 
-        if (section.layout == ArtistSectionLayout.LIST && section.items.all { it is SongItem }) {
+        if (isSongList) {
             itemsIndexed(
-                items = section.items.distinctBy { it.id },
+                items = section.items.filterIsInstance<SongItem>().distinctBy { it.id },
                 key = { index, song -> "youtube_song_${song.id}_$index" },
                 contentType = { _, _ -> CONTENT_TYPE_SONG },
             ) { _, song ->
-                val songItem = song as SongItem
-                val swipeEnabled by rememberPreference(SwipeToSongKey, defaultValue = false)
-                val openSongMenu = {
-                    showYTItemMenu(
-                        menuState = menuState,
-                        item = songItem,
-                        navController = navController,
-                        coroutineScope = coroutineScope,
-                    )
-                }
-
-                @Composable
-                fun rowContent(rowModifier: Modifier) {
-                    YumaTrackRow(
-                        title = songItem.title,
-                        subtitle = songItem.artists.joinToString { it.name },
-                        thumbnailUrl = songItem.thumbnail,
-                        durationMs = (songItem.duration ?: 0) * 1000L,
-                        album = songItem.album?.name,
-                        isExplicit = songItem.explicit,
-                        onClick = {
-                            if (songItem.id == mediaMetadata?.id) {
-                                playerConnection.player.togglePlayPause()
-                            } else {
-                                onYTItemClick(
-                                    item = songItem,
-                                    navController = navController,
-                                    playerConnection = playerConnection,
-                                )
-                            }
-                        },
-                        onLongClick = {
-                            haptics.longPress()
-                            openSongMenu()
-                        },
-                        onMenuClick = openSongMenu,
-                        isActive = songItem.isActive(mediaMetadata),
-                        isPlaying = isPlaying,
-                        modifier = rowModifier,
-                    )
-                }
-
-                if (swipeEnabled) {
-                    SwipeToSongBox(
-                        mediaItem = songItem.toMediaItem(),
-                        modifier = Modifier.animateItem(),
-                    ) {
-                        rowContent(Modifier)
-                    }
-                } else {
-                    rowContent(Modifier.animateItem())
-                }
+                ArtistOnlineSongRow(
+                    song = song,
+                    isSwipeEnabled = isSwipeEnabled,
+                    isActive = song.isActive(mediaMetadata),
+                    isPlaying = isPlaying,
+                    onClick = {
+                        if (song.id == mediaMetadata?.id) {
+                            playerConnection.player.togglePlayPause()
+                        } else {
+                            onYTItemClick(song, navController, playerConnection)
+                        }
+                    },
+                    onLongClick = {
+                        haptics.longPress()
+                        openMenu(song)
+                    },
+                    onMenuClick = { openMenu(song) },
+                    modifier = Modifier.animateItem(),
+                )
             }
         } else {
-            item(
-                key = "youtube_section_grid_${section.title}_${section.items.firstOrNull()?.id.orEmpty()}_${section.moreEndpoint?.browseId.orEmpty()}",
-                contentType = CONTENT_TYPE_LIST,
-            ) {
-                BoxWithConstraints {
-                    val cardWidth = HomeLayoutConfig.cardWidth(maxWidth)
-                    val artistSize = HomeLayoutConfig.artistSize(maxWidth)
-
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = HomeLayoutConfig.shelfHorizontalPadding),
-                        horizontalArrangement = Arrangement.spacedBy(HomeLayoutConfig.shelfSpacing),
-                    ) {
-                        items(
-                            items = section.items.distinctBy { it.id },
-                            key = { "youtube_${it.contentKey}" },
-                            contentType = { it.contentType },
-                        ) { item ->
-                            val itemHeight = if (item is ArtistItem) artistSize else cardWidth
-
-                            YouTubeGridItem(
-                                item = item,
-                                isActive = item.isActive(mediaMetadata),
-                                isPlaying = isPlaying,
-                                fillMaxWidth = false,
-                                thumbnailRatio = 1f,
-                                thumbnailHeight = itemHeight,
-                                coroutineScope = coroutineScope,
-                                modifier =
-                                    Modifier
-                                        .containerTransformSource(
-                                            key =
-                                                when (item) {
-                                                    is AlbumItem -> "album-${item.id}"
-                                                    is ArtistItem -> "artist-${item.id}"
-                                                    is PlaylistItem -> "playlist-${item.id}"
-                                                    else -> null
-                                                },
-                                            coverUrl = item.thumbnail,
-                                        )
-                                        .yumaClickable(
-                                            pressedScale = 0.96f,
-                                            onLongClick = {
-                                                haptics.longPress()
-                                                showYTItemMenu(
-                                                    menuState = menuState,
-                                                    item = item,
-                                                    navController = navController,
-                                                    coroutineScope = coroutineScope,
-                                                )
-                                            },
-                                            onClick = {
-                                                onYTItemClick(
-                                                    item = item,
-                                                    navController = navController,
-                                                    playerConnection = playerConnection,
-                                                )
-                                            },
-                                        ).animateItem(),
-                            )
-                        }
+            item(key = "youtube_section_grid_$sectionKey", contentType = CONTENT_TYPE_LIST) {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = HomeLayoutConfig.shelfHorizontalPadding),
+                    horizontalArrangement = Arrangement.spacedBy(HomeLayoutConfig.shelfSpacing),
+                ) {
+                    items(
+                        items = section.items.distinctBy { it.id },
+                        key = { "youtube_${it.contentKey}" },
+                        contentType = { it.contentType },
+                    ) { item ->
+                        YouTubeGridItemWrapper(
+                            item = item,
+                            mediaMetadata = { mediaMetadata },
+                            isPlaying = { isPlaying },
+                            navController = navController,
+                            playerConnection = playerConnection,
+                            menuState = menuState,
+                            scope = coroutineScope,
+                            cardWidth = cardWidth,
+                            artistSize = cardWidth * 0.9f,
+                        )
                     }
                 }
             }
@@ -233,9 +158,93 @@ fun LazyListScope.artistOnlineSections(
     }
 }
 
+/** Título da seção com "Ver tudo"; nas principais músicas, também o botão de baixar só elas. */
+@Composable
+private fun ArtistSectionHeader(
+    section: ArtistSection,
+    artistId: String,
+    artistName: String,
+    onOpenAll: (() -> Unit)?,
+) {
+    val songs =
+        remember(section) {
+            if (section.layout == ArtistSectionLayout.LIST) section.items.filterIsInstance<SongItem>().distinctBy { it.id } else emptyList()
+        }
+    HomeSectionHeader(
+        title = section.title,
+        modifier = Modifier.padding(top = 8.dp),
+        trailingContent =
+            if (songs.isEmpty()) {
+                null
+            } else {
+                {
+                    DownloadAllButton(
+                        jobId = artistTopSongsDownloadJobId(artistId),
+                        name = "$artistName · ${section.title}",
+                        shownIds = remember(songs) { songs.map { it.id } },
+                        loadSeeds = { songs.map { DownloadTrackSeed.of(it) } },
+                    )
+                }
+            },
+        onClick = onOpenAll,
+    )
+}
+
+@Composable
+internal fun ArtistOnlineSongRow(
+    song: SongItem,
+    isSwipeEnabled: Boolean,
+    isActive: Boolean,
+    isPlaying: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onMenuClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val row: @Composable (Modifier) -> Unit = { rowModifier ->
+        YumaTrackRow(
+            title = song.title,
+            subtitle = song.artists.joinToString { it.name },
+            thumbnailUrl = song.thumbnail,
+            durationMs = (song.duration ?: 0) * 1000L,
+            album = song.album?.name,
+            isExplicit = song.explicit,
+            onClick = onClick,
+            onLongClick = onLongClick,
+            onMenuClick = onMenuClick,
+            isActive = isActive,
+            isPlaying = isPlaying,
+            modifier = rowModifier,
+        )
+    }
+    if (isSwipeEnabled) {
+        SwipeToSongBox(mediaItem = song.toMediaItem(), modifier = modifier) { row(Modifier) }
+    } else {
+        row(modifier)
+    }
+}
+
+private fun openArtistItems(
+    navController: NavController,
+    artistId: String,
+    sectionTitle: String,
+    endpoint: BrowseEndpoint,
+) {
+    val safeRoute =
+        "artist/${Uri.encode(artistId)}/items?browseId=${Uri.encode(endpoint.browseId)}" +
+            if (endpoint.params.isNullOrBlank()) "" else "&params=<masked_len_${endpoint.params?.length}>"
+    Timber.tag("ArtistItemsTrace").d(
+        "HeaderClick: sectionTitle=\"$sectionTitle\", browseId=${endpoint.browseId}, " +
+            "paramsPresent=${!endpoint.params.isNullOrEmpty()}, paramsLength=${endpoint.params?.length ?: 0}, " +
+            "safeRoute=$safeRoute"
+    )
+    navController.navigate(buildArtistItemsRoute(artistId, endpoint, sectionTitle))
+}
+
 fun buildArtistItemsRoute(
     artistId: String,
     endpoint: BrowseEndpoint,
+    sectionTitle: String,
 ): String {
     val encodedArtistId = Uri.encode(artistId)
     val encodedBrowseId = Uri.encode(endpoint.browseId)
@@ -252,6 +261,10 @@ fun buildArtistItemsRoute(
         if (encodedParams != null) {
             append("&params=")
             append(encodedParams)
+        }
+        if (sectionTitle.isNotBlank()) {
+            append("&title=")
+            append(Uri.encode(sectionTitle))
         }
     }
 }

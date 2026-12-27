@@ -135,7 +135,6 @@
     <string name="repeat_mode_off">Mode pengulangan nonaktif</string>
     <string name="repeat_mode_one">Ulangi lagu saat ini</string>
     <string name="repeat_mode_all">Ulangi antrean</string>
-    <string name="queue_all_songs">Semua lagu</string>
     <string name="queue_searched_songs">Lagu hasil penelusuran</string>
     <string name="music_player">Pemutar Musik</string>
     <string name="settings">Setelan</string>
@@ -962,8 +961,6 @@
     <string name="information">Informasi</string>
     <string name="description">Deskripsi</string>
     <string name="numbers">Angka</string>
-    <string name="subscribers">Subscriber</string>
-    <string name="monthly_listeners">Pendengar bulanan</string>
     <string name="views">Penayangan</string>
     <string name="likes">Suka</string>
     <string name="dislikes">Tidak suka</string>
