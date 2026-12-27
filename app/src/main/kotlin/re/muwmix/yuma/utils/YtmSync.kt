@@ -488,30 +488,9 @@ class YtmSync
                             Timber.tag(TAG).w("syncLibrarySongs: Remote library is empty")
                             return@onSuccess
                         }
-                        val remoteIds = remoteSongs.map { it.id }.toSet()
-                        val localSongs = state.database.songsByNameAsc().first()
 
-                        if (!state.isSyncStillEnabled(gen)) return@onSuccess
-                        val staleLibrarySongs =
-                            if (page.isComplete) {
-                                localSongs
-                                    .asSequence()
-                                    .filterNot { it.song.isLocal }
-                                    .filterNot { it.id in remoteIds }
-                                    .map { it.song.copy(inLibrary = null) }
-                                    .toList()
-                            } else {
-                                Timber.tag(TAG).w("syncLibrarySongs: Incomplete pagination (fetched=%d); skipping inLibrary=null cleanup", remoteSongs.size)
-                                emptyList()
-                            }
-                        if (staleLibrarySongs.isNotEmpty()) {
-                            state.dbWriteSemaphore.withPermit {
-                                state.database.withTransaction {
-                                    staleLibrarySongs.forEach { update(it) }
-                                }
-                            }
-                        }
-
+                        // Só acrescenta: a música que falta no YouTube Music pode ter sido adicionada pelo usuário
+                        // no app (ou vir do Spotify), e tirá-la da biblioteca desfazia essa escolha.
                         remoteSongs.chunked(100).forEach { chunk ->
                             launch {
                                 if (!state.isSyncStillEnabled(gen)) return@launch
