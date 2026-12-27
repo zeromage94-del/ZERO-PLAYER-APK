@@ -51,6 +51,7 @@ import coil3.request.placeholder
 import kotlinx.coroutines.launch
 import re.muwmix.yuma.R
 import re.muwmix.yuma.ui.haptics.LocalYumaHaptics
+import re.muwmix.yuma.ui.theme.ZeroRadius
 import kotlin.math.abs
 
 @Composable
@@ -156,7 +157,7 @@ fun PlayerCoverCard(
         }
     }
 
-    val shape24 = remember { RoundedCornerShape(24.dp) }
+    val coverShape = remember { RoundedCornerShape(ZeroRadius.Large) }
     val carousel = LocalSongCarousel.current
     val cardGapPx = 0f
 
@@ -166,7 +167,7 @@ fun PlayerCoverCard(
             .graphicsLayer {
                 val isDraggingCover = if (carousel != null) carousel.dragging else abs(offsetX.value) > 1f
                 shadowElevation = if (isDraggingCover) 6.dp.toPx() else 14.dp.toPx()
-                shape = shape24
+                shape = coverShape
                 clip = false
                 ambientShadowColor = shadowColor.copy(alpha = 0.5f)
                 spotShadowColor = shadowColor.copy(alpha = 0.4f)
@@ -247,7 +248,7 @@ fun PlayerCoverCard(
                     Modifier
                 }
             )
-            .clip(shape24)
+            .clip(coverShape)
             .background(surfaceColor),
         contentAlignment = Alignment.Center
     ) {

@@ -1,12 +1,9 @@
 package re.muwmix.yuma.ui.player.player_0
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -18,21 +15,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.abs
 import re.muwmix.yuma.LocalAnimationsDisabled
-import re.muwmix.yuma.R
 import re.muwmix.yuma.playback.TransitionMarker
-import re.muwmix.yuma.ui.player.player_0.buttons.SleepTimerTopBadge
 import re.muwmix.yuma.ui.state.PlayerUiState
 import re.muwmix.yuma.ui.theme.LocalArchiveTuneFontFamily
-import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.utils.TimeUtils
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
@@ -41,8 +32,7 @@ internal object PlayerSeekBarDefaults {
     val TouchTargetHeight = 24.dp
     val ProgressToTimeGap = 0.dp
     val CompactProgressToTimeGap = 0.dp
-    val TimeRowLift = 8.dp
-    val HorizontalPadding = 16.dp
+    val HorizontalPadding = 8.dp
 }
 
 internal fun resolveTransitionMarkerMs(
@@ -56,18 +46,12 @@ fun PlayerSeekBar(
     state: PlayerUiState,
     playbackProgress: StateFlow<Long>,
     durationMs: Long,
-    vibrantColor: Color,
+    accentColor: Color,
     slideOffset: () -> Float,
-    showCodecInfo: Boolean = false,
-    codecInfo: String = "",
-    sleepTimerRemainingSeconds: Int? = null,
-    onOpenSleepTimer: () -> Unit = {},
     onSeek: (Float) -> Unit,
     onSeekStarted: () -> Unit,
     isVisible: Boolean = true,
     enabled: Boolean = true,
-    codecFractionProvider: () -> Float = { 0f },
-    onBadgeClick: () -> Unit = {},
 ) {
     var progressMs by remember { mutableLongStateOf(playbackProgress.value) }
     var sliderPosition by remember { mutableFloatStateOf(0f) }
@@ -92,7 +76,7 @@ fun PlayerSeekBar(
     }
 
     val animatedAccentColor by animateColorAsState(
-        targetValue = vibrantColor,
+        targetValue = accentColor,
         animationSpec = tween(500),
         label = "AccentPaletteColor"
     )
@@ -240,134 +224,30 @@ fun PlayerSeekBar(
                 .fillMaxWidth()
                 .padding(top = PlayerSeekBarDefaults.ProgressToTimeGap)
                 .graphicsLayer {
-                    val q = codecFractionProvider().coerceIn(0f, 1f)
-                    val p = (q / 0.45f).coerceIn(0f, 1f)
-                    val liftPx = PlayerSeekBarDefaults.TimeRowLift.toPx()
-                    translationY = -p * liftPx
-
                     val offset = slideOffset()
                     alpha = if (offset > 0.5f) ((offset - 0.5f) / 0.5f) else 0f
                 }
         ) {
-            Text(
-                text = currentSecText,
-                color = Color(0x80FFFFFF),
-                fontFamily = LocalArchiveTuneFontFamily.current,
-                fontSize = 12.sp,
-                modifier = Modifier.align(Alignment.CenterStart)
-            )
-
-            Row(
-                modifier = Modifier.align(Alignment.Center),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        val isBadgeVisible = state.isMixing || (showCodecInfo && codecInfo.isNotEmpty())
-                        // Enquanto o selo some, o texto fica como estava em vez de trocar no meio do fade.
-                        var badgeMixing by remember { mutableStateOf(state.isMixing) }
-                        if (isBadgeVisible) badgeMixing = state.isMixing
-                        var badgeCodecInfo by remember { mutableStateOf(codecInfo) }
-                        if (codecInfo.isNotEmpty()) badgeCodecInfo = codecInfo
-                        AnimatedVisibility(
-                            visible = isBadgeVisible,
-                            enter = fadeIn(tween(300)),
-                            exit = fadeOut(tween(300))
-                        ) {
-                            val badgeActionDesc = stringResource(R.string.content_desc_open_signal_path)
-                            Box(
-                                modifier = Modifier
-                                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                                    .semantics { contentDescription = badgeActionDesc }
-                                    .yumaClickable(enabled = enabled, onClick = onBadgeClick),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(CircleShape)
-                                        .background(Color(0x1AFFFFFF), CircleShape)
-                                        .padding(horizontal = 8.dp, vertical = 2.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    AnimatedContent(
-                                        targetState = badgeMixing,
-                                        transitionSpec = {
-                                            if (animationsDisabled) {
-                                                fadeIn(snap()) togetherWith fadeOut(snap())
-                                            } else {
-                                                fadeIn(tween(240)) togetherWith fadeOut(tween(240))
-                                            }
-                                        },
-                                        label = "QualityBadgeContent"
-                                    ) { mixing ->
-                                        if (mixing) {
-                                            val pulseAlpha =
-                                                if (isVisible && !animationsDisabled) {
-                                                    val pulseTransition = rememberInfiniteTransition(label = "MixingPulse")
-                                                    pulseTransition.animateFloat(
-                                                        initialValue = 0.45f,
-                                                        targetValue = 1.0f,
-                                                        animationSpec = infiniteRepeatable(
-                                                            animation = tween(durationMillis = 700, easing = FastOutSlowInEasing),
-                                                            repeatMode = RepeatMode.Reverse
-                                                        ),
-                                                        label = "MixingAlpha"
-                                                    ).value
-                                                } else {
-                                                    0.85f
-                                                }
-                                            Text(
-                                                text = stringResource(R.string.mixing),
-                                                color = Color(0xCCFFFFFF),
-                                                fontFamily = LocalArchiveTuneFontFamily.current,
-                                                fontSize = 10.sp,
-                                                modifier = Modifier.graphicsLayer { alpha = pulseAlpha }
-                                            )
-                                        } else {
-                                            Text(
-                                                text = badgeCodecInfo,
-                                                color = Color(0xCCFFFFFF),
-                                                fontFamily = LocalArchiveTuneFontFamily.current,
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.Medium,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        AnimatedVisibility(
-                            visible = state.isImmersiveEnabled && sleepTimerRemainingSeconds != null,
-                            enter = fadeIn(tween(300)),
-                            exit = fadeOut(tween(300))
-                        ) {
-                            SleepTimerTopBadge(
-                                state = state,
-                                onClick = onOpenSleepTimer,
-                                enabled = enabled
-                            )
-                        }
-                    }
-            }
-
-            Text(
-                text = durationSecText,
-                color = Color(0x80FFFFFF),
-                fontFamily = LocalArchiveTuneFontFamily.current,
-                fontSize = 12.sp,
-                modifier = Modifier.align(Alignment.CenterEnd)
-            )
+            TimeText(text = currentSecText, modifier = Modifier.align(Alignment.CenterStart))
+            TimeText(text = durationSecText, modifier = Modifier.align(Alignment.CenterEnd))
         }
     }
 }
 
-/** ~30 fps: a barra anda menos de um pixel por quadro, mais quadros não se veem. */
+@Composable
+private fun TimeText(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        color = PlayerColors.TextSecondary,
+        fontFamily = LocalArchiveTuneFontFamily.current,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        style = TextStyle(fontFeatureSettings = "tnum"),
+        maxLines = 1,
+        modifier = modifier,
+    )
+}
+
 private const val ProgressFrameMs = 33L
 
 /** Igual ao intervalo de posição do player, para a barra chegar quando a próxima posição chega. */

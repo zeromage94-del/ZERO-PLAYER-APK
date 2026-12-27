@@ -197,6 +197,22 @@ fun PlayerBackgroundLayers(
             blurOverlayAlpha = blurOverlayAlpha
         )
 
+        Spacer(
+            modifier = Modifier
+                .fillMaxSize()
+                .drawWithCache {
+                    val veil = Brush.verticalGradient(
+                        0.0f to PlayerColors.Base.copy(alpha = 0.35f),
+                        0.30f to PlayerColors.Base.copy(alpha = 0.55f),
+                        0.58f to PlayerColors.Base.copy(alpha = 0.80f),
+                        1.0f to PlayerColors.Base.copy(alpha = 0.96f),
+                        startY = 0f,
+                        endY = size.height,
+                    )
+                    onDrawBehind { drawRect(brush = veil) }
+                },
+        )
+
         // Read while drawing: the queue changes it on every frame.
         val queueArtworkFade = remember {
             { (1f - (currentQueueProvider() - 0.45f) / (0.85f - 0.45f)).coerceIn(0f, 1f) }

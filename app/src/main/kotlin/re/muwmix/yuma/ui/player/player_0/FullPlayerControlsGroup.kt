@@ -46,7 +46,7 @@ import timber.log.Timber
 internal object FullPlayerControlsDefaults {
     val MetadataToSeekbarGap = 8.dp
     val CompactMetadataToSeekbarGap = 4.dp
-    val SeekbarToTransportGap = 14.dp
+    val SeekbarToTransportGap = 16.dp
     val MaxControlsBlockLift = 24.dp
 }
 
@@ -138,7 +138,7 @@ internal fun FullPlayerControlsGroup(
     onBadgeClick: () -> Unit = {},
 ) {
     val density = LocalDensity.current
-    val transportLiftDp = 10.dp
+    val transportLiftDp = 8.dp
     val metadataShiftDp =
         FullPlayerControlsDefaults.MetadataToSeekbarGap -
                 FullPlayerControlsDefaults.CompactMetadataToSeekbarGap
@@ -243,7 +243,17 @@ internal fun FullPlayerControlsGroup(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(FullPlayerControlsDefaults.MetadataToSeekbarGap))
+                if (state.showCodecInfo) {
+                    PlayerSignalLine(
+                        state = state,
+                        isVisible = isVisible,
+                        enabled = isMainControlsInteractive,
+                        onClick = onBadgeClick,
+                        modifier = Modifier.padding(horizontal = PlayerSeekBarDefaults.HorizontalPadding),
+                    )
+                } else {
+                    Spacer(modifier = Modifier.height(FullPlayerControlsDefaults.MetadataToSeekbarGap))
+                }
 
                 Box(
                     modifier = Modifier.fillMaxWidth()
@@ -252,18 +262,12 @@ internal fun FullPlayerControlsGroup(
                         state = state,
                         playbackProgress = playbackProgress,
                         durationMs = state.durationMs,
-                        vibrantColor = Color(state.vibrantColor),
+                        accentColor = PlayerColors.accent,
                         slideOffset = slideOffset,
-                        showCodecInfo = state.showCodecInfo,
-                        codecInfo = state.codecInfo,
-                        sleepTimerRemainingSeconds = state.sleepTimerRemainingSeconds,
-                        onOpenSleepTimer = { onOpenSettingsMenu(PlayerMenuScreen.SLEEP_TIMER) },
                         onSeek = onSeek,
                         onSeekStarted = onSeekStarted,
                         isVisible = isVisible,
                         enabled = isMainControlsInteractive,
-                        codecFractionProvider = queueFractionProvider,
-                        onBadgeClick = onBadgeClick,
                     )
                 }
 
@@ -280,10 +284,8 @@ internal fun FullPlayerControlsGroup(
                 ) {
                     PlayerTransportControls(
                         isPlaying = state.isPlaying,
-                        vibrantColor = Color(state.vibrantColor),
                         slideOffset = slideOffset,
                         onAction = onAction,
-                        isLarge = true,
                         state = state,
                         enabled = isMainControlsInteractive,
                     )
@@ -306,10 +308,12 @@ internal fun FullPlayerControlsGroup(
                 state = state,
                 onAction = onAction,
                 onOpenQueue = onOpenQueue,
+                onOpenDownload = { onOpenSettingsMenu(PlayerMenuScreen.DOWNLOAD) },
+                onOpenSleepTimer = { onOpenSettingsMenu(PlayerMenuScreen.SLEEP_TIMER) },
                 enabled = isBottomBarInteractive,
             )
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(8.dp))
     }
 }

@@ -52,7 +52,7 @@ fun PlayerCoverGlow(
             .build()
     }
 
-    val glowShape = remember { RoundedCornerShape(26.dp) }
+    val glowShape = remember { RoundedCornerShape(18.dp) }
 
     val glowColorFilter = remember {
         ColorFilter.colorMatrix(

@@ -270,7 +270,8 @@ internal fun rememberPlayerSheetMotionScope(
                 isPreparingQueueState.value = false
                 if (animationsDisabled) {
                     if (queueFraction.value != 0f) queueFraction.snapTo(0f)
-                } else if (queueFraction.targetValue != 0f) {
+                } else if (queueFraction.value != 0f) {
+                    // A posição, não o alvo: quem fechou já apontou para 0 e este bloco acaba de cancelar a animação.
                     queueFraction.animateTo(
                         targetValue = 0f,
                         animationSpec = SheetMotionSpecs.layer

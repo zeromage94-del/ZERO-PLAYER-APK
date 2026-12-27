@@ -1,124 +1,127 @@
 package re.muwmix.yuma.ui.player.player_0.buttons
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.ColorScheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import re.muwmix.yuma.R
+import re.muwmix.yuma.ui.player.player_0.PlayerColors
 import re.muwmix.yuma.ui.state.PlayerUiState
-
-private val ButtonClickAreaSize = 48.dp
-private val BottomBarIconSize = 28.dp
-private val ButtonSpacing = 36.dp
+import re.muwmix.yuma.ui.theme.LocalArchiveTuneFontFamily
+import re.muwmix.yuma.ui.theme.yumaClickable
 
 @Composable
 fun PlayerBottomBar(
     state: PlayerUiState,
     onAction: (PlayerAction) -> Unit,
-    onOpenQueue: () -> Unit = {},
+    onOpenQueue: () -> Unit,
+    onOpenDownload: () -> Unit,
+    onOpenSleepTimer: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    colorScheme: ColorScheme = MaterialTheme.colorScheme
 ) {
-    val inactiveButtonColor = Color.White.copy(alpha = 0.75f)
-    val activeColor = Color.White
-
-    val isLyricsActive = state.isLyricsVisible
-    val lyricsColor = if (isLyricsActive) activeColor else inactiveButtonColor
-    val queueColor = inactiveButtonColor
+    // Sem espaço para quatro rótulos ficam só os ícones, com o nome para o leitor de tela.
+    val showLabels = LocalConfiguration.current.screenWidthDp >= 360 && LocalDensity.current.fontScale < 1.7f
+    val timerSeconds = state.sleepTimerRemainingSeconds?.takeIf { it > 0 }
 
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(ButtonSpacing, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        AiryIconButton(
+        BottomBarItem(
             iconRes = R.drawable.lyrics,
-            contentDescription = stringResource(R.string.lyrics),
-            tint = lyricsColor,
-            size = BottomBarIconSize,
-            enabled = enabled
-        ) {
-            onAction(PlayerAction.Lyrics)
-        }
-        AiryIconButton(
+            label = stringResource(R.string.lyrics),
+            showLabel = showLabels,
+            enabled = enabled,
+            onClick = { onAction(PlayerAction.Lyrics) },
+        )
+        BottomBarItem(
             iconRes = R.drawable.queue_music,
-            contentDescription = stringResource(R.string.queue),
-            tint = queueColor,
-            size = BottomBarIconSize,
-            enabled = enabled
-        ) {
-            onOpenQueue()
-        }
+            label = stringResource(R.string.queue),
+            showLabel = showLabels,
+            enabled = enabled,
+            onClick = onOpenQueue,
+        )
+        BottomBarItem(
+            iconRes = R.drawable.download,
+            label = stringResource(R.string.action_download),
+            showLabel = showLabels,
+            enabled = enabled,
+            onClick = onOpenDownload,
+        )
+        BottomBarItem(
+            iconRes = R.drawable.ic_sleep_timer,
+            label = timerSeconds?.let { "%d:%02d".format(it / 60, it % 60) } ?: stringResource(R.string.player_timer),
+            // O tempo que falta aparece sempre, mesmo sem espaço para os outros rótulos.
+            showLabel = showLabels || timerSeconds != null,
+            enabled = enabled,
+            isActive = timerSeconds != null,
+            contentDescription = stringResource(R.string.player_timer),
+            onClick = onOpenSleepTimer,
+        )
     }
 }
 
 @Composable
-private fun AiryIconButton(
+private fun RowScope.BottomBarItem(
     iconRes: Int,
-    contentDescription: String,
-    tint: Color,
-    size: androidx.compose.ui.unit.Dp,
+    label: String,
+    showLabel: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
     isActive: Boolean = false,
-    enabled: Boolean = true,
-    onClick: () -> Unit
+    contentDescription: String? = null,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed && enabled) 0.85f else 1f,
-        animationSpec = spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium),
-        label = "AiryButtonBounce"
-    )
-
+    val color = if (isActive) PlayerColors.accent else PlayerColors.TextSecondary
     Column(
         modifier = Modifier
-            .size(ButtonClickAreaSize)
-            .graphicsLayer { scaleX = scale; scaleY = scale }
-            .clip(CircleShape)
-            .then(
-                if (enabled) {
-                    Modifier.clickable(
-                        interactionSource = interactionSource,
-                        indication = null,
-                        role = Role.Button,
-                        onClickLabel = contentDescription,
-                        onClick = onClick,
-                    )
-                } else {
-                    Modifier
-                }
-            ),
+            .weight(1f)
+            .heightIn(min = 56.dp)
+            .yumaClickable(enabled = enabled, onClick = onClick)
+            .semantics(mergeDescendants = true) { role = Role.Button },
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
     ) {
         Icon(
-            painter = painterResource(id = iconRes),
-            contentDescription = contentDescription,
-            tint = tint,
-            modifier = Modifier.size(size)
+            painter = painterResource(iconRes),
+            contentDescription = contentDescription ?: label.takeIf { !showLabel },
+            tint = color,
+            modifier = Modifier.size(24.dp),
         )
+        if (showLabel) {
+            Text(
+                text = label,
+                style = TextStyle(
+                    color = color,
+                    fontFamily = LocalArchiveTuneFontFamily.current,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFeatureSettings = "tnum",
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }

@@ -58,7 +58,9 @@ import kotlinx.coroutines.delay
 import kotlin.math.min
 import kotlin.math.roundToInt
 import re.muwmix.yuma.LocalAnimationsDisabled
+import re.muwmix.yuma.ui.player.player_0.full.FullPlayerCoverHorizontalPadding
 import re.muwmix.yuma.ui.state.PlayerUiState
+import re.muwmix.yuma.ui.theme.ZeroRadius
 
 internal val LocalCoverMorphState = staticCompositionLocalOf<CoverMorphState?> { null }
 
@@ -187,7 +189,7 @@ internal fun rememberCoverMorphState(
         val miniSizePx = with(density) { 40.dp.toPx() }
         val miniLeftPx = collapsedHorizontalInsetPx + with(density) { 16.dp.toPx() }
         val miniTopInsetPx = with(density) { 12.dp.toPx() }
-        val cardHorizontalPaddingPx = with(density) { 22.dp.toPx() }
+        val cardHorizontalPaddingPx = with(density) { FullPlayerCoverHorizontalPadding.toPx() }
         val cardWidthPx = (safeW - cardHorizontalPaddingPx * 2f).coerceAtLeast(1f)
         // Alinha o fallback ao layout real do FullPlayer (statusBar + toolbar ~56dp + centralização vertical)
         // para eliminar salto no hand-off mesmo antes do primeiro onGloballyPositioned.
@@ -295,7 +297,7 @@ internal fun CoverMorphLayer(
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
-    val cardCornerRadiusPx = remember(density) { with(density) { 24.dp.toPx() } }
+    val cardCornerRadiusPx = remember(density) { with(density) { ZeroRadius.Large.toPx() } }
     val midImmersiveRadiusPx = remember(density) { with(density) { 28.dp.toPx() } }
 
     val cleanUrl = state.coverUrl.trim().takeIf(String::isNotBlank)

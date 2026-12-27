@@ -30,7 +30,8 @@ fun FormatEntity.codecLabel(): String {
     val rawMime = mimeType.substringAfter("/").substringBefore(";").uppercase()
 
     return when {
-        rawCodec.contains("FLAC") || rawCodec.contains("ALAC") -> "FLAC"
+        rawCodec.contains("ALAC") -> "ALAC"
+        rawCodec.contains("FLAC") -> "FLAC"
         rawCodec.contains("OPUS") -> "OPUS"
         rawCodec.contains("AAC") || rawCodec.contains("MP4A") -> "AAC"
         rawCodec.contains("VORBIS") -> "VORBIS"

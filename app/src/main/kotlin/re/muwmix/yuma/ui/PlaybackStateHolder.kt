@@ -6,17 +6,16 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.launch
-import re.muwmix.yuma.db.entities.codecLabel
-import re.muwmix.yuma.db.entities.formattedBitrate
-import re.muwmix.yuma.db.entities.formattedQuality
 import re.muwmix.yuma.extensions.togglePlayPause
 import re.muwmix.yuma.playback.PlayerConnection
 import re.muwmix.yuma.playback.smart.TrackAnalyzer
 import re.muwmix.yuma.ui.player.findCause
 import re.muwmix.yuma.ui.state.PlayerUiState
+import re.muwmix.yuma.ui.state.signalSummaryOf
 import re.muwmix.yuma.utils.LikeSourceResolver
 import re.muwmix.yuma.utils.YTPlayerUtils
 
@@ -213,34 +212,11 @@ class PlaybackStateHolder(
             connectionFlow
                 .filterNotNull()
                 .flatMapLatest { connection ->
-                    combine(
-                        connection.currentFormat,
-                        connection.audioFormat,
-                        connection.playbackSourceLabel,
-                    ) { dbFormat, liveFormat, sourceLabel ->
-                        val format = if (dbFormat != null) {
-                            val isLossless = dbFormat.codecLabel() == "FLAC" || dbFormat.codecLabel() == "ALAC"
-                            val quality = if (isLossless) {
-                                dbFormat.formattedQuality()
-                            } else {
-                                dbFormat.formattedBitrate()
-                            }
-                            if (isLossless && quality == "Unknown" && !liveFormat.isNullOrBlank() && liveFormat != "UNKNOWN") {
-                                liveFormat
-                            } else {
-                                "${dbFormat.codecLabel()} · $quality"
-                            }
-                        } else if (!liveFormat.isNullOrBlank() && liveFormat != "UNKNOWN") {
-                            liveFormat
-                        } else {
-                            ""
-                        }
-                        // Fonte real + formato sem duplicar "FLAC" (ex.: "FLAC Offline · 16-bit / 44.1 kHz").
-                        combineSourceAndFormat(sourceLabel, format)
-                    }
+                    combine(connection.audioSignalPath, connection.playbackSourceLabel, ::signalSummaryOf)
                 }
-                .collect { format ->
-                    updateUiState { it.copy(codecInfo = format) }
+                .distinctUntilChanged()
+                .collect { signal ->
+                    updateUiState { it.copy(signal = signal) }
                 }
         }
 
@@ -330,25 +306,4 @@ class PlaybackStateHolder(
     fun stopSleepTimer() {
         sleepTimer?.stop()
     }
-}
-
-/**
- * Combina o rótulo de origem (ex.: "FLAC Offline", "YouTube · FLAC indisponível") com o formato
- * de áudio sem repetir o prefixo do codec ("FLAC Offline · FLAC · 16-bit" -> "FLAC Offline · 16-bit").
- */
-internal fun combineSourceAndFormat(
-    sourceLabel: String,
-    format: String,
-): String {
-    val src = sourceLabel.trim()
-    val fmt = format.trim()
-    if (src.isBlank() || src.equals("FLAC", ignoreCase = true)) return fmt
-    if (fmt.isBlank()) return src
-    val dedupFmt =
-        if (src.contains("FLAC", ignoreCase = true) && fmt.startsWith("FLAC", ignoreCase = true)) {
-            fmt.removePrefix("FLAC").removePrefix("flac").trimStart(' ', '·', '|', '-').trim()
-        } else {
-            fmt
-        }
-    return if (dedupFmt.isBlank()) src else "$src · $dedupFmt"
 }

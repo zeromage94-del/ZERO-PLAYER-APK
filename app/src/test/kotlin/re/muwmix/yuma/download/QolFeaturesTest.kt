@@ -3,7 +3,6 @@ package re.muwmix.yuma.download
 import android.content.Context
 import io.mockk.mockk
 import re.muwmix.yuma.db.entities.LyricsEntity
-import re.muwmix.yuma.ui.combineSourceAndFormat
 import re.muwmix.yuma.viewmodels.DownloadFormatFilter
 import re.muwmix.yuma.viewmodels.groupQobuzByAlbum
 import re.muwmix.yuma.viewmodels.matches
@@ -27,27 +26,6 @@ class QolFeaturesTest {
     @After
     fun tearDown() {
         FlacBatchSummaryTracker.resetForTest()
-    }
-
-    @Test
-    fun `combineSourceAndFormat removes duplicate FLAC prefix`() {
-        assertEquals(
-            "FLAC Offline · 16-bit / 44.1 kHz",
-            combineSourceAndFormat("FLAC Offline", "FLAC · 16-bit / 44.1 kHz"),
-        )
-        assertEquals(
-            "FLAC Offline · 24-bit / 96 kHz",
-            combineSourceAndFormat("FLAC Offline", "FLAC | 24-bit / 96 kHz"),
-        )
-        assertEquals(
-            "FLAC · 24-bit / 96 kHz",
-            combineSourceAndFormat("FLAC", "FLAC · 24-bit / 96 kHz"),
-        )
-        assertEquals(
-            "YouTube · OPUS · 160 kbps",
-            combineSourceAndFormat("YouTube", "OPUS · 160 kbps"),
-        )
-        assertEquals("FLAC Offline", combineSourceAndFormat("FLAC Offline", ""))
     }
 
     @Test

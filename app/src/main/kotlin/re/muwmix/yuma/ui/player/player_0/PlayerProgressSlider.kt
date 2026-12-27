@@ -50,9 +50,14 @@ internal fun PlayerProgressSlider(
     val isInteracting = isPressed || isDragged
 
     val trackHeight by animateDpAsState(
-        targetValue = if (isInteracting) 7.dp else 4.dp,
+        targetValue = if (isInteracting) 6.dp else 4.dp,
         animationSpec = tween(durationMillis = 250),
         label = "PlayerProgressSliderTrackHeight",
+    )
+    val thumbSize by animateDpAsState(
+        targetValue = if (isInteracting) 16.dp else 12.dp,
+        animationSpec = tween(durationMillis = 150),
+        label = "PlayerProgressSliderThumbSize",
     )
 
     val targetMarkerStart = if (markerMs != null && durationMs > 0L && maxRange > 0f) {
@@ -162,7 +167,7 @@ internal fun PlayerProgressSlider(
         val top = (size.height - trackHeightPx) / 2f
 
         drawRoundRect(
-            color = Color.White.copy(alpha = 0.2f),
+            color = PlayerColors.Text.copy(alpha = 0.22f),
             topLeft = Offset(0f, top),
             size = Size(size.width, trackHeightPx),
             cornerRadius = CornerRadius(trackHeightPx / 2f, trackHeightPx / 2f),
@@ -172,7 +177,7 @@ internal fun PlayerProgressSlider(
         if (animatedMarkerStart < 0.999f) {
             val startX = size.width * animatedMarkerStart
             drawRoundRect(
-                color = accentColor.copy(alpha = 0.45f),
+                color = PlayerColors.Text.copy(alpha = 0.35f),
                 topLeft = Offset(startX, top),
                 size = Size(size.width - startX, trackHeightPx),
                 cornerRadius = CornerRadius(trackHeightPx / 2f, trackHeightPx / 2f),
@@ -182,10 +187,16 @@ internal fun PlayerProgressSlider(
         val fraction = progressFractionProvider()
         val fillWidth = size.width * fraction
         drawRoundRect(
-            color = if (isInteracting) accentColor else Color.White,
+            color = accentColor,
             topLeft = Offset(0f, top),
             size = Size(fillWidth, trackHeightPx),
             cornerRadius = CornerRadius(trackHeightPx / 2f, trackHeightPx / 2f),
+        )
+        val thumbRadius = thumbSize.toPx() / 2f
+        drawCircle(
+            color = accentColor,
+            radius = thumbRadius,
+            center = Offset(fillWidth.coerceAtMost(size.width - thumbRadius).coerceAtLeast(thumbRadius), size.height / 2f),
         )
     }
 }

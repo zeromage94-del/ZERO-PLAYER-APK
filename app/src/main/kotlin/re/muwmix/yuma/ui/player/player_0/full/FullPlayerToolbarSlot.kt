@@ -31,7 +31,6 @@ internal fun FullPlayerToolbarSlot(
     rootCoordinates: LayoutCoordinates?,
     queueFractionProvider: () -> Float,
     onCollapseClick: () -> Unit,
-    onBackgroundStyleChanged: (Boolean) -> Unit,
     onOpenSettingsMenu: (PlayerMenuScreen) -> Unit,
     onPositionedInRoot: (top: Float, bottom: Float) -> Unit,
     modifier: Modifier = Modifier,
@@ -44,9 +43,7 @@ internal fun FullPlayerToolbarSlot(
     PlayerToolbar(
         state = state,
         onCollapseClick = onCollapseClick,
-        onBackgroundStyleChanged = onBackgroundStyleChanged,
         onMoreClick = { onOpenSettingsMenu(PlayerMenuScreen.SETTINGS) },
-        onTimerBadgeClick = { onOpenSettingsMenu(PlayerMenuScreen.SLEEP_TIMER) },
         onAction = onAction,
         hasUpdate = updateState is UpdateState.SoftUpdate,
         enabled = isToolbarInteractive,

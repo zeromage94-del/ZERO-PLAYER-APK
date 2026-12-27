@@ -97,20 +97,6 @@ internal fun rememberPlayerSheetGestures(
         )
     }
 
-    BackHandler(
-        enabled = state.isLyricsVisible || state.isQueueVisible
-    ) {
-        if (motionScope.lyricsFraction.value > 0.01f || state.isLyricsVisible) {
-            motionScope.scope.launch {
-                motionScope.lyricsFraction.animateTo(0f, SheetMotionSpecs.layer)
-            }
-            currentOnCloseLyricsClick()
-        }
-        if (motionScope.queueFraction.value > 0.01f || state.isQueueVisible) {
-            motionScope.handleCloseQueue()
-        }
-    }
-
     PlayerSheetPredictiveBackHandler(
         enabled = motionScope.currentSheetState == PlayerSheetState.EXPANDED && !motionScope.isSheetSettling && !state.isLyricsVisible && !state.isQueueVisible,
         currentSheetState = motionScope.currentSheetState,
@@ -128,6 +114,22 @@ internal fun rememberPlayerSheetGestures(
         },
         registrationKey = motionScope.currentSheetState
     )
+
+    // Voltar vai para o último handler registrado; habilitar um antigo não o põe na frente. Por isso a letra
+    // e a fila só entram na composição quando abrem, depois do player e da tela de trás.
+    if (motionScope.currentSheetState == PlayerSheetState.EXPANDED && (state.isLyricsVisible || state.isQueueVisible)) {
+        BackHandler {
+            if (motionScope.lyricsFraction.value > 0.01f || state.isLyricsVisible) {
+                motionScope.scope.launch {
+                    motionScope.lyricsFraction.animateTo(0f, SheetMotionSpecs.layer)
+                }
+                currentOnCloseLyricsClick()
+            }
+            if (motionScope.queueFraction.value > 0.01f || state.isQueueVisible) {
+                motionScope.handleCloseQueue()
+            }
+        }
+    }
 
     return remember(dragHandler, miniDismissGestureHandler) {
         PlayerSheetGestures(

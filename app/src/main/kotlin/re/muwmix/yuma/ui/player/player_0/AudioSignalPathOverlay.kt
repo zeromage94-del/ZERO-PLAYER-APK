@@ -94,7 +94,8 @@ fun AudioSignalPathOverlay(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    BackHandler(enabled = visible, onBack = onDismiss)
+    // Registrado só quando abre: assim fica na frente do handler do player, que se registra a cada expansão.
+    if (visible) BackHandler(onBack = onDismiss)
 
     Box(modifier = modifier.fillMaxSize()) {
         AnimatedVisibility(

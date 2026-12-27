@@ -79,7 +79,7 @@ data class PlayerUiState(
     val showCodecInfo: Boolean = false,
     val isAlbumCoverGlowEnabled: Boolean = false,
     val isLiveBackgroundEnabled: Boolean = true,
-    val codecInfo: String = "",
+    val signal: SignalSummary = SignalSummary(),
     val coverDrawable: android.graphics.drawable.Drawable? = null,
     val isSheetCollapseRequested: Boolean = false,
     val trackAnalysis: TrackAnalysisResult? = null,

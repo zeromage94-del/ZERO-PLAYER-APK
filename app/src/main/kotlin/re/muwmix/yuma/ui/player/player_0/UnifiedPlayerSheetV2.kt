@@ -7,7 +7,6 @@
 package re.muwmix.yuma.ui.player.player_0
 
 import android.annotation.SuppressLint
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -116,10 +115,6 @@ fun UnifiedPlayerSheetV2(
             onOpenQueue = onOpenQueue,
             onCloseQueueClick = onCloseQueueClick,
         )
-
-        BackHandler(enabled = showSignalPathOverlay) {
-            showSignalPathOverlay = false
-        }
 
         LaunchedEffect(motionScope.currentSheetState) {
             if (motionScope.currentSheetState == PlayerSheetState.COLLAPSED) {
@@ -231,7 +226,6 @@ fun UnifiedPlayerSheetV2(
                                 onExpandClick = { motionScope.expand() },
                                 onSeek = onSeek,
                                 onSeekStarted = onSeekStarted,
-                                onBackgroundStyleChanged = onBackgroundStyleChanged,
                                 onImmersiveChanged = onImmersiveChanged,
                                 onOpenSettingsMenu = { screen ->
                                     menuInitialScreen = screen

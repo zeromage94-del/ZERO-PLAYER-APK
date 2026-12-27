@@ -42,6 +42,9 @@ import re.muwmix.yuma.LocalAnimationsDisabled
 import re.muwmix.yuma.constants.DisablePlayerCoverAnimationsKey
 import re.muwmix.yuma.utils.rememberPreference
 
+/** A mesma margem do título e da barra de tempo. O CoverMorphLayer parte dela para animar a abertura. */
+internal val FullPlayerCoverHorizontalPadding = 24.dp
+
 @Composable
 internal fun FullPlayerCoverSlot(
     state: PlayerUiState,
@@ -96,7 +99,7 @@ internal fun FullPlayerCoverSlot(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 22.dp)
+            .padding(horizontal = FullPlayerCoverHorizontalPadding)
             .onGloballyPositioned { slotCoords ->
                 if (rootCoordinates != null && rootCoordinates.isAttached && slotCoords.isAttached) {
                     val top = rootCoordinates.localPositionOf(slotCoords, Offset.Zero).y

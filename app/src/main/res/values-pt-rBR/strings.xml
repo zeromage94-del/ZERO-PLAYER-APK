@@ -2095,4 +2095,9 @@
     <string name="content_desc_sort_filter">Ordenar e filtrar</string>
     <string name="content_desc_back">Voltar</string>
     <string name="content_desc_open_signal_path">Detalhes do caminho de áudio</string>
+    <string name="player_timer">Timer</string>
+    <string name="playing_from">Tocando de</string>
+    <string name="playing_from_album">Tocando do álbum</string>
+    <string name="signal_flac_unavailable">FLAC indisponível</string>
+    <string name="signal_offline">Offline</string>
 </resources>

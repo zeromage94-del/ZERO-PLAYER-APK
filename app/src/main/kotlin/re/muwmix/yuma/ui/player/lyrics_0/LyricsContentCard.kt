@@ -52,6 +52,7 @@ import kotlinx.coroutines.flow.StateFlow
 import re.muwmix.yuma.R
 import re.muwmix.yuma.constants.ShowLyricsPlayerControlsKey
 import re.muwmix.yuma.ui.component.lyrics.LyricsEnhanced
+import re.muwmix.yuma.ui.player.player_0.PlayerColors
 import re.muwmix.yuma.ui.player.player_0.PlayerSeekBar
 import re.muwmix.yuma.ui.player.player_0.buttons.PlayerAction
 import re.muwmix.yuma.ui.settings.SettingsDimensions
@@ -156,7 +157,7 @@ fun LyricsContentCard(
                                 state = state,
                                 playbackProgress = playbackProgress,
                                 durationMs = state.durationMs,
-                                vibrantColor = Color(state.vibrantColor),
+                                accentColor = PlayerColors.accent,
                                 slideOffset = { 1f },
                                 onSeek = onSeek,
                                 onSeekStarted = onSeekStarted,

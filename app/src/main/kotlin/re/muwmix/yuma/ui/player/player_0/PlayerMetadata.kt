@@ -23,7 +23,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
@@ -58,11 +57,10 @@ fun PlayerMetadata(
     likeBurst: LikeBurstState? = null,
 ) {
     val haptics = rememberYumaHaptics()
-    val gradientEdgeColor = Color.Black
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = PlayerSeekBarDefaults.HorizontalPadding),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(
@@ -107,8 +105,9 @@ fun PlayerMetadata(
                 MarqueeText(
                     text = title,
                     style = TextStyle(
-                        color = Color.White,
+                        color = PlayerColors.Text,
                         fontSize = 22.sp,
+                        lineHeight = 28.sp,
                         fontWeight = FontWeight.Bold,
                         fontFamily = LocalArchiveTuneFontFamily.current,
                         shadow = SoftTextShadow
@@ -156,8 +155,9 @@ fun PlayerMetadata(
                 MarqueeText(
                     text = artist,
                     style = TextStyle(
-                        color = Color(0xF2FFFFFF),
+                        color = PlayerColors.TextSecondary,
                         fontSize = 16.sp,
+                        lineHeight = 22.sp,
                         fontFamily = LocalArchiveTuneFontFamily.current,
                         shadow = SoftTextShadow
                     ),
@@ -176,7 +176,7 @@ fun PlayerMetadata(
             var lastLikeClickTime by remember { mutableLongStateOf(0L) }
 
             val heartColor by animateColorAsState(
-                targetValue = if (state.isLiked) Color(state.vibrantColor) else Color.White.copy(alpha = 0.6f),
+                targetValue = if (state.isLiked) PlayerColors.accent else PlayerColors.TextSecondary,
                 animationSpec = tween(300),
                 label = "MetadataHeartColor"
             )
@@ -230,7 +230,7 @@ fun PlayerMetadata(
                     painter = painterResource(id = if (state.isLiked) R.drawable.ic_heart_filled else R.drawable.ic_heart_outline),
                     contentDescription = androidx.compose.ui.res.stringResource(if (state.isLiked) R.string.action_remove_like else R.string.action_like),
                     tint = heartColor,
-                    modifier = Modifier.size(30.dp)
+                    modifier = Modifier.size(26.dp)
                 )
             }
 
@@ -272,7 +272,7 @@ fun PlayerMetadata(
                     Icon(
                         painter = painterResource(id = R.drawable.ic_more),
                         contentDescription = androidx.compose.ui.res.stringResource(R.string.more_options),
-                        tint = Color.White.copy(alpha = 0.85f),
+                        tint = PlayerColors.TextSecondary,
                         modifier = Modifier.size(24.dp)
                     )
                 }

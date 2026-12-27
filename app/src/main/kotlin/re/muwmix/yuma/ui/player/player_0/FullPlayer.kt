@@ -50,7 +50,6 @@ fun FullPlayer(
     onSeek: (Float) -> Unit,
     modifier: Modifier = Modifier,
     onSeekStarted: () -> Unit,
-    onBackgroundStyleChanged: (Boolean) -> Unit,
     updateState: UpdateState,
     onOpenSettingsMenu: (PlayerMenuScreen) -> Unit,
     onOpenQueue: () -> Unit = {},
@@ -115,7 +114,6 @@ fun FullPlayer(
                         rootCoordinates = rootCoordinates,
                         queueFractionProvider = queueFractionProvider,
                         onCollapseClick = onCollapseClick,
-                        onBackgroundStyleChanged = onBackgroundStyleChanged,
                         onOpenSettingsMenu = onOpenSettingsMenu,
                         onAction = onAction,
                         onPositionedInRoot = { top, bottom ->
