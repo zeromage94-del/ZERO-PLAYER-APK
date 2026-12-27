@@ -358,10 +358,7 @@
     <string name="low_data_mode_description">Zmniejsza zużycie danych mobilnych poprzez odtwarzanie w niskiej jakości oraz wyłączenie pamięci podręcznej odtwarzania, animacji Canvas i wstępnego ładowania tekstów w tle w sieciach taryfowych</string>
     <string name="queue">Kolejka</string>
     <string name="clear_queue">Wyczyść kolejkę</string>
-    <string name="clear_queue_desc">Zachowaj wyłącznie bieżąco odtwarzany utwór</string>
-    <string name="shuffle_queue_desc">Wymieszaj utwory w kolejce</string>
     <string name="save_as_playlist">Zapisz jako playlistę</string>
-    <string name="save_as_playlist_desc">Zapisz bieżącą kolejkę do playlisty</string>
     <string name="skip_silence">Pomiń ciszę</string>
     <string name="audio_normalization">Normalizacja audio</string>
     <string name="pause_on_device_mute">Wstrzymaj odtwarzanie, gdy głośność urządzenia jest równa 0</string>

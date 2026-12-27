@@ -541,7 +541,6 @@
     <string name="widget_no_recommendations">Belum ada rekomendasi</string>
     <string name="widget_no_recent_songs">Belum ada lagu terbaru</string>
     <string name="save_as_playlist">Simpan sebagai playlist</string>
-    <string name="save_as_playlist_desc">Simpan antrean saat ini ke playlist</string>
     <string name="device_volume_zero_playback_paused">Pemutaran dijeda karena volume perangkat 0. Naikkan volume untuk melanjutkan.</string>
     <string name="add_another_account">Tambah akun lain</string>
     <string name="select_flac_download_folder">Pilih Folder Unduhan FLAC</string>
@@ -573,8 +572,6 @@
     <string name="add_to_playlist_desc">Tambahkan ke playlist kustom</string>
     <string name="add_to_playlist_title">Tambahkan ke playlist</string>
     <string name="track_details_desc">Codec, bitrate, info file</string>
-    <string name="shuffle_queue_desc">Acak lagu dalam antrean</string>
-    <string name="clear_queue_desc">Hanya simpan lagu yang sedang diputar saat ini</string>
     <string name="interface_and_visuals">Antarmuka &amp; visual</string>
     <string name="interface_and_visuals_desc">Gaya buram, cahaya, dan latar belakang</string>
     <string name="random_home_background_on_startup">Latar belakang beranda acak saat aplikasi dibuka</string>
@@ -831,7 +828,6 @@
     <string name="share_as_text">Bagikan sebagai teks</string>
     <string name="share_as_image">Bagikan sebagai gambar</string>
     <string name="max_selection_limit">Batas pilihan maksimal: %1$d</string>
-    <string name="share_selected">Bagikan yang dipilih</string>
     <string name="customize_colors">Sesuaikan warna</string>
     <string name="lyrics_share_layout">Tata letak</string>
     <string name="lyrics_share_layout_square">Persegi</string>

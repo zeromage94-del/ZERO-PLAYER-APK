@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,15 +18,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.isActive
 import re.muwmix.yuma.R
 import re.muwmix.yuma.flaccore.qbdlx.QbdlxTrack
 import re.muwmix.yuma.models.MediaMetadata
+import re.muwmix.yuma.ui.player.player_0.PlayerColors
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.LocalArchiveTuneFontFamily
 import re.muwmix.yuma.viewmodels.QobuzVersionViewModel
@@ -46,10 +48,8 @@ internal fun QobuzVersionMenuContent(
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = stringResource(R.string.qobuz_version_title),
-            color = Color.White,
-            fontSize = 19.sp,
-            fontWeight = FontWeight.Bold,
-            fontFamily = font,
+            style = MaterialTheme.typography.titleLarge,
+            color = PlayerColors.Text,
             modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
         )
         Text(

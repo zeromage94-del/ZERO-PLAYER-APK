@@ -19,9 +19,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.flow.map
 import re.muwmix.yuma.R
-import re.muwmix.yuma.lyrics.model.LyricsEntry
 import re.muwmix.yuma.lyrics.language.Romanizer.providedTranslationTextForEntry
+import re.muwmix.yuma.lyrics.model.LyricsEntry
 import re.muwmix.yuma.models.MediaMetadata
 
 @Stable
@@ -32,7 +33,7 @@ internal class LyricsSelectionState(
     val plainLyrics: PlainLyrics,
     val toggleSelectedLine: (String) -> Unit,
     val dismissSelection: () -> Unit,
-    val shareSelectedLyrics: () -> Unit,
+    val shareSelectedLyrics: (asImage: Boolean) -> Unit,
     val onPlainLineClicked: (String) -> Unit,
     val onPlainLinePressed: (String) -> Unit,
     val onYumaLinePressed: (YumaLyricsLine) -> Unit,
@@ -49,7 +50,7 @@ internal fun rememberLyricsSelectionState(
     showTranslations: Boolean,
     yumaDocument: YumaLyricsDocument = YumaLyricsDocument(emptyList()),
     maxSelectionLimit: Int = 5,
-    onShareLyrics: (Triple<String, String, String>) -> Unit,
+    onShareLyrics: (data: Triple<String, String, String>, asImage: Boolean) -> Unit,
 ): LyricsSelectionState {
     var isSelectionModeActive by rememberSaveable { mutableStateOf(false) }
     val selectedLineKeys = remember { mutableStateListOf<String>() }
@@ -130,9 +131,9 @@ internal fun rememberLyricsSelectionState(
             }
         }
 
-    val shareSelectedLyrics: () -> Unit =
+    val shareSelectedLyrics: (asImage: Boolean) -> Unit =
         remember(mediaMetadata, selectionLines, selectedLineKeySet) {
-            {
+            { asImage ->
                 val metadata = mediaMetadata
                 if (metadata != null) {
                     val selectedLyricsText =
@@ -146,6 +147,7 @@ internal fun rememberLyricsSelectionState(
                                 metadata.title,
                                 metadata.artists.joinToString { it.name },
                             ),
+                            asImage,
                         )
                     }
                 }

@@ -6,9 +6,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import re.muwmix.yuma.R
+import re.muwmix.yuma.ui.player.player_0.PlayerMenuTitle
 import re.muwmix.yuma.ui.player.player_0.buttons.PlayerAction
 import re.muwmix.yuma.ui.state.PlayerUiState
 import re.muwmix.yuma.ui.theme.LocalArchiveTuneFontFamily
@@ -47,14 +48,7 @@ internal fun LyricsMenuEdit(
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
     ) {
-        Text(
-            text = stringResource(R.string.edit_lyrics),
-            color = Color.White,
-            fontSize = 19.sp,
-            fontWeight = FontWeight.Bold,
-            fontFamily = font,
-            modifier = Modifier.padding(start = 4.dp, bottom = 16.dp)
-        )
+        PlayerMenuTitle(stringResource(R.string.edit_lyrics))
 
         OutlinedTextField(
             value = state.lyricsEditText,
@@ -65,7 +59,7 @@ internal fun LyricsMenuEdit(
                 .height(280.dp)
                 .focusRequester(focusRequester),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = Color(state.vibrantColor),
+                focusedBorderColor = MaterialTheme.colorScheme.primary,
                 unfocusedBorderColor = Color.White.copy(alpha = 0.2f),
             )
         )
@@ -80,7 +74,7 @@ internal fun LyricsMenuEdit(
                 onAction(PlayerAction.SaveLyrics(state.lyricsEditText))
                 onBack()
             }) {
-                Text(stringResource(R.string.action_save), color = Color(state.vibrantColor), fontWeight = FontWeight.Bold, fontFamily = font)
+                Text(stringResource(R.string.action_save), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontFamily = font)
             }
         }
     }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -25,14 +26,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import re.muwmix.yuma.R
 import re.muwmix.yuma.lyrics.language.LyricsTranslator
 import re.muwmix.yuma.playback.audio.AudioOutputs
+import re.muwmix.yuma.ui.player.player_0.PlayerMenuTitle
 import re.muwmix.yuma.ui.player.player_0.buttons.PlayerAction
 import re.muwmix.yuma.ui.state.LyricsOutput
 import re.muwmix.yuma.ui.state.PlayerUiState
 import re.muwmix.yuma.ui.theme.LocalArchiveTuneFontFamily
-import kotlin.math.roundToInt
 
 @Composable
 internal fun LyricsMenuSyncOffset(
@@ -52,19 +54,12 @@ internal fun LyricsMenuSyncOffset(
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
     ) {
-        Text(
-            text = stringResource(R.string.sync_offset),
-            color = Color.White,
-            fontSize = 19.sp,
-            fontWeight = FontWeight.Bold,
-            fontFamily = font,
-            modifier = Modifier.padding(start = 4.dp, bottom = 16.dp)
-        )
+        PlayerMenuTitle(stringResource(R.string.sync_offset))
 
         OffsetSlider(
             label = stringResource(R.string.lyrics_offset_this_song),
             offsetMs = tempOffset,
-            accent = Color(state.vibrantColor),
+            accent = MaterialTheme.colorScheme.primary,
             onOffsetChange = { tempOffset = it },
         )
 
@@ -73,7 +68,7 @@ internal fun LyricsMenuSyncOffset(
         OffsetSlider(
             label = stringResource(R.string.lyrics_offset_this_output, outputName(state.lyricsOutput)),
             offsetMs = tempOutputOffset,
-            accent = Color(state.vibrantColor),
+            accent = MaterialTheme.colorScheme.primary,
             onOffsetChange = { tempOutputOffset = it },
         )
         Text(
@@ -102,7 +97,7 @@ internal fun LyricsMenuSyncOffset(
                     onAction(PlayerAction.SetLyricsOutputOffset(tempOutputOffset))
                     onBack()
                 }) {
-                    Text(stringResource(R.string.action_apply), color = Color(state.vibrantColor), fontWeight = FontWeight.Bold, fontFamily = font)
+                    Text(stringResource(R.string.action_apply), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontFamily = font)
                 }
             }
         }

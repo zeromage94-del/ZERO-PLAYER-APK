@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.StateFlow
 import re.muwmix.yuma.constants.FloatingToolbarHorizontalPadding
@@ -52,7 +53,7 @@ internal fun UnifiedPlayerSheetLayers(
     onAction: (PlayerAction) -> Unit,
     onCloseLyricsClick: () -> Unit,
     onCloseQueueClick: () -> Unit = {},
-    onMoreQueueClick: () -> Unit = {},
+    onSaveQueueClick: () -> Unit = {},
     onOpenQueue: () -> Unit = {},
     onMoreLyricsClick: () -> Unit,
     onSearchLyricsClick: () -> Unit,
@@ -198,7 +199,7 @@ internal fun UnifiedPlayerSheetLayers(
                     queueFractionProvider = queueFractionProvider,
                     onAction = onAction,
                     onCloseQueueClick = onCloseQueueClick,
-                    onMoreQueueClick = onMoreQueueClick,
+                    onSaveQueueClick = onSaveQueueClick,
                     dragHandler = dragHandler,
                 )
             }

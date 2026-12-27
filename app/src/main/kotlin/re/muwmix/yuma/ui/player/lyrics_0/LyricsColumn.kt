@@ -22,7 +22,7 @@ import re.muwmix.yuma.ui.player.player_0.buttons.PlayerAction
 import re.muwmix.yuma.ui.state.PlayerUiState
 
 @Composable
-fun LyricsColumn(
+internal fun LyricsColumn(
     state: PlayerUiState,
     animateProgressProvider: () -> Float,
     playbackProgress: StateFlow<Long>,
@@ -32,7 +32,6 @@ fun LyricsColumn(
     modifier: Modifier = Modifier,
     lazyListState: LazyListState = rememberLazyListState(),
     onAction: (PlayerAction) -> Unit,
-    onLineClick: (Long) -> Unit,
     onSeek: (Float) -> Unit,
     onSeekStarted: () -> Unit
 ) {
@@ -60,8 +59,8 @@ fun LyricsColumn(
             animateProgressProvider = animateProgressProvider,
             playbackProgress = playbackProgress,
             onSearchClick = onSearchClick,
+            onMoreClick = onMoreClick,
             lazyListState = lazyListState,
-            onLineClick = onLineClick,
             onAction = onAction,
             onSeek = onSeek,
             onSeekStarted = onSeekStarted,

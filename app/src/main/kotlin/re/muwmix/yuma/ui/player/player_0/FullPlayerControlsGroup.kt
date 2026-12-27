@@ -26,13 +26,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.coerceAtLeast
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.StateFlow
 import re.muwmix.yuma.ui.component.LikeBurstState
@@ -132,7 +133,7 @@ internal fun FullPlayerControlsGroup(
     likeBurst: LikeBurstState? = null,
     modifier: Modifier = Modifier,
     rootHeightPx: Float = 0f,
-    capsuleHeaderHeightPx: Float = 0f,
+    overlayHeaderHeightPx: Float = 0f,
     toolbarBottomInRootPx: Float = 0f,
     rootCoordinates: LayoutCoordinates? = null,
     onBadgeClick: () -> Unit = {},
@@ -152,12 +153,12 @@ internal fun FullPlayerControlsGroup(
     var b0Px by remember { mutableFloatStateOf(0f) }
 
     val layoutInfo = remember(
-        rootHeightPx, capsuleHeaderHeightPx, toolbarBottomInRootPx,
+        rootHeightPx, overlayHeaderHeightPx, toolbarBottomInRootPx,
         m0Px, b0Px, transportLiftPx, gapGPx
     ) {
         computeCompactedControlsLayout(
             rootHeight = rootHeightPx,
-            capsuleHeaderHeight = capsuleHeaderHeightPx,
+            capsuleHeaderHeight = overlayHeaderHeightPx,
             toolbarBottom = toolbarBottomInRootPx,
             m0 = m0Px,
             b0 = b0Px,

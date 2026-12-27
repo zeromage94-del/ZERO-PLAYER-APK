@@ -11,6 +11,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.State
+import androidx.compose.ui.unit.coerceAtLeast
+import androidx.compose.ui.unit.coerceIn
 
 @Immutable
 internal data class CoverKinematics(
@@ -43,7 +45,7 @@ internal fun calculateCoverKinematics(
     cardTopInRoot: Float,
     toolbarTopInRoot: Float,
     rootHeightPx: Float,
-    capsuleHeaderHeightPx: Float,
+    overlayHeaderHeightPx: Float,
     extraLiftPx: Float,
     gapPx: Float,
 ): CoverKinematics {
@@ -64,7 +66,7 @@ internal fun calculateCoverKinematics(
     val peekProgress = (q / 0.45f).coerceIn(0f, 1f)
     val coverHeight = cardWidthPx * targetScale
 
-    val queueTravel = (rootHeightPx - capsuleHeaderHeightPx).coerceAtLeast(0f)
+    val queueTravel = (rootHeightPx - overlayHeaderHeightPx).coerceAtLeast(0f)
     val queuePeekTop = rootHeightPx - 0.45f * queueTravel
 
     val peekTop = minOf(
@@ -89,8 +91,8 @@ internal fun calculateCoverKinematics(
         val translationY = coverTop - cardTopInRoot
 
         val coverBottom = coverTop + coverHeight
-        val exitBottom = capsuleHeaderHeightPx - gapPx
-        val fadeDistance = capsuleHeaderHeightPx.coerceAtLeast(1f)
+        val exitBottom = overlayHeaderHeightPx - gapPx
+        val fadeDistance = overlayHeaderHeightPx.coerceAtLeast(1f)
         val alpha = ((coverBottom - exitBottom) / fadeDistance).coerceIn(0f, 1f)
 
         CoverKinematics(

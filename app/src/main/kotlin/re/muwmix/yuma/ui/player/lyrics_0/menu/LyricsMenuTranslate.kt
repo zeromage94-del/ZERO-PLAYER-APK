@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
@@ -39,12 +40,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import re.muwmix.yuma.R
-import re.muwmix.yuma.ui.component.YumaDropdownMenu
-import re.muwmix.yuma.ui.component.YumaDropdownMenuItem
 import re.muwmix.yuma.constants.AiApiValidationStatus
 import re.muwmix.yuma.constants.AiApiValidationStatusKey
 import re.muwmix.yuma.constants.GeminiApiKeyEncryptedKey
 import re.muwmix.yuma.constants.OpenRouterApiKeyEncryptedKey
+import re.muwmix.yuma.ui.component.YumaDropdownMenu
+import re.muwmix.yuma.ui.component.YumaDropdownMenuItem
+import re.muwmix.yuma.ui.player.player_0.PlayerMenuTitle
 import re.muwmix.yuma.ui.player.player_0.buttons.PlayerAction
 import re.muwmix.yuma.ui.state.PlayerUiState
 import re.muwmix.yuma.ui.theme.LocalArchiveTuneFontFamily
@@ -82,6 +84,10 @@ internal fun LyricsMenuTranslate(
     }
 
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val languageNames = remember(languages, configuration) {
+        val locale = configuration.locales.takeUnless { it.isEmpty }?.get(0) ?: java.util.Locale.getDefault()
+        languages.associate { it.code to it.localizedName(locale) }
+    }
     LaunchedEffect(languages, state.lyricsTranslateLanguage, configuration) {
         if (languages.isEmpty()) return@LaunchedEffect
         val locale = configuration.locales.takeUnless { it.isEmpty }?.get(0)
@@ -104,14 +110,7 @@ internal fun LyricsMenuTranslate(
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
     ) {
-        Text(
-            text = stringResource(R.string.translate_lyrics),
-            color = Color.White,
-            fontSize = 19.sp,
-            fontWeight = FontWeight.Bold,
-            fontFamily = font,
-            modifier = Modifier.padding(start = 4.dp, bottom = 16.dp)
-        )
+        PlayerMenuTitle(stringResource(R.string.translate_lyrics))
 
         if (state.isAiTranslating || state.isStandardTranslating) {
             Box(
@@ -120,7 +119,7 @@ internal fun LyricsMenuTranslate(
                     .height(150.dp),
                 contentAlignment = Alignment.Center
             ) {
-                CircularProgressIndicator(color = Color(state.vibrantColor))
+                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
             }
         } else {
             if (state.aiTranslationError != null) {
@@ -152,8 +151,8 @@ internal fun LyricsMenuTranslate(
                             useAi = it
                         },
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color(state.vibrantColor),
-                            checkedTrackColor = Color(state.vibrantColor).copy(alpha = 0.5f)
+                            checkedThumbColor = MaterialTheme.colorScheme.primary,
+                            checkedTrackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
                         )
                     )
                 }
@@ -168,7 +167,7 @@ internal fun LyricsMenuTranslate(
 
             Box(modifier = Modifier.fillMaxWidth()) {
                 OutlinedTextField(
-                    value = selectedLang?.name ?: stringResource(R.string.select_language),
+                    value = selectedLang?.let { languageNames[it.code] } ?: stringResource(R.string.select_language),
                     onValueChange = {},
                     readOnly = true,
                     trailingIcon = {
@@ -185,7 +184,7 @@ internal fun LyricsMenuTranslate(
                         .fillMaxWidth()
                         .clickable { langExpanded = true },
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Color(state.vibrantColor),
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
                         unfocusedBorderColor = Color.White.copy(alpha = 0.2f),
                     )
                 )
@@ -203,9 +202,9 @@ internal fun LyricsMenuTranslate(
                         .fillMaxWidth(0.8f)
                         .heightIn(max = 280.dp)
                 ) {
-                    languages.forEach { lang ->
+                    languages.sortedBy { languageNames[it.code] }.forEach { lang ->
                         YumaDropdownMenuItem(
-                            text = lang.name,
+                            text = languageNames[lang.code] ?: lang.name,
                             selected = state.lyricsTranslateLanguage == lang.code,
                             onClick = {
                                 onAction(PlayerAction.UpdateTranslateLanguage(lang.code))
@@ -233,7 +232,7 @@ internal fun LyricsMenuTranslate(
                 ) {
                     Text(
                         text = stringResource(R.string.action_translate),
-                        color = if (canTranslate) Color(state.vibrantColor) else Color.White.copy(alpha = 0.35f),
+                        color = if (canTranslate) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.35f),
                         fontWeight = FontWeight.Bold,
                         fontFamily = font
                     )
@@ -241,4 +240,10 @@ internal fun LyricsMenuTranslate(
             }
         }
     }
+}
+
+/** Nome do idioma na língua do aparelho; se ele não souber, o nome que veio na lista. */
+private fun re.muwmix.yuma.utils.TranslatorLang.localizedName(locale: java.util.Locale): String {
+    val localized = java.util.Locale.forLanguageTag(code).getDisplayName(locale)
+    return if (localized.isBlank() || localized == code) name else localized.replaceFirstChar { it.titlecase(locale) }
 }

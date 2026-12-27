@@ -2,7 +2,6 @@ package re.muwmix.yuma.ui.player.player_0.sheets
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,6 +35,8 @@ import coil3.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import re.muwmix.yuma.R
 import re.muwmix.yuma.constants.ArtistSeparatorsKey
@@ -43,8 +44,9 @@ import re.muwmix.yuma.db.entities.Artist
 import re.muwmix.yuma.db.entities.ArtistEntity
 import re.muwmix.yuma.innertube.YouTube
 import re.muwmix.yuma.models.MediaMetadata
-import re.muwmix.yuma.ui.component.YumaPopupSheet
 import re.muwmix.yuma.ui.main.LocalDatabase
+import re.muwmix.yuma.ui.player.player_0.PlayerMenuSheet
+import re.muwmix.yuma.ui.player.player_0.PlayerMenuTitle
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.LocalArchiveTuneFontFamily
 import re.muwmix.yuma.ui.theme.LocalYumaColors
@@ -80,17 +82,11 @@ internal fun PlayerArtistChoiceSheet(
         }.filter { !it.id.isNullOrBlank() }.distinctBy { it.name }
     }
 
-    YumaPopupSheet(
+    PlayerMenuSheet(
         visible = isVisible && splitArtists.isNotEmpty(),
         onDismiss = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
-        Text(
-            text = stringResource(R.string.artists),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
-        )
+        PlayerMenuTitle(stringResource(R.string.artists))
 
         splitArtists.forEachIndexed { index, artist ->
             if (index > 0) {

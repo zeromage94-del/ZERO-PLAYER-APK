@@ -1,11 +1,22 @@
 package re.muwmix.yuma.ui.player.player_0.sett
 
+import android.content.Intent
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.rounded.ThumbDown
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -15,10 +26,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import android.content.Intent
 import androidx.compose.ui.platform.LocalContext
-import re.muwmix.yuma.MainActivity
-import re.muwmix.yuma.ui.navigation.SettingsRoutes
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -26,12 +34,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.isActive
+import re.muwmix.yuma.MainActivity
 import re.muwmix.yuma.R
-import re.muwmix.yuma.ui.menu.rememberSpotifyVersionTarget
 import re.muwmix.yuma.car.CarMode
 import re.muwmix.yuma.constants.EnableLosslessKey
 import re.muwmix.yuma.ui.main.LocalPlayerConnection
 import re.muwmix.yuma.ui.main.LocalSnackbarHostState
+import re.muwmix.yuma.ui.menu.rememberSpotifyVersionTarget
+import re.muwmix.yuma.ui.navigation.SettingsRoutes
 import re.muwmix.yuma.ui.player.player_0.buttons.PlayerAction
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.state.PlayerUiState
@@ -103,7 +114,6 @@ fun SettingsMenuContent(
                 iconRes = R.drawable.ic_sleep_timer,
                 timerText = sleepTimerText,
                 isActive = sleepTimerText != null,
-                vibrantColor = Color(state.vibrantColor),
                 onClick = onNavigateToSleepTimer,
                 modifier = Modifier.weight(1f)
             )
@@ -141,7 +151,7 @@ fun SettingsMenuContent(
                     Icon(
                         imageVector = if (isDisliked) Icons.Rounded.ThumbDown else Icons.Outlined.ThumbDown,
                         contentDescription = stringResource(if (isDisliked) R.string.remove_dislike else R.string.dislike),
-                        tint = if (isDisliked) Color(state.vibrantColor) else Color.White.copy(alpha = SettingsDimensions.YumaRowIconAlpha),
+                        tint = if (isDisliked) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = SettingsDimensions.YumaRowIconAlpha),
                         modifier = Modifier.size(24.dp),
                     )
                 }

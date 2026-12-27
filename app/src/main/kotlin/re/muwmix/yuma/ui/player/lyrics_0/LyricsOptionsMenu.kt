@@ -10,31 +10,24 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import re.muwmix.yuma.R
-import re.muwmix.yuma.ui.component.YumaPopupSheet
 import re.muwmix.yuma.ui.player.lyrics_0.menu.LyricsMenuEdit
 import re.muwmix.yuma.ui.player.lyrics_0.menu.LyricsMenuMain
 import re.muwmix.yuma.ui.player.lyrics_0.menu.LyricsMenuProviders
 import re.muwmix.yuma.ui.player.lyrics_0.menu.LyricsMenuSyncOffset
 import re.muwmix.yuma.ui.player.lyrics_0.menu.LyricsMenuTranslate
+import re.muwmix.yuma.ui.player.player_0.PlayerMenuSheet
 import re.muwmix.yuma.ui.player.player_0.buttons.LyricsMenuScreen
 import re.muwmix.yuma.ui.player.player_0.buttons.PlayerAction
 import re.muwmix.yuma.ui.state.PlayerUiState
-import re.muwmix.yuma.ui.theme.LocalYumaColors
-import re.muwmix.yuma.ui.theme.darkYumaColorScheme
 
 @Composable
 fun LyricsOptionsMenu(
@@ -80,12 +73,10 @@ fun LyricsOptionsMenu(
         }
     }
 
-    YumaPopupSheet(
+    PlayerMenuSheet(
         visible = isVisible,
         onDismiss = onDismiss,
         modifier = modifier,
-        containerColor = Color(state.darkMutedColor).copy(alpha = 1f),
-        contentColor = Color.White,
         onDismissFinished = {
             currentScreen = LyricsMenuScreen.MAIN
         },
@@ -94,55 +85,47 @@ fun LyricsOptionsMenu(
             currentScreen = LyricsMenuScreen.MAIN
         }
 
-        val darkScheme = darkColorScheme()
-        MaterialTheme(colorScheme = darkScheme) {
-            CompositionLocalProvider(
-                LocalContentColor provides Color.White,
-                LocalYumaColors provides darkYumaColorScheme(darkScheme),
-            ) {
-                AnimatedContent(
-                    targetState = currentScreen,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f, fill = false),
-                    transitionSpec = {
-                        if (targetState != LyricsMenuScreen.MAIN) {
-                            (slideInHorizontally { it } + fadeIn()) togetherWith (slideOutHorizontally { -it } + fadeOut())
-                        } else {
-                            (slideInHorizontally { -it } + fadeIn()) togetherWith (slideOutHorizontally { it } + fadeOut())
-                        }.using(SizeTransform(clip = true))
-                    },
-                    label = "LyricsMenuTransition"
-                ) { screen ->
-                    when (screen) {
-                        LyricsMenuScreen.MAIN -> LyricsMenuMain(
-                            state = state,
-                            onAction = onAction,
-                            onDismiss = onDismiss,
-                            onNavigateTo = { currentScreen = it }
-                        )
-                        LyricsMenuScreen.EDIT -> LyricsMenuEdit(
-                            state = state,
-                            onAction = onAction,
-                            onBack = { currentScreen = LyricsMenuScreen.MAIN }
-                        )
-                        LyricsMenuScreen.TRANSLATE -> LyricsMenuTranslate(
-                            state = state,
-                            onAction = onAction,
-                            onBack = { currentScreen = LyricsMenuScreen.MAIN }
-                        )
-                        LyricsMenuScreen.SYNC_OFFSET -> LyricsMenuSyncOffset(
-                            state = state,
-                            onAction = onAction,
-                            onBack = { currentScreen = LyricsMenuScreen.MAIN }
-                        )
-                        LyricsMenuScreen.PROVIDERS -> LyricsMenuProviders(
-                            state = state,
-                            onAction = onAction,
-                            onBack = { currentScreen = LyricsMenuScreen.MAIN }
-                        )
-                    }
-                }
+        AnimatedContent(
+            targetState = currentScreen,
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f, fill = false),
+            transitionSpec = {
+                if (targetState != LyricsMenuScreen.MAIN) {
+                    (slideInHorizontally { it } + fadeIn()) togetherWith (slideOutHorizontally { -it } + fadeOut())
+                } else {
+                    (slideInHorizontally { -it } + fadeIn()) togetherWith (slideOutHorizontally { it } + fadeOut())
+                }.using(SizeTransform(clip = true))
+            },
+            label = "LyricsMenuTransition"
+        ) { screen ->
+            when (screen) {
+                LyricsMenuScreen.MAIN -> LyricsMenuMain(
+                    state = state,
+                    onAction = onAction,
+                    onDismiss = onDismiss,
+                    onNavigateTo = { currentScreen = it }
+                )
+                LyricsMenuScreen.EDIT -> LyricsMenuEdit(
+                    state = state,
+                    onAction = onAction,
+                    onBack = { currentScreen = LyricsMenuScreen.MAIN }
+                )
+                LyricsMenuScreen.TRANSLATE -> LyricsMenuTranslate(
+                    state = state,
+                    onAction = onAction,
+                    onBack = { currentScreen = LyricsMenuScreen.MAIN }
+                )
+                LyricsMenuScreen.SYNC_OFFSET -> LyricsMenuSyncOffset(
+                    state = state,
+                    onAction = onAction,
+                    onBack = { currentScreen = LyricsMenuScreen.MAIN }
+                )
+                LyricsMenuScreen.PROVIDERS -> LyricsMenuProviders(
+                    state = state,
+                    onAction = onAction,
+                    onBack = { currentScreen = LyricsMenuScreen.MAIN }
+                )
             }
         }
     }

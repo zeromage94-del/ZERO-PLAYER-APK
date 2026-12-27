@@ -615,7 +615,6 @@
     <string name="share_as_text">שתף כטקסט</string>
     <string name="share_as_image">שתף כתמונה</string>
     <string name="max_selection_limit">מגבלת בחירה מקסימלית: %1$d</string>
-    <string name="share_selected">שתף את הנבחרים</string>
     <string name="customize_colors">התאמה אישית של צבעים</string>
     <string name="lyrics_share_layout">פריסה</string>
     <string name="lyrics_share_layout_square">ריבוע</string>

@@ -1,20 +1,31 @@
 package re.muwmix.yuma.ui.player.player_0.sett
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.isActive
 import re.muwmix.yuma.R
+import re.muwmix.yuma.ui.player.player_0.PlayerColors
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.LocalArchiveTuneFontFamily
 import re.muwmix.yuma.ui.theme.LocalYumaColors
@@ -53,7 +64,7 @@ fun CompactMenuRow(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 44.dp)
+            .heightIn(min = 56.dp)
             .yumaCombinedClickable(onClick = onClick)
             .yumaGlassCard(
                 shape = shape,
@@ -78,8 +89,8 @@ fun CompactMenuRow(
             } else if (iconResId != null) {
                 Icon(
                     painter = painterResource(id = iconResId),
-                    contentDescription = title,
-                    tint = if (isActive) activeIconTint else Color.White.copy(alpha = SettingsDimensions.YumaRowIconAlpha),
+                    contentDescription = null,
+                    tint = if (isActive) activeIconTint else PlayerColors.TextSecondary,
                     modifier = Modifier.size(SettingsDimensions.RowIconInnerSize)
                 )
             }
@@ -89,7 +100,7 @@ fun CompactMenuRow(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    color = if (isActive) activeIconTint else Color.White,
+                    color = if (isActive) activeIconTint else PlayerColors.Text,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     fontFamily = LocalArchiveTuneFontFamily.current
@@ -97,9 +108,9 @@ fun CompactMenuRow(
                 Spacer(modifier = Modifier.height(1.dp))
                 Text(
                     text = subtitle,
-                    color = Color.White.copy(alpha = SettingsDimensions.YumaRowSubtitleAlpha),
-                    fontSize = 11.sp,
-                    lineHeight = 13.sp,
+                    color = PlayerColors.TextSecondary,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
                     fontFamily = LocalArchiveTuneFontFamily.current
                 )
             }
@@ -121,13 +132,12 @@ internal fun MenuRowButton(
     iconRes: Int,
     timerText: String? = null,
     isActive: Boolean = false,
-    vibrantColor: Color = Color.Transparent,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val contentColor = if (isActive && vibrantColor.luminance() > 0.5f) Color.Black else Color.White
+    val contentColor = if (isActive) MaterialTheme.colorScheme.onPrimary else PlayerColors.Text
     val colors = LocalYumaColors.current
-    val backgroundColor = if (isActive) vibrantColor else colors.glassBackground
+    val backgroundColor = if (isActive) MaterialTheme.colorScheme.primary else colors.glassBackground
     val borderColor = if (isActive) Color.Transparent else colors.glassBorder
 
     Box(
@@ -154,7 +164,7 @@ internal fun MenuRowButton(
             Icon(
                 painter = painterResource(id = iconRes),
                 contentDescription = null,
-                tint = if (isActive) contentColor else Color.White.copy(alpha = SettingsDimensions.YumaRowIconAlpha),
+                tint = if (isActive) contentColor else PlayerColors.TextSecondary,
                 modifier = Modifier.size(24.dp)
             )
         }

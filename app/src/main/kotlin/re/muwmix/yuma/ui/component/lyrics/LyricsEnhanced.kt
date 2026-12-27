@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,8 +38,10 @@ import re.muwmix.yuma.LocalAnimationsDisabled
 import re.muwmix.yuma.constants.AppLanguageKey
 import re.muwmix.yuma.constants.SYSTEM_DEFAULT
 import re.muwmix.yuma.ui.ParsedLyricsState
-import re.muwmix.yuma.ui.main.LocalPlayerConnection
+import re.muwmix.yuma.ui.component.LyricsShareImageDialog
+import re.muwmix.yuma.ui.component.LyricsSharePayload
 import re.muwmix.yuma.ui.component.shareLyricsAsText
+import re.muwmix.yuma.ui.main.LocalPlayerConnection
 import re.muwmix.yuma.utils.rememberPreference
 
 val LocalParsedLyrics = staticCompositionLocalOf<StateFlow<ParsedLyricsState>?> { null }
@@ -54,6 +57,8 @@ fun LyricsEnhanced(
     isLyricsVisible: Boolean = true,
     lazyListState: LazyListState? = null,
     bottomOverlayPadding: Dp = 0.dp,
+    onRetry: () -> Unit = {},
+    onOpenOptions: () -> Unit = {},
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
     val player = playerConnection.player
@@ -69,9 +74,7 @@ fun LyricsEnhanced(
         lyricsLineBlurOverride = lyricsLineBlurOverride,
     )
 
-    var showShareDialog by remember { mutableStateOf(false) }
-    var shareDialogData by remember { mutableStateOf<Triple<String, String, String>?>(null) }
-    var showShareImageDialog by remember { mutableStateOf(false) }
+    var shareImageData by remember { mutableStateOf<Triple<String, String, String>?>(null) }
 
     val parsedLyricsFlow = LocalParsedLyrics.current
     val fallbackParsedLyrics = remember { MutableStateFlow(ParsedLyricsState()) }
@@ -149,9 +152,16 @@ fun LyricsEnhanced(
             isSynced = isSynced,
             showTranslations = showTranslations,
             yumaDocument = yumaDocument,
-            onShareLyrics = { data ->
-                shareDialogData = data
-                showShareDialog = true
+            onShareLyrics = { data, asImage ->
+                if (asImage) {
+                    shareImageData = data
+                } else {
+                    shareLyricsAsText(
+                        context = context,
+                        payload = LyricsSharePayload(data.first, data.second, data.third),
+                        songId = mediaMetadata?.id,
+                    )
+                }
             },
         )
 
@@ -222,6 +232,8 @@ fun LyricsEnhanced(
         },
         onYumaLineLongPress = selectionState.onYumaLinePressed,
         bottomOverlayPadding = bottomOverlayPadding,
+        onRetry = onRetry,
+        onOpenOptions = onOpenOptions,
         modifier = modifier,
     )
 
@@ -231,27 +243,15 @@ fun LyricsEnhanced(
             selectedLineKeys = selectionState.selectedLineKeySet,
             onToggleLine = selectionState.toggleSelectedLine,
             onDismissRequest = selectionState.dismissSelection,
-            onShareSelected = selectionState.shareSelectedLyrics,
+            onShare = selectionState.shareSelectedLyrics,
         )
     }
 
-    LyricsShareChoiceDialog(
-        showShareDialog = showShareDialog,
-        onDismissShareDialog = { showShareDialog = false },
-        showShareImageDialog = showShareImageDialog,
-        onDismissShareImageDialog = { showShareImageDialog = false },
-        shareDialogData = shareDialogData,
-        mediaMetadata = mediaMetadata,
-        onShareText = { payload ->
-            shareLyricsAsText(
-                context = context,
-                payload = payload,
-                songId = mediaMetadata?.id,
-            )
-        },
-        onOpenShareImage = { data ->
-            shareDialogData = data
-            showShareImageDialog = true
-        },
-    )
+    shareImageData?.let { (lyricsText, songTitle, artists) ->
+        LyricsShareImageDialog(
+            mediaMetadata = mediaMetadata,
+            payload = LyricsSharePayload(lyricsText, songTitle, artists),
+            onDismissRequest = { shareImageData = null },
+        )
+    }
 }

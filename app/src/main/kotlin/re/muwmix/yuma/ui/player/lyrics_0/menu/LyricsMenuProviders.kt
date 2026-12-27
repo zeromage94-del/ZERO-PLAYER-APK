@@ -18,7 +18,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -46,6 +46,7 @@ import re.muwmix.yuma.ui.screens.settings.displayName
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.state.PlayerUiState
 import re.muwmix.yuma.ui.theme.LocalArchiveTuneFontFamily
+import re.muwmix.yuma.ui.theme.ZeroRadius
 import re.muwmix.yuma.utils.rememberPreference
 
 @Composable
@@ -126,10 +127,8 @@ internal fun LyricsMenuProviders(
         ) {
             Text(
                 text = stringResource(R.string.lyrics_provider),
+                style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 19.sp,
-                fontWeight = FontWeight.Bold,
-                fontFamily = font,
                 modifier = Modifier
                     .weight(1f)
                     .padding(start = 4.dp)
@@ -204,13 +203,13 @@ internal fun LyricsMenuProviders(
                             )
                         } else if (providerState.syncKind != LyricsSyncKind.NONE) {
                             val badgeLabel = when (providerState.syncKind) {
-                                LyricsSyncKind.WORD -> "SYNCED"
-                                LyricsSyncKind.LINE -> "LRC"
-                                else -> "PLAIN"
+                                LyricsSyncKind.WORD -> stringResource(R.string.lyrics_sync_word)
+                                LyricsSyncKind.LINE -> stringResource(R.string.lyrics_sync_line)
+                                else -> stringResource(R.string.lyrics_sync_none)
                             }
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(4.dp))
+                                    .clip(RoundedCornerShape(ZeroRadius.Small))
                                     .background(
                                         when (providerState.syncKind) {
                                             LyricsSyncKind.WORD -> MaterialTheme.colorScheme.primaryContainer
@@ -227,7 +226,7 @@ internal fun LyricsMenuProviders(
                                         LyricsSyncKind.LINE -> MaterialTheme.colorScheme.onSecondaryContainer
                                         else -> MaterialTheme.colorScheme.onSurfaceVariant
                                     },
-                                    fontSize = 10.sp,
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     fontFamily = font,
                                 )

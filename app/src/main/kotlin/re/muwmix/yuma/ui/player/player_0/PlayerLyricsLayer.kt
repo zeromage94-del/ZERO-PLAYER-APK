@@ -62,60 +62,57 @@ internal fun PlayerLyricsLayer(
         )
     }
 
+    PlayerOverlayTheme {
+        PlayerOverlaySheet(
+            fractionProvider = lyricsFractionProvider,
+            containerColor = Color.Transparent,
+            modifier = modifier,
+            headerContent = {
+                val isHeaderVisible by remember {
+                    derivedStateOf { lyricsFractionProvider() > 0.05f }
+                }
 
-
-    PlayerOverlaySheet(
-        fractionProvider = lyricsFractionProvider,
-        backgroundColor = Color.Transparent,
-        modifier = modifier,
-        showDragHandle = false,
-        dragHandler = dragHandler,
-        headerContent = {
-            val isHeaderVisible by remember {
-                derivedStateOf { lyricsFractionProvider() > 0.05f }
-            }
-
-            if (isHeaderVisible) {
-                LyricsHeader(
-                    state = state,
-                    animateProgressProvider = lyricsFractionProvider,
-                    onCloseClick = onCloseLyricsClick,
-                    onMoreClick = {
-                        haptics.click()
-                        onMoreLyricsClick()
-                    },
-                    isVisible = true,
-                    modifier = Modifier.align(Alignment.TopCenter),
-                )
-            }
-        },
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .then(
-                    if (lyricsNestedScrollConnection != null) {
-                        Modifier.nestedScroll(lyricsNestedScrollConnection)
-                    } else {
-                        Modifier
-                    }
-                )
+                if (isHeaderVisible) {
+                    LyricsHeader(
+                        state = state,
+                        animateProgressProvider = lyricsFractionProvider,
+                        onCloseClick = onCloseLyricsClick,
+                        onMoreClick = {
+                            haptics.click()
+                            onMoreLyricsClick()
+                        },
+                        isVisible = true,
+                        modifier = Modifier.align(Alignment.TopCenter),
+                    )
+                }
+            },
         ) {
-            CompositionLocalProvider(LocalYumaLyricsScrollState provides yumaScrollState) {
-                LyricsColumn(
-                    state = state,
-                    animateProgressProvider = lyricsFractionProvider,
-                    playbackProgress = playbackProgress,
-                    onCloseClick = onCloseLyricsClick,
-                    onMoreClick = onMoreLyricsClick,
-                    onSearchClick = onSearchLyricsClick,
-                    lazyListState = lyricsListState,
-                    onAction = onAction,
-                    onLineClick = { timeMs -> onSeek(timeMs.toFloat()) },
-                    onSeek = onSeek,
-                    onSeekStarted = onSeekStarted,
-                    modifier = Modifier.fillMaxSize(),
-                )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(
+                        if (lyricsNestedScrollConnection != null) {
+                            Modifier.nestedScroll(lyricsNestedScrollConnection)
+                        } else {
+                            Modifier
+                        }
+                    )
+            ) {
+                CompositionLocalProvider(LocalYumaLyricsScrollState provides yumaScrollState) {
+                    LyricsColumn(
+                        state = state,
+                        animateProgressProvider = lyricsFractionProvider,
+                        playbackProgress = playbackProgress,
+                        onCloseClick = onCloseLyricsClick,
+                        onMoreClick = onMoreLyricsClick,
+                        onSearchClick = onSearchLyricsClick,
+                        lazyListState = lyricsListState,
+                        onAction = onAction,
+                        onSeek = onSeek,
+                        onSeekStarted = onSeekStarted,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
         }
     }

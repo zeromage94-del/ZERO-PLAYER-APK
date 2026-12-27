@@ -1,6 +1,14 @@
 package re.muwmix.yuma.ui.player.player_0.sett
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -15,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import re.muwmix.yuma.R
+import re.muwmix.yuma.ui.player.player_0.PlayerColors
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.LocalArchiveTuneFontFamily
 import re.muwmix.yuma.ui.theme.LocalYumaColors
@@ -66,8 +75,8 @@ fun SettingsMenuRow(
         ) {
             Icon(
                 painter = painterResource(id = iconResId),
-                contentDescription = title,
-                tint = Color.White.copy(alpha = SettingsDimensions.YumaRowIconAlpha),
+                contentDescription = null,
+                tint = PlayerColors.TextSecondary,
                 modifier = Modifier.size(24.dp)
             )
 
@@ -76,7 +85,7 @@ fun SettingsMenuRow(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    color = Color.White,
+                    color = PlayerColors.Text,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
                     fontFamily = LocalArchiveTuneFontFamily.current
@@ -84,9 +93,9 @@ fun SettingsMenuRow(
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = subtitle,
-                    color = Color.White.copy(alpha = SettingsDimensions.YumaRowSubtitleAlpha),
-                    fontSize = 11.sp,
-                    lineHeight = 14.sp,
+                    color = PlayerColors.TextSecondary,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
                     fontFamily = LocalArchiveTuneFontFamily.current
                 )
             }

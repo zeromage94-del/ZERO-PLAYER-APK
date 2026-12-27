@@ -191,10 +191,7 @@
     <string name="audio_quality_low">Низкое (48 kbps)</string>
     <string name="queue">Очередь</string>
     <string name="clear_queue">Очистить очередь</string>
-    <string name="clear_queue_desc">Оставить только текущий трек</string>
-    <string name="shuffle_queue_desc">Перемешать треки в очереди</string>
     <string name="save_as_playlist">Сохранить как плейлист</string>
-    <string name="save_as_playlist_desc">Сохранить текущую очередь в плейлист</string>
     <string name="skip_silence">Пропускать тишину</string>
     <string name="audio_normalization">Нормализация аудио</string>
     <string name="auto_skip_next_on_error">Автоматически включать следующую песню при ошибке</string>
@@ -772,7 +769,6 @@
     <string name="share_as_text">Отправить как текст</string>
     <string name="share_as_image">Отправить как изображение</string>
     <string name="max_selection_limit">Макс. лимит выбора: %1$d</string>
-    <string name="share_selected">Поделиться выбранным</string>
     <string name="customize_colors">Настроить цвета</string>
     <string name="more_options">Доп. настройки</string>
     <string name="remove_from_cache">Удалить с кэша</string>

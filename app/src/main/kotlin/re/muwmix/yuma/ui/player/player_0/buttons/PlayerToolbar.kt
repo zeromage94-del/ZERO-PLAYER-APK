@@ -29,7 +29,7 @@ import re.muwmix.yuma.ui.state.PlayerUiState
 import re.muwmix.yuma.ui.theme.LocalArchiveTuneFontFamily
 import re.muwmix.yuma.ui.utils.bounceClick
 
-private val ToolbarButtonSize = 48.dp
+internal val ToolbarButtonSize = 48.dp
 
 @Composable
 fun PlayerToolbar(
@@ -62,7 +62,7 @@ fun PlayerToolbar(
             modifier = Modifier.padding(horizontal = ToolbarButtonSize + 8.dp),
         )
 
-        ToolbarButton(
+        PlayerToolbarButton(
             iconRes = R.drawable.ic_collapse,
             contentDescription = stringResource(R.string.collapse_player),
             enabled = enabled,
@@ -73,7 +73,7 @@ fun PlayerToolbar(
             modifier = Modifier.align(Alignment.CenterStart),
         )
 
-        ToolbarButton(
+        PlayerToolbarButton(
             iconRes = R.drawable.ic_more,
             contentDescription = stringResource(R.string.more_options),
             enabled = enabled,
@@ -89,7 +89,7 @@ fun PlayerToolbar(
 
 /** De onde a música vem: a playlist ou rádio da fila; sem isso, o álbum. */
 @Composable
-private fun PlayerOrigin(
+internal fun PlayerOrigin(
     state: PlayerUiState,
     enabled: Boolean,
     onOpenOrigin: (String) -> Unit,
@@ -145,7 +145,7 @@ private fun PlayerOrigin(
 }
 
 @Composable
-private fun ToolbarButton(
+internal fun PlayerToolbarButton(
     iconRes: Int,
     contentDescription: String,
     enabled: Boolean,

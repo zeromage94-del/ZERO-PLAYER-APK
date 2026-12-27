@@ -6,17 +6,32 @@
 
 package re.muwmix.yuma.ui.component.lyrics
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -46,6 +61,8 @@ internal fun LyricsDisplayView(
     onYumaSeek: (Long) -> Unit = {},
     onYumaLineLongPress: ((YumaLyricsLine) -> Unit)? = null,
     bottomOverlayPadding: Dp = 0.dp,
+    onRetry: () -> Unit = {},
+    onOpenOptions: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -53,41 +70,18 @@ internal fun LyricsDisplayView(
         modifier = modifier.fillMaxSize().padding(bottom = 12.dp),
     ) {
         when {
-            lyrics == LYRICS_NOT_FOUND -> {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(
-                        text = stringResource(R.string.lyrics_not_found),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = textColor.copy(alpha = 0.6f),
-                        textAlign = TextAlign.Center,
-                    )
-                }
+            (lyrics == null || isParsing) && lyrics != LYRICS_NOT_FOUND -> {
+                ShimmerHost(Modifier.padding(top = 96.dp)) { repeat(6) { TextPlaceholder() } }
             }
 
-            lyrics == null || isParsing -> {
-                ShimmerHost { repeat(6) { TextPlaceholder() } }
-            }
-
-            isSynced && yumaDocument.lines.isEmpty() -> {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(
-                        text = stringResource(R.string.lyrics_not_found),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = textColor.copy(alpha = 0.6f),
-                        textAlign = TextAlign.Center,
-                    )
-                }
-            }
-
-            !isSynced && plainLyrics.items.isEmpty() -> {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(
-                        text = stringResource(R.string.lyrics_not_found),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = textColor.copy(alpha = 0.6f),
-                        textAlign = TextAlign.Center,
-                    )
-                }
+            lyrics == LYRICS_NOT_FOUND ||
+                (isSynced && yumaDocument.lines.isEmpty()) ||
+                (!isSynced && plainLyrics.items.isEmpty()) -> {
+                LyricsNotFound(
+                    onRetry = onRetry,
+                    onOpenOptions = onOpenOptions,
+                    modifier = Modifier.padding(bottom = bottomOverlayPadding),
+                )
             }
 
             !isSynced -> {
@@ -123,6 +117,61 @@ internal fun LyricsDisplayView(
                     modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
                 )
             }
+        }
+    }
+}
+
+/** Sem letra: diz o que houve e oferece buscar de novo ou trocar a fonte. */
+@Composable
+private fun LyricsNotFound(
+    onRetry: () -> Unit,
+    onOpenOptions: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 16.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.lyrics),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .padding(bottom = 8.dp)
+                .size(72.dp)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)
+                .padding(20.dp),
+        )
+        Text(
+            text = stringResource(R.string.lyrics_not_found),
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
+        )
+        Text(
+            text = stringResource(R.string.lyrics_not_found_hint),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        Button(
+            onClick = onRetry,
+            modifier = Modifier
+                .padding(top = 8.dp)
+                .heightIn(min = 48.dp),
+        ) {
+            Text(stringResource(R.string.refetch))
+        }
+        TextButton(onClick = onOpenOptions, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text(
+                text = stringResource(R.string.lyrics_options),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

@@ -526,10 +526,7 @@
     <string name="settings_section_about">Acerca de y sistema</string>
     <string name="audio_quality_highest">Máxima (256 kbps)</string>
     <string name="clear_queue">Vaciar cola</string>
-    <string name="clear_queue_desc">Conservar solo la canción que se está reproduciendo</string>
-    <string name="shuffle_queue_desc">Aleatorizar las canciones de la cola</string>
     <string name="save_as_playlist">Guardar como lista de reproducción</string>
-    <string name="save_as_playlist_desc">Guardar la cola actual como lista de reproducción</string>
     <string name="system_equalizer_not_found">No se ha encontrado ningún ecualizador del sistema en este dispositivo</string>
     <string name="export">Exportar</string>
     <string name="channel_canary">Canary</string>
@@ -743,7 +740,6 @@
     <string name="share_as_text">Compartir como texto</string>
     <string name="share_as_image">Compartir como imagen</string>
     <string name="max_selection_limit">Límite máximo de selección: %1$d</string>
-    <string name="share_selected">Compartir seleccionado</string>
     <string name="customize_colors">Personalizar colores</string>
     <string name="more_options">Más opciones</string>
     <string name="remove_from_cache">Quitar de cache</string>

@@ -27,6 +27,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.StateFlow
 import re.muwmix.yuma.constants.ShowInlineLyricsKey
@@ -67,7 +68,7 @@ fun FullPlayer(
     )
 
     val localDensity = LocalDensity.current
-    val capsuleHeaderHeightPx = with(localDensity) { CapsuleDefaults.totalHeaderHeight().roundToPx().toFloat() }
+    val overlayHeaderHeightPx = with(localDensity) { PlayerOverlayMetrics.totalHeaderHeight().roundToPx().toFloat() }
     val (showInlineLyrics) = rememberPreference(ShowInlineLyricsKey, defaultValue = true)
     // O FullPlayer fica montado (fora da tela) com o player recolhido: sem isto a faixa de letra
     // inline pedia um quadro a cada vsync enquanto tocava, ~120 fps e CPU alta em qualquer tela.
@@ -129,7 +130,7 @@ fun FullPlayer(
                         rootCoordinates = rootCoordinates,
                         rootHeightPx = rootHeightPx,
                         safeWidthPx = safeWidthPx,
-                        capsuleHeaderHeightPx = capsuleHeaderHeightPx,
+                        overlayHeaderHeightPx = overlayHeaderHeightPx,
                         toolbarTopInRoot = toolbarTopInRoot,
                         slideOffset = slideOffset,
                         queueFractionProvider = queueFractionProvider,
@@ -153,7 +154,7 @@ fun FullPlayer(
                         isVisible = isVisible,
                         likeBurst = likeBurst,
                         rootHeightPx = rootHeightPx,
-                        capsuleHeaderHeightPx = capsuleHeaderHeightPx,
+                        overlayHeaderHeightPx = overlayHeaderHeightPx,
                         toolbarBottomInRootPx = toolbarBottomInRoot,
                         rootCoordinates = rootCoordinates,
                         onBadgeClick = onBadgeClick,

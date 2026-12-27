@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.media3.exoplayer.offline.Download
+import kotlinx.coroutines.isActive
 import re.muwmix.yuma.LocalAnimationsDisabled
 import re.muwmix.yuma.R
 import re.muwmix.yuma.constants.PureBlackKey
@@ -201,6 +202,7 @@ fun YumaTrackRow(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     album: String? = null,
+    cropToSquare: Boolean? = null,
 ) {
     val pureBlack by rememberPreference(PureBlackKey, defaultValue = false)
     val animationsDisabled = LocalAnimationsDisabled.current
@@ -294,6 +296,7 @@ fun YumaTrackRow(
                 isPlaying = isPlaying,
                 shape = RoundedCornerShape(ZeroRadius.Small),
                 placeholderIconRes = if (showSongIconPlaceholder) R.drawable.music_note else null,
+                cropToSquare = cropToSquare,
                 modifier = Modifier.size(TrackThumbnailSize),
             )
 

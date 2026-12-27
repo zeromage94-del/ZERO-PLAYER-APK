@@ -9,36 +9,35 @@ package re.muwmix.yuma.ui.player.player_0
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
-import re.muwmix.yuma.ui.player.player_0.scoped.SheetVerticalDragGestureHandler
-import re.muwmix.yuma.ui.player.player_0.scoped.playerSheetVerticalDragGesture
-import re.muwmix.yuma.ui.settings.SettingsDimensions
-import re.muwmix.yuma.ui.theme.glassBorder
+import re.muwmix.yuma.ui.theme.ZeroRadius
 
 @Composable
 internal fun PlayerOverlaySheet(
     fractionProvider: () -> Float,
-    backgroundColor: Color,
+    containerColor: Color,
     modifier: Modifier = Modifier,
-    cardShape: Shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-    showDragHandle: Boolean = false,
-    dragHandler: SheetVerticalDragGestureHandler? = null,
+    cardShape: Shape = RoundedCornerShape(topStart = ZeroRadius.Sheet, topEnd = ZeroRadius.Sheet),
     headerContent: (@Composable BoxScope.() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -46,7 +45,7 @@ internal fun PlayerOverlaySheet(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = CapsuleDefaults.totalHeaderHeight())
+                .padding(top = PlayerOverlayMetrics.totalHeaderHeight())
                 .graphicsLayer {
                     val fraction = fractionProvider().coerceIn(0f, 1f)
 
@@ -56,65 +55,35 @@ internal fun PlayerOverlaySheet(
                     shape = cardShape
                     clip = true
                 }
-                .background(backgroundColor, cardShape)
+                .background(containerColor, cardShape)
         ) {
             Box(
                 modifier = Modifier
-                    .matchParentSize()
-                    .layout { measurable, constraints ->
-                        val inset = 1.dp.roundToPx()
-                        val width = constraints.maxWidth + inset * 2
-
-                        val placeable = measurable.measure(
-                            constraints.copy(
-                                minWidth = width,
-                                maxWidth = width
-                            )
-                        )
-
-                        layout(constraints.maxWidth, placeable.height) {
-                            placeable.placeRelative(-inset, 0)
-                        }
-                    }
-                    .glassBorder(
-                        shape = cardShape,
-                        strokeWidth = SettingsDimensions.GlassBorderThickness,
-                        topAlpha = SettingsDimensions.GlassBorderTopAlpha,
-                        bottomAlpha = SettingsDimensions.GlassBorderBottomAlpha,
-                    )
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+                content = content,
             )
-
-            content()
-
-            if (showDragHandle) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(28.dp)
-                        .align(Alignment.TopCenter)
-                        .then(
-                            if (dragHandler != null) {
-                                Modifier.playerSheetVerticalDragGesture(
-                                    enabled = true,
-                                    handler = dragHandler,
-                                )
-                            } else {
-                                Modifier
-                            }
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(width = 36.dp, height = 4.dp)
-                            .background(Color.White.copy(alpha = 0.40f), RoundedCornerShape(2.dp))
-                    )
-                }
-            }
         }
 
         if (headerContent != null) {
             headerContent()
         }
+    }
+}
+
+/** Alça da fila: mostra que a folha arrasta. */
+@Composable
+internal fun PlayerSheetHandle(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(24.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(width = 36.dp, height = 4.dp)
+                .background(PlayerColors.Palette.outline, CircleShape),
+        )
     }
 }

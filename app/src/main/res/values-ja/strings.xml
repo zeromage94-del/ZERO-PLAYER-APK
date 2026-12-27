@@ -567,10 +567,7 @@
     <string name="splash_overlay_enabled_desc">アプリ起動時にアニメーションスプラッシュ画面を表示する</string>
     <string name="audio_quality_highest">最大 (256 kbps)</string>
     <string name="clear_queue">キューを削除</string>
-    <string name="clear_queue_desc">現在プレーしているトラックだけをキープ</string>
-    <string name="shuffle_queue_desc">キュー内のシャッフルトラック</string>
     <string name="save_as_playlist">プレイリストとして保存</string>
-    <string name="save_as_playlist_desc">現在のキューをプレイリストに保存する</string>
     <string name="system_equalizer_not_found">デバイス上でシステムイコライザーが見つかりません</string>
     <string name="channel_canary">Canary</string>
     <string name="check_again">再確認</string>
@@ -773,7 +770,6 @@
     <string name="share_as_text">テキストとして共有</string>
     <string name="share_as_image">画像として共有</string>
     <string name="max_selection_limit">最大選択数: %1$d</string>
-    <string name="share_selected">選択項目を共有</string>
     <string name="customize_colors">色をカスタマイズ</string>
     <string name="lyrics_share_layout">レイアウト</string>
     <string name="lyrics_share_layout_square">正方形</string>

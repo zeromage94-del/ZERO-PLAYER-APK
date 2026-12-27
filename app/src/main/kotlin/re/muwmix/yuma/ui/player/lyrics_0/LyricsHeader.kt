@@ -6,50 +6,39 @@
 
 package re.muwmix.yuma.ui.player.lyrics_0
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import kotlinx.coroutines.delay
 import re.muwmix.yuma.R
 import re.muwmix.yuma.ui.component.MarqueeText
-import re.muwmix.yuma.ui.player.player_0.CapsuleDefaults
-import re.muwmix.yuma.ui.player.player_0.OverlayCapsuleShell
+import re.muwmix.yuma.ui.player.player_0.PlayerColors
+import re.muwmix.yuma.ui.player.player_0.PlayerOverlayTopBar
+import re.muwmix.yuma.ui.player.player_0.buttons.PlayerToolbarButton
+import re.muwmix.yuma.ui.player.player_0.buttons.ToolbarButtonSize
 import re.muwmix.yuma.ui.state.PlayerUiState
-import re.muwmix.yuma.ui.theme.LocalArchiveTuneFontFamily
-import re.muwmix.yuma.ui.theme.SoftTextShadow
+import re.muwmix.yuma.ui.theme.ZeroRadius
 
+private val CoverSize = 40.dp
+
+/** Barra de cima das letras: fechar, a música que toca e as opções da letra. */
 @Composable
-fun LyricsHeader(
+internal fun LyricsHeader(
     state: PlayerUiState,
     animateProgressProvider: () -> Float,
     onCloseClick: () -> Unit,
@@ -57,128 +46,64 @@ fun LyricsHeader(
     modifier: Modifier = Modifier,
     isVisible: Boolean = true
 ) {
-    // Пружинные отскоки кнопок
-    val closeInteractionSource = remember { MutableInteractionSource() }
-    val closePressed by closeInteractionSource.collectIsPressedAsState()
-    val closeScale by animateFloatAsState(if (closePressed) 0.92f else 1f, spring(dampingRatio = 0.5f))
-
-    val moreInteractionSource = remember { MutableInteractionSource() }
-    val morePressed by moreInteractionSource.collectIsPressedAsState()
-    val moreScale by animateFloatAsState(if (morePressed) 0.92f else 1f, spring(dampingRatio = 0.5f))
-
-    // Gira a ~20 fps (24°/s = 15 s por volta) igual ao CoverMorphLayer, em vez de 120 Hz contínuos.
-    val rotation = remember { Animatable(0f) }
-    val isAudible = state.isPlaying && state.isReady
-    LaunchedEffect(isAudible, isVisible) {
-        if (isAudible && isVisible) {
-            var lastFrameNanos = withFrameNanos { it }
-            while (true) {
-                delay(50L)
-                val now = withFrameNanos { it }
-                val elapsedSec = (now - lastFrameNanos) / 1_000_000_000f
-                lastFrameNanos = now
-                rotation.snapTo((rotation.value + elapsedSec * 24f) % 360f)
-            }
-        }
-    }
-
-    OverlayCapsuleShell(
-        isBlurBackgroundEnabled = state.isBlurBackgroundEnabled,
-        darkMutedColor = state.darkMutedColor,
-        modifier = modifier,
+    PlayerOverlayTopBar(
         progressProvider = animateProgressProvider,
+        onCloseClick = onCloseClick,
+        modifier = modifier,
     ) {
         Row(
             modifier = Modifier
-                .fillMaxSize()
-                .clip(CapsuleDefaults.Shape)
-                .padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .fillMaxWidth()
+                .padding(horizontal = ToolbarButtonSize + 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .graphicsLayer { scaleX = closeScale; scaleY = closeScale }
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .clickable(interactionSource = closeInteractionSource, indication = null) { onCloseClick() },
-                contentAlignment = Alignment.Center
-            ) {
-                Image(painter = painterResource(id = R.drawable.ic_collapse), contentDescription = stringResource(R.string.collapse), modifier = Modifier.size(20.dp))
+            val coverModifier = Modifier
+                .size(CoverSize)
+                .clip(RoundedCornerShape(ZeroRadius.Small))
+            if (state.coverUrl.isNotEmpty()) {
+                AsyncImage(
+                    model = state.coverUrl,
+                    contentDescription = null,
+                    modifier = coverModifier,
+                    contentScale = ContentScale.Crop
+                )
+            } else {
+                Image(
+                    painter = painterResource(id = state.placeholderResId),
+                    contentDescription = null,
+                    modifier = coverModifier,
+                    contentScale = ContentScale.Crop
+                )
             }
 
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                val albumArtModifier = Modifier
-                    .size(40.dp)
-                    .graphicsLayer { rotationZ = rotation.value }
-                    .clip(CircleShape)
-
-                if (state.coverUrl.isNotEmpty()) {
-                    AsyncImage(
-                        model = state.coverUrl,
-                        contentDescription = null,
-                        modifier = albumArtModifier,
-                        contentScale = ContentScale.Crop
-                    )
-                } else {
-                    Image(
-                        painter = painterResource(id = state.placeholderResId),
-                        contentDescription = null,
-                        modifier = albumArtModifier,
-                        contentScale = ContentScale.Crop
-                    )
-                }
-
-                Column(
-                    modifier = Modifier
-                        .padding(start = 12.dp)
-                        .weight(1f),
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    MarqueeText(
-                        text = state.title,
-                        style = TextStyle(
-                            fontFamily = LocalArchiveTuneFontFamily.current,
-                            color = Color.White,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            shadow = SoftTextShadow
-                        ),
-                        maxLines = 1,
-                        modifier = Modifier,
-                        isVisible = isVisible
-                    )
-
-                    // Исполнитель
-                    MarqueeText(
-                        text = state.artist,
-                        style = TextStyle(
-                            fontFamily = LocalArchiveTuneFontFamily.current,
-                            color = Color(0xD9FFFFFF),
-                            fontSize = 12.sp,
-                            shadow = SoftTextShadow
-                        ),
-                        maxLines = 1,
-                        modifier = Modifier,
-                        isVisible = isVisible
-                    )
-                }
-            }
-
-            Box(
-                modifier = Modifier
-                    .graphicsLayer { scaleX = moreScale; scaleY = moreScale }
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .clickable(interactionSource = moreInteractionSource, indication = null) { onMoreClick() },
-                contentAlignment = Alignment.Center
-            ) {
-                Image(painter = painterResource(id = R.drawable.ic_more), contentDescription = stringResource(R.string.more_label), modifier = Modifier.size(20.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                MarqueeText(
+                    text = state.title,
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        color = PlayerColors.Text,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    maxLines = 1,
+                    modifier = Modifier,
+                    isVisible = isVisible
+                )
+                MarqueeText(
+                    text = state.artist,
+                    style = MaterialTheme.typography.bodySmall.copy(color = PlayerColors.TextSecondary),
+                    maxLines = 1,
+                    modifier = Modifier,
+                    isVisible = isVisible
+                )
             }
         }
+
+        PlayerToolbarButton(
+            iconRes = R.drawable.ic_more,
+            contentDescription = stringResource(R.string.lyrics_options),
+            enabled = true,
+            onClick = onMoreClick,
+            modifier = Modifier.align(Alignment.CenterEnd),
+        )
     }
 }

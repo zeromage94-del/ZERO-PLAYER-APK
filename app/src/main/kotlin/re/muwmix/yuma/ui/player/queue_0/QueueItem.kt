@@ -1,24 +1,19 @@
-/*
- * YumaPlayer (2026) | Modified work by MuwMix
- * GPL-3.0 License | Contributors: see git history
- */
-
 package re.muwmix.yuma.ui.player.queue_0
 
 import android.view.View
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.rounded.ThumbDown
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -32,28 +27,30 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.media3.common.Timeline
+import kotlinx.coroutines.isActive
 import re.muwmix.yuma.R
 import re.muwmix.yuma.extensions.metadata
-import re.muwmix.yuma.ui.component.MediaMetadataListItem
+import re.muwmix.yuma.ui.component.YumaTrackRow
+import re.muwmix.yuma.ui.theme.ZeroRadius
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun QueueItem(
     window: Timeline.Window,
     isActive: Boolean,
-    isDisliked: Boolean = false,
+    isPlaying: Boolean,
+    isDisliked: Boolean,
     isDragging: Boolean,
     cropToSquare: Boolean,
     itemWidthPx: Float,
-    shouldLoadImage: Boolean,
-    isSheetActive: Boolean,
     enableHapticFeedback: Boolean,
     hapticView: View,
     onPlay: () -> Unit,
     onRemove: () -> Unit,
-    onToggleDislike: (() -> Unit)? = null,
+    onToggleDislike: () -> Unit,
     dragHandle: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -62,6 +59,7 @@ internal fun QueueItem(
     val density = LocalDensity.current
     val dismissOffsetAnimatable = remember(window.queueItemKey) { Animatable(0f) }
     var showRowMenu by remember { mutableStateOf(false) }
+    val artists = remember(metadata) { metadata.artists.joinToString { it.name } }
 
     val dismissEnabled = !isDragging
     val dismissHandler =
@@ -106,14 +104,12 @@ internal fun QueueItem(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier.fillMaxWidth(),
     ) {
-        Box(
-            modifier = Modifier.weight(1f),
-        ) {
+        Box(modifier = Modifier.weight(1f)) {
             if (isDismissActive) {
                 QueueItemDismissReveal(
                     dismissHandler = dismissHandler,
                     dismissOffsetAnimatable = dismissOffsetAnimatable,
-                    modifier = Modifier.align(Alignment.CenterEnd),
+                    modifier = Modifier.matchParentSize(),
                 )
             }
 
@@ -124,59 +120,70 @@ internal fun QueueItem(
                         .graphicsLayer { translationX = dismissOffsetAnimatable.value }
                         .then(dismissGestureModifier),
             ) {
-                MediaMetadataListItem(
-                    mediaMetadata = metadata,
+                YumaTrackRow(
+                    title = metadata.title,
+                    subtitle = artists,
+                    thumbnailUrl = metadata.thumbnailUrl,
+                    durationMs = metadata.duration.coerceAtLeast(0) * 1000L,
+                    isExplicit = metadata.explicit,
+                    album = metadata.album?.title,
                     isActive = isActive,
-                    isPlaying = isActive,
+                    isPlaying = isPlaying,
                     cropToSquare = cropToSquare,
-                    shouldLoadImage = shouldLoadImage,
-                    isSheetActive = isSheetActive,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .graphicsLayer { alpha = if (isDisliked) 0.45f else 1f }
-                            .combinedClickable(
-                                enabled = !isDismissActive,
-                                onClick = {
-                                    if (dismissOffsetAnimatable.value == 0f) {
-                                        onPlay()
-                                    }
-                                },
-                                onLongClick = {
-                                    if (dismissOffsetAnimatable.value == 0f && onToggleDislike != null) {
-                                        showRowMenu = true
-                                    }
-                                },
-                            ),
+                    onClick = { if (dismissOffsetAnimatable.value == 0f) onPlay() },
+                    onLongClick = { if (dismissOffsetAnimatable.value == 0f) showRowMenu = true },
+                    modifier = Modifier.graphicsLayer { alpha = if (isDisliked) 0.45f else 1f },
                 )
 
-                if (onToggleDislike != null) {
-                    DropdownMenu(
-                        expanded = showRowMenu,
-                        onDismissRequest = { showRowMenu = false },
-                    ) {
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    text = stringResource(if (isDisliked) R.string.remove_dislike else R.string.dislike),
-                                )
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = if (isDisliked) Icons.Rounded.ThumbDown else Icons.Outlined.ThumbDown,
-                                    contentDescription = null,
-                                )
-                            },
-                            onClick = {
-                                showRowMenu = false
-                                onToggleDislike()
-                            },
-                        )
-                    }
-                }
+                QueueItemMenu(
+                    expanded = showRowMenu,
+                    isDisliked = isDisliked,
+                    onDismiss = { showRowMenu = false },
+                    onToggleDislike = onToggleDislike,
+                    onRemove = onRemove,
+                )
             }
         }
 
         dragHandle()
+    }
+}
+
+/** Abre ao segurar a linha. Repete o remover do gesto para quem usa leitor de tela. */
+@Composable
+private fun QueueItemMenu(
+    expanded: Boolean,
+    isDisliked: Boolean,
+    onDismiss: () -> Unit,
+    onToggleDislike: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(ZeroRadius.Medium),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+        DropdownMenuItem(
+            text = { Text(stringResource(if (isDisliked) R.string.remove_dislike else R.string.dislike)) },
+            leadingIcon = {
+                Icon(
+                    imageVector = if (isDisliked) Icons.Rounded.ThumbDown else Icons.Outlined.ThumbDown,
+                    contentDescription = null,
+                )
+            },
+            onClick = {
+                onDismiss()
+                onToggleDislike()
+            },
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.remove_from_queue)) },
+            leadingIcon = { Icon(painterResource(R.drawable.close), contentDescription = null) },
+            onClick = {
+                onDismiss()
+                onRemove()
+            },
+        )
     }
 }

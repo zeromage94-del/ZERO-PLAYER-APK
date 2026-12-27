@@ -7,13 +7,11 @@
 package re.muwmix.yuma.ui.player.player_0
 
 import android.annotation.SuppressLint
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -23,7 +21,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
@@ -81,7 +78,7 @@ fun UnifiedPlayerSheetV2(
     val (hapticFeedbackEnabled) = rememberPreference(EnableHapticFeedbackKey, true)
 
     var isLyricsMenuVisible by remember { mutableStateOf(false) }
-    var isQueueMenuVisible by remember { mutableStateOf(false) }
+    var isSaveQueueVisible by remember { mutableStateOf(false) }
     var showSettingsMenu by remember { mutableStateOf(false) }
     var showSignalPathOverlay by remember { mutableStateOf(false) }
     var menuInitialScreen by remember { mutableStateOf(PlayerMenuScreen.SETTINGS) }
@@ -202,7 +199,7 @@ fun UnifiedPlayerSheetV2(
                                 onAction = onAction,
                                 onCloseLyricsClick = onCloseLyricsClick,
                                 onCloseQueueClick = motionScope.handleCloseQueue,
-                                onMoreQueueClick = { isQueueMenuVisible = true },
+                                onSaveQueueClick = { isSaveQueueVisible = true },
                                 onOpenQueue = motionScope.handleOpenQueue,
                                 onMoreLyricsClick = { isLyricsMenuVisible = true },
                                 onSearchLyricsClick = onSearchLyricsClick,
@@ -240,8 +237,8 @@ fun UnifiedPlayerSheetV2(
             onImmersiveChanged = onImmersiveChanged,
             isLyricsMenuVisible = isLyricsMenuVisible,
             onDismissLyricsMenu = { isLyricsMenuVisible = false },
-            isQueueMenuVisible = isQueueMenuVisible,
-            onDismissQueueMenu = { isQueueMenuVisible = false },
+            isSaveQueueVisible = isSaveQueueVisible,
+            onDismissSaveQueue = { isSaveQueueVisible = false },
             showSettingsMenu = showSettingsMenu,
             menuInitialScreen = menuInitialScreen,
             onDismissSettingsMenu = { showSettingsMenu = false }

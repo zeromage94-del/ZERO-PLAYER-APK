@@ -1,7 +1,17 @@
 package re.muwmix.yuma.ui.player.player_0.sett
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -11,13 +21,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import re.muwmix.yuma.R
 import re.muwmix.yuma.constants.SleepTimerFadeKey
+import re.muwmix.yuma.ui.player.player_0.PlayerMenuTitle
 import re.muwmix.yuma.ui.player.player_0.buttons.PlayerAction
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.state.PlayerUiState
@@ -45,14 +55,7 @@ fun SleepTimerMenuContent(
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = stringResource(R.string.sleep_timer_title),
-            color = Color.White,
-            fontSize = 19.sp,
-            fontWeight = FontWeight.Bold,
-            fontFamily = LocalArchiveTuneFontFamily.current,
-            modifier = Modifier.padding(start = 4.dp, bottom = 24.dp)
-        )
+        PlayerMenuTitle(stringResource(R.string.sleep_timer_title))
 
         Row(
             modifier = Modifier
@@ -130,12 +133,11 @@ fun SleepTimerMenuContent(
             subtitle = stringResource(R.string.sleep_timer_fade_desc),
             checked = fadeOut,
             onCheckedChange = { fadeOut = it },
-            vibrantColor = Color(state.vibrantColor),
         )
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        val actionColor = if (isTimerActive) Color(0xFFB33A3A).copy(alpha = 0.8f) else Color(state.vibrantColor)
+        val actionColor = if (isTimerActive) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primary
 
         Box(
             modifier = Modifier
@@ -159,7 +161,7 @@ fun SleepTimerMenuContent(
         ) {
             Text(
                 text = if (isTimerActive) stringResource(R.string.stop_timer) else stringResource(R.string.start_timer),
-                color = if (isTimerActive) Color.White else (if (Color(state.vibrantColor).luminance() > 0.5f) Color.Black else Color.White),
+                color = if (isTimerActive) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimary,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 fontFamily = LocalArchiveTuneFontFamily.current

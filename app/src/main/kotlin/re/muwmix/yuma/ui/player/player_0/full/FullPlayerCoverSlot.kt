@@ -6,6 +6,8 @@
 
 package re.muwmix.yuma.ui.player.player_0.full
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,6 +18,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -25,21 +28,19 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import re.muwmix.yuma.LocalAnimationsDisabled
+import re.muwmix.yuma.constants.DisablePlayerCoverAnimationsKey
+import re.muwmix.yuma.ui.component.LikeBurstState
 import re.muwmix.yuma.ui.player.player_0.FullPlayerMotionState
 import re.muwmix.yuma.ui.player.player_0.LocalCoverMorphState
 import re.muwmix.yuma.ui.player.player_0.PlayerCoverCard
-import re.muwmix.yuma.ui.component.LikeBurstState
 import re.muwmix.yuma.ui.player.player_0.PlayerCoverGlow
 import re.muwmix.yuma.ui.player.player_0.buttons.PlayerAction
 import re.muwmix.yuma.ui.player.player_0.playerArtworkFade
 import re.muwmix.yuma.ui.state.PlayerUiState
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
-import re.muwmix.yuma.LocalAnimationsDisabled
-import re.muwmix.yuma.constants.DisablePlayerCoverAnimationsKey
 import re.muwmix.yuma.utils.rememberPreference
 
 /** A mesma margem do título e da barra de tempo. O CoverMorphLayer parte dela para animar a abertura. */
@@ -52,7 +53,7 @@ internal fun FullPlayerCoverSlot(
     rootCoordinates: LayoutCoordinates?,
     rootHeightPx: Float,
     safeWidthPx: Float,
-    capsuleHeaderHeightPx: Float,
+    overlayHeaderHeightPx: Float,
     toolbarTopInRoot: Float,
     slideOffset: () -> Float,
     queueFractionProvider: () -> Float,
@@ -141,7 +142,7 @@ internal fun FullPlayerCoverSlot(
                         cardTopInRoot = cardTopInRoot,
                         toolbarTopInRoot = toolbarTopInRoot,
                         rootHeightPx = rootHeightPx,
-                        capsuleHeaderHeightPx = capsuleHeaderHeightPx,
+                        overlayHeaderHeightPx = overlayHeaderHeightPx,
                         extraLiftPx = 40.dp.toPx(),
                         gapPx = 16.dp.toPx(),
                     )

@@ -11,8 +11,6 @@ import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -28,9 +26,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.coerceAtLeast
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import re.muwmix.yuma.R
-import re.muwmix.yuma.constants.ListItemHeight
+import re.muwmix.yuma.ui.theme.ZeroRadius
 
 @Composable
 internal fun QueueItemDismissReveal(
@@ -60,9 +60,7 @@ internal fun QueueItemDismissReveal(
     Box(
         modifier =
             modifier
-                .padding(end = 12.dp)
-                .height(ListItemHeight)
-                .fillMaxWidth()
+                .padding(horizontal = 8.dp)
                 .drawBehind {
                     val offset = dismissOffsetAnimatable.value
                     val revealWidthPx = (-offset).coerceAtLeast(0f)
@@ -74,8 +72,7 @@ internal fun QueueItemDismissReveal(
                         color = dismissBackgroundColor,
                         topLeft = Offset(left, 0f),
                         size = Size(pillWidth, pillHeight),
-                        cornerRadius =
-                            CornerRadius(pillHeight / 2f, pillHeight / 2f),
+                        cornerRadius = CornerRadius(ZeroRadius.Medium.toPx()),
                     )
                 },
         contentAlignment = Alignment.CenterEnd,
