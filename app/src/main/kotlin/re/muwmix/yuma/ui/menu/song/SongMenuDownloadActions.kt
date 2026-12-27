@@ -14,31 +14,32 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.launch
-import re.muwmix.yuma.download.DownloadDestinationTracker
-import re.muwmix.yuma.models.toMediaMetadata
-import re.muwmix.yuma.ui.main.LocalDatabase
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.DownloadRequest
 import androidx.media3.exoplayer.offline.DownloadService
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import kotlinx.coroutines.launch
 import re.muwmix.yuma.R
 import re.muwmix.yuma.db.entities.Song
+import re.muwmix.yuma.download.DownloadDestinationTracker
 import re.muwmix.yuma.download.FlacDownloader
+import re.muwmix.yuma.models.toMediaMetadata
 import re.muwmix.yuma.playback.ExoDownloadService
 import re.muwmix.yuma.ui.component.NewMenuItem
+import re.muwmix.yuma.ui.component.rememberHasLocalFlac
+import re.muwmix.yuma.ui.main.LocalDatabase
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -172,21 +173,15 @@ internal fun SongMenuDownloadItems(
             .collectAsStateWithLifecycle(emptyList())
         val flacWorkState = flacWorkInfos.firstOrNull()?.state
         val artistStr = song.artists.mapNotNull { it.name.takeIf(String::isNotBlank) }.joinToString(", ")
-        val hasLocalFlac by androidx.compose.runtime.produceState(
-            initialValue = false,
-            key1 = song.id,
-            key2 = flacWorkState,
-        ) {
-            value = flacWorkState == WorkInfo.State.SUCCEEDED ||
-                FlacDownloader.hasHealthyLocalFile(
-                    context = context,
-                    title = song.song.title,
-                    artist = artistStr,
-                    album = song.song.albumName.orEmpty(),
-                    songId = song.id,
-                    durationSec = song.song.duration.takeIf { it > 0 },
-                )
-        }
+        val hasLocalFlac =
+            rememberHasLocalFlac(
+                songId = song.id,
+                title = song.song.title,
+                artist = artistStr,
+                album = song.song.albumName.orEmpty(),
+                workState = flacWorkState,
+                durationSec = song.song.duration.takeIf { it > 0 },
+            )
 
         when {
             flacWorkState == WorkInfo.State.RUNNING || flacWorkState == WorkInfo.State.ENQUEUED -> {

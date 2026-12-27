@@ -1078,7 +1078,7 @@
     <string name="lossless_integration">Sem perdas / FLAC</string>
     <string name="enable_lossless">Ativar sem perdas (lossless)</string>
     <string name="flac_streaming_toggle">Streaming em FLAC</string>
-    <string name="flac_streaming_on_desc">As músicas tocam em FLAC pelo Qobuz / Comunidade, com YouTube Music como reserva. Desligue para ouvir pelo YouTube Music.</string>
+    <string name="flac_streaming_on_desc">As músicas tocam em FLAC pelo Qobuz ou pelo Monochrome, com YouTube Music como reserva. Desligue para ouvir pelo YouTube Music.</string>
     <string name="flac_streaming_off_desc">As músicas tocam pelo YouTube Music, gastando menos dados. O FLAC fica só para download, e o que já foi baixado continua tocando em FLAC.</string>
     <string name="flac_download_only_summary">YouTube Music · FLAC só para download</string>
     <string name="qobuz_app_id">App ID do Qobuz</string>
@@ -1132,13 +1132,9 @@
     <string name="tap_to_delete_offline_cache">Toque para apagar o cache offline</string>
     <string name="downloading_ellipsis">Baixando...</string>
     <string name="tap_to_cancel">Toque para cancelar</string>
-    <string name="standard_download">Download padrão</string>
-    <string name="standard_download_desc">Cache offline em Opus / AAC</string>
     <string name="downloading_flac_ellipsis">Baixando FLAC...</string>
     <string name="flac_downloaded">FLAC baixado</string>
     <string name="flac_downloaded_desc">Toque para apagar o arquivo .flac</string>
-    <string name="lossless_flac">FLAC sem perdas</string>
-    <string name="lossless_flac_desc">Baixar .flac em qualidade total</string>
     <string name="lyrics_options">Opções da letra</string>
     <string name="lyrics_player_controls">Controles do player</string>
     <string name="lyrics_player_controls_desc">Mostra o painel de controles sobre a letra.</string>

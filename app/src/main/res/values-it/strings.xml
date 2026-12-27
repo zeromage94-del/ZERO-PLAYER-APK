@@ -629,8 +629,6 @@
     <string name="start_timer">Avvia Timer</string>
     <string name="customization">Personalizzazione</string>
     <string name="theme_blur_desc">Attuale: Sfocatura\nEffetto di sfocatura ad alta performance.</string>
-    <string name="lossless_flac">FLAC Lossless</string>
-    <string name="lossless_flac_desc">Scarica in alta qualità .flac</string>
     <string name="lyrics_options">Opzioni Testi</string>
     <string name="lyrics_player_controls">Controlli del Player</string>
     <string name="lyrics_player_controls_desc">Mostra i controlli di riproduzione sopra ai testi.</string>
@@ -660,8 +658,6 @@
     <string name="tap_to_delete_offline_cache">Premi per eliminare la cache offline</string>
     <string name="downloading_ellipsis">In download...</string>
     <string name="tap_to_cancel">Premi per annullare</string>
-    <string name="standard_download">Download Standard</string>
-    <string name="standard_download_desc">Opus / AAC</string>
     <string name="downloading_flac_ellipsis">In download FLAC...</string>
     <string name="flac_downloaded">FLAC scaricato</string>
     <string name="flac_downloaded_desc">Premi per eliminare il file .flac</string>

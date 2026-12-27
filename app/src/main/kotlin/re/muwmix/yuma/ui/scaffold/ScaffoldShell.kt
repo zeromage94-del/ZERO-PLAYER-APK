@@ -199,6 +199,7 @@ fun ScaffoldShell(
             LocalOpenRoute provides { route ->
                 menuState.dismiss()
                 appState.playerBottomSheetState.collapseSoft()
+                playerViewModel.requestSheetCollapse()
                 navController.openRoute(route)
             },
             LocalBottomSheetPageState provides bottomSheetPageState,

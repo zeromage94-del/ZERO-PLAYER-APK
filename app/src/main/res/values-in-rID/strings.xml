@@ -473,7 +473,6 @@
     <string name="action_apply">TERAPKAN</string>
     <string name="voice_search">Penelusuran suara</string>
     <string name="translate_lyrics">Terjemahkan lirik</string>
-    <string name="standard_download">Unduhan Standar</string>
     <string name="splash_overlay_enabled_desc">Tampilkan animasi layar pembuka saat aplikasi dibuka</string>
     <string name="home_background_mesh">Jaring</string>
     <string name="home_background_brightness">Kecerahan</string>
@@ -519,8 +518,6 @@
     <string name="unhide_playlist">Perlihatkan playlist</string>
     <string name="show_hidden_playlists">Tampilkan yang tersembunyi</string>
     <string name="flac_downloaded_desc">Ketuk untuk menghapus file .flac</string>
-    <string name="lossless_flac">FLAC Lossless</string>
-    <string name="lossless_flac_desc">Unduh .flac kualitas penuh</string>
     <string name="lyrics_options">Opsi Lirik</string>
     <string name="lyrics_player_controls">Kontrol pemutar</string>
     <string name="lyrics_player_controls_desc">Tampilkan panel kontrol pemutaran di atas lirik.</string>
@@ -565,7 +562,6 @@
     <string name="spotify_your_playlists">Playlist Anda</string>
     <string name="start_radio_title">Mulai radio</string>
     <string name="spotify_new_releases">Rilis Baru</string>
-    <string name="standard_download_desc">Cache offline Opus / AAC</string>
     <string name="spotify_sync_likes">Sinkronkan lagu yang disukai dari Spotify</string>
     <string name="spotify_made_for_you">Dibuat untuk Anda</string>
     <string name="no_playlists_yet">Belum ada playlist</string>

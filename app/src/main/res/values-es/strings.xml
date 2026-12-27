@@ -669,13 +669,9 @@
     <string name="tap_to_delete_offline_cache">Toca para borrar la caché sin conexión</string>
     <string name="downloading_ellipsis">Descargando...</string>
     <string name="tap_to_cancel">Toca para cancelar</string>
-    <string name="standard_download">Descarga estándar</string>
-    <string name="standard_download_desc">Caché sin conexión en Opus/AAC</string>
     <string name="downloading_flac_ellipsis">Descargando FLAC...</string>
     <string name="flac_downloaded">FLAC Descargado</string>
     <string name="flac_downloaded_desc">Toca para eliminar el archivo .flac</string>
-    <string name="lossless_flac">FLAC sin pérdida</string>
-    <string name="lossless_flac_desc">Descargar en formato .flac con calidad completa</string>
     <string name="lyrics_options">Opciones de letras</string>
     <string name="lyrics_player_controls">Controles del reproductor</string>
     <string name="lyrics_player_controls_desc">Mostrar el panel de controles de reproducción sobre las letras.</string>

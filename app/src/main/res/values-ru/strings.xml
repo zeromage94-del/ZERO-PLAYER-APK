@@ -543,7 +543,6 @@
     <string name="local_files">Локальные файлы</string>
     <string name="immersive_mode">Иммерсивный режим</string>
     <string name="widget_pause">Пауза</string>
-    <string name="lossless_flac_desc">Скачать .flac в полном качестве</string>
     <string name="theme_blur_desc">Текущая: Размытие\nПроизводительный эффект размытия.</string>
     <string name="interface_and_visuals">Интерфейс и оформление</string>
     <string name="updates_channel_warning_intro">Zero Player предлагает два канала загрузки сборок:</string>
@@ -600,7 +599,6 @@
     <string name="lyrics_show_romanization_desc">Показывать транскрипцию под текстом.</string>
     <string name="lyrics_show_translation">Перевод</string>
     <string name="lyrics_show_translation_desc">Показывать перевод под текстом.</string>
-    <string name="standard_download">Стандартная загрузка</string>
     <string name="playback_speed_desc">Настройки темпа и тона</string>
     <string name="haptics_desc">Включить тактильную отдачу на интерактивных элементах</string>
     <string name="previous_track">Предыдущий трек</string>
@@ -666,7 +664,6 @@
     <string name="youtube_channels">Каналы YouTube</string>
     <string name="channel_daily_nightly">Ежедневные</string>
     <string name="unsaved_account_dialog_text">Текущий аккаунт ещё не сохранён. Сохранить его перед добавлением другого?</string>
-    <string name="standard_download_desc">Оффлайн-кеш Opus / AAC</string>
     <string name="onboarding_empty_title">Настройка недоступна</string>
     <string name="onboarding_permission_bluetooth_scan_title">Сканирование Bluetooth</string>
     <string name="onboarding_welcome_subtitle">Настройте воспроизведение, локальную музыку и разрешения на обновления перед началом прослушивания.</string>
@@ -725,7 +722,6 @@
     <string name="custom_font_desc">Выберите шрифт .ttf</string>
     <string name="home_background_parallax_strength">Сила параллакса</string>
     <string name="onboarding_permission_network_title">Доступ к сети</string>
-    <string name="lossless_flac">Lossless FLAC</string>
     <string name="home_background_tonal">Тональное свечение</string>
     <string name="play_all">Воспроизвести все</string>
     <string name="font_preference_system">Системный</string>
