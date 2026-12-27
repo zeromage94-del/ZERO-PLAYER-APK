@@ -32,6 +32,7 @@ import re.muwmix.yuma.LocalPlayerAwareWindowInsets
 import re.muwmix.yuma.R
 import re.muwmix.yuma.constants.CustomThemeColorKey
 import re.muwmix.yuma.constants.DefaultCustomThemeColor
+import re.muwmix.yuma.ui.theme.ZeroPalette
 import re.muwmix.yuma.ui.theme.ZeroTheme
 import re.muwmix.yuma.ui.component.IconButton
 import re.muwmix.yuma.ui.screens.settings.components.YumaSettingsScaffold
@@ -137,10 +138,10 @@ private fun ZeroPaletteOption(selected: Boolean, onClick: () -> Unit) {
             .fillMaxWidth()
             .padding(bottom = 20.dp)
             .clip(RoundedCornerShape(20.dp))
-            .background(ZeroTheme.Graphite)
+            .background(ZeroPalette.Dark.surface2)
             .border(
                 width = if (selected) 2.dp else 1.dp,
-                color = if (selected) ZeroTheme.Gold else Color.White.copy(alpha = 0.08f),
+                color = if (selected) ZeroPalette.Dark.gold else Color.White.copy(alpha = 0.08f),
                 shape = RoundedCornerShape(20.dp),
             )
             .clickable(onClick = onClick)
@@ -152,15 +153,15 @@ private fun ZeroPaletteOption(selected: Boolean, onClick: () -> Unit) {
             modifier = Modifier
                 .size(48.dp)
                 .clip(CircleShape)
-                .background(Brush.linearGradient(listOf(ZeroTheme.GoldSoft, ZeroTheme.Gold, ZeroTheme.GoldDeep)))
-                .border(3.dp, ZeroTheme.Black, CircleShape),
+                .background(Brush.linearGradient(listOf(ZeroPalette.Dark.goldStrong, ZeroPalette.Dark.gold, ZeroPalette.Light.gold)))
+                .border(3.dp, ZeroPalette.Dark.base, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             if (selected) {
                 Icon(
                     painter = painterResource(R.drawable.check),
                     contentDescription = null,
-                    tint = ZeroTheme.Black,
+                    tint = ZeroPalette.Dark.base,
                     modifier = Modifier.size(22.dp),
                 )
             }
@@ -169,12 +170,12 @@ private fun ZeroPaletteOption(selected: Boolean, onClick: () -> Unit) {
             Text(
                 text = stringResource(R.string.zero_palette_title),
                 style = MaterialTheme.typography.titleMedium,
-                color = ZeroTheme.Ink,
+                color = ZeroPalette.Dark.text,
             )
             Text(
                 text = stringResource(R.string.zero_palette_subtitle),
                 style = MaterialTheme.typography.bodySmall,
-                color = ZeroTheme.InkSoft,
+                color = ZeroPalette.Dark.text2,
             )
         }
     }

@@ -24,6 +24,7 @@ import re.muwmix.yuma.playback.PlayerConnection
 import re.muwmix.yuma.ui.theme.ColorSaver
 import re.muwmix.yuma.ui.theme.DefaultThemeColor
 import re.muwmix.yuma.ui.theme.ThemeSeedPalette
+import re.muwmix.yuma.ui.theme.ZeroPalette
 import re.muwmix.yuma.ui.theme.ZeroTheme
 import re.muwmix.yuma.ui.theme.ThemeSeedPaletteCodec
 import re.muwmix.yuma.ui.theme.extractSeedColor
@@ -61,7 +62,7 @@ fun rememberDynamicThemeColor(
                     DefaultThemeColor
                 }
             } else if (customThemeColorValue == ZeroTheme.PREFERENCE_VALUE) {
-                ZeroTheme.Gold
+                ZeroPalette.Dark.gold
             } else {
                 customThemeSeedPalette?.primary ?: DefaultThemeColor
             }

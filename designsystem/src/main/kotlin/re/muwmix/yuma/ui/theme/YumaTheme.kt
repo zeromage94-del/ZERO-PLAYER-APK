@@ -53,7 +53,7 @@ fun darkYumaColorScheme(
     return YumaColorScheme(
         glassBackground = glassBackground,
         glassBorder = glassBorder,
-        cardBackgroundOpaque = Color(0xFF1C1C1E),
+        cardBackgroundOpaque = colorScheme.surfaceContainer,
         textPrimary = colorScheme.onSurface,
         textSecondary = colorScheme.onSurface.copy(alpha = 0.65f),
         rippleColor = colorScheme.onSurface.copy(alpha = 0.16f),

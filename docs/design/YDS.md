@@ -17,7 +17,7 @@ The interface avoids generic, monolithic Material 3 templates with flat, continu
 
 * **Calmness:** The interface never overwhelms the user or distracts from the listening experience.
 * **Depth & Geometry:** Depth is established via subtle translucent surfaces (`glassBackground`) and a 0.5dp hairline outline (`glassBorder`).
-* **Soft Geometry:** Composite corner radii (22dp on outer group corners, 5dp on inner joints) visually unify distinct rows into a cohesive group.
+* **Soft Geometry:** Composite corner radii (16dp on outer group corners, 6dp on inner joints) visually unify distinct rows into a cohesive group.
 * **Low Visual Noise:** Total elimination of divider lines (`Dividers`) in settings lists and selection sheets. Separation is achieved strictly through inter-row gaps (`SegmentGap = 1.5dp`) and structural padding.
 * **Physicality:** Every interactive element delivers tactile press feedback via a spring-animated scale down to `0.96f`.
 
@@ -51,15 +51,15 @@ All dimensions, paddings, and radii must be referenced directly from design toke
 * **`Large`:** `24dp` (bottom screen padding, `ScreenBottomPadding`)
 
 ### Radius
-* **`SegmentInner`:** `5dp` (inner joint corners between grouped rows)
-* **`Small`:** `12dp`
-* **`Medium`:** `16dp` (buttons, action chips)
-* **`SegmentOuter`:** `22dp` (outer corners of first/last group rows and cards)
-* **`SheetList`:** `24dp` (corner radius of inner sheet lists, `BottomSheetListCornerRadius`)
-* **`Sheet`:** `28dp` (modal bottom sheets, `BottomSheetCornerRadius`)
-* **`Max / Pill`:** `32dp` / `CircleShape` (FAB, toggle badges, circular indicators)
+Five radii, defined in `ZeroRadius` (`ZeroTokens.kt`). The source of truth is `docs/redesign/design-system.md`, section b.3.
+* **`Small`:** `6dp` (artwork in rows, quality badge, inner corners between grouped rows)
+* **`Medium`:** `12dp` (artwork in cards, cards, fields)
+* **`Large`:** `16dp` (player artwork, outer corners of row groups, inner sheet lists, mini-player)
+* **`Sheet`:** `24dp` (top corners of sheets, dialogs)
+* **`Full`:** `CircleShape` (buttons, chips, bottom bar)
 
 ### Colors & Surfaces
+* **`ZeroPalette`:** Black, graphite and gold identity (`ZeroTokens.kt`). Roles and measured contrast are in `docs/redesign/design-system.md`, section b.1. `ZeroPaletteTest` fails if a pair drops below 4.5:1 for text or 3:1 for control borders.
 * **`glassBackground`:** Static translucent matte fill for dark and light themes (no runtime blur shaders).
 * **`glassBorder`:** 0.5dp subtle translucent outline (`SettingsDimensions.GlassBorderThickness`) for crisp hairline edge definition.
 * **`primaryContainer` / `primary`:** Dynamic accent color for active toggle pills, badges, and switch thumbs.
@@ -73,28 +73,28 @@ All dimensions, paddings, and radii must be referenced directly from design toke
 Each row within a group is an **independent glass card** (`Modifier.yumaGlassCard`), rather than an item inside a single shared container.
 
 
-┌─────────────────────────────────────────────────────────┐  ◄── Top Corners: 22dp (SegmentOuter) | Top Alpha: 0.20f
+┌─────────────────────────────────────────────────────────┐  ◄── Top Corners: 16dp (Large) | Top Alpha: 0.20f
 │  [Badge]  Title & Description                 [Control] │
-└─────────────────────────────────────────────────────────┘  ◄── Bottom Corners: 5dp (SegmentInner) | Bottom Alpha: 0.08f
+└─────────────────────────────────────────────────────────┘  ◄── Bottom Corners: 6dp (Small) | Bottom Alpha: 0.08f
 ▲
 Gap: 1.5dp (SegmentGap, No Divider)
 ▼
-┌─────────────────────────────────────────────────────────┐  ◄── All Corners: 5dp (SegmentInner) | Top Alpha: 0.08f
+┌─────────────────────────────────────────────────────────┐  ◄── All Corners: 6dp (Small) | Top Alpha: 0.08f
 │  [Badge]  Title & Description                 [Control] │
-└─────────────────────────────────────────────────────────┘  ◄── All Corners: 5dp (SegmentInner) | Bottom Alpha: 0.08f
+└─────────────────────────────────────────────────────────┘  ◄── All Corners: 6dp (Small) | Bottom Alpha: 0.08f
 ▲
 Gap: 1.5dp (SegmentGap, No Divider)
 ▼
-┌─────────────────────────────────────────────────────────┐  ◄── Top Corners: 5dp (SegmentInner) | Top Alpha: 0.08f
+┌─────────────────────────────────────────────────────────┐  ◄── Top Corners: 6dp (Small) | Top Alpha: 0.08f
 │  [Badge]  Title & Description                 [Chevron] │
-└─────────────────────────────────────────────────────────┘  ◄── Bottom Corners: 22dp (SegmentOuter) | Bottom Alpha: 0.04f
+└─────────────────────────────────────────────────────────┘  ◄── Bottom Corners: 16dp (Large) | Bottom Alpha: 0.04f
 
 
 * **Corner Radii by Position (`PreferenceGroupPosition` / `YumaSegmentPosition`):**
-  * **`Single`:** 22dp on all four corners.
-  * **`First`:** Top corners 22dp, bottom corners 5dp.
-  * **`Middle`:** All corners 5dp.
-  * **`Last`:** Top corners 5dp, bottom corners 22dp.
+  * **`Single`:** 16dp on all four corners.
+  * **`First`:** Top corners 16dp, bottom corners 6dp.
+  * **`Middle`:** All corners 6dp.
+  * **`Last`:** Top corners 6dp, bottom corners 16dp.
 * **Group Lighting (`YumaSegmentPosition` Gradient Alphas):**
   * To prevent blinding double-bright divider lines at inter-item joints, borders dynamically adapt their top/bottom gradient alphas based on position within the group:
     * **`Single`:** `0.20f to 0.04f` (full top-to-bottom light falloff).
@@ -150,7 +150,7 @@ Interactive music provider toggle (YouTube Music / Spotify):
 
 Dropdowns, context dialogs, and single-choice selectors follow **YDS 2.2 segmented glass patterns**:
 * Each selection option is an independent segmented glass card with position-aware lighting (`YumaSegmentPosition`).
-* Outer modal surface utilizes solid `surfaceContainerHigh` with 28dp corner radius and 0.5dp border (`SettingsDimensions.GlassBorderThickness`).
+* Outer modal surface utilizes solid `surfaceContainerHigh` with 24dp corner radius and 0.5dp border (`SettingsDimensions.GlassBorderThickness`).
 * Total elimination of `HorizontalDivider` between options; separation is maintained by `SegmentGap = 1.5dp`.
 * Selected items feature a subtle `primary.copy(alpha = 0.16f)` container tint and a right-aligned checkmark icon.
 
@@ -253,7 +253,7 @@ Screens
 * Use `Modifier.yumaGlassCard()` with `glassBackground` fill, 0.5dp `glassBorder`, and position-aware lighting for all preference rows and selection options.
 * Precede `.yumaGlassCard(...)` with `.yumaClickable(...)` in modifier chains for tactile whole-card compression.
 * Use the `SegmentGap` token (1.5dp) to separate grouped rows instead of `HorizontalDivider`.
-* Apply segmented corner radii (22dp outer, 5dp inner) to unify items within a group.
+* Apply segmented corner radii (16dp outer, 6dp inner) to unify items within a group.
 * Use custom squircle/petal badge shapes for icons.
 * Use progressive disclosure for dependent settings.
 * Use segmented selectable rows with trailing checkmarks for multi-selection.

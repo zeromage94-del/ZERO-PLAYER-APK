@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import re.muwmix.yuma.LocalAnimationsDisabled
+import re.muwmix.yuma.ui.theme.ZeroRadius
 
 /**
  * Single source of truth for every design value used across settings screens.
@@ -25,7 +26,7 @@ object SettingsDimensions {
     val SpaceS: Dp = 8.dp
     val SpaceM: Dp = 12.dp
     val SpaceL: Dp = 16.dp
-    val RadiusL: Dp = 16.dp
+    val RadiusL: Dp = ZeroRadius.Large
 
     val SafeImmersiveMinBottom: Dp = 16.dp
     val FloatingBarBottomSpacing: Dp = 8.dp
@@ -34,8 +35,8 @@ object SettingsDimensions {
 
     // -- Cards -------------------------------------------------------------
     val CardElevation = 0.dp
-    val GroupCardCornerRadius = 18.dp
-    val BannerCardCornerRadius = 18.dp
+    val GroupCardCornerRadius = ZeroRadius.Large
+    val BannerCardCornerRadius = ZeroRadius.Medium
 
     // -- Screen layout -----------------------------------------------------
     val ScreenHorizontalPadding = 16.dp
@@ -67,8 +68,8 @@ object SettingsDimensions {
     val SegmentedGroupHorizontalPadding = 16.dp
     val SegmentedItemGap = 1.5.dp
     val SegmentGap = SegmentedItemGap
-    val SegmentedCornerLarge = 22.dp
-    val SegmentedCornerSmall = 5.dp
+    val SegmentedCornerLarge = ZeroRadius.Large
+    val SegmentedCornerSmall = ZeroRadius.Small
     val SegmentedItemMinHeight = 72.dp
     val SegmentedItemPaddingHorizontal = 18.dp
     val SegmentedItemPaddingVertical = 12.dp
@@ -89,7 +90,7 @@ object SettingsDimensions {
     val RowChevronSpacing = 4.dp
     val RowChevronAlpha = 0.3f
     val DividerAlpha = 0.3f
-    val BadgeCornerRadius = 8.dp
+    val BadgeCornerRadius = ZeroRadius.Small
     val BadgePaddingH = 8.dp
     val BadgePaddingV = 4.dp
     val BadgeSpacing = 6.dp
@@ -131,7 +132,7 @@ object SettingsDimensions {
     val BackgroundMidAlpha = 0.06f
 
     // -- Yuma glass preferences --------------------------------------------
-    val GlassCornerRadius = 18.dp
+    val GlassCornerRadius = ZeroRadius.Large
     val GlassBorderThickness = 0.dp
     val CoverBorderThickness = 1.dp
     const val CoverBorderAlpha = 0.14f
@@ -154,7 +155,7 @@ object SettingsDimensions {
     // -- Bottom Sheet ------------------------------------------------------
     val BottomSheetHorizontalPadding = 16.dp
     val BottomSheetBottomPadding = 20.dp
-    val BottomSheetCornerRadius = 28.dp
+    val BottomSheetCornerRadius = ZeroRadius.Sheet
     val BottomSheetContentPaddingH = 20.dp
     val BottomSheetContentPaddingTop = 16.dp
     val BottomSheetContentPaddingBottom = 24.dp
@@ -163,7 +164,7 @@ object SettingsDimensions {
     val BottomSheetDragHandleBottomPadding = 12.dp
     val BottomSheetTitleBottomPadding = 16.dp
     val BottomSheetListMaxHeight = 480.dp
-    val BottomSheetListCornerRadius = 24.dp
+    val BottomSheetListCornerRadius = ZeroRadius.Large
     val BottomSheetOptionPaddingH = 20.dp
     val BottomSheetOptionPaddingV = 14.dp
     val BottomSheetOptionIconSize = 20.dp
@@ -195,9 +196,9 @@ object SettingsDimensions {
     // -- Library (YDS) -------------------------------------------------------
     val LibraryChipHeight = 36.dp
     val LibraryBadgeSize = 46.dp
-    val LibraryCardRadius = 16.dp
-    val LibrarySheetRadius = 24.dp
-    val LibrarySmallRadius = 12.dp
+    val LibraryCardRadius = ZeroRadius.Medium
+    val LibrarySheetRadius = ZeroRadius.Sheet
+    val LibrarySmallRadius = ZeroRadius.Medium
     val LibraryTabHeight = 44.dp
     val LibraryTabPaddingH = 18.dp
     val LibraryItemGap = 6.dp

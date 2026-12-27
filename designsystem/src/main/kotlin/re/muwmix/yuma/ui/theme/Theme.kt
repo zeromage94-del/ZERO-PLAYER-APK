@@ -33,7 +33,6 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.unit.dp
 import androidx.palette.graphics.Palette
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -167,11 +166,11 @@ fun ArchiveTuneTheme(
     val expressiveShapes =
         remember {
             Shapes(
-                extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
-                small = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-                medium = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-                large = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
-                extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(32.dp),
+                extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(ZeroRadius.Small),
+                small = androidx.compose.foundation.shape.RoundedCornerShape(ZeroRadius.Medium),
+                medium = androidx.compose.foundation.shape.RoundedCornerShape(ZeroRadius.Large),
+                large = androidx.compose.foundation.shape.RoundedCornerShape(ZeroRadius.Sheet),
+                extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(ZeroRadius.Sheet),
             )
         }
 
@@ -232,6 +231,8 @@ fun ColorScheme.pureBlack(apply: Boolean) =
         copy(
             surface = Color.Black,
             background = Color.Black,
+            surfaceContainerLowest = Color.Black,
+            surfaceDim = Color.Black,
         )
     } else {
         this
