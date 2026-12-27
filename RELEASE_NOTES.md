@@ -3,6 +3,25 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.75
+- **App mais rápido:**
+  - **Abertura mais curta:** a tela inicial é montada antes de a animação começar e já aparece com a foto da conta.
+  - **Páginas abrem na hora:** artistas, playlists online e páginas do Spotify que você já visitou aparecem com a última versão salva e se atualizam sozinhas.
+  - **Início do Spotify estável:** as seções não trocam mais de lugar enquanto você olha a tela.
+  - **Menos consultas à internet:** ao abrir uma playlist, o app busca as reproduções só das músicas que estão na tela, e não da lista inteira.
+  - **Arquivo de ajustes enxuto:** cópias de páginas saíram do arquivo que o app lê ao abrir. Seus logins e ajustes não mudam.
+- **Capas:**
+  - As capas dos arquivos baixados aparecem mais rápido nas listas.
+  - Ao abrir um artista ou álbum, a capa pequena já carregada aparece até a grande chegar.
+- **Animações:**
+  - Ao trocar de aba, uma tela sai antes de a outra entrar, sem textos sobrepostos.
+  - Os ícones da barra passam do contorno para o preenchido com um movimento curto.
+  - Os blocos de carregamento ficaram discretos e não piscam mais em branco.
+- **Visual:**
+  - Mais de 120 ícones redesenhados em um só estilo.
+  - As listas somem suavemente atrás da barra e do mini-player.
+  - O topo do Histórico ficou mais compacto.
+
 ## 2.0.74
 - **Visual novo em todas as telas:** fundo preto, superfícies em grafite e dourado só para o que está tocando, o que está selecionado, a ação principal e o áudio sem perdas. Uma única fonte no app inteiro e ícones mais simples.
   - **Barra com quatro abas:** Início, Buscar, Biblioteca e Downloads, com mini-player novo.

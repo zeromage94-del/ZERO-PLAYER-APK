@@ -1,6 +1,6 @@
 # ZERO PLAYER (Android): status e pendências
 
-Atualizado em 27/12/2026. Branch `main`, versão 2.0.74 (versionCode 103).
+Atualizado em 27/12/2026. Branch `main`, versão 2.0.75 (versionCode 104).
 O que mudou em cada versão está em `RELEASE_NOTES.md`. A seção 4 guarda o histórico até a 1.4.8.
 
 ## 0. Evolução recente: versões 2.0.58 a 2.0.68 (versionCode 87–97)
@@ -17,6 +17,15 @@ Resumo consolidado (detalhes completos por versão em `RELEASE_NOTES.md`):
   - `CarVoiceMusicFilter` bloqueia podcasts, episódios com data no artista, programas em alfabetos não-latinos em buscas latinas, comentários/reações e edições `slowed` não solicitadas, priorizando downloads offline FLAC e playlists salvas.
   - Streaming leve do YouTube (~128 kbps) no Modo Carro ativo por padrão (faixas baixadas continuam 100% offline FLAC), pausa de letras em segundo plano no Modo Carro, janelas maiores no wake-word e debounce de 750 ms nos widgets Glance.
   - Verificação local da `v2.0.68`: **1.485 testes unitários passando (0 falhas)**, `:app:lintGmsMobileUniversalDebug` limpo e `:app:assembleGmsMobileUniversalRelease` (53,94 MB) compilado; Release `v2.0.68` publicada no GitHub Releases com os 4 APKs assinados.
+
+## 0.7 Versão 2.0.75 (versionCode 104): desempenho e polimento visual (27/12/2026)
+
+- **Dados salvos:** as notas de versão do GitHub e as páginas do Spotify saíram do DataStore (`CachedTextsMigration`) e ficam em arquivos no `cacheDir` (`TextFileCache`, `PageCache`, `ReleasesCache`). No aparelho de teste o arquivo de ajustes foi de 748 KB para 3,9 KB, com os outros 53 ajustes preservados. Artista, playlist online, playlist e álbum do Spotify abrem com a última página salva.
+- **Rede:** `VisibleViewCounts` pede as reproduções só das músicas paradas na tela. O Início do Spotify salvo há menos de 15 minutos não é buscado de novo, a não ser que o feed principal tenha falhado.
+- **Capas:** cache em memória de 36, 64 ou 112 MB conforme a RAM do aparelho, e miniatura em disco da capa gravada nos arquivos.
+- **Medido no S25+ (APK Release com R8, comparado com a 2.0.74 publicada):** abertura de ~1,7 s para ~1,05 s; artista já visitado de 1.785 para 425 ms; Início do Spotify já salvo de 3.187 para 150 ms; Downloads de 284 para 183 ms. A Biblioteca ficou igual (189 e 217 ms). As duas versões usaram dados próprios.
+- **Verificação:** portão padrão local aprovado (1.795 testes, 0 falhas) e APK Release universal compilado com R8. O build completo da Fase 5 não foi rodado.
+- **Não medido:** abertura do player, campo de busca e uso de memória em relação à 2.0.74 (585 MB PSS depois de percorrer as telas).
 
 ## 0.6 Versão 2.0.74 (versionCode 103): redesign completo e proteção contra perda de dados (27/12/2026)
 
