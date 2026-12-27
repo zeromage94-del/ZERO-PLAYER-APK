@@ -979,7 +979,6 @@
     <string name="spotify_waiting_for_login">Spotifyログインを待機中</string>
     <string name="spotify_show_playlist">プレイリストを表示</string>
     <string name="spotify_show_playlist_desc">ライブラリにSpotifyプレイリストを表示。</string>
-    <string name="spotify_reload_playlist">プレイリストを再読み込み</string>
     <string name="spotify_no_tracks">Spotifyトラックが見つからない。</string>
     <string name="login_success">ログインに成功</string>
     <string name="ai_integration">AI連携</string>

@@ -8,15 +8,11 @@
 
 package re.muwmix.yuma.ui.menu
 
-import re.muwmix.yuma.ui.screens.playlist.download.rememberPlaylistDownloadLauncher
-import re.muwmix.yuma.ui.screens.playlist.download.PlaylistDownloadLauncherDialogs
-import re.muwmix.yuma.download.DownloadTrackSeed
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -26,22 +22,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.exoplayer.offline.Download
+import java.time.LocalDateTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
-import re.muwmix.yuma.ui.main.LocalDatabase
-import re.muwmix.yuma.ui.main.LocalDownloadUtil
-import re.muwmix.yuma.ui.main.LocalPlayerConnection
-import re.muwmix.yuma.ui.main.LocalSyncUtils
 import re.muwmix.yuma.R
 import re.muwmix.yuma.db.entities.Playlist
 import re.muwmix.yuma.db.entities.PlaylistSong
 import re.muwmix.yuma.db.entities.Song
+import re.muwmix.yuma.download.DownloadTrackSeed
 import re.muwmix.yuma.innertube.YouTube
 import re.muwmix.yuma.ui.component.AssignTagsDialog
 import re.muwmix.yuma.ui.component.EditPlaylistDialog
+import re.muwmix.yuma.ui.main.LocalDatabase
+import re.muwmix.yuma.ui.main.LocalDownloadUtil
+import re.muwmix.yuma.ui.main.LocalPlayerConnection
+import re.muwmix.yuma.ui.main.LocalSyncUtils
 import re.muwmix.yuma.ui.menu.playlist.PlaylistMenuContent
 import re.muwmix.yuma.ui.menu.playlist.PlaylistMenuDeleteDialog
 import re.muwmix.yuma.ui.menu.playlist.PlaylistMenuHeader
@@ -49,7 +50,8 @@ import re.muwmix.yuma.ui.menu.playlist.PlaylistMenuHideDialog
 import re.muwmix.yuma.ui.menu.playlist.PlaylistMenuRemoveDownloadDialog
 import re.muwmix.yuma.ui.menu.playlist.PlaylistSyncProgressUi
 import re.muwmix.yuma.ui.menu.playlist.startPlaylistSyncToYouTube
-import java.time.LocalDateTime
+import re.muwmix.yuma.ui.screens.playlist.download.PlaylistDownloadLauncherDialogs
+import re.muwmix.yuma.ui.screens.playlist.download.rememberPlaylistDownloadLauncher
 
 @Composable
 fun PlaylistMenu(
@@ -60,6 +62,10 @@ fun PlaylistMenu(
     downloadPlaylist: Boolean? = false,
     songList: List<Song>? = emptyList(),
     onOpenPlaylist: ((String) -> Unit)? = null,
+    /** Ações só da tela que abriu o menu. */
+    extraActions: List<CollectionMenuAction> = emptyList(),
+    /** Depois de excluir: a tela da própria playlist precisa sair. */
+    onDeleted: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val database = LocalDatabase.current
@@ -169,6 +175,7 @@ fun PlaylistMenu(
         coroutineScope = coroutineScope,
         onDismiss = { showDeletePlaylistDialog = false },
         onDismissMenu = onDismiss,
+        onDeleted = onDeleted,
     )
 
     PlaylistMenuHeader(
@@ -229,6 +236,7 @@ fun PlaylistMenu(
                 update(playlist.playlist.copy(isHidden = false))
             }
         },
+        extraActions = extraActions,
     )
 
     if (showCopyDialog) {

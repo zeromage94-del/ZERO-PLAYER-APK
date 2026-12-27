@@ -10,74 +10,65 @@ package re.muwmix.yuma.ui.screens.playlist
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.flow.map
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.fastSumBy
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
 import androidx.navigation.NavController
-import re.muwmix.yuma.ui.menu.PlaylistDownloadCopyDialog
-import re.muwmix.yuma.ui.menu.toCopySource
+import kotlinx.coroutines.flow.firstOrNull
+import re.muwmix.yuma.App
+import re.muwmix.yuma.LocalPlayerAwareWindowInsets
+import re.muwmix.yuma.R
+import re.muwmix.yuma.constants.SwipeToSongKey
+import re.muwmix.yuma.db.entities.Playlist
+import re.muwmix.yuma.db.entities.PlaylistSong
+import re.muwmix.yuma.download.DownloadTrackSeed
+import re.muwmix.yuma.download.PlaylistDownloadCoordinator
+import re.muwmix.yuma.ui.component.LocalMenuState
+import re.muwmix.yuma.ui.component.YumaEmptyState
+import re.muwmix.yuma.ui.haptics.rememberYumaHaptics
 import re.muwmix.yuma.ui.main.LocalDatabase
 import re.muwmix.yuma.ui.main.LocalDownloadUtil
-import re.muwmix.yuma.LocalPlayerAwareWindowInsets
 import re.muwmix.yuma.ui.main.LocalPlayerConnection
-import re.muwmix.yuma.constants.AppBarHeight
-import re.muwmix.yuma.constants.DisableBlurKey
-import re.muwmix.yuma.constants.SwipeToSongKey
-import re.muwmix.yuma.ui.component.DraggableScrollbar
-import re.muwmix.yuma.ui.component.ExpressivePullToRefreshBox
-import re.muwmix.yuma.ui.component.ImmersiveArtworkTokens
-import re.muwmix.yuma.ui.component.LocalMenuState
-import re.muwmix.yuma.ui.component.ProvideArtworkSurface
-import re.muwmix.yuma.ui.component.artworkBackground
-import re.muwmix.yuma.ui.component.rememberArtworkBackground
-import re.muwmix.yuma.ui.haptics.rememberYumaHaptics
 import re.muwmix.yuma.ui.navigation.containerTransformCover
-import re.muwmix.yuma.ui.scaffold.HeaderHazeBackdrop
-import re.muwmix.yuma.ui.scaffold.rememberHeaderScrollProgress
-import re.muwmix.yuma.utils.rememberPreference
+import re.muwmix.yuma.ui.screens.collection.CollectionBarButton
+import re.muwmix.yuma.ui.screens.collection.CollectionLikeButton
+import re.muwmix.yuma.ui.screens.collection.CollectionSearch
+import re.muwmix.yuma.ui.screens.collection.CollectionSkeleton
+import re.muwmix.yuma.ui.screens.collection.ZeroCollectionScreen
+import re.muwmix.yuma.ui.screens.collection.ZeroCollectionTopBar
 import re.muwmix.yuma.ui.screens.playlist.LocalPlaylistViewModel
+import re.muwmix.yuma.ui.screens.playlist.download.ConfirmRemoveCollectionDownloadsDialog
+import re.muwmix.yuma.ui.screens.playlist.download.PlaylistDownloadLauncherDialogs
+import re.muwmix.yuma.ui.screens.playlist.download.rememberPlaylistDownloadLauncher
+import re.muwmix.yuma.ui.utils.backToMain
+import re.muwmix.yuma.ui.utils.sendRemoveDownloads
+import re.muwmix.yuma.utils.rememberPreference
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LocalPlaylistScreen(
     navController: NavController,
-    scrollBehavior: TopAppBarScrollBehavior,
     viewModel: LocalPlaylistViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
@@ -90,7 +81,6 @@ fun LocalPlaylistScreen(
 
     val playlist by viewModel.playlist.collectAsStateWithLifecycle()
     val songs by viewModel.playlistSongs.collectAsStateWithLifecycle()
-    var showDownloadCopyDialog by rememberSaveable { mutableStateOf(false) }
     val viewCounts by viewModel.viewCounts.collectAsStateWithLifecycle()
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
     val sortType by viewModel.sortType.collectAsStateWithLifecycle()
@@ -99,65 +89,42 @@ fun LocalPlaylistScreen(
     val uiState = rememberLocalPlaylistUiState(playlist, songs, sortType, sortDescending, viewCounts, isRefreshing)
     var locked by rememberSaveable { mutableStateOf(true) }
     val swipeToSongEnabled by rememberPreference(SwipeToSongKey, defaultValue = false)
-    val (disableBlur) = rememberPreference(DisableBlurKey, false)
 
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val downloadUtil = LocalDownloadUtil.current
-    val localDownloadLauncher = re.muwmix.yuma.ui.screens.playlist.download.rememberPlaylistDownloadLauncher()
-    re.muwmix.yuma.ui.screens.playlist.download.PlaylistDownloadLauncherDialogs(localDownloadLauncher)
-    val localJobId = "local_playlist:${viewModel.playlistId}"
-    val localDownloadJob by remember(localJobId) {
-        re.muwmix.yuma.download.PlaylistDownloadCoordinator.jobs.map { it[localJobId] }
-    }.collectAsStateWithLifecycle(initialValue = null)
-    val dialogState = rememberLocalPlaylistDialogState()
+    val downloadLauncher = rememberPlaylistDownloadLauncher()
+    var pendingRemoveIds by remember { mutableStateOf<List<String>?>(null) }
+    val jobId = "local_playlist:${viewModel.playlistId}"
     val searchState = rememberLocalPlaylistSearchState(songs)
-    val downloadUiState = rememberLocalPlaylistDownloadUiState()
+    val mutableSongs = remember { mutableStateListOf<PlaylistSong>() }
 
     val editable: Boolean = playlist?.playlist?.isEditable == true
-    val playlistLength = remember(songs) { songs.fastSumBy { it.song.song.duration } }
     val pickCoverLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             updateLocalPlaylistCover(context, database, playlist, uri)
         }
 
-    val systemBarsTopPadding = WindowInsets.systemBars.asPaddingValues().calculateTopPadding()
-    val headerItems by remember {
-        derivedStateOf {
-            val current = playlist
-            val hasContent = current != null && (current.songCount > 0 || current.playlist.remoteSongCount != 0)
-            if (hasContent && !searchState.isSearching) 2 else 0
-        }
-    }
     val lazyListState = rememberLazyListState()
-    val hazeState = remember { HazeState() }
-    val hasHeader = headerItems > 0
-    val hasArtworkBackdrop = hasHeader && (playlist?.thumbnails?.isNotEmpty() == true)
-    val headerProgress = rememberHeaderScrollProgress(
-        lazyListState = lazyListState,
-        hasCollapsibleHeader = hasArtworkBackdrop,
-        collapseDistance = ImmersiveArtworkTokens.BackdropHeight,
-        standardThreshold = 48.dp,
-    )
-    val playerAwareInsets = LocalPlayerAwareWindowInsets.current
-    val imeInsets = WindowInsets.ime
-    val contentInsets = if (hasArtworkBackdrop) {
-        playerAwareInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
-    } else {
-        playerAwareInsets
-    }
-    val contentPadding = contentInsets.union(imeInsets).asPaddingValues()
+    val hasSongs = (playlist?.songCount ?: 0) > 0
+    val headerItems =
+        when {
+            searchState.isSearching -> 0
+            hasSongs -> 2
+            else -> 1
+        }
 
     var dragInfo by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     val reorderableState =
         rememberLocalPlaylistReorderableState(
             lazyListState = lazyListState,
             headerItems = headerItems,
-            mutableSongs = downloadUiState.mutableSongs,
+            mutableSongs = mutableSongs,
             dragInfo = dragInfo,
             onDragInfoChange = { dragInfo = it },
         )
 
+    val seeds = { songs.mapIndexed { index, song -> DownloadTrackSeed.of(song.song, trackNumber = index + 1) } }
     val actions =
         rememberLocalPlaylistActions(
             playlist = playlist,
@@ -166,38 +133,28 @@ fun LocalPlaylistScreen(
             playerConnection = playerConnection,
             mediaMetadataId = mediaMetadata?.id,
             database = database,
-            downloadState = downloadUiState.downloadState,
-            downloads = downloadUiState.downloads,
-            editable = editable,
+            downloadUtil = downloadUtil,
             context = context,
             coroutineScope = coroutineScope,
             snackbarHostState = snackbarHostState,
-            dialogState = dialogState,
-            onPickCover = { pickCoverLauncher.launch(arrayOf("image/*")) },
+            onConfirmRemove = { pendingRemoveIds = it },
             onStartDownload = {
-                downloadUiState.dismissed = false
-                localDownloadLauncher.open(
+                downloadLauncher.open(
                     scope = coroutineScope,
-                    jobId = localJobId,
+                    jobId = jobId,
                     name = playlist?.playlist?.name.orEmpty().ifBlank { "Playlist" },
-                    loadSeeds = {
-                        songs.mapIndexed { idx, ps ->
-                            re.muwmix.yuma.download.DownloadTrackSeed.of(ps.song, trackNumber = idx + 1)
-                        }
-                    },
+                    loadSeeds = { seeds() },
                 )
             },
             onSortTypeChange = { viewModel.updateSortPreference(it, sortDescending) },
             onSortDescendingChange = { viewModel.updateSortPreference(sortType, it) },
             onRefresh = viewModel::refresh,
-            onLockToggle = { locked = !locked },
         )
 
     LocalPlaylistEffects(
         searchState = searchState,
-        downloadState = downloadUiState,
         songs = songs,
-        downloadUtil = downloadUtil,
+        mutableSongs = mutableSongs,
         isDragging = reorderableState.isAnyItemDragging,
         dragInfo = dragInfo,
         onReorderCommit = actions.onReorderCommit,
@@ -205,146 +162,63 @@ fun LocalPlaylistScreen(
     )
 
     val fallbackCover = remember(viewModel.playlistId) { containerTransformCover("playlist-${viewModel.playlistId}") }
-    val artworkModel = remember(playlist, fallbackCover) { playlist?.thumbnails?.firstOrNull() ?: fallbackCover }
-    val artworkBackground = rememberArtworkBackground(artworkModel)
 
-    ExpressivePullToRefreshBox(
+    fun openMenu(current: Playlist) {
+        menuState.show {
+            LocalPlaylistMenu(
+                playlist = current,
+                coroutineScope = App.applicationScopeOrNull() ?: coroutineScope,
+                onDismiss = menuState::dismiss,
+                onPickCover = { pickCoverLauncher.launch(arrayOf("image/*")) },
+                onSync = actions.onSync,
+                onOpenPlaylist = { navController.navigate("local_playlist/$it") },
+                onDeleted = { navController.popBackStack() },
+            )
+        }
+    }
+
+    ZeroCollectionScreen(
+        title = playlist?.playlist?.name ?: stringResource(R.string.library_entry_playlist),
+        cover = playlist?.thumbnails?.firstOrNull() ?: fallbackCover,
+        listState = lazyListState,
+        isHeaderShown = !searchState.isSearching,
+        itemsBeforeTracks = headerItems,
         isRefreshing = isRefreshing,
         onRefresh = actions.onRefresh,
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .artworkBackground(artworkBackground),
-    ) {
-        ProvideArtworkSurface(artworkBackground) {
-            LazyColumn(
-            state = lazyListState,
-            contentPadding = contentPadding,
-            modifier = Modifier.fillMaxSize().hazeSource(hazeState),
-        ) {
-            uiState.playlist?.let { currentPlaylist ->
-                if (currentPlaylist.songCount == 0 && currentPlaylist.playlist.remoteSongCount == 0) {
-                    localPlaylistEmptyItem()
-                } else if (!searchState.isSearching) {
-                    localPlaylistHeroItem(
-                        playlist = currentPlaylist,
-                        playlistLength = playlistLength,
-                        systemBarsTopPadding = systemBarsTopPadding,
-                        downloadState = downloadUiState.downloadState,
-                        actions = actions,
-                        headerProgress = headerProgress,
-                        disableBlur = disableBlur,
-                    )
-
-                    if (localDownloadJob != null) {
-                        item(key = "local_playlist_download_panel") {
-                            re.muwmix.yuma.ui.screens.playlist.download.PlaylistDownloadPanelHost(
-                                playlistId = localJobId,
-                                downloadUtil = downloadUtil,
-                                onResume = songs.takeIf { it.isNotEmpty() }?.let { currentSongs ->
-                                    { format ->
-                                        re.muwmix.yuma.download.PlaylistDownloadCoordinator.startSeeds(
-                                            context = context,
-                                            database = database,
-                                            playlistId = localJobId,
-                                            seeds = currentSongs.mapIndexed { idx, ps ->
-                                                re.muwmix.yuma.download.DownloadTrackSeed.of(ps.song, trackNumber = idx + 1)
-                                            },
-                                            alreadyDownloadedIds = downloadUtil.completedDownloadIds.value,
-                                            format = format,
-                                            playlistTitle = currentPlaylist.playlist.name,
-                                        )
-                                    }
-                                },
-                            )
+        topBar = { scrollProgress ->
+            ZeroCollectionTopBar(
+                title = playlist?.playlist?.name.orEmpty(),
+                scrollProgress = scrollProgress,
+                onBack = { navController.navigateUp() },
+                onBackToMain = { navController.backToMain() },
+                search =
+                    if (searchState.isSearching) {
+                        CollectionSearch(
+                            query = searchState.query.text,
+                            onQueryChange = { searchState.query = TextFieldValue(it) },
+                            onClose = {
+                                searchState.isSearching = false
+                                searchState.query = TextFieldValue()
+                            },
+                        )
+                    } else {
+                        null
+                    },
+                selection = if (searchState.selection) localPlaylistSelection(searchState, playlist, menuState) else null,
+                actions = {
+                    playlist?.let { current ->
+                        if (!editable) {
+                            CollectionLikeButton(isLiked = current.playlist.bookmarkedAt != null, onClick = actions.onToggleLike)
                         }
+                        if (hasSongs) {
+                            CollectionBarButton(R.drawable.ic_search, R.string.search, onClick = { searchState.isSearching = true })
+                        }
+                        CollectionBarButton(R.drawable.more_vert, R.string.more_options, onClick = { openMenu(current) })
                     }
-
-                    localPlaylistSortHeaderItem(
-                        sortType = uiState.sortType,
-                        sortDescending = uiState.sortDescending,
-                        onSortTypeChange = actions.onSortTypeChange,
-                        onSortDescendingChange = actions.onSortDescendingChange,
-                        editable = editable,
-                        locked = locked,
-                        onToggleLock = actions.onLockToggle,
-                    )
-                }
-            }
-
-            localPlaylistSongs(
-                searchState = searchState,
-                downloadUiState = downloadUiState,
-                reorderableState = reorderableState,
-                lazyListState = lazyListState,
-                mediaMetadataId = mediaMetadata?.id,
-                isPlaying = isPlaying,
-                uiState = uiState,
-                locked = locked,
-                editable = editable,
-                swipeToSongEnabled = swipeToSongEnabled,
-                navController = navController,
-                menuState = menuState,
-                coroutineScope = coroutineScope,
-                database = database,
-                snackbarHostState = snackbarHostState,
-                context = context,
-                playerConnection = playerConnection,
-                haptics = haptics,
-            )
-
-            if (!searchState.selection && !searchState.isSearching) {
-                item(key = LOCAL_PLAYLIST_KEY_SUGGESTIONS, contentType = CONTENT_TYPE_LOCAL_PLAYLIST_SUGGESTIONS) {
-                    PlaylistSuggestionsSection(
-                        modifier = Modifier.padding(vertical = 16.dp),
-                    )
-                }
-            }
-        }
-
-        DraggableScrollbar(
-            modifier =
-                Modifier
-                    .padding(
-                        LocalPlayerAwareWindowInsets.current
-                            .union(WindowInsets.ime)
-                            .asPaddingValues(),
-                    ).align(Alignment.CenterEnd),
-            scrollState = lazyListState,
-            headerItems = headerItems,
-        )
-
-        HeaderHazeBackdrop(
-            progress = headerProgress,
-            hasCollapsibleHeader = hasArtworkBackdrop,
-            hazeState = hazeState,
-            alwaysShowFallback = true,
-            modifier = Modifier.align(Alignment.TopCenter),
-        )
-
-        LocalPlaylistTopBar(
-            searchState = searchState,
-            playlistTitle = playlist?.playlist?.name.orEmpty(),
-            browseId = playlist?.playlist?.browseId,
-            showTopBarTitle = remember { derivedStateOf { lazyListState.firstVisibleItemIndex > 0 } }.value,
-            menuState = menuState,
-            navController = navController,
-            onEdit = {
-                if (playlist?.playlist?.isEditable == true) {
-                    actions.onEdit()
-                } else {
-                    actions.onSync()
-                }
-            },
-            isEditable = playlist?.playlist?.isEditable == true,
-            onCopyToDownloads =
-                if (playlist != null && songs.isNotEmpty()) {
-                    { showDownloadCopyDialog = true }
-                } else {
-                    null
                 },
-        )
-
+            )
+        },
+        overlay = {
             SnackbarHost(
                 hostState = snackbarHostState,
                 modifier =
@@ -352,27 +226,92 @@ fun LocalPlaylistScreen(
                         .windowInsetsPadding(LocalPlayerAwareWindowInsets.current.union(WindowInsets.ime))
                         .align(Alignment.BottomCenter),
             )
+        },
+    ) {
+        val current = uiState.playlist
+        if (current == null) {
+            item(key = "loading") { CollectionSkeleton() }
+            return@ZeroCollectionScreen
+        }
+        if (!searchState.isSearching) {
+            item(key = LOCAL_PLAYLIST_KEY_HEADER, contentType = CONTENT_TYPE_LOCAL_PLAYLIST_HEADER) {
+                LocalPlaylistHeader(
+                    playlist = current,
+                    songs = songs,
+                    jobId = jobId,
+                    actions = actions,
+                    onResume =
+                        songs.takeIf { it.isNotEmpty() }?.let {
+                            { format ->
+                                PlaylistDownloadCoordinator.startSeeds(
+                                    context = context,
+                                    database = database,
+                                    playlistId = jobId,
+                                    seeds = seeds(),
+                                    alreadyDownloadedIds = downloadUtil.completedDownloadIds.value,
+                                    format = format,
+                                    playlistTitle = current.playlist.name,
+                                )
+                            }
+                        },
+                )
+            }
+            if (hasSongs) {
+                localPlaylistSortHeaderItem(
+                    sortType = uiState.sortType,
+                    sortDescending = uiState.sortDescending,
+                    onSortTypeChange = actions.onSortTypeChange,
+                    onSortDescendingChange = actions.onSortDescendingChange,
+                    editable = editable,
+                    locked = locked,
+                    onToggleLock = { locked = !locked },
+                )
+            } else if ((current.playlist.remoteSongCount ?: 0) == 0) {
+                localPlaylistEmptyItem()
+            }
+        } else if (searchState.filteredSongs.isEmpty()) {
+            item(key = "no_results") { YumaEmptyState(title = stringResource(R.string.no_results_found)) }
+        }
+
+        localPlaylistSongs(
+            searchState = searchState,
+            mutableSongs = mutableSongs,
+            reorderableState = reorderableState,
+            lazyListState = lazyListState,
+            mediaMetadataId = mediaMetadata?.id,
+            isPlaying = isPlaying,
+            uiState = uiState,
+            locked = locked,
+            editable = editable,
+            swipeToSongEnabled = swipeToSongEnabled,
+            navController = navController,
+            menuState = menuState,
+            coroutineScope = coroutineScope,
+            database = database,
+            snackbarHostState = snackbarHostState,
+            context = context,
+            playerConnection = playerConnection,
+            haptics = haptics,
+        )
+
+        if (!searchState.selection && !searchState.isSearching) {
+            item(key = LOCAL_PLAYLIST_KEY_SUGGESTIONS, contentType = CONTENT_TYPE_LOCAL_PLAYLIST_SUGGESTIONS) {
+                PlaylistSuggestionsSection(
+                    modifier = Modifier.padding(vertical = 16.dp),
+                )
+            }
         }
     }
 
-    val copyPlaylist = playlist
-    if (showDownloadCopyDialog && copyPlaylist != null) {
-        PlaylistDownloadCopyDialog(
-            source = copyPlaylist.playlist.toCopySource(),
-            name = copyPlaylist.playlist.name,
-            songs = songs.map { it.song },
-            onDismiss = { showDownloadCopyDialog = false },
-            onOpenPlaylist = { navController.navigate("local_playlist/$it") },
+    PlaylistDownloadLauncherDialogs(downloadLauncher)
+    pendingRemoveIds?.let { ids ->
+        ConfirmRemoveCollectionDownloadsDialog(
+            trackCount = ids.size,
+            onConfirm = {
+                pendingRemoveIds = null
+                sendRemoveDownloads(context = context, songIds = ids)
+            },
+            onDismiss = { pendingRemoveIds = null },
         )
     }
-
-    LocalPlaylistDialogsHost(
-        dialogState = dialogState,
-        playlist = playlist,
-        songs = songs,
-        database = database,
-        coroutineScope = viewModel.viewModelScope,
-        context = context,
-        onDeleteSuccess = { navController.popBackStack() },
-    )
 }

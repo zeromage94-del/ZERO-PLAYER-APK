@@ -9,39 +9,29 @@
 package re.muwmix.yuma.ui.screens.playlist.auto
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
-import re.muwmix.yuma.ui.main.LocalDownloadUtil
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.exoplayer.offline.Download
 import androidx.navigation.NavController
-import re.muwmix.yuma.LocalPlayerAwareWindowInsets
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import re.muwmix.yuma.R
 import re.muwmix.yuma.db.entities.Song
 import re.muwmix.yuma.extensions.togglePlayPause
 import re.muwmix.yuma.models.MediaMetadata
 import re.muwmix.yuma.playback.PlayerConnection
-import re.muwmix.yuma.ui.component.DraggableScrollbar
 import re.muwmix.yuma.ui.component.MenuState
 import re.muwmix.yuma.ui.component.YumaEmptyState
 import re.muwmix.yuma.ui.component.YumaTrackRow
 import re.muwmix.yuma.ui.haptics.YumaHaptics
+import re.muwmix.yuma.ui.main.LocalDownloadUtil
 import re.muwmix.yuma.ui.menu.SongMenu
 import re.muwmix.yuma.ui.screens.playlist.CONTENT_TYPE_EMPTY
 import re.muwmix.yuma.ui.screens.playlist.CONTENT_TYPE_SONG
@@ -176,23 +166,4 @@ private fun rememberRowProgress(
         downloadUtil.downloadProgress.map { it[songId] ?: -1f }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = download.percentDownloaded)
     return progress
-}
-
-@Composable
-internal fun BoxScope.playlistScrollbar(
-    scrollState: LazyListState,
-    headerItems: Int,
-    modifier: Modifier = Modifier,
-) {
-    DraggableScrollbar(
-        modifier =
-            modifier
-                .padding(
-                    LocalPlayerAwareWindowInsets.current
-                        .union(WindowInsets.ime)
-                        .asPaddingValues(),
-                ).align(Alignment.CenterEnd),
-        scrollState = scrollState,
-        headerItems = headerItems,
-    )
 }

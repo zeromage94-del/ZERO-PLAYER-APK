@@ -772,7 +772,6 @@
     <string name="ai_model_no_results">검색어와 일치하는 모델이 없습니다.</string>
     <string name="ai_api_connected">API 연결됨</string>
     <string name="ai_api_test_failed">API 테스트 실패</string>
-    <string name="spotify_reload_playlist">재생목록 새로고침</string>
     <string name="storage_location_apply">이 저장소 사용</string>
     <string name="import_csv_format">CSV 재생목록 파일</string>
     <string name="about_lead_developer">리드 개발자</string>

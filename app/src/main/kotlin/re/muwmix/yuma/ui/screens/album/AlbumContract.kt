@@ -8,12 +8,12 @@ package re.muwmix.yuma.ui.screens.album
 
 import androidx.compose.runtime.Immutable
 import re.muwmix.yuma.db.entities.Song
+import re.muwmix.yuma.ui.screens.collection.CollectionDownload
 import re.muwmix.yuma.ui.utils.ItemWrapper
 
 typealias WrappedSong = ItemWrapper<Song>
 
 internal const val ALBUM_KEY_HEADER = "header"
-internal const val ALBUM_KEY_SONGS_HEADER = "songs_header"
 internal const val ALBUM_KEY_OTHER_VERSIONS_HEADER = "other_versions_header"
 internal const val ALBUM_KEY_OTHER_VERSIONS_LIST = "other_versions_list"
 internal const val ALBUM_KEY_SHIMMER = "shimmer"
@@ -21,7 +21,6 @@ internal const val ALBUM_KEY_EMPTY = "empty"
 internal const val ALBUM_KEY_ERROR = "error"
 
 internal const val CONTENT_TYPE_ALBUM_HEADER = "header"
-internal const val CONTENT_TYPE_ALBUM_SONGS_HEADER = "songs_header"
 internal const val CONTENT_TYPE_ALBUM_SONG = "song"
 internal const val CONTENT_TYPE_ALBUM_OTHER_VERSIONS_HEADER = "other_versions_header"
 internal const val CONTENT_TYPE_ALBUM_OTHER_VERSIONS_LIST = "other_versions_list"
@@ -36,5 +35,6 @@ data class AlbumActions(
     val onSongClick: (startIndex: Int) -> Unit = {},
     val onLike: () -> Unit = {},
     val onMenu: () -> Unit = {},
-    val onDownload: () -> Unit = {},
+    /** Recebe o que o botão está mostrando: apagar só quando ele diz que já baixou tudo do YouTube Music. */
+    val onDownload: (CollectionDownload) -> Unit = {},
 )

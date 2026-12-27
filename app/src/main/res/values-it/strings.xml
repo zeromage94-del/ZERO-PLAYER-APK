@@ -1078,7 +1078,6 @@
     <string name="spotify_waiting_for_login">In attesa del login di Spotify</string>
     <string name="spotify_show_playlist">Mostra Playlist</string>
     <string name="spotify_show_playlist_desc">Mostra le playlist di Spotify nella Libreria.</string>
-    <string name="spotify_reload_playlist">Ricarica Playlist</string>
     <string name="spotify_no_tracks">Nessun brano di Spotify trovato.</string>
     <string name="spotify_liked_songs">Brani che ti piacciono</string>
     <string name="login_success">Accesso effettuato</string>

@@ -10,33 +10,35 @@ import android.content.Context
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.navigation.NavController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import re.muwmix.yuma.constants.LikeSource
 import re.muwmix.yuma.db.MusicDatabase
 import re.muwmix.yuma.db.entities.Playlist
 import re.muwmix.yuma.db.entities.PlaylistEntity
 import re.muwmix.yuma.db.entities.PlaylistSongMap
+import re.muwmix.yuma.download.DownloadUtil
+import re.muwmix.yuma.extensions.toMediaItem
 import re.muwmix.yuma.extensions.togglePlayPause
 import re.muwmix.yuma.innertube.models.PlaylistItem
 import re.muwmix.yuma.innertube.models.SongItem
 import re.muwmix.yuma.innertube.models.WatchEndpoint
 import re.muwmix.yuma.models.toMediaMetadata
 import re.muwmix.yuma.playback.PlayerConnection
+import re.muwmix.yuma.playback.queues.ListQueue
 import re.muwmix.yuma.playback.queues.YouTubeQueue
 import re.muwmix.yuma.ui.component.MenuState
 import re.muwmix.yuma.ui.haptics.YumaHaptics
 import re.muwmix.yuma.ui.menu.YouTubePlaylistMenu
 import re.muwmix.yuma.ui.menu.YouTubeSongMenu
+import re.muwmix.yuma.ui.screens.collection.onCollectionDownloadClick
 import re.muwmix.yuma.ui.screens.playlist.download.PlaylistDownloadLauncherState
 import re.muwmix.yuma.ui.screens.playlist.download.loadFullYoutubePlaylistSeeds
 import re.muwmix.yuma.ui.screens.playlist.download.youtubePlaylistDownloadJobId
-import re.muwmix.yuma.extensions.toMediaItem
-import re.muwmix.yuma.ui.utils.HeaderDownloadState
-import re.muwmix.yuma.ui.utils.activeDownloadIds
-import re.muwmix.yuma.ui.utils.sendRemoveDownloads
 
 fun SongItem.toPlaylistPlaybackEndpoint(
     playlistId: String,
@@ -123,11 +125,11 @@ fun rememberOnlinePlaylistActions(
     playlist: PlaylistItem?,
     songs: List<SongItem>,
     dbPlaylist: Playlist?,
-    downloadUiState: OnlinePlaylistDownloadUiState,
     searchState: OnlinePlaylistSearchState,
     mediaMetadataId: String?,
     playerConnection: PlayerConnection,
     database: MusicDatabase,
+    downloadUtil: DownloadUtil,
     coroutineScope: CoroutineScope,
     snackbarHostState: SnackbarHostState,
     navController: NavController,
@@ -143,31 +145,34 @@ fun rememberOnlinePlaylistActions(
         playlist,
         songs,
         dbPlaylist,
-        downloadUiState.downloadState,
-        downloadUiState.downloads,
         searchState.selection,
         mediaMetadataId,
     ) {
         OnlinePlaylistActions(
             onPlay = {
-                playlist?.playEndpoint?.let { playEndpoint ->
+                val playEndpoint = playlist?.playEndpoint
+                if (playEndpoint != null) {
                     playerConnection.playQueue(
-                        YouTubeQueue.playlist(playEndpoint),
+                        YouTubeQueue.playlist(
+                            playEndpoint,
+                            fallbackItems = songs.map { it.toMediaItem() },
+                            fallbackTitle = playlist.title,
+                        ),
                     )
+                } else if (playlist != null && songs.isNotEmpty()) {
+                    // Os mixes do YouTube Music vêm sem o link de tocar: começa pela primeira música da lista.
+                    playerConnection.playQueue(playlistQueueFrom(playlist, songs, startIndex = 0))
                 }
             },
             onShuffle = {
-                playlist?.shuffleEndpoint?.let { shuffleEndpoint ->
+                val shuffleEndpoint = playlist?.shuffleEndpoint
+                val shuffled = songs.shuffled().map { it.toMediaItem() }
+                if (shuffleEndpoint != null) {
                     playerConnection.playQueue(
-                        YouTubeQueue.playlist(shuffleEndpoint),
+                        YouTubeQueue.playlist(shuffleEndpoint, fallbackItems = shuffled, fallbackTitle = playlist.title),
                     )
-                }
-            },
-            onRadio = {
-                playlist?.radioEndpoint?.let { radioEndpoint ->
-                    playerConnection.playQueue(
-                        YouTubeQueue(radioEndpoint),
-                    )
+                } else if (shuffled.isNotEmpty()) {
+                    playerConnection.playQueue(ListQueue(title = playlist?.title, items = shuffled))
                 }
             },
             onMix = {
@@ -189,24 +194,8 @@ fun rememberOnlinePlaylistActions(
                         playerConnection.player.togglePlayPause()
                     } else {
                         val currentPlaylist = playlist ?: return@OnlinePlaylistActions
-                        // Fallback: if YouTube.next() fails, the songs already loaded here keep Next working.
-                        val loaded = songs
-                        playerConnection.playQueue(
-                            YouTubeQueue.playlist(
-                                endpoint =
-                                    song.item.second
-                                        .toPlaylistPlaybackEndpoint(
-                                            playlistId = currentPlaylist.id,
-                                            playlistPlayParams =
-                                                currentPlaylist.playEndpoint
-                                                    ?.params,
-                                        ),
-                                preloadItem = song.item.second.toMediaMetadata(),
-                                fallbackItems = loaded.map { it.toMediaItem() },
-                                fallbackStartIndex = loaded.indexOfFirst { it.id == song.item.second.id }.coerceAtLeast(0),
-                                fallbackTitle = currentPlaylist.title,
-                            ),
-                        )
+                        val startIndex = songs.indexOfFirst { it.id == song.item.second.id }.coerceAtLeast(0)
+                        playerConnection.playQueue(playlistQueueFrom(currentPlaylist, songs, startIndex, song.item.second))
                     }
                 } else {
                     song.isSelected = !song.isSelected
@@ -265,32 +254,17 @@ fun rememberOnlinePlaylistActions(
                     }
                 }
             },
-            onDownload = {
-                val songIds = songs.map { it.id }
-                when (downloadUiState.downloadState) {
-                    HeaderDownloadState.Completed -> {
-                        // Apagar a playlist inteira só depois de confirmar.
-                        onRequestRemoveDownloads(songIds)
-                    }
-
-                    is HeaderDownloadState.Partial -> {
-                        val activeIds = activeDownloadIds(songIds, downloadUiState.downloads)
-                        if (activeIds.isNotEmpty()) {
-                            sendRemoveDownloads(
-                                context = context,
-                                songIds = activeIds,
-                            )
-                            downloadUiState.downloadsPaused = false
-                            downloadUiState.dismissed = true
-                        } else {
-                            openPlaylistDownload(playlist, songs, downloadLauncher, coroutineScope, snackbarHostState)
-                        }
-                    }
-
-                    HeaderDownloadState.None -> {
+            onDownload = { shown ->
+                onCollectionDownloadClick(
+                    context = context,
+                    shown = shown,
+                    songIds = songs.map { it.id },
+                    downloads = downloadUtil.downloads.value,
+                    onConfirmRemove = onRequestRemoveDownloads,
+                    onChooseFormat = {
                         openPlaylistDownload(playlist, songs, downloadLauncher, coroutineScope, snackbarHostState)
-                    }
-                }
+                    },
+                )
             },
             onRetry = onRetry,
             onLoadMore = onLoadMore,
@@ -299,6 +273,26 @@ fun rememberOnlinePlaylistActions(
             },
         )
     }
+
+/** A playlist a partir de uma música dela. */
+private fun playlistQueueFrom(
+    playlist: PlaylistItem,
+    songs: List<SongItem>,
+    startIndex: Int,
+    song: SongItem = songs[startIndex],
+): YouTubeQueue =
+    YouTubeQueue.playlist(
+        endpoint =
+            song.toPlaylistPlaybackEndpoint(
+                playlistId = playlist.id,
+                playlistPlayParams = playlist.playEndpoint?.params,
+            ),
+        preloadItem = song.toMediaMetadata(),
+        // Fallback: if YouTube.next() fails, the songs already loaded here keep Next working.
+        fallbackItems = songs.map { it.toMediaItem() },
+        fallbackStartIndex = startIndex,
+        fallbackTitle = playlist.title,
+    )
 
 /**
  * "Baixar playlist" do YouTube Music: carrega a playlist inteira e abre o mesmo seletor das playlists

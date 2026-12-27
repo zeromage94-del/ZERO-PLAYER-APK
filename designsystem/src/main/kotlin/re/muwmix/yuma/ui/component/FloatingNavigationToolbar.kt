@@ -102,8 +102,10 @@ fun FloatingNavigationToolbar(
 
     val currentCoveredFraction by rememberUpdatedState(coveredFraction)
     val isCovered by remember { derivedStateOf { currentCoveredFraction() >= 0.99f } }
+    // Lido direto aqui, o valor animado refaria a barra a cada quadro enquanto a lista rola.
+    val isScrolledAway by remember { derivedStateOf { animatedVisibilityFactor <= 0.01f } }
 
-    if (animatedVisibilityFactor <= 0.01f || isCovered) return
+    if (isScrolledAway || isCovered) return
 
     val gestureState = rememberNavigationBarGestureState(
         items = items,

@@ -7,17 +7,13 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
@@ -35,8 +31,6 @@ import kotlinx.coroutines.withContext
 import re.muwmix.yuma.LocalAnimationsDisabled
 import re.muwmix.yuma.ui.theme.extractSeedColor
 import re.muwmix.yuma.utils.reportException
-
-val LocalArtworkSurfaceColor = compositionLocalOf<State<Color>?> { null }
 
 @Immutable
 data class ArtworkBackgroundState(
@@ -154,33 +148,5 @@ fun rememberArtworkBackground(
             animatedColor = animatedColor,
             isActive = enabled,
         )
-    }
-}
-
-fun Modifier.artworkBackground(artworkBackground: ArtworkBackgroundState): Modifier =
-    if (artworkBackground.isActive) {
-        this.drawBehind {
-            drawRect(artworkBackground.animatedColor.value)
-        }
-    } else {
-        this
-    }
-
-@Composable
-fun ProvideArtworkSurface(
-    artworkBackground: ArtworkBackgroundState,
-    content: @Composable () -> Unit,
-) {
-    if (artworkBackground.isActive && artworkBackground.targetSurface != Color.Unspecified) {
-        CompositionLocalProvider(
-            LocalArtworkSurfaceColor provides artworkBackground.animatedColor,
-        ) {
-            MaterialTheme(
-                colorScheme = MaterialTheme.colorScheme.copy(surface = artworkBackground.targetSurface),
-                content = content,
-            )
-        }
-    } else {
-        content()
     }
 }

@@ -11,6 +11,7 @@ import re.muwmix.yuma.constants.PlaylistSongSortType
 import re.muwmix.yuma.db.entities.Playlist
 import re.muwmix.yuma.db.entities.PlaylistSong
 import re.muwmix.yuma.models.PlaylistSuggestion
+import re.muwmix.yuma.ui.screens.collection.CollectionDownload
 
 internal const val LOCAL_PLAYLIST_KEY_HEADER = "header"
 internal const val LOCAL_PLAYLIST_KEY_SORT_HEADER = "sort_header"
@@ -49,11 +50,7 @@ data class LocalPlaylistActions(
     val onSortDescendingChange: (Boolean) -> Unit = {},
     val onRefresh: () -> Unit = {},
     val onReorderCommit: (from: Int, to: Int) -> Unit = { _, _ -> },
-    val onDownload: () -> Unit = {},
-    val onEdit: () -> Unit = {},
-    val onDelete: () -> Unit = {},
+    val onDownload: (CollectionDownload) -> Unit = {},
     val onToggleLike: () -> Unit = {},
     val onSync: () -> Unit = {},
-    val onPickCover: () -> Unit = {},
-    val onLockToggle: () -> Unit = {},
 )

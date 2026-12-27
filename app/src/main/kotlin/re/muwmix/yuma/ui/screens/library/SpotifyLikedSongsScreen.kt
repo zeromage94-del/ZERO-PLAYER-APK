@@ -10,25 +10,19 @@ package re.muwmix.yuma.ui.screens.library
 
 import android.annotation.SuppressLint
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,71 +30,77 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.zIndex
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import re.muwmix.yuma.LocalPlayerAwareWindowInsets
-import re.muwmix.yuma.ui.main.LocalPlayerConnection
 import re.muwmix.yuma.R
-import re.muwmix.yuma.constants.AppBarHeight
-import re.muwmix.yuma.constants.DisableBlurKey
+import re.muwmix.yuma.constants.SpotifyLikedSortDescendingKey
+import re.muwmix.yuma.constants.SpotifyLikedSortTypeKey
+import re.muwmix.yuma.download.DownloadTrackSeed
+import re.muwmix.yuma.download.PlaylistDownloadCoordinator
+import re.muwmix.yuma.download.PlaylistDownloadFormat
 import re.muwmix.yuma.extensions.togglePlayPause
 import re.muwmix.yuma.models.MediaMetadata
 import re.muwmix.yuma.spotify.SpotifyAccountViewModel
-import re.muwmix.yuma.spotify.SpotifyLikedSongsViewModel
 import re.muwmix.yuma.spotify.SpotifyLikedSongsQueue
-import re.muwmix.yuma.spotify.sync.SpotifyLibraryMutations
-import re.muwmix.yuma.ui.component.artworkBackground
-import re.muwmix.yuma.ui.component.rememberArtworkBackground
-import re.muwmix.yuma.ui.component.DraggableScrollbar
-import re.muwmix.yuma.ui.component.ExpressivePullToRefreshBox
-import re.muwmix.yuma.ui.component.LocalMenuState
-import re.muwmix.yuma.ui.haptics.rememberYumaHaptics
-import re.muwmix.yuma.ui.menu.SpotifyTrackMenu
-import re.muwmix.yuma.ui.scaffold.HeaderHazeBackdrop
-import re.muwmix.yuma.ui.scaffold.rememberHeaderScrollProgress
-import re.muwmix.yuma.ui.screens.settings.SpotifyLoginFallback
-import re.muwmix.yuma.ui.screens.settings.SpotifyLoginSheet
-import re.muwmix.yuma.ui.screens.playlist.download.pendingYoutubeIds
-import re.muwmix.yuma.ui.utils.backToMain
-import re.muwmix.yuma.utils.rememberPreference
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
-import re.muwmix.yuma.constants.SpotifyLikedSortDescendingKey
-import re.muwmix.yuma.constants.SpotifyLikedSortTypeKey
+import re.muwmix.yuma.spotify.SpotifyLikedSongsViewModel
 import re.muwmix.yuma.spotify.SpotifyLikedSortType
+import re.muwmix.yuma.spotify.SpotifyMapper
+import re.muwmix.yuma.spotify.models.SpotifyTrack
 import re.muwmix.yuma.spotify.sortSpotifyLikedTracks
 import re.muwmix.yuma.spotify.spotifyAwareQueue
+import re.muwmix.yuma.spotify.sync.SpotifyLibraryMutations
 import re.muwmix.yuma.spotify.toPlaceholderId
 import re.muwmix.yuma.spotify.toPlaceholderMetadata
+import re.muwmix.yuma.ui.component.LocalMenuState
 import re.muwmix.yuma.ui.component.YumaSortHeader
+import re.muwmix.yuma.ui.haptics.rememberYumaHaptics
+import re.muwmix.yuma.ui.main.LocalPlayerConnection
+import re.muwmix.yuma.ui.menu.SpotifyTrackMenu
 import re.muwmix.yuma.ui.menu.SpotifyTracksSelectionMenu
+import re.muwmix.yuma.ui.menu.runSpotifyCollectionAction
+import re.muwmix.yuma.ui.navigation.SPOTIFY_LIKED_TRANSFORM_KEY
+import re.muwmix.yuma.ui.navigation.containerTransformCover
+import re.muwmix.yuma.ui.screens.collection.CollectionBarButton
+import re.muwmix.yuma.ui.screens.collection.CollectionHeaderWithDownload
+import re.muwmix.yuma.ui.screens.collection.CollectionSearch
+import re.muwmix.yuma.ui.screens.collection.CollectionSelection
+import re.muwmix.yuma.ui.screens.collection.CollectionSkeleton
+import re.muwmix.yuma.ui.screens.collection.ZeroCollectionHeader
+import re.muwmix.yuma.ui.screens.collection.ZeroCollectionScreen
+import re.muwmix.yuma.ui.screens.collection.ZeroCollectionTopBar
+import re.muwmix.yuma.ui.screens.collection.collectionDuration
+import re.muwmix.yuma.ui.screens.collection.mosaicCovers
+import re.muwmix.yuma.ui.screens.collection.spotifyCollectionDownload
+import re.muwmix.yuma.ui.screens.collection.toCollectionTrack
+import re.muwmix.yuma.ui.screens.playlist.download.PlaylistDownloadLauncherDialogs
+import re.muwmix.yuma.ui.screens.playlist.download.pendingYoutubeIds
+import re.muwmix.yuma.ui.screens.playlist.download.rememberPlaylistDownloadLauncher
+import re.muwmix.yuma.ui.screens.settings.SpotifyLoginFallback
+import re.muwmix.yuma.ui.screens.settings.SpotifyLoginSheet
+import re.muwmix.yuma.ui.utils.HeaderDownloadState
+import re.muwmix.yuma.ui.utils.backToMain
+import re.muwmix.yuma.utils.joinByBullet
 import re.muwmix.yuma.utils.rememberEnumPreference
-import androidx.compose.ui.unit.dp
+import re.muwmix.yuma.utils.rememberPreference
 
-@OptIn(ExperimentalMaterial3Api::class)
+private const val SPOTIFY_LIKED_JOB_ID = "spotify_liked"
+
 @Composable
 fun SpotifyLikedSongsScreen(
     navController: NavHostController,
-    scrollBehavior: TopAppBarScrollBehavior,
     viewModel: SpotifyLikedSongsViewModel = hiltViewModel(),
     spotifyAccountViewModel: SpotifyAccountViewModel = hiltViewModel(),
 ) {
@@ -123,31 +123,16 @@ fun SpotifyLikedSongsScreen(
     val menuState = LocalMenuState.current
     val haptics = rememberYumaHaptics()
     val downloadUtil = re.muwmix.yuma.ui.main.LocalDownloadUtil.current
-    val likedDownloadLauncher = re.muwmix.yuma.ui.screens.playlist.download.rememberPlaylistDownloadLauncher()
-    re.muwmix.yuma.ui.screens.playlist.download.PlaylistDownloadLauncherDialogs(likedDownloadLauncher)
-    val likedDownloadJob by remember {
-        re.muwmix.yuma.download.PlaylistDownloadCoordinator.jobs.map { it["spotify_liked"] }
-    }.collectAsStateWithLifecycle(initialValue = null)
-    val likedTitle = androidx.compose.ui.res.stringResource(R.string.spotify_liked_songs)
+    val downloadLauncher = rememberPlaylistDownloadLauncher()
+    val likedTitle = stringResource(R.string.spotify_liked_songs)
     val isPlaying by playerConnection?.isPlaying?.collectAsStateWithLifecycle()
         ?: remember { mutableStateOf(false) }
     val mediaMetadata by playerConnection?.mediaMetadata?.collectAsStateWithLifecycle()
         ?: remember { mutableStateOf<MediaMetadata?>(null) }
-    val hazeState = remember { HazeState() }
     val lazyListState = rememberLazyListState()
-    val headerProgress = rememberHeaderScrollProgress(
-        lazyListState = lazyListState,
-        hasCollapsibleHeader = true,
-    )
-    val systemBarsTopPadding = WindowInsets.systemBars.asPaddingValues().calculateTopPadding()
-
-    val showTopBarTitle by remember {
-        derivedStateOf { lazyListState.firstVisibleItemIndex > 0 }
-    }
 
     var isSearching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
-    val focusRequester = remember { FocusRequester() }
 
     val (sortType, onSortTypeChange) = rememberEnumPreference(SpotifyLikedSortTypeKey, SpotifyLikedSortType.ADDED)
     val (sortDescending, onSortDescendingChange) = rememberPreference(SpotifyLikedSortDescendingKey, true)
@@ -183,25 +168,6 @@ fun SpotifyLikedSongsScreen(
             }
         }
 
-    val loadedDurationMs =
-        remember(tracks) {
-            tracks.sumOf { track -> track.durationMs.toLong() }
-        }
-
-    val (disableBlur) = rememberPreference(DisableBlurKey, false)
-    val surfaceColor = MaterialTheme.colorScheme.surface
-    val errorContainerColor = MaterialTheme.colorScheme.errorContainer
-
-    val gradientColors = remember(errorContainerColor) {
-        listOf(errorContainerColor)
-    }
-
-
-
-    LaunchedEffect(isSearching) {
-        if (isSearching) focusRequester.requestFocus()
-    }
-
     LaunchedEffect(lazyListState) {
         snapshotFlow {
             lazyListState.layoutInfo.visibleItemsInfo
@@ -218,11 +184,19 @@ fun SpotifyLikedSongsScreen(
         }
     }
 
-    if (isSearching) {
-        BackHandler {
-            isSearching = false
-            query = TextFieldValue()
-        }
+    fun closeSearch() {
+        isSearching = false
+        query = TextFieldValue()
+    }
+
+    // Todas as curtidas, não só as páginas que já rolaram na tela.
+    fun openDownload() {
+        downloadLauncher.open(
+            scope = coroutineScope,
+            jobId = SPOTIFY_LIKED_JOB_ID,
+            name = likedTitle,
+            loadSeeds = { viewModel.loadAllTracks().distinctBy { it.id }.map(DownloadTrackSeed::of) },
+        )
     }
 
     /**
@@ -267,14 +241,7 @@ fun SpotifyLikedSongsScreen(
                 hasTracks = tracks.isNotEmpty(),
                 onPlay = { playPlaylist() },
                 onShuffle = { playPlaylist(shuffled = true) },
-                onDownload = {
-                    likedDownloadLauncher.open(
-                        scope = coroutineScope,
-                        jobId = "spotify_liked",
-                        name = likedTitle,
-                        loadSeeds = { viewModel.loadAllTracks().distinctBy { it.id }.map(re.muwmix.yuma.download.DownloadTrackSeed::of) },
-                    )
-                },
+                onDownload = ::openDownload,
                 loadAllTracks = viewModel::loadAllTracks,
                 onSelect = { isSelecting = true },
                 onDismiss = menuState::dismiss,
@@ -293,207 +260,165 @@ fun SpotifyLikedSongsScreen(
         )
     }
 
-    // Mesmo fundo das outras telas de detalhe (cor da capa, um drawRect): o gradiente manual alocava
-    // dois Brush por frame de scroll.
-    val likedArtwork = tracks.firstOrNull()?.album?.images?.firstOrNull()?.url
-    val artworkBackground = rememberArtworkBackground(likedArtwork, enabled = !disableBlur)
-
-    ExpressivePullToRefreshBox(
+    val isHeaderShown = !isSearching && spotifyState.isAuthenticated
+    val isFirstLoad = isLoading && tracks.isEmpty()
+    ZeroCollectionScreen(
+        title = likedTitle,
+        cover = tracks.firstOrNull()?.let(SpotifyMapper::getTrackThumbnail) ?: containerTransformCover(SPOTIFY_LIKED_TRANSFORM_KEY),
+        listState = lazyListState,
+        isHeaderShown = isHeaderShown,
+        itemsBeforeTracks = if (isHeaderShown) 2 else 0,
         isRefreshing = isRefreshing,
         onRefresh = viewModel::refresh,
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .artworkBackground(artworkBackground),
-    ) {
-        if (!spotifyState.isAuthenticated) {
-            SpotifyLoginFallback(
-                onLoginClick = { showSpotifyLogin = true },
-                modifier = Modifier.padding(top = systemBarsTopPadding + AppBarHeight)
-            )
-        } else {
-            LazyColumn(
-                state = lazyListState,
-                contentPadding = LocalPlayerAwareWindowInsets.current.union(WindowInsets.ime).asPaddingValues(),
-                modifier = Modifier
-                    .fillMaxSize()
-                    .hazeSource(hazeState),
-            ) {
-                if (!isSearching) {
-                    item(key = "header") {
-                        SpotifyLikedHeaderHero(
-                            total = total,
-                            tracksCount = tracks.size,
-                            loadedDurationMs = loadedDurationMs,
-                            hasTracks = tracks.isNotEmpty(),
-                            gradientColors = gradientColors,
-                            onRefresh = viewModel::refresh,
-                            onPlay = { playPlaylist() },
-                            onShuffle = { playPlaylist(shuffled = true) },
-                            onDownload = {
-                                likedDownloadLauncher.open(
-                                    scope = coroutineScope,
-                                    jobId = "spotify_liked",
-                                    name = likedTitle,
-                                    // Todas as curtidas, não só as páginas que já rolaram na tela.
-                                    loadSeeds = {
-                                        viewModel.loadAllTracks().distinctBy { it.id }.map(re.muwmix.yuma.download.DownloadTrackSeed::of)
-                                    },
-                                )
-                            },
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = systemBarsTopPadding + AppBarHeight),
-                        )
-                    }
-                    if (likedDownloadJob != null) {
-                        item(key = "spotify_liked_download_panel") {
-                            re.muwmix.yuma.ui.screens.playlist.download.PlaylistDownloadPanelHost(
-                                playlistId = "spotify_liked",
-                                downloadUtil = downloadUtil,
-                                onResume = database?.takeIf { tracks.isNotEmpty() }?.let { db ->
-                                    { format ->
-                                        re.muwmix.yuma.download.PlaylistDownloadCoordinator.start(
-                                            context = context,
-                                            database = db,
-                                            playlistId = "spotify_liked",
-                                            tracks = tracks,
-                                            alreadyDownloadedIds = downloadUtil.completedDownloadIds.value,
-                                            format = format,
-                                            pendingYoutubeIds = downloadUtil.pendingYoutubeIds(),
-                                            playlistTitle = likedTitle,
-                                        )
-                                    }
-                                },
-                            )
-                        }
-                    }
-                }
-
-                if (!isSearching && tracks.isNotEmpty()) {
-                    item(key = "sort_header") {
-                        YumaSortHeader(
-                            sortType = sortType,
-                            sortDescending = sortDescending,
-                            onSortTypeChange = onSortTypeChange,
-                            onSortDescendingChange = onSortDescendingChange,
-                            sortTypeText = { type ->
-                                when (type) {
-                                    SpotifyLikedSortType.ADDED -> R.string.sort_by_create_date
-                                    SpotifyLikedSortType.NAME -> R.string.sort_by_name
-                                    SpotifyLikedSortType.ARTIST -> R.string.sort_by_artist
-                                    SpotifyLikedSortType.ALBUM -> R.string.sort_by_album
+        topBar = { scrollProgress ->
+            ZeroCollectionTopBar(
+                title = likedTitle,
+                scrollProgress = scrollProgress,
+                onBack = { navController.navigateUp() },
+                onBackToMain = { navController.backToMain() },
+                search =
+                    if (isSearching) {
+                        CollectionSearch(query.text, onQueryChange = { query = TextFieldValue(it) }, onClose = ::closeSearch)
+                    } else {
+                        null
+                    },
+                selection =
+                    if (isSelecting) {
+                        val visibleIds = filteredTracks.map { it.id }
+                        val isAllSelected = visibleIds.isNotEmpty() && selectedIdSet.containsAll(visibleIds)
+                        CollectionSelection(
+                            count = selectedIds.size,
+                            isAllSelected = isAllSelected,
+                            onClose = ::exitSelection,
+                            onToggleAll = { selectedIds = if (isAllSelected) emptyList() else visibleIds },
+                            onMenu = {
+                                menuState.show {
+                                    SpotifyTracksSelectionMenu(
+                                        tracks = tracks.filter { it.id in selectedIdSet },
+                                        likedKeys = likedKeys,
+                                        onDismiss = menuState::dismiss,
+                                        clearAction = ::exitSelection,
+                                    )
                                 }
                             },
-                            modifier = Modifier.padding(horizontal = 16.dp),
                         )
+                    } else {
+                        null
+                    },
+                actions = {
+                    if (tracks.isNotEmpty()) {
+                        CollectionBarButton(R.drawable.ic_search, R.string.search, onClick = { isSearching = true })
+                        CollectionBarButton(R.drawable.more_vert, R.string.more_options, ::openOverflowMenu)
                     }
-                }
-
-                spotifyLikedTrackList(
-                    isLoading = isLoading,
-                    tracksIsEmpty = tracks.isEmpty(),
-                    error = error,
-                    filteredTracks = filteredTracks,
-                    isQueryBlank = query.text.isBlank(),
-                    mediaMetadata = mediaMetadata,
-                    resolvingTrackId = null,
-                    isPlaying = isPlaying,
-                    likedKeys = likedKeys,
-                    isSelecting = isSelecting,
-                    selectedIds = selectedIdSet,
-                    onToggleSelect = { track ->
-                        selectedIds = if (track.id in selectedIdSet) selectedIds - track.id else selectedIds + track.id
-                    },
-                    onToggleLike = if (database != null) {
-                        { track ->
-                            coroutineScope.launch(Dispatchers.IO) {
-                                SpotifyLibraryMutations.toggleTrackLike(track, database, syncUtils)
-                            }
-                        }
-                    } else null,
-                    onTrackLongClick = { track ->
-                        haptics.longPress()
-                        menuState.show {
-                            SpotifyTrackMenu(
-                                track = track,
-                                navController = navController,
-                                onPlay = { playPlaylist(startTrackId = track.id) },
-                                onDismiss = menuState::dismiss,
-                            )
-                        }
-                    },
-                    onTrackClick = { track, _, trackIsActive ->
-                        if (trackIsActive) {
-                            playerConnection?.player?.togglePlayPause()
-                        } else {
-                            playPlaylist(startTrackId = track.id)
-                        }
-                    },
+                },
+            )
+        },
+    ) {
+        if (!spotifyState.isAuthenticated) {
+            item(key = "login") {
+                SpotifyLoginFallback(
+                    onLoginClick = { showSpotifyLogin = true },
+                    modifier = Modifier.padding(16.dp),
                 )
             }
-
-            DraggableScrollbar(
-                modifier =
-                    Modifier
-                        .padding(
-                            LocalPlayerAwareWindowInsets.current.union(WindowInsets.ime).asPaddingValues(),
-                        ).align(Alignment.CenterEnd),
-                scrollState = lazyListState,
-                headerItems = if (!isSearching) 2 else 0,
-            )
+            return@ZeroCollectionScreen
+        }
+        if (isFirstLoad && isHeaderShown) {
+            item(key = "loading") { CollectionSkeleton() }
+            return@ZeroCollectionScreen
+        }
+        if (isHeaderShown) {
+            item(key = "header") {
+                SpotifyLikedHeader(
+                    title = likedTitle,
+                    tracks = tracks,
+                    total = total,
+                    onPlay = { playPlaylist() },
+                    onShuffle = { playPlaylist(shuffled = true) },
+                    onDownload = ::openDownload,
+                    onResumeDownload =
+                        database?.takeIf { tracks.isNotEmpty() }?.let { db ->
+                            { format ->
+                                PlaylistDownloadCoordinator.start(
+                                    context = context,
+                                    database = db,
+                                    playlistId = SPOTIFY_LIKED_JOB_ID,
+                                    tracks = tracks,
+                                    alreadyDownloadedIds = downloadUtil.completedDownloadIds.value,
+                                    format = format,
+                                    pendingYoutubeIds = downloadUtil.pendingYoutubeIds(),
+                                    playlistTitle = likedTitle,
+                                )
+                            }
+                        },
+                )
+            }
         }
 
-        HeaderHazeBackdrop(
-            progress = headerProgress,
-            hasCollapsibleHeader = true,
-            hazeState = hazeState,
-            alwaysShowFallback = true,
-            modifier = Modifier.align(Alignment.TopCenter),
-        )
+        if (!isSearching && tracks.isNotEmpty()) {
+            item(key = "sort_header") {
+                YumaSortHeader(
+                    sortType = sortType,
+                    sortDescending = sortDescending,
+                    onSortTypeChange = onSortTypeChange,
+                    onSortDescendingChange = onSortDescendingChange,
+                    sortTypeText = { type ->
+                        when (type) {
+                            SpotifyLikedSortType.ADDED -> R.string.sort_by_create_date
+                            SpotifyLikedSortType.NAME -> R.string.sort_by_name
+                            SpotifyLikedSortType.ARTIST -> R.string.sort_by_artist
+                            SpotifyLikedSortType.ALBUM -> R.string.sort_by_album
+                        }
+                    },
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
+        }
 
-        SpotifyLikedTopBar(
-            isSearching = isSearching,
-            query = query,
-            showTopBarTitle = showTopBarTitle,
-            focusRequester = focusRequester,
-            scrollBehavior = scrollBehavior,
-            onQueryChange = { query = it },
-            onNavigationClick = {
-                if (isSearching) {
-                    isSearching = false
-                    query = TextFieldValue()
-                } else {
-                    navController.navigateUp()
-                }
+        spotifyLikedTrackList(
+            isLoading = isLoading,
+            tracksIsEmpty = tracks.isEmpty(),
+            error = error,
+            filteredTracks = filteredTracks,
+            isQueryBlank = query.text.isBlank(),
+            mediaMetadata = mediaMetadata,
+            resolvingTrackId = null,
+            isPlaying = isPlaying,
+            likedKeys = likedKeys,
+            isSelecting = isSelecting,
+            selectedIds = selectedIdSet,
+            onToggleSelect = { track ->
+                selectedIds = if (track.id in selectedIdSet) selectedIds - track.id else selectedIds + track.id
             },
-            onNavigationLongClick = {
-                if (!isSearching) navController.backToMain()
-            },
-            onSearchClick = { isSearching = true },
-            onMenuClick = ::openOverflowMenu,
-            selectedCount = if (isSelecting) selectedIds.size else null,
-            onSelectAll = {
-                val visibleIds = filteredTracks.map { it.id }
-                selectedIds = if (selectedIdSet.containsAll(visibleIds)) emptyList() else visibleIds
-            },
-            onSelectionMenuClick = {
-                val selection = tracks.filter { it.id in selectedIdSet }
-                if (selection.isNotEmpty()) {
-                    menuState.show {
-                        SpotifyTracksSelectionMenu(
-                            tracks = selection,
-                            likedKeys = likedKeys,
-                            onDismiss = menuState::dismiss,
-                            clearAction = ::exitSelection,
-                        )
+            onToggleLike = if (database != null) {
+                { track ->
+                    coroutineScope.launch(Dispatchers.IO) {
+                        SpotifyLibraryMutations.toggleTrackLike(track, database, syncUtils)
                     }
                 }
+            } else null,
+            onTrackLongClick = { track ->
+                haptics.longPress()
+                menuState.show {
+                    SpotifyTrackMenu(
+                        track = track,
+                        navController = navController,
+                        onPlay = { playPlaylist(startTrackId = track.id) },
+                        onDismiss = menuState::dismiss,
+                    )
+                }
             },
-            onExitSelection = ::exitSelection,
+            onTrackClick = { track, _, trackIsActive ->
+                if (trackIsActive) {
+                    playerConnection?.player?.togglePlayPause()
+                } else {
+                    playPlaylist(startTrackId = track.id)
+                }
+            },
         )
     }
+
+    PlaylistDownloadLauncherDialogs(downloadLauncher)
 }
 
 /** Menu da barra superior das curtidas: tocar, aleatório, baixar, exportar .m3u8 e seleção múltipla. */
@@ -557,5 +482,43 @@ private fun SpotifyLikedOverflowMenu(
                     },
             )
         }
+    }
+}
+
+@Composable
+private fun SpotifyLikedHeader(
+    title: String,
+    tracks: List<SpotifyTrack>,
+    total: Int,
+    onPlay: () -> Unit,
+    onShuffle: () -> Unit,
+    onDownload: () -> Unit,
+    onResumeDownload: ((PlaylistDownloadFormat) -> Unit)?,
+) {
+    val collectionTracks = remember(tracks) { tracks.map { it.toCollectionTrack() } }
+    val count = if (total > 0) total else tracks.size
+    // Com páginas por carregar, duração, selo e marca de baixada falariam só de um pedaço da lista.
+    val isFullyLoaded = tracks.size >= count
+    CollectionHeaderWithDownload(
+        jobId = SPOTIFY_LIKED_JOB_ID,
+        tracks = collectionTracks,
+        downloadOf = { queue, files -> spotifyCollectionDownload(HeaderDownloadState.None, queue, files.takeIf { isFullyLoaded }) },
+        onResume = onResumeDownload,
+    ) { download, quality ->
+        ZeroCollectionHeader(
+            title = title,
+            metadata =
+                joinByBullet(
+                    pluralStringResource(R.plurals.n_song, count, count),
+                    collectionDuration(tracks.sumOf { it.durationMs / 1000 }).takeIf { isFullyLoaded },
+                ),
+            covers = remember(tracks) { mosaicCovers(tracks.map(SpotifyMapper::getTrackThumbnail)) },
+            iconRes = R.drawable.favorite,
+            quality = quality.takeIf { isFullyLoaded },
+            onPlay = onPlay.takeIf { tracks.isNotEmpty() },
+            onShuffle = onShuffle.takeIf { tracks.isNotEmpty() },
+            download = download.takeIf { tracks.isNotEmpty() },
+            onDownload = onDownload,
+        )
     }
 }

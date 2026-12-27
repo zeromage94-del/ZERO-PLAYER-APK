@@ -8,7 +8,6 @@ package re.muwmix.yuma.ui.screens.playlist
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -18,7 +17,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.toMutableStateList
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.input.TextFieldValue
 import re.muwmix.yuma.innertube.models.SongItem
 import re.muwmix.yuma.ui.utils.ItemWrapper
@@ -28,7 +26,6 @@ class OnlinePlaylistSearchState(
     isSearchingState: MutableState<Boolean>,
     queryState: MutableState<TextFieldValue>,
     selectionState: MutableState<Boolean>,
-    val focusRequester: FocusRequester,
     val wrappedSongs: SnapshotStateList<WrappedSongItem>,
 ) {
     var isSearching by isSearchingState
@@ -58,7 +55,6 @@ fun rememberOnlinePlaylistSearchState(songs: List<SongItem>): OnlinePlaylistSear
     val isSearchingState = rememberSaveable { mutableStateOf(false) }
     val queryState = rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
     val selectionState = remember { mutableStateOf(false) }
-    val focusRequester = remember { FocusRequester() }
 
     val query = queryState.value
     val filteredSongs =
@@ -84,20 +80,7 @@ fun rememberOnlinePlaylistSearchState(songs: List<SongItem>): OnlinePlaylistSear
             isSearchingState = isSearchingState,
             queryState = queryState,
             selectionState = selectionState,
-            focusRequester = focusRequester,
             wrappedSongs = wrappedSongs,
         )
-    }
-}
-
-@Composable
-fun OnlinePlaylistSearchFocusEffect(
-    isSearching: Boolean,
-    focusRequester: FocusRequester,
-) {
-    LaunchedEffect(isSearching) {
-        if (isSearching) {
-            focusRequester.requestFocus()
-        }
     }
 }

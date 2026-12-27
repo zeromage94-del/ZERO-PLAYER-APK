@@ -1009,7 +1009,6 @@
     <string name="spotify_waiting_for_login">Esperando inicio de sesión de Spotify</string>
     <string name="spotify_show_playlist">Mostrar lista de reproducción</string>
     <string name="spotify_show_playlist_desc">Mostrar las listas de reproducción de Spotify en la Biblioteca.</string>
-    <string name="spotify_reload_playlist">Recargar lista de reproducción</string>
     <string name="spotify_no_tracks">Sin pistas en Spotify.</string>
     <string name="ai_api_key_missing">Requerido para que las funciones de IA puedan ejecutarse.</string>
     <string name="ai_api_key_configured">Configurado</string>

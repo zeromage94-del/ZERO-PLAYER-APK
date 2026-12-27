@@ -9,6 +9,7 @@ package re.muwmix.yuma.ui.screens.playlist
 import androidx.compose.runtime.Immutable
 import re.muwmix.yuma.innertube.models.PlaylistItem
 import re.muwmix.yuma.innertube.models.SongItem
+import re.muwmix.yuma.ui.screens.collection.CollectionDownload
 import re.muwmix.yuma.ui.utils.ItemWrapper
 
 typealias WrappedSongItem = ItemWrapper<Pair<Int, SongItem>>
@@ -46,7 +47,6 @@ data class OnlinePlaylistUiState(
 data class OnlinePlaylistActions(
     val onPlay: () -> Unit = {},
     val onShuffle: () -> Unit = {},
-    val onRadio: () -> Unit = {},
     val onMix: () -> Unit = {},
     val onSongClick: (WrappedSongItem) -> Unit = {},
     val onSongLongClick: (WrappedSongItem) -> Unit = {},
@@ -54,7 +54,7 @@ data class OnlinePlaylistActions(
     val onMenu: () -> Unit = {},
     val onSongMenu: (SongItem) -> Unit = {},
     val onSongToggleLike: (SongItem) -> Unit = {},
-    val onDownload: () -> Unit = {},
+    val onDownload: (CollectionDownload) -> Unit = {},
     val onRetry: () -> Unit = {},
     val onLoadMore: () -> Unit = {},
     val onArtistClick: (String) -> Unit = {},

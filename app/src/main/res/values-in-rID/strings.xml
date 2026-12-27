@@ -1041,7 +1041,6 @@
     <string name="spotify_waiting_for_login">Menunggu login Spotify</string>
     <string name="spotify_show_playlist">Tampilkan Playlist</string>
     <string name="spotify_show_playlist_desc">Tampilkan playlist Spotify di Koleksi.</string>
-    <string name="spotify_reload_playlist">Muat Ulang Playlist</string>
     <string name="spotify_no_tracks">Lagu Spotify tidak ditemukan.</string>
     <string name="spotify_liked_songs">Lagu yang Disukai</string>
     <string name="login_success">Berhasil masuk</string>

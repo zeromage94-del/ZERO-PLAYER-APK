@@ -19,8 +19,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.toMutableStateList
-import androidx.compose.ui.focus.FocusManager
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.input.TextFieldValue
 import re.muwmix.yuma.db.entities.Song
 import re.muwmix.yuma.ui.utils.ItemWrapper
@@ -30,7 +28,6 @@ class AutoPlaylistSearchState(
     isSearchingState: MutableState<Boolean>,
     queryState: MutableState<TextFieldValue>,
     selectionState: MutableState<Boolean>,
-    val focusRequester: FocusRequester,
     val wrappedSongs: SnapshotStateList<ItemWrapper<Song>>,
     val filteredSongs: List<ItemWrapper<Song>>,
     private val selectedCountState: State<Int>,
@@ -60,10 +57,9 @@ class AutoPlaylistSearchState(
         isSearching = true
     }
 
-    fun closeSearch(focusManager: FocusManager? = null) {
+    fun closeSearch() {
         isSearching = false
         query = TextFieldValue()
-        focusManager?.clearFocus()
     }
 }
 
@@ -73,13 +69,6 @@ fun rememberAutoPlaylistSearchState(
 ): AutoPlaylistSearchState {
     val isSearchingState = remember { mutableStateOf(false) }
     val queryState = remember { mutableStateOf(TextFieldValue()) }
-    val focusRequester = remember { FocusRequester() }
-
-    LaunchedEffect(isSearchingState.value) {
-        if (isSearchingState.value) {
-            focusRequester.requestFocus()
-        }
-    }
 
     val wrappedSongs =
         remember(songs) {
@@ -130,7 +119,6 @@ fun rememberAutoPlaylistSearchState(
             isSearchingState = isSearchingState,
             queryState = queryState,
             selectionState = selectionState,
-            focusRequester = focusRequester,
             wrappedSongs = wrappedSongs,
             filteredSongs = filteredSongs,
             selectedCountState = selectedCountState,

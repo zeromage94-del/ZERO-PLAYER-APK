@@ -8,6 +8,7 @@ package re.muwmix.yuma.ui.menu
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -18,8 +19,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -28,11 +31,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -41,28 +44,26 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.media3.exoplayer.offline.Download
+import androidx.media3.exoplayer.offline.DownloadService
 import androidx.navigation.NavController
+import java.time.LocalDateTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import androidx.media3.exoplayer.offline.Download
-import androidx.media3.exoplayer.offline.DownloadService
 import re.muwmix.yuma.R
-import re.muwmix.yuma.download.FlacDownloader
-import re.muwmix.yuma.playback.ExoDownloadService
-import re.muwmix.yuma.spotify.toPlaceholderMetadata
-import re.muwmix.yuma.ui.main.LocalDownloadUtil
-import re.muwmix.yuma.ui.main.LocalSyncUtils
-import re.muwmix.yuma.utils.LikeSourceResolver
-import java.time.LocalDateTime
 import re.muwmix.yuma.constants.ListThumbnailSize
 import re.muwmix.yuma.constants.ThumbnailCornerRadius
 import re.muwmix.yuma.db.MusicDatabase
+import re.muwmix.yuma.download.FlacDownloader
+import re.muwmix.yuma.playback.ExoDownloadService
 import re.muwmix.yuma.playback.PlayerConnection
 import re.muwmix.yuma.playback.queues.YouTubeQueue
+import re.muwmix.yuma.playback.service.replaceSpotifyVersion
 import re.muwmix.yuma.spotify.SpotifyMapper
 import re.muwmix.yuma.spotify.SpotifyPageTargets
 import re.muwmix.yuma.spotify.SpotifyPlaybackResolver
@@ -73,6 +74,7 @@ import re.muwmix.yuma.spotify.models.SpotifyPlaylist
 import re.muwmix.yuma.spotify.models.SpotifyTrack
 import re.muwmix.yuma.spotify.sync.SpotifyLibraryMutations
 import re.muwmix.yuma.spotify.toPlaceholderId
+import re.muwmix.yuma.spotify.toPlaceholderMetadata
 import re.muwmix.yuma.ui.component.ItemThumbnail
 import re.muwmix.yuma.ui.component.ListItem
 import re.muwmix.yuma.ui.component.LocalMenuState
@@ -81,7 +83,9 @@ import re.muwmix.yuma.ui.component.NewAction
 import re.muwmix.yuma.ui.component.NewActionGrid
 import re.muwmix.yuma.ui.component.NewMenuItem
 import re.muwmix.yuma.ui.main.LocalDatabase
+import re.muwmix.yuma.ui.main.LocalDownloadUtil
 import re.muwmix.yuma.ui.main.LocalPlayerConnection
+import re.muwmix.yuma.ui.main.LocalSyncUtils
 import re.muwmix.yuma.ui.screens.playlist.download.PlaylistDownloadLauncherDialogs
 import re.muwmix.yuma.ui.screens.playlist.download.SingleTrackFormatDialog
 import re.muwmix.yuma.ui.screens.playlist.download.enqueueSingleSpotifyTrackDownload
@@ -89,17 +93,14 @@ import re.muwmix.yuma.ui.screens.playlist.download.loadFullSpotifyAlbumSeeds
 import re.muwmix.yuma.ui.screens.playlist.download.loadFullSpotifyPlaylistSeeds
 import re.muwmix.yuma.ui.screens.playlist.download.loadSpotifyArtistTopSeeds
 import re.muwmix.yuma.ui.screens.playlist.download.rememberPlaylistDownloadLauncher
-import re.muwmix.yuma.playback.service.replaceSpotifyVersion
-import re.muwmix.yuma.viewmodels.SpotifyVersionTarget
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import re.muwmix.yuma.ui.screens.playlist.download.spotifyAlbumDownloadJobId
 import re.muwmix.yuma.ui.screens.playlist.download.spotifyArtistTopTracksDownloadJobId
 import re.muwmix.yuma.ui.utils.ShowMediaInfoContent
 import re.muwmix.yuma.ui.utils.resize
+import re.muwmix.yuma.utils.LikeSourceResolver
 import re.muwmix.yuma.utils.isTrackLiked
 import re.muwmix.yuma.utils.joinByBullet
+import re.muwmix.yuma.viewmodels.SpotifyVersionTarget
 
 internal fun enqueueSpotifyTrack(
     scope: CoroutineScope,
@@ -575,7 +576,8 @@ private fun openSpotifyArtist(
 fun SpotifyAlbumMenu(
     album: SpotifyAlbum,
     navController: NavController,
-    onOpen: () -> Unit,
+    /** Nulo quando o menu é aberto na própria tela. */
+    onOpen: (() -> Unit)?,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -618,16 +620,18 @@ fun SpotifyAlbumMenu(
         item {
             NewActionGrid(
                 actions = buildList {
-                    add(
-                        NewAction(
-                            icon = { MenuActionIcon(R.drawable.album) },
-                            text = stringResource(R.string.view_album),
-                            onClick = {
-                                onDismiss()
-                                onOpen()
-                            },
-                        ),
-                    )
+                    if (onOpen != null) {
+                        add(
+                            NewAction(
+                                icon = { MenuActionIcon(R.drawable.album) },
+                                text = stringResource(R.string.view_album),
+                                onClick = {
+                                    onDismiss()
+                                    onOpen()
+                                },
+                            ),
+                        )
+                    }
                     if (album.id.isNotBlank()) {
                         add(
                             NewAction(
@@ -707,8 +711,11 @@ fun SpotifyAlbumMenu(
 fun SpotifyPlaylistMenu(
     playlist: SpotifyPlaylist,
     navController: NavController,
-    onOpen: () -> Unit,
+    /** Nulo quando o menu é aberto na própria tela. */
+    onOpen: (() -> Unit)?,
     onDismiss: () -> Unit,
+    /** Ações só da tela que abriu o menu. */
+    extraActions: List<CollectionMenuAction> = emptyList(),
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -751,16 +758,18 @@ fun SpotifyPlaylistMenu(
         item {
             NewActionGrid(
                 actions = buildList {
-                    add(
-                        NewAction(
-                            icon = { MenuActionIcon(R.drawable.queue_music) },
-                            text = stringResource(R.string.view_all),
-                            onClick = {
-                                onDismiss()
-                                onOpen()
-                            },
-                        ),
-                    )
+                    if (onOpen != null) {
+                        add(
+                            NewAction(
+                                icon = { MenuActionIcon(R.drawable.queue_music) },
+                                text = stringResource(R.string.view_all),
+                                onClick = {
+                                    onDismiss()
+                                    onOpen()
+                                },
+                            ),
+                        )
+                    }
                     if (playlist.id.isNotBlank()) {
                         add(
                             NewAction(
@@ -793,6 +802,16 @@ fun SpotifyPlaylistMenu(
                     addAll(collectionActions)
                 },
             )
+        }
+
+        if (extraActions.isNotEmpty()) {
+            item {
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+
+            item {
+                CollectionMenuActionList(extraActions)
+            }
         }
     }
 }

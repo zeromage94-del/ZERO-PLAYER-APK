@@ -12,52 +12,29 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastAny
-import androidx.media3.exoplayer.offline.Download
 import androidx.navigation.NavController
+import java.time.LocalDateTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import re.muwmix.yuma.LocalPlayerAwareWindowInsets
@@ -68,7 +45,7 @@ import re.muwmix.yuma.db.MusicDatabase
 import re.muwmix.yuma.db.entities.Playlist
 import re.muwmix.yuma.db.entities.PlaylistSong
 import re.muwmix.yuma.db.entities.PlaylistSongMap
-import re.muwmix.yuma.db.entities.Song
+import re.muwmix.yuma.download.DownloadUtil
 import re.muwmix.yuma.extensions.move
 import re.muwmix.yuma.extensions.toMediaItem
 import re.muwmix.yuma.extensions.togglePlayPause
@@ -80,26 +57,16 @@ import re.muwmix.yuma.models.toMediaMetadata
 import re.muwmix.yuma.playback.PlayerConnection
 import re.muwmix.yuma.playback.queues.ListQueue
 import re.muwmix.yuma.playback.queues.LocalMixQueue
-import re.muwmix.yuma.ui.component.AssignTagsDialog
-import re.muwmix.yuma.ui.component.DefaultDialog
-import re.muwmix.yuma.ui.component.EditPlaylistDialog
-import re.muwmix.yuma.ui.component.IconButton
-import re.muwmix.yuma.download.DownloadUtil
 import re.muwmix.yuma.ui.component.MenuState
 import re.muwmix.yuma.ui.haptics.YumaHaptics
 import re.muwmix.yuma.ui.menu.SelectionSongMenu
 import re.muwmix.yuma.ui.menu.playlist.syncErrorDetail
 import re.muwmix.yuma.ui.menu.removeSongFromRemotePlaylist
-import re.muwmix.yuma.ui.utils.HeaderDownloadState
-import re.muwmix.yuma.ui.utils.activeDownloadIds
-import re.muwmix.yuma.ui.utils.backToMain
-import re.muwmix.yuma.ui.utils.observeHeaderDownload
-import re.muwmix.yuma.ui.utils.sendRemoveDownloads
+import re.muwmix.yuma.ui.screens.collection.onCollectionDownloadClick
 import re.muwmix.yuma.utils.LikeSourceResolver
 import sh.calvin.reorderable.ReorderableLazyListState
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import timber.log.Timber
-import java.time.LocalDateTime
 
 @Composable
 fun rememberLocalPlaylistUiState(
@@ -127,7 +94,6 @@ class LocalPlaylistSearchState(
     queryState: androidx.compose.runtime.MutableState<TextFieldValue>,
     selectionState: androidx.compose.runtime.MutableState<Boolean>,
     selectedSongMapIdsState: androidx.compose.runtime.MutableState<Set<Int>>,
-    val focusRequester: FocusRequester,
     val filteredSongs: List<PlaylistSong>,
     val visibleSongMapIds: Set<Int>,
     val selectedPlaylistSongs: List<PlaylistSong>,
@@ -144,7 +110,6 @@ fun rememberLocalPlaylistSearchState(songs: List<PlaylistSong>): LocalPlaylistSe
     val queryState = rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
     val selectionState = remember { mutableStateOf(false) }
     val selectedSongMapIdsState = remember { mutableStateOf(emptySet<Int>()) }
-    val focusRequester = remember { FocusRequester() }
 
     val query = queryState.value
     val filteredSongs =
@@ -180,42 +145,9 @@ fun rememberLocalPlaylistSearchState(songs: List<PlaylistSong>): LocalPlaylistSe
             queryState = queryState,
             selectionState = selectionState,
             selectedSongMapIdsState = selectedSongMapIdsState,
-            focusRequester = focusRequester,
             filteredSongs = filteredSongs,
             visibleSongMapIds = visibleSongMapIds,
             selectedPlaylistSongs = selectedPlaylistSongs,
-        )
-    }
-}
-
-@Stable
-class LocalPlaylistDownloadUiState(
-    downloadsState: androidx.compose.runtime.MutableState<Map<String, Download>>,
-    downloadStateState: androidx.compose.runtime.MutableState<HeaderDownloadState>,
-    downloadsPausedState: androidx.compose.runtime.MutableState<Boolean>,
-    dismissedState: androidx.compose.runtime.MutableState<Boolean>,
-    val mutableSongs: SnapshotStateList<PlaylistSong>,
-) {
-    var downloads by downloadsState
-    var downloadState by downloadStateState
-    var downloadsPaused by downloadsPausedState
-    var dismissed by dismissedState
-}
-
-@Composable
-fun rememberLocalPlaylistDownloadUiState(): LocalPlaylistDownloadUiState {
-    val downloads = remember { mutableStateOf<Map<String, Download>>(emptyMap()) }
-    val downloadState = remember { mutableStateOf<HeaderDownloadState>(HeaderDownloadState.None) }
-    val downloadsPaused = remember { mutableStateOf(false) }
-    val dismissed = remember { mutableStateOf(true) }
-    val mutableSongs = remember { mutableStateListOf<PlaylistSong>() }
-    return remember {
-        LocalPlaylistDownloadUiState(
-            downloadsState = downloads,
-            downloadStateState = downloadState,
-            downloadsPausedState = downloadsPaused,
-            dismissedState = dismissed,
-            mutableSongs = mutableSongs,
         )
     }
 }
@@ -391,40 +323,6 @@ fun toggleLocalPlaylistLike(
     }
 }
 
-fun renameLocalPlaylist(
-    database: MusicDatabase,
-    playlistData: Playlist,
-    name: String,
-    scope: CoroutineScope,
-) {
-    database.query {
-        update(
-            playlistData.playlist.copy(
-                name = name,
-                lastUpdateTime = LocalDateTime.now(),
-            ),
-        )
-    }
-    scope.launch(Dispatchers.IO) {
-        playlistData.playlist.browseId?.let { YouTube.renamePlaylist(it, name) }
-    }
-}
-
-fun deleteLocalPlaylist(
-    database: MusicDatabase,
-    playlist: Playlist?,
-    scope: CoroutineScope,
-    onDeleted: () -> Unit,
-) {
-    database.query {
-        playlist?.let { delete(it.playlist) }
-    }
-    scope.launch(Dispatchers.IO) {
-        playlist?.playlist?.browseId?.let { YouTube.deletePlaylist(it) }
-    }
-    onDeleted()
-}
-
 fun updateLocalPlaylistCover(
     context: Context,
     database: MusicDatabase,
@@ -461,16 +359,6 @@ fun updateLocalPlaylistCover(
             )
         }
     }
-}
-
-fun removeLocalPlaylistDownloads(
-    context: Context,
-    songs: List<PlaylistSong>,
-) {
-    sendRemoveDownloads(
-        context = context,
-        songIds = songs.map { it.song.id },
-    )
 }
 
 fun handleSelectionSongClick(
@@ -510,7 +398,7 @@ fun handleSelectionSongClick(
 
 fun LazyListScope.localPlaylistSongs(
     searchState: LocalPlaylistSearchState,
-    downloadUiState: LocalPlaylistDownloadUiState,
+    mutableSongs: List<PlaylistSong>,
     reorderableState: ReorderableLazyListState,
     lazyListState: LazyListState,
     mediaMetadataId: String?,
@@ -529,7 +417,7 @@ fun LazyListScope.localPlaylistSongs(
     haptics: YumaHaptics,
 ) {
     localPlaylistSongs(
-        songs = if (searchState.selection || searchState.isSearching) searchState.filteredSongs else downloadUiState.mutableSongs,
+        songs = if (searchState.selection || searchState.isSearching) searchState.filteredSongs else mutableSongs,
         reorderableState = reorderableState,
         lazyListState = lazyListState,
         selection = searchState.selection,
@@ -600,21 +488,15 @@ fun rememberLocalPlaylistActions(
     playerConnection: PlayerConnection,
     mediaMetadataId: String?,
     database: MusicDatabase,
-    downloadState: HeaderDownloadState,
-    downloads: Map<String, Download>,
-    editable: Boolean,
+    downloadUtil: DownloadUtil,
     context: Context,
     coroutineScope: CoroutineScope,
     snackbarHostState: SnackbarHostState,
-    onPickCover: () -> Unit,
-    onDeletePlaylist: () -> Unit,
-    onEditPlaylist: () -> Unit,
-    onRemoveDownloadDialog: () -> Unit,
+    onConfirmRemove: (List<String>) -> Unit,
     onStartDownload: () -> Unit,
     onSortTypeChange: (PlaylistSongSortType) -> Unit,
     onSortDescendingChange: (Boolean) -> Unit,
     onRefresh: () -> Unit,
-    onLockToggle: () -> Unit,
     onSongLongClick: (PlaylistSong) -> Unit = {},
     onMenu: (PlaylistSong) -> Unit = {},
 ): LocalPlaylistActions =
@@ -625,9 +507,6 @@ fun rememberLocalPlaylistActions(
         playerConnection,
         mediaMetadataId,
         database,
-        downloadState,
-        downloads,
-        editable,
         context,
         coroutineScope,
         snackbarHostState,
@@ -700,28 +579,16 @@ fun rememberLocalPlaylistActions(
                     context = context,
                 )
             },
-            onDownload = {
-                when (downloadState) {
-                    HeaderDownloadState.Completed -> {
-                        onRemoveDownloadDialog()
-                    }
-
-                    is HeaderDownloadState.Partial -> {
-                        val activeIds = activeDownloadIds(songs.map { it.song.id }, downloads)
-                        if (activeIds.isNotEmpty()) {
-                            sendRemoveDownloads(context, activeIds)
-                        } else {
-                            onStartDownload()
-                        }
-                    }
-
-                    else -> {
-                        onStartDownload()
-                    }
-                }
+            onDownload = { shown ->
+                onCollectionDownloadClick(
+                    context = context,
+                    shown = shown,
+                    songIds = songs.map { it.song.id },
+                    downloads = downloadUtil.downloads.value,
+                    onConfirmRemove = onConfirmRemove,
+                    onChooseFormat = onStartDownload,
+                )
             },
-            onEdit = onEditPlaylist,
-            onDelete = onDeletePlaylist,
             onToggleLike = {
                 toggleLocalPlaylistLike(database, playlist)
             },
@@ -734,70 +601,8 @@ fun rememberLocalPlaylistActions(
                     context = context,
                 )
             },
-            onPickCover = onPickCover,
-            onLockToggle = onLockToggle,
         )
     }
-
-class LocalPlaylistDialogState {
-    var showAssignTags by mutableStateOf(false)
-    var showEdit by mutableStateOf(false)
-    var showRemoveDownload by mutableStateOf(false)
-    var showDelete by mutableStateOf(false)
-}
-
-@Composable
-fun rememberLocalPlaylistDialogState(): LocalPlaylistDialogState = remember { LocalPlaylistDialogState() }
-
-@Composable
-fun rememberLocalPlaylistActions(
-    playlist: Playlist?,
-    songs: List<PlaylistSong>,
-    playlistId: String,
-    playerConnection: PlayerConnection,
-    mediaMetadataId: String?,
-    database: MusicDatabase,
-    downloadState: HeaderDownloadState,
-    downloads: Map<String, Download>,
-    editable: Boolean,
-    context: Context,
-    coroutineScope: CoroutineScope,
-    snackbarHostState: SnackbarHostState,
-    dialogState: LocalPlaylistDialogState,
-    onPickCover: () -> Unit,
-    onStartDownload: () -> Unit,
-    onSortTypeChange: (PlaylistSongSortType) -> Unit,
-    onSortDescendingChange: (Boolean) -> Unit,
-    onRefresh: () -> Unit,
-    onLockToggle: () -> Unit,
-    onSongLongClick: (PlaylistSong) -> Unit = {},
-    onMenu: (PlaylistSong) -> Unit = {},
-): LocalPlaylistActions =
-    rememberLocalPlaylistActions(
-        playlist = playlist,
-        songs = songs,
-        playlistId = playlistId,
-        playerConnection = playerConnection,
-        mediaMetadataId = mediaMetadataId,
-        database = database,
-        downloadState = downloadState,
-        downloads = downloads,
-        editable = editable,
-        context = context,
-        coroutineScope = coroutineScope,
-        snackbarHostState = snackbarHostState,
-        onPickCover = onPickCover,
-        onDeletePlaylist = { dialogState.showDelete = true },
-        onEditPlaylist = { dialogState.showEdit = true },
-        onRemoveDownloadDialog = { dialogState.showRemoveDownload = true },
-        onStartDownload = onStartDownload,
-        onSortTypeChange = onSortTypeChange,
-        onSortDescendingChange = onSortDescendingChange,
-        onRefresh = onRefresh,
-        onLockToggle = onLockToggle,
-        onSongLongClick = onSongLongClick,
-        onMenu = onMenu,
-    )
 
 @Composable
 fun rememberLocalPlaylistReorderableState(
@@ -823,18 +628,6 @@ fun rememberLocalPlaylistReorderableState(
 }
 
 @Composable
-fun LocalPlaylistSearchFocusEffect(
-    isSearching: Boolean,
-    focusRequester: FocusRequester,
-) {
-    LaunchedEffect(isSearching) {
-        if (isSearching) {
-            focusRequester.requestFocus()
-        }
-    }
-}
-
-@Composable
 fun LocalPlaylistSelectionPruneEffect(
     selection: Boolean,
     visibleSongMapIds: Set<Int>,
@@ -853,14 +646,12 @@ fun LocalPlaylistSelectionPruneEffect(
     }
 }
 
+/** Enquanto uma música é arrastada, a lista da tela manda; depois volta a valer a do banco. */
 @Composable
-fun LocalPlaylistDownloadSyncEffect(
+fun LocalPlaylistSongsSyncEffect(
     songs: List<PlaylistSong>,
     mutableSongs: SnapshotStateList<PlaylistSong>,
-    downloadUtil: DownloadUtil,
     isDragging: Boolean,
-    onDownloadsChange: (Map<String, Download>) -> Unit,
-    onDownloadStateChange: (HeaderDownloadState) -> Unit,
 ) {
     LaunchedEffect(songs) {
         if (!isDragging) {
@@ -868,28 +659,6 @@ fun LocalPlaylistDownloadSyncEffect(
                 clear()
                 addAll(songs)
             }
-        }
-        val songIds = songs.map { it.song.id }
-        if (songIds.isEmpty()) {
-            onDownloadsChange(emptyMap())
-            onDownloadStateChange(HeaderDownloadState.None)
-            return@LaunchedEffect
-        }
-        downloadUtil.observeHeaderDownload(songIds).collect { (currentDownloads, headerState) ->
-            onDownloadsChange(currentDownloads)
-            onDownloadStateChange(headerState)
-        }
-    }
-}
-
-@Composable
-fun LocalPlaylistDownloadPausedEffect(
-    downloadState: HeaderDownloadState,
-    onResetPaused: () -> Unit,
-) {
-    LaunchedEffect(downloadState) {
-        if (downloadState !is HeaderDownloadState.Partial) {
-            onResetPaused()
         }
     }
 }
@@ -914,238 +683,25 @@ fun LocalPlaylistReorderEffect(
 @Composable
 fun LocalPlaylistEffects(
     searchState: LocalPlaylistSearchState,
-    downloadState: LocalPlaylistDownloadUiState,
     songs: List<PlaylistSong>,
-    downloadUtil: DownloadUtil,
+    mutableSongs: SnapshotStateList<PlaylistSong>,
     isDragging: Boolean,
     dragInfo: Pair<Int, Int>?,
     onReorderCommit: (from: Int, to: Int) -> Unit,
     onResetDragInfo: () -> Unit,
 ) {
-    LocalPlaylistSearchFocusEffect(searchState.isSearching, searchState.focusRequester)
     LocalPlaylistSelectionPruneEffect(
         selection = searchState.selection,
         visibleSongMapIds = searchState.visibleSongMapIds,
         selectedSongMapIds = searchState.selectedSongMapIds,
         onSelectedSongMapIdsChange = { searchState.selectedSongMapIds = it },
     )
-    LocalPlaylistDownloadSyncEffect(
-        songs = songs,
-        mutableSongs = downloadState.mutableSongs,
-        downloadUtil = downloadUtil,
-        isDragging = isDragging,
-        onDownloadsChange = { downloadState.downloads = it },
-        onDownloadStateChange = { downloadState.downloadState = it },
-    )
-    LocalPlaylistDownloadPausedEffect(
-        downloadState = downloadState.downloadState,
-        onResetPaused = { downloadState.downloadsPaused = false },
-    )
+    LocalPlaylistSongsSyncEffect(songs, mutableSongs, isDragging)
     LocalPlaylistReorderEffect(
         isDragging = isDragging,
         dragInfo = dragInfo,
         onReorderCommit = onReorderCommit,
         onResetDragInfo = onResetDragInfo,
-    )
-}
-
-@Composable
-fun LocalPlaylistAssignTagsDialog(
-    show: Boolean,
-    playlistId: String?,
-    onDismiss: () -> Unit,
-) {
-    if (show && playlistId != null) {
-        AssignTagsDialog(
-            playlistId = playlistId,
-            onDismiss = onDismiss,
-        )
-    }
-}
-
-@Composable
-fun LocalPlaylistEditDialog(
-    show: Boolean,
-    playlist: Playlist?,
-    database: MusicDatabase,
-    coroutineScope: CoroutineScope,
-    onDismiss: () -> Unit,
-) {
-    if (show) {
-        playlist?.let { playlistData ->
-            EditPlaylistDialog(
-                initialName = playlistData.playlist.name,
-                onDismiss = onDismiss,
-                onSave = { name ->
-                    renameLocalPlaylist(
-                        database = database,
-                        playlistData = playlistData,
-                        name = name,
-                        scope = coroutineScope,
-                    )
-                },
-            )
-        }
-    }
-}
-
-@Composable
-fun LocalPlaylistRemoveDownloadDialog(
-    show: Boolean,
-    playlistName: String?,
-    onDismiss: () -> Unit,
-    onConfirm: () -> Unit,
-) {
-    if (show && playlistName != null) {
-        DefaultDialog(
-            onDismiss = onDismiss,
-            content = {
-                Text(
-                    text =
-                        stringResource(
-                            R.string.remove_download_playlist_confirm,
-                            playlistName,
-                        ),
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.padding(horizontal = 18.dp),
-                )
-            },
-            buttons = {
-                TextButton(
-                    onClick = onDismiss,
-                    shapes = ButtonDefaults.shapes(),
-                ) {
-                    Text(text = stringResource(android.R.string.cancel))
-                }
-
-                TextButton(
-                    onClick = {
-                        onDismiss()
-                        onConfirm()
-                    },
-                    shapes = ButtonDefaults.shapes(),
-                ) {
-                    Text(text = stringResource(android.R.string.ok))
-                }
-            },
-        )
-    }
-}
-
-@Composable
-fun LocalPlaylistDeleteDialog(
-    show: Boolean,
-    playlistName: String?,
-    onDismiss: () -> Unit,
-    onConfirm: () -> Unit,
-) {
-    if (show && playlistName != null) {
-        DefaultDialog(
-            onDismiss = onDismiss,
-            content = {
-                Text(
-                    text =
-                        stringResource(
-                            R.string.delete_playlist_confirm,
-                            playlistName,
-                        ),
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.padding(horizontal = 18.dp),
-                )
-            },
-            buttons = {
-                TextButton(
-                    onClick = onDismiss,
-                    shapes = ButtonDefaults.shapes(),
-                ) {
-                    Text(text = stringResource(android.R.string.cancel))
-                }
-                TextButton(
-                    onClick = {
-                        onDismiss()
-                        onConfirm()
-                    },
-                    shapes = ButtonDefaults.shapes(),
-                ) {
-                    Text(text = stringResource(android.R.string.ok))
-                }
-            },
-        )
-    }
-}
-
-@Composable
-fun LocalPlaylistDialogsHost(
-    showAssignTagsDialog: Boolean,
-    onDismissAssignTags: () -> Unit,
-    showEditDialog: Boolean,
-    onDismissEditDialog: () -> Unit,
-    showRemoveDownloadDialog: Boolean,
-    onDismissRemoveDownloadDialog: () -> Unit,
-    showDeletePlaylistDialog: Boolean,
-    onDismissDeletePlaylistDialog: () -> Unit,
-    playlist: Playlist?,
-    songs: List<PlaylistSong>,
-    database: MusicDatabase,
-    coroutineScope: CoroutineScope,
-    context: Context,
-    onDeleteSuccess: () -> Unit,
-) {
-    LocalPlaylistAssignTagsDialog(
-        show = showAssignTagsDialog,
-        playlistId = playlist?.id,
-        onDismiss = onDismissAssignTags,
-    )
-    LocalPlaylistEditDialog(
-        show = showEditDialog,
-        playlist = playlist,
-        database = database,
-        coroutineScope = coroutineScope,
-        onDismiss = onDismissEditDialog,
-    )
-    LocalPlaylistRemoveDownloadDialog(
-        show = showRemoveDownloadDialog,
-        playlistName = playlist?.playlist?.name,
-        onDismiss = onDismissRemoveDownloadDialog,
-        onConfirm = {
-            removeLocalPlaylistDownloads(context, songs)
-        },
-    )
-    LocalPlaylistDeleteDialog(
-        show = showDeletePlaylistDialog,
-        playlistName = playlist?.playlist?.name,
-        onDismiss = onDismissDeletePlaylistDialog,
-        onConfirm = {
-            deleteLocalPlaylist(database, playlist, coroutineScope, onDeleteSuccess)
-        },
-    )
-}
-
-@Composable
-fun LocalPlaylistDialogsHost(
-    dialogState: LocalPlaylistDialogState,
-    playlist: Playlist?,
-    songs: List<PlaylistSong>,
-    database: MusicDatabase,
-    coroutineScope: CoroutineScope,
-    context: Context,
-    onDeleteSuccess: () -> Unit,
-) {
-    LocalPlaylistDialogsHost(
-        showAssignTagsDialog = dialogState.showAssignTags,
-        onDismissAssignTags = { dialogState.showAssignTags = false },
-        showEditDialog = dialogState.showEdit,
-        onDismissEditDialog = { dialogState.showEdit = false },
-        showRemoveDownloadDialog = dialogState.showRemoveDownload,
-        onDismissRemoveDownloadDialog = { dialogState.showRemoveDownload = false },
-        showDeletePlaylistDialog = dialogState.showDelete,
-        onDismissDeletePlaylistDialog = { dialogState.showDelete = false },
-        playlist = playlist,
-        songs = songs,
-        database = database,
-        coroutineScope = coroutineScope,
-        context = context,
-        onDeleteSuccess = onDeleteSuccess,
     )
 }
 
@@ -1169,258 +725,4 @@ fun showLocalPlaylistSelectionMenu(
                 },
         )
     }
-}
-
-@Composable
-fun LocalPlaylistTopBar(
-    selection: Boolean,
-    isSearching: Boolean,
-    query: TextFieldValue,
-    onQueryChange: (TextFieldValue) -> Unit,
-    showTopBarTitle: Boolean,
-    playlistTitle: String,
-    selectedCount: Int,
-    isAllSelected: Boolean,
-    focusRequester: FocusRequester,
-    onCloseSearch: () -> Unit,
-    onCloseSelection: () -> Unit,
-    onOpenSearch: () -> Unit,
-    onToggleSelectAll: () -> Unit,
-    onOpenSelectionMenu: () -> Unit,
-    navController: NavController,
-    onEdit: (() -> Unit)? = null,
-    isEditable: Boolean = false,
-    onCopyToDownloads: (() -> Unit)? = null,
-) {
-    TopAppBar(
-        colors =
-            TopAppBarDefaults.topAppBarColors(
-                containerColor = Color.Transparent,
-                scrolledContainerColor = Color.Transparent,
-            ),
-        title = {
-            if (selection) {
-                Text(
-                    text = pluralStringResource(R.plurals.n_song, selectedCount, selectedCount),
-                    style = MaterialTheme.typography.titleLarge,
-                )
-            } else if (isSearching) {
-                TextField(
-                    value = query,
-                    onValueChange = onQueryChange,
-                    placeholder = {
-                        Text(
-                            text = stringResource(R.string.search),
-                            style = MaterialTheme.typography.titleLarge,
-                        )
-                    },
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.titleLarge,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    colors =
-                        TextFieldDefaults.colors(
-                            focusedContainerColor = Color.Transparent,
-                            unfocusedContainerColor = Color.Transparent,
-                            focusedIndicatorColor = Color.Transparent,
-                            unfocusedIndicatorColor = Color.Transparent,
-                            disabledIndicatorColor = Color.Transparent,
-                        ),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .focusRequester(focusRequester),
-                )
-            } else {
-                re.muwmix.yuma.ui.component.YumaTopBarTitle(
-                    visible = showTopBarTitle,
-                    text = playlistTitle,
-                )
-            }
-        },
-        navigationIcon = {
-            if (selection || isSearching) {
-                IconButton(
-                    onClick = {
-                        if (isSearching) {
-                            onCloseSearch()
-                        } else {
-                            onCloseSelection()
-                        }
-                    },
-                    onLongClick = {},
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.close),
-                        contentDescription = stringResource(R.string.close),
-                    )
-                }
-            } else {
-                re.muwmix.yuma.ui.component.YumaBackButton(
-                    onClick = { navController.navigateUp() },
-                    onLongClick = { navController.backToMain() },
-                    modifier = Modifier.padding(start = 8.dp),
-                )
-            }
-        },
-        actions = {
-            if (selection) {
-                IconButton(
-                    onClick = onToggleSelectAll,
-                    onLongClick = {},
-                ) {
-                    Icon(
-                        painter =
-                            painterResource(
-                                if (isAllSelected) R.drawable.deselect else R.drawable.select_all,
-                            ),
-                        contentDescription = stringResource(if (isAllSelected) R.string.clear_selection else R.string.select),
-                    )
-                }
-
-                IconButton(
-                    onClick = onOpenSelectionMenu,
-                    onLongClick = {},
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.more_vert),
-                        contentDescription = stringResource(R.string.more_options),
-                    )
-                }
-            } else if (!isSearching) {
-                IconButton(
-                    onClick = onOpenSearch,
-                    onLongClick = {},
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_search),
-                        contentDescription = stringResource(R.string.search),
-                    )
-                }
-                if (onCopyToDownloads != null) {
-                    IconButton(
-                        onClick = onCopyToDownloads,
-                        onLongClick = {},
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.download),
-                            contentDescription = stringResource(R.string.copy_playlist_to_downloads),
-                        )
-                    }
-                }
-                if (onEdit != null) {
-                    IconButton(
-                        onClick = onEdit,
-                        onLongClick = {},
-                    ) {
-                        Icon(
-                            painter = painterResource(if (isEditable) R.drawable.edit else R.drawable.sync),
-                            contentDescription = stringResource(R.string.edit),
-                        )
-                    }
-                }
-            }
-        },
-    )
-}
-
-@Composable
-fun LocalPlaylistTopBar(
-    isSearching: Boolean,
-    onSearchChange: (Boolean) -> Unit,
-    query: TextFieldValue,
-    onQueryChange: (TextFieldValue) -> Unit,
-    selection: Boolean,
-    onSelectionChange: (Boolean) -> Unit,
-    selectedSongMapIds: Set<Int>,
-    onSelectedSongMapIdsChange: (Set<Int>) -> Unit,
-    visibleSongMapIds: Set<Int>,
-    selectedPlaylistSongs: List<PlaylistSong>,
-    filteredSongsCount: Int,
-    playlistTitle: String,
-    browseId: String?,
-    showTopBarTitle: Boolean,
-    focusRequester: FocusRequester,
-    menuState: MenuState,
-    navController: NavController,
-    onEdit: (() -> Unit)? = null,
-    isEditable: Boolean = false,
-    onCopyToDownloads: (() -> Unit)? = null,
-) {
-    LocalPlaylistTopBar(
-        selection = selection,
-        isSearching = isSearching,
-        query = query,
-        onQueryChange = onQueryChange,
-        showTopBarTitle = showTopBarTitle,
-        playlistTitle = playlistTitle,
-        selectedCount = selectedPlaylistSongs.size,
-        isAllSelected = selectedPlaylistSongs.size == filteredSongsCount,
-        focusRequester = focusRequester,
-        onCloseSearch = {
-            onSearchChange(false)
-            onQueryChange(TextFieldValue())
-        },
-        onCloseSelection = { onSelectionChange(false) },
-        onOpenSearch = { onSearchChange(true) },
-        onToggleSelectAll = {
-            onSelectedSongMapIdsChange(
-                if (selectedPlaylistSongs.size == filteredSongsCount) {
-                    emptySet()
-                } else {
-                    visibleSongMapIds
-                },
-            )
-        },
-        onOpenSelectionMenu = {
-            showLocalPlaylistSelectionMenu(
-                menuState = menuState,
-                selectedPlaylistSongs = selectedPlaylistSongs,
-                browseId = browseId,
-                onClearSelection = {
-                    onSelectionChange(false)
-                    onSelectedSongMapIdsChange(emptySet())
-                },
-            )
-        },
-        navController = navController,
-        onEdit = onEdit,
-        isEditable = isEditable,
-        onCopyToDownloads = onCopyToDownloads,
-    )
-}
-
-@Composable
-fun LocalPlaylistTopBar(
-    searchState: LocalPlaylistSearchState,
-    playlistTitle: String,
-    browseId: String?,
-    showTopBarTitle: Boolean,
-    menuState: MenuState,
-    navController: NavController,
-    onEdit: (() -> Unit)? = null,
-    isEditable: Boolean = false,
-    onCopyToDownloads: (() -> Unit)? = null,
-) {
-    LocalPlaylistTopBar(
-        isSearching = searchState.isSearching,
-        onSearchChange = { searchState.isSearching = it },
-        query = searchState.query,
-        onQueryChange = { searchState.query = it },
-        selection = searchState.selection,
-        onSelectionChange = { searchState.selection = it },
-        selectedSongMapIds = searchState.selectedSongMapIds,
-        onSelectedSongMapIdsChange = { searchState.selectedSongMapIds = it },
-        visibleSongMapIds = searchState.visibleSongMapIds,
-        selectedPlaylistSongs = searchState.selectedPlaylistSongs,
-        filteredSongsCount = searchState.filteredSongs.size,
-        playlistTitle = playlistTitle,
-        browseId = browseId,
-        showTopBarTitle = showTopBarTitle,
-        focusRequester = searchState.focusRequester,
-        menuState = menuState,
-        navController = navController,
-        onEdit = onEdit,
-        isEditable = isEditable,
-        onCopyToDownloads = onCopyToDownloads,
-    )
 }

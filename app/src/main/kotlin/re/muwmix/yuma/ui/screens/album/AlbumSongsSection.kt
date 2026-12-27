@@ -10,15 +10,11 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.stringResource
-import re.muwmix.yuma.R
 import re.muwmix.yuma.db.entities.Song
-import re.muwmix.yuma.ui.component.NavigationTitle
 import re.muwmix.yuma.ui.component.YumaTrackRow
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -32,12 +28,6 @@ fun LazyListScope.albumSongsSection(
     onTogglePlayPause: () -> Unit,
     onSongMenu: (Song) -> Unit,
 ) {
-    item(key = ALBUM_KEY_SONGS_HEADER, contentType = CONTENT_TYPE_ALBUM_SONGS_HEADER) {
-        NavigationTitle(
-            title = stringResource(R.string.songs),
-        )
-    }
-
     itemsIndexed(
         items = wrappedSongs,
         key = { index, song -> "${song.item.id}_$index" },

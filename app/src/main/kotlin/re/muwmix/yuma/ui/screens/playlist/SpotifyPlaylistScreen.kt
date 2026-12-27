@@ -8,124 +8,77 @@
 
 package re.muwmix.yuma.ui.screens.playlist
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.CircularWavyProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import re.muwmix.yuma.LocalPlayerAwareWindowInsets
-import re.muwmix.yuma.ui.main.LocalDownloadUtil
-import re.muwmix.yuma.ui.main.LocalPlayerConnection
 import re.muwmix.yuma.R
-import re.muwmix.yuma.constants.AppBarHeight
-import re.muwmix.yuma.constants.DisableBlurKey
 import re.muwmix.yuma.constants.PlaylistDownloadFormatKey
-import re.muwmix.yuma.download.FlacDownloader
 import re.muwmix.yuma.download.KeptPlaylist
 import re.muwmix.yuma.download.KeptPlaylists
 import re.muwmix.yuma.download.PlaylistDownloadCoordinator
-import re.muwmix.yuma.ui.screens.playlist.download.pendingYoutubeIds
 import re.muwmix.yuma.download.PlaylistDownloadFormat
 import re.muwmix.yuma.download.PlaylistDownloadPhase
-import re.muwmix.yuma.download.PlaylistDownloadProgressCalculator
-import re.muwmix.yuma.download.TrackDownloadSnapshot
-import re.muwmix.yuma.download.TrackTransferState
+import re.muwmix.yuma.download.shortBadgeLabel
 import re.muwmix.yuma.extensions.togglePlayPause
 import re.muwmix.yuma.models.MediaMetadata
 import re.muwmix.yuma.playlistcopy.PlaylistCopySource
 import re.muwmix.yuma.spotify.SpotifyMapper
+import re.muwmix.yuma.spotify.SpotifyPlaylistViewModel
+import re.muwmix.yuma.spotify.models.SpotifyPlaylist
+import re.muwmix.yuma.spotify.models.SpotifyTrack
 import re.muwmix.yuma.spotify.spotifyAwareQueue
 import re.muwmix.yuma.spotify.sync.SpotifyLibraryMutations
 import re.muwmix.yuma.spotify.toPlaceholderId
 import re.muwmix.yuma.spotify.toPlaceholderMetadata
-import re.muwmix.yuma.spotify.SpotifyPlaylistViewModel
-import re.muwmix.yuma.spotify.models.SpotifyTrack
-import re.muwmix.yuma.ui.component.DraggableScrollbar
-import re.muwmix.yuma.ui.component.ExpressivePullToRefreshBox
-import re.muwmix.yuma.ui.component.IconButton
-import re.muwmix.yuma.ui.component.ImmersiveArtworkTokens
 import re.muwmix.yuma.ui.component.LocalMenuState
-import re.muwmix.yuma.ui.component.ProvideArtworkSurface
 import re.muwmix.yuma.ui.component.YumaEmptyState
-import re.muwmix.yuma.ui.component.artworkBackground
-import re.muwmix.yuma.ui.component.rememberArtworkBackground
 import re.muwmix.yuma.ui.haptics.rememberYumaHaptics
-import re.muwmix.yuma.ui.menu.SpotifyTrackMenu
-import re.muwmix.yuma.ui.scaffold.HeaderHazeBackdrop
-import re.muwmix.yuma.ui.scaffold.rememberHeaderScrollProgress
+import re.muwmix.yuma.ui.main.LocalDownloadUtil
+import re.muwmix.yuma.ui.main.LocalPlayerConnection
+import re.muwmix.yuma.ui.menu.CollectionMenuAction
 import re.muwmix.yuma.ui.menu.PlaylistCopyDialog
+import re.muwmix.yuma.ui.menu.SpotifyPlaylistMenu
+import re.muwmix.yuma.ui.menu.SpotifyTrackMenu
+import re.muwmix.yuma.ui.navigation.containerTransformCover
+import re.muwmix.yuma.ui.screens.collection.CollectionBarButton
+import re.muwmix.yuma.ui.screens.collection.CollectionSearch
+import re.muwmix.yuma.ui.screens.collection.CollectionSkeleton
+import re.muwmix.yuma.ui.screens.collection.ZeroCollectionScreen
+import re.muwmix.yuma.ui.screens.collection.ZeroCollectionTopBar
+import re.muwmix.yuma.ui.screens.playlist.download.pendingYoutubeIds
 import re.muwmix.yuma.ui.screens.playlist.spotify.PlaylistDownloadFormatDialog
-import re.muwmix.yuma.ui.screens.playlist.spotify.SpotifyPlaylistDownloadPanel
+import re.muwmix.yuma.ui.screens.playlist.spotify.PlaylistTrackSkeletonRow
 import re.muwmix.yuma.ui.screens.playlist.spotify.SpotifyPlaylistHeader
-import re.muwmix.yuma.ui.screens.playlist.spotify.KeepPlaylistDownloadedRow
 import re.muwmix.yuma.ui.screens.playlist.spotify.spotifyPlaylistTrackRows
-import re.muwmix.yuma.ui.screens.playlist.spotify.SpotifyPlaylistDownload
 import re.muwmix.yuma.ui.utils.backToMain
 import re.muwmix.yuma.ui.utils.resize
+import re.muwmix.yuma.utils.rememberCanDownloadFlac
 import re.muwmix.yuma.utils.rememberPreference
-import kotlin.math.abs
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SpotifyPlaylistScreen(
     navController: NavController,
-    scrollBehavior: TopAppBarScrollBehavior,
     viewModel: SpotifyPlaylistViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
@@ -147,7 +100,6 @@ fun SpotifyPlaylistScreen(
     val playlist = state.playlist
     val tracks = state.tracks
     val lazyListState = rememberLazyListState()
-    val hazeState = remember { HazeState() }
     val downloadUtil = LocalDownloadUtil.current
     val canDownloadFlac = re.muwmix.yuma.utils.rememberCanDownloadFlac()
     val (savedFormatName, setSavedFormatName) = rememberPreference(
@@ -260,39 +212,14 @@ fun SpotifyPlaylistScreen(
     LaunchedEffect(keptPlaylist, tracks) {
         if (keptPlaylist != null && KeptPlaylists.newTracks(tracks, keptPlaylist.known).isNotEmpty()) KeptPlaylists.updateNow(context)
     }
-    val systemBarsTopPadding = WindowInsets.systemBars.asPaddingValues().calculateTopPadding()
-
-    val showTopBarTitle by remember {
-        derivedStateOf { lazyListState.firstVisibleItemIndex > 0 }
-    }
-
-    val (disableBlur) = rememberPreference(DisableBlurKey, false)
-
     val thumbnailUrl =
         remember(playlist) {
             playlist?.let { SpotifyMapper.getPlaylistThumbnail(it)?.resize(544, 544) }
         }
 
     var isSearching by rememberSaveable { mutableStateOf(false) }
-    val hasHeader = !isSearching && playlist != null
-    val hasArtworkBackdrop = hasHeader && !thumbnailUrl.isNullOrBlank()
-    val headerProgress = rememberHeaderScrollProgress(
-        lazyListState = lazyListState,
-        hasCollapsibleHeader = hasArtworkBackdrop,
-        collapseDistance = ImmersiveArtworkTokens.BackdropHeight,
-        standardThreshold = 48.dp,
-    )
-    val playerAwareInsets = LocalPlayerAwareWindowInsets.current
-    val imeInsets = WindowInsets.ime
-    val contentInsets = if (hasArtworkBackdrop) {
-        playerAwareInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
-    } else {
-        playerAwareInsets
-    }
-    val contentPadding = contentInsets.union(imeInsets).asPaddingValues()
     var showCopyDialog by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
-    val focusRequester = remember { FocusRequester() }
 
     val filteredTracks =
         remember(tracks, query.text) {
@@ -308,20 +235,9 @@ fun SpotifyPlaylistScreen(
             }
         }
 
-    val loadedDurationMs =
-        remember(tracks) {
-            tracks.sumOf { track -> track.durationMs.toLong() }
-        }
-
-    LaunchedEffect(isSearching) {
-        if (isSearching) focusRequester.requestFocus()
-    }
-
-    if (isSearching) {
-        BackHandler {
-            isSearching = false
-            query = TextFieldValue()
-        }
+    fun closeSearch() {
+        isSearching = false
+        query = TextFieldValue()
     }
 
     fun playPlaylist(
@@ -346,346 +262,242 @@ fun SpotifyPlaylistScreen(
         )
     }
 
-    val artworkBackground = rememberArtworkBackground(thumbnailUrl)
+    fun openMenu(current: SpotifyPlaylist) {
+        menuState.show {
+            val kept = keptPlaylists[current.id]
+            SpotifyPlaylistMenu(
+                playlist = current,
+                navController = navController,
+                onOpen = null,
+                onDismiss = menuState::dismiss,
+                extraActions =
+                    buildList {
+                        if (tracks.isNotEmpty() && database != null) {
+                            add(
+                                CollectionMenuAction(
+                                    label = stringResource(R.string.keep_playlist_downloaded),
+                                    iconRes = R.drawable.offline,
+                                    detail =
+                                        if (kept == null) {
+                                            stringResource(R.string.keep_playlist_downloaded_desc)
+                                        } else {
+                                            stringResource(R.string.keep_playlist_downloaded_on, kept.format.shortBadgeLabel())
+                                        },
+                                    isChecked = kept != null,
+                                ) {
+                                    when {
+                                        kept != null -> scope.launch { KeptPlaylists.forget(context, current.id) }
+                                        offlineDelta == null || offlineDelta.missingCount == 0 ->
+                                            keepPlaylist(downloadJob?.format ?: savedFormat)
+                                        else -> {
+                                            menuState.dismiss()
+                                            keepAfterChoice = true
+                                            showDownloadFormatDialog = true
+                                        }
+                                    }
+                                },
+                            )
+                        }
+                        add(
+                            CollectionMenuAction(stringResource(R.string.copy_to_playlist), R.drawable.playlist_add) {
+                                menuState.dismiss()
+                                showCopyDialog = true
+                            },
+                        )
+                        add(
+                            CollectionMenuAction(stringResource(R.string.refresh), R.drawable.sync) {
+                                menuState.dismiss()
+                                viewModel.reload()
+                            },
+                        )
+                    },
+            )
+        }
+    }
 
-    ExpressivePullToRefreshBox(
+    val isHeaderShown = !isSearching && (playlist != null || state.isLoading)
+    ZeroCollectionScreen(
+        title = playlist?.name ?: stringResource(R.string.library_entry_playlist),
+        cover = thumbnailUrl ?: containerTransformCover("playlist-${viewModel.playlistId}"),
+        listState = lazyListState,
+        isHeaderShown = isHeaderShown,
+        itemsBeforeTracks = if (isHeaderShown) 1 else 0,
         isRefreshing = state.isLoading && tracks.isNotEmpty(),
         onRefresh = viewModel::reload,
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .artworkBackground(artworkBackground),
-    ) {
-        ProvideArtworkSurface(artworkBackground) {
-            LazyColumn(
-            state = lazyListState,
-            contentPadding = contentPadding,
-            modifier = Modifier.fillMaxSize().hazeSource(hazeState),
-        ) {
-            if (!isSearching) {
-                playlist?.let { currentPlaylist ->
-                    item(key = "header") {
-                        SpotifyPlaylistHeader(
-                            playlist = currentPlaylist,
-                            tracksCount = tracks.size,
-                            loadedDurationMs = loadedDurationMs,
-                            thumbnailUrl = thumbnailUrl,
-                            systemBarsTopPadding = systemBarsTopPadding,
-                            hasTracks = tracks.isNotEmpty(),
-                            headerProgress = headerProgress,
-                            // Como nas outras telas de detalhe: ler isScrollInProgress aqui recompunha o header
-                            // inteiro no início e no fim de cada scroll (e o blur piscava).
-                            disableBlur = disableBlur,
-                            onReload = { viewModel.reload() },
-                            onPlay = { playPlaylist() },
-                            onShuffle = { playPlaylist(shuffled = true) },
-                            onDownload = downloadPlaylist,
-                            downloadProgress = downloadProgress,
-                            offlineStatus = offlineStatus,
-                            newTracksToSyncCount = newTracksToSyncCount,
-                            onSyncNewTracks = downloadPlaylist,
-                        )
-                    }
-                }
-                if (playlistIdKey != null && tracks.isNotEmpty() && database != null) {
-                    item(key = "keep_downloaded") {
-                        KeepPlaylistDownloadedRow(
-                            kept = keptPlaylist,
-                            onChange = { keep ->
-                                when {
-                                    !keep -> scope.launch { KeptPlaylists.forget(context, playlistIdKey) }
-                                    offlineDelta == null || offlineDelta.missingCount == 0 -> keepPlaylist(downloadJob?.format ?: savedFormat)
-                                    else -> {
-                                        keepAfterChoice = true
-                                        showDownloadFormatDialog = true
-                                    }
-                                }
-                            },
-                        )
-                    }
-                }
-                if (downloadJob != null && playlistIdKey != null) {
-                    item(key = "download_panel") {
-                        re.muwmix.yuma.ui.screens.playlist.download.PlaylistDownloadPanelHost(
-                            playlistId = playlistIdKey,
-                            downloadUtil = downloadUtil,
-                            onStatusChange = { panelStatus = it },
-                            onResume = database?.takeIf { tracks.isNotEmpty() }?.let { db ->
-                                { format: PlaylistDownloadFormat ->
-                                    PlaylistDownloadCoordinator.start(
-                                        context = context,
-                                        database = db,
-                                        playlistId = playlistIdKey,
-                                        tracks = tracks,
-                                        alreadyDownloadedIds = downloadUtil.completedDownloadIds.value,
-                                        format = format,
-                                        pendingYoutubeIds = downloadUtil.pendingYoutubeIds(),
-                                        playlistTitle = playlist?.name,
-                                    )
-                                }
-                            },
-                        )
-                    }
-                }
-            }
-
-            if (state.isLoading && tracks.isEmpty()) {
-                items(count = 8, key = { idx -> "skeleton_$idx" }) {
-                    re.muwmix.yuma.ui.screens.playlist.spotify.PlaylistTrackSkeletonRow()
-                }
-            }
-
-            state.errorMessage?.let { error ->
-                item(key = "error") {
-                    Text(
-                        text = error,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-                    )
-                }
-            }
-
-            if (!state.isLoading && state.errorMessage == null && filteredTracks.isEmpty()) {
-                item(key = "empty") {
-                    YumaEmptyState(
-                        title =
-                            stringResource(
-                                if (query.text.isBlank()) {
-                                    R.string.spotify_no_tracks
-                                } else {
-                                    R.string.no_results_found
-                                },
-                            ),
-                    )
-                }
-            }
-
-            spotifyPlaylistTrackRows(
-                filteredTracks = filteredTracks,
-                mediaMetadata = mediaMetadata,
-                isPlaying = isPlaying,
-                likedKeys = likedKeys,
-                onToggleLike = if (database != null && syncUtils != null) {
-                    { track ->
-                        scope.launch(Dispatchers.IO) {
-                            SpotifyLibraryMutations.toggleTrackLike(track, database, syncUtils)
-                        }
-                    }
-                } else null,
-                onTrackLongClick = { track ->
-                    haptics.longPress()
-                    menuState.show {
-                        SpotifyTrackMenu(
-                            track = track,
-                            navController = navController,
-                            onPlay = {
-                                val startIndex =
-                                    tracks
-                                        .indexOfFirst { item -> item.id == track.id }
-                                        .takeIf { itemIndex -> itemIndex >= 0 }
-                                        ?: 0
-                                playPlaylist(startIndex = startIndex)
-                            },
-                            onDismiss = menuState::dismiss,
-                        )
+        topBar = { scrollProgress ->
+            ZeroCollectionTopBar(
+                title = playlist?.name.orEmpty(),
+                scrollProgress = scrollProgress,
+                onBack = { navController.navigateUp() },
+                onBackToMain = { navController.backToMain() },
+                search =
+                    if (isSearching) {
+                        CollectionSearch(query.text, onQueryChange = { query = TextFieldValue(it) }, onClose = ::closeSearch)
+                    } else {
+                        null
+                    },
+                actions = {
+                    if (playlist != null) {
+                        CollectionBarButton(R.drawable.ic_search, R.string.search, onClick = { isSearching = true })
+                        CollectionBarButton(R.drawable.more_vert, R.string.more_options, onClick = { openMenu(playlist) })
                     }
                 },
-                onTrackClick = { track, index, trackIsActive ->
-                    if (trackIsActive) {
-                        playerConnection?.player?.togglePlayPause()
-                    } else {
-                        val startIndex =
-                            tracks
-                                .indexOfFirst { item -> item.id == track.id }
-                                .takeIf { itemIndex -> itemIndex >= 0 }
-                                ?: index
-                        playPlaylist(startIndex = startIndex)
+            )
+        },
+    ) {
+        if (isHeaderShown) {
+            item(key = "header") {
+                if (playlist == null) {
+                    CollectionSkeleton()
+                } else {
+                    SpotifyPlaylistHeader(
+                        playlist = playlist,
+                        tracks = tracks,
+                        thumbnailUrl = thumbnailUrl,
+                        missingById = offlineDelta?.missingCount,
+                        newTracksCount = newTracksToSyncCount,
+                        onPlay = { playPlaylist() },
+                        onShuffle = { playPlaylist(shuffled = true) },
+                        onDownload = downloadPlaylist,
+                        onResumeDownload = database?.takeIf { tracks.isNotEmpty() }?.let { db ->
+                            { format: PlaylistDownloadFormat ->
+                                PlaylistDownloadCoordinator.start(
+                                    context = context,
+                                    database = db,
+                                    playlistId = playlist.id,
+                                    tracks = tracks,
+                                    alreadyDownloadedIds = downloadUtil.completedDownloadIds.value,
+                                    format = format,
+                                    pendingYoutubeIds = downloadUtil.pendingYoutubeIds(),
+                                    playlistTitle = playlist.name,
+                                )
+                            }
+                        },
+                        onSnapshotChange = { snapshot -> snapshot?.let { panelStatus = it.status } },
+                    )
+                }
+            }
+            if (playlist != null && state.isLoading && tracks.isEmpty()) {
+                items(count = 8, key = { idx -> "skeleton_$idx" }) {
+                    PlaylistTrackSkeletonRow()
+                }
+            }
+        }
+
+        state.errorMessage?.let { error ->
+            item(key = "error") {
+                YumaEmptyState(
+                    title = error,
+                    action = { Button(onClick = viewModel::reload) { Text(stringResource(R.string.retry)) } },
+                )
+            }
+        }
+
+        if (!state.isLoading && state.errorMessage == null && filteredTracks.isEmpty()) {
+            item(key = "empty") {
+                YumaEmptyState(
+                    title =
+                        stringResource(
+                            if (query.text.isBlank()) {
+                                R.string.spotify_no_tracks
+                            } else {
+                                R.string.no_results_found
+                            },
+                        ),
+                )
+            }
+        }
+
+        spotifyPlaylistTrackRows(
+            filteredTracks = filteredTracks,
+            mediaMetadata = mediaMetadata,
+            isPlaying = isPlaying,
+            likedKeys = likedKeys,
+            onToggleLike = if (database != null && syncUtils != null) {
+                { track ->
+                    scope.launch(Dispatchers.IO) {
+                        SpotifyLibraryMutations.toggleTrackLike(track, database, syncUtils)
+                    }
+                }
+            } else null,
+            onTrackLongClick = { track ->
+                haptics.longPress()
+                menuState.show {
+                    SpotifyTrackMenu(
+                        track = track,
+                        navController = navController,
+                        onPlay = {
+                            val startIndex =
+                                tracks
+                                    .indexOfFirst { item -> item.id == track.id }
+                                    .takeIf { itemIndex -> itemIndex >= 0 }
+                                    ?: 0
+                            playPlaylist(startIndex = startIndex)
+                        },
+                        onDismiss = menuState::dismiss,
+                    )
+                }
+            },
+            onTrackClick = { track, index, trackIsActive ->
+                if (trackIsActive) {
+                    playerConnection?.player?.togglePlayPause()
+                } else {
+                    val startIndex =
+                        tracks
+                            .indexOfFirst { item -> item.id == track.id }
+                            .takeIf { itemIndex -> itemIndex >= 0 }
+                            ?: index
+                    playPlaylist(startIndex = startIndex)
+                }
+            },
+        )
+    }
+
+    if (showDownloadFormatDialog) {
+        playlist?.let { currentPlaylist ->
+            PlaylistDownloadFormatDialog(
+                playlistName = currentPlaylist.name,
+                trackCount = tracks.distinctBy { it.id }.size,
+                canDownloadQobuz = canDownloadFlac,
+                initialFormat = savedFormat,
+                onDismiss = {
+                    showDownloadFormatDialog = false
+                    keepAfterChoice = false
+                },
+                onConfirm = { chosenFormat ->
+                    showDownloadFormatDialog = false
+                    setSavedFormatName(chosenFormat.name)
+                    if (keepAfterChoice) keepPlaylist(chosenFormat)
+                    keepAfterChoice = false
+                    val db = database
+                    if (db != null) {
+                        PlaylistDownloadCoordinator.start(
+                            context = context,
+                            database = db,
+                            playlistId = currentPlaylist.id,
+                            tracks = tracks,
+                            alreadyDownloadedIds = downloadUtil.completedDownloadIds.value,
+                            format = chosenFormat,
+                            pendingYoutubeIds = downloadUtil.pendingYoutubeIds(),
+                            playlistTitle = currentPlaylist.name,
+                        )
                     }
                 },
             )
         }
+    }
 
-        DraggableScrollbar(
-            modifier =
-                Modifier
-                    .padding(
-                        LocalPlayerAwareWindowInsets.current.union(WindowInsets.ime).asPaddingValues(),
-                    ).align(Alignment.CenterEnd),
-            scrollState = lazyListState,
-            headerItems = if (!isSearching && playlist != null) 1 else 0,
-        )
-
-        HeaderHazeBackdrop(
-            progress = headerProgress,
-            hasCollapsibleHeader = hasArtworkBackdrop,
-            hazeState = hazeState,
-            alwaysShowFallback = true,
-            modifier = Modifier.align(Alignment.TopCenter),
-        )
-
-        TopAppBar(
-            colors =
-                TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                    scrolledContainerColor = Color.Transparent,
-                ),
-            title = {
-                if (isSearching) {
-                    TextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        placeholder = {
-                            Text(
-                                text = stringResource(R.string.search),
-                                style = MaterialTheme.typography.titleLarge,
-                            )
-                        },
-                        singleLine = true,
-                        textStyle = MaterialTheme.typography.titleLarge,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        colors =
-                            TextFieldDefaults.colors(
-                                focusedContainerColor = Color.Transparent,
-                                unfocusedContainerColor = Color.Transparent,
-                                focusedIndicatorColor = Color.Transparent,
-                                unfocusedIndicatorColor = Color.Transparent,
-                                disabledIndicatorColor = Color.Transparent,
-                            ),
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .focusRequester(focusRequester),
-                    )
-                } else {
-                    re.muwmix.yuma.ui.component.YumaTopBarTitle(
-                        visible = showTopBarTitle,
-                        text = playlist?.name ?: stringResource(R.string.spotify_playlists),
-                    )
-                }
-            },
-            navigationIcon = {
-                if (isSearching) {
-                    IconButton(
-                        onClick = {
-                            isSearching = false
-                            query = TextFieldValue()
-                        },
-                        onLongClick = {},
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.close),
-                            contentDescription = stringResource(R.string.close),
-                        )
-                    }
-                } else {
-                    re.muwmix.yuma.ui.component.YumaBackButton(
-                        onClick = { navController.navigateUp() },
-                        onLongClick = { navController.backToMain() },
-                        modifier = Modifier.padding(start = 8.dp),
-                    )
-                }
-            },
-            actions = {
-                if (!isSearching) {
-                    IconButton(
-                        onClick = { isSearching = true },
-                        onLongClick = {},
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_search),
-                            contentDescription = stringResource(R.string.search),
-                        )
-                    }
-                    IconButton(
-                        onClick = { showCopyDialog = true },
-                        onLongClick = {},
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.playlist_add),
-                            contentDescription = stringResource(R.string.copy_to_playlist),
-                        )
-                    }
-                    if (playlist != null && tracks.isNotEmpty()) {
-                        IconButton(
-                            onClick = {
-                                scope.launch {
-                                    val res = runCatching {
-                                        re.muwmix.yuma.download.PlaylistM3uExporter.exportSpotifyPlaylist(
-                                            context = context,
-                                            playlistName = playlist.name,
-                                            tracks = tracks,
-                                        )
-                                    }.getOrNull()
-                                    val msg = when {
-                                        res == null -> "Falha ao gravar a playlist .m3u8"
-                                        res.exportedCount > 0 ->
-                                            "Exportado ${res.displayPath} (${res.exportedCount}/${res.totalTracks} faixas offline)"
-                                        else -> "Nenhuma faixa offline encontrada para exportar em .m3u8"
-                                    }
-                                    android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_LONG).show()
-                                }
-                            },
-                            onLongClick = {},
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.share),
-                                contentDescription = "Exportar playlist .m3u8",
-                            )
-                        }
-                    }
-                }
-            },
-            scrollBehavior = null,
-        )
-
-        if (showDownloadFormatDialog) {
-            playlist?.let { currentPlaylist ->
-                PlaylistDownloadFormatDialog(
-                    playlistName = currentPlaylist.name,
-                    trackCount = tracks.distinctBy { it.id }.size,
-                    canDownloadQobuz = canDownloadFlac,
-                    initialFormat = savedFormat,
-                    onDismiss = {
-                        showDownloadFormatDialog = false
-                        keepAfterChoice = false
-                    },
-                    onConfirm = { chosenFormat ->
-                        showDownloadFormatDialog = false
-                        setSavedFormatName(chosenFormat.name)
-                        if (keepAfterChoice) keepPlaylist(chosenFormat)
-                        keepAfterChoice = false
-                        val db = database
-                        if (db != null) {
-                            PlaylistDownloadCoordinator.start(
-                                context = context,
-                                database = db,
-                                playlistId = currentPlaylist.id,
-                                tracks = tracks,
-                                alreadyDownloadedIds = downloadUtil.completedDownloadIds.value,
-                                format = chosenFormat,
-                                pendingYoutubeIds = downloadUtil.pendingYoutubeIds(),
-                                playlistTitle = currentPlaylist.name,
-                            )
-                        }
-                    },
-                )
-            }
-        }
-
-        if (showCopyDialog) {
-            playlist?.let { currentPlaylist ->
-                PlaylistCopyDialog(
-                    source =
-                        PlaylistCopySource.Spotify(
-                            playlistId = currentPlaylist.id,
-                            name = currentPlaylist.name,
-                            thumbnailUrl = SpotifyMapper.getPlaylistThumbnail(currentPlaylist),
-                        ),
-                    onDismiss = { showCopyDialog = false },
-                )
-            }
-        }
+    if (showCopyDialog) {
+        playlist?.let { currentPlaylist ->
+            PlaylistCopyDialog(
+                source =
+                    PlaylistCopySource.Spotify(
+                        playlistId = currentPlaylist.id,
+                        name = currentPlaylist.name,
+                        thumbnailUrl = SpotifyMapper.getPlaylistThumbnail(currentPlaylist),
+                    ),
+                onDismiss = { showCopyDialog = false },
+            )
         }
     }
 }

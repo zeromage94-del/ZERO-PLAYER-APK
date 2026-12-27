@@ -727,7 +727,6 @@
     <string name="backup_category_account">Détails du compte</string>
     <string name="news_empty_title">Rien ici pour l\'instant</string>
     <string name="ai_model">Modèle</string>
-    <string name="spotify_reload_playlist">Actualiser la playlist</string>
     <string name="storage_location_apply">Utiliser cet espace de stockage</string>
     <string name="ai_model_loading">Récupération des modèles disponibles…</string>
     <string name="ai_provider_settings">Fournisseur</string>

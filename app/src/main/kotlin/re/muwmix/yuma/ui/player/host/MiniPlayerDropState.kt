@@ -5,33 +5,25 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import re.muwmix.yuma.constants.MiniPlayerBottomSpacing
 
+/**
+ * Quanto o mini player desce quando a barra some na rolagem.
+ *
+ * O valor é lido só no posicionamento: a instância é a mesma durante toda a animação, para o player
+ * fechado não recompor a cada quadro enquanto a lista rola.
+ */
 @Stable
 class MiniPlayerDropState(
-    val slideOffset: Dp = 0.dp,
+    private val offset: () -> Dp = { 0.dp },
 ) {
-    override fun equals(other: Any?): Boolean {
-        if (this === other) return true
-        if (other !is MiniPlayerDropState) return false
-        return slideOffset == other.slideOffset
-    }
-
-    override fun hashCode(): Int = slideOffset.hashCode()
-
-    override fun toString(): String {
-        return "MiniPlayerDropState(slideOffset=$slideOffset)"
-    }
+    val slideOffset: Dp get() = offset()
 
     companion object {
-        val Default = MiniPlayerDropState(
-            slideOffset = 0.dp,
-        )
+        val Default = MiniPlayerDropState()
     }
 }
 
@@ -41,7 +33,7 @@ fun rememberMiniPlayerDropState(
     scrollVisibilityFactor: Float = 1f,
     bottomNavigationBarHeight: Dp = 0.dp,
 ): MiniPlayerDropState {
-    val animatedVisibilityFactor by animateFloatAsState(
+    val animatedVisibilityFactor = animateFloatAsState(
         targetValue = scrollVisibilityFactor,
         animationSpec = tween(
             durationMillis = 220,
@@ -55,7 +47,7 @@ fun rememberMiniPlayerDropState(
     } else {
         0.dp
     }
-    val slideOffset = dropDistance * (1f - animatedVisibilityFactor).coerceIn(0f, 1f)
-
-    return remember(slideOffset) { MiniPlayerDropState(slideOffset) }
+    return remember(animatedVisibilityFactor, dropDistance) {
+        MiniPlayerDropState { dropDistance * (1f - animatedVisibilityFactor.value).coerceIn(0f, 1f) }
+    }
 }

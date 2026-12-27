@@ -1,20 +1,13 @@
 package re.muwmix.yuma.download
 
-import kotlinx.coroutines.flow.distinctUntilChanged
 import android.content.ContentUris
+import android.content.Context
 import android.database.ContentObserver
+import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.onStart
-import kotlinx.coroutines.launch
-import android.content.Context
-import android.net.Uri
-import android.os.Build
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import androidx.core.net.toUri
@@ -22,27 +15,35 @@ import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import java.util.Collections
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.math.abs
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transform
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import re.muwmix.yuma.constants.DownloadLocationUriKey
 import re.muwmix.yuma.db.MusicDatabase
 import re.muwmix.yuma.db.entities.Song
 import re.muwmix.yuma.utils.dataStore
 import re.muwmix.yuma.utils.getAsync
 import timber.log.Timber
-import javax.inject.Inject
-import javax.inject.Singleton
-import kotlin.math.abs
 
 /** Uma música que já está no aparelho: arquivo FLAC/MP3 ([uri]) ou download do YouTube Music ([youtubeId]). */
 data class DownloadedTrack(
@@ -100,8 +101,9 @@ class DownloadedTracks(tracks: List<DownloadedTrack> = emptyList()) {
         accept: (DownloadedTrack) -> Boolean = { true },
     ): List<DownloadedTrack> {
         val duration = durationSec?.takeIf { it > 0 }
-        val albumKey = album?.let(LibraryCheck::wordsKey).orEmpty()
-        val albumNormKey = album?.let(LibraryCheck::normalizedKey).orEmpty()
+        // O álbum só decide quando falta a duração de um dos lados: calcular a chave dele à toa pesa na rolagem.
+        val albumKey by lazy(LazyThreadSafetyMode.NONE) { album?.let(LibraryCheck::wordsKey).orEmpty() }
+        val albumNormKey by lazy(LazyThreadSafetyMode.NONE) { album?.let(LibraryCheck::normalizedKey).orEmpty() }
         return candidates(title, artist)
             .distinct()
             .filter { track ->
@@ -180,8 +182,22 @@ class DownloadedTracks(tracks: List<DownloadedTrack> = emptyList()) {
         /** Prefixo numérico comum em arquivos locais/exportados ("01 - Song", "02. Song"). */
         private val LEADING_TRACK_NUMBER = Regex("""^\s*\d{1,3}\s*[-._)]\s+""")
 
+        // As linhas das listas pedem a mesma chave a cada vez que aparecem, na thread da tela.
+        private const val MAX_KEYS = 4096
+        private val titleKeys = recentKeys<String>()
+        private val artistKeySets = recentKeys<Set<String>>()
+
+        private fun <V> recentKeys(): MutableMap<String, V> =
+            Collections.synchronizedMap(
+                object : LinkedHashMap<String, V>(256, 0.75f, true) {
+                    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, V>) = size > MAX_KEYS
+                },
+            )
+
         /** Numa versão diferente o que está entre parênteses conta ("X (Fulano Remix)"), senão não. */
-        fun titleKey(title: String): String {
+        fun titleKey(title: String): String = titleKeys.getOrPut(title) { computeTitleKey(title) }
+
+        private fun computeTitleKey(title: String): String {
             val withoutNumber = LEADING_TRACK_NUMBER.replace(title.replace('_', ' '), "")
             val clean = REMASTER.replace(withoutNumber, "")
             val versions = LibraryCheck.versionTags(clean) - SAME_RECORDING_TAGS
@@ -192,7 +208,9 @@ class DownloadedTracks(tracks: List<DownloadedTrack> = emptyList()) {
             }
         }
 
-        fun artistKeys(artist: String): Set<String> =
+        fun artistKeys(artist: String): Set<String> = artistKeySets.getOrPut(artist) { computeArtistKeys(artist) }
+
+        private fun computeArtistKeys(artist: String): Set<String> =
             (artist.replace('_', '/').split(ARTIST_SEPARATORS) + artist)
                 .map(LibraryCheck::wordsKey)
                 .filterTo(HashSet(), String::isNotEmpty)

@@ -12,9 +12,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChanged
-import re.muwmix.yuma.innertube.models.SongItem
-import re.muwmix.yuma.download.DownloadUtil
 
 @Composable
 fun OnlinePlaylistContinuationEffect(
@@ -41,34 +40,4 @@ fun OnlinePlaylistContinuationEffect(
                 }
             }
     }
-}
-
-@Composable
-fun OnlinePlaylistEffects(
-    searchState: OnlinePlaylistSearchState,
-    downloadUiState: OnlinePlaylistDownloadUiState,
-    songs: List<SongItem>,
-    downloadUtil: DownloadUtil,
-    lazyListState: LazyListState,
-    onLoadMore: () -> Unit,
-) {
-    OnlinePlaylistSearchFocusEffect(
-        isSearching = searchState.isSearching,
-        focusRequester = searchState.focusRequester,
-    )
-    OnlinePlaylistDownloadSyncEffect(
-        songs = songs,
-        downloadUtil = downloadUtil,
-        onDownloadsChange = { downloadUiState.downloads = it },
-        onDownloadStateChange = { downloadUiState.downloadState = it },
-    )
-    OnlinePlaylistDownloadPausedEffect(
-        downloadState = downloadUiState.downloadState,
-        onResetPaused = { downloadUiState.downloadsPaused = false },
-    )
-    OnlinePlaylistContinuationEffect(
-        lazyListState = lazyListState,
-        songsCount = songs.size,
-        onLoadMore = onLoadMore,
-    )
 }

@@ -9,57 +9,15 @@
 package re.muwmix.yuma.ui.screens.playlist
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.util.fastSumBy
-import re.muwmix.yuma.ui.settings.SettingsAnimations
-import re.muwmix.yuma.ui.settings.SettingsDimensions
-import re.muwmix.yuma.ui.theme.LocalYumaColors
-import re.muwmix.yuma.ui.theme.yumaClickable
-import re.muwmix.yuma.ui.theme.yumaGlassCard
-
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -68,31 +26,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
-import re.muwmix.yuma.LocalPlayerAwareWindowInsets
-import re.muwmix.yuma.ui.main.LocalPlayerConnection
+import java.time.LocalDateTime
 import re.muwmix.yuma.R
-import re.muwmix.yuma.constants.AppBarHeight
-import re.muwmix.yuma.constants.DisableBlurKey
 import re.muwmix.yuma.constants.HideExplicitKey
 import re.muwmix.yuma.constants.SongSortDescendingKey
 import re.muwmix.yuma.constants.SongSortType
@@ -100,46 +43,40 @@ import re.muwmix.yuma.constants.SongSortTypeKey
 import re.muwmix.yuma.extensions.toMediaItem
 import re.muwmix.yuma.extensions.togglePlayPause
 import re.muwmix.yuma.playback.queues.ListQueue
-import re.muwmix.yuma.ui.component.longListItemAnimation
-import re.muwmix.yuma.ui.component.DraggableScrollbar
-import re.muwmix.yuma.ui.component.IconButton
-import re.muwmix.yuma.ui.component.ImmersiveArtworkTokens
 import re.muwmix.yuma.ui.component.LocalMenuState
-import re.muwmix.yuma.ui.component.ProvideArtworkSurface
-import re.muwmix.yuma.ui.component.YumaTrackRow
-import re.muwmix.yuma.ui.component.YumaSortHeader
-import re.muwmix.yuma.ui.component.YumaBackButton
 import re.muwmix.yuma.ui.component.YumaEmptyState
-import re.muwmix.yuma.ui.component.YumaImmersiveArtworkHeader
-import re.muwmix.yuma.ui.component.YumaTopBarTitle
-import re.muwmix.yuma.ui.component.artworkBackground
-import re.muwmix.yuma.ui.component.rememberArtworkBackground
+import re.muwmix.yuma.ui.component.YumaSortHeader
+import re.muwmix.yuma.ui.component.YumaTrackRow
+import re.muwmix.yuma.ui.component.longListItemAnimation
 import re.muwmix.yuma.ui.haptics.rememberYumaHaptics
+import re.muwmix.yuma.ui.main.LocalPlayerConnection
 import re.muwmix.yuma.ui.menu.SelectionSongMenu
 import re.muwmix.yuma.ui.menu.SongMenu
-import re.muwmix.yuma.ui.scaffold.HeaderHazeBackdrop
-import re.muwmix.yuma.ui.scaffold.rememberHeaderScrollProgress
-import re.muwmix.yuma.ui.screens.playlist.MetadataChip
+import re.muwmix.yuma.ui.navigation.containerTransformCover
+import re.muwmix.yuma.ui.screens.collection.CollectionBarButton
+import re.muwmix.yuma.ui.screens.collection.CollectionSearch
+import re.muwmix.yuma.ui.screens.collection.CollectionSelection
+import re.muwmix.yuma.ui.screens.collection.ZeroCollectionHeader
+import re.muwmix.yuma.ui.screens.collection.ZeroCollectionScreen
+import re.muwmix.yuma.ui.screens.collection.ZeroCollectionTopBar
+import re.muwmix.yuma.ui.screens.collection.collectionDuration
+import re.muwmix.yuma.ui.screens.collection.mosaicCovers
+import re.muwmix.yuma.ui.screens.playlist.CachePlaylistViewModel
 import re.muwmix.yuma.ui.utils.ItemWrapper
 import re.muwmix.yuma.ui.utils.backToMain
-import re.muwmix.yuma.utils.makeTimeString
+import re.muwmix.yuma.utils.joinByBullet
 import re.muwmix.yuma.utils.rememberEnumPreference
 import re.muwmix.yuma.utils.rememberPreference
-import re.muwmix.yuma.ui.screens.playlist.CachePlaylistViewModel
-import java.time.LocalDateTime
 
-@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun CachePlaylistScreen(
     navController: NavController,
     viewModel: CachePlaylistViewModel = hiltViewModel(),
 ) {
-    val context = LocalContext.current
     val menuState = LocalMenuState.current
     val playerConnection = LocalPlayerConnection.current ?: return
     val haptics = rememberYumaHaptics()
     val cacheQueueTitle = stringResource(R.string.cache_songs_queue_title)
-    val focusManager = LocalFocusManager.current
 
     val isPlaying by playerConnection.isPlaying.collectAsStateWithLifecycle()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
@@ -152,7 +89,6 @@ fun CachePlaylistScreen(
         )
     val (sortDescending, onSortDescendingChange) = rememberPreference(SongSortDescendingKey, true)
     val hideExplicit by rememberPreference(key = HideExplicitKey, defaultValue = false)
-    val (disableBlur) = rememberPreference(DisableBlurKey, false)
 
     val wrappedSongs =
         remember(cachedSongs, sortType, sortDescending) {
@@ -183,7 +119,6 @@ fun CachePlaylistScreen(
     var selection by remember { mutableStateOf(false) }
     var isSearching by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf(TextFieldValue()) }
-    val focusRequester = remember { FocusRequester() }
     val lazyListState = rememberLazyListState()
 
     val selectedCount by remember(wrappedSongs) {
@@ -193,12 +128,6 @@ fun CachePlaylistScreen(
     LaunchedEffect(selectedCount) {
         if (selection && selectedCount == 0) {
             selection = false
-        }
-    }
-
-    LaunchedEffect(isSearching) {
-        if (isSearching) {
-            focusRequester.requestFocus()
         }
     }
 
@@ -227,613 +156,195 @@ fun CachePlaylistScreen(
             }
         }
 
-    val headerItems = if (filteredSongs.isNotEmpty() && !isSearching) 2 else 0
-    val hasHeader = headerItems > 0
-    val firstSongThumbnail = filteredSongs.firstOrNull()?.item?.thumbnailUrl
-    val hasArtworkBackdrop = hasHeader && !firstSongThumbnail.isNullOrBlank()
-    val hazeState = remember { HazeState() }
-    val systemBarsTopPadding = WindowInsets.systemBars.asPaddingValues().calculateTopPadding()
-    val showTopBarTitle by remember {
-        derivedStateOf {
-            lazyListState.firstVisibleItemIndex > 0
+    fun closeSearch() {
+        isSearching = false
+        query = TextFieldValue()
+    }
+
+    val title = stringResource(R.string.cached_playlist)
+    val visibleSongs = remember(filteredSongs) { filteredSongs.map { it.item } }
+
+    fun openMenu() {
+        menuState.show {
+            SelectionSongMenu(
+                songSelection = visibleSongs.map { it.song },
+                onDismiss = menuState::dismiss,
+                clearAction = {},
+                isFromCache = true,
+                onRemoveFromCache = { songs -> songs.forEach { viewModel.removeSongFromCache(it.id) } },
+            )
         }
     }
-    val headerProgress = rememberHeaderScrollProgress(
-        lazyListState = lazyListState,
-        hasCollapsibleHeader = hasArtworkBackdrop,
-        collapseDistance = ImmersiveArtworkTokens.BackdropHeight,
-        standardThreshold = 48.dp,
-    )
-    val playerAwareInsets = LocalPlayerAwareWindowInsets.current
-    val imeInsets = WindowInsets.ime
-    val contentInsets = if (hasArtworkBackdrop) {
-        playerAwareInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
-    } else {
-        playerAwareInsets
-    }
-    val contentPadding = contentInsets.union(imeInsets).asPaddingValues()
 
-    val artworkBackground = rememberArtworkBackground(firstSongThumbnail)
-
-    Box(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .artworkBackground(artworkBackground),
-    ) {
-        ProvideArtworkSurface(artworkBackground) {
-            LazyColumn(
-                state = lazyListState,
-                contentPadding = contentPadding,
-                modifier = Modifier.fillMaxSize().hazeSource(hazeState),
-            ) {
-            if (filteredSongs.isEmpty() && !isSearching) {
-                item(key = "empty") {
-                    YumaEmptyState(
-                        title = stringResource(R.string.playlist_is_empty),
-                    )
-                }
-            }
-
-            if (filteredSongs.isEmpty() && isSearching) {
-                item(key = "empty_search") {
-                    YumaEmptyState(
-                        title = stringResource(R.string.no_results_found),
-                    )
-                }
-            } else {
-                if (filteredSongs.isNotEmpty() && !isSearching) {
-                    item(key = "header") {
-                        val totalDuration = remember(filteredSongs) { filteredSongs.fastSumBy { it.item.duration } }
-                        val cacheTitle = stringResource(R.string.cached_playlist)
-                        CachePlaylistHeroSection(
-                            thumbnailUrl = filteredSongs.firstOrNull()?.item?.thumbnailUrl,
-                            songsCount = filteredSongs.size,
-                            totalDuration = totalDuration,
-                            hasSongs = filteredSongs.isNotEmpty(),
-                            systemBarsTopPadding = systemBarsTopPadding,
-                            headerProgress = headerProgress,
-                            disableBlur = disableBlur,
-                            onPlay = {
-                                playerConnection.playQueue(
-                                    ListQueue(
-                                        title = cacheTitle,
-                                        items = filteredSongs.map { it.item.toMediaItem() },
-                                    ),
-                                )
-                            },
-                            onShuffle = {
-                                playerConnection.playQueue(
-                                    ListQueue(
-                                        title = cacheTitle,
-                                        items = filteredSongs.shuffled().map { it.item.toMediaItem() },
-                                    ),
-                                )
-                            },
-                            onAddToQueue = {
-                                playerConnection.addToQueue(
-                                    items = filteredSongs.map { it.item.toMediaItem() },
-                                )
-                            },
-                        )
-                    }
-                }
-
-                if (filteredSongs.isNotEmpty()) {
-                    // Sort Header
-                    item(key = "sortHeader") {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(start = 16.dp),
-                        ) {
-                            YumaSortHeader(
-                                sortType = sortType,
-                                sortDescending = sortDescending,
-                                onSortTypeChange = onSortTypeChange,
-                                onSortDescendingChange = onSortDescendingChange,
-                                sortTypeText = { sortType ->
-                                    when (sortType) {
-                                        SongSortType.CREATE_DATE -> R.string.sort_by_create_date
-                                        SongSortType.NAME -> R.string.sort_by_name
-                                        SongSortType.ARTIST -> R.string.sort_by_artist
-                                        SongSortType.PLAY_TIME -> R.string.sort_by_play_time
-                                    }
-                                },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
-                }
-
-                // Song items
-                itemsIndexed(filteredSongs, key = { index, song -> "${song.item.id}_$index" }) { index, songWrapper ->
-                    val cachedSong = songWrapper.item
-                    val partiallyLabel = stringResource(R.string.partially_cached)
-                    val cacheStatusText =
-                        if (cachedSong.isFullyCached) {
-                            "${cachedSong.source} • ${cachedSong.formattedSize}"
-                        } else {
-                            "${cachedSong.source} • $partiallyLabel • ${cachedSong.formattedSize}"
-                        }
-                    YumaTrackRow(
-                        song = cachedSong.song,
-                        onClick = {
-                            if (!selection) {
-                                if (cachedSong.id == mediaMetadata?.id) {
-                                    playerConnection.player.togglePlayPause()
-                                } else {
-                                    playerConnection.playQueue(
-                                        ListQueue(
-                                            title = cacheQueueTitle,
-                                            items = cachedSongs.map { it.toMediaItem() },
-                                            startIndex = cachedSongs.indexOfFirst { it.id == cachedSong.id },
-                                        ),
-                                    )
-                                }
-                            } else {
-                                songWrapper.isSelected = !songWrapper.isSelected
-                            }
-                        },
-                        onLongClick = {
-                            haptics.longPress()
-                            if (!selection) {
-                                selection = true
-                                wrappedSongs.forEach { it.isSelected = false }
-                                songWrapper.isSelected = true
-                            }
-                        },
-                        onMenuClick = {
-                            menuState.show {
-                                SongMenu(
-                                    originalSong = cachedSong.song,
-                                    navController = navController,
-                                    onDismiss = menuState::dismiss,
-                                    isFromCache = true,
-                                )
-                            }
-                        },
-                        isActive = cachedSong.id == mediaMetadata?.id,
-                        isPlaying = isPlaying,
-                        isSelected = songWrapper.isSelected && selection,
-                        showInLibraryIcon = true,
-                        isDownloaded = cachedSong.isFullyCached,
-                        viewCountText = cacheStatusText,
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .then(longListItemAnimation()),
-                    )
-                }
-            }
-        }
-
-            DraggableScrollbar(
-                modifier =
-                    Modifier
-                        .padding(
-                            LocalPlayerAwareWindowInsets.current
-                                .union(WindowInsets.ime)
-                                .asPaddingValues(),
-                        ).align(Alignment.CenterEnd),
-                scrollState = lazyListState,
-                headerItems = headerItems,
-            )
-
-            HeaderHazeBackdrop(
-                progress = headerProgress,
-                hasCollapsibleHeader = hasArtworkBackdrop,
-                hazeState = hazeState,
-                alwaysShowFallback = true,
-                modifier = Modifier.align(Alignment.TopCenter),
-            )
-
-            TopAppBar(
-                modifier = Modifier.align(Alignment.TopCenter),
-                scrollBehavior = null,
-                colors =
-                    TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent,
-                        scrolledContainerColor = Color.Transparent,
-                    ),
-                title = {
-                    when {
-                        selection -> {
-                            val count = wrappedSongs.count { it.isSelected }
-                            Text(
-                                text = pluralStringResource(R.plurals.n_song, count, count),
-                                style = MaterialTheme.typography.titleLarge,
-                            )
-                        }
-
-                        isSearching -> {
-                            TextField(
-                                value = query,
-                                onValueChange = { query = it },
-                                placeholder = {
-                                    Text(
-                                        text = stringResource(R.string.search),
-                                        style = MaterialTheme.typography.titleLarge,
-                                    )
-                                },
-                                singleLine = true,
-                                textStyle = MaterialTheme.typography.titleLarge,
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                                colors =
-                                    TextFieldDefaults.colors(
-                                        focusedContainerColor = Color.Transparent,
-                                        unfocusedContainerColor = Color.Transparent,
-                                        focusedIndicatorColor = Color.Transparent,
-                                        unfocusedIndicatorColor = Color.Transparent,
-                                        disabledIndicatorColor = Color.Transparent,
-                                    ),
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .focusRequester(focusRequester),
-                            )
-                        }
-
-                        else -> {
-                            YumaTopBarTitle(
-                                visible = showTopBarTitle,
-                                text = stringResource(R.string.cached_playlist),
-                            )
-                        }
-                    }
-                },
-                navigationIcon = {
-                    if (selection) {
-                        IconButton(
-                            onClick = { selection = false },
-                            onLongClick = {},
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.close),
-                                contentDescription = stringResource(R.string.close),
-                            )
-                        }
+    val hasSongs = visibleSongs.isNotEmpty()
+    ZeroCollectionScreen(
+        title = title,
+        cover = visibleSongs.firstOrNull()?.thumbnailUrl ?: containerTransformCover("playlist-cached"),
+        listState = lazyListState,
+        isHeaderShown = !isSearching,
+        itemsBeforeTracks = if (isSearching) 1 else 2,
+        topBar = { scrollProgress ->
+            ZeroCollectionTopBar(
+                title = title,
+                scrollProgress = scrollProgress,
+                onBack = { navController.navigateUp() },
+                onBackToMain = { navController.backToMain() },
+                search =
+                    if (isSearching) {
+                        CollectionSearch(query.text, onQueryChange = { query = TextFieldValue(it) }, onClose = ::closeSearch)
                     } else {
-                        YumaBackButton(
-                            onClick = {
-                                if (isSearching) {
-                                    isSearching = false
-                                    query = TextFieldValue()
-                                    focusManager.clearFocus()
-                                } else {
-                                    navController.navigateUp()
+                        null
+                    },
+                selection =
+                    if (selection) {
+                        CollectionSelection(
+                            count = selectedCount,
+                            isAllSelected = selectedCount == wrappedSongs.size,
+                            onClose = { selection = false },
+                            onToggleAll = {
+                                val select = selectedCount != wrappedSongs.size
+                                wrappedSongs.forEach { it.isSelected = select }
+                            },
+                            onMenu = {
+                                menuState.show {
+                                    SelectionSongMenu(
+                                        songSelection = wrappedSongs.filter { it.isSelected }.map { it.item.song },
+                                        onDismiss = menuState::dismiss,
+                                        clearAction = { selection = false },
+                                        isFromCache = true,
+                                        onRemoveFromCache = { songs -> songs.forEach { viewModel.removeSongFromCache(it.id) } },
+                                    )
                                 }
                             },
-                            onLongClick = {
-                                if (!isSearching) {
-                                    navController.backToMain()
-                                }
+                            actions = {
+                                CollectionBarButton(
+                                    iconRes = R.drawable.delete,
+                                    labelRes = R.string.remove_from_cache,
+                                    onClick = {
+                                        wrappedSongs.filter { it.isSelected }.forEach { viewModel.removeSongFromCache(it.item.id) }
+                                        selection = false
+                                    },
+                                )
                             },
-                            modifier = Modifier.padding(start = 8.dp),
                         )
-                    }
-                },
+                    } else {
+                        null
+                    },
                 actions = {
-                    if (selection) {
-                        val count = wrappedSongs.count { it.isSelected }
-                        androidx.compose.material3.IconButton(onClick = {
-                            wrappedSongs.filter { it.isSelected }.forEach {
-                                viewModel.removeSongFromCache(it.item.id)
-                            }
-                            selection = false
-                        }) {
-                            Icon(
-                                painter = painterResource(R.drawable.delete),
-                                contentDescription = stringResource(R.string.remove_from_cache),
-                            )
+                    if (hasSongs) {
+                        CollectionBarButton(R.drawable.ic_search, R.string.search, onClick = { isSearching = true })
+                        CollectionBarButton(R.drawable.more_vert, R.string.more_options, ::openMenu)
+                    }
+                },
+            )
+        },
+    ) {
+        if (!isSearching) {
+            item(key = "header") {
+                ZeroCollectionHeader(
+                    title = title,
+                    metadata =
+                        joinByBullet(
+                            pluralStringResource(R.plurals.n_song, visibleSongs.size, visibleSongs.size),
+                            collectionDuration(visibleSongs.sumOf { it.duration.coerceAtLeast(0) }),
+                        ),
+                    covers = remember(visibleSongs) { mosaicCovers(visibleSongs.map { it.thumbnailUrl }) },
+                    iconRes = R.drawable.cached,
+                    onPlay = {
+                        playerConnection.playQueue(ListQueue(title = title, items = visibleSongs.map { it.toMediaItem() }))
+                    }.takeIf { hasSongs },
+                    onShuffle = {
+                        playerConnection.playQueue(ListQueue(title = title, items = visibleSongs.shuffled().map { it.toMediaItem() }))
+                    }.takeIf { hasSongs },
+                )
+            }
+        }
+        if (!hasSongs) {
+            item(key = "empty") {
+                YumaEmptyState(title = stringResource(if (isSearching) R.string.no_results_found else R.string.playlist_is_empty))
+            }
+            return@ZeroCollectionScreen
+        }
+        item(key = "sortHeader") {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(start = 16.dp),
+            ) {
+                YumaSortHeader(
+                    sortType = sortType,
+                    sortDescending = sortDescending,
+                    onSortTypeChange = onSortTypeChange,
+                    onSortDescendingChange = onSortDescendingChange,
+                    sortTypeText = { sortType ->
+                        when (sortType) {
+                            SongSortType.CREATE_DATE -> R.string.sort_by_create_date
+                            SongSortType.NAME -> R.string.sort_by_name
+                            SongSortType.ARTIST -> R.string.sort_by_artist
+                            SongSortType.PLAY_TIME -> R.string.sort_by_play_time
                         }
-
-                        androidx.compose.material3.IconButton(onClick = {
-                            if (count == wrappedSongs.size) {
-                                wrappedSongs.forEach { it.isSelected = false }
-                                selection = false
-                            } else {
-                                wrappedSongs.forEach { it.isSelected = true }
-                            }
-                        }) {
-                            Icon(
-                                painter =
-                                    painterResource(
-                                        if (count == wrappedSongs.size) R.drawable.deselect else R.drawable.select_all,
-                                    ),
-                                contentDescription = stringResource(if (count == wrappedSongs.size) R.string.clear_selection else R.string.select),
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        // Song items
+        itemsIndexed(filteredSongs, key = { index, song -> "${song.item.id}_$index" }) { index, songWrapper ->
+            val cachedSong = songWrapper.item
+            val partiallyLabel = stringResource(R.string.partially_cached)
+            val cacheStatusText =
+                if (cachedSong.isFullyCached) {
+                    "${cachedSong.source} • ${cachedSong.formattedSize}"
+                } else {
+                    "${cachedSong.source} • $partiallyLabel • ${cachedSong.formattedSize}"
+                }
+            YumaTrackRow(
+                song = cachedSong.song,
+                onClick = {
+                    if (!selection) {
+                        if (cachedSong.id == mediaMetadata?.id) {
+                            playerConnection.player.togglePlayPause()
+                        } else {
+                            playerConnection.playQueue(
+                                ListQueue(
+                                    title = cacheQueueTitle,
+                                    items = cachedSongs.map { it.toMediaItem() },
+                                    startIndex = cachedSongs.indexOfFirst { it.id == cachedSong.id },
+                                ),
                             )
-                        }
-
-                        androidx.compose.material3.IconButton(onClick = {
-                            menuState.show {
-                                SelectionSongMenu(
-                                    songSelection = wrappedSongs.filter { it.isSelected }.map { it.item.song },
-                                    onDismiss = menuState::dismiss,
-                                    clearAction = { selection = false },
-                                    isFromCache = true,
-                                    onRemoveFromCache = { songs ->
-                                        songs.forEach { viewModel.removeSongFromCache(it.id) }
-                                    },
-                                )
-                            }
-                        }) {
-                            Icon(
-                                painter = painterResource(R.drawable.more_vert),
-                                contentDescription = stringResource(R.string.more_options),
-                            )
-                        }
-                    } else if (isSearching) {
-                        if (query.text.isNotEmpty()) {
-                            androidx.compose.material3.IconButton(onClick = { query = TextFieldValue() }) {
-                                Icon(
-                                    painter = painterResource(R.drawable.close),
-                                    contentDescription = stringResource(R.string.close),
-                                )
-                            }
                         }
                     } else {
-                        androidx.compose.material3.IconButton(onClick = { isSearching = true }) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_search),
-                                contentDescription = stringResource(R.string.search),
-                            )
-                        }
+                        songWrapper.isSelected = !songWrapper.isSelected
                     }
                 },
-            )
-        }
-    }
-}
-
-@Composable
-private fun CachePlaylistHeroSection(
-    thumbnailUrl: String?,
-    songsCount: Int,
-    totalDuration: Int,
-    hasSongs: Boolean,
-    systemBarsTopPadding: Dp,
-    headerProgress: () -> Float,
-    disableBlur: Boolean,
-    onPlay: () -> Unit,
-    onShuffle: () -> Unit,
-    onAddToQueue: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val hasArtwork = !thumbnailUrl.isNullOrBlank()
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .then(
-                if (hasArtwork) {
-                    Modifier.heightIn(min = ImmersiveArtworkTokens.HeaderMinHeight)
-                } else {
-                    Modifier
+                onLongClick = {
+                    haptics.longPress()
+                    if (!selection) {
+                        selection = true
+                        wrappedSongs.forEach { it.isSelected = false }
+                        songWrapper.isSelected = true
+                    }
                 },
-            ),
-        contentAlignment = Alignment.BottomCenter,
-    ) {
-        if (hasArtwork) {
-            YumaImmersiveArtworkHeader(
-                thumbnailUrl = thumbnailUrl,
-                progress = headerProgress,
-                disableBlur = disableBlur,
-                modifier = Modifier.matchParentSize(),
-            )
-        }
-
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(
-                    top = if (hasArtwork) systemBarsTopPadding + AppBarHeight else 16.dp,
-                    bottom = 16.dp,
-                ),
-            verticalArrangement = Arrangement.Bottom,
-        ) {
-            if (!hasArtwork) {
-                Surface(
-                    modifier = Modifier
-                        .size(120.dp)
-                        .padding(bottom = 16.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                ) {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.queue_music),
-                            contentDescription = null,
-                            modifier = Modifier.size(64.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                onMenuClick = {
+                    menuState.show {
+                        SongMenu(
+                            originalSong = cachedSong.song,
+                            navController = navController,
+                            onDismiss = menuState::dismiss,
+                            isFromCache = true,
                         )
                     }
-                }
-            }
-
-            Text(
-                text = stringResource(R.string.cached_playlist),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Row(
+                },
+                isActive = cachedSong.id == mediaMetadata?.id,
+                isPlaying = isPlaying,
+                isSelected = songWrapper.isSelected && selection,
+                showInLibraryIcon = true,
+                isDownloaded = cachedSong.isFullyCached,
+                viewCountText = cacheStatusText,
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = SettingsDimensions.ScreenHorizontalPadding),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                MetadataChip(
-                    icon = R.drawable.music_note,
-                    text =
-                        pluralStringResource(
-                            R.plurals.n_song,
-                            songsCount,
-                            songsCount,
-                        ),
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-
-                if (totalDuration > 0) {
-                    val context = LocalContext.current
-                    MetadataChip(
-                        icon = R.drawable.timer,
-                        text = makeTimeString(totalDuration * 1000L, context),
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            val playLabel = stringResource(R.string.play)
-            val shuffleLabel = stringResource(R.string.shuffle)
-            val queueLabel = stringResource(R.string.add_to_queue)
-
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = SettingsDimensions.ScreenHorizontalPadding),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .yumaClickable(
-                                pressedScale = SettingsAnimations.PressScale,
-                                enabled = hasSongs,
-                                onClick = onPlay,
-                            )
-                            .background(
-                                color =
-                                    if (hasSongs) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.38f)
-                                    },
-                                shape = CircleShape,
-                            )
-                            .clip(CircleShape)
-                            .semantics(mergeDescendants = true) {
-                                role = Role.Button
-                            },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
-                        modifier = Modifier.padding(horizontal = 8.dp),
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.play),
-                            contentDescription = null,
-                            tint =
-                                if (hasSongs) {
-                                    MaterialTheme.colorScheme.onPrimary
-                                } else {
-                                    MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.38f)
-                                },
-                            modifier = Modifier.size(SettingsDimensions.RowIconInnerSize),
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = playLabel,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color =
-                                if (hasSongs) {
-                                    MaterialTheme.colorScheme.onPrimary
-                                } else {
-                                    MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.38f)
-                                },
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-
-                Box(
-                    modifier =
-                        Modifier
-                            .size(48.dp)
-                            .yumaClickable(
-                                pressedScale = SettingsAnimations.PressScale,
-                                enabled = hasSongs,
-                                onClick = onShuffle,
-                            )
-                            .yumaGlassCard(
-                                shape = CircleShape,
-                                backgroundColor = LocalYumaColors.current.glassBackground,
-                            )
-                            .clip(CircleShape)
-                            .semantics(mergeDescendants = true) {
-                                contentDescription = shuffleLabel
-                                role = Role.Button
-                            },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.shuffle),
-                        contentDescription = null,
-                        tint =
-                            if (hasSongs) {
-                                MaterialTheme.colorScheme.onSurface
-                            } else {
-                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                            },
-                        modifier = Modifier.size(SettingsDimensions.RowIconInnerSize),
-                    )
-                }
-
-                Box(
-                    modifier =
-                        Modifier
-                            .size(48.dp)
-                            .yumaClickable(
-                                pressedScale = SettingsAnimations.PressScale,
-                                enabled = hasSongs,
-                                onClick = onAddToQueue,
-                            )
-                            .yumaGlassCard(
-                                shape = CircleShape,
-                                backgroundColor = LocalYumaColors.current.glassBackground,
-                            )
-                            .clip(CircleShape)
-                            .semantics(mergeDescendants = true) {
-                                contentDescription = queueLabel
-                                role = Role.Button
-                            },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.queue_music),
-                        contentDescription = null,
-                        tint =
-                            if (hasSongs) {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
-                            },
-                        modifier = Modifier.size(SettingsDimensions.RowIconInnerSize),
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
+                        .then(longListItemAnimation()),
+            )
         }
     }
 }

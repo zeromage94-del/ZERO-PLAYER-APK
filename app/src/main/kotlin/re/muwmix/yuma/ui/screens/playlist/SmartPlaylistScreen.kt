@@ -1,52 +1,43 @@
 package re.muwmix.yuma.ui.screens.playlist
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.coerceAtLeast
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavController
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.withContext
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import androidx.navigation.NavController
-import re.muwmix.yuma.extensions.toMediaItem
-import re.muwmix.yuma.library.SmartPlaylistEngine
-import re.muwmix.yuma.library.SmartPlaylistPreset
-import re.muwmix.yuma.playback.queues.ListQueue
-import re.muwmix.yuma.ui.component.EmptyPlaceholder
-import re.muwmix.yuma.ui.component.YumaCollapsingScaffold
-import re.muwmix.yuma.ui.component.YumaTrackRow
-import re.muwmix.yuma.ui.component.rememberCollapseProgress
-import re.muwmix.yuma.ui.main.LocalDatabase
-import re.muwmix.yuma.ui.main.LocalPlayerConnection
-import re.muwmix.yuma.ui.utils.backToMain
 import re.muwmix.yuma.R
 import re.muwmix.yuma.db.entities.Song
 import re.muwmix.yuma.download.DownloadedTrackCatalogEntryPoint
 import re.muwmix.yuma.download.DownloadedTracks
+import re.muwmix.yuma.extensions.toMediaItem
 import re.muwmix.yuma.extensions.togglePlayPause
+import re.muwmix.yuma.library.SmartPlaylistEngine
+import re.muwmix.yuma.library.SmartPlaylistPreset
+import re.muwmix.yuma.playback.queues.ListQueue
+import re.muwmix.yuma.ui.component.YumaEmptyState
+import re.muwmix.yuma.ui.component.YumaTrackRow
+import re.muwmix.yuma.ui.main.LocalDatabase
+import re.muwmix.yuma.ui.main.LocalPlayerConnection
+import re.muwmix.yuma.ui.screens.collection.ZeroCollectionHeader
+import re.muwmix.yuma.ui.screens.collection.ZeroCollectionScreen
+import re.muwmix.yuma.ui.screens.collection.ZeroCollectionTopBar
+import re.muwmix.yuma.ui.screens.collection.collectionDuration
+import re.muwmix.yuma.ui.screens.collection.mosaicCovers
+import re.muwmix.yuma.ui.utils.backToMain
+import re.muwmix.yuma.utils.joinByBullet
 
 /** The download catalog answers whether a downloaded song's file is still on the device. */
 private class CatalogDeviceFiles(private val tracks: DownloadedTracks) : SmartPlaylistEngine.DeviceFiles {
@@ -98,104 +89,68 @@ fun SmartPlaylistScreen(
     val mediaMetadata by (playerConnection?.mediaMetadata ?: remember { MutableStateFlow<re.muwmix.yuma.models.MediaMetadata?>(null) }).collectAsStateWithLifecycle()
 
     val listState = rememberLazyListState()
-    val collapseProgress = rememberCollapseProgress(listState)
     val presetTitle = stringResource(preset.titleRes)
-    val presetSubtitle = stringResource(preset.subtitleRes)
 
-    YumaCollapsingScaffold(
+    fun play(items: List<Song>) {
+        playerConnection?.playQueue(ListQueue(title = presetTitle, items = items.map { it.toMediaItem() }))
+    }
+
+    ZeroCollectionScreen(
         title = presetTitle,
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-        onBack = navController::navigateUp,
-        onBackLongClick = navController::backToMain,
-        progressProvider = { collapseProgress.value },
-    ) { innerPadding ->
-        if (songs.isEmpty()) {
-            EmptyPlaceholder(
-                icon = R.drawable.music_note,
-                text = stringResource(R.string.smart_playlist_empty, presetTitle),
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
+        cover = songs.firstOrNull()?.song?.thumbnailUrl,
+        listState = listState,
+        isHeaderShown = true,
+        itemsBeforeTracks = 1,
+        topBar = { scrollProgress ->
+            ZeroCollectionTopBar(
+                title = presetTitle,
+                scrollProgress = scrollProgress,
+                onBack = { navController.navigateUp() },
+                onBackToMain = { navController.backToMain() },
             )
-        } else {
-            LazyColumn(
-                state = listState,
-                contentPadding = PaddingValues(
-                    top = innerPadding.calculateTopPadding() + 8.dp,
-                    bottom = innerPadding.calculateBottomPadding() + 120.dp,
-                    start = 16.dp,
-                    end = 16.dp,
-                ),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                item(key = "smart_header") {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = "$presetSubtitle · ${pluralStringResource(R.plurals.n_song, songs.size, songs.size)}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Button(
-                                onClick = {
-                                    playerConnection?.playQueue(
-                                        ListQueue(
-                                            title = presetTitle,
-                                            items = songs.map { it.toMediaItem() },
-                                        ),
-                                    )
-                                },
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Text(stringResource(R.string.play))
-                            }
-                            FilledTonalButton(
-                                onClick = {
-                                    playerConnection?.playQueue(
-                                        ListQueue(
-                                            title = presetTitle,
-                                            items = songs.shuffled().map { it.toMediaItem() },
-                                        ),
-                                    )
-                                },
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Text(stringResource(R.string.shuffle))
-                            }
-                        }
-                    }
-                }
+        },
+    ) {
+        item(key = "smart_header") {
+            ZeroCollectionHeader(
+                title = presetTitle,
+                metadata =
+                    joinByBullet(
+                        pluralStringResource(R.plurals.n_song, songs.size, songs.size),
+                        collectionDuration(songs.sumOf { it.song.duration.coerceAtLeast(0) }),
+                    ),
+                covers = remember(songs) { mosaicCovers(songs.map { it.song.thumbnailUrl }) },
+                description = stringResource(preset.subtitleRes),
+                onPlay = { play(songs) }.takeIf { songs.isNotEmpty() },
+                onShuffle = { play(songs.shuffled()) }.takeIf { songs.isNotEmpty() },
+            )
+        }
 
-                itemsIndexed(songs, key = { index, item -> "${item.id}_$index" }) { index, song ->
-                    val isActive = song.song.id == mediaMetadata?.id
-                    YumaTrackRow(
-                        song = song,
-                        isActive = isActive,
-                        isPlaying = isActive && isPlaying,
-                        onClick = {
-                            if (isActive) {
-                                playerConnection?.player?.togglePlayPause()
-                            } else {
-                                // Snapshot of what the user sees now: the list may reorder while a song plays.
-                                val snapshot = songs
-                                playerConnection?.playQueue(
-                                    ListQueue(
-                                        title = presetTitle,
-                                        items = snapshot.map { it.toMediaItem() },
-                                        startIndex = index.coerceIn(snapshot.indices),
-                                    ),
-                                )
-                            }
-                        },
-                    )
-                }
-            }
+        if (songs.isEmpty()) {
+            item(key = "empty") { YumaEmptyState(title = stringResource(R.string.smart_playlist_empty, presetTitle)) }
+        }
+
+        itemsIndexed(songs, key = { index, item -> "${item.id}_$index" }) { index, song ->
+            val isActive = song.song.id == mediaMetadata?.id
+            YumaTrackRow(
+                song = song,
+                isActive = isActive,
+                isPlaying = isActive && isPlaying,
+                onClick = {
+                    if (isActive) {
+                        playerConnection?.player?.togglePlayPause()
+                    } else {
+                        // Snapshot of what the user sees now: the list may reorder while a song plays.
+                        val snapshot = songs
+                        playerConnection?.playQueue(
+                            ListQueue(
+                                title = presetTitle,
+                                items = snapshot.map { it.toMediaItem() },
+                                startIndex = index.coerceIn(snapshot.indices),
+                            ),
+                        )
+                    }
+                },
+            )
         }
     }
 }

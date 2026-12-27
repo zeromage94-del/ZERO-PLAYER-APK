@@ -6,190 +6,76 @@
 
 package re.muwmix.yuma.ui.screens.playlist.spotify
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
+import androidx.compose.runtime.remember
 import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import kotlinx.coroutines.flow.map
 import re.muwmix.yuma.R
-import re.muwmix.yuma.download.PlaylistOfflineStatus
+import re.muwmix.yuma.download.PlaylistDownloadFormat
+import re.muwmix.yuma.download.PlaylistDownloadSnapshot
 import re.muwmix.yuma.spotify.models.SpotifyPlaylist
-import re.muwmix.yuma.ui.component.YumaHeroHeaderContainer
-import re.muwmix.yuma.ui.screens.playlist.MetadataChip
-import re.muwmix.yuma.utils.makeTimeString
+import re.muwmix.yuma.spotify.models.SpotifyTrack
+import re.muwmix.yuma.ui.screens.collection.CollectionAuthor
+import re.muwmix.yuma.ui.screens.collection.CollectionDownload
+import re.muwmix.yuma.ui.screens.collection.CollectionHeaderWithDownload
+import re.muwmix.yuma.ui.screens.collection.NewTracksNotice
+import re.muwmix.yuma.ui.screens.collection.ZeroCollectionHeader
+import re.muwmix.yuma.ui.screens.collection.collectionDuration
+import re.muwmix.yuma.ui.screens.collection.spotifyCollectionDownload
+import re.muwmix.yuma.ui.screens.collection.toCollectionTrack
+import re.muwmix.yuma.ui.utils.HeaderDownloadState
+import re.muwmix.yuma.utils.joinByBullet
 
 @Composable
 internal fun SpotifyPlaylistHeader(
     playlist: SpotifyPlaylist,
-    tracksCount: Int,
-    loadedDurationMs: Long,
+    tracks: List<SpotifyTrack>,
     thumbnailUrl: String?,
-    systemBarsTopPadding: Dp,
-    hasTracks: Boolean,
-    headerProgress: () -> Float,
-    disableBlur: Boolean = false,
-    onReload: () -> Unit,
+    /** Faixas que faltam no aparelho pelo ID; nulo enquanto há download em andamento. */
+    missingById: Int?,
+    newTracksCount: Int,
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
-    onDownload: (() -> Unit)? = null,
-    downloadProgress: String? = null,
-    offlineStatus: PlaylistOfflineStatus = PlaylistOfflineStatus.NOT_DOWNLOADED,
-    newTracksToSyncCount: Int = 0,
-    onSyncNewTracks: (() -> Unit)? = onDownload,
-    modifier: Modifier = Modifier,
+    onDownload: () -> Unit,
+    onResumeDownload: ((PlaylistDownloadFormat) -> Unit)?,
+    onSnapshotChange: (PlaylistDownloadSnapshot?) -> Unit,
 ) {
-    val hasArtwork = !thumbnailUrl.isNullOrBlank()
-
-    YumaHeroHeaderContainer(
-        systemBarsTopPadding = systemBarsTopPadding,
-        headerProgress = headerProgress,
-        thumbnailUrl = thumbnailUrl,
-        disableBlur = disableBlur,
-        modifier = modifier,
-    ) {
-        if (!hasArtwork) {
-            Surface(
-                modifier =
-                    Modifier
-                        .size(120.dp)
-                        .padding(bottom = 16.dp),
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant,
-            ) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.queue_music),
-                        contentDescription = null,
-                        modifier = Modifier.size(64.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-
-        Text(
-            text = playlist.name,
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 12.dp),
-        )
-
-        playlist.owner?.displayName?.takeIf(String::isNotBlank)?.let { owner ->
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = owner,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 12.dp),
-            )
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val trackCount = playlist.tracks?.total ?: tracksCount
-            MetadataChip(
-                icon = R.drawable.music_note,
-                text = pluralStringResource(R.plurals.n_song, trackCount, trackCount),
-                modifier = Modifier.weight(1f, fill = false),
-            )
-
-            if (loadedDurationMs > 0L) {
-                val context = LocalContext.current
-                MetadataChip(
-                    icon = R.drawable.timer,
-                    text = makeTimeString(loadedDurationMs, context),
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-            }
-        }
-
-        if (offlineStatus != PlaylistOfflineStatus.NOT_DOWNLOADED) {
-            Spacer(modifier = Modifier.height(8.dp))
-            MetadataChip(
-                icon = if (offlineStatus == PlaylistOfflineStatus.COMPLETED) R.drawable.offline else R.drawable.download,
-                text = playlistStatusLabel(offlineStatus),
-            )
-        }
-
-        if (newTracksToSyncCount > 0 && downloadProgress == null && onSyncNewTracks != null) {
-            Spacer(modifier = Modifier.height(10.dp))
-            FilledTonalButton(onClick = onSyncNewTracks) {
-                Icon(
-                    painter = painterResource(R.drawable.sync),
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = pluralStringResource(
-                        R.plurals.playlist_sync_new_tracks,
-                        newTracksToSyncCount,
-                        newTracksToSyncCount,
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-
-        playlist.description?.takeIf(String::isNotBlank)?.let { description ->
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 12.dp),
-            )
-        }
-
-        Spacer(modifier = Modifier.height(20.dp))
-
-        SpotifyPlaylistControls(
-            hasTracks = hasTracks,
-            onReload = onReload,
-            onPlay = onPlay,
-            onShuffle = onShuffle,
+    val collectionTracks = remember(tracks) { tracks.map { it.toCollectionTrack() } }
+    val total = playlist.tracks?.total ?: tracks.size
+    val isFullyLoaded = tracks.size >= total
+    CollectionHeaderWithDownload(
+        jobId = playlist.id,
+        tracks = collectionTracks,
+        downloadOf = { queue, files ->
+            val byId = if (isFullyLoaded && missingById == 0) HeaderDownloadState.Completed else HeaderDownloadState.None
+            spotifyCollectionDownload(byId, queue, files)
+        },
+        onResume = onResumeDownload,
+        onSnapshotChange = onSnapshotChange,
+    ) { download, quality ->
+        ZeroCollectionHeader(
+            title = playlist.name,
+            metadata =
+                joinByBullet(
+                    stringResource(R.string.library_entry_playlist),
+                    pluralStringResource(R.plurals.n_song, total, total),
+                    collectionDuration(tracks.sumOf { it.durationMs / 1000 }).takeIf { isFullyLoaded },
+                ),
+            covers = listOfNotNull(thumbnailUrl?.takeIf(String::isNotBlank)),
+            authors = listOfNotNull(playlist.owner?.displayName?.takeIf(String::isNotBlank)?.let { CollectionAuthor(it) }),
+            quality = quality,
+            description = playlist.description,
+            onPlay = onPlay.takeIf { tracks.isNotEmpty() },
+            onShuffle = onShuffle.takeIf { tracks.isNotEmpty() },
+            download = download.takeIf { tracks.isNotEmpty() },
             onDownload = onDownload,
-            downloadProgress = downloadProgress,
+            notice =
+                if (newTracksCount > 0 && download == CollectionDownload.Available) {
+                    { NewTracksNotice(newTracksCount, onClick = onDownload) }
+                } else {
+                    null
+                },
         )
     }
 }

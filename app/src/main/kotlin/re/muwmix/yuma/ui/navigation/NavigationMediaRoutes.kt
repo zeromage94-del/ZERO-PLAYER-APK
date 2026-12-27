@@ -73,7 +73,7 @@ internal fun NavGraphBuilder.mediaNavigationRoutes(
                 },
             ),
     ) {
-        AlbumScreen(navController, scrollBehavior)
+        AlbumScreen(navController)
     }
 
     yumaComposable(
@@ -150,7 +150,7 @@ internal fun NavGraphBuilder.mediaNavigationRoutes(
                 },
             ),
     ) {
-        LocalPlaylistScreen(navController, scrollBehavior)
+        LocalPlaylistScreen(navController)
     }
 
     yumaComposable(
@@ -162,7 +162,7 @@ internal fun NavGraphBuilder.mediaNavigationRoutes(
                 },
             ),
     ) {
-        SpotifyPlaylistScreen(navController, scrollBehavior)
+        SpotifyPlaylistScreen(navController)
     }
 
     yumaComposable(
@@ -174,11 +174,11 @@ internal fun NavGraphBuilder.mediaNavigationRoutes(
                 },
             ),
     ) {
-        SpotifyAlbumScreen(navController, scrollBehavior)
+        SpotifyAlbumScreen(navController)
     }
 
     yumaComposable("spotify_liked_songs") {
-        SpotifyLikedSongsScreen(navController, scrollBehavior)
+        SpotifyLikedSongsScreen(navController)
     }
 
     yumaComposable(
@@ -195,7 +195,7 @@ internal fun NavGraphBuilder.mediaNavigationRoutes(
                 },
             ),
     ) {
-        AutoPlaylistScreen(navController, scrollBehavior)
+        AutoPlaylistScreen(navController)
     }
 
     yumaComposable(
@@ -234,7 +234,7 @@ internal fun NavGraphBuilder.mediaNavigationRoutes(
                 },
             ),
     ) {
-        TopPlaylistScreen(navController, scrollBehavior)
+        TopPlaylistScreen(navController)
     }
 
     yumaComposable(

@@ -783,7 +783,6 @@
     <string name="spotify_waiting_for_login">Đang chờ đăng nhập Spotify</string>
     <string name="spotify_show_playlist">Hiện Danh sách phát</string>
     <string name="spotify_show_playlist_desc">Hiển thị danh sách phát Spotify trong Thư viện.</string>
-    <string name="spotify_reload_playlist">Tải lại Danh sách phát</string>
     <string name="spotify_no_tracks">Không tìm thấy bài hát Spotify nào.</string>
     <string name="ai_integration">Tích hợp AI</string>
     <string name="ai_integration_desc">Cấu hình AI để dịch lời bài hát thông minh và tạo Top Mixes cá nhân hóa trong thư viện.</string>

@@ -122,6 +122,7 @@ internal fun PlaylistMenuDeleteDialog(
     coroutineScope: CoroutineScope,
     onDismiss: () -> Unit,
     onDismissMenu: () -> Unit,
+    onDeleted: () -> Unit = {},
 ) {
     if (!isVisible) return
     DefaultDialog(
@@ -153,6 +154,7 @@ internal fun PlaylistMenuDeleteDialog(
                     coroutineScope.launch(Dispatchers.IO) {
                         playlist.playlist.browseId?.let { YouTube.deletePlaylist(it) }
                     }
+                    onDeleted()
                 },
                 shapes = ButtonDefaults.shapes(),
             ) {

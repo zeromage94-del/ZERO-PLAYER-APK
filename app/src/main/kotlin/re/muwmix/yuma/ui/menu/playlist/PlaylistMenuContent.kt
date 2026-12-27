@@ -21,6 +21,8 @@ import kotlinx.coroutines.CoroutineScope
 import re.muwmix.yuma.db.entities.Playlist
 import re.muwmix.yuma.db.entities.Song
 import re.muwmix.yuma.playback.PlayerConnection
+import re.muwmix.yuma.ui.menu.CollectionMenuAction
+import re.muwmix.yuma.ui.menu.CollectionMenuActionList
 
 @Composable
 internal fun PlaylistMenuContent(
@@ -46,6 +48,7 @@ internal fun PlaylistMenuContent(
     onShowHidePlaylistDialog: () -> Unit,
     onShowDeletePlaylistDialog: () -> Unit,
     onUnhidePlaylist: () -> Unit,
+    extraActions: List<CollectionMenuAction> = emptyList(),
 ) {
     LazyColumn(
         userScrollEnabled = true,
@@ -89,6 +92,16 @@ internal fun PlaylistMenuContent(
                 onShowEditDialog = onShowEditDialog,
                 onShowAssignTagsDialog = onShowAssignTagsDialog,
             )
+        }
+
+        if (extraActions.isNotEmpty()) {
+            item {
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+
+            item {
+                CollectionMenuActionList(extraActions)
+            }
         }
 
         if (downloadPlaylist != true) {

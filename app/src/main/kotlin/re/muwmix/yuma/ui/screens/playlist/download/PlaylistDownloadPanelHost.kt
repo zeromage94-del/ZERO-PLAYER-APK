@@ -11,6 +11,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.exoplayer.offline.Download
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
@@ -23,13 +24,12 @@ import re.muwmix.yuma.download.PlaylistDownloadCoordinator
 import re.muwmix.yuma.download.PlaylistDownloadFormat
 import re.muwmix.yuma.download.PlaylistDownloadPhase
 import re.muwmix.yuma.download.PlaylistDownloadProgressCalculator
-import re.muwmix.yuma.download.PlaylistOfflineStatus
+import re.muwmix.yuma.download.PlaylistDownloadSnapshot
 import re.muwmix.yuma.download.TrackDownloadSnapshot
 import re.muwmix.yuma.download.TrackTransferState
 import re.muwmix.yuma.playback.resolvers.LocalAudioIndex
 import re.muwmix.yuma.ui.screens.playlist.spotify.SpotifyPlaylistDownload
 import re.muwmix.yuma.ui.screens.playlist.spotify.SpotifyPlaylistDownloadPanel
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Painel de progresso de "baixar playlist/álbum", igual para Spotify e YouTube Music.
@@ -45,8 +45,8 @@ fun PlaylistDownloadPanelHost(
     downloadUtil: DownloadUtil,
     onResume: ((PlaylistDownloadFormat) -> Unit)?,
     modifier: Modifier = Modifier,
-    /** O estado que o painel mostra, para quem também o mostra fora dele. */
-    onStatusChange: (PlaylistOfflineStatus) -> Unit = {},
+    /** O que o painel mostra, para quem também o mostra fora dele. Nulo quando não há pedido. */
+    onSnapshotChange: (PlaylistDownloadSnapshot?) -> Unit = {},
 ) {
     val context = LocalContext.current
     // Verificação de arquivo uma vez por faixa concluída (não a cada atualização de progresso).
@@ -165,9 +165,9 @@ fun PlaylistDownloadPanelHost(
             .distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = null)
 
+    val currentOnSnapshotChange by rememberUpdatedState(onSnapshotChange)
+    LaunchedEffect(downloadSnapshot) { currentOnSnapshotChange(downloadSnapshot) }
     val snap = downloadSnapshot ?: return
-    val currentOnStatusChange by rememberUpdatedState(onStatusChange)
-    LaunchedEffect(snap.status) { currentOnStatusChange(snap.status) }
     SpotifyPlaylistDownloadPanel(
         snapshot = snap,
         onCancelAll = {

@@ -11,6 +11,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,7 +22,6 @@ import kotlinx.coroutines.launch
 import re.muwmix.yuma.spotify.models.SpotifyPlaylist
 import re.muwmix.yuma.spotify.models.SpotifyTrack
 import re.muwmix.yuma.utils.reportException
-import javax.inject.Inject
 
 @HiltViewModel
 class SpotifyPlaylistViewModel
@@ -30,7 +30,7 @@ class SpotifyPlaylistViewModel
         savedStateHandle: SavedStateHandle,
         private val repository: SpotifyLibraryRepository,
     ) : ViewModel() {
-        private val playlistId: String = savedStateHandle.get<String>("playlistId").orEmpty()
+        val playlistId: String = savedStateHandle.get<String>("playlistId").orEmpty()
 
         private val _uiState = MutableStateFlow(SpotifyPlaylistUiState(isLoading = true))
         val uiState: StateFlow<SpotifyPlaylistUiState> = _uiState.asStateFlow()
