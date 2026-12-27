@@ -24,6 +24,9 @@ import java.util.Locale
 /** O que dá para afirmar sobre um arquivo local. Só [GONE] autoriza apagar o registro dele. */
 internal enum class FileState { PRESENT, GONE, UNKNOWN }
 
+/** Resposta do provedor da pasta escolhida: achou o documento, não achou, ou não deu para perguntar. */
+internal enum class DocumentAnswer { FOUND, NOT_FOUND, NO_ANSWER }
+
 /**
  * Uma leitura completa do MediaStore: o volume de cada áudio que apareceu ([volumeById]) e os volumes que
  * ficaram montados do começo ao fim dela ([readVolumes]). O MediaStore só mostra volumes montados: um ID que
@@ -72,6 +75,20 @@ internal object LocalFileRules {
                 FileState.PRESENT -> isOnReadVolume(uri, reading)
                 FileState.UNKNOWN -> false
             }
+        }
+
+    /**
+     * Arquivo de uma pasta escolhida pelo usuário: só sumiu se ele não foi achado e a raiz da pasta
+     * ([treeRoot]) responde. Com o cartão fora, nenhum dos dois é achado.
+     */
+    fun documentState(
+        document: DocumentAnswer,
+        treeRoot: () -> DocumentAnswer,
+    ): FileState =
+        when (document) {
+            DocumentAnswer.FOUND -> FileState.PRESENT
+            DocumentAnswer.NOT_FOUND -> if (treeRoot() == DocumentAnswer.FOUND) FileState.GONE else FileState.UNKNOWN
+            DocumentAnswer.NO_ANSWER -> FileState.UNKNOWN
         }
 
     /** O arquivo aparece no MediaStore e o volume dele esteve montado durante toda a leitura. */
@@ -175,26 +192,32 @@ internal class LocalFileEvidence private constructor(
         }
     }
 
-    /** Arquivo de uma pasta escolhida pelo usuário: só sumiu se a pasta responde e ele não está nela. */
     private fun documentState(uri: Uri): FileState =
-        try {
-            when {
-                documentExists(uri) -> FileState.PRESENT
-                DocumentsContract.isTreeUri(uri) &&
-                    documentExists(DocumentsContract.buildDocumentUriUsingTree(uri, DocumentsContract.getTreeDocumentId(uri))) -> FileState.GONE
-                else -> FileState.UNKNOWN
+        LocalFileRules.documentState(ask(uri)) {
+            if (DocumentsContract.isTreeUri(uri)) {
+                ask(DocumentsContract.buildDocumentUriUsingTree(uri, DocumentsContract.getTreeDocumentId(uri)))
+            } else {
+                DocumentAnswer.NO_ANSWER
             }
-        } catch (cancel: CancellationException) {
-            throw cancel
-        } catch (e: RuntimeException) {
-            Timber.tag(LogTag).w(e, "Não deu para conferir o arquivo %s", uri)
-            FileState.UNKNOWN
         }
 
-    private fun documentExists(uri: Uri): Boolean =
-        context.contentResolver
-            .query(uri, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID), null, null, null)
-            ?.use { it.moveToFirst() } == true
+    private fun ask(document: Uri): DocumentAnswer =
+        try {
+            val found =
+                context.contentResolver
+                    .query(document, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID), null, null, null)
+                    ?.use { it.moveToFirst() } == true
+            if (found) DocumentAnswer.FOUND else DocumentAnswer.NOT_FOUND
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: IllegalArgumentException) {
+            // Antes de consultar um arquivo da pasta, o Android confere se ele é filho dela. Para um arquivo que
+            // não existe (apagado, ou cartão fora), essa conferência lança esta exceção em vez de devolver null.
+            DocumentAnswer.NOT_FOUND
+        } catch (e: RuntimeException) {
+            Timber.tag(LogTag).w(e, "Não deu para conferir o arquivo %s", document)
+            DocumentAnswer.NO_ANSWER
+        }
 
     companion object {
         private const val PreferencesName = "local_media_volumes"

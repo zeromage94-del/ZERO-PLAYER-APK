@@ -63,6 +63,20 @@ class LocalFileRulesTest {
     }
 
     @Test
+    fun `a document is gone only when its folder still answers`() {
+        fun state(
+            document: DocumentAnswer,
+            treeRoot: DocumentAnswer,
+        ) = LocalFileRules.documentState(document) { treeRoot }
+
+        assertEquals(FileState.GONE, state(DocumentAnswer.NOT_FOUND, treeRoot = DocumentAnswer.FOUND))
+        assertEquals(FileState.UNKNOWN, state(DocumentAnswer.NOT_FOUND, treeRoot = DocumentAnswer.NOT_FOUND))
+        assertEquals(FileState.UNKNOWN, state(DocumentAnswer.NOT_FOUND, treeRoot = DocumentAnswer.NO_ANSWER))
+        assertEquals(FileState.UNKNOWN, state(DocumentAnswer.NO_ANSWER, treeRoot = DocumentAnswer.FOUND))
+        assertEquals(FileState.PRESENT, state(DocumentAnswer.FOUND, treeRoot = DocumentAnswer.NO_ANSWER))
+    }
+
+    @Test
     fun `the scan removes deleted songs and songs left out by the user filter`() {
         val reading = reading(1L to primary, volumes = setOf(primary))
         val known = mapOf(2L to primary)
