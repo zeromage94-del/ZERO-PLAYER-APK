@@ -8,7 +8,6 @@ package re.muwmix.yuma.viewmodels
 
 import android.net.Uri
 import android.os.SystemClock
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.DownloadRequest
@@ -32,8 +31,14 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
 import re.muwmix.yuma.db.MusicDatabase
 import re.muwmix.yuma.db.entities.ArtistEntity
+import re.muwmix.yuma.db.entities.FormatEntity
 import re.muwmix.yuma.db.entities.Playlist
 import re.muwmix.yuma.db.entities.PlaylistEntity
 import re.muwmix.yuma.db.entities.PlaylistSongMap
@@ -47,11 +52,6 @@ import re.muwmix.yuma.downloads.DownloadRepository
 import re.muwmix.yuma.downloads.DownloadRepositorySnapshot
 import re.muwmix.yuma.downloads.ManageDownloadsUseCase
 import re.muwmix.yuma.downloads.QobuzQueueUiModel
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Test
 
 /** Tapping a downloaded track on the Downloads screen must play it. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -99,7 +99,7 @@ class DownloadLibraryPlaybackTest {
     private suspend fun openScreen(vararg items: QobuzDownloadedItem): DownloadLibraryViewModel {
         val library = mockk<QobuzDownloadLibrary> { every { observe() } returns flowOf(items.toList()) }
         val viewModel =
-            DownloadLibraryViewModel(SavedStateHandle(), ManageDownloadsUseCase(repository), mockk(relaxed = true), library, database, mockk(relaxed = true))
+            DownloadLibraryViewModel(ManageDownloadsUseCase(repository), mockk(relaxed = true), library, database, mockk(relaxed = true))
         viewModels += viewModel
         screen.launch { viewModel.screenState.collect {} }
         screen.launch { viewModel.qobuzDownloads.collect {} }
@@ -170,11 +170,13 @@ class DownloadLibraryPlaybackTest {
     @Test
     fun playAllAndShuffleQueueEveryListedSongOfBothSources() = runBlocking {
         youtube(songs = listOf(song("a", "A"), song("b", "B")), playlists = emptyList(), maps = emptyList())
-        val viewModel = openScreen(qobuz("q1", "One"), qobuz("q2", "Two"))
+        // The YouTube downloads finished at 1: one file is newer and the other is older than both.
+        val viewModel = openScreen(qobuz("q1", "One").copy(downloadedAtMs = 2L), qobuz("q2", "Two").copy(downloadedAtMs = 0L))
 
         viewModel.playAll(shuffle = false)
         val inOrder = viewModel.nextPlay()
-        assertEquals(listOf("q1", "q2"), inOrder.queue.map { it.id }.take(2))
+        assertEquals("q1", inOrder.queue.first().id)
+        assertEquals("q2", inOrder.queue.last().id)
         assertEquals(setOf("q1", "q2", "a", "b"), inOrder.queue.map { it.id }.toSet())
         assertEquals(0, inOrder.startIndex)
 
@@ -182,6 +184,77 @@ class DownloadLibraryPlaybackTest {
         val shuffled = viewModel.nextPlay()
         assertEquals(inOrder.queue.map { it.id }.toSet(), shuffled.queue.map { it.id }.toSet())
         assertEquals(shuffled.queue.first().id, shuffled.metadata.id)
+    }
+
+    @Test
+    fun aFilePlaysWithTheYouTubeDownloadsAroundItInTheQueue() = runBlocking {
+        youtube(songs = listOf(song("a", "A")), playlists = emptyList(), maps = emptyList())
+        val file = qobuz("q1", "One").copy(downloadedAtMs = 0L)
+        val viewModel = openScreen(file)
+
+        viewModel.play(DownloadedItem.File(file))
+        val event = viewModel.nextPlay()
+
+        assertEquals(listOf("a", "q1"), event.queue.map { it.id })
+        assertEquals(1, event.startIndex)
+    }
+
+    @Test
+    fun theSortOrderAppliesToBothSourcesTogether() = runBlocking {
+        youtube(songs = listOf(song("a", "banana"), song("b", "Damson")), playlists = emptyList(), maps = emptyList())
+        val viewModel = openScreen(qobuz("q1", "Cherry"), qobuz("q2", "apple"))
+        screen.launch { viewModel.downloadedItems.collect {} }
+
+        viewModel.selectSort(DownloadLibrarySort(DownloadLibrarySortField.NAME, DownloadLibrarySortOrder.ASCENDING))
+        withTimeout(5_000) {
+            viewModel.downloadedItems.first { items -> items.map { it.title } == listOf("apple", "banana", "Cherry", "Damson") }
+        }
+
+        viewModel.selectSort(DownloadLibrarySort(DownloadLibrarySortField.NAME, DownloadLibrarySortOrder.DESCENDING))
+        withTimeout(5_000) {
+            viewModel.downloadedItems.first { items -> items.map { it.title } == listOf("Damson", "Cherry", "banana", "apple") }
+        }
+        Unit
+    }
+
+    @Test
+    fun theYouTubeFormatIsReadUnderTheIdOfTheSource() = runBlocking {
+        youtube(songs = listOf(song("a", "A"), song("b", "B")), playlists = emptyList(), maps = emptyList())
+        coEvery { database.formatsByIds(match { it.toSet() == setOf("a_YT_MUSIC", "b_YT_MUSIC") }) } returns
+            listOf(
+                FormatEntity(
+                    id = "a_YT_MUSIC",
+                    itag = 251,
+                    mimeType = "audio/webm",
+                    codecs = "opus",
+                    bitrate = 142_602,
+                    sampleRate = 48_000,
+                    contentLength = 1L,
+                    loudnessDb = null,
+                    playbackUrl = null,
+                ),
+            )
+        val viewModel = openScreen()
+        screen.launch { viewModel.youtubeQualities.collect {} }
+
+        val qualities = withTimeout(5_000) { viewModel.youtubeQualities.first { it.isNotEmpty() } }
+
+        assertEquals(setOf("a"), qualities.keys)
+        assertEquals("Opus", qualities.getValue("a").codec)
+    }
+
+    @Test
+    fun pauseAllStopsOnlyTheQueuesThatHaveSomething() = runBlocking {
+        val queue = QobuzQueueUiModel(count = 3, progress = 0.5f, speedBytesPerSecond = 10L)
+        every { repository.observeQobuzQueue() } returns flowOf(queue)
+        val viewModel = openScreen()
+        screen.launch { viewModel.qobuzQueue.collect {} }
+        withTimeout(5_000) { viewModel.qobuzQueue.first { it == queue } }
+
+        viewModel.pauseAll()
+
+        coVerify(timeout = 5_000, exactly = 1) { repository.pauseQobuzQueue() }
+        coVerify(exactly = 0) { repository.pause(any()) }
     }
 
     @Test

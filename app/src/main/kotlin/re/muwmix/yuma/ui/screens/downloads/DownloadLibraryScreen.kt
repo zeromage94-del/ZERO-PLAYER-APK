@@ -6,77 +6,69 @@
 
 package re.muwmix.yuma.ui.screens.downloads
 
-import androidx.activity.compose.BackHandler
+import android.content.Context
+import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.ui.res.painterResource
-import androidx.compose.runtime.setValue
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.ui.graphics.Color
-import re.muwmix.yuma.LocalAnimationsDisabled
-import re.muwmix.yuma.constants.PureBlackKey
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.PagerState
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.unit.dp
-import re.muwmix.yuma.constants.RemoveYoutubeCopyAfterFlacUpgradeKey
-import re.muwmix.yuma.utils.rememberPreference
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.SavedStateHandle
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import re.muwmix.yuma.LocalPlayerAwareWindowInsets
 import re.muwmix.yuma.R
-import re.muwmix.yuma.downloads.DownloadSectionUiModel
+import re.muwmix.yuma.constants.PureBlackKey
+import re.muwmix.yuma.constants.RemoveYoutubeCopyAfterFlacUpgradeKey
+import re.muwmix.yuma.download.QobuzDownloadedItem
 import re.muwmix.yuma.extensions.toMediaItem
 import re.muwmix.yuma.playback.queues.ListQueue
-import re.muwmix.yuma.ui.component.EmptyPlaceholder
-import re.muwmix.yuma.ui.component.YumaCollapsingScaffold
-import re.muwmix.yuma.ui.component.rememberCollapseProgress
 import re.muwmix.yuma.ui.main.LocalPlayerConnection
+import re.muwmix.yuma.ui.screens.library.LibraryEmpty
+import re.muwmix.yuma.ui.screens.library.LibrarySearchField
 import re.muwmix.yuma.ui.utils.backToMain
+import re.muwmix.yuma.utils.rememberCanDownloadFlac
+import re.muwmix.yuma.utils.rememberPreference
 import re.muwmix.yuma.viewmodels.DownloadLibraryEvent
 import re.muwmix.yuma.viewmodels.DownloadLibraryScreenState
-import re.muwmix.yuma.viewmodels.DownloadLibraryTab
 import re.muwmix.yuma.viewmodels.DownloadLibraryViewModel
+import re.muwmix.yuma.viewmodels.DownloadedItem
 
 @Composable
 fun DownloadLibraryScreen(
@@ -88,6 +80,7 @@ fun DownloadLibraryScreen(
     val state by viewModel.screenState.collectAsStateWithLifecycle()
     val playerConnection = LocalPlayerConnection.current
     val snackbarHostState = remember { SnackbarHostState() }
+    val gridState = rememberLazyGridState()
     val tabRequest by re.muwmix.yuma.download.DownloadLibraryTabBus.request.collectAsStateWithLifecycle()
     val systemDeleteLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
@@ -102,7 +95,8 @@ fun DownloadLibraryScreen(
 
     LaunchedEffect(tabRequest) {
         val pending = tabRequest ?: return@LaunchedEffect
-        viewModel.selectTab(pending.tab)
+        // Aviso ou notificação: a fila e as falhas ficam no topo da lista.
+        gridState.scrollToItem(0)
         re.muwmix.yuma.download.DownloadLibraryTabBus.consume(pending.seq)
     }
 
@@ -151,176 +145,100 @@ fun DownloadLibraryScreen(
     }
 
     val backStackEntry by navController.currentBackStackEntryAsState()
-    DownloadLibraryScreenContent(
-        state = state,
-        snackbarHostState = snackbarHostState,
-        viewModel = viewModel,
-        scrollToTop = if (isTab) backStackEntry?.savedStateHandle else null,
-        onBack = if (isTab) null else ({ navController.navigateUp() }),
-        onBackToMain = navController::backToMain,
-    )
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun DownloadLibraryScreenContent(
-    state: DownloadLibraryScreenState,
-    snackbarHostState: SnackbarHostState,
-    viewModel: DownloadLibraryViewModel,
-    scrollToTop: SavedStateHandle?,
-    onBack: (() -> Unit)?,
-    onBackToMain: () -> Unit,
-) {
-    val selectedTab = state.selectedTab()
-    val query = state.query()
-    val isSearchActive = state.isSearchActive()
-    val tabs = remember { DownloadLibraryTab.entries }
-    val pagerState = rememberPagerState(initialPage = tabs.indexOf(selectedTab), pageCount = { tabs.size })
-    val scope = rememberCoroutineScope()
-    val downloadedListState = rememberLazyListState()
-    val progressListState = rememberLazyListState()
-    val activeListState =
-        if (pagerState.currentPage == DownloadLibraryTab.PROGRESS.ordinal) {
-            progressListState
-        } else {
-            downloadedListState
-        }
+    val scrollToTop = if (isTab) backStackEntry?.savedStateHandle else null
     val shouldScrollToTop by remember(scrollToTop) {
         scrollToTop?.getStateFlow("scrollToTop", false) ?: MutableStateFlow(false)
     }.collectAsStateWithLifecycle()
     LaunchedEffect(shouldScrollToTop) {
         if (shouldScrollToTop) {
-            activeListState.animateScrollToItem(0)
+            gridState.animateScrollToItem(0)
             scrollToTop?.set("scrollToTop", false)
         }
     }
-    val collapseProgressState = rememberCollapseProgress(activeListState)
-    val animationsDisabled = LocalAnimationsDisabled.current
-    val smoothCollapseProgress by animateFloatAsState(
-        targetValue = collapseProgressState.value,
-        animationSpec = if (animationsDisabled) snap() else tween(durationMillis = 160),
-        label = "downloadCollapseProgress",
+
+    DownloadLibraryContent(
+        state = state,
+        snackbarHostState = snackbarHostState,
+        gridState = gridState,
+        viewModel = viewModel,
+        onBack = if (isTab) null else ({ navController.navigateUp() }),
+        onBackToMain = navController::backToMain,
     )
+}
+
+@Composable
+private fun DownloadLibraryContent(
+    state: DownloadLibraryScreenState,
+    snackbarHostState: SnackbarHostState,
+    gridState: LazyGridState,
+    viewModel: DownloadLibraryViewModel,
+    onBack: (() -> Unit)?,
+    onBackToMain: () -> Unit,
+) {
+    val context = LocalContext.current
+    val shareLabel = stringResource(R.string.share)
+    var detailsItem by remember { mutableStateOf<QobuzDownloadedItem?>(null) }
+    var addToPlaylistItem by remember { mutableStateOf<DownloadedItem?>(null) }
+    var showUpgradeConfirm by remember { mutableStateOf(false) }
+    val fallbackUpgradeIds by viewModel.fallbackUpgradeIds.collectAsStateWithLifecycle()
+    val youtubeUpgradeIds by viewModel.youtubeUpgradeIds.collectAsStateWithLifecycle()
+    val upgradeCandidateIds = fallbackUpgradeIds.ifEmpty { youtubeUpgradeIds }
+    val canDownloadFlac = rememberCanDownloadFlac()
     val (pureBlack) = rememberPreference(PureBlackKey, false)
-    val scaffoldBackground =
-        if (pureBlack) Color.Black else androidx.compose.material3.MaterialTheme.colorScheme.surface
-    // Exportar para pasta: copia os arquivos baixados (YouTube e Qobuz), sem converter, para uma pasta
-    // à escolha. Roda em escopo de app: sair desta tela não interrompe a cópia.
-    val exportState by viewModel.exportManager.progress.collectAsStateWithLifecycle()
-    val exportProgress = exportState?.let { "${it.done}/${it.total}" }
-    val exportLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-            if (uri == null || exportProgress != null) return@rememberLauncherForActivityResult
-            viewModel.exportManager.start(uri)
+    val actions =
+        remember(context, shareLabel) {
+            DownloadItemActions(
+                onAddToPlaylist = { addToPlaylistItem = it },
+                onShare = { context.shareAudio(it, shareLabel) },
+                onShowDetails = { detailsItem = it },
+            )
         }
 
-    BackHandler(enabled = isSearchActive, onBack = viewModel::closeSearch)
-
-    LaunchedEffect(selectedTab) {
-        val targetPage = tabs.indexOf(selectedTab)
-        if (pagerState.settledPage != targetPage && !pagerState.isScrollInProgress) {
-            pagerState.animateScrollToPage(targetPage)
-        }
-    }
-    LaunchedEffect(pagerState) {
-        snapshotFlow { pagerState.settledPage }
-            .distinctUntilChanged()
-            .collect { page -> viewModel.selectTab(tabs[page]) }
-    }
-
-    YumaCollapsingScaffold(
-        title = stringResource(R.string.downloads),
-        modifier = Modifier
+    Box(
+        Modifier
             .fillMaxSize()
-            .background(scaffoldBackground),
-        onBack = onBack,
-        onBackLongClick = onBackToMain.takeIf { onBack != null },
-        progressProvider = { smoothCollapseProgress },
-        actions = {
-            DownloadDuplicatesAction()
-            IconButton(
-                onClick = { if (exportProgress == null) exportLauncher.launch(null) },
-            ) {
-                if (exportProgress != null) {
-                    androidx.compose.material3.Text(exportProgress.orEmpty(), style = androidx.compose.material3.MaterialTheme.typography.labelSmall)
-                } else {
-                    Icon(painterResource(R.drawable.snippet_folder), contentDescription = stringResource(R.string.export_downloads))
-                }
-            }
-            DownloadLibraryActions(
-                sort = state.sort,
-                onSelectSortField = viewModel::selectSortField,
-                onSelectSortOrder = viewModel::selectSortOrder,
-                onActivateSearch = viewModel::activateSearch,
-            )
-        },
-        searchBar =
-            if (isSearchActive) {
-                {
-                    DownloadSearchBar(
-                        query = query,
-                        onQueryChange = viewModel::updateQuery,
-                        onSubmitSearch = viewModel::submitSearch,
-                        onCloseSearch = viewModel::closeSearch,
-                        onClearQuery = viewModel::clearQuery,
-                    )
-                }
-            } else {
-                null
-            },
-        subHeader = {
-            DownloadTabs(
-                tabs = tabs,
-                pagerState = pagerState,
-                onSelect = { index -> scope.launch { pagerState.animateScrollToPage(index) } },
-            )
-        },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-    ) { innerPadding ->
-        when (state) {
-            is DownloadLibraryScreenState.Loading -> {
-                Box(
-                    modifier = Modifier.fillMaxSize().padding(innerPadding),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    LoadingIndicator()
-                }
-            }
-
-            is DownloadLibraryScreenState.Error -> {
-                EmptyPlaceholder(
-                    icon = R.drawable.error,
-                    text = stringResource(state.messageRes),
-                    modifier = Modifier.padding(innerPadding),
+            .background(if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface),
+    ) {
+        Column(Modifier.fillMaxSize()) {
+            DownloadsTopBar(state, viewModel, onBack, onBackToMain)
+            if (state.isSearchActive) {
+                LibrarySearchField(
+                    text = state.query,
+                    hint = stringResource(R.string.search_downloads),
+                    onTextChange = viewModel::updateQuery,
+                    onClose = viewModel::closeSearch,
                 )
             }
-
-            is DownloadLibraryScreenState.Empty,
-            is DownloadLibraryScreenState.Success,
-            -> {
-                val downloadedSections = (state as? DownloadLibraryScreenState.Success)?.library?.downloadedSections.orEmpty()
-                val progressSections = (state as? DownloadLibraryScreenState.Success)?.library?.progressSections.orEmpty()
-                val youtubeCodecLabels by viewModel.youtubeCodecLabels.collectAsStateWithLifecycle()
-                val fallbackBadgeIds by viewModel.fallbackBadgeIds.collectAsStateWithLifecycle()
-                androidx.compose.runtime.CompositionLocalProvider(
-                    LocalYoutubeCodecLabels provides youtubeCodecLabels,
-                    LocalFallbackBadgeIds provides fallbackBadgeIds,
-                ) {
-                    DownloadPager(
-                        pagerState = pagerState,
-                        query = query,
-                        downloadedSections = downloadedSections,
-                        progressSections = progressSections,
-                        downloadedListState = downloadedListState,
-                        progressListState = progressListState,
-                        contentPadding = innerPadding,
-                        viewModel = viewModel,
-                    )
-                }
+            if (state is DownloadLibraryScreenState.Error) {
+                LibraryEmpty(R.drawable.error, stringResource(state.messageRes), null)
+            } else {
+                DownloadList(
+                    state = state,
+                    gridState = gridState,
+                    viewModel = viewModel,
+                    actions = actions,
+                    onUpgradeToFlac = { showUpgradeConfirm = true },
+                    upgradeCount = if (canDownloadFlac) upgradeCandidateIds.size else 0,
+                )
             }
         }
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .windowInsetsPadding(LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Bottom)),
+        )
     }
 
+    DownloadDialogs(
+        detailsItem = detailsItem,
+        onCloseDetails = { detailsItem = null },
+        addToPlaylistItem = addToPlaylistItem,
+        onCloseAddToPlaylist = { addToPlaylistItem = null },
+        upgradeCount = if (showUpgradeConfirm) upgradeCandidateIds.size else 0,
+        onCloseUpgrade = { showUpgradeConfirm = false },
+        viewModel = viewModel,
+    )
     state.pendingRemoval?.let { removal ->
         DownloadRemovalConfirmationDialog(
             pendingRemoval = removal,
@@ -339,38 +257,20 @@ private fun DownloadLibraryScreenContent(
 }
 
 @Composable
-private fun DownloadPager(
-    pagerState: PagerState,
-    query: String,
-    downloadedSections: List<DownloadSectionUiModel>,
-    progressSections: List<DownloadSectionUiModel>,
-    downloadedListState: LazyListState,
-    progressListState: LazyListState,
-    contentPadding: PaddingValues,
+private fun DownloadDialogs(
+    detailsItem: QobuzDownloadedItem?,
+    onCloseDetails: () -> Unit,
+    addToPlaylistItem: DownloadedItem?,
+    onCloseAddToPlaylist: () -> Unit,
+    upgradeCount: Int,
+    onCloseUpgrade: () -> Unit,
     viewModel: DownloadLibraryViewModel,
 ) {
-    val qobuzItems by viewModel.qobuzDownloads.collectAsStateWithLifecycle()
-    val qobuzAlbumGroups by viewModel.qobuzAlbumGroups.collectAsStateWithLifecycle()
-    val qobuzGroupMode by viewModel.qobuzGroupMode.collectAsStateWithLifecycle()
-    val qobuzQueue by viewModel.qobuzQueue.collectAsStateWithLifecycle()
-    val notMetRequirements by viewModel.notMetRequirements.collectAsStateWithLifecycle()
-    val isAuditingOrphans by viewModel.isAuditingOrphans.collectAsStateWithLifecycle()
-    val batch by viewModel.batch.collectAsStateWithLifecycle()
-    val formatFilter by viewModel.formatFilter.collectAsStateWithLifecycle()
-    val fallbackUpgradeIds by viewModel.fallbackUpgradeIds.collectAsStateWithLifecycle()
-    val youtubeUpgradeIds by viewModel.youtubeUpgradeIds.collectAsStateWithLifecycle()
-    val upgradeCandidateIds = fallbackUpgradeIds.ifEmpty { youtubeUpgradeIds }
-    val canDownloadFlac = re.muwmix.yuma.utils.rememberCanDownloadFlac()
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val resources = androidx.compose.ui.platform.LocalResources.current
-    var showUpgradeConfirm by remember { mutableStateOf(false) }
-    var detailsItem by remember { mutableStateOf<re.muwmix.yuma.download.QobuzDownloadedItem?>(null) }
-    var addToPlaylistItem by remember { mutableStateOf<re.muwmix.yuma.download.QobuzDownloadedItem?>(null) }
     val (removeYtAfterUpgrade, onRemoveYtAfterUpgrade) = rememberPreference(RemoveYoutubeCopyAfterFlacUpgradeKey, true)
     detailsItem?.let { item ->
         QobuzFileDetailsDialog(
             item = item,
-            onDismiss = { detailsItem = null },
+            onDismiss = onCloseDetails,
         )
     }
     addToPlaylistItem?.let { item ->
@@ -378,20 +278,20 @@ private fun DownloadPager(
             isVisible = true,
             allowSyncing = false,
             onGetSong = { listOf(item.songId) },
-            onDismiss = { addToPlaylistItem = null },
+            onDismiss = onCloseAddToPlaylist,
         )
     }
-    if (showUpgradeConfirm && upgradeCandidateIds.isNotEmpty()) {
+    if (upgradeCount > 0) {
         AlertDialog(
-            onDismissRequest = { showUpgradeConfirm = false },
+            onDismissRequest = onCloseUpgrade,
             title = { Text(stringResource(R.string.downloads_upgrade_fallback_dialog_title)) },
             text = {
                 Column {
                     Text(
                         androidx.compose.ui.res.pluralStringResource(
                             R.plurals.downloads_upgrade_fallback_dialog_body,
-                            upgradeCandidateIds.size,
-                            upgradeCandidateIds.size,
+                            upgradeCount,
+                            upgradeCount,
                         ),
                     )
                     Spacer(Modifier.height(12.dp))
@@ -407,7 +307,7 @@ private fun DownloadPager(
                         )
                         Text(
                             text = stringResource(R.string.downloads_upgrade_fallback_remove_yt_option),
-                            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodyMedium,
                         )
                     }
                 }
@@ -415,7 +315,7 @@ private fun DownloadPager(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        showUpgradeConfirm = false
+                        onCloseUpgrade()
                         viewModel.upgradeFallbackToFlac()
                     },
                 ) {
@@ -423,113 +323,22 @@ private fun DownloadPager(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showUpgradeConfirm = false }) {
+                TextButton(onClick = onCloseUpgrade) {
                     Text(stringResource(android.R.string.cancel))
                 }
             },
         )
     }
-    HorizontalPager(
-        state = pagerState,
-        beyondViewportPageCount = 1,
-        modifier = Modifier.fillMaxSize(),
-        verticalAlignment = Alignment.Top,
-    ) { page ->
-        val inProgress = page == DownloadLibraryTab.PROGRESS.ordinal
-        DownloadSections(
-            sections = if (inProgress) progressSections else downloadedSections,
-            inProgress = inProgress,
-            query = query,
-            listState = if (inProgress) progressListState else downloadedListState,
-            contentPadding = contentPadding,
-            onOpenEntry = viewModel::open,
-            onPauseEntry = viewModel::pause,
-            onResumeEntry = viewModel::resume,
-            onCancelEntry = viewModel::cancel,
-            onRequestRemoveEntry = viewModel::requestRemove,
-            onPauseSection = viewModel::pause,
-            onResumeSection = viewModel::resume,
-            onRequestRemoveSection = viewModel::requestRemove,
-            onRetryFailedEntry = viewModel::retryFailed,
-            onRetryAllFailed = viewModel::retryAllFailed,
-            qobuzItems = qobuzItems,
-            qobuzAlbumGroups = qobuzAlbumGroups,
-            qobuzGroupMode = qobuzGroupMode,
-            onToggleQobuzGroupMode = {
-                viewModel.selectQobuzGroupMode(
-                    if (qobuzGroupMode == re.muwmix.yuma.viewmodels.QobuzGroupMode.TRACKS) {
-                        re.muwmix.yuma.viewmodels.QobuzGroupMode.ALBUMS
-                    } else {
-                        re.muwmix.yuma.viewmodels.QobuzGroupMode.TRACKS
-                    },
-                )
-            },
-            onPlayQobuzAlbum = viewModel::playQobuzAlbum,
-            onPlayQobuz = viewModel::playQobuz,
-            onPlayQobuzNext = viewModel::playQobuzNext,
-            onAddQobuzToQueue = viewModel::addQobuzToQueue,
-            onAddQobuzToPlaylist = { addToPlaylistItem = it },
-            onGoToQobuzAlbum = viewModel::navigateToQobuzAlbum,
-            onGoToQobuzArtist = viewModel::navigateToQobuzArtist,
-            onShareQobuz = { item ->
-                val uri = item.fileUri ?: return@DownloadSections
-                val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                    type = "audio/*"
-                    putExtra(android.content.Intent.EXTRA_STREAM, uri)
-                    putExtra(android.content.Intent.EXTRA_SUBJECT, item.title)
-                    addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                }
-                runCatching {
-                    context.startActivity(
-                        android.content.Intent.createChooser(shareIntent, resources.getString(R.string.share)),
-                    )
-                }
-            },
-            onShowQobuzDetails = { detailsItem = it },
-            onRemoveQobuz = viewModel::requestRemoveQobuz,
-            qobuzQueue = qobuzQueue,
-            notMetRequirements = notMetRequirements,
-            onPauseQobuzQueue = viewModel::pauseQobuzQueue,
-            onResumeQobuzQueue = viewModel::resumeQobuzQueue,
-            onCancelQobuzTrack = viewModel::cancelQobuzTrack,
-            onRetryFailedQobuzTrack = { viewModel.retryFailedQobuzTrack(it.songId) },
-            onFallbackQobuzTrackToYouTube = viewModel::fallbackQobuzTrackToYouTube,
-            onDismissFailedQobuzTrack = { viewModel.dismissFailedQobuzTrack(it.songId) },
-            onCancelQobuzQueue = viewModel::cancelQobuzQueue,
-            onCancelAll = viewModel::cancelAll,
-            batch = batch,
-            formatFilter = formatFilter,
-            onSelectFormat = viewModel::selectFormat,
-            onPlayAll = { viewModel.playAll(shuffle = false) },
-            onShuffleAll = { viewModel.playAll(shuffle = true) },
-            fallbackUpgradeCount = if (canDownloadFlac) upgradeCandidateIds.size else 0,
-            onUpgradeFallbackToFlac = { showUpgradeConfirm = true },
-            onCleanOrphans = viewModel::auditOfflineConsistency,
-            isAuditingOrphans = isAuditingOrphans,
-        )
-    }
 }
 
-private fun DownloadLibraryScreenState.selectedTab(): DownloadLibraryTab =
-    when (this) {
-        is DownloadLibraryScreenState.Loading -> selectedTab
-        is DownloadLibraryScreenState.Success -> selectedTab
-        is DownloadLibraryScreenState.Empty -> selectedTab
-        is DownloadLibraryScreenState.Error -> selectedTab
-    }
-
-private fun DownloadLibraryScreenState.query(): String =
-    when (this) {
-        is DownloadLibraryScreenState.Loading -> query
-        is DownloadLibraryScreenState.Success -> query
-        is DownloadLibraryScreenState.Empty -> query
-        is DownloadLibraryScreenState.Error -> query
-    }
-
-private fun DownloadLibraryScreenState.isSearchActive(): Boolean =
-    when (this) {
-        is DownloadLibraryScreenState.Loading -> isSearchActive
-        is DownloadLibraryScreenState.Success -> isSearchActive
-        is DownloadLibraryScreenState.Empty -> isSearchActive
-        is DownloadLibraryScreenState.Error -> isSearchActive
-    }
+private fun Context.shareAudio(item: QobuzDownloadedItem, chooserTitle: String) {
+    val uri = item.fileUri ?: return
+    val shareIntent =
+        Intent(Intent.ACTION_SEND).apply {
+            type = "audio/*"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_SUBJECT, item.title)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+    runCatching { startActivity(Intent.createChooser(shareIntent, chooserTitle)) }
+}

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -41,6 +42,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import dev.chrisbanes.haze.HazeState
@@ -51,6 +53,8 @@ import re.muwmix.yuma.constants.AppBarHeight
 import re.muwmix.yuma.constants.DisableBlurKey
 import re.muwmix.yuma.ui.navigation.SettingsRoutes
 import re.muwmix.yuma.ui.screens.Screens
+import re.muwmix.yuma.ui.screens.library.LIBRARY_CREATE_PLAYLIST_KEY
+import re.muwmix.yuma.ui.screens.library.LIBRARY_SEARCH_KEY
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.state.UpdateState
 import re.muwmix.yuma.ui.theme.YdsInsets
@@ -192,6 +196,8 @@ fun ScaffoldTopAppBar(
                     ),
                     style = MaterialTheme.typography.headlineMedium,
                     maxLines = 1,
+                    // Com letra muito grande o nome encolhe em vez de ser cortado pelos botões.
+                    autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = MaterialTheme.typography.headlineMedium.fontSize),
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.semantics { heading() },
                 )
@@ -205,6 +211,19 @@ fun ScaffoldTopAppBar(
                     }
                     IconButton(onClick = { navController.navigate("history") }) {
                         Icon(painterResource(R.drawable.history), stringResource(R.string.history), tint = titleColor)
+                    }
+                }
+                if (isLibraryRoute) {
+                    val library = navBackStackEntry?.savedStateHandle
+                    IconButton(
+                        onClick = {
+                            library?.set(LIBRARY_SEARCH_KEY, library.get<Boolean>(LIBRARY_SEARCH_KEY) != true)
+                        },
+                    ) {
+                        Icon(painterResource(R.drawable.ic_search), stringResource(R.string.library_search_hint), tint = titleColor)
+                    }
+                    IconButton(onClick = { library?.set(LIBRARY_CREATE_PLAYLIST_KEY, true) }) {
+                        Icon(painterResource(R.drawable.add), stringResource(R.string.create_playlist), tint = titleColor)
                     }
                 }
                 val hasUpdate = splashDone && (updateState is UpdateState.SoftUpdate || updateState is UpdateState.CriticalUpdate)

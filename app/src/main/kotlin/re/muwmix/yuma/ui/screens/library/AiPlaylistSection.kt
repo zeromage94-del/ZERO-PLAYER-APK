@@ -7,12 +7,10 @@ package re.muwmix.yuma.ui.screens.library
 
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -30,21 +28,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import re.muwmix.yuma.R
-import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.ui.component.DefaultDialog
-import re.muwmix.yuma.ui.theme.YumaSegmentPosition
-import re.muwmix.yuma.ui.settings.SettingsAnimations
-import re.muwmix.yuma.ui.settings.SettingsDimensions
-import re.muwmix.yuma.ui.theme.yumaGlassCard
 
-/** Cartão da biblioteca que cria uma playlist a partir de um pedido escrito. */
+/** Linha da Biblioteca que cria uma playlist a partir de um pedido escrito. */
 @Composable
-internal fun AiPlaylistCard(
+internal fun AiPlaylistRow(
+    margin: Dp,
     onConfigureAi: () -> Unit,
     onOpenPlaylist: (playlistId: String) -> Unit,
     modifier: Modifier = Modifier,
@@ -80,39 +74,15 @@ internal fun AiPlaylistCard(
         )
     }
 
-    Row(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .padding(horizontal = SettingsDimensions.ScreenHorizontalPadding)
-                .yumaClickable(
-                    pressedScale = SettingsAnimations.PressScale,
-                    onClick = { if (hasAiKey) showDialog = true else onConfigureAi() },
-                ).yumaGlassCard(
-                    shape = RoundedCornerShape(SettingsDimensions.LibrarySheetRadius),
-                    position = YumaSegmentPosition.Single,
-                ).padding(20.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            painter = painterResource(R.drawable.auto_awesome),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-        )
-        Column {
-            Text(
-                text = stringResource(R.string.ai_playlist_title),
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = stringResource(if (hasAiKey) R.string.ai_playlist_desc else R.string.library_top_mixes_configure_ai),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
+    LibraryRow(
+        title = stringResource(R.string.ai_playlist_title),
+        subtitle = stringResource(if (hasAiKey) R.string.ai_playlist_desc else R.string.library_top_mixes_configure_ai),
+        margin = margin,
+        onClick = { if (hasAiKey) showDialog = true else onConfigureAi() },
+        modifier = modifier,
+        iconRes = R.drawable.auto_awesome,
+        subtitleMaxLines = 2,
+    )
 }
 
 @Composable

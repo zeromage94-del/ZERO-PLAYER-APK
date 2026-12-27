@@ -45,9 +45,8 @@ import coil3.compose.AsyncImage
 import re.muwmix.yuma.R
 import re.muwmix.yuma.ui.settings.SettingsAnimations
 import re.muwmix.yuma.ui.settings.SettingsDimensions
-import re.muwmix.yuma.ui.theme.YumaSegmentPosition
+import re.muwmix.yuma.ui.theme.ZeroRadius
 import re.muwmix.yuma.ui.theme.yumaClickable
-import re.muwmix.yuma.ui.theme.yumaGlassCard
 import re.muwmix.yuma.ui.screens.library.LibraryTopMixEmptyReason
 import re.muwmix.yuma.ui.screens.library.LibraryTopMixUiModel
 import re.muwmix.yuma.ui.screens.library.LibraryTopMixesUiState
@@ -171,10 +170,8 @@ private fun TopMixesEmptySection(
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = SettingsDimensions.ScreenHorizontalPadding)
-                    .yumaGlassCard(
-                        shape = RoundedCornerShape(SettingsDimensions.LibrarySheetRadius),
-                        position = YumaSegmentPosition.Single,
-                    )
+                    .clip(RoundedCornerShape(ZeroRadius.Medium))
+                    .background(MaterialTheme.colorScheme.surfaceContainer)
                     .padding(20.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -239,39 +236,29 @@ private fun TopMixesHeader(
     onRefresh: () -> Unit,
     showRefresh: Boolean,
 ) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(start = SettingsDimensions.ScreenHorizontalPadding, top = 8.dp, end = SettingsDimensions.ScreenHorizontalPadding, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(
-            text = stringResource(R.string.top_mixes),
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-        if (showRefresh) {
-            IconButton(
-                onClick = onRefresh,
-                enabled = !isRefreshing,
-            ) {
-                if (isRefreshing) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        strokeWidth = 2.dp,
-                    )
-                } else {
-                    Icon(
-                        painter = painterResource(id = R.drawable.sync),
-                        contentDescription = stringResource(R.string.library_top_mixes_refresh),
-                        modifier = Modifier.size(20.dp),
-                    )
+    LibrarySectionTitle(
+        title = stringResource(R.string.top_mixes),
+        margin = SettingsDimensions.ScreenHorizontalPadding,
+        trailing =
+            if (showRefresh) {
+                {
+                    IconButton(onClick = onRefresh, enabled = !isRefreshing) {
+                        if (isRefreshing) {
+                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                        } else {
+                            Icon(
+                                painter = painterResource(id = R.drawable.sync),
+                                contentDescription = stringResource(R.string.library_top_mixes_refresh),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
                 }
-            }
-        }
-    }
+            } else {
+                null
+            },
+    )
 }
 
 @Composable
@@ -289,10 +276,8 @@ private fun LibraryTopMixCard(
                     pressedScale = SettingsAnimations.PressScale,
                     onClick = onPlay,
                 )
-                .yumaGlassCard(
-                    shape = RoundedCornerShape(SettingsDimensions.LibrarySheetRadius),
-                    position = YumaSegmentPosition.Single,
-                ),
+                .clip(RoundedCornerShape(ZeroRadius.Medium))
+                .background(MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Column(
             modifier =

@@ -37,16 +37,10 @@
     <string name="filter_featured_playlists">เพลย์ลิสต์แนะนำ</string>
     <string name="no_results_found">ไม่พบผลการค้นหา</string>
     <string name="top_results">ผลลัพธ์ยอดนิยม</string>
-    <string name="library_playlists_subtitle">เพลย์ลิสต์ทั้งหมดของคุณ จัดระเบียบเพื่อคุณ</string>
-    <string name="library_artists_subtitle">ศิลปินทั้งหมดของคุณ ในที่เดียว</string>
-    <string name="library_albums_subtitle">ทุกอัลบั้มของคุณ จัดระเบียบอย่างสวยงาม</string>
     <string name="play_all">เล่นทั้งหมด</string>
-    <string name="offline_shortcut">ออฟไลน์</string>
     <string name="cached">แคช</string>
     <string name="local_files">ไฟล์ภายในเครื่อง</string>
-    <string name="downloaded_desc">ดาวน์โหลด</string>
     <string name="instant_playback">เล่นทันที</string>
-    <string name="on_device">บนอุปกรณ์นี้</string>
     <string name="recently_played">เพิ่งเล่นล่าสุด</string>
     <string name="top_mixes">ท็อปมิกซ์สำหรับคุณ</string>
     <string name="library_top_mixes_loading">กำลังจัดเตรียมมิกซ์ AI…</string>

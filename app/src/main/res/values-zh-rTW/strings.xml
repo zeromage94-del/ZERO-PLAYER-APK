@@ -37,16 +37,10 @@
     <string name="filter_featured_playlists">精選歌單</string>
     <string name="no_results_found">未找到結果</string>
     <string name="top_results">最佳匹配</string>
-    <string name="library_playlists_subtitle">為你量身打造的播放清單</string>
-    <string name="library_artists_subtitle">你的所有藝人，在此一覽無遺</string>
-    <string name="library_albums_subtitle">你的所有專輯，為你美觀呈現</string>
     <string name="play_all">全部播放</string>
-    <string name="offline_shortcut">離線</string>
     <string name="cached">已快取</string>
     <string name="local_files">本地歌曲</string>
-    <string name="downloaded_desc">已下載</string>
     <string name="instant_playback">即刻播放</string>
-    <string name="on_device">本地歌曲</string>
     <string name="recently_played">最近播放</string>
     <string name="top_mixes">為您精選的專屬合輯</string>
     <string name="library_top_mixes_loading">正在準備您的 AI 專屬合輯…</string>
@@ -58,11 +52,7 @@
     <string name="library_top_mixes_no_recent_history">聆聽更多歌曲後刷新頁面，即可根據您的近期收聽記錄產生 AI 專屬合輯。</string>
     <string name="library_top_mixes_no_valid_mixes">AI 未能從您的近期記錄中返回任何可播放的合輯。</string>
     <string name="library_top_mixes_failed">生成專屬合輯失敗</string>
-    <string name="your_playlists">你的播放清單</string>
     <string name="see_all">查看全部</string>
-    <string name="your_artists">你關注的藝人</string>
-    <string name="newest_first">由新到舊</string>
-    <string name="oldest_first">由舊到新</string>
     <string name="sort_a_to_z">A → Z</string>
     <string name="sort_z_to_a">Z → A</string>
     <string name="sort_artist">藝人</string>
@@ -70,7 +60,6 @@
     <string name="recently_added">最近新增</string>
     <string name="sort_descending">遞減</string>
     <string name="sort_ascending">遞增</string>
-    <string name="more_playlists_desc">更多播放清單</string>
     <string name="more_label">更多</string>
     <string name="tracks_count_label">曲目數量</string>
     <string name="recently_updated">最近更新</string>
@@ -79,24 +68,10 @@
     <string name="grid_view">網格布局</string>
     <string name="personal_label">個人</string>
     <string name="youtube_synced">已同步</string>
-    <string name="options_label">選項</string>
-    <string name="top_artist_badge">最愛藝人</string>
-    <string name="no_artist_yet">暫無藝人</string>
-    <string name="total_label">位</string>
-    <string name="most_tracks">最愛曲目</string>
-    <string name="least_tracks">上次播放</string>
     <string name="play_time">播放時間</string>
-    <string name="subscribed_only">僅限已訂閱</string>
-    <string name="all_artists_filter">所有藝人</string>
     <string name="artist_subtitle">藝人</string>
-    <string name="recently_played_artists">最近播放的藝人</string>
-    <string name="newest_year">最新年份</string>
-    <string name="oldest_year">最早年份</string>
-    <string name="longest_duration">最長持續時間</string>
-    <string name="shortest_duration">最短持續時間</string>
     <string name="year_sort">年</string>
     <string name="duration_sort">期間</string>
-    <string name="featured_album_badge">精選專輯</string>
     <string name="other_versions">其他版本</string>
     <string name="liked_songs">喜歡的歌曲</string>
     <string name="downloaded_songs">已下載的歌曲</string>
@@ -197,9 +172,6 @@
     </plurals>
     <plurals name="n_album">
         <item quantity="other">%d個專輯</item>
-    </plurals>
-    <plurals name="n_playlist">
-        <item quantity="other">%d個播放清單</item>
     </plurals>
     <string name="added_to_playlist">已新增至%s</string>
     <string name="added_n_songs_to_playlist">已新增%1$d首歌曲到%2$s</string>

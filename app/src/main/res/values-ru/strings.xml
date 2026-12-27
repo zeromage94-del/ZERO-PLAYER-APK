@@ -125,12 +125,6 @@
         <item quantity="many">%d альбомов</item>
         <item quantity="other">%d альбомов</item>
     </plurals>
-    <plurals name="n_playlist">
-        <item quantity="one">%d плейлист</item>
-        <item quantity="few">%d плейлиста</item>
-        <item quantity="many">%d плейлистов</item>
-        <item quantity="other">%d плейлистов</item>
-    </plurals>
     <string name="added_to_playlist">Добавлено в %s</string>
     <string name="added_n_songs_to_playlist">Добавлено %1$d песен в %2$s</string>
     <string name="change_playlist_cover">Сменить обложку плейлиста</string>
@@ -495,7 +489,6 @@
     <string name="selection_title">Выбор</string>
     <string name="onboarding_permission_audio_settings_desc">Настраивать поведение аудио при воспроизведении и давать лёгкую тактильную отдачу.</string>
     <string name="debug_restart">Перезапустить</string>
-    <string name="on_device">На устройстве</string>
     <string name="unhide_playlist">Показать плейлист</string>
     <string name="random_home_background_on_startup">Случайный фон при запуске</string>
     <string name="library_top_mixes_configure_ai">Настроить ИИ</string>
@@ -506,14 +499,12 @@
     <string name="check_for_update">Проверить обновления</string>
     <string name="onboarding_permission_bluetooth_connect_desc">Подключаться к ближайшим Bluetooth-аудиоустройствам для воспроизведения.</string>
     <string name="home_switch_to_yt">Открыть YouTube Music</string>
-    <string name="shortest_duration">Сначала короткие</string>
     <string name="good_evening">Добрый вечер</string>
     <string name="good_afternoon">Добрый день</string>
     <string name="home_background_none">Нет</string>
     <string name="spotify_discover">Обзор</string>
     <string name="home_background">Фон главного экрана</string>
     <string name="year_sort">Год</string>
-    <string name="newest_first">Сначала новые</string>
     <string name="action_apply">ПРИМЕНИТЬ</string>
     <string name="onboarding_permission_network_desc">Стримить музыку, загружать обложки и проверять онлайн-контент приложения.</string>
     <string name="see_all">Показать все</string>
@@ -535,7 +526,6 @@
     <string name="update_available_format">Доступно обновление (%1$s)</string>
     <string name="sort_z_to_a">Я → А</string>
     <string name="home_provider_spotify">Spotify</string>
-    <string name="oldest_first">Сначала старые</string>
     <string name="font_preference_default">По умолчанию</string>
     <string name="theme_standard_desc">Текущая: Стандартная\nКомпактная карточка плеера.</string>
     <string name="next_track">Следующий трек</string>
@@ -572,7 +562,6 @@
     <string name="hide_ytm_liked_songs">Скрыть любимые треки YTM</string>
     <string name="error_with_message">Ошибка: %1$s</string>
     <string name="onboarding_version_label">Версия %1$s</string>
-    <string name="library_artists_subtitle">Все ваши исполнители в одном месте</string>
     <string name="import_total_processed">Всего обработано: %1$d</string>
     <string name="display">Отображение</string>
     <string name="spotify_top_artists">Топ исполнителей</string>
@@ -619,7 +608,6 @@
     <string name="lyrics_show_translation_desc">Показывать перевод под текстом.</string>
     <string name="standard_download">Стандартная загрузка</string>
     <string name="playback_speed_desc">Настройки темпа и тона</string>
-    <string name="downloaded_desc">Загружено</string>
     <string name="haptics_desc">Включить тактильную отдачу на интерактивных элементах</string>
     <string name="previous_track">Предыдущий трек</string>
     <string name="download_progress_percent">%1$d%%</string>
@@ -630,12 +618,10 @@
     <string name="updates_channel_warning_acknowledgement">Обратите внимание: загрузка напрямую с GitHub обходит дополнительную проверку магазина, из которого вы, возможно, изначально устанавливали приложение.\nПродолжая, вы признаёте, что ночные сборки могут быть нестабильными, и используете их на свой риск.</string>
     <string name="proxy_connection_invalid_configuration">Неверный хост или порт прокси</string>
     <string name="good_night">Доброй ночи</string>
-    <string name="oldest_year">Сначала старые по году</string>
     <string name="sleep_timer_title">Таймер сна</string>
     <string name="library_top_mixes_no_recent_history_title">Микса по недавней истории пока нет</string>
     <string name="customization">Настройка</string>
     <string name="flac_downloaded_desc">Нажмите, чтобы удалить файл .flac</string>
-    <string name="options_label">Параметры</string>
     <string name="add_to_n_playlists">Добавить в %1$d</string>
     <string name="ip_rotation_active_proxies">Активных прокси: %d</string>
     <string name="home_provider_youtube_music">YouTube Music</string>
@@ -643,7 +629,6 @@
     <string name="widget_no_recommendations">Рекомендаций пока нет</string>
     <string name="enable_youlyplus_lyrics">Включить тексты YouLyPlus</string>
     <string name="flac_downloaded">FLAC загружен</string>
-    <string name="most_tracks">Больше всего треков</string>
     <string name="remove_account">Удалить аккаунт</string>
     <string name="onboarding_foss_variant">Редакция FOSS</string>
     <string name="theme_immersive_desc">Текущая: Иммерсивная\nПолноэкранный фон из обложки.</string>
@@ -651,9 +636,7 @@
     <string name="playback_error_message">Сообщение</string>
     <string name="clear_lyrics_cache">Очистить кеш текстов</string>
     <string name="playback_error_cause">Причина</string>
-    <string name="featured_album_badge">ИЗБРАННЫЙ АЛЬБОМ</string>
     <string name="interface_and_visuals_desc">Размытие, свечение и стили фона</string>
-    <string name="recently_played_artists">Недавно прослушанные исполнители</string>
     <string name="collapse">Свернуть</string>
     <string name="widget_insights_title">Статистика прослушивания</string>
     <string name="widget_recommendations">Рекомендации</string>
@@ -661,7 +644,6 @@
     <string name="target_language_label">Целевой язык:</string>
     <string name="widget_no_genres">Жанров пока нет</string>
     <string name="lyrics_player_controls_desc">Показывать панель управления воспроизведением поверх текста.</string>
-    <string name="newest_year">Сначала новые по году</string>
     <string name="recently_updated">Недавно обновлённые</string>
     <string name="start_radio_desc">Радио по текущему треку</string>
     <string name="ip_rotation_desc">Сменить текущий IP при проблемах с воспроизведением или контентом.</string>
@@ -678,7 +660,6 @@
     <string name="unhide">Показать</string>
     <string name="clear_lyrics_cache_confirm">Вы уверены, что хотите очистить весь кеш текстов?</string>
     <string name="playback_error_code">Код</string>
-    <string name="library_playlists_subtitle">Все ваши плейлисты в одном месте</string>
     <string name="saved_accounts">Сохранённые аккаунты</string>
     <string name="no_hidden_playlists">Скрытых плейлистов нет</string>
     <string name="prev">Пред.</string>
@@ -688,19 +669,14 @@
     <string name="widget_listening_time_hours_minutes">%1$d ч %2$d мин</string>
     <string name="good_morning">Доброе утро</string>
     <string name="playback_error_http">HTTP</string>
-    <string name="top_artist_badge">ТОП-ИСПОЛНИТЕЛЬ</string>
-    <string name="your_playlists">Ваши плейлисты</string>
     <string name="youtube_channels">Каналы YouTube</string>
     <string name="channel_daily_nightly">Ежедневные</string>
-    <string name="no_artist_yet">Исполнителей пока нет</string>
     <string name="unsaved_account_dialog_text">Текущий аккаунт ещё не сохранён. Сохранить его перед добавлением другого?</string>
     <string name="standard_download_desc">Оффлайн-кеш Opus / AAC</string>
     <string name="onboarding_empty_title">Настройка недоступна</string>
     <string name="onboarding_permission_bluetooth_scan_title">Сканирование Bluetooth</string>
     <string name="onboarding_welcome_subtitle">Настройте воспроизведение, локальную музыку и разрешения на обновления перед началом прослушивания.</string>
-    <string name="library_albums_subtitle">Все ваши альбомы, прекрасно организованные</string>
     <string name="add_to_playlist_desc">Добавить в свой плейлист</string>
-    <string name="total_label">всего</string>
     <string name="select_flac_download_folder">Выберите папку загрузки FLAC</string>
     <string name="list_view">Список</string>
     <string name="onboarding_error_generic">Не удалось загрузить настройку</string>
@@ -709,15 +685,12 @@
     <string name="ambient_glow_desc">Мягкое неоновое свечение вокруг карточки плеера</string>
     <string name="collapse_player">Свернуть плеер</string>
     <string name="spotify_because_you_like">Потому что вам нравится %1$s</string>
-    <string name="all_artists_filter">Все исполнители</string>
     <string name="library_top_mixes_no_recent_history">Послушайте больше треков и обновите, чтобы ИИ построил миксы по вашей недавней истории.</string>
     <string name="hidden_playlists">Скрытые плейлисты</string>
     <string name="sort_artist">Исполнитель</string>
     <string name="custom_font">Свой шрифт</string>
-    <string name="subscribed_only">Только подписки</string>
     <string name="action_save">СОХРАНИТЬ</string>
     <string name="home_background_parallax">Параллакс</string>
-    <string name="offline_shortcut">Оффлайн</string>
     <string name="grid_view">Сетка</string>
     <string name="action_translate">ПЕРЕВЕСТИ</string>
     <string name="system_audio_effects">Системные аудиоэффекты</string>
@@ -731,14 +704,12 @@
     <string name="sort_a_to_z">А → Я</string>
     <string name="library_top_mixes_refresh">Обновить миксы</string>
     <string name="import_success_count">Успешно импортировано: %1$d</string>
-    <string name="more_playlists_desc">Больше плейлистов</string>
     <string name="tracks_count_label">Количество треков</string>
     <string name="onboarding_permission_notifications_desc">Показывать управление воспроизведением и музыкальную активность в шторке уведомлений.</string>
     <string name="instant_playback">Мгновенное воспроизведение</string>
     <string name="spotify_top_tracks">Топ треков</string>
     <string name="font_preference">Шрифт</string>
     <string name="ip_rotation">Ротация IP</string>
-    <string name="least_tracks">Меньше всего треков</string>
     <string name="sync_offset_desc">Сдвинуть таймлайн текста назад или вперёд</string>
     <string name="unsaved_account_dialog_title">Аккаунт не сохранён</string>
     <string name="cached">В кеше</string>
@@ -747,7 +718,6 @@
     <string name="force_high_refresh_rate">Принудительно высокая частота обновления</string>
     <string name="ip_rotation_refreshing">Обновление IP</string>
     <string name="max_supported_refresh_rate">Максимум: %1$d Гц</string>
-    <string name="longest_duration">Сначала длинные</string>
     <string name="system_equalizer_not_found">Системный эквалайзер не найден на этом устройстве</string>
     <string name="add">Добавить</string>
     <string name="add_another_account">Добавить другой аккаунт</string>
@@ -757,7 +727,6 @@
     <string name="show_hidden_playlists">Показать скрытые</string>
     <string name="sync_offset">Смещение синхронизации</string>
     <string name="onboarding_permission_unavailable">Недоступно</string>
-    <string name="your_artists">Ваши исполнители</string>
     <string name="downloading_ellipsis">Загрузка...</string>
     <string name="custom_font_desc">Выберите шрифт .ttf</string>
     <string name="home_background_parallax_strength">Сила параллакса</string>

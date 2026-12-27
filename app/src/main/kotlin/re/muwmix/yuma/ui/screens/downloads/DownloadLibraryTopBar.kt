@@ -4,103 +4,153 @@
  * GPL-3.0 License | Contributors: see git history
  */
 
-@file:OptIn(ExperimentalMaterial3Api::class)
-
 package re.muwmix.yuma.ui.screens.downloads
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SearchBar
-import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.launch
+import re.muwmix.yuma.LocalPlayerAwareWindowInsets
 import re.muwmix.yuma.R
-import re.muwmix.yuma.ui.settings.SettingsDimensions
-import re.muwmix.yuma.viewmodels.DownloadLibrarySort
-import re.muwmix.yuma.viewmodels.DownloadLibrarySortField
-import re.muwmix.yuma.viewmodels.DownloadLibrarySortOrder
+import re.muwmix.yuma.constants.AppBarHeight
+import re.muwmix.yuma.downloads.DownloadMediaType
+import re.muwmix.yuma.ui.component.YumaBackButton
+import re.muwmix.yuma.ui.component.YumaDropdownMenu
+import re.muwmix.yuma.ui.component.YumaDropdownMenuItem
+import re.muwmix.yuma.viewmodels.DownloadLibraryScreenState
+import re.muwmix.yuma.viewmodels.DownloadLibraryViewModel
 
+/** Título com buscar e o menu do que se faz de vez em quando. */
 @Composable
-internal fun DownloadLibraryActions(
-    sort: DownloadLibrarySort,
-    onSelectSortField: (DownloadLibrarySortField) -> Unit,
-    onSelectSortOrder: (DownloadLibrarySortOrder) -> Unit,
-    onActivateSearch: () -> Unit,
+internal fun DownloadsTopBar(
+    state: DownloadLibraryScreenState,
+    viewModel: DownloadLibraryViewModel,
+    onBack: (() -> Unit)?,
+    onBackToMain: () -> Unit,
 ) {
-    DownloadSortMenu(
-        sortField = sort.field,
-        sortOrder = sort.order,
-        onSortFieldSelected = onSelectSortField,
-        onSortOrderSelected = onSelectSortOrder,
-    )
-    IconButton(onClick = onActivateSearch) {
-        Icon(
-            painter = painterResource(R.drawable.search),
-            contentDescription = stringResource(R.string.search),
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .windowInsetsPadding(LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Horizontal))
+            .statusBarsPadding()
+            .height(AppBarHeight)
+            .padding(start = if (onBack == null) 16.dp else 4.dp, end = 4.dp),
+    ) {
+        if (onBack != null) {
+            YumaBackButton(onClick = onBack, onLongClick = onBackToMain)
+        }
+        Text(
+            text = stringResource(R.string.downloads),
+            style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = MaterialTheme.typography.headlineMedium.fontSize),
+            modifier = Modifier
+                .weight(1f)
+                .semantics { heading() },
         )
+        IconButton(onClick = { if (state.isSearchActive) viewModel.closeSearch() else viewModel.activateSearch() }) {
+            Icon(painterResource(R.drawable.ic_search), contentDescription = stringResource(R.string.search_downloads))
+        }
+        DownloadDuplicatesAction { isSearchingDuplicates, onFindDuplicates ->
+            DownloadsMenu(state, viewModel, isSearchingDuplicates, onFindDuplicates)
+        }
     }
 }
 
 @Composable
-internal fun DownloadSearchBar(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    onSubmitSearch: () -> Unit,
-    onCloseSearch: () -> Unit,
-    onClearQuery: () -> Unit,
-    modifier: Modifier = Modifier,
+private fun DownloadsMenu(
+    state: DownloadLibraryScreenState,
+    viewModel: DownloadLibraryViewModel,
+    isSearchingDuplicates: Boolean,
+    onFindDuplicates: () -> Unit,
 ) {
-    SearchBar(
-        inputField = {
-            SearchBarDefaults.InputField(
-                query = query,
-                onQueryChange = onQueryChange,
-                onSearch = { onSubmitSearch() },
-                expanded = false,
-                onExpandedChange = {},
-                placeholder = { Text(stringResource(R.string.search_downloads)) },
-                leadingIcon = {
-                    IconButton(onClick = onCloseSearch) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_arrow_right),
-                            contentDescription = stringResource(R.string.content_desc_close_search),
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier
-                                .size(22.dp)
-                                .graphicsLayer(scaleX = -1f),
-                        )
-                    }
-                },
-                trailingIcon =
-                    if (query.isNotEmpty()) {
-                        {
-                            IconButton(onClick = onClearQuery) {
-                                Icon(
-                                    painter = painterResource(R.drawable.close),
-                                    contentDescription = stringResource(R.string.close),
-                                )
-                            }
-                        }
-                    } else {
-                        null
-                    },
+    val files by viewModel.qobuzDownloads.collectAsStateWithLifecycle()
+    val isAuditingOrphans by viewModel.isAuditingOrphans.collectAsStateWithLifecycle()
+    // Exportar copia os arquivos baixados, sem converter, para uma pasta à escolha. Roda em escopo de
+    // app: sair desta tela não interrompe a cópia.
+    val export by viewModel.exportManager.progress.collectAsStateWithLifecycle()
+    val exportLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+            if (uri != null && export == null) viewModel.exportManager.start(uri)
+        }
+    val youtubeSongs =
+        (state as? DownloadLibraryScreenState.Success)
+            ?.library
+            ?.downloadedSections
+            ?.firstOrNull { it.mediaType == DownloadMediaType.SONG }
+    val isWorking = export != null || isSearchingDuplicates || isAuditingOrphans
+    var isOpen by remember { mutableStateOf(false) }
+
+    @Composable
+    fun item(label: String, onClick: () -> Unit) =
+        YumaDropdownMenuItem(
+            text = label,
+            selected = false,
+            onClick = {
+                isOpen = false
+                onClick()
+            },
+        )
+
+    Box(contentAlignment = Alignment.Center) {
+        IconButton(onClick = { isOpen = true }) {
+            Icon(painterResource(R.drawable.more_vert), contentDescription = stringResource(R.string.more_options))
+        }
+        if (isWorking) {
+            CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(36.dp))
+        }
+        YumaDropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
+            val progress = export
+            if (progress == null) {
+                item(stringResource(R.string.export_downloads)) { exportLauncher.launch(null) }
+            } else {
+                item(stringResource(R.string.downloads_exporting, progress.done, progress.total)) {}
+            }
+            item(stringResource(R.string.cleanup_copies)) { if (!isSearchingDuplicates) onFindDuplicates() }
+            item(
+                stringResource(if (isAuditingOrphans) R.string.downloads_clean_orphans_running else R.string.downloads_clean_orphans),
+                viewModel::auditOfflineConsistency,
             )
-        },
-        expanded = false,
-        onExpandedChange = {},
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = SettingsDimensions.ScreenHorizontalPadding)
-            .padding(top = 8.dp, bottom = 4.dp),
-    ) {}
+            if (files.isNotEmpty()) {
+                item(stringResource(R.string.downloads_remove_listed_files, files.size)) { viewModel.requestRemoveQobuz(files) }
+            }
+            if (youtubeSongs != null) {
+                item(stringResource(R.string.downloads_remove_listed_youtube, youtubeSongs.entries.size)) {
+                    viewModel.requestRemove(youtubeSongs)
+                }
+            }
+        }
+    }
 }

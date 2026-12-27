@@ -318,6 +318,12 @@ val PlaylistSortDescendingKey = booleanPreferencesKey("playlistSortDescending")
 val ArtistSongSortTypeKey = stringPreferencesKey("artistSongSortType")
 val ArtistSongSortDescendingKey = booleanPreferencesKey("artistSongSortDescending")
 
+/** Ordem da aba "Tudo", da página "Músicas" e o modo lista ou grade, comum às páginas da Biblioteca. */
+val LibraryOrderKey = stringPreferencesKey("libraryOrder")
+val LibrarySongSortTypeKey = stringPreferencesKey("librarySongSortType")
+val LibrarySongSortDescendingKey = booleanPreferencesKey("librarySongSortDescending")
+val LibraryGridViewKey = booleanPreferencesKey("libraryGridView")
+
 val ArtistFilterKey = stringPreferencesKey("artistFilter")
 val AlbumFilterKey = stringPreferencesKey("albumFilter")
 

@@ -24,6 +24,8 @@ data class QobuzQueuedTrack(
     val doneBytes: Long = 0L,
     val totalBytes: Long = -1L,
     val speedBytesPerSecond: Long = 0L,
+    /** Formato pedido ao Qobuz (5 = MP3); nulo quando a fila não guardou. */
+    val formatId: Int? = null,
 ) {
     val progress: Float?
         get() = if (totalBytes > 0L) (doneBytes.toFloat() / totalBytes).coerceIn(0f, 1f) else null
@@ -121,6 +123,7 @@ internal fun qobuzQueueOf(
                     doneBytes = if (isRunning) info.progress.getLong("done", 0L) else 0L,
                     totalBytes = if (isRunning) info.progress.getLong("total", -1L) else -1L,
                     speedBytesPerSecond = if (isRunning) info.progress.getLong("speed", 0L) else 0L,
+                    formatId = spec?.formatId,
                 )
             }
             .sortedWith(compareByDescending<QobuzQueuedTrack> { it.isRunning }.thenBy { it.title.lowercase() })
@@ -136,6 +139,7 @@ internal fun qobuzQueueOf(
                     artist = spec.artist,
                     isRunning = false,
                     isPaused = true,
+                    formatId = spec.formatId,
                 )
             }
     val allQueuedItems = activeTracks + pausedTracks

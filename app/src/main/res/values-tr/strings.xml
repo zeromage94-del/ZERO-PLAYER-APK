@@ -108,10 +108,6 @@
         <item quantity="one">%d albüm</item>
         <item quantity="other">%d albüm</item>
     </plurals>
-    <plurals name="n_playlist">
-        <item quantity="one">%d çalma listesi</item>
-        <item quantity="other">%d çalma listesi</item>
-    </plurals>
     <string name="added_to_playlist">%s\'a eklendi</string>
     <string name="added_n_songs_to_playlist">%2$s albümüne %1$d şarkı eklendi</string>
     <string name="added_to_n_playlists">%d oynatma listesine eklendi</string>
@@ -282,16 +278,10 @@
     <string name="disable_animations_desc">Çoğu uygulama animasyonunu devre dışı bırakın. Düşük özellikli cihazlar için önerilir</string>
     <string name="pause_on_device_mute">Cihaz ses seviyesi 0 olduğunda duraklat</string>
     <string name="top_results">En İyi Sonuçlar</string>
-    <string name="library_playlists_subtitle">Bütün çalma listeleriniz, sizin için düzenlendi</string>
-    <string name="library_artists_subtitle">Bütün sanatçılarınız, tek bir yerde</string>
-    <string name="library_albums_subtitle">Bütün albümleriniz, güzel bir şekilde düzenlendi</string>
     <string name="play_all">Hepsini oynat</string>
-    <string name="offline_shortcut">Çevrimdışı</string>
     <string name="cached">Önbellekte</string>
     <string name="local_files">Yerel Dosyalar</string>
-    <string name="downloaded_desc">İndirilenler</string>
     <string name="instant_playback">Anında playback</string>
-    <string name="on_device">Cihazda</string>
     <string name="recently_played">Yakın Zamanda Oynatılmış</string>
     <string name="top_mixes">Sizin için en iyi Mix\'ler</string>
     <string name="library_top_mixes_loading">YZ mix\'leriniz hazırlanıyor…</string>
@@ -315,11 +305,7 @@
     <string name="library_top_mixes_no_recent_history">Şarkı dinledikçe, son dinleme geçmişinizden yapay zeka mixleri oluşturun.</string>
     <string name="library_top_mixes_no_valid_mixes">AI, son geçmişinizden çalınabilir herhangi bir miks bulamadı.</string>
     <string name="library_top_mixes_failed">En popüler mixler oluşturulamadı</string>
-    <string name="your_playlists">Çalma Listelerin</string>
     <string name="see_all">Tümünü gör</string>
-    <string name="your_artists">Sanatçılar</string>
-    <string name="newest_first">En yeni</string>
-    <string name="oldest_first">En eski</string>
     <string name="sort_artist">Sanatçı</string>
     <string name="most_played_sort">En çok dinlenenler</string>
     <string name="recently_added">Son eklenenler</string>
@@ -330,7 +316,6 @@
     <string name="sort_z_to_a">Z → A</string>
     <string name="sort_descending">Azalan sıraya göre diz</string>
     <string name="sort_ascending">Artan sıraya göre diz</string>
-    <string name="more_playlists_desc">Daha Fazla Oynatma Listesi</string>
     <string name="more_label">Daha Fazla</string>
     <string name="tracks_count_label">Parça sayısı</string>
     <string name="recently_updated">Son zamanlarda güncellenenler</string>
@@ -339,24 +324,10 @@
     <string name="grid_view">Izgara Görünümü</string>
     <string name="personal_label">Kişisel</string>
     <string name="youtube_synced">YouTube ile senkronize edildi</string>
-    <string name="options_label">Seçenekler</string>
-    <string name="top_artist_badge">En Çok Dinlenen Sanatçı</string>
-    <string name="no_artist_yet">Henüz Sanatçı Yok</string>
-    <string name="total_label">toplam</string>
-    <string name="most_tracks">En çok çalınan parçalar</string>
-    <string name="least_tracks">En az çalınan parçalar</string>
     <string name="play_time">Çalma süresi</string>
-    <string name="subscribed_only">Sadece Abone Olunanlar</string>
-    <string name="all_artists_filter">Tüm Sanatçılar</string>
     <string name="artist_subtitle">Sanatçı</string>
-    <string name="recently_played_artists">Son Zamanlarda Dinlenen Sanatçılar</string>
-    <string name="newest_year">En yeni yıl</string>
-    <string name="oldest_year">En eski yıl</string>
-    <string name="longest_duration">En uzun süre</string>
-    <string name="shortest_duration">En kısa süre</string>
     <string name="year_sort">Yıl</string>
     <string name="duration_sort">Süre</string>
-    <string name="featured_album_badge">ÖNE ÇIKAN ALBÜM</string>
     <string name="change_playlist_cover">Çalma listesi kapağını değiştir</string>
     <string name="widget_pause">Durdur</string>
     <string name="widget_previous">Önceki</string>

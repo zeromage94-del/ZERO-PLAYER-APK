@@ -10,11 +10,13 @@ import android.content.IntentSender
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import com.google.common.collect.ImmutableList
+import re.muwmix.yuma.download.QobuzDownloadedItem
 import re.muwmix.yuma.downloads.DownloadEntryUiModel
 import re.muwmix.yuma.downloads.DownloadLibraryUiModel
 import re.muwmix.yuma.downloads.DownloadSectionUiModel
 import re.muwmix.yuma.models.MediaMetadata
 
+/** Destino pedido por um aviso ou notificação; a tela é uma lista só e mostra o topo nos dois casos. */
 enum class DownloadLibraryTab {
     DOWNLOADED,
     PROGRESS,
@@ -38,7 +40,7 @@ data class QobuzAlbumGroup(
     val key: String,
     val album: String,
     val artist: String,
-    val tracks: List<re.muwmix.yuma.download.QobuzDownloadedItem>,
+    val tracks: List<QobuzDownloadedItem>,
     val totalBytes: Long,
     val topBadge: String,
 )
@@ -59,40 +61,68 @@ data class DownloadLibrarySort(
     val order: DownloadLibrarySortOrder = DownloadLibrarySortOrder.DESCENDING,
 )
 
+/** Uma música baixada: arquivo FLAC/MP3 no aparelho ou download do YouTube Music. */
+@Immutable
+sealed interface DownloadedItem {
+    /** Única na lista, mesmo com a mesma música nas duas fontes. */
+    val key: String
+    val songId: String
+    val title: String
+    val artist: String
+    val sizeBytes: Long
+    val addedAtMs: Long
+
+    data class File(val item: QobuzDownloadedItem) : DownloadedItem {
+        override val key get() = "file:${item.songId}"
+        override val songId get() = item.songId
+        override val title get() = item.title
+        override val artist get() = item.artist
+        override val sizeBytes get() = item.sizeBytes
+        override val addedAtMs get() = item.downloadedAtMs
+    }
+
+    data class YouTube(val entry: DownloadEntryUiModel) : DownloadedItem {
+        override val key get() = "youtube:${entry.id}"
+        override val songId get() = entry.songIds.firstOrNull().orEmpty()
+        override val title get() = entry.title
+        override val artist get() = entry.supportingText.orEmpty()
+        override val sizeBytes get() = entry.sizeBytes
+        override val addedAtMs get() = entry.modifiedAtMs
+    }
+}
+
 sealed interface DownloadLibraryScreenState {
+    val query: String
+    val isSearchActive: Boolean
     val pendingRemoval: DownloadRemovalConfirmation?
     val sort: DownloadLibrarySort
 
     data class Loading(
-        val selectedTab: DownloadLibraryTab,
-        val query: String,
-        val isSearchActive: Boolean,
+        override val query: String,
+        override val isSearchActive: Boolean,
         override val sort: DownloadLibrarySort,
         override val pendingRemoval: DownloadRemovalConfirmation? = null,
     ) : DownloadLibraryScreenState
 
     data class Success(
-        val selectedTab: DownloadLibraryTab,
         val library: DownloadLibraryUiModel,
-        val query: String,
-        val isSearchActive: Boolean,
+        override val query: String,
+        override val isSearchActive: Boolean,
         override val sort: DownloadLibrarySort,
         override val pendingRemoval: DownloadRemovalConfirmation? = null,
     ) : DownloadLibraryScreenState
 
     data class Empty(
-        val selectedTab: DownloadLibraryTab,
-        val query: String,
-        val isSearchActive: Boolean,
+        override val query: String,
+        override val isSearchActive: Boolean,
         override val sort: DownloadLibrarySort,
         override val pendingRemoval: DownloadRemovalConfirmation? = null,
     ) : DownloadLibraryScreenState
 
     data class Error(
-        val selectedTab: DownloadLibraryTab,
         @StringRes val messageRes: Int,
-        val query: String,
-        val isSearchActive: Boolean,
+        override val query: String,
+        override val isSearchActive: Boolean,
         override val sort: DownloadLibrarySort,
         override val pendingRemoval: DownloadRemovalConfirmation? = null,
     ) : DownloadLibraryScreenState
@@ -154,7 +184,6 @@ internal sealed interface DownloadLibraryResult {
 }
 
 internal data class DownloadLibraryScreenControls(
-    val selectedTab: DownloadLibraryTab,
     val query: String,
     val isSearchActive: Boolean,
     val sort: DownloadLibrarySort,

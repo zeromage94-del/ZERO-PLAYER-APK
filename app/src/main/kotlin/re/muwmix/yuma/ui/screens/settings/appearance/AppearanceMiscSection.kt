@@ -120,6 +120,7 @@ fun AppearanceMiscSection(
                         LibraryFilter.PLAYLISTS,
                         LibraryFilter.ALBUMS,
                         LibraryFilter.ARTISTS,
+                        LibraryFilter.SONGS,
                     ),
                 valueText = {
                     when (it) {
@@ -128,7 +129,7 @@ fun AppearanceMiscSection(
                         LibraryFilter.ALBUMS -> stringResource(R.string.albums)
                         LibraryFilter.PLAYLISTS -> stringResource(R.string.playlists)
                         LibraryFilter.SPOTIFY -> stringResource(R.string.spotify_playlists)
-                        LibraryFilter.LIBRARY -> stringResource(R.string.filter_library)
+                        LibraryFilter.LIBRARY -> stringResource(R.string.library_filter_everything)
                     }
                 },
                 onValueSelected = onDefaultChipChange,

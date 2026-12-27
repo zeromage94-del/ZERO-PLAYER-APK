@@ -17,11 +17,14 @@ import re.muwmix.yuma.ui.screens.library.local.LocalDuplicatesAction
 import re.muwmix.yuma.utils.rememberPreference
 
 /**
- * O mesmo botão "Excluir duplicatas inferiores" de Arquivos locais, na tela Downloads. Depois de apagar,
+ * A mesma busca "Excluir duplicatas inferiores" de Arquivos locais, no menu da tela Downloads. Depois de apagar,
  * varre o aparelho com a configuração de Arquivos locais para a lista não mostrar arquivos que sumiram.
  */
 @Composable
-internal fun DownloadDuplicatesAction(localSongsViewModel: LocalSongsViewModel = hiltViewModel()) {
+internal fun DownloadDuplicatesAction(
+    localSongsViewModel: LocalSongsViewModel = hiltViewModel(),
+    trigger: @Composable (isBusy: Boolean, onStart: () -> Unit) -> Unit,
+) {
     val (minimumDurationSeconds) = rememberPreference(LocalSongsMinDurationSecondsKey, 0)
     val (includedFolders) = rememberPreference(LocalSongsIncludedFoldersKey, emptySet<String>())
     val (excludedFolders) = rememberPreference(LocalSongsExcludedFoldersKey, emptySet<String>())
@@ -35,5 +38,6 @@ internal fun DownloadDuplicatesAction(localSongsViewModel: LocalSongsViewModel =
                 ),
             )
         },
+        trigger = trigger,
     )
 }

@@ -88,6 +88,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.exoplayer.offline.Download
 import androidx.navigation.NavController
+import androidx.navigation.compose.currentBackStackEntryAsState
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
@@ -614,8 +615,14 @@ fun BoxScope.GlobalDialogsHost(
 
     var lastDownloadPopupClickAtMs by remember { mutableLongStateOf(0L) }
 
+    // Em Downloads a fila já está na tela; o aviso por cima dela só esconderia o título e a busca.
+    val visibleEntry by navController.currentBackStackEntryAsState()
+    val visibleRoute =
+        resolveConcreteNavRoute(visibleEntry?.destination?.route) { argKey -> visibleEntry?.arguments?.getString(argKey) }
+    val isOnDownloads = isSameDownloadDestinationRoute(visibleRoute, "auto_playlist/downloaded")
+
     DownloadBatchSummaryPopup(
-        state = downloadPopupState,
+        state = downloadPopupState.takeUnless { isOnDownloads && it is DownloadPopupState.Active },
         onOpenDownloads = {
             val nowMs = android.os.SystemClock.elapsedRealtime()
             if (nowMs - lastDownloadPopupClickAtMs < 400L) return@DownloadBatchSummaryPopup

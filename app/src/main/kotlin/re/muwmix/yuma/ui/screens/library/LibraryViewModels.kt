@@ -23,6 +23,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
@@ -60,6 +61,7 @@ import re.muwmix.yuma.constants.PlaylistSortTypeKey
 import re.muwmix.yuma.constants.TopSize
 import re.muwmix.yuma.db.MusicDatabase
 import re.muwmix.yuma.db.entities.Playlist
+import re.muwmix.yuma.download.QobuzDownloadLibrary
 import re.muwmix.yuma.extensions.filterExplicit
 import re.muwmix.yuma.extensions.filterExplicitAlbums
 import re.muwmix.yuma.extensions.toEnum
@@ -372,7 +374,19 @@ class LibraryMixViewModel
         observeLibraryTopMixes: ObserveLibraryTopMixesUseCase,
         private val refreshLibraryTopMixes: RefreshLibraryTopMixesUseCase,
         private val localSongScanner: re.muwmix.yuma.localmedia.LocalSongScanner,
+        qobuzDownloads: QobuzDownloadLibrary,
+        downloadUtil: DownloadUtil,
     ) : ViewModel() {
+        /** Músicas baixadas em FLAC/MP3 e pelo YouTube, contando uma vez a que tem as duas cópias. */
+        val downloadedCount: StateFlow<Int> =
+            combine(qobuzDownloads.observe(), downloadUtil.completedDownloadIds) { files, youtubeIds ->
+                val fileIds = files.mapTo(HashSet(files.size)) { it.songId }
+                fileIds.size + youtubeIds.count { it !in fileIds }
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+        val localCount: StateFlow<Int> =
+            database.localSongsCount().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
         init {
             // Recuperação automática após reinstalação: se o banco ainda não tem faixas locais e a
             // permissão de áudio já está concedida, indexa imediatamente as pastas de música/downloads.

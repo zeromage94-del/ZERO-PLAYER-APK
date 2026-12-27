@@ -6,19 +6,18 @@
 
 package re.muwmix.yuma.viewmodels
 
-import re.muwmix.yuma.downloads.currentDownloadBatch
-import kotlinx.coroutines.flow.shareIn
-import kotlinx.coroutines.flow.asStateFlow
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.common.collect.ImmutableList
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.util.concurrent.ConcurrentHashMap
+import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -26,10 +25,13 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import re.muwmix.yuma.R
+import re.muwmix.yuma.constants.PlaybackSource
 import re.muwmix.yuma.db.MusicDatabase
+import re.muwmix.yuma.db.entities.FormatEntity
 import re.muwmix.yuma.download.QobuzDownloadedItem
 import re.muwmix.yuma.downloads.DownloadEntryUiModel
 import re.muwmix.yuma.downloads.DownloadLibraryUiModel
@@ -37,17 +39,18 @@ import re.muwmix.yuma.downloads.DownloadMediaType
 import re.muwmix.yuma.downloads.DownloadSectionUiModel
 import re.muwmix.yuma.downloads.ManageDownloadsUseCase
 import re.muwmix.yuma.downloads.QobuzQueueUiModel
+import re.muwmix.yuma.downloads.currentDownloadBatch
 import re.muwmix.yuma.models.MediaMetadata
 import re.muwmix.yuma.models.toMediaMetadata
+import re.muwmix.yuma.playback.resolvers.formatIdForSource
+import re.muwmix.yuma.ui.component.quality.AudioQuality
+import re.muwmix.yuma.ui.component.quality.audioQualityOf
 import timber.log.Timber
-import java.util.concurrent.ConcurrentHashMap
-import javax.inject.Inject
 
 @HiltViewModel
 class DownloadLibraryViewModel
     @Inject
     constructor(
-        savedStateHandle: SavedStateHandle,
         private val manageDownloads: ManageDownloadsUseCase,
         val exportManager: re.muwmix.yuma.download.DownloadExportManager,
         private val qobuzLibrary: re.muwmix.yuma.download.QobuzDownloadLibrary,
@@ -62,14 +65,6 @@ class DownloadLibraryViewModel
         /** Pull-to-refresh / volta ao primeiro plano: relê as pastas e reconcilia na hora. */
         fun reconcileFiles(force: Boolean = true) = downloadedTrackCatalog.reconcile(force)
 
-        private val selectedTab =
-            MutableStateFlow(
-                if (savedStateHandle.get<String>("tab") == PROGRESS_TAB_ARGUMENT) {
-                    DownloadLibraryTab.PROGRESS
-                } else {
-                    DownloadLibraryTab.DOWNLOADED
-                },
-            )
         private val query = MutableStateFlow("")
         private val isSearchActive = MutableStateFlow(false)
         private val sort = MutableStateFlow(DownloadLibrarySort())
@@ -100,7 +95,7 @@ class DownloadLibraryViewModel
                 .flowOn(Dispatchers.Default)
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-        /** Downloads do Qobuz na fila ou baixando, para a aba "Em andamento". */
+        /** Downloads do Qobuz na fila ou baixando, para "Baixando agora". */
         val qobuzQueue =
             manageDownloads
                 .observeQobuzQueue()
@@ -186,9 +181,9 @@ class DownloadLibraryViewModel
                 .catch { emit(DownloadLibraryResult.Failure) }
                 .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), replay = 1)
 
-        /** Codec de cada download do YouTube Music (id -> OPUS/AAC), numa consulta em lote ao Room. */
+        /** Formato medido de cada download do YouTube Music, numa consulta em lote ao Room. */
         @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-        val youtubeCodecLabels =
+        val youtubeQualities =
             libraryResults
                 .map { result ->
                     (result as? DownloadLibraryResult.Data)
@@ -198,13 +193,31 @@ class DownloadLibraryViewModel
                         .orEmpty()
                 }.distinctUntilChanged()
                 .mapLatest { ids ->
-                    ids
-                        .chunked(FORMAT_QUERY_CHUNK)
+                    // O formato é gravado por música e fonte; procurar só pelo id da música não acha nada.
+                    val songIdByFormatId = ids.associateBy { formatIdForSource(it, PlaybackSource.YT_MUSIC) }
+                    songIdByFormatId.keys
+                        .chunked(SONG_QUERY_CHUNK)
                         .flatMap { chunk -> database.formatsByIds(chunk) }
                         .mapNotNull { format ->
-                            re.muwmix.yuma.ui.screens.downloads.youtubeCodecLabel(format.mimeType, format.codecs)
-                                ?.let { label -> format.id to label }
+                            val songId = songIdByFormatId[format.id] ?: return@mapNotNull null
+                            format.toAudioQuality()?.let { songId to it }
                         }.toMap()
+                }.flowOn(Dispatchers.IO)
+                .catch { emit(emptyMap()) }
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+        /** Capas das faixas na fila FLAC e das que falharam: o worker só guarda título e artista. */
+        @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+        val queueCovers =
+            qobuzQueue
+                .map { queue -> (queue.items.map { it.songId } + queue.failedItems.map { it.songId }).toSet() }
+                .distinctUntilChanged()
+                .mapLatest { ids ->
+                    ids
+                        .chunked(SONG_QUERY_CHUNK)
+                        .flatMap { chunk -> database.getSongsByIds(chunk) }
+                        .mapNotNull { song -> song.song.thumbnailUrl?.let { song.song.id to it } }
+                        .toMap()
                 }.flowOn(Dispatchers.IO)
                 .catch { emit(emptyMap()) }
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
@@ -270,14 +283,12 @@ class DownloadLibraryViewModel
 
         private val screenControls =
             combine(
-                selectedTab,
                 query,
                 isSearchActive,
                 sort,
                 pendingRemoval,
-            ) { tab, currentQuery, searchActive, currentSort, removalConfirmation ->
+            ) { currentQuery, searchActive, currentSort, removalConfirmation ->
                 DownloadLibraryScreenControls(
-                    selectedTab = tab,
                     query = currentQuery,
                     isSearchActive = searchActive,
                     sort = currentSort,
@@ -291,8 +302,8 @@ class DownloadLibraryViewModel
         )
 
         /**
-         * Filtragem e ordenação desacopladas de [selectedTab]/[isSearchActive]/[pendingRemoval]:
-         * trocar entre Baixadas e Em andamento não refiltra nem reordena as 700+ faixas.
+         * Filtragem e ordenação desacopladas de [isSearchActive]/[pendingRemoval]: abrir a busca ou uma
+         * confirmação não refiltra nem reordena as 700+ faixas.
          */
         private val filteredLibraryResults =
             combine(
@@ -332,7 +343,6 @@ class DownloadLibraryViewModel
                 when {
                     result == null -> {
                         DownloadLibraryScreenState.Error(
-                            selectedTab = controls.selectedTab,
                             messageRes = R.string.downloads_load_failed,
                             query = controls.query,
                             isSearchActive = controls.isSearchActive,
@@ -343,7 +353,6 @@ class DownloadLibraryViewModel
 
                     result.rawEmpty -> {
                         DownloadLibraryScreenState.Empty(
-                            selectedTab = controls.selectedTab,
                             query = controls.query,
                             isSearchActive = controls.isSearchActive,
                             sort = controls.sort,
@@ -353,7 +362,6 @@ class DownloadLibraryViewModel
 
                     else -> {
                         DownloadLibraryScreenState.Success(
-                            selectedTab = controls.selectedTab,
                             library = result.library,
                             query = controls.query,
                             isSearchActive = controls.isSearchActive,
@@ -369,16 +377,22 @@ class DownloadLibraryViewModel
                     started = SharingStarted.WhileSubscribed(5_000L),
                     initialValue =
                         DownloadLibraryScreenState.Loading(
-                            selectedTab = selectedTab.value,
                             query = "",
                             isSearchActive = false,
                             sort = sort.value,
                         ),
                 )
 
-        fun selectTab(tab: DownloadLibraryTab) {
-            selectedTab.value = tab
-        }
+        /** O que aparece em "Baixadas": arquivos e downloads do YouTube na mesma ordem. */
+        val downloadedItems =
+            combine(qobuzDownloads, screenState) { files, state ->
+                downloadedItemsOf(files, state.downloadedSongs(), state.sort)
+            }.distinctUntilChanged()
+                .flowOn(Dispatchers.Default)
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+        private fun listedItems(): List<DownloadedItem> =
+            screenState.value.let { state -> downloadedItemsOf(qobuzDownloads.value, state.downloadedSongs(), state.sort) }
 
         fun selectFormat(format: DownloadFormatFilter) {
             selectedFormat.value = format
@@ -412,46 +426,45 @@ class DownloadLibraryViewModel
             isSearchActive.value = false
         }
 
-        fun submitSearch() {
-            isSearchActive.value = false
-        }
-
         fun updateQuery(value: String) {
             query.value = value
         }
 
-        fun clearQuery() {
-            query.value = ""
-        }
-
-        fun selectSortField(field: DownloadLibrarySortField) {
-            sort.value = sort.value.copy(field = field)
-        }
-
-        fun selectSortOrder(order: DownloadLibrarySortOrder) {
-            sort.value = sort.value.copy(order = order)
+        fun selectSort(value: DownloadLibrarySort) {
+            sort.value = value
         }
 
         fun open(entry: DownloadEntryUiModel) {
-            val event =
-                entry.destinationRoute?.let { DownloadLibraryEvent.Navigate(it) }
-                    ?: createPlaySongEvent(entry)
-                    ?: return
-            eventChannel.trySend(event)
+            val route = entry.destinationRoute
+            when {
+                route != null -> eventChannel.trySend(DownloadLibraryEvent.Navigate(route))
+                entry.playbackMetadata != null -> playFromList(DownloadedItem.YouTube(entry))
+            }
+        }
+
+        fun play(item: DownloadedItem) {
+            when (item) {
+                is DownloadedItem.File -> playQobuz(item.item)
+                is DownloadedItem.YouTube -> open(item.entry)
+            }
+        }
+
+        fun playQobuz(item: QobuzDownloadedItem) {
+            warmLocalAudioIndex(item)
+            playFromList(DownloadedItem.File(item))
         }
 
         /**
-         * Toca a faixa do Qobuz com a seção inteira como fila. Não depende de [screenState]: sem nenhum
-         * download do YouTube Music ele fica em [DownloadLibraryScreenState.Empty].
+         * Toca a música com a lista mostrada inteira como fila; fora dela (busca que mudou), toca sozinha.
+         * Não exige downloads do YouTube Music: sem nenhum, [screenState] fica em [DownloadLibraryScreenState.Empty].
          */
-        fun playQobuz(item: QobuzDownloadedItem) {
-            warmLocalAudioIndex(item)
-            val listed = qobuzDownloads.value
+        private fun playFromList(item: DownloadedItem) {
+            val listed = listedItems()
             val items = if (listed.any { it.songId == item.songId }) listed else listOf(item)
             viewModelScope.launch(Dispatchers.IO) {
-                val queue = qobuzMetadata(items)
+                val queue = metadataOf(items)
                 if (queue.isEmpty()) return@launch
-                val startIndex = items.indexOfFirst { it.songId == item.songId }.coerceIn(0, queue.lastIndex)
+                val startIndex = queue.indexOfFirst { it.id == item.songId }.coerceAtLeast(0)
                 eventChannel.send(
                     DownloadLibraryEvent.PlaySong(
                         metadata = queue[startIndex],
@@ -479,11 +492,10 @@ class DownloadLibraryViewModel
 
         /** Toca tudo o que está listado em Baixados (com a busca e o filtro atuais), em ordem ou embaralhado. */
         fun playAll(shuffle: Boolean) {
-            val qobuz = qobuzDownloads.value
-            val youtube = currentDownloadedSongEntries().mapNotNull { it.playbackMetadata }
-            if (qobuz.isEmpty() && youtube.isEmpty()) return
+            val items = listedItems()
+            if (items.isEmpty()) return
             viewModelScope.launch(Dispatchers.IO) {
-                val listed = (qobuzMetadata(qobuz) + youtube).distinctBy { it.id }
+                val listed = metadataOf(items)
                 if (listed.isEmpty()) return@launch
                 val queue = if (shuffle) listed.shuffled() else listed
                 eventChannel.send(
@@ -495,6 +507,18 @@ class DownloadLibraryViewModel
                     ),
                 )
             }
+        }
+
+        private suspend fun metadataOf(items: List<DownloadedItem>): List<MediaMetadata> {
+            val files = items.mapNotNull { (it as? DownloadedItem.File)?.item }
+            val filesById = qobuzMetadata(files).associateBy { it.id }
+            return items
+                .mapNotNull { item ->
+                    when (item) {
+                        is DownloadedItem.File -> filesById[item.songId]
+                        is DownloadedItem.YouTube -> item.entry.playbackMetadata
+                    }
+                }.distinctBy { it.id }
         }
 
         private suspend fun qobuzMetadata(items: List<QobuzDownloadedItem>): List<MediaMetadata> {
@@ -520,40 +544,6 @@ class DownloadLibraryViewModel
                 duration = durationSec.takeIf { it > 0 } ?: -1,
                 thumbnailUrl = thumbnailUrl,
             )
-
-        private fun createPlaySongEvent(entry: DownloadEntryUiModel): DownloadLibraryEvent.PlaySong? {
-            val selectedMetadata = entry.playbackMetadata ?: return null
-            val downloadedSongQueue =
-                currentDownloadedSongEntries()
-                    .mapNotNull { queueEntry ->
-                        queueEntry.playbackMetadata?.let { metadata -> queueEntry.id to metadata }
-                    }
-            val startIndex = downloadedSongQueue.indexOfFirst { (entryId) -> entryId == entry.id }
-
-            return if (startIndex >= 0) {
-                DownloadLibraryEvent.PlaySong(
-                    metadata = selectedMetadata,
-                    queue = ImmutableList.copyOf(downloadedSongQueue.map { (_, metadata) -> metadata }),
-                    startIndex = startIndex,
-                )
-            } else {
-                DownloadLibraryEvent.PlaySong(
-                    metadata = selectedMetadata,
-                    queue = ImmutableList.of(selectedMetadata),
-                    startIndex = 0,
-                )
-            }
-        }
-
-        private fun currentDownloadedSongEntries(): List<DownloadEntryUiModel> {
-            val state = screenState.value as? DownloadLibraryScreenState.Success ?: return emptyList()
-            if (state.selectedTab != DownloadLibraryTab.DOWNLOADED) return emptyList()
-
-            return state.library.downloadedSections
-                .firstOrNull { section -> section.mediaType == DownloadMediaType.SONG }
-                ?.entries
-                .orEmpty()
-        }
 
         fun pause(entry: DownloadEntryUiModel) = runAction(entry.id) { manageDownloads.pause(entry.songIds) }
         fun resume(entry: DownloadEntryUiModel) = runAction(entry.id) { manageDownloads.resume(entry.songIds) }
@@ -581,15 +571,28 @@ class DownloadLibraryViewModel
         /** X of an entry in progress: what is already downloaded stays. */
         fun cancel(entry: DownloadEntryUiModel) = runAction(entry.id) { manageDownloads.cancel(entry.songIds) }
         fun remove(entry: DownloadEntryUiModel) = runAction(entry.id) { manageDownloads.remove(entry.songIds) }
-        fun pause(section: DownloadSectionUiModel) = runAction("section:${section.mediaType}") { manageDownloads.pause(section.songIds) }
-        fun resume(section: DownloadSectionUiModel) = runAction("section:${section.mediaType}") { manageDownloads.resume(section.songIds) }
         fun remove(section: DownloadSectionUiModel) = runAction("section:${section.mediaType}") { manageDownloads.remove(section.songIds) }
 
-        fun cancelQobuzQueue() = runAction("cancel:qobuz") { manageDownloads.cancelQobuzQueue() }
+        /** Pausa as duas filas; o que já baixou fica. */
+        fun pauseAll() =
+            runAction("pause:all") {
+                activeYouTubeSongIds().takeIf { it.isNotEmpty() }?.let(manageDownloads::pause)
+                if (qobuzQueue.value.count > 0) manageDownloads.pauseQobuzQueue()
+            }
 
-        fun pauseQobuzQueue() = runAction("pause:qobuz") { manageDownloads.pauseQobuzQueue() }
+        fun resumeAll() =
+            runAction("pause:all") {
+                activeYouTubeSongIds().takeIf { it.isNotEmpty() }?.let(manageDownloads::resume)
+                if (qobuzQueue.value.isPaused) manageDownloads.resumeQobuzQueue()
+            }
 
-        fun resumeQobuzQueue() = runAction("resume:qobuz") { manageDownloads.resumeQobuzQueue() }
+        private fun activeYouTubeSongIds(): List<String> =
+            (screenState.value as? DownloadLibraryScreenState.Success)
+                ?.library
+                ?.progressSections
+                ?.flatMap { it.songIds }
+                ?.distinct()
+                .orEmpty()
 
         fun cancelQobuzTrack(songId: String) = runAction("cancel:qobuz:$songId") { manageDownloads.cancelQobuzTrack(songId) }
 
@@ -608,23 +611,23 @@ class DownloadLibraryViewModel
             manageDownloads.dismissFailedQobuzTrack(songId)
         }
 
-        fun playQobuzNext(item: QobuzDownloadedItem) {
+        fun playNext(item: DownloadedItem) {
             viewModelScope.launch(Dispatchers.IO) {
-                val meta = qobuzMetadata(listOf(item)).firstOrNull() ?: return@launch
+                val meta = metadataOf(listOf(item)).firstOrNull() ?: return@launch
                 eventChannel.send(DownloadLibraryEvent.PlayNext(meta))
             }
         }
 
-        fun addQobuzToQueue(item: QobuzDownloadedItem) {
+        fun addToQueue(item: DownloadedItem) {
             viewModelScope.launch(Dispatchers.IO) {
-                val meta = qobuzMetadata(listOf(item)).firstOrNull() ?: return@launch
+                val meta = metadataOf(listOf(item)).firstOrNull() ?: return@launch
                 eventChannel.send(DownloadLibraryEvent.AddToQueue(meta))
             }
         }
 
-        fun navigateToQobuzAlbum(item: QobuzDownloadedItem) {
+        fun openAlbum(songId: String) {
             viewModelScope.launch(Dispatchers.IO) {
-                val song = runCatching { database.getSongsByIds(listOf(item.songId)).firstOrNull() }.getOrNull()
+                val song = runCatching { database.getSongsByIds(listOf(songId)).firstOrNull() }.getOrNull()
                 val albumId = song?.album?.id ?: song?.song?.albumId
                 if (!albumId.isNullOrBlank()) {
                     eventChannel.send(DownloadLibraryEvent.Navigate("album/$albumId"))
@@ -632,9 +635,9 @@ class DownloadLibraryViewModel
             }
         }
 
-        fun navigateToQobuzArtist(item: QobuzDownloadedItem) {
+        fun openArtist(songId: String) {
             viewModelScope.launch(Dispatchers.IO) {
-                val song = runCatching { database.getSongsByIds(listOf(item.songId)).firstOrNull() }.getOrNull()
+                val song = runCatching { database.getSongsByIds(listOf(songId)).firstOrNull() }.getOrNull()
                 val artistId = song?.artists?.firstOrNull()?.id
                 if (!artistId.isNullOrBlank()) {
                     eventChannel.send(DownloadLibraryEvent.Navigate("artist/$artistId"))
@@ -711,8 +714,16 @@ class DownloadLibraryViewModel
 
         private companion object {
             /** Abaixo do limite de parâmetros do SQLite em qualquer versão do Android. */
-            const val FORMAT_QUERY_CHUNK = 900
-            const val PROGRESS_TAB_ARGUMENT = "progress"
             const val SONG_QUERY_CHUNK = 500
         }
     }
+
+/** Só o formato medido: sem codec conhecido não há selo. */
+private fun FormatEntity.toAudioQuality(): AudioQuality? =
+    audioQualityOf(
+        codec = codecs.ifBlank { if ("webm" in mimeType) "opus" else "" },
+        mimeType = mimeType.substringBefore(';'),
+        bits = bitsPerSample ?: 0,
+        sampleRateHz = sampleRate ?: 0,
+        bitrateBps = bitrate,
+    )

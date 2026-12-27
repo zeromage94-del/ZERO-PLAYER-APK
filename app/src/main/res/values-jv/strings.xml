@@ -118,9 +118,6 @@
     <plurals name="n_album">
         <item quantity="other">%d album</item>
     </plurals>
-    <plurals name="n_playlist">
-        <item quantity="other">%d playlist</item>
-    </plurals>
     <string name="added_to_playlist">Ditambahkan ke %s</string>
     <string name="added_n_songs_to_playlist">Nambahke %1$d lagu ke %2$s</string>
     <string name="added_to_n_playlists">Ditambahkan ke %d playlist</string>
@@ -412,9 +409,6 @@
     <string name="saved_accounts">Akun yang disimpan</string>
     <string name="save_current_account">Simpen akun saat ini</string>
     <string name="remove_account">Busak akun</string>
-    <string name="library_playlists_subtitle">Kabeh playlist Kowe, diatur untuk Kowe</string>
-    <string name="library_artists_subtitle">Kabeh artis Kowe, di satu tempat</string>
-    <string name="library_albums_subtitle">Kabeh album Kowe, tersusun rapi</string>
     <string name="play_all">Setel kabeh</string>
     <string name="explore">Jelajah</string>
     <string name="local_history">Lokal</string>

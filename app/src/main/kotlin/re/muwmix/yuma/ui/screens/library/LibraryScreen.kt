@@ -6,102 +6,132 @@
 
 package re.muwmix.yuma.ui.screens.library
 
-import androidx.compose.foundation.background
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarScrollBehavior
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.toColorInt
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import kotlinx.coroutines.launch
-import re.muwmix.yuma.ui.main.LocalDatabase
 import re.muwmix.yuma.R
 import re.muwmix.yuma.constants.AppBarHeight
 import re.muwmix.yuma.constants.ChipSortTypeKey
 import re.muwmix.yuma.constants.LibraryFilter
 import re.muwmix.yuma.constants.ShowTagsInLibraryKey
-import re.muwmix.yuma.db.entities.TagEntity
-import re.muwmix.yuma.ui.component.LibraryFilterChipBar
-import re.muwmix.yuma.ui.component.YumaChip
 import re.muwmix.yuma.ui.component.TagsManagementDialog
+import re.muwmix.yuma.ui.component.CreatePlaylistDialog
+import re.muwmix.yuma.ui.component.YumaChip
+import re.muwmix.yuma.ui.main.LocalDatabase
 import re.muwmix.yuma.ui.scaffold.BindHeaderScroll
 import re.muwmix.yuma.utils.rememberEnumPreference
 import re.muwmix.yuma.utils.rememberPreference
 
+/** Pedidos da barra do topo, guardados na entrada da Biblioteca na pilha de navegação. */
+internal const val LIBRARY_SEARCH_KEY = "librarySearch"
+internal const val LIBRARY_CREATE_PLAYLIST_KEY = "libraryCreatePlaylist"
+private const val SCROLL_TO_TOP_KEY = "scrollToTop"
+
+internal enum class LibraryPage(
+    @param:StringRes val labelRes: Int,
+) {
+    ALL(R.string.library_filter_everything),
+    PLAYLISTS(R.string.playlists),
+    ALBUMS(R.string.albums),
+    ARTISTS(R.string.artists),
+    SONGS(R.string.songs),
+    FOR_YOU(R.string.library_filter_for_you),
+}
+
+/** Página que corresponde ao "filtro padrão" escolhido em Configurações > Aparência. */
+internal fun LibraryFilter.toPage(): LibraryPage =
+    when (this) {
+        LibraryFilter.LIBRARY -> LibraryPage.ALL
+        LibraryFilter.PLAYLISTS, LibraryFilter.SPOTIFY -> LibraryPage.PLAYLISTS
+        LibraryFilter.ALBUMS -> LibraryPage.ALBUMS
+        LibraryFilter.ARTISTS -> LibraryPage.ARTISTS
+        LibraryFilter.SONGS -> LibraryPage.SONGS
+    }
+
 @Composable
 fun LibraryScreen(
     navController: NavController,
+    savedStateHandle: SavedStateHandle,
     scrollBehavior: TopAppBarScrollBehavior? = null,
 ) {
-    val defaultFilter by rememberEnumPreference(ChipSortTypeKey, LibraryFilter.LIBRARY)
     val database = LocalDatabase.current
-    val (selectedTagIds, onSelectedTagIdsChange) = rememberPlaylistTagFilterState(database)
-    val allTags by database.allTags().collectAsStateWithLifecycle(initialValue = emptyList())
-    val (showTagsInLibrary) = rememberPreference(ShowTagsInLibraryKey, defaultValue = true)
-    var showTagsManagementDialog by rememberSaveable { mutableStateOf(false) }
-    val activeSelectedTagIds = if (showTagsInLibrary) selectedTagIds else emptySet()
-    val libraryFilters =
-        remember {
-            listOf(
-                LibraryFilter.LIBRARY,
-                LibraryFilter.PLAYLISTS,
-                LibraryFilter.ARTISTS,
-                LibraryFilter.ALBUMS,
-            )
-        }
+    val scope = rememberCoroutineScope()
+    val defaultFilter by rememberEnumPreference(ChipSortTypeKey, LibraryFilter.LIBRARY)
+    val pagerState = rememberPagerState(initialPage = defaultFilter.toPage().ordinal) { LibraryPage.entries.size }
+    val currentPage = LibraryPage.entries[pagerState.currentPage]
 
-    if (showTagsManagementDialog) {
-        TagsManagementDialog(
-            onDismiss = { showTagsManagementDialog = false },
-        )
+    // Só quando a preferência muda: voltar de um álbum tem de cair na página de onde se saiu.
+    var appliedDefault by rememberSaveable { mutableStateOf(defaultFilter.name) }
+    LaunchedEffect(defaultFilter) {
+        if (appliedDefault != defaultFilter.name) {
+            appliedDefault = defaultFilter.name
+            pagerState.scrollToPage(defaultFilter.toPage().ordinal)
+        }
     }
 
-    val pagerState =
-        rememberPagerState(
-            initialPage = libraryFilters.indexOf(defaultFilter).coerceAtLeast(0),
-        ) { libraryFilters.size }
+    val scrollToTop by savedStateHandle.getStateFlow(SCROLL_TO_TOP_KEY, false).collectAsStateWithLifecycle()
+    var scrollSignal by remember { mutableIntStateOf(0) }
+    LaunchedEffect(scrollToTop) {
+        if (scrollToTop) {
+            scrollSignal++
+            savedStateHandle[SCROLL_TO_TOP_KEY] = false
+        }
+    }
 
-    val coroutineScope = rememberCoroutineScope()
+    val isSearching by savedStateHandle.getStateFlow(LIBRARY_SEARCH_KEY, false).collectAsStateWithLifecycle()
+    var searchText by rememberSaveable { mutableStateOf("") }
+    val query = if (isSearching) searchText else ""
+    // "Para você" não é uma lista de nomes: a busca começa em "Tudo".
+    LaunchedEffect(isSearching) {
+        if (isSearching && currentPage == LibraryPage.FOR_YOU) pagerState.scrollToPage(LibraryPage.ALL.ordinal)
+    }
+    val closeSearch = {
+        searchText = ""
+        savedStateHandle[LIBRARY_SEARCH_KEY] = false
+    }
 
-    val currentFilter = libraryFilters.getOrElse(pagerState.currentPage) { LibraryFilter.LIBRARY }
+    val isCreating by savedStateHandle.getStateFlow(LIBRARY_CREATE_PLAYLIST_KEY, false).collectAsStateWithLifecycle()
+    if (isCreating) {
+        CreatePlaylistDialog(onDismiss = { savedStateHandle[LIBRARY_CREATE_PLAYLIST_KEY] = false })
+    }
+
+    val (showTags) = rememberPreference(ShowTagsInLibraryKey, defaultValue = true)
+    val (selectedTagIds, onSelectedTagIdsChange) = rememberPlaylistTagFilterState(database)
+    val allTags by remember(database) { database.allTags() }.collectAsStateWithLifecycle(initialValue = emptyList())
+    var isManagingTags by rememberSaveable { mutableStateOf(false) }
+    if (isManagingTags) TagsManagementDialog(onDismiss = { isManagingTags = false })
 
     BindHeaderScroll(
         connection = scrollBehavior?.nestedScrollConnection,
@@ -109,222 +139,79 @@ fun LibraryScreen(
         progressProvider = { 0f },
     )
 
-    Box(
-        modifier = Modifier.fillMaxSize(),
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.statusBars)
+            .padding(top = AppBarHeight),
     ) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.statusBars)
-                    .padding(top = AppBarHeight),
-        ) {
-            LaunchedEffect(defaultFilter, libraryFilters) {
-                val selectedPage = libraryFilters.indexOf(defaultFilter).coerceAtLeast(0)
-                if (pagerState.currentPage != selectedPage) {
-                    pagerState.scrollToPage(selectedPage)
-                }
-            }
-
-            LibraryFilterChipBar(
-                selected = currentFilter,
-                onSelected = { filter ->
-                    val page = libraryFilters.indexOf(filter)
-                    if (page >= 0) {
-                        coroutineScope.launch {
-                            pagerState.animateScrollToPage(page)
-                        }
-                    }
-                },
-                chips = libraryFilters,
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 8.dp),
+        if (isSearching) {
+            LibrarySearchField(
+                text = searchText,
+                hint = stringResource(R.string.library_search_hint),
+                onTextChange = { searchText = it },
+                onClose = closeSearch,
             )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            HorizontalPager(
-                state = pagerState,
-                modifier =
-                    Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-            ) { page ->
-                when (libraryFilters.getOrElse(page) { LibraryFilter.LIBRARY }) {
-                    LibraryFilter.LIBRARY -> {
-                        LibraryMixScreen(
-                            navController = navController,
-                            filterContent =
-                                if (showTagsInLibrary) {
-                                    {
-                                        PlaylistTagFilterRow(
-                                            tags = allTags,
-                                            selectedTagIds = selectedTagIds,
-                                            onSelectedTagIdsChange = onSelectedTagIdsChange,
-                                            onManageTagsClick = { showTagsManagementDialog = true },
-                                        )
-                                    }
-                                } else {
-                                    null
-                                },
-                            selectedTagIds = activeSelectedTagIds,
-                            onTabSelected = { targetFilter ->
-                                coroutineScope.launch {
-                                    val targetPage = libraryFilters.indexOf(targetFilter)
-                                    pagerState.animateScrollToPage(targetPage.takeIf { it >= 0 } ?: 0)
-                                }
+        }
+        LibraryPageChips(
+            selected = currentPage,
+            onSelect = { page -> scope.launch { pagerState.animateScrollToPage(page.ordinal) } },
+        )
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+        ) { index ->
+            when (LibraryPage.entries[index]) {
+                LibraryPage.ALL -> LibraryAllPage(navController, query, scrollSignal)
+                LibraryPage.PLAYLISTS ->
+                    LibraryPlaylistsPage(
+                        navController = navController,
+                        query = query,
+                        scrollSignal = scrollSignal,
+                        tags =
+                            if (showTags) {
+                                LibraryTagFilter(
+                                    all = allTags,
+                                    selectedIds = selectedTagIds,
+                                    onSelectedChange = onSelectedTagIdsChange,
+                                    onManage = { isManagingTags = true },
+                                )
+                            } else {
+                                null
                             },
-                        )
-                    }
-
-                    LibraryFilter.PLAYLISTS -> {
-                        LibraryPlaylistsScreen(
-                            navController = navController,
-                            filterContent =
-                                if (showTagsInLibrary) {
-                                    {
-                                        PlaylistTagFilterRow(
-                                            tags = allTags,
-                                            selectedTagIds = selectedTagIds,
-                                            onSelectedTagIdsChange = onSelectedTagIdsChange,
-                                            onManageTagsClick = { showTagsManagementDialog = true },
-                                        )
-                                    }
-                                } else {
-                                    null
-                                },
-                            selectedTagIds = activeSelectedTagIds,
-                        )
-                    }
-
-                    LibraryFilter.ARTISTS -> {
-                        LibraryArtistsScreen(
-                            navController = navController,
-                            onDeselect = {
-                                coroutineScope.launch {
-                                    pagerState.animateScrollToPage(0)
-                                }
-                            },
-                        )
-                    }
-
-                    LibraryFilter.ALBUMS -> {
-                        LibraryAlbumsScreen(
-                            navController = navController,
-                            onDeselect = {
-                                coroutineScope.launch {
-                                    pagerState.animateScrollToPage(0)
-                                }
-                            },
-                        )
-                    }
-
-                    else -> Unit
-                }
+                    )
+                LibraryPage.ALBUMS -> LibraryAlbumsPage(navController, query, scrollSignal)
+                LibraryPage.ARTISTS -> LibraryArtistsPage(navController, query, scrollSignal)
+                LibraryPage.SONGS -> LibrarySongsPage(navController, query, scrollSignal)
+                LibraryPage.FOR_YOU -> LibraryForYouPage(navController, scrollSignal)
             }
         }
     }
 }
 
 @Composable
-private fun PlaylistTagFilterRow(
-    tags: List<TagEntity>,
-    selectedTagIds: Set<String>,
-    onSelectedTagIdsChange: (Set<String>) -> Unit,
-    onManageTagsClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+private fun LibraryPageChips(selected: LibraryPage, onSelect: (LibraryPage) -> Unit) {
+    val listState = rememberLazyListState()
+    LaunchedEffect(selected) { listState.animateScrollToItem((selected.ordinal - 1).coerceAtLeast(0)) }
     LazyRow(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .padding(vertical = 4.dp),
-        contentPadding = PaddingValues(horizontal = 24.dp),
+        state = listState,
+        contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 4.dp),
     ) {
-        item(key = "all_playlist_tags", contentType = "playlist_tag_filter_action") {
-            PlaylistTagFilterChip(
-                label = stringResource(R.string.filter_all),
-                selected = selectedTagIds.isEmpty(),
-                iconRes = R.drawable.filter_alt,
-                onClick = { onSelectedTagIdsChange(emptySet()) },
-            )
-        }
-
-        items(
-            items = tags,
-            key = TagEntity::id,
-            contentType = { "playlist_tag_filter" },
-        ) { tag ->
-            PlaylistTagFilterChip(
-                label = tag.name,
-                selected = tag.id in selectedTagIds,
-                accentColor =
-                    remember(tag.color) {
-                        runCatching { Color(tag.color.toColorInt()) }.getOrDefault(Color.Unspecified)
-                    },
-                onClick = {
-                    val nextSelection =
-                        if (tag.id in selectedTagIds) {
-                            selectedTagIds - tag.id
-                        } else {
-                            selectedTagIds + tag.id
-                        }
-                    onSelectedTagIdsChange(nextSelection)
-                },
-            )
-        }
-
-        item(key = "manage_playlist_tags", contentType = "playlist_tag_filter_action") {
-            PlaylistTagFilterChip(
-                label = stringResource(R.string.manage_tags),
-                selected = false,
-                iconRes = R.drawable.add,
-                onClick = onManageTagsClick,
+        items(LibraryPage.entries, key = { it.name }) { page ->
+            YumaChip(
+                label = stringResource(page.labelRes),
+                selected = page == selected,
+                onClick = { onSelect(page) },
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .semantics { this.selected = page == selected },
             )
         }
     }
-}
-
-@Composable
-private fun PlaylistTagFilterChip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    iconRes: Int? = null,
-    accentColor: Color = MaterialTheme.colorScheme.primary,
-) {
-    val resolvedAccentColor =
-        if (accentColor == Color.Unspecified) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            accentColor
-        }
-    YumaChip(
-        label = label,
-        selected = selected,
-        onClick = onClick,
-        modifier = modifier,
-        leadingIcon = {
-            if (iconRes != null) {
-                Icon(
-                    painter = painterResource(id = iconRes),
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-            } else {
-                Box(
-                    modifier =
-                        Modifier
-                            .size(10.dp)
-                            .clip(CircleShape)
-                            .background(if (selected) LocalContentColor.current else resolvedAccentColor),
-                )
-            }
-        },
-    )
 }

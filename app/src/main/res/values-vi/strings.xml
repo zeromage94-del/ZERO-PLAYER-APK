@@ -36,23 +36,13 @@
     <string name="filter_community_playlists">Danh sách phát từ cộng đồng</string>
     <string name="filter_featured_playlists">Danh sách phát nổi bật</string>
     <string name="no_results_found">Không tìm thấy kết quả</string>
-    <string name="library_playlists_subtitle">Tất cả danh sách phát của bạn, được sắp xếp gọn gàng</string>
-    <string name="library_artists_subtitle">Tất cả nghệ sĩ của bạn, tập trung một chỗ</string>
-    <string name="library_albums_subtitle">Tất cả album của bạn, được sắp xếp đẹp mắt</string>
     <string name="play_all">Phát tất cả</string>
-    <string name="offline_shortcut">Ngoại tuyến</string>
     <string name="cached">Đã lưu bộ nhớ đệm</string>
     <string name="local_files">Tệp cục bộ</string>
-    <string name="downloaded_desc">Đã tải xuống</string>
     <string name="instant_playback">Phát ngay lập tức</string>
-    <string name="on_device">Trên thiết bị</string>
     <string name="recently_played">Đã phát gần đây</string>
     <string name="top_mixes">Tổng hợp hàng đầu cho bạn</string>
-    <string name="your_playlists">Danh sách phát của bạn</string>
     <string name="see_all">Xem tất cả</string>
-    <string name="your_artists">Nghệ sĩ của bạn</string>
-    <string name="newest_first">Mới nhất trước</string>
-    <string name="oldest_first">Cũ nhất trước</string>
     <string name="sort_a_to_z">A → Z</string>
     <string name="sort_z_to_a">Z → A</string>
     <string name="sort_artist">Nghệ sĩ</string>
@@ -60,7 +50,6 @@
     <string name="recently_added">Mới thêm gần đây</string>
     <string name="sort_descending">Sắp xếp giảm dần</string>
     <string name="sort_ascending">Sắp xếp tăng dần</string>
-    <string name="more_playlists_desc">Thêm Danh sách phát</string>
     <string name="more_label">Thêm</string>
     <string name="tracks_count_label">Số lượng bài hát</string>
     <string name="recently_updated">Cập nhật gần đây</string>
@@ -69,24 +58,10 @@
     <string name="grid_view">Xem dạng lưới</string>
     <string name="personal_label">Cá nhân</string>
     <string name="youtube_synced">Đã đồng bộ YouTube</string>
-    <string name="options_label">Tùy chọn</string>
-    <string name="top_artist_badge">NGHỆ SĨ HÀNG ĐẦU</string>
-    <string name="no_artist_yet">Chưa có nghệ sĩ</string>
-    <string name="total_label">tổng cộng</string>
-    <string name="most_tracks">Nhiều bài hát nhất</string>
-    <string name="least_tracks">Ít bài hát nhất</string>
     <string name="play_time">Thời lượng phát</string>
-    <string name="subscribed_only">Đã đăng ký</string>
-    <string name="all_artists_filter">Tất cả nghệ sĩ</string>
     <string name="artist_subtitle">Nghệ sĩ</string>
-    <string name="recently_played_artists">Nghệ sĩ đã phát gần đây</string>
-    <string name="newest_year">Năm mới nhất</string>
-    <string name="oldest_year">Năm cũ nhất</string>
-    <string name="longest_duration">Thời lượng dài nhất</string>
-    <string name="shortest_duration">Thời lượng ngắn nhất</string>
     <string name="year_sort">Năm</string>
     <string name="duration_sort">Thời lượng</string>
-    <string name="featured_album_badge">ALBUM NỔI BẬT</string>
     <string name="other_versions">Phiên bản khác</string>
     <string name="liked_songs">Bài hát đã thích</string>
     <string name="downloaded_songs">Bài hát đã tải xuống</string>
@@ -156,9 +131,6 @@
     </plurals>
     <plurals name="n_album">
         <item quantity="other">%d album</item>
-    </plurals>
-    <plurals name="n_playlist">
-        <item quantity="other">%d danh sách phát</item>
     </plurals>
     <string name="added_to_playlist">Đã thêm vào %s</string>
     <string name="added_n_songs_to_playlist">Đã thêm %1$d bài hát vào %2$s</string>

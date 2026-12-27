@@ -47,8 +47,8 @@ fun NavGraphBuilder.navigationBuilder(
         HomeTab(navController, homeScrollConnection)
     }
 
-    yumaComposable(Screens.Library.route) {
-        LibraryScreen(navController, scrollBehavior = scrollBehavior)
+    yumaComposable(Screens.Library.route) { entry ->
+        LibraryScreen(navController, entry.savedStateHandle, scrollBehavior = scrollBehavior)
     }
     yumaComposable(Screens.Search.route) {
         SearchScreen(

@@ -37,16 +37,10 @@
     <string name="filter_featured_playlists">注目のプレイリスト</string>
     <string name="no_results_found">結果が見つからない</string>
     <string name="top_results">上位の結果</string>
-    <string name="library_playlists_subtitle">プレイリストをまとめて整理</string>
-    <string name="library_artists_subtitle">すべてのアーティストをここにまとめる</string>
-    <string name="library_albums_subtitle">すべてのアルバムをきれいに整理</string>
     <string name="play_all">すべて再生</string>
-    <string name="offline_shortcut">オフライン</string>
     <string name="cached">キャッシュ済み</string>
     <string name="local_files">ローカルファイル</string>
-    <string name="downloaded_desc">ダウンロード済み</string>
     <string name="instant_playback">すぐ再生</string>
-    <string name="on_device">端末内</string>
     <string name="recently_played">最近再生</string>
     <string name="top_mixes">おすすめミックス</string>
     <string name="library_top_mixes_loading">AIミックスを準備中…</string>
@@ -58,11 +52,7 @@
     <string name="library_top_mixes_no_recent_history">もっと曲を聴いてから更新すると、最近の履歴からAIミックスを作れる。</string>
     <string name="library_top_mixes_no_valid_mixes">最近の履歴から再生できるミックスをAIが返さなかった。</string>
     <string name="library_top_mixes_failed">トップミックスの作成に失敗</string>
-    <string name="your_playlists">自分のプレイリスト</string>
     <string name="see_all">すべて見る</string>
-    <string name="your_artists">自分のアーティスト</string>
-    <string name="newest_first">新しい順</string>
-    <string name="oldest_first">古い順</string>
     <string name="sort_a_to_z">A → Z</string>
     <string name="sort_z_to_a">Z → A</string>
     <string name="sort_artist">アーティスト</string>
@@ -70,7 +60,6 @@
     <string name="recently_added">最近追加</string>
     <string name="sort_descending">降順で並べ替え</string>
     <string name="sort_ascending">昇順で並べ替え</string>
-    <string name="more_playlists_desc">さらにプレイリスト</string>
     <string name="more_label">もっと</string>
     <string name="tracks_count_label">曲数</string>
     <string name="recently_updated">最近更新</string>
@@ -79,24 +68,10 @@
     <string name="grid_view">グリッド表示</string>
     <string name="personal_label">個人用</string>
     <string name="youtube_synced">YouTube同期済み</string>
-    <string name="options_label">オプション</string>
-    <string name="top_artist_badge">トップアーティスト</string>
-    <string name="no_artist_yet">アーティストはまだない</string>
-    <string name="total_label">合計</string>
-    <string name="most_tracks">曲数が多い順</string>
-    <string name="least_tracks">曲数が少ない順</string>
     <string name="play_time">再生時間</string>
-    <string name="subscribed_only">登録済みのみ</string>
-    <string name="all_artists_filter">すべてのアーティスト</string>
     <string name="artist_subtitle">アーティスト</string>
-    <string name="recently_played_artists">最近再生したアーティスト</string>
-    <string name="newest_year">新しい年順</string>
-    <string name="oldest_year">古い年順</string>
-    <string name="longest_duration">長い順</string>
-    <string name="shortest_duration">短い順</string>
     <string name="year_sort">年</string>
     <string name="duration_sort">長さ</string>
-    <string name="featured_album_badge">注目アルバム</string>
     <string name="other_versions">別バージョン</string>
     <string name="liked_songs">高評価した曲</string>
     <string name="downloaded_songs">ダウンロード済みの曲</string>
@@ -197,9 +172,6 @@
     </plurals>
     <plurals name="n_album">
         <item quantity="other">%d枚のアルバム</item>
-    </plurals>
-    <plurals name="n_playlist">
-        <item quantity="other">%d個のプレイリスト</item>
     </plurals>
     <string name="added_to_playlist">%sに追加した</string>
     <string name="added_n_songs_to_playlist">%1$d曲を%2$sに追加した</string>

@@ -900,6 +900,14 @@ interface SongDao {
     @Query("SELECT * FROM song WHERE isLocal = 1 ORDER BY title COLLATE NOCASE, id")
     fun localSongs(): Flow<List<Song>>
 
+    @Query("SELECT COUNT(1) FROM song WHERE isLocal = 1")
+    fun localSongsCount(): Flow<Int>
+
+    /** Tudo que pertence à biblioteca: salvo, curtido, baixado ou achado no aparelho. */
+    @Transaction
+    @Query("SELECT * FROM song WHERE inLibrary IS NOT NULL OR liked != 0 OR dateDownload IS NOT NULL OR isLocal = 1")
+    fun librarySongs(): Flow<List<Song>>
+
     @Query("SELECT id FROM song WHERE isLocal = 1")
     suspend fun localSongIds(): List<String>
 

@@ -48,16 +48,10 @@
     <string name="filter_featured_playlists">Polecane playlisty</string>
     <string name="no_results_found">Brak wyników</string>
     <string name="top_results">Najlepsze wyniki</string>
-    <string name="library_playlists_subtitle">Wszystkie twoje playlisty w jednym miejscu</string>
-    <string name="library_artists_subtitle">Wszyscy twoi wykonawcy w jednym miejscu</string>
-    <string name="library_albums_subtitle">Wszystkie albumy, pod twoją ręką</string>
     <string name="play_all">Odtwórz wszystkie</string>
-    <string name="offline_shortcut">Offline</string>
     <string name="cached">W pamięci podręcznej</string>
     <string name="local_files">Pliki lokalne</string>
-    <string name="downloaded_desc">Pobrane</string>
     <string name="instant_playback">Natychmiastowe odtwarzanie</string>
-    <string name="on_device">Na urządzeniu</string>
     <string name="recently_played">Ostatnio odtwarzane</string>
     <string name="top_mixes">Top miksy dla Ciebie</string>
     <string name="library_top_mixes_loading">Przygotowywanie twoich miksów AI…</string>
@@ -69,11 +63,7 @@
     <string name="library_top_mixes_no_recent_history">Aby zbudować AI miksy z historii ostatnio odtwarzanych, odtwórz więcej piosenek i odśwież aplikację.</string>
     <string name="library_top_mixes_no_valid_mixes">Nie udało się utworzyć żadnych miksów z twojej historii słuchania.</string>
     <string name="library_top_mixes_failed">Nie udało się stworzyć top miksów</string>
-    <string name="your_playlists">Twoje playlisty</string>
     <string name="see_all">Zobacz wszystko</string>
-    <string name="your_artists">Twoi wykonawcy</string>
-    <string name="newest_first">Od najnowszych</string>
-    <string name="oldest_first">Od najstarszych</string>
     <string name="sort_a_to_z">A → Z</string>
     <string name="sort_z_to_a">Z → A</string>
     <string name="sort_artist">Wykonawca</string>
@@ -81,7 +71,6 @@
     <string name="recently_added">Ostatnio dodane</string>
     <string name="sort_descending">Sortuj malejąco</string>
     <string name="sort_ascending">Sortuj rosnąco</string>
-    <string name="more_playlists_desc">Więcej playlist</string>
     <string name="more_label">Więcej</string>
     <string name="tracks_count_label">Liczba utworów</string>
     <string name="recently_updated">Ostatnio zaktualizowane</string>
@@ -90,21 +79,10 @@
     <string name="grid_view">Widok siatki</string>
     <string name="personal_label">Osobiste</string>
     <string name="youtube_synced">Zsynchronizowano z Youtube</string>
-    <string name="options_label">Opcje</string>
-    <string name="top_artist_badge">TOP WYKONAWCY</string>
-    <string name="no_artist_yet">Brak wykonawców</string>
-    <string name="total_label">razem</string>
     <string name="play_time">Czas odtwarzania</string>
-    <string name="all_artists_filter">Wszyscy wykonawcy</string>
     <string name="artist_subtitle">Wykonawca</string>
-    <string name="recently_played_artists">Ostatnio słuchani wykonawcy</string>
-    <string name="newest_year">Najnowszy rok</string>
-    <string name="oldest_year">Najstarszy rok</string>
-    <string name="longest_duration">Najdłuższy</string>
-    <string name="shortest_duration">Najkrótszy</string>
     <string name="year_sort">Rok</string>
     <string name="duration_sort">Długość trwania</string>
-    <string name="featured_album_badge">WYRÓŻNIONY ALBUM</string>
     <string name="other_versions">Inne wersje</string>
     <string name="liked_songs">Polubione utwory</string>
     <string name="downloaded_songs">Pobrane utwory</string>
@@ -113,9 +91,6 @@
     <string name="change_playlist_cover">Zmień okładkę playlisty</string>
     <string name="retry">Spróbuj ponownie</string>
     <string name="radio">Radio</string>
-    <string name="most_tracks">Najwięcej utworów</string>
-    <string name="least_tracks">Najmniej utworów</string>
-    <string name="subscribed_only">Tylko zasubskrybowani</string>
     <string name="shuffle">Losuj</string>
     <string name="reset">Reset</string>
     <string name="details">Szczegóły</string>
@@ -205,12 +180,6 @@
         <item quantity="few">%d albumy</item>
         <item quantity="many">%d albumów</item>
         <item quantity="other">%d albumów</item>
-    </plurals>
-    <plurals name="n_playlist">
-        <item quantity="one">%d playlista</item>
-        <item quantity="few">%d playlisty</item>
-        <item quantity="many">%d playlist</item>
-        <item quantity="other">%d playlist</item>
     </plurals>
     <string name="added_to_playlist">Dodano do %s</string>
     <string name="added_n_songs_to_playlist">Dodano %1$d utworów do %2$s</string>

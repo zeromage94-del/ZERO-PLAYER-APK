@@ -48,9 +48,15 @@ import timber.log.Timber
 /**
  * Botão "Excluir duplicatas" de Arquivos locais: procura a mesma música em TODAS as pastas de música do
  * aparelho, mostra o que fica e o que sai e só apaga depois da confirmação. [onFinished] varre de novo.
+ * [trigger] desenha o que inicia a busca; o padrão é um botão de ícone.
  */
 @Composable
-fun LocalDuplicatesAction(onFinished: () -> Unit) {
+fun LocalDuplicatesAction(
+    onFinished: () -> Unit,
+    trigger: @Composable (isBusy: Boolean, onStart: () -> Unit) -> Unit = { isBusy, onStart ->
+        DuplicatesIconButton(isBusy, onStart)
+    },
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val downloadUtil = LocalDownloadUtil.current
@@ -104,32 +110,20 @@ fun LocalDuplicatesAction(onFinished: () -> Unit) {
             work { finish(files) }
         }
 
-    IconButton(
-        enabled = !busy,
-        onClick = {
-            work {
-                val found = cleaner.localDuplicates()
-                // Ao vivo/acústicas das pastas do app saem também: fica só a gravação original.
-                // external e external_primary apontam o mesmo arquivo: compara pela chave canônica.
-                val inGroups = found.flatMap { it.extras }.mapTo(HashSet()) { LibraryCheck.canonicalMediaKey(it.uri.toString()) }
-                val live = cleaner.liveOrAcousticVersions().filter { LibraryCheck.canonicalMediaKey(it.uri.toString()) !in inGroups }
-                busy = false
-                if (found.isEmpty() && live.isEmpty()) {
-                    Toast.makeText(context, R.string.cleanup_copies_none, Toast.LENGTH_SHORT).show()
-                } else {
-                    versions = live
-                    copies = found
-                }
+    trigger(busy) {
+        work {
+            val found = cleaner.localDuplicates()
+            // Ao vivo/acústicas das pastas do app saem também: fica só a gravação original.
+            // external e external_primary apontam o mesmo arquivo: compara pela chave canônica.
+            val inGroups = found.flatMap { it.extras }.mapTo(HashSet()) { LibraryCheck.canonicalMediaKey(it.uri.toString()) }
+            val live = cleaner.liveOrAcousticVersions().filter { LibraryCheck.canonicalMediaKey(it.uri.toString()) !in inGroups }
+            busy = false
+            if (found.isEmpty() && live.isEmpty()) {
+                Toast.makeText(context, R.string.cleanup_copies_none, Toast.LENGTH_SHORT).show()
+            } else {
+                versions = live
+                copies = found
             }
-        },
-    ) {
-        if (busy) {
-            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-        } else {
-            Icon(
-                painter = painterResource(R.drawable.manage_search),
-                contentDescription = stringResource(R.string.cleanup_copies),
-            )
         }
     }
 
@@ -153,5 +147,19 @@ fun LocalDuplicatesAction(onFinished: () -> Unit) {
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun DuplicatesIconButton(isBusy: Boolean, onStart: () -> Unit) {
+    IconButton(enabled = !isBusy, onClick = onStart) {
+        if (isBusy) {
+            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+        } else {
+            Icon(
+                painter = painterResource(R.drawable.manage_search),
+                contentDescription = stringResource(R.string.cleanup_copies),
+            )
+        }
     }
 }

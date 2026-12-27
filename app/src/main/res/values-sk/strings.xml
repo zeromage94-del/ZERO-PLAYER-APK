@@ -43,18 +43,11 @@
     <string name="filter_featured_playlists">Odporúčané playlisty</string>
     <string name="no_results_found">Nenašli sa žiadne výsledky</string>
     <string name="top_results">Top výsledky</string>
-    <string name="library_playlists_subtitle">Všetky vaše zoznamy skladieb, zoradené pre vás</string>
-    <string name="library_artists_subtitle">Všetci vaši interpreti na jednom mieste</string>
-    <string name="library_albums_subtitle">Všetky vaše albumy, krásne usporiadané</string>
     <string name="play_all">Prehrať všetko</string>
-    <string name="offline_shortcut">Offline</string>
     <string name="cached">Vo vyrovnávacej pamäti</string>
     <string name="local_files">Lokálne súbory</string>
-    <string name="downloaded_desc">Stiahnuté</string>
-    <string name="shortest_duration">Najkratšie trvanie</string>
     <string name="year_sort">Rok</string>
     <string name="duration_sort">Trvanie</string>
-    <string name="featured_album_badge">ODPORÚČANÝ ALBUM</string>
     <string name="other_versions">Ostatné verzie</string>
     <string name="liked_songs">Obľúbené pesničky</string>
     <string name="downloaded_songs">Stiahnuté skladby</string>
@@ -141,12 +134,6 @@
         <item quantity="many">%d albumov</item>
         <item quantity="other">%d albumov</item>
     </plurals>
-    <plurals name="n_playlist">
-        <item quantity="one">%d playlist</item>
-        <item quantity="few">%d playlisty</item>
-        <item quantity="many">%d playlistov</item>
-        <item quantity="other">%d playlistov</item>
-    </plurals>
     <string name="added_to_playlist">Pridané do %s</string>
     <string name="added_n_songs_to_playlist">Do %2$s bolo pridaných %1$d skladieb</string>
     <string name="added_to_n_playlists">Pridané do %d zoznamov skladieb</string>
@@ -167,10 +154,7 @@
     <string name="customize_theme_colors">Vyberte si farby motívu aplikácie</string>
     <string name="library_top_mixes_no_valid_mixes">AI nevrátila žiadne prehrávateľné mixy z vašej nedávnej histórie.</string>
     <string name="library_top_mixes_failed">Nepodarilo sa zostaviť najlepšie mixy</string>
-    <string name="your_playlists">Váš Playlist</string>
     <string name="see_all">Zobraziť všetko</string>
-    <string name="your_artists">Vaši Interpreti</string>
-    <string name="all_artists_filter">Všetci Interpreti</string>
     <string name="artist_subtitle">Interpret</string>
     <string name="cancel_button">Zrušiť</string>
     <string name="custom">Vlastné</string>
@@ -185,7 +169,6 @@
     <string name="flac_quality_cd">CD (16-bit / 44.1 kHz)</string>
     <string name="flac_quality_hi_res">Hi-Res (24-bit/96 kHz)</string>
     <string name="instant_playback">Instantný playback</string>
-    <string name="on_device">Na zariadení</string>
     <string name="recently_played">Nedávno Hrané</string>
     <string name="top_mixes">Top Mixy pre vás</string>
     <string name="library_top_mixes_loading">Pripravujeme vaše AI mixy..</string>
@@ -195,26 +178,17 @@
     <string name="library_top_mixes_ai_not_configured_desc">Integrácia AI je potrebná pred Zero Player môže stavať osobné top mixy.</string>
     <string name="library_top_mixes_no_recent_history_title">Zatiaľ žiadne posledné počúvanie mix</string>
     <string name="library_top_mixes_no_recent_history">Počúvať viac piesní, potom osviežiť budovať UI mixy z vašej nedávnej histórie.</string>
-    <string name="newest_first">Najnovší prvý</string>
-    <string name="oldest_first">Najstaršie prvý</string>
     <string name="sort_artist">Interpret</string>
     <string name="most_played_sort">Najviac prehratí</string>
     <string name="recently_added">Nedávno pridané</string>
     <string name="sort_descending">Zoradiť zostupne</string>
     <string name="sort_ascending">Zoradiť vzostupne</string>
-    <string name="more_playlists_desc">Viac playlistov</string>
     <string name="more_label">Viac</string>
     <string name="tracks_count_label">Počet trackov</string>
     <string name="recently_updated">Nedávno aktualizované</string>
     <string name="custom_order">Vlastné poradie</string>
     <string name="personal_label">Osobné</string>
     <string name="youtube_synced">YouTube synchronizovany</string>
-    <string name="options_label">Nastavenia</string>
-    <string name="top_artist_badge">TOP INTERPRET</string>
-    <string name="no_artist_yet">Zatiaľ žiadny interpret</string>
-    <string name="total_label">celkom</string>
-    <string name="most_tracks">Väčšina trackov</string>
-    <string name="least_tracks">Najmenej trackov</string>
     <string name="play_time">Doba prehravania</string>
     <string name="tempo_and_pitch">Tempo a Pitch</string>
     <string name="sort_by_create_date">Dátum pridania</string>
@@ -340,8 +314,6 @@
     <string name="lyrics">Text</string>
     <string name="refresh">Obnoviť</string>
     <string name="experiment_settings">Experimentálne nastavenia</string>
-    <string name="subscribed_only">Iba pre odberateľov</string>
-    <string name="recently_played_artists">Nedávno prehrávaní interpreti</string>
     <string name="sort_by_custom">Vlastné poradie</string>
     <string name="news">Novinky od vývojárov</string>
     <string name="sort_by_last_updated">Dátum aktualizácie</string>

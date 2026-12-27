@@ -108,10 +108,6 @@
         <item quantity="one">%d Album</item>
         <item quantity="other">%d Alben</item>
     </plurals>
-    <plurals name="n_playlist">
-        <item quantity="one">%d Wiedergabeliste</item>
-        <item quantity="other">%d Wiedergabelisten</item>
-    </plurals>
     <string name="playlist_synced">Playlist synchronisiert</string>
     <string name="undo">Rückgängig machen</string>
     <string name="lyrics_not_found">Songtext nicht gefunden</string>
@@ -242,10 +238,6 @@
     <string name="enable_unison_lyrics">Unison Songtexte aktivieren</string>
     <string name="low_data_mode_title">Datensparmodus</string>
     <string name="library_top_mixes_configure_ai">Konfiguriere KI</string>
-    <string name="library_albums_subtitle">Alle Alben, wundervoll organisiert</string>
-    <string name="your_artists">Deine Künstler</string>
-    <string name="newest_first">Neuste zuerst</string>
-    <string name="oldest_first">Älteste zuerst</string>
     <string name="sort_a_to_z">A → Z</string>
     <string name="sort_z_to_a">Z → A</string>
     <string name="sort_artist">Künstler</string>
@@ -253,7 +245,6 @@
     <string name="recently_added">Kürzlich hinzugefügt</string>
     <string name="sort_descending">Absteigend sortieren</string>
     <string name="sort_ascending">Aufsteigend sortieren</string>
-    <string name="more_playlists_desc">Weitere Wiedergabelisten</string>
     <string name="more_label">Mehr</string>
     <string name="tracks_count_label">Titelanzahl</string>
     <string name="recently_updated">Kürzlich aktualisiert</string>
@@ -261,15 +252,12 @@
     <string name="list_view">Listenansicht</string>
     <string name="personal_label">Persönlich</string>
     <string name="youtube_synced">Mit YouTube synchronisiert</string>
-    <string name="options_label">Optionen</string>
     <string name="sort_order_ascending">Aufsteigend</string>
     <string name="sort_order_descending">Absteigend</string>
     <string name="no_matching_playlists">Keine übereinstimmende Playlist</string>
     <string name="error_malformed_stream">Quellenfehler</string>
     <string name="disable_animations">Animationen deaktivieren</string>
     <string name="disable_animations_desc">Die meisten Appanimationen deaktivieren. Für Low-end-Geräte empfohlen</string>
-    <string name="library_playlists_subtitle">All deine Playlisten, für dich organisiert</string>
-    <string name="library_artists_subtitle">All deine Künstler an einem Platz</string>
     <string name="onboarding_permission_audio_settings_title">Audioeinstellungen und Vibration</string>
     <string name="instant_playback">Sofortige Wiedergabe</string>
     <string name="internet_warning_doh">DNS über HTTPS funktioniert nur, wenn dein Land YouTube blockiert. Sollte YouTube aktiv deine Region blockieren, nutze bitte einen Proxy oder VPN.</string>
@@ -289,10 +277,7 @@
     <string name="stream_bypass_proxy_desc">Verwendt direkte IP-Adresse für die Stream-Wiedergabe, um eine IP-Diskrepanz zu vermeiden</string>
     <string name="remove_account">Konto entfernen</string>
     <string name="play_all">Spiele alle</string>
-    <string name="offline_shortcut">Offline</string>
     <string name="local_files">Lokale Dateien</string>
-    <string name="downloaded_desc">Heruntergeladen</string>
-    <string name="on_device">Auf dem Gerät</string>
     <string name="recently_played">Kürzlich gespielt</string>
     <string name="library_top_mixes_loading">Bereite deine KI-Mixe vor…</string>
     <string name="widget_pause">Pause</string>
@@ -430,25 +415,11 @@
     <string name="library_top_mixes_ai_not_configured_desc">KI-Integration ist erforderlich, bevor Zero Player personalisierte Top-Mixe erstellen kann.</string>
     <string name="library_top_mixes_no_valid_mixes">Die KI hat keine abspielbaren Mixe aus dem Wiedergabeverlauf zurückgegeben.</string>
     <string name="library_top_mixes_failed">Top-Mix Erstellung fehlgeschlagen</string>
-    <string name="your_playlists">Deine Wiedergabelisten</string>
     <string name="see_all">Zeige alle</string>
     <string name="grid_view">Rasteransicht</string>
-    <string name="top_artist_badge">TOP KÜNSTLER</string>
-    <string name="no_artist_yet">Noch kein Künstler</string>
-    <string name="total_label">gesamt</string>
-    <string name="all_artists_filter">Alle Künstler</string>
     <string name="artist_subtitle">Künstler</string>
     <string name="year_sort">Jahr</string>
     <string name="duration_sort">Dauer</string>
-    <string name="most_tracks">Die meisten Titel</string>
-    <string name="least_tracks">Die wenigsten Titel</string>
-    <string name="subscribed_only">Nur abonniert</string>
-    <string name="recently_played_artists">Kürzlich gespielte Künstler</string>
-    <string name="newest_year">Neuestes Jahr</string>
-    <string name="oldest_year">Ältestes Jahr</string>
-    <string name="longest_duration">Längste Dauer</string>
-    <string name="shortest_duration">Kürzeste Dauer</string>
-    <string name="featured_album_badge">AUSGEWÄHLTES ALBUM</string>
     <string name="source_flac">FLAC</string>
     <string name="flac_quality_cd">CD (16-bit/44.1 kHz)</string>
     <string name="flac_quality_hi_res">Hochaufl. (24-bit/96 kHz)</string>

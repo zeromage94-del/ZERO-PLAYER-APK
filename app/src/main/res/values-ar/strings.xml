@@ -120,14 +120,6 @@
         <item quantity="many">%d ألبوم</item>
         <item quantity="other">%d ألبوم</item>
     </plurals>
-    <plurals name="n_playlist">
-        <item quantity="zero">لا توجد قوائم تشغيل</item>
-        <item quantity="one">قائمة تشغيل واحدة</item>
-        <item quantity="two">قائمتا تشغيل</item>
-        <item quantity="few">%d قوائم تشغيل</item>
-        <item quantity="many">%d قائمة تشغيل</item>
-        <item quantity="other">%d قائمة تشغيل</item>
-    </plurals>
     <string name="added_to_playlist">تمت الإضافة إلى %s</string>
     <string name="added_n_songs_to_playlist">تمت إضافة %1$d أغنية إلى %2$s</string>
     <string name="added_to_n_playlists">تمت إضافته إلى %d قوائم التشغيل</string>
@@ -298,14 +290,9 @@
     <string name="playback_login_refresh_required">تحديث تسجيل الدخول إلى YouTube Music</string>
     <string name="playback_requires_youtube_music_login_refresh">قم بتحديث بيانات تسجيل الدخول الخاصة بك على YouTube Music، ثم عد إلى Zero Player</string>
     <string name="top_results">أفضل النتائج</string>
-    <string name="library_playlists_subtitle">كل قوائم التشغيل الخاصة بك ، مرتبة لأجلك</string>
-    <string name="library_artists_subtitle">كل فنانيك المفضلين ، في مكان واحد</string>
-    <string name="library_albums_subtitle">كل ألبوماتك ، مرتبة لأجلك</string>
     <string name="play_all">تشغيل الكل</string>
-    <string name="offline_shortcut">غير متصل بالإنترنت</string>
     <string name="cached">مخزن مؤقتًا</string>
     <string name="local_files">ملفات الجهاز</string>
-    <string name="downloaded_desc">تم تحميله</string>
     <string name="explore">تصفح</string>
     <string name="local_history">على الجهاز</string>
     <string name="remote_history">عن بعد</string>
@@ -439,7 +426,6 @@
     <string name="flac_download_quality">جودة FLAC (التنزيل)</string>
     <string name="folder_persist_failed">تعذّر حفظ إذن المجلد</string>
     <string name="instant_playback">تشغيل فوري</string>
-    <string name="on_device">على الجهاز</string>
     <string name="recently_played">شُغِّلت مؤخرًا</string>
     <string name="top_mixes">أفضل المزيجات لك</string>
     <string name="library_top_mixes_loading">جارٍ إعداد مزيجات الذكاء الاصطناعي…</string>
@@ -451,11 +437,7 @@
     <string name="library_top_mixes_no_recent_history">استمع إلى مزيد من الأغاني، ثم حدّث لإنشاء مزيجات بالذكاء الاصطناعي من سجلّك الحديث.</string>
     <string name="library_top_mixes_no_valid_mixes">لم يُرجع الذكاء الاصطناعي أي مزيجات قابلة للتشغيل من سجلّك الحديث.</string>
     <string name="library_top_mixes_failed">تعذّر إنشاء أفضل المزيجات</string>
-    <string name="your_playlists">قوائم التشغيل الخاصة بك</string>
     <string name="see_all">عرض الكل</string>
-    <string name="your_artists">الفنانون المفضلون لديك</string>
-    <string name="newest_first">الأحدث أولًا</string>
-    <string name="oldest_first">الأقدم أولًا</string>
     <string name="sort_a_to_z">A → Z</string>
     <string name="sort_z_to_a">Z → A</string>
     <string name="sort_artist">الفنان</string>
@@ -463,7 +445,6 @@
     <string name="recently_added">أُضيف مؤخرًا</string>
     <string name="sort_descending">ترتيب تنازلي</string>
     <string name="sort_ascending">ترتيب تصاعدي</string>
-    <string name="more_playlists_desc">مزيد من قوائم التشغيل</string>
     <string name="more_label">المزيد</string>
     <string name="tracks_count_label">عدد المقاطع</string>
     <string name="recently_updated">حُدِّث مؤخرًا</string>
@@ -472,24 +453,10 @@
     <string name="grid_view">عرض الشبكة</string>
     <string name="personal_label">شخصي</string>
     <string name="youtube_synced">متزامن مع YouTube</string>
-    <string name="options_label">خيارات</string>
-    <string name="top_artist_badge">أفضل فنان</string>
-    <string name="no_artist_yet">لا يوجد فنان بعد</string>
-    <string name="total_label">الإجمالي</string>
-    <string name="most_tracks">الأكثر مقاطع</string>
-    <string name="least_tracks">الأقل مقاطع</string>
     <string name="play_time">مدة التشغيل</string>
-    <string name="subscribed_only">المشترَك فقط</string>
-    <string name="all_artists_filter">كل الفنانين</string>
     <string name="artist_subtitle">فنان</string>
-    <string name="recently_played_artists">فنانون شُغِّلوا مؤخرًا</string>
-    <string name="newest_year">الأحدث سنةً</string>
-    <string name="oldest_year">الأقدم سنةً</string>
-    <string name="longest_duration">الأطول مدةً</string>
-    <string name="shortest_duration">الأقصر مدةً</string>
     <string name="year_sort">السنة</string>
     <string name="duration_sort">المدة</string>
-    <string name="featured_album_badge">ألبوم مميّز</string>
     <string name="change_playlist_cover">تغيير غلاف قائمة التشغيل</string>
     <string name="widget_pause">إيقاف مؤقت</string>
     <string name="widget_previous">السابق</string>

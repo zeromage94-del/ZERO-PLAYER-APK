@@ -46,16 +46,10 @@
     <string name="filter_featured_playlists">ഫീച്ചർ ചെയ്ത പ്ലേലിസ്റ്റുകൾ</string>
     <string name="no_results_found">ഫലങ്ങളൊന്നും കണ്ടെത്തിയില്ല</string>
     <string name="top_results">പ്രധാന ഫലങ്ങൾ</string>
-    <string name="library_playlists_subtitle">നിങ്ങളുടെ എല്ലാ പ്ലേലിസ്റ്റുകളും, നിങ്ങൾക്കായി ക്രമീകരിച്ചത്</string>
-    <string name="library_artists_subtitle">നിങ്ങളുടെ എല്ലാ ആർട്ടിസ്റ്റുകളും, ഒരിടത്ത്</string>
-    <string name="library_albums_subtitle">നിങ്ങളുടെ എല്ലാ ആൽബങ്ങളും, മനോഹരമായി ക്രമീകരിച്ചത്</string>
     <string name="play_all">എല്ലാം പ്ലേ ചെയ്യുക</string>
-    <string name="offline_shortcut">ഓഫ്‌ലൈൻ</string>
     <string name="cached">കാഷെ ചെയ്തവ</string>
     <string name="local_files">ലോക്കൽ ഫയലുകൾ</string>
-    <string name="downloaded_desc">ഡൗൺലോഡ് ചെയ്തവ</string>
     <string name="instant_playback">തൽക്ഷണ പ്ലേബാക്ക്</string>
-    <string name="on_device">ഉപകരണത്തിലുള്ളവ</string>
     <string name="recently_played">അടുത്തിടെ പ്ലേ ചെയ്തവ</string>
     <string name="top_mixes">നിങ്ങൾക്കായുള്ള മികച്ച മിക്സുകൾ</string>
     <string name="library_top_mixes_loading">നിങ്ങളുടെ AI മിക്സുകൾ തയ്യാറാക്കുന്നു…</string>
@@ -67,7 +61,5 @@
     <string name="library_top_mixes_no_recent_history">കൂടുതൽ പാട്ടുകൾ കേൾക്കുക, തുടർന്ന് നിങ്ങളുടെ അടുത്തിടെ കേട്ട ഹിസ്റ്ററിയിൽ നിന്ന് AI മിക്സുകൾ തയ്യാറാക്കാൻ പുതുക്കുക.</string>
     <string name="library_top_mixes_no_valid_mixes">നിങ്ങളുടെ ഹിസ്റ്ററിയിൽ നിന്ന് പ്ലേ ചെയ്യാവുന്ന മിക്സുകളൊന്നും AI നൽകിയില്ല.</string>
     <string name="library_top_mixes_failed">മികച്ച മിക്സുകൾ തയ്യാറാക്കാൻ കഴിഞ്ഞില്ല</string>
-    <string name="your_playlists">നിങ്ങളുടെ പ്ലേലിസ്റ്റുകൾ</string>
     <string name="see_all">എല്ലാം കാണുക</string>
-    <string name="your_artists">നിങ്ങളുടെ ആർട്ടിസ്റ്റുകൾ</string>
 </resources>

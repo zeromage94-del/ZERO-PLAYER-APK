@@ -191,3 +191,30 @@ internal fun DownloadLibraryUiModel.sortedBy(sort: DownloadLibrarySort): Downloa
         progressSections = progressSections.sortedSections(),
     )
 }
+
+/** As duas fontes numa lista só, na ordem escolhida. Empates mantêm a ordem de chegada. */
+internal fun downloadedItemsOf(
+    files: List<QobuzDownloadedItem>,
+    youtubeSongs: List<DownloadEntryUiModel>,
+    sort: DownloadLibrarySort,
+): List<DownloadedItem> {
+    val items = files.map(DownloadedItem::File) + youtubeSongs.map(DownloadedItem::YouTube)
+    val isDescending = sort.order == DownloadLibrarySortOrder.DESCENDING
+    return when (sort.field) {
+        DownloadLibrarySortField.DATE_MODIFIED ->
+            if (isDescending) items.sortedByDescending { it.addedAtMs } else items.sortedBy { it.addedAtMs }
+
+        DownloadLibrarySortField.NAME -> {
+            val byName = compareBy<DownloadedItem, String>(String.CASE_INSENSITIVE_ORDER) { it.title }
+            items.sortedWith(if (isDescending) byName.reversed() else byName)
+        }
+    }
+}
+
+internal fun DownloadLibraryScreenState.downloadedSongs(): List<DownloadEntryUiModel> =
+    (this as? DownloadLibraryScreenState.Success)
+        ?.library
+        ?.downloadedSections
+        ?.firstOrNull { it.mediaType == DownloadMediaType.SONG }
+        ?.entries
+        .orEmpty()
