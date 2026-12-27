@@ -7,5 +7,5 @@ class SplashShockwave(
     var radius: Float = 0f,
     var alpha: Float = 1f,
     var elapsedMs: Float = 0f,
-    var durationMs: Float = 680f,
+    var durationMs: Float = 460f,
 )

@@ -62,6 +62,7 @@ import re.muwmix.yuma.constants.AppBarHeight
 import re.muwmix.yuma.ui.component.YumaChip
 import re.muwmix.yuma.ui.component.quality.AudioQuality
 import re.muwmix.yuma.ui.component.quality.ZeroQualityBadge
+import re.muwmix.yuma.ui.component.rememberLargeCoverRequest
 import re.muwmix.yuma.ui.component.shimmer.ListItemPlaceHolder
 import re.muwmix.yuma.ui.component.shimmer.ShimmerHost
 import re.muwmix.yuma.ui.screens.collection.CollectionActions
@@ -75,7 +76,7 @@ import re.muwmix.yuma.utils.joinByBullet
 private val MinPhotoHeight = 200.dp
 private val MaxPhotoHeight = 420.dp
 private val ActionsMaxWidth = 480.dp
-private const val PHOTO_WIDTH_PX = 1440
+private const val PHOTO_WIDTH_PX = 1080
 
 // Altura sobre largura das fotos do YouTube Music (2048 x 853). Pedir menos que isso faz o servidor cortar pelo meio.
 private const val PHOTO_MIN_RATIO = 0.42f
@@ -155,7 +156,9 @@ private fun ArtistPhoto(
             )
         } else {
             AsyncImage(
-                model = photoUrl.resize(PHOTO_WIDTH_PX, (PHOTO_WIDTH_PX * maxOf(height / width, PHOTO_MIN_RATIO)).roundToInt(), smartCrop = false),
+                model = rememberLargeCoverRequest(
+                    photoUrl.resize(PHOTO_WIDTH_PX, (PHOTO_WIDTH_PX * maxOf(height / width, PHOTO_MIN_RATIO)).roundToInt(), smartCrop = false),
+                ),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 // Com o aparelho deitado sobra altura: o corte guarda a parte de cima, onde ficam os rostos.

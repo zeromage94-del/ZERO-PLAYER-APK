@@ -13,15 +13,15 @@ object SplashConfig {
 
     object Timings {
         var DUST_DURATION_MS: Float = 0f
-        var GATHER_BOLT_MS: Float = 850f
-        var GATHER_LOGO_MS: Float = 800f
-        var GATHER_CROSS_MS: Float = 700f
-        var GATHER_SHORT_MS: Float = 400f
+        var GATHER_BOLT_MS: Float = 460f
+        var GATHER_LOGO_MS: Float = 440f
+        var GATHER_CROSS_MS: Float = 420f
+        var GATHER_SHORT_MS: Float = 300f
         var ERROR_HOLD_MS: Float = 350f
-        var IGNITE_FULL_MS: Float = 420f
+        var IGNITE_FULL_MS: Float = 200f
         var IGNITE_SHORT_MS: Float = 120f
-        var BURST_FULL_MS: Float = 420f
-        var BURST_SHORT_MS: Float = 280f
+        var BURST_FULL_MS: Float = 340f
+        var BURST_SHORT_MS: Float = 240f
         var TRANSIT_MS: Float = 320f
     }
 
@@ -51,7 +51,7 @@ object SplashConfig {
         var DAMPING_BURST: Float = 0.965f
         var DAMPING_FREE: Float = 0.972f
 
-        var SPEED_CLAMP_FORMING: Float = 20f
+        var SPEED_CLAMP_FORMING: Float = 30f
         var SPEED_CLAMP_BURST: Float = 48f
         var SPEED_CLAMP_TRANSIT: Float = 15f
         var SPEED_CLAMP_PROCESSING: Float = 10f
@@ -87,7 +87,7 @@ object SplashConfig {
 
     object Effects {
         var PULSE_WAVE_SPEED: Float = 0.32f
-        var STAR_STAGGER_MS: Float = 60f
+        var STAR_STAGGER_MS: Float = 26f
         var STAR_STAGGER_SHORT_MS: Float = 34f
 
         var SWING_ANGLE_DEG: Float = 3.6f
@@ -153,9 +153,9 @@ object SplashConfig {
     }
 
     object Reveal {
-        var START_FRACTION: Float = 0.15f
-        var DURATION_MS: Int = 450
-        var RISE_DP: Float = 24f
-        var FADE_MS: Int = 250
+        var START_FRACTION: Float = 0.05f
+        var DURATION_MS: Int = 260
+        var RISE_DP: Float = 16f
+        var FADE_MS: Int = 180
     }
 }

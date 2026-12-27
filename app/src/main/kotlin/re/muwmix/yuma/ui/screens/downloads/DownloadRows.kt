@@ -181,7 +181,7 @@ private fun DownloadCover(
     val context = LocalContext.current
     val sizePx = with(LocalDensity.current) { CoverSize.roundToPx() }
     var useFile by remember(thumbnailUrl, fileUri) { mutableStateOf(thumbnailUrl == null) }
-    var hasImage by remember(thumbnailUrl, fileUri) { mutableStateOf(false) }
+    var isMissing by remember(thumbnailUrl, fileUri) { mutableStateOf(false) }
     val source: Any? = if (useFile) fileUri?.let(::EmbeddedCover) else thumbnailUrl
     Box(
         contentAlignment = Alignment.Center,
@@ -190,7 +190,8 @@ private fun DownloadCover(
             .clip(RoundedCornerShape(ZeroRadius.Small))
             .background(MaterialTheme.colorScheme.surfaceContainerHigh),
     ) {
-        if (!hasImage) {
+        // Só quando não há mesmo capa: enquanto ela carrega, o ícone piscava em todas as linhas.
+        if (source == null || isMissing) {
             Icon(
                 painter = painterResource(iconRes),
                 contentDescription = null,
@@ -203,8 +204,7 @@ private fun DownloadCover(
                 model = remember(source, sizePx) { ImageRequest.Builder(context).data(source).size(sizePx).build() },
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                onSuccess = { hasImage = true },
-                onError = { if (!useFile && fileUri != null) useFile = true },
+                onError = { if (!useFile && fileUri != null) useFile = true else isMissing = true },
                 modifier = Modifier.fillMaxSize(),
             )
         }

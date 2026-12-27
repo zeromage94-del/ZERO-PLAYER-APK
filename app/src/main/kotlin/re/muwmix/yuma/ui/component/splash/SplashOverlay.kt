@@ -141,6 +141,13 @@ fun SplashOverlay(
                 withFrameNanos { }
             }
             repeat(2) { withFrameNanos { } }
+            // Montar a tela custa um quadro longo. Aqui ele cai antes de a animação começar, e a tela já está
+            // pronta (e carregando os dados dela) quando a animação termina.
+            if (!prewarmTriggered) {
+                prewarmTriggered = true
+                currentOnPrewarmStart()
+                repeat(2) { withFrameNanos { } }
+            }
             var lastTime = 0L
             while (isActive) {
                 val now = withFrameNanos { it }
@@ -154,17 +161,8 @@ fun SplashOverlay(
                 engine.update(dt, now / 1_000_000)
                 frameTick = now
 
-                if (engine.currentPhase == SplashPhase.Ignite && !prewarmTriggered) {
-                    prewarmTriggered = true
-                    currentOnPrewarmStart()
-                }
-
                 val burstLimit = if (engine.isShort) SplashConfig.Timings.BURST_SHORT_MS else SplashConfig.Timings.BURST_FULL_MS
                 if (engine.currentPhase == SplashPhase.Burst && !burstTriggered && engine.phaseElapsedMs >= burstLimit * SplashConfig.Reveal.START_FRACTION) {
-                    if (!prewarmTriggered) {
-                        prewarmTriggered = true
-                        currentOnPrewarmStart()
-                    }
                     burstTriggered = true
                     currentOnBurstStart()
                 }

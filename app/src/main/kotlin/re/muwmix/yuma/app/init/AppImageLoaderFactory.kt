@@ -34,20 +34,21 @@ internal fun App.createAppImageLoader(context: PlatformContext): ImageLoader {
 
     return ImageLoader
         .Builder(this)
-        .crossfade(true)
+        .crossfade(COVER_FADE_MILLIS)
         .precision(Precision.INEXACT)
         .allowHardware(Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
         // RGB_565 corta pela metade a RAM de capas opacas (JPG/álbuns) mantendo transparência em PNGs.
         .allowRgb565(true)
         // Capas grandes decodificadas várias ao mesmo tempo enchiam o Large Object Space e disparavam GCs
-        // em série (até 111 MB liberados de uma vez, com 224 ms de pausa). 2 decodes por vez e cache enxuto.
-        .bitmapFactoryMaxParallelism(2)
+        // em série (até 111 MB liberados de uma vez, com 224 ms de pausa). O peso vinha das capas gravadas nos
+        // arquivos, que hoje têm miniatura e fila próprias (EmbeddedCoverFetcher): as outras podem ir de 4 em 4.
+        .bitmapFactoryMaxParallelism(4)
         .memoryCache {
             // Com android:largeHeap uma fração do heap ainda deixava o Coil reter centenas de MB de
-            // bitmaps: teto de 36 MB reduz pressão de NativeAlloc GC e memória gráfica.
+            // bitmaps: o teto reduz pressão de NativeAlloc GC e memória gráfica.
             MemoryCache
                 .Builder()
-                .maxSizeBytes(minOf(MEMORY_CACHE_MAX_BYTES, memoryCacheBytesFor(this)))
+                .maxSizeBytes(memoryCacheBytesFor(this))
                 .build()
         }
         .diskCache {
@@ -71,12 +72,35 @@ internal fun App.createAppImageLoader(context: PlatformContext): ImageLoader {
         .build()
 }
 
-/** Teto do cache de bitmaps em memória (36 MB: reduz NativeAlloc GC e GL mtrack). */
-internal const val MEMORY_CACHE_MAX_BYTES = 36L * 1024L * 1024L
+/** Curta: a capa que vem do disco não pode parecer que ainda está sendo baixada. */
+private const val COVER_FADE_MILLIS = 120
 
-/** 12% da memória que o Android dá ao app, como o Coil calcularia com maxSizePercent(0.12). */
+private const val MB = 1024L * 1024L
+
+/**
+ * Teto do cache de capas em memória. Uma capa de 544 px ocupa 1,2 MB: com 36 MB cabiam 30, e voltar a uma tela
+ * lia tudo do disco outra vez. Só os aparelhos com memória de sobra ganham um teto maior.
+ */
+internal fun coverMemoryCeiling(deviceRamBytes: Long): Long =
+    when {
+        deviceRamBytes >= 7_000 * MB -> 112 * MB
+        deviceRamBytes >= 3_500 * MB -> 64 * MB
+        else -> 36 * MB
+    }
+
 private fun memoryCacheBytesFor(context: PlatformContext): Long {
     val activityManager = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+    val ram = android.app.ActivityManager.MemoryInfo().also { activityManager?.getMemoryInfo(it) }.totalMem
+    val ceiling = coverMemoryCeiling(ram)
+    // Com pouca memória vale também o limite de 12% do que o Android dá ao app.
+    return if (ceiling > 36 * MB) ceiling else minOf(ceiling, appHeapShare(context, activityManager))
+}
+
+/** 12% da memória que o Android dá ao app, como o Coil calcularia com maxSizePercent(0.12). */
+private fun appHeapShare(
+    context: PlatformContext,
+    activityManager: android.app.ActivityManager?,
+): Long {
     val isLargeHeap = (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_LARGE_HEAP) != 0
     val megabytes = activityManager?.let { if (isLargeHeap) it.largeMemoryClass else it.memoryClass } ?: 256
     return (megabytes * 1024L * 1024L * 0.12).toLong()

@@ -1,5 +1,6 @@
 package re.muwmix.yuma.ui.component
 
+import android.graphics.Bitmap
 import android.util.LruCache
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -20,6 +21,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.graphics.ColorUtils
 import coil3.imageLoader
+import coil3.request.CachePolicy
 import coil3.request.ErrorResult
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
@@ -42,7 +44,7 @@ data class ArtworkBackgroundState(
     val surfaceColor: Color get() = targetSurface
 }
 
-private val artworkSurfaceCache = LruCache<String, Color>(64)
+private val artworkSurfaceCache = LruCache<String, Color>(256)
 
 private fun deriveMutedBackgroundColor(seedColor: Color, isDarkTheme: Boolean): Color {
     val hsl = FloatArray(3)
@@ -98,11 +100,26 @@ fun rememberArtworkBackground(
             return@LaunchedEffect
         }
         try {
+            // A capa que já está na memória dá a cor na hora; sem ela, uma busca só para isto.
+            val shownCover = (artworkModel as? String)?.let { coverBitmapInMemory(context, it) }
+            if (shownCover != null) {
+                val mutedColor = withContext(Dispatchers.Default) {
+                    val readable = if (shownCover.config == Bitmap.Config.HARDWARE) shownCover.copy(Bitmap.Config.ARGB_8888, false) else shownCover
+                    readable?.let { deriveMutedBackgroundColor(extractSeedColor(it), isDarkTheme) }
+                }
+                if (mutedColor != null) {
+                    if (cacheKey != null) artworkSurfaceCache.put(cacheKey, mutedColor)
+                    targetSurface = mutedColor
+                    return@LaunchedEffect
+                }
+            }
             val result = withContext(Dispatchers.IO) {
                 val request = ImageRequest.Builder(context)
                     .data(artworkModel)
                     .size(128, 128)
                     .allowHardware(false)
+                    // Na memória ela tomaria o lugar da mesma capa em tamanho maior.
+                    .memoryCachePolicy(CachePolicy.DISABLED)
                     .build()
                 context.imageLoader.execute(request)
             }
@@ -137,7 +154,7 @@ fun rememberArtworkBackground(
         animationSpec = if (animationsDisabled) {
             snap()
         } else {
-            tween(durationMillis = 400, easing = FastOutSlowInEasing)
+            tween(durationMillis = 260, easing = FastOutSlowInEasing)
         },
         label = "artworkBackground",
     )

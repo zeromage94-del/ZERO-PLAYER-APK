@@ -69,6 +69,7 @@ import re.muwmix.yuma.R
 import re.muwmix.yuma.constants.AppBarHeight
 import re.muwmix.yuma.ui.component.quality.AudioQuality
 import re.muwmix.yuma.ui.component.quality.ZeroQualityBadge
+import re.muwmix.yuma.ui.component.rememberLargeCoverRequest
 import re.muwmix.yuma.ui.theme.ZeroPalette
 import re.muwmix.yuma.ui.theme.ZeroRadius
 import re.muwmix.yuma.ui.utils.resize
@@ -191,7 +192,7 @@ private fun CoverImage(
     modifier: Modifier,
 ) {
     AsyncImage(
-        model = url.resize(sizePx, sizePx),
+        model = rememberLargeCoverRequest(url.resize(sizePx, sizePx)),
         contentDescription = null,
         contentScale = ContentScale.Crop,
         modifier = modifier,
