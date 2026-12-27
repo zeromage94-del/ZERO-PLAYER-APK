@@ -3,6 +3,29 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.74
+- **Visual novo em todas as telas:** fundo preto, superfícies em grafite e dourado só para o que está tocando, o que está selecionado, a ação principal e o áudio sem perdas. Uma única fonte no app inteiro e ícones mais simples.
+  - **Barra com quatro abas:** Início, Buscar, Biblioteca e Downloads, com mini-player novo.
+  - **Início:** YouTube Music e Spotify na mesma tela, com troca no topo e atalhos para o que você ouviu há pouco.
+  - **Buscar:** uma busca só para a sua biblioteca, o YouTube Music e o Spotify. Se uma fonte falha, as outras continuam aparecendo.
+  - **Player:** mostra o formato real do áudio que está tocando. Com o celular deitado ou em tablet, a capa fica de um lado e os controles do outro; a fila e as letras abrem no lugar da capa.
+  - **Fila e letras:** fila com total de músicas e tempo, e confirmação antes de limpar. Letras em tela limpa, com todos os controles.
+  - **Álbum, playlist e artista:** páginas refeitas. Álbuns e playlists usam o mesmo cabeçalho, com as ações no mesmo lugar.
+- **Downloads e fontes de FLAC mais claros:**
+  - **Escolha de formato sempre visível:** FLAC e YouTube Music (Opus/AAC) aparecem juntos, com o tamanho estimado. Sem fonte de FLAC, o app explica o que falta e abre a tela certa.
+  - **Central de serviços:** um cartão para cada serviço (YouTube Music, Spotify, Qobuz e Monochrome), com o estado real e o próximo passo. O Monochrome vem ligado de fábrica.
+  - **Tela de Downloads:** espaço usado, espaço livre e filtros por formato, inclusive Hi-Res 24-bit.
+- **Proteção contra perda de músicas, playlists e downloads:**
+  - A sincronização do YouTube Music e do Spotify não apaga mais playlists, curtidas ou músicas quando a lista chega incompleta.
+  - Músicas locais não somem mais da biblioteca quando o app fica sem permissão ou o cartão SD está fora.
+  - Ao baixar uma versão melhor em FLAC, a cópia antiga só é apagada quando é a mesma gravação. Antes, a versão de estúdio podia apagar a ao vivo.
+  - A marca de "baixado" e a pasta escolhida não se perdem mais quando a pasta fica indisponível por um momento.
+- **Outras correções:**
+  - Depois de apagar um FLAC, o menu não diz mais que ele continua baixado.
+  - Telas abertas pelo menu do player não ficam mais escondidas atrás dele.
+  - O ícone da conta voltou a aparecer no tema claro.
+  - Tocar uma playlist ou álbum do Spotify pelo Início coloca todas as faixas na fila, e não só as 100 primeiras.
+
 ## 2.0.73
 - **Áudio Hi-Res, Crossmix DJ, Espacial e DAC USB mais sólidos:**
   - **Crossmix DJ com Bass-Swap real e thread-safe:** corrigida a falha que impedia o filtro Butterworth 4ª ordem (24 dB/oct) de ativar durante transições DJ, eliminada corrida de alocação dos buffers DSP na thread de áudio e canceladas corretamente as tarefas de análise/letra ao trocar de faixa.
