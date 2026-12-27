@@ -61,6 +61,7 @@ internal fun FullPlayerCoverSlot(
     onAction: (PlayerAction) -> Unit,
     likeBurst: LikeBurstState? = null,
     modifier: Modifier = Modifier,
+    isWide: Boolean = false,
 ) {
     val globalDisableAnimations = LocalAnimationsDisabled.current
     val (disableCoverAnimationsPref) = rememberPreference(DisablePlayerCoverAnimationsKey, defaultValue = false)
@@ -68,7 +69,7 @@ internal fun FullPlayerCoverSlot(
 
     val playPauseScaleState = rememberCoverPlayPauseScale(
         isPlaying = state.isPlaying,
-        disabled = disableCoverAnimations,
+        disabled = disableCoverAnimations || isWide,
     )
     val trackSwitchScale = remember { Animatable(1f) }
     val coroutineScope = rememberCoroutineScope()
@@ -134,7 +135,7 @@ internal fun FullPlayerCoverSlot(
                     coverMorphState?.updateFullCardScale(playPauseScaleState.value)
 
                     val kinematics = calculateCoverKinematics(
-                        q = queueFractionProvider().coerceIn(0f, 1f),
+                        q = if (isWide) 0f else queueFractionProvider().coerceIn(0f, 1f),
                         playPauseScale = effectiveScale,
                         isCoverVisible = isCoverVisible,
                         safeWidthPx = safeWidthPx,
@@ -151,13 +152,15 @@ internal fun FullPlayerCoverSlot(
                     scaleX = kinematics.scale
                     scaleY = kinematics.scale
                     translationY = kinematics.translationY
-                    alpha = if (hideForMorph) 0f else kinematics.alpha
+                    // Deitado, a capa sai aos poucos para dar lugar à fila ou à letra.
+                    val covered = if (isWide) maxOf(queueFractionProvider() / 0.45f, lyricsFractionProvider() * 2f).coerceIn(0f, 1f) else 0f
+                    alpha = if (hideForMorph) 0f else kinematics.alpha * (1f - covered)
                 }
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .playerArtworkFade(queueFractionProvider)
+                    .then(if (isWide) Modifier else Modifier.playerArtworkFade(queueFractionProvider))
             ) {
                 PlayerCoverGlow(
                     coverUrl = state.coverUrl,

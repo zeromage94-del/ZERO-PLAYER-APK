@@ -18,6 +18,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -95,6 +96,8 @@ fun ScaffoldNavigationRail(
                 contentColor = if (pureBlack) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                 header = { Spacer(Modifier.height(24.dp)) },
             ) {
+                // Letra muito grande: os nomes se sobrepõem na altura do celular deitado, e o leitor de tela lê o ícone.
+                val showLabels = LocalDensity.current.fontScale < 1.5f
                 navigationItems.fastForEach { screen ->
                     val isSelected = screen == selectedTab
 
@@ -103,15 +106,19 @@ fun ScaffoldNavigationRail(
                         icon = {
                             Icon(
                                 painter = painterResource(id = if (isSelected) screen.iconIdActive else screen.iconIdInactive),
-                                contentDescription = null,
+                                contentDescription = if (showLabels) null else stringResource(screen.titleId),
                             )
                         },
-                        label = {
-                            Text(
-                                text = stringResource(screen.titleId),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                        label = if (showLabels) {
+                            {
+                                Text(
+                                    text = stringResource(screen.titleId),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        } else {
+                            null
                         },
                         onClick = {
                             val wasPlayerActive = playerBottomSheetState.isExpanded

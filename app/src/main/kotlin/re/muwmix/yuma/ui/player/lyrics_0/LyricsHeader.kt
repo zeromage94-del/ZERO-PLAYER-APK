@@ -28,9 +28,11 @@ import coil3.compose.AsyncImage
 import re.muwmix.yuma.R
 import re.muwmix.yuma.ui.component.MarqueeText
 import re.muwmix.yuma.ui.player.player_0.PlayerColors
+import re.muwmix.yuma.ui.player.player_0.PlayerOverlayTitle
 import re.muwmix.yuma.ui.player.player_0.PlayerOverlayTopBar
 import re.muwmix.yuma.ui.player.player_0.buttons.PlayerToolbarButton
 import re.muwmix.yuma.ui.player.player_0.buttons.ToolbarButtonSize
+import re.muwmix.yuma.ui.player.player_0.isWidePlayer
 import re.muwmix.yuma.ui.state.PlayerUiState
 import re.muwmix.yuma.ui.theme.ZeroRadius
 
@@ -51,7 +53,7 @@ internal fun LyricsHeader(
         onCloseClick = onCloseClick,
         modifier = modifier,
     ) {
-        Row(
+        if (isWidePlayer()) PlayerOverlayTitle(stringResource(R.string.lyrics)) else Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = ToolbarButtonSize + 4.dp),

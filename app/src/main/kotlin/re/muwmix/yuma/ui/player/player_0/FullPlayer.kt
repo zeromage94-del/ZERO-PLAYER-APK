@@ -41,6 +41,8 @@ import re.muwmix.yuma.ui.state.PlayerUiState
 import re.muwmix.yuma.ui.state.UpdateState
 import re.muwmix.yuma.utils.rememberPreference
 
+private val NoQueue: () -> Float = { 0f }
+
 @Composable
 fun FullPlayer(
     state: PlayerUiState,
@@ -66,6 +68,10 @@ fun FullPlayer(
         lyricsFractionProvider = lyricsFractionProvider,
         queueFractionProvider = queueFractionProvider,
     )
+
+    // Deitado, a fila e a letra ocupam o lugar da capa: a barra e os controles continuam onde estão.
+    val isWide = isWidePlayer()
+    val controlsQueueFraction: () -> Float = if (isWide) NoQueue else queueFractionProvider
 
     val localDensity = LocalDensity.current
     val overlayHeaderHeightPx = with(localDensity) { PlayerOverlayMetrics.totalHeaderHeight().roundToPx().toFloat() }
@@ -101,11 +107,12 @@ fun FullPlayer(
                 .windowInsetsPadding(WindowInsets.safeDrawing)
         ) {
             PlayerLayout(
+                isWide = isWide,
                 modifier = Modifier
                     .fillMaxSize()
                     .onSizeChanged { safeWidthPx = it.width.toFloat() }
                     .graphicsLayer {
-                        val lyricsFraction = lyricsFractionProvider()
+                        val lyricsFraction = if (isWide) 0f else lyricsFractionProvider()
                         alpha = (1f - lyricsFraction).coerceIn(0f, 1f)
                     },
                 toolbar = {
@@ -113,7 +120,7 @@ fun FullPlayer(
                         state = state,
                         updateState = updateState,
                         rootCoordinates = rootCoordinates,
-                        queueFractionProvider = queueFractionProvider,
+                        queueFractionProvider = controlsQueueFraction,
                         onCollapseClick = onCollapseClick,
                         onOpenSettingsMenu = onOpenSettingsMenu,
                         onAction = onAction,
@@ -135,6 +142,7 @@ fun FullPlayer(
                         slideOffset = slideOffset,
                         queueFractionProvider = queueFractionProvider,
                         lyricsFractionProvider = lyricsFractionProvider,
+                        isWide = isWide,
                         onAction = onAction,
                         likeBurst = likeBurst,
                     )
@@ -145,7 +153,8 @@ fun FullPlayer(
                         playbackProgress = playbackProgress,
                         slideOffset = slideOffset,
                         controlsOffsetY = { motionState.controlsOffsetY },
-                        queueFractionProvider = queueFractionProvider,
+                        queueFractionProvider = controlsQueueFraction,
+                        isWide = isWide,
                         onAction = onAction,
                         onSeek = onSeek,
                         onSeekStarted = onSeekStarted,
@@ -178,7 +187,7 @@ fun FullPlayer(
                             playbackProgress = playbackProgress,
                             isPlaying = state.isPlaying,
                             lyricsSyncOffset = state.effectiveLyricsOffset,
-                            visible = showInlineLyrics && isPlayerExpanded,
+                            visible = showInlineLyrics && isPlayerExpanded && !isWide,
                             enabled = isInlineLyricsInteractive,
                             running = isInlineLyricsUncovered,
                             onOpenLyrics = { onAction(PlayerAction.Lyrics) },

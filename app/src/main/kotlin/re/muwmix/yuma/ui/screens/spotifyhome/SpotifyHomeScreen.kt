@@ -324,6 +324,8 @@ fun SpotifyHomeScreen(
                             ) {
                                 when (section.type) {
                                     SectionType.TRACKS -> {
+                                        // O player mostra este nome em "Tocando de".
+                                        val queueTitle = resolveSpotifySectionTitle(section)
                                         SpotifyTrackSectionRow(
                                             tracks = section.tracks,
                                             horizontalItemWidth = 240.dp,
@@ -337,7 +339,7 @@ fun SpotifyHomeScreen(
                                             onTrackClick = { track ->
                                                 playerConnection.playQueue(
                                                     SpotifyTracksQueue(
-                                                        title = section.title,
+                                                        title = queueTitle,
                                                         initialTracks = section.tracks,
                                                         startIndex = section.tracks.indexOf(track),
                                                         totalCount = section.tracks.size,
@@ -354,7 +356,7 @@ fun SpotifyHomeScreen(
                                                         onPlay = {
                                                             playerConnection.playQueue(
                                                                 SpotifyTracksQueue(
-                                                                    title = section.title,
+                                                                    title = queueTitle,
                                                                     initialTracks = section.tracks,
                                                                     startIndex = section.tracks.indexOf(track),
                                                                     totalCount = section.tracks.size,

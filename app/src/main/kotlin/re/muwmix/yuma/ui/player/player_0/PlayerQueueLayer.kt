@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.coerceAtLeast
@@ -35,6 +36,7 @@ import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import re.muwmix.yuma.LocalAnimationsDisabled
+import re.muwmix.yuma.R
 import re.muwmix.yuma.ui.main.LocalPlayerConnection
 import re.muwmix.yuma.ui.player.player_0.buttons.PlayerAction
 import re.muwmix.yuma.ui.player.player_0.buttons.PlayerOrigin
@@ -127,12 +129,17 @@ internal fun PlayerQueueLayer(
                         onCloseClick = onCloseQueueClick,
                         modifier = Modifier.align(Alignment.TopCenter),
                     ) {
-                        PlayerOrigin(
-                            state = state,
-                            enabled = true,
-                            onOpenOrigin = { route -> onAction(PlayerAction.OpenQueueOrigin(route)) },
-                            modifier = Modifier.padding(horizontal = ToolbarButtonSize + 8.dp),
-                        )
+                        // Com o player ao lado, a origem já aparece lá.
+                        if (!isWidePlayer()) {
+                            PlayerOrigin(
+                                state = state,
+                                enabled = true,
+                                onOpenOrigin = { route -> onAction(PlayerAction.OpenQueueOrigin(route)) },
+                                modifier = Modifier.padding(horizontal = ToolbarButtonSize + 8.dp),
+                            )
+                        } else if (isShortPlayer()) {
+                            PlayerOverlayTitle(stringResource(R.string.queue))
+                        }
                     }
                 }
             },

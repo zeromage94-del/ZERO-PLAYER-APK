@@ -70,8 +70,8 @@ fun ZeroQualityBadge(
                 lineHeight = 16.sp,
                 fontWeight = FontWeight.Bold,
             ),
-            maxLines = 1,
-            softWrap = false,
+            maxLines = if (full) 2 else 1,
+            softWrap = full,
         )
     }
 }

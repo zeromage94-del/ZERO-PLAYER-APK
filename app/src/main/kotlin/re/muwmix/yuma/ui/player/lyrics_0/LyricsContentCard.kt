@@ -30,6 +30,7 @@ import re.muwmix.yuma.ui.player.player_0.PlayerColors
 import re.muwmix.yuma.ui.player.player_0.PlayerSeekBar
 import re.muwmix.yuma.ui.player.player_0.PlayerTransportControls
 import re.muwmix.yuma.ui.player.player_0.buttons.PlayerAction
+import re.muwmix.yuma.ui.player.player_0.isWidePlayer
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.state.PlayerUiState
 import re.muwmix.yuma.utils.rememberPreference
@@ -49,7 +50,9 @@ internal fun LyricsContentCard(
     isReadyToParse: Boolean = true,
     isVisible: Boolean = true,
 ) {
-    val (showPlayerControls) = rememberPreference(ShowLyricsPlayerControlsKey, defaultValue = true)
+    val (showControlsPreference) = rememberPreference(ShowLyricsPlayerControlsKey, defaultValue = true)
+    // Com o player ao lado, os controles já estão à vista.
+    val showPlayerControls = showControlsPreference && !isWidePlayer()
     var controlsOverlayHeightPx by remember { mutableIntStateOf(0) }
     val bottomOverlayPadding = if (showPlayerControls) {
         with(LocalDensity.current) { controlsOverlayHeightPx.toDp() }

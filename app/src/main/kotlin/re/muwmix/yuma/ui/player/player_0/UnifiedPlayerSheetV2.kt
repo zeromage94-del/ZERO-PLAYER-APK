@@ -10,7 +10,11 @@ import android.annotation.SuppressLint
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -90,7 +94,16 @@ fun UnifiedPlayerSheetV2(
     )
 
     BoxWithConstraints(
-        modifier = modifier.fillMaxSize()
+        modifier = modifier
+            .fillMaxSize()
+            // O trilho de abas já fica depois do recorte da câmera: a folga não pode contar duas vezes.
+            .then(
+                if (useRail) {
+                    Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Start))
+                } else {
+                    Modifier
+                }
+            )
     ) {
         val collapsedHorizontalInset = remember(maxWidth, useRail) {
             PlayerDockGeometry.collapsedHorizontalInset(
@@ -134,8 +147,11 @@ fun UnifiedPlayerSheetV2(
         )
         val miniHazeStyle = rememberMiniHazeStyle(blurRadius = blurRadius)
         val statusBarTopPx = WindowInsets.statusBars.getTop(density).toFloat()
+        // Deitado, a capa que cobre a tela toda ficaria atrás dos controles: vale a capa ao lado.
+        val isWide = isWidePlayer()
+        val layerState = remember(state, isWide) { if (isWide) state.copy(isImmersiveEnabled = false) else state }
         val coverMorphState = rememberCoverMorphState(
-            isImmersive = { state.isImmersiveEnabled },
+            isImmersive = { layerState.isImmersiveEnabled },
             expansionFraction = { motionScope.expansionFraction.value },
             collapsedYProvider = remember(motionScope, dropState, density) {
                 { motionScope.collapsedY + with(density) { dropState.slideOffset.toPx() } }
@@ -184,7 +200,7 @@ fun UnifiedPlayerSheetV2(
                             LocalCoverMorphState provides coverMorphState,
                         ) {
                             UnifiedPlayerSheetLayers(
-                                state = state,
+                                state = layerState,
                                 queueState = queueState,
                                 updateState = updateState,
                                 likeBurst = likeBurstState,
@@ -223,7 +239,7 @@ fun UnifiedPlayerSheetV2(
             )
 
             CoverMorphLayer(
-                state = state,
+                state = layerState,
                 morphState = coverMorphState,
             )
         }

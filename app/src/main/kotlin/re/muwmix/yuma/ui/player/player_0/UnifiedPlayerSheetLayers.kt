@@ -67,6 +67,13 @@ internal fun UnifiedPlayerSheetLayers(
     dragHandler: SheetVerticalDragGestureHandler? = null,
     onBadgeClick: () -> Unit = {},
 ) {
+    // Deitado, a fila e a letra ficam na metade da capa; a fila abre de uma vez, sem parar no meio.
+    val isWide = isWidePlayer()
+    val layerModifier = if (isWide) Modifier.fillMaxWidth(0.5f) else Modifier
+    val layerQueueFraction =
+        remember(isWide, queueFractionProvider) {
+            if (isWide) ({ (queueFractionProvider() / PlayerArtworkFadeDefaults.PeekFraction).coerceIn(0f, 1f) }) else queueFractionProvider
+        }
     Box(modifier = modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
@@ -125,9 +132,10 @@ internal fun UnifiedPlayerSheetLayers(
                 derivedStateOf { expansionFractionProvider() > 0.005f }
             }
 
-            val isFullPlayerVisible by remember {
+            val isFullPlayerVisible by remember(isWide) {
                 derivedStateOf {
-                    expansionFractionProvider() > 0.005f && maxOf(lyricsFractionProvider(), queueFractionProvider()) < 1f
+                    expansionFractionProvider() > 0.005f &&
+                        (isWide || maxOf(lyricsFractionProvider(), queueFractionProvider()) < 1f)
                 }
             }
 
@@ -135,7 +143,7 @@ internal fun UnifiedPlayerSheetLayers(
                     modifier = Modifier
                         .fillMaxSize()
                         .graphicsLayer {
-                            val lyricsFraction = lyricsFractionProvider()
+                            val lyricsFraction = if (isWide) 0f else lyricsFractionProvider()
                             val expansionFraction = expansionFractionProvider()
 
                             alpha = expansionFraction.coerceIn(0f, 1f) *
@@ -184,6 +192,7 @@ internal fun UnifiedPlayerSheetLayers(
                     onSearchLyricsClick = onSearchLyricsClick,
                     onSeek = onSeek,
                     onSeekStarted = onSeekStarted,
+                    modifier = layerModifier,
                     dragHandler = dragHandler,
                 )
             }
@@ -196,10 +205,11 @@ internal fun UnifiedPlayerSheetLayers(
                 PlayerQueueLayer(
                     state = state,
                     queueState = queueState,
-                    queueFractionProvider = queueFractionProvider,
+                    queueFractionProvider = layerQueueFraction,
                     onAction = onAction,
                     onCloseQueueClick = onCloseQueueClick,
                     onSaveQueueClick = onSaveQueueClick,
+                    modifier = layerModifier,
                     dragHandler = dragHandler,
                 )
             }

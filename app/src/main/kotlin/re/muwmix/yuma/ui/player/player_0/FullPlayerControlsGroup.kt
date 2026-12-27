@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -137,7 +139,9 @@ internal fun FullPlayerControlsGroup(
     toolbarBottomInRootPx: Float = 0f,
     rootCoordinates: LayoutCoordinates? = null,
     onBadgeClick: () -> Unit = {},
+    isWide: Boolean = false,
 ) {
+    val isCompact = isWide && isShortPlayer()
     val density = LocalDensity.current
     val transportLiftDp = 8.dp
     val metadataShiftDp =
@@ -191,6 +195,8 @@ internal fun FullPlayerControlsGroup(
         modifier = modifier
             .fillMaxWidth()
             .wrapContentHeight()
+            // Com letra muito grande os controles podem não caber na altura do celular deitado.
+            .then(if (isWide) Modifier.verticalScroll(rememberScrollState()) else Modifier)
             .padding(horizontal = SettingsDimensions.PlayerControlsHorizontalPadding)
             .widthIn(max = 420.dp)
             .offset { IntOffset(x = 0, y = controlsOffsetY().roundToPx()) }
@@ -272,7 +278,7 @@ internal fun FullPlayerControlsGroup(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(FullPlayerControlsDefaults.SeekbarToTransportGap))
+                Spacer(modifier = Modifier.height(if (isCompact) 4.dp else FullPlayerControlsDefaults.SeekbarToTransportGap))
 
                 Box(
                     modifier = Modifier
@@ -294,7 +300,7 @@ internal fun FullPlayerControlsGroup(
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(if (isCompact) 4.dp else 16.dp))
 
         Box(
             modifier = Modifier
@@ -315,6 +321,6 @@ internal fun FullPlayerControlsGroup(
             )
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        if (!isCompact) Spacer(modifier = Modifier.height(8.dp))
     }
 }

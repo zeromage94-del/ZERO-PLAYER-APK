@@ -10,8 +10,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.MeasurePolicy
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import re.muwmix.yuma.ui.player.player_0.full.FullPlayerCoverHorizontalPadding
 
 /**
  * Custom single-pass Layout for the full-screen player.
@@ -25,6 +28,7 @@ fun PlayerLayout(
     cover: @Composable () -> Unit,
     controls: @Composable () -> Unit,
     inlineLyrics: @Composable () -> Unit = {},
+    isWide: Boolean = false,
 ) {
     Layout(
         content = {
@@ -46,6 +50,27 @@ fun PlayerLayout(
 
             val maxW = constraints.maxWidth
             val maxH = constraints.maxHeight
+            val maxControlsW = MaxControlsWidth.roundToPx()
+
+            if (isWide) {
+                val half = maxW / 2
+                val columnW = minOf(half, maxControlsW)
+                val toolbarPlaceable = toolbarMeasurable.measure(Constraints(maxWidth = columnW, maxHeight = maxH))
+                val controlsPlaceable = controlsMeasurable.measure(
+                    Constraints(maxWidth = columnW, maxHeight = (maxH - toolbarPlaceable.height).coerceAtLeast(0))
+                )
+                // A área da capa já desconta a margem dos dois lados: aqui ela entra só na largura.
+                val coverMargin = FullPlayerCoverHorizontalPadding.roundToPx() * 2
+                val coverSide = minOf(maxH - WideCoverVerticalMargin.roundToPx(), half - coverMargin).coerceAtLeast(0)
+                val coverPlaceable = coverMeasurable.measure(Constraints.fixed(coverSide + coverMargin, coverSide))
+                val controlsX = half + (half - columnW) / 2
+                val freeH = (maxH - toolbarPlaceable.height - controlsPlaceable.height).coerceAtLeast(0)
+                return@MeasurePolicy layout(maxW, maxH) {
+                    coverPlaceable.placeRelative(x = (half - coverPlaceable.width) / 2, y = (maxH - coverSide) / 2)
+                    toolbarPlaceable.placeRelative(x = controlsX, y = 0)
+                    controlsPlaceable.placeRelative(x = controlsX, y = toolbarPlaceable.height + freeH / 2)
+                }
+            }
 
             // ── 1. Measure toolbar (allow widthIn inside child to work) ────────
             val toolbarPlaceable = toolbarMeasurable.measure(
@@ -62,7 +87,7 @@ fun PlayerLayout(
             val controlsPlaceable = controlsMeasurable.measure(
                 Constraints(
                     minWidth  = 0,
-                    maxWidth  = maxW,
+                    maxWidth  = minOf(maxW, maxControlsW),
                     minHeight = 0,
                     maxHeight = (maxH - toolbarH).coerceAtLeast(0)
                 )
@@ -83,7 +108,7 @@ fun PlayerLayout(
             val inlineLyricsPlaceable = inlineLyricsMeasurable.measure(
                 Constraints(
                     minWidth  = 0,
-                    maxWidth  = maxW,
+                    maxWidth  = minOf(maxW, maxControlsW),
                     minHeight = 0,
                     maxHeight = maxH
                 )
@@ -109,3 +134,21 @@ fun PlayerLayout(
         }
     )
 }
+
+/** Em tablet os controles não se esticam pela tela inteira. */
+private val MaxControlsWidth = 520.dp
+private val WideCoverVerticalMargin = 32.dp
+private val WideMinWidth = 560.dp
+private val ShortMaxHeight = 480.dp
+
+/** Tela deitada: capa de um lado e controles do outro. Conta a janela, então vale também na tela dividida. */
+@Composable
+internal fun isWidePlayer(): Boolean {
+    val window = LocalWindowInfo.current.containerSize
+    return window.width > window.height && with(LocalDensity.current) { window.width.toDp() } >= WideMinWidth
+}
+
+/** Celular deitado: sobra pouca altura para os controles. */
+@Composable
+internal fun isShortPlayer(): Boolean =
+    with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } < ShortMaxHeight
