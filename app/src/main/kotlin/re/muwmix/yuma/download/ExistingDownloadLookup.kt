@@ -1,9 +1,12 @@
 package re.muwmix.yuma.download
 
 import android.content.Context
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.withTimeoutOrNull
+import re.muwmix.yuma.localmedia.ExternalAudioTags
+import timber.log.Timber
 
 /**
  * Reconhece uma faixa já baixada mesmo quando ela está em outro álbum, em outra raiz ou foi gravada por
@@ -58,6 +61,8 @@ internal object ExistingDownloadLookup {
      * - FLACs de qualidade inferior (ex.: 16-bit quando o novo é 24-bit Hi-Res)
      * - Arquivos MP3 antigos da mesma música
      * - Downloads antigos do YouTube Music (ExoDownloadService)
+     *
+     * O que sai daqui é apagado, então só entra o que [SupersededCopyRules] prova ser a mesma gravação.
      */
     suspend fun findSupersededCopies(
         context: Context,
@@ -74,36 +79,43 @@ internal object ExistingDownloadLookup {
                 EntryPointAccessors.fromApplication(app, DownloadedTrackCatalogEntryPoint::class.java).downloadedTrackCatalog()
             }.getOrNull() ?: return SupersededCopies()
         val tracks = withTimeoutOrNull(CATALOG_WAIT_MS) { catalog.current() } ?: return SupersededCopies()
-        val matches = tracks.findAll(title, artist, durationSec, album)
-        val savedCanonical = savedUri?.let { LibraryCheck.canonicalMediaKey(it.toString()) }
-        val lowerFlacs = ArrayList<Uri>()
-        val mp3s = ArrayList<Uri>()
-        val ytIds = LinkedHashSet<String>()
-        for (track in matches) {
-            track.youtubeId?.takeIf(String::isNotBlank)?.let(ytIds::add)
-            val uri = track.uri ?: continue
-            if (savedCanonical != null && LibraryCheck.canonicalMediaKey(uri.toString()) == savedCanonical) continue
-            when {
-                track.codec.equals("mp3", ignoreCase = true) -> mp3s += uri
-                track.codec.equals("flac", ignoreCase = true) && newFlacInfo != null -> {
-                    val header =
+        return SupersededCopyRules.select(
+            matches = tracks.findAll(title, artist, durationSec, album),
+            title = title,
+            artist = artist,
+            newFlacInfo = newFlacInfo,
+            savedKey = savedUri?.let { LibraryCheck.canonicalMediaKey(it.toString()) },
+            flacInfoOf = { track ->
+                track.uri?.let { uri ->
+                    LibraryCheck.parseStreamInfo(
                         DownloadStorage.readHeader(
                             AudioEntry(track.title, track.sizeBytes, uri) { app.contentResolver.openInputStream(uri) },
-                        )
-                    val existingInfo = LibraryCheck.parseStreamInfo(header)
-                    val isStrictlyBetter =
-                        existingInfo == null ||
-                            newFlacInfo.bitsPerSample > existingInfo.bitsPerSample ||
-                            (newFlacInfo.bitsPerSample == existingInfo.bitsPerSample && newFlacInfo.sampleRate > existingInfo.sampleRate)
-                    if (isStrictlyBetter) lowerFlacs += uri
+                        ),
+                    )
                 }
-            }
-        }
-        return SupersededCopies(
-            lowerFlacUris = lowerFlacs.distinctBy { LibraryCheck.canonicalMediaKey(it.toString()) },
-            mp3Uris = mp3s.distinctBy { LibraryCheck.canonicalMediaKey(it.toString()) },
-            youtubeIds = ytIds.toList(),
+            },
+            measuredDurationOf = { track -> track.uri?.let { measuredDurationSec(app, it) } },
         )
+    }
+
+    /** Duração lida do próprio arquivo, ou null quando não dá para saber. */
+    fun measuredDurationSec(
+        context: Context,
+        uri: Uri,
+    ): Int? {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(context, uri)
+            ExternalAudioTags
+                .durationSeconds(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION))
+                .takeIf { it > 0 }
+        } catch (e: RuntimeException) {
+            // setDataSource lança IllegalArgumentException, SecurityException ou RuntimeException pura.
+            Timber.tag("ExistingDownloadLookup").w(e, "Não deu para medir a duração de %s", uri)
+            null
+        } finally {
+            runCatching { retriever.release() }
+        }
     }
 
     fun refreshCatalog(context: Context) {

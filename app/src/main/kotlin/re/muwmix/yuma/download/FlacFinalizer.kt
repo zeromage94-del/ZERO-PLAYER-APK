@@ -149,16 +149,19 @@ internal class FlacFinalizer(
                     lyrics = embeddedLyrics,
                 ).completedWith(req.trackInfo)
 
-            val replaced =
-                when (container) {
-                    "flac" -> {
-                        val existing = target.entries()
-                        LibraryCheck.findExisting(title, existing.map { it.name })
-                            ?.let { name -> existing.firstOrNull { it.name == name } }
-                    }
-                    "mp3" -> target.entries().firstOrNull { LibraryCheck.isMp3Of(title, it.name) }
-                    else -> null
+            val existing = if (container == "flac" || container == "mp3") target.entries() else emptyList()
+            val sameTitle =
+                existing.filter { if (container == "flac") LibraryCheck.isFlacOf(title, it.name) else LibraryCheck.isMp3Of(title, it.name) }
+            val newDurationSec =
+                when {
+                    sameTitle.isEmpty() -> null
+                    container == "flac" -> SupersededCopyRules.durationSec(LibraryCheck.parseStreamInfo(header))
+                    else -> ExistingDownloadLookup.measuredDurationSec(context, Uri.fromFile(tmp))
                 }
+            val replaced = sameTitle.firstOrNull { SupersededCopyRules.canReplace(it, title, artist, newDurationSec, ::durationOf) }
+            // Outra gravação com o mesmo título fica intacta, e o arquivo novo recebe um nome livre.
+            val savedBaseName =
+                SupersededCopyRules.freeBaseName(baseName, ext, existing.filter { it !== replaced }.map { it.name })
             val setAside = replaced?.let { target.rename(it, FlacReplacement.setAsideName(it.name)) }
             if (replaced != null && setAside == null) {
                 Timber.tag(LOG_TAG).w("Não deu para renomear '%s'; apagando antes de gravar o novo", replaced.name)
@@ -168,13 +171,13 @@ internal class FlacFinalizer(
                 try {
                     (target as? AlbumFolder.FileFolder)
                         ?.takeIf { !taggable }
-                        ?.moveInto(tmp, baseName, ext, mime)
+                        ?.moveInto(tmp, savedBaseName, ext, mime)
                         ?: DownloadStorage.writeWithFallback(
                             context = context,
                             target = target,
                             artist = artist,
                             album = FlacDownloader.folderAlbumName(album, song.song.albumName),
-                            baseName = baseName,
+                            baseName = savedBaseName,
                             ext = ext,
                             mime = mime,
                         ) { o -> writeFinal(tmp, o, container, tags, cover) }
@@ -193,13 +196,32 @@ internal class FlacFinalizer(
 
             runCatching {
                 FlacDownloader.markDownloaded(entryPoint.database(), song.song, tags)
-                LocalAudioIndex.remember(
-                    context = context,
-                    mediaId = song.song.id,
-                    title = title,
-                    artist = artist,
-                    album = FlacDownloader.folderAlbumName(album, song.song.albumName),
-                )
+                val folderAlbum = FlacDownloader.folderAlbumName(album, song.song.albumName)
+                if (sameTitle.all { it === replaced }) {
+                    LocalAudioIndex.remember(
+                        context = context,
+                        mediaId = song.song.id,
+                        title = title,
+                        artist = artist,
+                        album = folderAlbum,
+                    )
+                } else {
+                    // A busca por título poderia achar a outra gravação que ficou na pasta: registra o arquivo exato.
+                    LocalAudioIndex.adopt(
+                        context = context,
+                        mediaId = song.song.id,
+                        track =
+                            DownloadedTrack(
+                                title = title,
+                                artist = artist,
+                                durationSec = null,
+                                album = folderAlbum,
+                                sizeBytes = savedBytes,
+                                uri = saved.uri,
+                                codec = ext,
+                            ),
+                    )
+                }
             }.onFailure { err ->
                 if (err is CancellationException) throw err
                 Timber.tag(LOG_TAG).w(err, "Falha pós-salvamento ao registrar '%s' no banco", title)
@@ -215,7 +237,7 @@ internal class FlacFinalizer(
                 runCatching {
                     FlacLyricsSidecar.saveResolvedSidecar(
                         target = target,
-                        baseName = baseName,
+                        baseName = savedBaseName,
                         resolvedLyrics = embeddedLyrics,
                     )
                 }.onFailure { err ->
@@ -340,17 +362,31 @@ internal class FlacFinalizer(
         DownloadFallbackGuard.clearLosslessUnavailable(song.song.id, title, artist, context)
         val savedCanonical = LibraryCheck.canonicalMediaKey(savedUri.toString())
         val folderAlbum = FlacDownloader.folderAlbumName(album, song.song.albumName)
+        val newDurationSec = SupersededCopyRules.durationSec(newFlacInfo)
+        val supersededKey =
+            req.supersededFlacUri
+                ?.let { LibraryCheck.canonicalMediaKey(it.toString()) }
+                ?.takeIf { it != savedCanonical }
         var removedAnySuperseded = false
 
         val readFolders =
             (listOf(target) + DownloadStorage.readFolders(context, entryPoint.safDirectoryManager(), artist, folderAlbum))
                 .distinctBy { it.folderKey() }
         for (folder in readFolders) {
-            val mp3Matches = folder.entries().filter { LibraryCheck.isMp3Of(title, it.name) }
-            for (mp3 in mp3Matches) {
-                if (folder.delete(mp3)) {
+            val candidates =
+                folder.entries().filter { entry ->
+                    LibraryCheck.isMp3Of(title, entry.name) ||
+                        (supersededKey != null && LibraryCheck.canonicalMediaKey(entry.uri.toString()) == supersededKey)
+                }
+            for (old in candidates) {
+                val names = listOf(old.name.substringBeforeLast('.'))
+                if (!SupersededCopyRules.isSameRecording(title, artist, newDurationSec, names, artist, durationOf(old))) {
+                    Timber.tag(LOG_TAG).i("Cópia mantida, pode ser outra gravação: '%s'", old.name)
+                    continue
+                }
+                if (folder.delete(old)) {
                     removedAnySuperseded = true
-                    Timber.tag(LOG_TAG).i("MP3 antigo removido após upgrade para FLAC: '%s'", mp3.name)
+                    Timber.tag(LOG_TAG).i("Cópia antiga removida após upgrade para FLAC: '%s'", old.name)
                 }
             }
         }
@@ -365,15 +401,7 @@ internal class FlacFinalizer(
                 newFlacInfo = newFlacInfo,
                 savedUri = savedUri,
             )
-        val urisToDelete =
-            LinkedHashSet<Uri>().apply {
-                req.supersededFlacUri
-                    ?.takeIf { LibraryCheck.canonicalMediaKey(it.toString()) != savedCanonical }
-                    ?.let(::add)
-                addAll(superseded.lowerFlacUris)
-                addAll(superseded.mp3Uris)
-            }
-        for (oldUri in urisToDelete) {
+        for (oldUri in superseded.lowerFlacUris + superseded.mp3Uris) {
             if (FlacDownloader.deleteUriDirectly(context, oldUri)) {
                 removedAnySuperseded = true
                 Timber.tag(LOG_TAG).i("Cópia inferior (16-bit/MP3) removida após upgrade para FLAC: %s", oldUri)
@@ -421,6 +449,14 @@ internal class FlacFinalizer(
             ExistingDownloadLookup.refreshCatalog(context)
         }
     }
+
+    /** Duração real do arquivo, ou null quando não dá para ler. */
+    private fun durationOf(entry: AudioEntry): Int? =
+        if (entry.name.endsWith(".flac", ignoreCase = true)) {
+            SupersededCopyRules.durationSec(LibraryCheck.parseStreamInfo(DownloadStorage.readHeader(entry)))
+        } else {
+            ExistingDownloadLookup.measuredDurationSec(context, entry.uri)
+        }
 
     private fun writeFinal(
         tmp: File,
