@@ -279,7 +279,8 @@ class SpotifyHomeViewModel @Inject constructor(
                             topTracks = topTracksList.ifEmpty { cachedData.topTracks },
                             frequentArtists = frequentArtists,
                             sections = sections.toList(),
-                            timestamp = System.currentTimeMillis(),
+                            // Sem o feed principal a página está incompleta: serve para abrir, mas é buscada de novo.
+                            timestamp = if (homeResult.isSuccess) System.currentTimeMillis() else 0L,
                         ),
                     )
                 }

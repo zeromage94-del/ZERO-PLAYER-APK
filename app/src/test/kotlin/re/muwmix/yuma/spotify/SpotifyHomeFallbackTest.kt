@@ -37,6 +37,8 @@ import re.muwmix.yuma.constants.UseSpotifyHomeKey
 import re.muwmix.yuma.network.NetworkMonitor
 import re.muwmix.yuma.spotify.library.SpotifySessionRepository
 import re.muwmix.yuma.spotify.library.clearSpotifySession
+import re.muwmix.yuma.spotify.models.SpotifyArtist
+import re.muwmix.yuma.spotify.models.SpotifyPaging
 import re.muwmix.yuma.utils.PreferenceStore
 import re.muwmix.yuma.utils.clearWebAuthSession
 import re.muwmix.yuma.utils.dataStore
@@ -75,6 +77,8 @@ class SpotifyHomeFallbackTest {
         // Its load must be over before the main dispatcher is gone.
         runBlocking { viewModel?.viewModelScope?.coroutineContext?.job?.cancelAndJoin() }
         Dispatchers.resetMain()
+        // With the same token, the page one test loaded would answer for the next one.
+        Spotify.accessToken = null
         unmockkAll()
     }
 
@@ -97,7 +101,9 @@ class SpotifyHomeFallbackTest {
 
     private val rejected = Spotify.SpotifyException(401, "expired")
 
-    private suspend fun openHome(): SpotifyHomeScreenState.Error {
+    private suspend fun openHome() = openHomeUntil { it is SpotifyHomeScreenState.Error } as SpotifyHomeScreenState.Error
+
+    private suspend fun openHomeUntil(isExpected: (SpotifyHomeScreenState) -> Boolean): SpotifyHomeScreenState {
         val fromListening =
             mockk<SpotifyFromListening> {
                 coEvery { saved() } returns emptyList()
@@ -105,7 +111,7 @@ class SpotifyHomeFallbackTest {
             }
         val networkMonitor = mockk<NetworkMonitor>(relaxed = true) { every { isOnline } returns flowOf(true) }
         val viewModel = SpotifyHomeViewModel(repository, profileCache, networkMonitor, fromListening).also { this.viewModel = it }
-        return withTimeout(5_000) { viewModel.screenState.first { it is SpotifyHomeScreenState.Error } } as SpotifyHomeScreenState.Error
+        return withTimeout(5_000) { viewModel.screenState.first(isExpected) }
     }
 
     private suspend fun awaitDefaultHome() =
@@ -157,6 +163,19 @@ class SpotifyHomeFallbackTest {
 
         assertFalse(openHome().notAuthenticated)
         assertSessionKept(store.data.first())
+    }
+
+    /** A page missing its main feed may open the app, but must not count as an up-to-date one. */
+    @Test
+    fun aPageWithoutTheMainFeedIsRequestedAgainNextTime() = runBlocking {
+        signedIn(tokenValid = true)
+        everyCallFailsWith(IOException("timeout"))
+        val artists = SpotifyPaging(items = listOf(SpotifyArtist(id = "a", name = "A")), total = 1)
+        coEvery { Spotify.topArtists(any(), any(), any()) } returns Result.success(artists)
+
+        openHomeUntil { it is SpotifyHomeScreenState.Success }
+
+        coVerify { profileCache.persist(match { it.timestamp == 0L && it.frequentArtists == artists.items }) }
     }
 
     /** What the "switch to YouTube Music" button runs (NavigationBuilder). */
