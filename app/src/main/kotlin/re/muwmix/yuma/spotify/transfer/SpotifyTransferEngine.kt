@@ -129,10 +129,12 @@ class SpotifyTransferEngine
                 var offset = 0
                 while (currentCoroutineContext().isActive) {
                     val page = spotifyLibraryRepository.likedSongsPage(limit = LIKED_PAGE_SIZE, offset = offset)
-                    if (page.items.isEmpty()) break
+                    // Página só com itens ilegíveis não é o fim da lista; página bruta vazia é.
+                    val advanced = page.rawItemCount ?: page.items.size
+                    if (advanced <= 0) break
                     tracks += page.items
-                    offset += page.items.size
-                    if (offset >= page.total || page.items.size < LIKED_PAGE_SIZE) break
+                    offset += advanced
+                    if (offset >= page.total) break
                 }
                 LoadedSource(
                     name = likedSongsTitle,

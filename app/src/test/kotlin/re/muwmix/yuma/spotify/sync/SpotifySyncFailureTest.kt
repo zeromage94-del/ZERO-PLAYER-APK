@@ -11,7 +11,6 @@ import io.mockk.mockk
 import io.mockk.mockkObject
 import io.mockk.unmockkAll
 import io.mockk.verify
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
@@ -19,6 +18,7 @@ import re.muwmix.yuma.db.MusicDatabase
 import re.muwmix.yuma.spotify.Spotify
 import re.muwmix.yuma.spotify.SpotifyAccountSession
 import re.muwmix.yuma.spotify.SpotifyLibraryRepository
+import re.muwmix.yuma.spotify.library.SpotifyPlaylistListing
 import re.muwmix.yuma.spotify.models.SpotifyPaging
 import re.muwmix.yuma.utils.SyncState
 import org.junit.After
@@ -30,7 +30,6 @@ import java.util.concurrent.atomic.AtomicLong
 class SpotifySyncFailureTest {
     private val database = mockk<MusicDatabase>(relaxed = true)
     private val repository = mockk<SpotifyLibraryRepository>(relaxed = true)
-    private val errorMessage = MutableStateFlow<String?>(null)
     private val state = mockk<SyncState>(relaxed = true)
 
     @Before
@@ -41,9 +40,8 @@ class SpotifySyncFailureTest {
         every { state.spotifyPlaylistSyncMutex } returns Mutex()
         every { state.syncGeneration } returns AtomicLong(0L)
         every { state.isSyncStillEnabled(any()) } returns true
-        every { repository.errorMessage } returns errorMessage
         coEvery { repository.restoreSession() } returns SpotifyAccountSession(isAuthenticated = true)
-        coEvery { repository.refreshPlaylists() } returns emptyList()
+        coEvery { repository.refreshPlaylistListing() } returns SpotifyPlaylistListing(emptyList(), isComplete = true)
         every { database.playlistsByNameAsc() } returns flowOf(emptyList())
         every { database.likedSongsByNameAsc(any()) } returns flowOf(emptyList())
     }
@@ -54,7 +52,7 @@ class SpotifySyncFailureTest {
     @Test
     fun failedPlaylistListRemovesNothing() =
         runBlocking {
-            errorMessage.value = "Rate limited"
+            coEvery { repository.refreshPlaylistListing() } returns SpotifyPlaylistListing(emptyList(), isComplete = false)
 
             SpotifyPlaylistSync(state).syncSpotifyPlaylists(authoritative = true)
 

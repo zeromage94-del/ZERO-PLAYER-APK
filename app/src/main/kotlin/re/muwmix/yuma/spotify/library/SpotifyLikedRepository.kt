@@ -62,6 +62,8 @@ class SpotifyLikedRepository
                     total = page.total,
                     limit = page.limit,
                     offset = page.offset,
+                    // Conta antes de tirar os arquivos locais: eles também ocupam posição na lista do Spotify.
+                    rawItemCount = page.rawItemCount ?: page.items.size,
                 )
             }
 
@@ -91,14 +93,16 @@ class SpotifyLikedRepository
                         sessionRepository.spotifyCallWithTokenRetry {
                             Spotify.likedSongs(limit = limit, offset = offset).getOrThrow()
                         }
-                    if (page.items.isEmpty()) break
+                    // Página só com itens ilegíveis não é o fim da lista; página bruta vazia é.
+                    val advanced = page.rawItemCount ?: page.items.size
+                    if (advanced <= 0) break
                     val pageTracks = page.items.mapNotNull { it.track.takeUnless(SpotifyTrack::isLocal) }
                     if (pageTracks.isNotEmpty()) {
                         accumulated += pageTracks
                         _likedSongs.value = accumulated.toList()
                     }
-                    offset += page.items.size
-                    if (offset >= page.total || page.items.size < limit) break
+                    offset += advanced
+                    if (offset >= page.total) break
                 }
                 if (accumulated.isNotEmpty()) {
                     cacheStore.saveLikedSongs(accumulated)

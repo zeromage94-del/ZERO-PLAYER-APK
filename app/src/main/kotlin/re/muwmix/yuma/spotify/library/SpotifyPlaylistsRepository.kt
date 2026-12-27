@@ -19,6 +19,7 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import re.muwmix.yuma.spotify.Spotify
 import re.muwmix.yuma.spotify.SpotifyPlaylistPaging
+import re.muwmix.yuma.spotify.isSpotifyListComplete
 import re.muwmix.yuma.spotify.models.SpotifyPaging
 import re.muwmix.yuma.spotify.models.SpotifyPlaylist
 import re.muwmix.yuma.spotify.models.SpotifyPlaylistTrack
@@ -54,22 +55,25 @@ class SpotifyPlaylistsRepository
             }
         }
 
-        suspend fun refreshPlaylists(): List<SpotifyPlaylist> =
+        suspend fun refreshPlaylists(): List<SpotifyPlaylist> = refreshPlaylistListing().playlists
+
+        /** Como [refreshPlaylists], dizendo também se a lista veio inteira. Em falha, a última lista conhecida. */
+        suspend fun refreshPlaylistListing(): SpotifyPlaylistListing =
             withContext(Dispatchers.IO) {
                 _isRefreshing.value = true
                 _errorMessage.value = null
                 try {
                     sessionRepository.ensureAuthenticated()
                     val loaded = fetchAllPlaylists()
-                    _playlists.value = loaded
-                    cacheStore.savePlaylists(loaded)
+                    _playlists.value = loaded.playlists
+                    cacheStore.savePlaylists(loaded.playlists)
                     loaded
                 } catch (error: CancellationException) {
                     throw error
                 } catch (error: Throwable) {
                     reportException(error)
                     _errorMessage.value = error.message ?: error.toString()
-                    _playlists.value
+                    SpotifyPlaylistListing(_playlists.value, isComplete = false)
                 } finally {
                     _isRefreshing.value = false
                 }
@@ -140,12 +144,13 @@ class SpotifyPlaylistsRepository
         suspend fun playlistsWithoutCounts(): List<SpotifyPlaylist> =
             withContext(Dispatchers.IO) {
                 sessionRepository.ensureAuthenticated()
-                fetchAllPlaylists(fillMissingCounts = false)
+                fetchAllPlaylists(fillMissingCounts = false).playlists
             }
 
-        internal suspend fun fetchAllPlaylists(fillMissingCounts: Boolean = true): List<SpotifyPlaylist> {
+        internal suspend fun fetchAllPlaylists(fillMissingCounts: Boolean = true): SpotifyPlaylistListing {
             val playlists = ArrayList<SpotifyPlaylist>()
             var offset = 0
+            var total = 0
             val limit = 50
 
             while (true) {
@@ -153,7 +158,10 @@ class SpotifyPlaylistsRepository
                     sessionRepository.spotifyCallWithTokenRetry {
                         Spotify.myPlaylists(limit = limit, offset = offset).getOrThrow()
                     }
-                if (page.items.isEmpty()) break
+                total = page.total
+                // Página só com itens ilegíveis não é o fim da lista; página bruta vazia é.
+                val advanced = page.rawItemCount ?: page.items.size
+                if (advanced <= 0) break
                 playlists +=
                     page.items.map { playlist ->
                         if (!fillMissingCounts || playlist.tracks?.total != null) {
@@ -164,11 +172,11 @@ class SpotifyPlaylistsRepository
                                 ?: playlist
                         }
                     }
-                offset += page.items.size
-                if (offset >= page.total || page.items.size < limit) break
+                offset += advanced
+                if (offset >= total) break
             }
 
-            return playlists
+            return SpotifyPlaylistListing(playlists, isComplete = isSpotifyListComplete(offset, total))
         }
 
         internal suspend fun playlistTrackCount(playlistId: String): Int? =
@@ -200,3 +208,9 @@ class SpotifyPlaylistsRepository
             const val SEQUENTIAL_PAGE_SIZE = 100
         }
     }
+
+/** Playlists lidas do Spotify. Só com [isComplete] a ausência de uma playlist significa que ela saiu de lá. */
+data class SpotifyPlaylistListing(
+    val playlists: List<SpotifyPlaylist>,
+    val isComplete: Boolean,
+)

@@ -8,7 +8,9 @@ import io.mockk.unmockkAll
 import kotlinx.coroutines.runBlocking
 import re.muwmix.yuma.spotify.Spotify
 import re.muwmix.yuma.spotify.models.SpotifyPaging
+import re.muwmix.yuma.spotify.models.SpotifyPlaylist
 import re.muwmix.yuma.spotify.models.SpotifyPlaylistTrack
+import re.muwmix.yuma.spotify.models.SpotifyPlaylistTracksRef
 import re.muwmix.yuma.spotify.models.SpotifyTrack
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -122,5 +124,39 @@ class SpotifyPlaylistsRepositoryTest {
             servePlaylist(total = 700, localIndices = setOf(3, 600))
 
             assertEquals(ids(700) - setOf("t3", "t600"), repository.playlistTracks("p").map { it.id })
+        }
+
+    /** Serves a library of [total] playlists; the [unreadable] ones count in their page but bring no playlist. */
+    private fun serveLibrary(
+        total: Int,
+        unreadable: Set<Int>,
+    ) {
+        coEvery { Spotify.myPlaylists(any(), any()) } coAnswers {
+            val limit = firstArg<Int>()
+            val offset = secondArg<Int>()
+            val page = (offset until minOf(total, offset + limit)).toList()
+            val items =
+                page.filterNot { it in unreadable }.map { index ->
+                    SpotifyPlaylist(id = "p$index", tracks = SpotifyPlaylistTracksRef(total = 1))
+                }
+            Result.success(SpotifyPaging(items = items, total = total, offset = offset, rawItemCount = page.size))
+        }
+    }
+
+    @Test
+    fun anUnreadablePlaylistDoesNotEndTheListEarly() =
+        runBlocking {
+            serveLibrary(total = 60, unreadable = setOf(5))
+
+            assertEquals((0 until 60).filterNot { it == 5 }.map { "p$it" }, repository.refreshPlaylists().map { it.id })
+            coVerify(exactly = 1) { Spotify.myPlaylists(50, 50) }
+        }
+
+    @Test
+    fun aPageOfUnreadablePlaylistsIsNotTheEndOfTheList() =
+        runBlocking {
+            serveLibrary(total = 120, unreadable = (50 until 100).toSet())
+
+            assertEquals(((0 until 50) + (100 until 120)).map { "p$it" }, repository.refreshPlaylists().map { it.id })
         }
 }

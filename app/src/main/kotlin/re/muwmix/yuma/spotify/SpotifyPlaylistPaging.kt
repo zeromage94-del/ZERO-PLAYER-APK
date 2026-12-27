@@ -62,3 +62,13 @@ internal object SpotifyPlaylistPaging {
         }
     }
 }
+
+/**
+ * Se a leitura paginada que parou em [offset] chegou ao [total] informado pelo Spotify. Só uma lista
+ * completa mostra o que saiu do Spotify; com leitura parcial, a sincronização não apaga nem descurte.
+ * Itens lidos com total 0 são uma resposta sem o total: não confirmam que a lista acabou.
+ */
+internal fun isSpotifyListComplete(
+    offset: Int,
+    total: Int,
+): Boolean = if (total <= 0) offset == 0 else offset >= total

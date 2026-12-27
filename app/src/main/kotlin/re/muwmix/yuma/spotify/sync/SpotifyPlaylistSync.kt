@@ -44,13 +44,14 @@ class SpotifyPlaylistSync
                     val gen = state.syncGeneration.get()
                     if (!state.isSyncStillEnabled(gen)) return@withLock
 
-                    val remotePlaylists = state.spotifyRepository.refreshPlaylists()
-                    // On failure the list above is the last known one, possibly empty: it can't tell what was removed.
-                    val remoteListLoaded = state.spotifyRepository.errorMessage.value == null
+                    val remoteListing = state.spotifyRepository.refreshPlaylistListing()
+                    val remotePlaylists = remoteListing.playlists
                     val remotePlaylistIds = remotePlaylists.map { it.id }.toSet()
                     val now = LocalDateTime.now()
 
-                    if (authoritative && remoteListLoaded) {
+                    // On failure the list above is the last known one, possibly empty, and a reading that stopped
+                    // before the total is partial: neither can tell what was removed.
+                    if (authoritative && remoteListing.isComplete) {
                         val localPlaylists = state.database.playlistsByNameAsc().first()
                         if (!state.isSyncStillEnabled(gen)) return@withLock
                         val stalePlaylists =

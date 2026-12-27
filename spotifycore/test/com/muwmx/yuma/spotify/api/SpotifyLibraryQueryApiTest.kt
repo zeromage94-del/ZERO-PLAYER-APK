@@ -72,4 +72,50 @@ class SpotifyLibraryQueryApiTest {
         assertEquals(listOf("abc" to "Song"), tracks.items.map { it.id to it.name })
         assertEquals(9, tracks.total)
     }
+
+    @Test
+    fun likedPageCountsTheItemsItCouldNotRead() {
+        val page =
+            SpotifyLibraryQueryApi.parseLikedSongs(
+                json(
+                    """
+                    {"data":{"me":{"library":{"tracks":{"totalCount":60,"items":[
+                      {"track":{"_uri":"spotify:track:a","data":{"__typename":"Track","name":"Song"}}},
+                      {"track":{"_uri":"spotify:track:b","data":{"__typename":"NotFound"}}},
+                      {"track":null}]}}}}}
+                    """,
+                ),
+                limit = 50,
+                offset = 0,
+            )
+
+        assertEquals(listOf("a"), page.items.map { it.track.id })
+        assertEquals(3, page.rawItemCount)
+        assertEquals(60, page.total)
+    }
+
+    @Test
+    fun emptyLikedListIsReadAsEmpty() {
+        val page =
+            SpotifyLibraryQueryApi.parseLikedSongs(
+                json("""{"data":{"me":{"library":{"tracks":{"totalCount":0,"items":[]}}}}}"""),
+                limit = 50,
+                offset = 0,
+            )
+
+        assertEquals(0, page.rawItemCount)
+        assertEquals(0, page.total)
+    }
+
+    /** Taken for an empty list, it would make the sync remove every like. */
+    @Test
+    fun likedAnswerWithoutItemsAndTotalIsAnError() {
+        assertThrows(Spotify.SpotifyException::class.java) {
+            SpotifyLibraryQueryApi.parseLikedSongs(
+                json("""{"data":{"me":{"library":{"tracks":{"__typename":"GenericError"}}}}}"""),
+                limit = 50,
+                offset = 0,
+            )
+        }
+    }
 }

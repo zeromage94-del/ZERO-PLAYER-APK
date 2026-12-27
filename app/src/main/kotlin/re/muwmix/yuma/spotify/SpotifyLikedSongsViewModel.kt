@@ -47,10 +47,23 @@ class SpotifyLikedSongsViewModel
         private val _isLoadingMore = MutableStateFlow(false)
         val isLoadingMore = _isLoadingMore.asStateFlow()
 
+        /** Uma página por vez: rolar a tela e carregar tudo juntos repetiriam o mesmo offset. */
+        private val pagingMutex = kotlinx.coroutines.sync.Mutex()
+
+        /**
+         * Posição da próxima página na lista do Spotify, lida e escrita com [pagingMutex]. Não é o tamanho de
+         * [_tracks]: faixa ilegível ou arquivo local ocupa posição lá e não aparece aqui.
+         */
+        private var nextOffset = 0
+
         init {
             viewModelScope.launch {
                 repository.likedSongs.collect { tracks ->
-                    _tracks.value = tracks
+                    pagingMutex.withLock {
+                        _tracks.value = tracks
+                        // O repositório não diz quantos itens descartou: recomeça daqui, e [loadNextPage] ignora os repetidos.
+                        nextOffset = tracks.size
+                    }
                     if (tracks.isNotEmpty()) _isLoading.value = false
                 }
             }
@@ -109,9 +122,6 @@ class SpotifyLikedSongsViewModel
             _error.value = null
         }
 
-        /** Uma página por vez: rolar a tela e carregar tudo juntos repetiriam o mesmo offset. */
-        private val pagingMutex = kotlinx.coroutines.sync.Mutex()
-
         /**
          * Todas as curtidas, buscando as páginas que faltam: ordenar, baixar ou exportar só o que já rolou
          * na tela deixava a lista pela metade. Falha de página sobe como exceção para quem chamou avisar.
@@ -119,14 +129,8 @@ class SpotifyLikedSongsViewModel
         suspend fun loadAllTracks(): List<SpotifyTrack> =
             pagingMutex.withLock {
                 kotlinx.coroutines.withContext(Dispatchers.IO) {
-                    while (true) {
-                        val offset = _tracks.value.size
-                        val currentTotal = _total.value
-                        if (currentTotal != 0 && offset >= currentTotal) break
-                        val page = repository.likedSongsPage(limit = 50, offset = offset)
-                        _total.value = page.total
-                        if (page.items.isEmpty()) break
-                        _tracks.value = _tracks.value + page.items
+                    while (loadNextPage()) {
+                        // Cada volta traz uma página.
                     }
                     _tracks.value
                 }
@@ -151,7 +155,13 @@ class SpotifyLikedSongsViewModel
             _isLoadingMore.value = true
             viewModelScope.launch(Dispatchers.IO) {
                 try {
-                    pagingMutex.withLock { loadNextPage() }
+                    pagingMutex.withLock {
+                        // Página sem faixa nova não muda a lista, e a tela só pede outra quando a lista muda.
+                        val shown = _tracks.value.size
+                        while (loadNextPage() && _tracks.value.size == shown) {
+                            // Segue até aparecer faixa nova ou a lista acabar.
+                        }
+                    }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Throwable) {
@@ -163,15 +173,21 @@ class SpotifyLikedSongsViewModel
             }
         }
 
-        private suspend fun loadNextPage() {
-            val offset = _tracks.value.size
+        /** Lê uma página, com [pagingMutex]. Devolve false quando a lista acabou. */
+        private suspend fun loadNextPage(): Boolean {
             val currentTotal = _total.value
-            if (currentTotal != 0 && offset >= currentTotal) return
-            val page = repository.likedSongsPage(limit = 50, offset = offset)
-            if (page.items.isNotEmpty()) {
-                _tracks.value = _tracks.value + page.items
-            }
+            if (currentTotal != 0 && nextOffset >= currentTotal) return false
+            val page = repository.likedSongsPage(limit = 50, offset = nextOffset)
             _total.value = page.total
+            val advanced = page.rawItemCount ?: page.items.size
+            if (advanced <= 0) return false
+            nextOffset += advanced
+            val knownIds = _tracks.value.mapTo(HashSet()) { it.id }
+            val newTracks = page.items.filter { knownIds.add(it.id) }
+            if (newTracks.isNotEmpty()) {
+                _tracks.value = _tracks.value + newTracks
+            }
+            return true
         }
 
     }

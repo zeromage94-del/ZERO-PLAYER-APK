@@ -145,36 +145,48 @@ object SpotifyLibraryQueryApi {
                     variables = vars,
                 )
 
-            val tracksData =
-                response
-                    .obj("data")
-                    ?.obj("me")
-                    ?.obj("library")
-                    ?.obj("tracks")
-                    ?: throw SpotifyException(500, "Invalid fetchLibraryTracks response")
-
-            val pagingInfo = tracksData.obj("pagingInfo")
-
-            val savedTracks =
-                tracksData.arr("items")?.mapNotNull { elem ->
-                    val trackWrapper = elem.asObjOrNull()?.obj("track") ?: return@mapNotNull null
-                    val trackData = trackWrapper.obj("data") ?: return@mapNotNull null
-                    val wrapperUri = trackWrapper.str("_uri") ?: trackWrapper.str("uri")
-                    val track = SpotifyParsers.parseGqlTrack(trackData, uriOverride = wrapperUri)
-                    if (track.id.isBlank() || track.name.isBlank()) return@mapNotNull null
-                    SpotifySavedTrack(track = track)
-                } ?: emptyList()
-
-            val total = tracksData.int("totalCount") ?: 0
-            SpotifyGraphqlClient.log("D", "likedSongs GQL: received ${savedTracks.size} tracks, total: $total")
-
-            SpotifyPaging(
-                items = savedTracks,
-                total = total,
-                limit = pagingInfo?.int("limit") ?: limit,
-                offset = pagingInfo?.int("offset") ?: offset,
-            )
+            parseLikedSongs(response, limit, offset).also { page ->
+                SpotifyGraphqlClient.log("D", "likedSongs GQL: received ${page.items.size} tracks, total: ${page.total}")
+            }
         }
+
+    internal fun parseLikedSongs(
+        response: JsonObject,
+        limit: Int,
+        offset: Int,
+    ): SpotifyPaging<SpotifySavedTrack> {
+        val tracksData =
+            response
+                .obj("data")
+                ?.obj("me")
+                ?.obj("library")
+                ?.obj("tracks")
+                ?: throw SpotifyException(500, "Invalid fetchLibraryTracks response")
+
+        val rawItems = tracksData.arr("items")
+        val totalCount = tracksData.int("totalCount")
+        // Sem itens e sem total não é lista vazia: é resposta com erro, e a sincronização descurtiria tudo.
+        if (rawItems == null && totalCount == null) throw SpotifyException(500, "Invalid fetchLibraryTracks response")
+        val pagingInfo = tracksData.obj("pagingInfo")
+
+        val savedTracks =
+            rawItems?.mapNotNull { elem ->
+                val trackWrapper = elem.asObjOrNull()?.obj("track") ?: return@mapNotNull null
+                val trackData = trackWrapper.obj("data") ?: return@mapNotNull null
+                val wrapperUri = trackWrapper.str("_uri") ?: trackWrapper.str("uri")
+                val track = SpotifyParsers.parseGqlTrack(trackData, uriOverride = wrapperUri)
+                if (track.id.isBlank() || track.name.isBlank()) return@mapNotNull null
+                SpotifySavedTrack(track = track)
+            } ?: emptyList()
+
+        return SpotifyPaging(
+            items = savedTracks,
+            total = totalCount ?: 0,
+            limit = pagingInfo?.int("limit") ?: limit,
+            offset = pagingInfo?.int("offset") ?: offset,
+            rawItemCount = rawItems?.size ?: 0,
+        )
+    }
 
     suspend fun addToLibrary(uris: List<String>): Result<Unit> =
         runCatchingCancellable {

@@ -6,6 +6,7 @@
 
 package re.muwmix.yuma.spotify.api
 
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
@@ -56,27 +57,39 @@ object SpotifyPlaylistQueryApi {
                     variables = vars,
                 )
 
-            val libraryData =
-                response.obj("data")?.obj("me")?.obj("libraryV3")
-                    ?: throw SpotifyException(500, "Invalid libraryV3 response")
-
-            val totalCount = libraryData.int("totalCount") ?: 0
-            val pagingInfo = libraryData.obj("pagingInfo")
-
-            val playlists =
-                libraryData.arr("items")?.mapNotNull { itemElem ->
-                    val wrapper = itemElem.asObjOrNull()?.obj("item") ?: return@mapNotNull null
-                    if (wrapper.str("__typename") != "PlaylistResponseWrapper") return@mapNotNull null
-                    SpotifyParsers.parsePlaylistWrapper(wrapper)
-                } ?: emptyList()
-
-            SpotifyPaging(
-                items = playlists,
-                total = totalCount,
-                limit = pagingInfo?.int("limit") ?: limit,
-                offset = pagingInfo?.int("offset") ?: offset,
-            )
+            parseMyPlaylists(response, limit, offset)
         }
+
+    internal fun parseMyPlaylists(
+        response: JsonObject,
+        limit: Int,
+        offset: Int,
+    ): SpotifyPaging<SpotifyPlaylist> {
+        val libraryData =
+            response.obj("data")?.obj("me")?.obj("libraryV3")
+                ?: throw SpotifyException(500, "Invalid libraryV3 response")
+
+        val rawItems = libraryData.arr("items")
+        val totalCount = libraryData.int("totalCount")
+        // Sem itens e sem total não é biblioteca vazia: é resposta com erro, e a sincronização apagaria tudo.
+        if (rawItems == null && totalCount == null) throw SpotifyException(500, "Invalid libraryV3 response")
+        val pagingInfo = libraryData.obj("pagingInfo")
+
+        val playlists =
+            rawItems?.mapNotNull { itemElem ->
+                val wrapper = itemElem.asObjOrNull()?.obj("item") ?: return@mapNotNull null
+                if (wrapper.str("__typename") != "PlaylistResponseWrapper") return@mapNotNull null
+                SpotifyParsers.parsePlaylistWrapper(wrapper)
+            } ?: emptyList()
+
+        return SpotifyPaging(
+            items = playlists,
+            total = totalCount ?: 0,
+            limit = pagingInfo?.int("limit") ?: limit,
+            offset = pagingInfo?.int("offset") ?: offset,
+            rawItemCount = rawItems?.size ?: 0,
+        )
+    }
 
     suspend fun myLibraryNode(
         folderUri: String? = null,

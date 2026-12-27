@@ -11,6 +11,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.StateFlow
 import re.muwmix.yuma.spotify.library.SpotifyCacheStore
 import re.muwmix.yuma.spotify.library.SpotifyLikedRepository
+import re.muwmix.yuma.spotify.library.SpotifyPlaylistListing
 import re.muwmix.yuma.spotify.library.SpotifyPlaylistsRepository
 import re.muwmix.yuma.spotify.library.SpotifySessionRepository
 import re.muwmix.yuma.spotify.models.SpotifyPaging
@@ -75,6 +76,8 @@ class SpotifyLibraryRepository
         suspend fun <T> withTokenRetry(block: suspend () -> T): T = sessionRepository.spotifyCallWithTokenRetry(block)
 
         suspend fun refreshPlaylists(): List<SpotifyPlaylist> = playlistsRepository.refreshPlaylists()
+
+        suspend fun refreshPlaylistListing(): SpotifyPlaylistListing = playlistsRepository.refreshPlaylistListing()
 
         suspend fun playlistsWithoutCounts(): List<SpotifyPlaylist> = playlistsRepository.playlistsWithoutCounts()
 

@@ -19,6 +19,7 @@ import re.muwmix.yuma.db.entities.SpotifyMatchEntity
 import re.muwmix.yuma.models.MediaMetadata
 import re.muwmix.yuma.spotify.Spotify
 import re.muwmix.yuma.spotify.SpotifyPlaybackResolver
+import re.muwmix.yuma.spotify.isSpotifyListComplete
 import re.muwmix.yuma.spotify.models.SpotifyTrack
 import re.muwmix.yuma.utils.SyncState
 import re.muwmix.yuma.utils.likedSongTimestamp
@@ -60,9 +61,11 @@ class SpotifyLikedSync
                     val result = Spotify.likedSongs(limit = limit, offset = offset).getOrNull()
                     if (result == null) break
                     tracks.addAll(result.items.mapNotNull { it.track })
-                    offset += result.items.size
-                    if (result.items.isEmpty() || offset >= result.total || result.items.size < limit) {
-                        listComplete = true
+                    // Counted before unreadable items were dropped: a page with only those is not the end of the list.
+                    val advanced = result.rawItemCount ?: result.items.size
+                    offset += advanced
+                    if (advanced <= 0 || offset >= result.total) {
+                        listComplete = isSpotifyListComplete(offset, result.total)
                         break
                     }
                 }
@@ -101,18 +104,19 @@ class SpotifyLikedSync
                 if (!state.isSyncStillEnabled(gen)) return@withLock
                 val localLikedIds = localLikedSongs.map { it.id }.toSet()
                 val resolvedYoutubeIds = resolvedTracks.map { it.metadata.id }.toSet()
-                val resolvedSpotifyIds = resolvedTracks.map { it.track.id }.toSet()
+                // Every track read from Spotify is still liked there, even when no YouTube version was found for it now.
+                val readSpotifyIds = tracks.map { it.id }.toSet()
 
                 val staleLikedSongs =
                     if (authoritative && listComplete) {
                         val unlikeCandidateIds = localLikedSongs.map { it.id }.filter { it !in resolvedYoutubeIds }
                         val matchEntities = state.database.getSpotifyMatchesByYouTubeIds(unlikeCandidateIds)
-                        val matchByYtId = matchEntities.associateBy { it.youtubeId }
+                        val matchesByYtId = matchEntities.groupBy { it.youtubeId }
                         localLikedSongs
                             .filter { song ->
                                 if (song.id in resolvedYoutubeIds) return@filter false
-                                val match = matchByYtId[song.id] ?: return@filter false
-                                match.spotifyId !in resolvedSpotifyIds
+                                val matches = matchesByYtId[song.id] ?: return@filter false
+                                matches.none { it.spotifyId in readSpotifyIds }
                             }.map { it.song.copy(liked = it.song.likedYtm, likedSpotify = false, likedDate = if (it.song.likedYtm) it.song.likedDate else null) }
                     } else {
                         emptyList()
