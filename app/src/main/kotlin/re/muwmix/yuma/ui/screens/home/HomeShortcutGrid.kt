@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +37,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
@@ -153,6 +155,7 @@ internal fun HomeLocalShortcuts(
     modifier: Modifier = Modifier,
 ) {
     val current = mediaContext.mediaMetadata()
+    val playingFrom by mediaContext.playerConnection.queueTitle.collectAsStateWithLifecycle()
     HomeShortcutGrid(items = items, modifier = modifier) { item ->
         HomeShortcutCell(
             title = item.title,
@@ -162,7 +165,8 @@ internal fun HomeLocalShortcuts(
                 when (item) {
                     is Song -> item.id == current?.id
                     is Album -> item.id == current?.album?.id
-                    else -> false
+                    is Playlist -> item.title == playingFrom
+                    is Artist -> false
                 },
             transformKey =
                 when (item) {

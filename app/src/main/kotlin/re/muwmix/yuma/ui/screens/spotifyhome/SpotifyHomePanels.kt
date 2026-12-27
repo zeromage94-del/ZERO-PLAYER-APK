@@ -17,6 +17,7 @@ import re.muwmix.yuma.ui.screens.home.HomeShortcutGrid
 @Composable
 internal fun SpotifyRecentPanel(
     recentItems: List<SpotifyRecentItem>,
+    playingFrom: String?,
     onPlaylistClick: (SpotifyRecentItem.Playlist) -> Unit,
     onAlbumClick: (SpotifyRecentItem.Album) -> Unit,
     onPlaylistLongClick: (SpotifyRecentItem.Playlist) -> Unit,
@@ -34,6 +35,7 @@ internal fun SpotifyRecentPanel(
                     onClick = { onPlaylistClick(item) },
                     onLongClick = { onPlaylistLongClick(item) },
                     transformKey = "playlist-${item.id}",
+                    isActive = item.title == playingFrom,
                 )
             is SpotifyRecentItem.Album ->
                 HomeShortcutCell(
@@ -43,6 +45,7 @@ internal fun SpotifyRecentPanel(
                     onClick = { onAlbumClick(item) },
                     onLongClick = { onAlbumLongClick(item) },
                     transformKey = "album-${item.id}",
+                    isActive = item.title == playingFrom,
                 )
         }
     }

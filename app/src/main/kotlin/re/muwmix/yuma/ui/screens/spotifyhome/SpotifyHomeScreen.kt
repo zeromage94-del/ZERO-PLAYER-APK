@@ -88,6 +88,7 @@ fun SpotifyHomeScreen(
         database.likedSpotifyTrackKeys().map { it.toSet() }
     }.collectAsStateWithLifecycle(initialValue = emptySet())
     val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
+    val playingFrom by playerConnection.queueTitle.collectAsStateWithLifecycle()
     val activeTrackId = LikeSourceResolver.extractCleanSpotifyId(mediaMetadata?.spotifyTrackId)
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -230,6 +231,7 @@ fun SpotifyHomeScreen(
                         item(key = "spotify_recent_panel", contentType = "recent_panel") {
                             SpotifyRecentPanel(
                                 recentItems = state.recentItems,
+                                playingFrom = playingFrom,
                                 onPlaylistClick = { playlist -> navController.navigate("spotify_playlist/${playlist.id}") },
                                 onAlbumClick = { album -> navController.navigate("spotify_album/${album.id}") },
                                 onPlaylistLongClick = { recent ->
