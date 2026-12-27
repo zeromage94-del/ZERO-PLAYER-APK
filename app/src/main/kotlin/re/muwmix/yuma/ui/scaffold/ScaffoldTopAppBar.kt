@@ -6,13 +6,8 @@
 package re.muwmix.yuma.ui.scaffold
 
 import android.os.Build
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -20,11 +15,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -34,12 +27,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -47,26 +37,24 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.dp
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import dev.chrisbanes.haze.HazeState
-import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 import re.muwmix.yuma.LocalAnimationsDisabled
 import re.muwmix.yuma.R
-import re.muwmix.yuma.ui.navigation.SettingsRoutes
 import re.muwmix.yuma.constants.AppBarHeight
 import re.muwmix.yuma.constants.DisableBlurKey
+import re.muwmix.yuma.ui.navigation.SettingsRoutes
 import re.muwmix.yuma.ui.screens.Screens
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.state.UpdateState
 import re.muwmix.yuma.ui.theme.YdsInsets
 import re.muwmix.yuma.utils.rememberPreference
-import kotlin.math.roundToInt
-import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun ScaffoldTopAppBar(
@@ -85,6 +73,7 @@ fun ScaffoldTopAppBar(
     hazeState: HazeState? = null,
     blurRadius: Float = SettingsDimensions.BlurRadiusDefault,
     blurNavBar: Boolean = true,
+    onShuffle: (() -> Unit)? = null,
 ) {
     if (!visible) return
 
@@ -193,53 +182,31 @@ fun ScaffoldTopAppBar(
                 (if (useRail) WindowInsetsSides.Right else WindowInsetsSides.Horizontal) + WindowInsetsSides.Top,
             ),
             title = {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.about_appbar),
-                        contentDescription = null,
-                        tint = titleColor,
-                        modifier = Modifier
-                            .size(35.dp)
-                            .padding(end = 6.dp),
-                    )
-
-                    if (currentRoute == Screens.Home.route) {
-                        var showGreeting by remember { mutableStateOf(false) }
-
-                        LaunchedEffect(Unit) {
-                            while (true) {
-                                delay(6000.milliseconds)
-                                showGreeting = !showGreeting
-                            }
-                        }
-
-                        Crossfade(
-                            targetState = showGreeting,
-                            animationSpec = tween(durationMillis = 350, easing = FastOutSlowInEasing),
-                            label = "HomeTitleCrossfade",
-                            modifier = Modifier.weight(1f, fill = false),
-                        ) { isGreeting ->
-                            Text(
-                                text = if (isGreeting) getGreetingText() else stringResource(R.string.app_name),
-                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    } else {
-                        Text(
-                            text = stringResource(R.string.app_name),
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
+                Text(
+                    text = stringResource(
+                        when (currentRoute) {
+                            Screens.Search.route -> R.string.search
+                            Screens.Library.route -> R.string.filter_library
+                            else -> R.string.home
+                        },
+                    ),
+                    style = MaterialTheme.typography.headlineMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics { heading() },
+                )
             },
             actions = {
+                if (isHomeRoute) {
+                    if (onShuffle != null) {
+                        IconButton(onClick = onShuffle) {
+                            Icon(painterResource(R.drawable.shuffle), stringResource(R.string.shuffle), tint = titleColor)
+                        }
+                    }
+                    IconButton(onClick = { navController.navigate("history") }) {
+                        Icon(painterResource(R.drawable.history), stringResource(R.string.history), tint = titleColor)
+                    }
+                }
                 val hasUpdate = splashDone && (updateState is UpdateState.SoftUpdate || updateState is UpdateState.CriticalUpdate)
                 HomeTopBarAccountMenu(
                     avatarUrl = avatarUrl,
@@ -265,16 +232,5 @@ fun ScaffoldTopAppBar(
                 navigationIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             ),
         )
-    }
-}
-
-@Composable
-private fun getGreetingText(): String {
-    val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
-    return when (hour) {
-        in 5..11 -> stringResource(R.string.good_morning)
-        in 12..17 -> stringResource(R.string.good_afternoon)
-        in 18..23 -> stringResource(R.string.good_evening)
-        else -> stringResource(R.string.good_night)
     }
 }

@@ -9,11 +9,11 @@ package re.muwmix.yuma.ui.screens.spotifyhome
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -50,12 +50,14 @@ import re.muwmix.yuma.spotify.models.SpotifyAlbum
 import re.muwmix.yuma.spotify.models.SpotifyArtist
 import re.muwmix.yuma.spotify.models.SpotifyPlaylist
 import re.muwmix.yuma.spotify.models.SpotifyTrack
-import re.muwmix.yuma.utils.isTrackLiked
 import re.muwmix.yuma.ui.component.YouTubeGridItem
 import re.muwmix.yuma.ui.component.YumaTrackRow
+import re.muwmix.yuma.ui.component.trackRowHeight
 import re.muwmix.yuma.ui.navigation.containerTransformSource
+import re.muwmix.yuma.ui.screens.home.HomeLayoutConfig
 import re.muwmix.yuma.ui.theme.coverBorder
 import re.muwmix.yuma.ui.theme.yumaClickable
+import re.muwmix.yuma.utils.isTrackLiked
 
 @Composable
 internal fun resolveSpotifySectionTitle(section: SpotifyHomeSection): String {
@@ -86,6 +88,7 @@ internal fun SpotifyTrackSectionRow(
     onTrackClick: (SpotifyTrack) -> Unit,
     modifier: Modifier = Modifier,
     likedKeys: Set<String> = emptySet(),
+    activeTrackId: String? = null,
     onToggleLike: ((SpotifyTrack) -> Unit)? = null,
     onTrackLongClick: ((SpotifyTrack) -> Unit)? = null,
 ) {
@@ -98,10 +101,9 @@ internal fun SpotifyTrackSectionRow(
         LazyHorizontalGrid(
             state = rememberLazyGridState(),
             rows = GridCells.Fixed(rows),
-            contentPadding = PaddingValues(horizontal = 16.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(SpotifyTrackRowHeight * rows)
+                .height(trackRowHeight() * rows)
         ) {
             items(
                 items = tracks,
@@ -128,6 +130,7 @@ internal fun SpotifyTrackSectionRow(
                         isLiked = isLiked,
                         onToggleLike = onToggleLike?.let { toggle -> { toggle(track) } },
                         showSongIconPlaceholder = true,
+                        isActive = track.id == activeTrackId,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -139,8 +142,8 @@ internal fun SpotifyTrackSectionRow(
 private const val SpotifyTrackRows = 4
 private const val SpotifyTrackWidthFactor = 0.9f
 
-/** Altura mínima do YumaTrackRow (70 dp). */
-private val SpotifyTrackRowHeight = 70.dp
+/** Três artistas e meio num celular comum. */
+private val SpotifyArtistSize = 104.dp
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -167,7 +170,7 @@ internal fun SpotifyArtistSectionRow(
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
-                    .width(140.dp)
+                    .width(SpotifyArtistSize)
                     .containerTransformSource(
                         key = "artist-${artist.id}",
                         coverUrl = thumbnail,
@@ -182,17 +185,17 @@ internal fun SpotifyArtistSectionRow(
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
-                        .size(140.dp)
+                        .size(SpotifyArtistSize)
                         .clip(CircleShape)
                         .coverBorder(shape = CircleShape),
                 )
                 Text(
                     text = artist.name,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.labelLarge,
                     textAlign = TextAlign.Center,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 4.dp),
+                    modifier = Modifier.padding(top = 8.dp),
                 )
             }
         }
@@ -209,8 +212,8 @@ internal fun SpotifyAlbumSectionRow(
     onAlbumLongClick: ((SpotifyAlbum) -> Unit)? = null,
 ) {
     LazyRow(
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(horizontal = HomeLayoutConfig.shelfHorizontalPadding),
+        horizontalArrangement = Arrangement.spacedBy(HomeLayoutConfig.shelfSpacing),
         modifier = modifier,
     ) {
         items(
@@ -258,8 +261,8 @@ internal fun SpotifyPlaylistSectionRow(
     onPlaylistLongClick: ((SpotifyPlaylist) -> Unit)? = null,
 ) {
     LazyRow(
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(horizontal = HomeLayoutConfig.shelfHorizontalPadding),
+        horizontalArrangement = Arrangement.spacedBy(HomeLayoutConfig.shelfSpacing),
         modifier = modifier,
     ) {
         items(
@@ -272,7 +275,8 @@ internal fun SpotifyPlaylistSectionRow(
                     id = playlist.id,
                     title = playlist.name,
                     author = playlist.owner?.displayName?.let { Artist(it, null) },
-                    songCountText = playlist.tracks?.total?.toString(),
+                    // O total que o Início do Spotify manda não é confiável: já veio 200 numa playlist de 28.
+                    songCountText = null,
                     thumbnail = SpotifyMapper.getPlaylistThumbnail(playlist).orEmpty(),
                     playEndpoint = null,
                     shuffleEndpoint = null,

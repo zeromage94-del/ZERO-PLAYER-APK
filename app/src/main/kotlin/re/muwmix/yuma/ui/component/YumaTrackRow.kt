@@ -28,22 +28,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.media3.exoplayer.offline.Download
 import re.muwmix.yuma.LocalAnimationsDisabled
 import re.muwmix.yuma.R
 import re.muwmix.yuma.constants.PureBlackKey
 import re.muwmix.yuma.constants.SwipeToSongKey
-import re.muwmix.yuma.constants.YumaThumbnailCornerRadius
 import re.muwmix.yuma.constants.YumaTrackFlatCornerRadius
 import re.muwmix.yuma.db.entities.Song
 import re.muwmix.yuma.extensions.toMediaItem
 import re.muwmix.yuma.ui.screens.settings.components.segmentedSettingsItemShape
 import re.muwmix.yuma.ui.theme.LocalYumaColors
 import re.muwmix.yuma.ui.theme.YumaSegmentPosition
+import re.muwmix.yuma.ui.theme.ZeroRadius
 import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.ui.theme.yumaGlassCard
 import re.muwmix.yuma.ui.utils.resize
@@ -56,9 +58,17 @@ enum class YumaTrackRowStyle {
     Segmented,
 }
 
-private val TrackThumbnailSize = 54.dp
-private val TrackMenuButtonSize = 36.dp
-private val TrackRowMinHeight = 70.dp
+private val TrackThumbnailSize = 48.dp
+private val TrackMenuButtonSize = 48.dp
+private val TrackRowMinHeight = 64.dp
+
+/** Altura de uma linha de faixa com a letra escolhida no aparelho, para as grades que precisam dela fixa. */
+@Composable
+internal fun trackRowHeight(): Dp {
+    val typography = MaterialTheme.typography
+    val texts = with(LocalDensity.current) { typography.bodyLarge.lineHeight.toDp() + typography.bodySmall.lineHeight.toDp() }
+    return maxOf(TrackRowMinHeight, texts + 18.dp)
+}
 private const val TRACK_ROW_PRESSED_SCALE = 0.97f
 private const val TRACK_ACTION_PRESSED_SCALE = 0.88f
 
@@ -261,8 +271,7 @@ fun YumaTrackRow(
     val endPadding =
         when {
             !hasTrailing -> 12.dp
-            style == YumaTrackRowStyle.Flat -> 14.dp
-            else -> 8.dp
+            else -> 0.dp
         }
 
     Box(
@@ -274,7 +283,7 @@ fun YumaTrackRow(
                 rowSurfaceModifier
                     .fillMaxWidth()
                     .heightIn(min = TrackRowMinHeight)
-                    .padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = endPadding),
+                    .padding(start = if (style == YumaTrackRowStyle.Flat) 8.dp else 12.dp, end = endPadding),
         ) {
             ItemThumbnail(
                 thumbnailUrl = thumbnailUrl?.resize(200, 200),
@@ -282,16 +291,18 @@ fun YumaTrackRow(
                 isSelected = isSelected,
                 isActive = isActive,
                 isPlaying = isPlaying,
-                shape = RoundedCornerShape(YumaThumbnailCornerRadius),
+                shape = RoundedCornerShape(ZeroRadius.Small),
                 placeholderIconRes = if (showSongIconPlaceholder) R.drawable.music_note else null,
                 modifier = Modifier.size(TrackThumbnailSize),
             )
 
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
 
             Column(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(vertical = 8.dp),
             ) {
                 Text(
                     text = title,
@@ -339,24 +350,13 @@ fun YumaTrackRow(
                         modifier = Modifier.weight(1f, fill = false),
                     )
                     if (durationText.isNotEmpty()) {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f))
-                                    .padding(horizontal = 6.dp, vertical = 1.dp),
-                        ) {
-                            Text(
-                                text = durationText,
-                                style =
-                                    MaterialTheme.typography.labelSmall.copy(
-                                        fontFeatureSettings = "tnum",
-                                    ),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                softWrap = false,
-                            )
-                        }
+                        Text(
+                            text = durationText,
+                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
                     }
                 }
             }

@@ -21,14 +21,11 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import re.muwmix.yuma.R
-import re.muwmix.yuma.constants.ListItemHeight
 import re.muwmix.yuma.db.entities.Song
 import re.muwmix.yuma.extensions.toMediaItem
 import re.muwmix.yuma.extensions.togglePlayPause
@@ -39,6 +36,7 @@ import re.muwmix.yuma.playback.queues.ListQueue
 import re.muwmix.yuma.playback.queues.YouTubeQueue
 import re.muwmix.yuma.ui.component.MenuState
 import re.muwmix.yuma.ui.component.YumaTrackRow
+import re.muwmix.yuma.ui.component.trackRowHeight
 import re.muwmix.yuma.ui.haptics.rememberYumaHaptics
 import re.muwmix.yuma.ui.menu.SongMenu
 import re.muwmix.yuma.ui.utils.SnapLayoutInfoProvider as buildSnapLayoutInfoProvider
@@ -61,6 +59,7 @@ internal fun QuickPicksListContent(
         val widthFactor = if (maxWidth * 0.475f >= 320.dp) 0.475f else 0.9f
         val itemWidth = maxWidth * widthFactor
         val lazyGridState = rememberLazyGridState()
+        val rows = distinctQuickPicks.size.coerceIn(1, 4)
         val snapLayoutInfoProvider =
             remember(lazyGridState, widthFactor) {
                 buildSnapLayoutInfoProvider(
@@ -72,7 +71,7 @@ internal fun QuickPicksListContent(
             }
         LazyHorizontalGrid(
             state = lazyGridState,
-            rows = GridCells.Fixed(4),
+            rows = GridCells.Fixed(rows),
             flingBehavior = rememberSnapFlingBehavior(snapLayoutInfoProvider),
             contentPadding =
                 WindowInsets.systemBars
@@ -81,7 +80,7 @@ internal fun QuickPicksListContent(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .height(ListItemHeight * 4),
+                    .height(trackRowHeight() * rows),
         ) {
             itemsIndexed(
                 items = distinctQuickPicks,

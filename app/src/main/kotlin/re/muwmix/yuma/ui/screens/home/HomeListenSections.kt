@@ -10,22 +10,21 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.snapping.SnapLayoutInfoProvider
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.width
-import re.muwmix.yuma.ui.theme.YdsInsets
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -35,9 +34,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.navigation.NavController
 import kotlin.math.min
 import kotlinx.coroutines.CoroutineScope
-import re.muwmix.yuma.R
-import re.muwmix.yuma.constants.GridThumbnailHeight
-import re.muwmix.yuma.constants.ListItemHeight
 import re.muwmix.yuma.db.entities.Album
 import re.muwmix.yuma.db.entities.Artist
 import re.muwmix.yuma.db.entities.LocalItem
@@ -52,8 +48,10 @@ import re.muwmix.yuma.playback.queues.ListQueue
 import re.muwmix.yuma.playback.queues.YouTubeQueue
 import re.muwmix.yuma.ui.component.MenuState
 import re.muwmix.yuma.ui.component.YumaTrackRow
+import re.muwmix.yuma.ui.component.trackRowHeight
 import re.muwmix.yuma.ui.haptics.rememberYumaHaptics
 import re.muwmix.yuma.ui.menu.SongMenu
+import re.muwmix.yuma.ui.theme.YdsInsets
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -85,6 +83,8 @@ fun KeepListeningSection(
         LazyHorizontalGrid(
             state = rememberLazyGridState(),
             rows = GridCells.Fixed(rows),
+            contentPadding = PaddingValues(horizontal = HomeLayoutConfig.shelfHorizontalPadding),
+            horizontalArrangement = Arrangement.spacedBy(HomeLayoutConfig.shelfSpacing),
             modifier =
                 Modifier
                     .fillMaxWidth()
@@ -147,7 +147,7 @@ fun ForgottenFavoritesSection(
         modifier =
             modifier
                 .fillMaxWidth()
-                .height(ListItemHeight * rows),
+                .height(trackRowHeight() * rows),
     ) {
         itemsIndexed(
             items = distinctForgottenFavorites,

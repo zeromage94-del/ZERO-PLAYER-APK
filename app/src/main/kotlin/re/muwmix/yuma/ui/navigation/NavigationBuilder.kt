@@ -10,21 +10,17 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
-import re.muwmix.yuma.constants.SpotifySpDcKey
-import re.muwmix.yuma.constants.UseSpotifyHomeKey
-import re.muwmix.yuma.spotify.library.clearSpotifySession
-import re.muwmix.yuma.ui.screens.downloads.DownloadLibraryScreen
 import re.muwmix.yuma.ui.screens.Screens
 import re.muwmix.yuma.ui.screens.account.AccountScreen
 import re.muwmix.yuma.ui.screens.browse.BrowseScreen
 import re.muwmix.yuma.ui.screens.charts.ChartsScreen
+import re.muwmix.yuma.ui.screens.downloads.DownloadLibraryScreen
 import re.muwmix.yuma.ui.screens.history.HistoryScreen
-import re.muwmix.yuma.ui.screens.home.HomeScreen
+import re.muwmix.yuma.ui.screens.home.HomeTab
 import re.muwmix.yuma.ui.screens.library.LibraryScreen
 import re.muwmix.yuma.ui.screens.library.LocalSongScreen
 import re.muwmix.yuma.ui.screens.moodandgenres.MoodAndGenresScreen
@@ -35,11 +31,7 @@ import re.muwmix.yuma.ui.screens.search.OnlineSearchResult
 import re.muwmix.yuma.ui.screens.search.OnlineSearchResultArgument
 import re.muwmix.yuma.ui.screens.search.OnlineSearchResultRoute
 import re.muwmix.yuma.ui.screens.search.SearchScreen
-import re.muwmix.yuma.ui.screens.spotifyhome.SpotifyHomeScreen
 import re.muwmix.yuma.ui.state.UpdateState
-import re.muwmix.yuma.utils.PreferenceStore
-import re.muwmix.yuma.utils.dataStore
-import re.muwmix.yuma.utils.rememberPreference
 
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -52,21 +44,7 @@ fun NavGraphBuilder.navigationBuilder(
     searchScrollConnection: NestedScrollConnection? = null,
 ) {
     yumaComposable(Screens.Home.route) {
-        val useSpotify by rememberPreference(UseSpotifyHomeKey, defaultValue = false)
-        val spDc by rememberPreference(SpotifySpDcKey, defaultValue = "")
-        if (useSpotify && spDc.isNotBlank()) {
-            val context = LocalContext.current
-            SpotifyHomeScreen(
-                navController,
-                headerScrollConnection = homeScrollConnection,
-                // Only offered when there is no valid Spotify session.
-                onSwitchToYoutube = {
-                    PreferenceStore.launchEdit(context.dataStore) { clearSpotifySession() }
-                },
-            )
-        } else {
-            HomeScreen(navController, headerScrollConnection = homeScrollConnection)
-        }
+        HomeTab(navController, homeScrollConnection)
     }
 
     yumaComposable(Screens.Library.route) {

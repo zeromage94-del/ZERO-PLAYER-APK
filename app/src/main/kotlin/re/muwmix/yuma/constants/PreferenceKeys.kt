@@ -73,6 +73,7 @@ val HomeBackgroundParallaxEnabledKey = booleanPreferencesKey("homeBackgroundPara
 val HomeBackgroundParallaxStrengthKey = floatPreferencesKey("homeBackgroundParallaxStrength")
 val HomeBackgroundBrightnessKey = floatPreferencesKey("homeBackgroundBrightness")
 val GraphicsPresetAppliedKey = booleanPreferencesKey("graphicsPresetApplied")
+val HomeBackgroundOffByDefaultKey = booleanPreferencesKey("homeBackgroundOffByDefault")
 
 const val SYSTEM_DEFAULT = "SYSTEM_DEFAULT"
 

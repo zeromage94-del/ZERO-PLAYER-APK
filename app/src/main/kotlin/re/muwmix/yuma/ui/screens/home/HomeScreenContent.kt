@@ -15,14 +15,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -61,6 +60,7 @@ internal fun HomeContent(
     lazyListState: LazyListState,
     forgottenFavoritesGridState: LazyGridState,
     onAction: (HomeAction) -> Unit,
+    sourceSelector: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     headerScrollConnection: NestedScrollConnection? = null,
 ) {
@@ -108,6 +108,26 @@ internal fun HomeContent(
                     standardThreshold = 48.dp,
                 )
 
+                val quickPicks: LazyListScope.() -> Unit = {
+                    item(
+                        key = "home_quick_picks",
+                        contentType = "quick_picks",
+                    ) {
+                        CompositionLocalProvider(LocalHeroScrollProgress provides headerScrollProgress) {
+                            QuickPicksSection(
+                                quickPicks = uiState.quickPicks,
+                                mediaMetadata = mediaMetadata,
+                                isPlaying = isPlaying,
+                                displayMode = uiState.quickPicksDisplayMode,
+                                navController = navController,
+                                playerConnection = playerConnection,
+                                menuState = menuState,
+                                modifier = Modifier.animateItem(),
+                            )
+                        }
+                    }
+                }
+
                 LazyColumn(
                     state = lazyListState,
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(
@@ -121,30 +141,53 @@ internal fun HomeContent(
                         .fillMaxWidth()
                         .align(Alignment.TopCenter),
                 ) {
-                    if (uiState.quickPicksDisplayMode != re.muwmix.yuma.constants.QuickPicksDisplayMode.HERO) {
-                        homeCategoryChipsSection(
-                            uiState = uiState,
-                            onAction = onAction,
-                        )
-                    }
+                    if (isHeroPresent) quickPicks()
 
-                    if (!isFilterActive && uiState.quickPicks.isNotEmpty()) {
-                        item(
-                            key = "home_quick_picks",
-                            contentType = "quick_picks",
-                        ) {
-                            CompositionLocalProvider(LocalHeroScrollProgress provides headerScrollProgress) {
-                                QuickPicksSection(
-                                    quickPicks = uiState.quickPicks,
-                                    mediaMetadata = mediaMetadata,
-                                    isPlaying = isPlaying,
-                                    displayMode = uiState.quickPicksDisplayMode,
-                                    navController = navController,
-                                    playerConnection = playerConnection,
-                                    menuState = menuState,
+                    item(key = "home_source", contentType = "source_selector") { sourceSelector() }
+
+                    homeCategoryChipsSection(
+                        uiState = uiState,
+                        onAction = onAction,
+                    )
+
+                    if (!isFilterActive) {
+                        val shortcuts = uiState.keepListening.take(HomeShortcutCount)
+                        if (shortcuts.isNotEmpty()) {
+                            item(key = "home_shortcuts", contentType = "shortcuts") {
+                                HomeLocalShortcuts(
+                                    items = shortcuts,
+                                    mediaContext = mediaContext,
                                     modifier = Modifier.animateItem(),
                                 )
                             }
+                        }
+
+                        uiState.homePage?.mixesSection()?.let { mixes ->
+                            sectionSpacer("mixes")
+                            item(key = "home_mixes_header", contentType = "section_header") {
+                                HomePageSectionTitle(
+                                    section = mixes,
+                                    navController = navController,
+                                    modifier = Modifier.animateItem(),
+                                )
+                            }
+                            item(key = "home_mixes", contentType = "media_shelf") {
+                                HomePageSectionContent(
+                                    section = mixes,
+                                    mediaMetadata = mediaMetadata,
+                                    isPlaying = isPlaying,
+                                    navController = navController,
+                                    playerConnection = playerConnection,
+                                    menuState = menuState,
+                                    scope = scope,
+                                    modifier = Modifier.animateItem(),
+                                )
+                            }
+                        }
+
+                        if (!isHeroPresent && uiState.quickPicks.isNotEmpty()) {
+                            sectionSpacer("quick_picks")
+                            quickPicks()
                         }
                     }
 
@@ -154,7 +197,9 @@ internal fun HomeContent(
                     )
 
                     if (!isFilterActive) {
-                        if (uiState.keepListening.isNotEmpty()) {
+                        // Os primeiros já estão nos atalhos do topo.
+                        val keepListening = uiState.keepListening.drop(HomeShortcutCount)
+                        if (keepListening.isNotEmpty()) {
                             sectionSpacer("keep_listening")
                             item(
                                 key = "home_keep_listening_header",
@@ -170,7 +215,7 @@ internal fun HomeContent(
                                 contentType = "media_shelf",
                             ) {
                                 KeepListeningSection(
-                                    keepListening = uiState.keepListening,
+                                    keepListening = keepListening,
                                     mediaMetadata = mediaMetadata,
                                     isPlaying = isPlaying,
                                     navController = navController,

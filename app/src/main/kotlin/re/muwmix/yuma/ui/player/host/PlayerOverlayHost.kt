@@ -26,13 +26,9 @@ import androidx.navigation.NavHostController
 import dev.chrisbanes.haze.HazeState
 import re.muwmix.yuma.constants.FloatingToolbarHeight
 import re.muwmix.yuma.constants.NavigationBarAnimationSpec
-import re.muwmix.yuma.db.MusicDatabase
-import re.muwmix.yuma.home.HomeViewModel
-import re.muwmix.yuma.home.launchHomeShuffle
 import re.muwmix.yuma.playback.PlayerConnection
 import re.muwmix.yuma.ui.PlayerViewModel
 import re.muwmix.yuma.ui.component.BottomSheetState
-import re.muwmix.yuma.ui.main.LocalDatabase
 import re.muwmix.yuma.ui.main.LocalPlayerConnection
 import re.muwmix.yuma.ui.screens.Screens
 import re.muwmix.yuma.ui.settings.SettingsDimensions
@@ -54,9 +50,7 @@ fun PlayerOverlayHost(
     blurRadius: Float = SettingsDimensions.BlurRadiusDefault,
     pureBlack: Boolean = false,
     playerViewModel: PlayerViewModel = hiltViewModel(),
-    homeViewModel: HomeViewModel = hiltViewModel(),
     playerConnection: PlayerConnection? = LocalPlayerConnection.current,
-    database: MusicDatabase? = LocalDatabase.current,
     systemBarController: SystemBarController? = null,
     window: Window? = null,
     sheetState: BottomSheetState = rememberPlayerBottomSheetState(
@@ -67,7 +61,6 @@ fun PlayerOverlayHost(
     ),
     useDarkTheme: Boolean = isSystemInDarkTheme(),
     isHeaderOverArtwork: Boolean = false,
-    shouldShowHomeShuffleButton: Boolean = false,
     navigationItems: List<Screens> = Screens.MainScreens,
     navBackStackEntry: NavBackStackEntry? = null,
     selectedTab: Screens = Screens.Home,
@@ -88,33 +81,6 @@ fun PlayerOverlayHost(
     }
 
     val coroutineScope = rememberCoroutineScope()
-
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val spotifyHomeShuffleSource = re.muwmix.yuma.home.rememberSpotifyHomeShuffleSource()
-    val onShuffleClick: (() -> Unit)? =
-        remember(shouldShowHomeShuffleButton, coroutineScope, homeViewModel, playerConnection, database, spotifyHomeShuffleSource) {
-            if (shouldShowHomeShuffleButton) {
-                {
-                    if (spotifyHomeShuffleSource != null) {
-                        re.muwmix.yuma.home.launchSpotifyHomeShuffle(
-                            coroutineScope = coroutineScope,
-                            context = context,
-                            playerConnection = playerConnection,
-                            playlists = spotifyHomeShuffleSource,
-                        )
-                    } else {
-                        launchHomeShuffle(
-                            coroutineScope = coroutineScope,
-                            homeViewModel = homeViewModel,
-                            playerConnection = playerConnection,
-                            database = database,
-                        )
-                    }
-                }
-            } else {
-                null
-            }
-        }
 
     PlayerEffectsCoordinator(
         playerViewModel = playerViewModel,
@@ -192,8 +158,6 @@ fun PlayerOverlayHost(
             scrollVisibilityFactor = scrollVisibilityFactor,
             dropState = dropState,
             navigationItems = navigationItems,
-            shouldShowHomeShuffleButton = shouldShowHomeShuffleButton,
-            onShuffleClick = onShuffleClick,
             navController = navController,
             selectedTab = selectedTab,
             handlePrimaryNavigationClick = handlePrimaryNavigationClick,

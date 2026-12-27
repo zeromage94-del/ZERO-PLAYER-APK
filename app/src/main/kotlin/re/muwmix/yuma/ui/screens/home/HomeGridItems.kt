@@ -19,6 +19,7 @@ import re.muwmix.yuma.db.entities.Artist
 import re.muwmix.yuma.db.entities.LocalItem
 import re.muwmix.yuma.db.entities.Playlist
 import re.muwmix.yuma.db.entities.Song
+import re.muwmix.yuma.extensions.toMediaItem
 import re.muwmix.yuma.extensions.togglePlayPause
 import re.muwmix.yuma.innertube.models.AlbumItem
 import re.muwmix.yuma.innertube.models.ArtistItem
@@ -29,6 +30,7 @@ import re.muwmix.yuma.innertube.models.YTItem
 import re.muwmix.yuma.models.MediaMetadata
 import re.muwmix.yuma.models.toMediaMetadata
 import re.muwmix.yuma.playback.PlayerConnection
+import re.muwmix.yuma.playback.queues.ListQueue
 import re.muwmix.yuma.playback.queues.YouTubeQueue
 import re.muwmix.yuma.ui.component.AlbumGridItem
 import re.muwmix.yuma.ui.component.ArtistGridItem
@@ -267,5 +269,55 @@ internal fun LocalGridItem(
         }
 
         is Playlist -> { /* Not displayed */ }
+    }
+}
+
+internal fun openLocalItem(
+    item: LocalItem,
+    mediaContext: HomeFeedMediaContext,
+) {
+    val playerConnection = mediaContext.playerConnection
+    when (item) {
+        is Song ->
+            if (item.id == mediaContext.mediaMetadata()?.id) {
+                playerConnection.player.togglePlayPause()
+            } else {
+                playerConnection.playQueue(
+                    if (item.song.isLocal) {
+                        ListQueue(items = listOf(item.toMediaItem()))
+                    } else {
+                        YouTubeQueue.radio(item.toMediaMetadata())
+                    },
+                )
+            }
+
+        is Album -> mediaContext.navController.navigate("album/${item.id}")
+        is Artist -> mediaContext.navController.navigate("artist/${item.id}")
+        is Playlist -> Unit
+    }
+}
+
+internal fun showLocalItemMenu(
+    item: LocalItem,
+    mediaContext: HomeFeedMediaContext,
+) {
+    val menuState = mediaContext.menuState
+    when (item) {
+        is Song ->
+            menuState.show {
+                SongMenu(originalSong = item, navController = mediaContext.navController, onDismiss = menuState::dismiss)
+            }
+
+        is Album ->
+            menuState.show {
+                AlbumMenu(originalAlbum = item, navController = mediaContext.navController, onDismiss = menuState::dismiss)
+            }
+
+        is Artist ->
+            menuState.show {
+                ArtistMenu(originalArtist = item, coroutineScope = mediaContext.scope, onDismiss = menuState::dismiss)
+            }
+
+        is Playlist -> Unit
     }
 }

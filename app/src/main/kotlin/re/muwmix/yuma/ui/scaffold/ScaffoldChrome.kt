@@ -13,6 +13,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import dev.chrisbanes.haze.HazeState
 import re.muwmix.yuma.LocalAnimationsDisabled
+import re.muwmix.yuma.home.rememberHomeShuffle
 
 @Composable
 internal fun ScaffoldNavigationRailChrome(
@@ -74,6 +75,7 @@ internal fun ScaffoldTopBarChrome(
             hazeState = scaffoldHazeState.effectiveHazeState,
             blurRadius = appState.blurRadius,
             blurNavBar = appState.blurNavBar,
+            onShuffle = rememberHomeShuffle(appState.homeViewModel).takeIf { appState.shouldShowHomeShuffleButton },
         )
         ScaffoldSearchBarHost(
             searchState = appState.searchState,

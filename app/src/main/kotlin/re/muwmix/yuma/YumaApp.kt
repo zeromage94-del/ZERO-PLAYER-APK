@@ -135,7 +135,7 @@ fun YumaApp(
     val homeBackgroundStyle by
     rememberEnumPreference(
         HomeBackgroundStyleKey,
-        HomeBackgroundStyle.TONAL,
+        HomeBackgroundStyle.OFF,
     )
 
     val randomHomeBackgroundOnStartup by

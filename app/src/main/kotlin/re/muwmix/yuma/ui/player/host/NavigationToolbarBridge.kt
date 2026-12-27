@@ -32,8 +32,6 @@ internal fun BoxScope.NavigationToolbarBridge(
     navVisibleHeight: Dp,
     scrollVisibilityFactor: Float,
     floatingToolbarBottomPadding: Dp,
-    shouldShowHomeShuffleButton: Boolean,
-    onShuffleClick: (() -> Unit)?,
     selectedTab: Screens,
     handlePrimaryNavigationClick: (Screens, Boolean) -> Unit,
     onSearchItemDoubleClick: () -> Unit,
@@ -65,16 +63,6 @@ internal fun BoxScope.NavigationToolbarBridge(
                 .padding(
                     bottom = floatingToolbarBottomPadding,
                 ).height(navVisibleHeight),
-        onShuffleClick = onShuffleClick,
-        shuffleIconRes = if (onShuffleClick != null) R.drawable.shuffle else null,
-        shuffleContentDescription =
-            if (onShuffleClick != null) {
-                stringResource(
-                    R.string.shuffle,
-                )
-            } else {
-                ""
-            },
         isSelected = { it == selectedTab },
         onItemClick = { screen, isSelected ->
             handlePrimaryNavigationClick(screen, isSelected)

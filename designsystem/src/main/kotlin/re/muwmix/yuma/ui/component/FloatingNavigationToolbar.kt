@@ -68,9 +68,6 @@ fun FloatingNavigationToolbar(
     visibilityFactor: Float = 1f,
     /** How much of the bar another sheet covers. Read while drawing: it follows that sheet frame by frame. */
     coveredFraction: () -> Float = { 0f },
-    onShuffleClick: (() -> Unit)? = null,
-    shuffleIconRes: Int? = null,
-    shuffleContentDescription: String = "",
     isSelected: (Screens) -> Boolean,
     onItemClick: (Screens, Boolean) -> Unit,
     onSearchItemDoubleClick: (() -> Unit)? = null,

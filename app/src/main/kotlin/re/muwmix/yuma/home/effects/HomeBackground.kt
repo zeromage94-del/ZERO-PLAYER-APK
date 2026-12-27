@@ -19,7 +19,7 @@ import re.muwmix.yuma.constants.HomeBackgroundStyle
 import re.muwmix.yuma.ui.utils.LocalAppContentObscured
 
 data class HomeBackgroundSettings(
-    val style: HomeBackgroundStyle = HomeBackgroundStyle.TONAL,
+    val style: HomeBackgroundStyle = HomeBackgroundStyle.OFF,
     val parallaxEnabled: Boolean = true,
     val parallaxSensitivity: Float = 0.6f,
     val brightness: Float = 1f,

@@ -1,5 +1,10 @@
 package re.muwmix.yuma.home
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -21,7 +26,27 @@ import re.muwmix.yuma.playback.queues.ListQueue
 import re.muwmix.yuma.playback.queues.LocalAlbumRadio
 import re.muwmix.yuma.playback.queues.YouTubeAlbumRadio
 import re.muwmix.yuma.playback.queues.YouTubeQueue
-import kotlin.random.Random
+import re.muwmix.yuma.ui.main.LocalDatabase
+import re.muwmix.yuma.ui.main.LocalPlayerConnection
+
+/** O "Aleatório" do Início: sorteia uma playlist da conta na casa do Spotify, ou um item da casa do YouTube Music. */
+@Composable
+internal fun rememberHomeShuffle(homeViewModel: HomeViewModel): () -> Unit {
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val playerConnection = LocalPlayerConnection.current
+    val database = LocalDatabase.current
+    val spotifyPlaylists = rememberSpotifyHomeShuffleSource()
+    return remember(context, coroutineScope, playerConnection, database, homeViewModel, spotifyPlaylists) {
+        {
+            if (spotifyPlaylists != null) {
+                launchSpotifyHomeShuffle(coroutineScope, context, playerConnection, spotifyPlaylists)
+            } else {
+                launchHomeShuffle(coroutineScope, homeViewModel, playerConnection, database)
+            }
+        }
+    }
+}
 
 internal fun launchHomeShuffle(
     coroutineScope: CoroutineScope,

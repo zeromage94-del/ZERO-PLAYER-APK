@@ -35,7 +35,7 @@ class HomeRepository
         val quickPicksDisplayMode: Flow<QuickPicksDisplayMode> =
             context.dataStore.data
                 .map { preferences ->
-                    preferences[QuickPicksDisplayModeKey].toEnum(QuickPicksDisplayMode.HERO)
+                    preferences[QuickPicksDisplayModeKey].toEnum(QuickPicksDisplayMode.LIST)
                 }.distinctUntilChanged()
 
         val showTonalBackdrop: Flow<Boolean> =

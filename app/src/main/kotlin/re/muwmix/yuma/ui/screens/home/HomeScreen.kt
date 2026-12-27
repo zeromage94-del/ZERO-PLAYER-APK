@@ -39,6 +39,7 @@ import re.muwmix.yuma.home.HomeViewModel
 @Composable
 fun HomeScreen(
     navController: NavController,
+    sourceSelector: @Composable () -> Unit,
     headerScrollConnection: NestedScrollConnection? = null,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
@@ -125,6 +126,7 @@ fun HomeScreen(
                     iconResId = null,
                     messageResId = null,
                     showLoadingIndicator = true,
+                    header = sourceSelector,
                 )
             }
 
@@ -132,6 +134,7 @@ fun HomeScreen(
                 HomeStatePane(
                     iconResId = R.drawable.music_note,
                     messageResId = R.string.no_results_found,
+                    header = sourceSelector,
                     actionResId = R.string.retry,
                     onAction = { viewModel.onAction(HomeAction.Refresh) },
                 )
@@ -141,6 +144,7 @@ fun HomeScreen(
                 HomeStatePane(
                     iconResId = R.drawable.ic_about,
                     messageResId = state.messageResId,
+                    header = sourceSelector,
                     actionResId = R.string.retry,
                     onAction = { viewModel.onAction(HomeAction.Refresh) },
                 )
@@ -158,6 +162,7 @@ fun HomeScreen(
                     lazyListState = lazyListState,
                     forgottenFavoritesGridState = forgottenFavoritesGridState,
                     onAction = viewModel::onAction,
+                    sourceSelector = sourceSelector,
                     headerScrollConnection = headerScrollConnection,
                 )
             }

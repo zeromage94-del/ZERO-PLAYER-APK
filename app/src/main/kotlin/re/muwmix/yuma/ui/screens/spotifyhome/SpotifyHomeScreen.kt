@@ -6,79 +6,77 @@
 
 package re.muwmix.yuma.ui.screens.spotifyhome
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import re.muwmix.yuma.LocalAnimationsDisabled
 import re.muwmix.yuma.LocalPlayerAwareWindowInsets
-import re.muwmix.yuma.ui.main.LocalPlayerConnection
-import re.muwmix.yuma.ui.scaffold.BindHeaderScroll
 import re.muwmix.yuma.R
-import re.muwmix.yuma.constants.SpotifyAccountAvatarUrlKey
-import re.muwmix.yuma.constants.SpotifyAccountNameKey
 import re.muwmix.yuma.spotify.SectionType
-import re.muwmix.yuma.spotify.Spotify
 import re.muwmix.yuma.spotify.SpotifyHomeAction
 import re.muwmix.yuma.spotify.SpotifyHomeNavigationEvent
 import re.muwmix.yuma.spotify.SpotifyHomeScreenState
 import re.muwmix.yuma.spotify.SpotifyHomeViewModel
 import re.muwmix.yuma.spotify.SpotifyTracksQueue
 import re.muwmix.yuma.spotify.models.SpotifyAlbum
+import re.muwmix.yuma.spotify.models.SpotifyArtist
 import re.muwmix.yuma.spotify.models.SpotifyImage
 import re.muwmix.yuma.spotify.models.SpotifyPlaylist
 import re.muwmix.yuma.spotify.models.SpotifyPlaylistTracksRef
 import re.muwmix.yuma.spotify.models.SpotifyTrack
-import re.muwmix.yuma.spotify.spotifyAwareQueue
 import re.muwmix.yuma.spotify.sync.SpotifyLibraryMutations
-import re.muwmix.yuma.spotify.toPlaceholderMetadata
-import re.muwmix.yuma.utils.rememberPreference
-import re.muwmix.yuma.utils.reportException
 import re.muwmix.yuma.ui.component.ExpressivePullToRefreshBox
 import re.muwmix.yuma.ui.component.LocalMenuState
 import re.muwmix.yuma.ui.haptics.rememberYumaHaptics
+import re.muwmix.yuma.ui.main.LocalPlayerConnection
 import re.muwmix.yuma.ui.menu.SpotifyAlbumMenu
 import re.muwmix.yuma.ui.menu.SpotifyArtistMenu
+import re.muwmix.yuma.ui.menu.SpotifyCollectionAction
 import re.muwmix.yuma.ui.menu.SpotifyPlaylistMenu
 import re.muwmix.yuma.ui.menu.SpotifyTrackMenu
-import re.muwmix.yuma.ui.navigation.ContainerTransformTokens
+import re.muwmix.yuma.ui.menu.loadSpotifyAlbumTracks
+import re.muwmix.yuma.ui.menu.loadSpotifyPlaylistTracks
+import re.muwmix.yuma.ui.menu.runSpotifyCollectionAction
+import re.muwmix.yuma.ui.scaffold.BindHeaderScroll
 import re.muwmix.yuma.ui.screens.home.HomeSectionHeader
-import re.muwmix.yuma.ui.screens.spotifyhome.HomeStatePane
+import re.muwmix.yuma.ui.screens.home.HomeStatePane
+import re.muwmix.yuma.ui.screens.home.arrangeSpotifySections
+import re.muwmix.yuma.ui.screens.home.sectionSpacer
 import re.muwmix.yuma.ui.screens.spotifyhome.SpotifyAlbumSectionRow
 import re.muwmix.yuma.ui.screens.spotifyhome.SpotifyArtistSectionRow
 import re.muwmix.yuma.ui.screens.spotifyhome.SpotifyPlaylistSectionRow
 import re.muwmix.yuma.ui.screens.spotifyhome.SpotifyRecentPanel
 import re.muwmix.yuma.ui.screens.spotifyhome.SpotifyTrackSectionRow
 import re.muwmix.yuma.ui.screens.spotifyhome.resolveSpotifySectionTitle
-import java.time.LocalDate
+import re.muwmix.yuma.utils.LikeSourceResolver
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun SpotifyHomeScreen(
     navController: NavController,
+    sourceSelector: @Composable () -> Unit,
     headerScrollConnection: NestedScrollConnection? = null,
     viewModel: SpotifyHomeViewModel = hiltViewModel(),
     onSwitchToYoutube: () -> Unit = {}
@@ -89,7 +87,10 @@ fun SpotifyHomeScreen(
     val likedKeys by remember(database) {
         database.likedSpotifyTrackKeys().map { it.toSet() }
     }.collectAsStateWithLifecycle(initialValue = emptySet())
+    val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
+    val activeTrackId = LikeSourceResolver.extractCleanSpotifyId(mediaMetadata?.spotifyTrackId)
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val menuState = LocalMenuState.current
     val haptics = rememberYumaHaptics()
     val downloadLauncher = re.muwmix.yuma.ui.screens.playlist.download.rememberPlaylistDownloadLauncher()
@@ -97,36 +98,19 @@ fun SpotifyHomeScreen(
     val screenState by viewModel.screenState.collectAsStateWithLifecycle()
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
     val lazyListState = rememberLazyListState()
-    val onPlayAlbum: (SpotifyAlbum) -> Unit = { album ->
-        scope.launch {
-            Spotify.album(album.id)
-                .onSuccess { fullAlbum ->
-                    val items = fullAlbum.tracks?.items.orEmpty().mapNotNull { it.toPlaceholderMetadata() }
-                    if (items.isNotEmpty()) {
-                        playerConnection.playQueue(spotifyAwareQueue(fullAlbum.name, items))
-                    }
-                }
-                .onFailure { error ->
-                    if (error is CancellationException) throw error
-                    reportException(error)
-                }
-        }
+    val play: (String, suspend () -> List<SpotifyTrack>) -> Unit = { title, loadTracks ->
+        runSpotifyCollectionAction(
+            scope = scope,
+            context = context,
+            playerConnection = playerConnection,
+            title = title,
+            action = SpotifyCollectionAction.PLAY,
+            loadTracks = loadTracks,
+            onDone = {},
+        )
     }
-    val onPlayPlaylist: (SpotifyPlaylist) -> Unit = { playlist ->
-        scope.launch {
-            Spotify.playlistTracks(playlist.id)
-                .onSuccess { page ->
-                    val items = page.items.mapNotNull { it.track?.takeUnless(SpotifyTrack::isLocal)?.toPlaceholderMetadata() }
-                    if (items.isNotEmpty()) {
-                        playerConnection.playQueue(spotifyAwareQueue(playlist.name, items))
-                    }
-                }
-                .onFailure { error ->
-                    if (error is CancellationException) throw error
-                    reportException(error)
-                }
-        }
-    }
+    val onPlayAlbum: (SpotifyAlbum) -> Unit = { album -> play(album.name) { loadSpotifyAlbumTracks(album.id) } }
+    val onPlayPlaylist: (SpotifyPlaylist) -> Unit = { playlist -> play(playlist.name) { loadSpotifyPlaylistTracks(playlist.id) } }
     BindHeaderScroll(
         connection = headerScrollConnection,
         lazyListState = lazyListState,
@@ -165,12 +149,14 @@ fun SpotifyHomeScreen(
                     iconResId = null,
                     messageResId = null,
                     showLoadingIndicator = true,
+                    header = sourceSelector,
                 )
             }
             SpotifyHomeScreenState.Empty -> {
                 HomeStatePane(
                     iconResId = R.drawable.music_note,
                     messageResId = R.string.no_results_found,
+                    header = sourceSelector,
                     actionResId = R.string.retry,
                     onAction = { viewModel.onAction(SpotifyHomeAction.Refresh) },
                 )
@@ -180,6 +166,7 @@ fun SpotifyHomeScreen(
                     HomeStatePane(
                         iconResId = R.drawable.ic_about,
                         messageResId = R.string.spotify_not_connected,
+                        header = sourceSelector,
                         actionResId = R.string.home_switch_to_yt,
                         onAction = onSwitchToYoutube,
                     )
@@ -187,6 +174,7 @@ fun SpotifyHomeScreen(
                     HomeStatePane(
                         iconResId = R.drawable.ic_about,
                         messageResId = state.messageResId,
+                        header = sourceSelector,
                         actionResId = R.string.retry,
                         onAction = { viewModel.onAction(SpotifyHomeAction.Refresh) },
                     )
@@ -198,18 +186,52 @@ fun SpotifyHomeScreen(
                     onRefresh = { viewModel.onAction(SpotifyHomeAction.Refresh) },
                     modifier = Modifier.fillMaxSize(),
                 ) {
+                    val sections = remember(state.sections) { arrangeSpotifySections(state.sections) }
+                    // Os artistas entram depois das playlists feitas para a conta, ou antes de tudo sem elas.
+                    val artistsPosition = if (sections.firstOrNull()?.value?.type == SectionType.PLAYLISTS && sections.size > 1) 1 else 0
+                    val openArtistMenu: (SpotifyArtist) -> Unit = { artist ->
+                        haptics.longPress()
+                        menuState.show {
+                            SpotifyArtistMenu(
+                                artist = artist,
+                                navController = navController,
+                                onOpen = { viewModel.onAction(SpotifyHomeAction.ArtistClick(artist)) },
+                                onDismiss = menuState::dismiss,
+                            )
+                        }
+                    }
+                    val frequentArtists: LazyListScope.() -> Unit = {
+                        if (state.frequentArtists.isNotEmpty()) {
+                            sectionSpacer("spotify_frequent_artists")
+                            item(key = "spotify_frequent_artists_title", contentType = "section_header") {
+                                HomeSectionHeader(
+                                    title = stringResource(R.string.spotify_frequently_listened),
+                                    modifier = Modifier.animateItem(),
+                                )
+                            }
+                            item(key = "spotify_frequent_artists", contentType = "section_content") {
+                                SpotifyArtistSectionRow(
+                                    artists = state.frequentArtists,
+                                    onArtistClick = { artist -> viewModel.onAction(SpotifyHomeAction.ArtistClick(artist)) },
+                                    onArtistLongClick = openArtistMenu,
+                                    modifier = Modifier.animateItem(),
+                                )
+                            }
+                        }
+                    }
+
                     LazyColumn(
                         state = lazyListState,
                         contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
                         modifier = Modifier.fillMaxSize(),
                     ) {
+                        item(key = "home_source", contentType = "source_selector") { sourceSelector() }
+
                         item(key = "spotify_recent_panel", contentType = "recent_panel") {
                             SpotifyRecentPanel(
                                 recentItems = state.recentItems,
-                                frequentArtists = state.frequentArtists,
                                 onPlaylistClick = { playlist -> navController.navigate("spotify_playlist/${playlist.id}") },
                                 onAlbumClick = { album -> navController.navigate("spotify_album/${album.id}") },
-                                onArtistClick = { artist -> viewModel.onAction(SpotifyHomeAction.ArtistClick(artist)) },
                                 onPlaylistLongClick = { recent ->
                                     haptics.longPress()
                                     val playlist = SpotifyPlaylist(
@@ -244,22 +266,13 @@ fun SpotifyHomeScreen(
                                         )
                                     }
                                 },
-                                onArtistLongClick = { artist ->
-                                    haptics.longPress()
-                                    menuState.show {
-                                        SpotifyArtistMenu(
-                                            artist = artist,
-                                            navController = navController,
-                                            onOpen = { viewModel.onAction(SpotifyHomeAction.ArtistClick(artist)) },
-                                            onDismiss = menuState::dismiss,
-                                        )
-                                    }
-                                },
                                 modifier = Modifier.animateItem()
                             )
                         }
 
-                        state.sections.forEachIndexed { index, section ->
+                        sections.forEachIndexed { position, (index, section) ->
+                            if (position == artistsPosition) frequentArtists()
+                            sectionSpacer("spotify_${section.title}_$index")
                             item(
                                 key = "spotify_section_title_${section.title}_$index",
                                 contentType = "section_header"
@@ -310,6 +323,7 @@ fun SpotifyHomeScreen(
                                             tracks = section.tracks,
                                             horizontalItemWidth = 240.dp,
                                             likedKeys = likedKeys,
+                                            activeTrackId = activeTrackId,
                                             onToggleLike = { track ->
                                                 scope.launch(Dispatchers.IO) {
                                                     SpotifyLibraryMutations.toggleTrackLike(track, database, syncUtils)
@@ -354,17 +368,7 @@ fun SpotifyHomeScreen(
                                         SpotifyArtistSectionRow(
                                             artists = section.artists,
                                             onArtistClick = { artist -> viewModel.onAction(SpotifyHomeAction.ArtistClick(artist)) },
-                                            onArtistLongClick = { artist ->
-                                                haptics.longPress()
-                                                menuState.show {
-                                                    SpotifyArtistMenu(
-                                                        artist = artist,
-                                                        navController = navController,
-                                                        onOpen = { viewModel.onAction(SpotifyHomeAction.ArtistClick(artist)) },
-                                                        onDismiss = menuState::dismiss,
-                                                    )
-                                                }
-                                            },
+                                            onArtistLongClick = openArtistMenu,
                                             modifier = Modifier.animateItem()
                                         )
                                     }
@@ -411,6 +415,7 @@ fun SpotifyHomeScreen(
                                 }
                             }
                         }
+                        if (sections.isEmpty()) frequentArtists()
                     }
                 }
             }

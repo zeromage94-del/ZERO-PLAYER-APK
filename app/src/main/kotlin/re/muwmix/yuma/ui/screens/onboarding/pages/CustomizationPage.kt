@@ -107,7 +107,7 @@ internal fun CustomizationPage(
     }
 
     val (darkMode, onDarkModeChange) = re.muwmix.yuma.utils.rememberEnumPreference<DarkMode>(re.muwmix.yuma.constants.DarkModeKey, defaultValue = DarkMode.DEFAULT)
-    val (homeBackgroundStyle, onHomeBackgroundStyleChange) = re.muwmix.yuma.utils.rememberEnumPreference<HomeBackgroundStyle>(re.muwmix.yuma.constants.HomeBackgroundStyleKey, defaultValue = HomeBackgroundStyle.TONAL)
+    val (homeBackgroundStyle, onHomeBackgroundStyleChange) = re.muwmix.yuma.utils.rememberEnumPreference<HomeBackgroundStyle>(re.muwmix.yuma.constants.HomeBackgroundStyleKey, defaultValue = HomeBackgroundStyle.OFF)
 
     val (useSpotifyHome, onUseSpotifyHomeChange) = re.muwmix.yuma.utils.rememberPreference(re.muwmix.yuma.constants.UseSpotifyHomeKey, false)
 

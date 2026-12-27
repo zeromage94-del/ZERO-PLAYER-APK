@@ -18,6 +18,7 @@ import re.muwmix.yuma.constants.BlurNavBarKey
 import re.muwmix.yuma.constants.BlurRadiusKey
 import re.muwmix.yuma.constants.ForceHighRefreshRateKey
 import re.muwmix.yuma.constants.GraphicsPresetAppliedKey
+import re.muwmix.yuma.constants.HomeBackgroundOffByDefaultKey
 import re.muwmix.yuma.constants.HomeBackgroundParallaxEnabledKey
 import re.muwmix.yuma.constants.HomeBackgroundStyle
 import re.muwmix.yuma.constants.HomeBackgroundStyleKey
@@ -25,32 +26,37 @@ import re.muwmix.yuma.constants.HomeBackgroundStyleKey
 enum class GraphicsPreset(
     val blurNavBar: Boolean,
     val blurRadius: Float,
-    val homeBackgroundStyle: HomeBackgroundStyle,
+    /** O fundo que a primeira abertura gravava sozinha antes de ele vir desligado. */
+    val formerHomeBackgroundStyle: HomeBackgroundStyle,
     val parallaxEnabled: Boolean,
     val forceHighRefreshRate: Boolean,
 ) {
     LOW(
         blurNavBar = false,
         blurRadius = 0f,
-        homeBackgroundStyle = HomeBackgroundStyle.TONAL,
+        formerHomeBackgroundStyle = HomeBackgroundStyle.TONAL,
         parallaxEnabled = false,
         forceHighRefreshRate = false,
     ),
     MEDIUM(
         blurNavBar = true,
         blurRadius = 16f,
-        homeBackgroundStyle = HomeBackgroundStyle.MESH,
+        formerHomeBackgroundStyle = HomeBackgroundStyle.MESH,
         parallaxEnabled = false,
         forceHighRefreshRate = false,
     ),
     HIGH(
         blurNavBar = true,
         blurRadius = 24f,
-        homeBackgroundStyle = HomeBackgroundStyle.TONAL,
+        formerHomeBackgroundStyle = HomeBackgroundStyle.TONAL,
         parallaxEnabled = true,
         forceHighRefreshRate = true,
     ),
 }
+
+/** O fundo gravado veio do app, não de uma escolha feita em Gráficos. */
+internal fun isAutomaticHomeBackground(stored: String?, preset: GraphicsPreset): Boolean =
+    stored == null || stored == preset.formerHomeBackgroundStyle.name
 
 @Singleton
 class DeviceGraphicsClassifier @Inject constructor(
@@ -84,13 +90,18 @@ class DeviceGraphicsClassifier @Inject constructor(
 
     suspend fun applyDefaultPresetIfFirstRun() {
         dataStore.edit { preferences ->
+            val preset = resolveDeviceTier()
+            if (preferences[HomeBackgroundOffByDefaultKey] != true) {
+                preferences[HomeBackgroundOffByDefaultKey] = true
+                if (isAutomaticHomeBackground(preferences[HomeBackgroundStyleKey], preset)) {
+                    preferences[HomeBackgroundStyleKey] = HomeBackgroundStyle.OFF.name
+                }
+            }
             if (preferences[GraphicsPresetAppliedKey] == true) return@edit
 
-            val preset = resolveDeviceTier()
             preferences[GraphicsPresetAppliedKey] = true
             preferences[BlurNavBarKey] = preset.blurNavBar
             preferences[BlurRadiusKey] = preset.blurRadius
-            preferences[HomeBackgroundStyleKey] = preset.homeBackgroundStyle.name
             preferences[HomeBackgroundParallaxEnabledKey] = preset.parallaxEnabled
             preferences[ForceHighRefreshRateKey] = preset.forceHighRefreshRate
         }

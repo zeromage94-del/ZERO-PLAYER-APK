@@ -116,7 +116,7 @@ fun AppearanceSettings(navController: NavController) {
     val (quickPicksDisplayMode, onQuickPicksDisplayModeChange) =
         rememberEnumPreference(
             QuickPicksDisplayModeKey,
-            defaultValue = QuickPicksDisplayMode.HERO,
+            defaultValue = QuickPicksDisplayMode.LIST,
         )
     val (marqueeEnabled, onMarqueeEnabledChange) =
         rememberPreference(
