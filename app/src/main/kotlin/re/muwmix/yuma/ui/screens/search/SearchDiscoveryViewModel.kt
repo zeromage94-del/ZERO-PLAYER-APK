@@ -99,6 +99,10 @@ class SearchDiscoveryViewModel
                                             } else {
                                                 SearchDiscoveryScreenState.Empty
                                             }
+                                        } else if (!force && previousState is SearchDiscoveryScreenState.Success) {
+                                            // A página já está na tela: a nova fica salva para a próxima abertura.
+                                            // Trocar agora mudaria os itens de lugar na hora do toque.
+                                            previousState.copy(isCached = false)
                                         } else {
                                             SearchDiscoveryScreenState.Success(data, isCached = false)
                                         }

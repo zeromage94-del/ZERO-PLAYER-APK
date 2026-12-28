@@ -770,7 +770,7 @@ class DownloadUtil
                                 itag = format.itag,
                                 mimeType = format.mimeType.split(";")[0],
                                 codecs = resolvedCodecs,
-                                bitrate = format.bitrate,
+                                bitrate = format.displayBitrate,
                                 sampleRate = format.audioSampleRate,
                                 contentLength = contentLength,
                                 loudnessDb = playbackData.audioConfig?.loudnessDb,

@@ -96,6 +96,20 @@ class SearchDiscoveryViewModelTest {
     }
 
     @Test
+    fun `online with cache keeps the page on screen while the new one is saved for the next opening`() = runTest(testDispatcher) {
+        coEvery { loadUseCase.loadCached() } returns cachedModel
+        coEvery { loadUseCase.invoke() } returns Result.success(freshModel)
+
+        val viewModel = SearchDiscoveryViewModel(loadUseCase, networkMonitor)
+        advanceUntilIdle()
+
+        val state = viewModel.state.value as SearchDiscoveryScreenState.Success
+        assertEquals("Chill", state.data.moodAndGenres.first().title)
+        assertFalse(state.isCached)
+        coVerify(exactly = 1) { loadUseCase.invoke() }
+    }
+
+    @Test
     fun `offline without cache shows Error and auto-reloads when connectivity returns`() = runTest(testDispatcher) {
         coEvery { loadUseCase.loadCached() } returns null
         coEvery { loadUseCase.invoke() } returnsMany listOf(

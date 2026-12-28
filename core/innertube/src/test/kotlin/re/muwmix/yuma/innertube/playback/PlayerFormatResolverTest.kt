@@ -44,6 +44,16 @@ class PlayerFormatResolverTest {
     )
 
     @Test
+    fun displayBitrate_usesAverageOnlyWhenPeakIsAbsurd() {
+        val format = createFormat(140, isAudio = true)
+
+        assertEquals(130_000, format.copy(bitrate = 640_000, averageBitrate = 130_000).displayBitrate)
+        assertEquals(148_000, format.copy(bitrate = 148_000, averageBitrate = 124_000).displayBitrate)
+        assertEquals(148_000, format.copy(bitrate = 148_000, averageBitrate = null).displayBitrate)
+        assertEquals(148_000, format.copy(bitrate = 148_000, averageBitrate = 0).displayBitrate)
+    }
+
+    @Test
     fun getAdaptiveAudioFormats_filtersAudioOnly() {
         val audioFormat = createFormat(140, isAudio = true)
         val videoFormat = createFormat(137, isAudio = false)

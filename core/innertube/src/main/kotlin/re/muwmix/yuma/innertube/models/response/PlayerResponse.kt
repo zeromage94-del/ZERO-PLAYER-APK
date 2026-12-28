@@ -71,6 +71,13 @@ data class PlayerResponse(
         ) {
             val isAudio: Boolean
                 get() = width == null
+
+            /**
+             * Bitrate para mostrar. O YouTube às vezes manda em [bitrate] um pico absurdo (640 kbps num AAC
+             * de 130): quando ele passa do dobro da média, vale a média.
+             */
+            val displayBitrate: Int
+                get() = averageBitrate?.takeIf { it > 0 && bitrate / 2 > it } ?: bitrate
         }
     }
 
