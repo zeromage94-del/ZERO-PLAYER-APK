@@ -8,6 +8,9 @@ package re.muwmix.yuma.ui.player
 
 import androidx.media3.common.PlaybackException
 import androidx.media3.datasource.HttpDataSource
+import kotlinx.coroutines.TimeoutCancellationException
+import re.muwmix.yuma.playback.resolvers.isNetworkConnectionFailure
+import re.muwmix.yuma.playback.resolvers.isRequestTimeout
 import re.muwmix.yuma.utils.YTPlayerUtils
 
 internal enum class PlaybackErrorKind {
@@ -75,6 +78,11 @@ internal fun PlaybackException.toPlaybackErrorInfo(): PlaybackErrorInfo {
             -> PlaybackErrorKind.Decoder
 
             httpCode != null -> PlaybackErrorKind.Http
+
+            // A busca da versão no YouTube Music falha com um código genérico: a causa diz que foi a rede.
+            isNetworkConnectionFailure() -> PlaybackErrorKind.NoInternet
+
+            isRequestTimeout() || findCause<TimeoutCancellationException>() != null -> PlaybackErrorKind.Timeout
 
             else -> PlaybackErrorKind.Unknown
         }

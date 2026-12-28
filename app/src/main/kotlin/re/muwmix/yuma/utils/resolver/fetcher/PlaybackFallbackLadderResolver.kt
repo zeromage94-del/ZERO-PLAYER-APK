@@ -129,6 +129,7 @@ internal object PlaybackFallbackLadderResolver {
                 if (e is CancellationException) throw e
                 Timber.tag(TAG).w(e, "Metadata fetch failed for videoId: $videoId")
             }
+        metadataFetchResult.exceptionOrNull()?.let(connectivityManager::throwIfOffline)
         val metadataResult = metadataFetchResult.getOrNull()
         var metadataPlayerResponse = metadataResult?.playerResponse
         var expectedDurationMs = metadataResult?.expectedDurationMs
@@ -251,6 +252,7 @@ internal object PlaybackFallbackLadderResolver {
                         if (err.isNetworkConnectionFailure() || err.isRequestTimeout()) {
                             lastNetworkFailure = err
                         }
+                        connectivityManager.throwIfOffline(err)
                     }
                     clientResult.getPlaybackPlayerResponseOrNull(videoId, authState)
                 }
@@ -531,4 +533,9 @@ internal object PlaybackFallbackLadderResolver {
             fetchStartNanos = fetchStartNanos,
         )
     }
+}
+
+/** Sem rede nenhuma os outros clientes falhariam igual, um por um: parando aqui, o player espera a conexão e retoma sozinho. */
+private fun ConnectivityManager.throwIfOffline(error: Throwable) {
+    if (error.isNetworkConnectionFailure() && activeNetwork == null) throw error
 }

@@ -145,6 +145,19 @@ class PlaybackErrorMapperTest {
         assertEquals(null, errorInfo.loginRecoveryUrl)
     }
 
+    @Test
+    fun toPlaybackErrorInfo_namesTheNetworkWhenTheMatchFailsWithAGenericCode() {
+        fun kindOf(cause: Throwable) =
+            TestPlaybackException("Network error resolving spotify:x", cause, PlaybackException.ERROR_CODE_IO_UNSPECIFIED)
+                .toPlaybackErrorInfo()
+                .kind
+
+        assertEquals(PlaybackErrorKind.NoInternet, kindOf(IOException("YouTube search failed", java.net.UnknownHostException("host"))))
+        assertEquals(PlaybackErrorKind.NoInternet, kindOf(java.net.ConnectException("refused")))
+        assertEquals(PlaybackErrorKind.Timeout, kindOf(IOException(java.net.SocketTimeoutException("timeout"))))
+        assertEquals(PlaybackErrorKind.Unknown, kindOf(IOException("other")))
+    }
+
     private class TestPlaybackException(
         message: String?,
         cause: Throwable?,
