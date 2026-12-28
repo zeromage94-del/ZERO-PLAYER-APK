@@ -4,7 +4,6 @@ import re.muwmix.yuma.download.FlacDownloadWorker
 import re.muwmix.yuma.innertube.network.SharedHttpClient
 import re.muwmix.yuma.lyrics.SharedLyricsEngine
 import re.muwmix.yuma.lyrics.language.LyricsTranslator
-import re.muwmix.yuma.utils.AppUpdateInstaller
 import org.junit.Assert.assertSame
 import org.junit.Test
 
@@ -18,7 +17,6 @@ class SharedHttpClientPoolTest {
                 FlacDownloadWorker.httpClient,
                 SharedLyricsEngine.createOkHttpClient(),
                 LyricsTranslator.client,
-                AppUpdateInstaller.client,
             )
 
         clients.forEach { derived ->

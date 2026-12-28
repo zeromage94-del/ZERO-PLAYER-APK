@@ -8,6 +8,7 @@ package re.muwmix.yuma.lossless
 import android.annotation.SuppressLint
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.core.view.WindowCompat
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
@@ -238,7 +239,7 @@ class MonochromeWebCheckActivity : ComponentActivity() {
         }
 
         setContentView(FrameLayout(this).apply {
-            setBackgroundColor(ScrimColor)
+            setBackgroundColor(BackdropColor)
             setOnClickListener { complete(null) }
             addView(card)
         })
@@ -257,8 +258,12 @@ class MonochromeWebCheckActivity : ComponentActivity() {
     @Suppress("DEPRECATION")
     private fun configureSystemBars() {
         window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
-        window.statusBarColor = Color.TRANSPARENT
-        window.navigationBarColor = Color.TRANSPARENT
+        window.statusBarColor = BackdropColor
+        window.navigationBarColor = BackdropColor
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isStatusBarContrastEnforced = false
             window.isNavigationBarContrastEnforced = false
@@ -310,7 +315,7 @@ class MonochromeWebCheckActivity : ComponentActivity() {
         private const val CardPaddingDp = 20
         private const val CardCornerRadiusDp = 24
         private const val ContentMinHeightDp = 72
-        private const val ScrimColor = 0xB3000000.toInt()
+        private const val BackdropColor = 0xFF0E0E12.toInt()
         private const val CardSurfaceColor = 0xFF1C1C22.toInt()
         private const val CardBorderColor = 0x26FFFFFF
         private const val TitleColor = 0xFFF5F5F7.toInt()

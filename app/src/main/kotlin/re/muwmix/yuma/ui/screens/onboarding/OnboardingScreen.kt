@@ -6,8 +6,6 @@
 
 package re.muwmix.yuma.ui.screens.onboarding
 
-import android.content.Intent
-import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -39,7 +37,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -85,10 +82,6 @@ fun OnboardingRoute(
         viewModel.onPermissionResult()
         onPauseOrDispose { }
     }
-    val settingsLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-            viewModel.onPermissionResult()
-        }
 
     LaunchedEffect(context, viewModel) {
         viewModel.events.collect { event ->
@@ -99,17 +92,6 @@ fun OnboardingRoute(
                     } else {
                         pendingPermission = event.permission
                         permissionLauncher.launch(event.permission)
-                    }
-                }
-
-                OnboardingEvent.OpenInstallPackagesSettings -> {
-                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                        val intent =
-                            Intent(
-                                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                                "package:${context.packageName}".toUri(),
-                            )
-                        settingsLauncher.launch(intent)
                     }
                 }
             }

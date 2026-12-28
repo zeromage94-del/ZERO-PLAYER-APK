@@ -87,8 +87,6 @@ sealed interface OnboardingPermissionAction {
     data class RequestRuntimePermission(
         val permission: String,
     ) : OnboardingPermissionAction
-
-    data object OpenInstallPackagesSettings : OnboardingPermissionAction
 }
 
 data class OnboardingData(
@@ -100,6 +98,4 @@ sealed interface OnboardingEvent {
     data class RequestPermission(
         val permission: String,
     ) : OnboardingEvent
-
-    data object OpenInstallPackagesSettings : OnboardingEvent
 }

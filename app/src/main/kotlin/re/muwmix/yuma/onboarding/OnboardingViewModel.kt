@@ -75,10 +75,6 @@ class OnboardingViewModel
                     is OnboardingPermissionAction.RequestRuntimePermission -> {
                         mutableEvents.emit(OnboardingEvent.RequestPermission(action.permission))
                     }
-
-                    OnboardingPermissionAction.OpenInstallPackagesSettings -> {
-                        mutableEvents.emit(OnboardingEvent.OpenInstallPackagesSettings)
-                    }
                 }
             }
         }

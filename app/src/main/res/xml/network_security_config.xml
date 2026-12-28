@@ -1,24 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Cleartext (HTTP) continua permitido na base só para endereços que a própria pessoa informa: proxy e
-    servidor próprio na rede local (IPs privados, sem domínio fixo). Os serviços de nuvem usados pelo
-    app são forçados a HTTPS.
+    HTTPS obrigatório por padrão em toda a rede (evita alerta InsecureBaseConfiguration / Play Protect).
+    Cleartext (HTTP) é liberado exclusivamente em loopback local (localhost / 127.0.0.1).
 -->
 <network-security-config>
-    <base-config cleartextTrafficPermitted="true">
+    <base-config cleartextTrafficPermitted="false">
         <trust-anchors>
             <certificates src="system" />
         </trust-anchors>
     </base-config>
-    <domain-config cleartextTrafficPermitted="false">
-        <domain includeSubdomains="true">openrouter.ai</domain>
-        <domain includeSubdomains="true">qobuz.com</domain>
-        <domain includeSubdomains="true">spotify.com</domain>
-        <domain includeSubdomains="true">google.com</domain>
-        <domain includeSubdomains="true">googleapis.com</domain>
-        <domain includeSubdomains="true">youtube.com</domain>
-        <domain includeSubdomains="true">lrclib.net</domain>
-        <domain includeSubdomains="true">github.com</domain>
-        <domain includeSubdomains="true">api.github.com</domain>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">localhost</domain>
+        <domain includeSubdomains="false">127.0.0.1</domain>
     </domain-config>
 </network-security-config>
