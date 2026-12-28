@@ -43,22 +43,28 @@ class YouTubeServiceCheck {
             YouTube.locale = YouTubeLocale(gl = "BR", hl = "pt-BR")
             if (YouTube.visitorData == null) YouTube.visitorData = YouTube.visitorData().getOrNull()
             val clients = listOf(YouTubeClient.ANDROID_VR_NO_AUTH, YouTubeClient.MOBILE, YouTubeClient.IOS)
-            val problems =
-                clients.mapNotNull { client ->
+            val outcomes =
+                clients.map { client ->
+                    val label = "${client.clientName}@${client.clientVersion}"
                     val player =
                         YouTube
                             .player(videoId = "fJ9rUzIMcZQ", client = client)
-                            .getOrElse { return@mapNotNull "${client.clientName}@${client.clientVersion}: ${describe(it)}" }
+                            .getOrElse { return@map FallbackClientResult.Failure("$label: ${describe(it)}") }
                     val status = player.playabilityStatus
                     if (status.status != "OK") {
-                        return@mapNotNull "${client.clientName}@${client.clientVersion}: ${status.status} ${status.reason.orEmpty()}"
+                        val message = "$label: ${status.status} ${status.reason.orEmpty()}".trim()
+                        return@map if (isDatacenterSignInBlock(status.status, status.reason)) {
+                            FallbackClientResult.SignInBlocked(message)
+                        } else {
+                            FallbackClientResult.Failure(message)
+                        }
                     }
                     val url =
                         player.streamingData
                             ?.adaptiveFormats
                             ?.filter { it.isAudio && !it.url.isNullOrBlank() }
                             ?.maxByOrNull { it.bitrate }
-                            ?.url ?: return@mapNotNull "${client.clientName}@${client.clientVersion}: no direct audio URL"
+                            ?.url ?: return@map FallbackClientResult.Failure("$label: no direct audio URL")
                     val req =
                         Request
                             .Builder()
@@ -68,14 +74,22 @@ class YouTubeServiceCheck {
                             .build()
                     http.newCall(req).execute().use { resp ->
                         if (!resp.isSuccessful) {
-                            "${client.clientName}@${client.clientVersion}: audio HTTP ${resp.code}"
+                            FallbackClientResult.Failure("$label: audio HTTP ${resp.code}")
                         } else {
-                            println("${client.clientName}@${client.clientVersion}: OK (HTTP ${resp.code})")
-                            null
+                            println("$label: OK (HTTP ${resp.code})")
+                            FallbackClientResult.Ok(label)
                         }
                     }
                 }
-            assertTrue(problems.joinToString("\n"), problems.isEmpty())
+
+            val evaluation = evaluateFallbackClients(outcomes)
+            evaluation.blockedMessages.forEach { println("Sign-in gated on CI IP: $it") }
+            evaluation.failureMessages.forEach(::println)
+            assertTrue(evaluation.failureMessages.joinToString("\n"), evaluation.failureMessages.isEmpty())
+            assumeTrue(
+                "YouTube asked this machine to sign in for all fallback clients",
+                !evaluation.allSignInBlocked,
+            )
         }
 
     private fun problemWith(song: String): String? =
@@ -96,7 +110,7 @@ class YouTubeServiceCheck {
                     .getOrElse { return@runBlocking "player failed: ${describe(it)}" }
             val status = player.playabilityStatus
             if (status.status != "OK") {
-                val blocked = status.status == "LOGIN_REQUIRED" || NOT_A_BOT.containsMatchIn(status.reason.orEmpty())
+                val blocked = isDatacenterSignInBlock(status.status, status.reason)
                 return@runBlocking "${if (blocked) BLOCKED else "player said"} ${status.status}: ${status.reason}"
             }
             val url =
@@ -131,11 +145,41 @@ class YouTubeServiceCheck {
 
     private fun describe(error: Throwable) = "${error.javaClass.simpleName} ${error.message.orEmpty().take(300)}"
 
-    private companion object {
+    internal sealed interface FallbackClientResult {
+        data class Ok(val label: String) : FallbackClientResult
+
+        data class SignInBlocked(val message: String) : FallbackClientResult
+
+        data class Failure(val message: String) : FallbackClientResult
+    }
+
+    internal data class FallbackEvaluation(
+        val failureMessages: List<String>,
+        val blockedMessages: List<String>,
+        val allSignInBlocked: Boolean,
+    )
+
+    internal companion object {
         const val BLOCKED = "search OK, sign-in wanted to play:"
         val NOT_A_BOT = Regex("""\bbot\b""", RegexOption.IGNORE_CASE)
         const val ALLOWED_FAILURES = 1
         val http = OkHttpClient()
+
+        fun isDatacenterSignInBlock(
+            status: String,
+            reason: String?,
+        ): Boolean = status == "LOGIN_REQUIRED" || NOT_A_BOT.containsMatchIn(reason.orEmpty())
+
+        fun evaluateFallbackClients(results: List<FallbackClientResult>): FallbackEvaluation {
+            val failures = results.filterIsInstance<FallbackClientResult.Failure>().map { it.message }
+            val blocked = results.filterIsInstance<FallbackClientResult.SignInBlocked>().map { it.message }
+            return FallbackEvaluation(
+                failureMessages = failures,
+                blockedMessages = blocked,
+                allSignInBlocked = results.isNotEmpty() && blocked.size == results.size,
+            )
+        }
+
         val SONGS =
             listOf(
                 "The Killers Mr. Brightside",

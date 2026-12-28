@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -25,8 +28,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import re.muwmix.yuma.R
+import re.muwmix.yuma.download.DownloadedTracks
+import re.muwmix.yuma.ui.main.LocalDownloadedTracks
 import re.muwmix.yuma.ui.player.player_0.PlayerColors
 import re.muwmix.yuma.ui.state.PlayerUiState
+import re.muwmix.yuma.ui.state.SignalOrigin
 import re.muwmix.yuma.ui.theme.LocalArchiveTuneFontFamily
 import re.muwmix.yuma.ui.theme.yumaClickable
 
@@ -44,6 +50,28 @@ fun PlayerBottomBar(
     val density = LocalDensity.current
     val showLabels = with(density) { LocalWindowInfo.current.containerSize.width.toDp() } >= 360.dp && density.fontScale < 1.7f
     val timerSeconds = state.sleepTimerRemainingSeconds?.takeIf { it > 0 }
+    val downloadedTracks = LocalDownloadedTracks.current
+    val isDownloaded by remember(
+        downloadedTracks,
+        state.signal.origin,
+        state.trackUrl,
+        state.title,
+        state.artist,
+        state.durationMs,
+        state.album,
+    ) {
+        derivedStateOf {
+            isCurrentTrackDownloaded(
+                origin = state.signal.origin,
+                trackUrl = state.trackUrl,
+                title = state.title,
+                artist = state.artist,
+                durationMs = state.durationMs,
+                album = state.album,
+                downloadedTracks = downloadedTracks.value,
+            )
+        }
+    }
 
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -64,10 +92,11 @@ fun PlayerBottomBar(
             onClick = onOpenQueue,
         )
         BottomBarItem(
-            iconRes = R.drawable.download,
-            label = stringResource(R.string.action_download),
+            iconRes = if (isDownloaded) R.drawable.offline else R.drawable.download,
+            label = stringResource(if (isDownloaded) R.string.player_downloaded else R.string.action_download),
             showLabel = showLabels,
             enabled = enabled,
+            isActive = isDownloaded,
             onClick = onOpenDownload,
         )
         BottomBarItem(
@@ -81,6 +110,32 @@ fun PlayerBottomBar(
             onClick = onOpenSleepTimer,
         )
     }
+}
+
+/**
+ * Verdadeiro quando a faixa atual já está tocando offline ou consta no catálogo de downloads
+ * (por ID do YouTube ou correspondência de título/artista/duração).
+ */
+internal fun isCurrentTrackDownloaded(
+    origin: SignalOrigin,
+    trackUrl: String,
+    title: String,
+    artist: String,
+    durationMs: Long,
+    album: String?,
+    downloadedTracks: DownloadedTracks?,
+): Boolean {
+    if (origin == SignalOrigin.OFFLINE) return true
+    if (downloadedTracks == null) return false
+    if (downloadedTracks.hasYoutubeId(trackUrl)) return true
+    if (title.isBlank()) return false
+    val durationSec = (durationMs / 1000L).toInt().takeIf { it > 0 }
+    return downloadedTracks.findBestByTitleAndArtist(
+        title = title,
+        artist = artist,
+        durationSec = durationSec,
+        album = album,
+    ) != null
 }
 
 @Composable

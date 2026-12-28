@@ -2021,6 +2021,7 @@
     <string name="content_desc_back">Back</string>
     <string name="content_desc_open_signal_path">Audio signal path details</string>
     <string name="player_timer">Timer</string>
+    <string name="player_downloaded">Downloaded</string>
     <string name="playing_from">Playing from</string>
     <string name="playing_from_album">Playing from album</string>
     <string name="signal_flac_unavailable">FLAC unavailable</string>

@@ -69,6 +69,11 @@ class DownloadedTracks(tracks: List<DownloadedTrack> = emptyList()) {
     /** Todos os arquivos locais reais (FLAC/MP3/etc.) encontrados no MediaStore e na pasta SAF. */
     val localFiles: List<DownloadedTrack> = tracks.filter { it.uri != null }
 
+    private val youtubeIds: Set<String> = tracks.mapNotNullTo(HashSet()) { it.youtubeId?.takeIf(String::isNotBlank) }
+
+    /** Verdadeiro quando o ID do YouTube já consta entre os downloads concluídos. */
+    fun hasYoutubeId(id: String?): Boolean = !id.isNullOrBlank() && id in youtubeIds
+
     private val byTitle: Map<String, List<Entry>> =
         tracks.flatMap { track ->
             val artists = artistKeys(track.artist)
