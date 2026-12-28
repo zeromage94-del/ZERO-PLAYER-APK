@@ -1875,9 +1875,11 @@
     <string name="car_wave_setting_desc">Pass your hand over the top of the screen in Car Mode to call voice commands without touching the phone or interrupting audio quality</string>
     <string name="car_assistant_tip_title">Hands-free with Google Assistant</string>
     <string name="car_assistant_tip_desc">Say "Hey Google, play [song] on Zero Player" for true zero-touch voice control via hardware DSP with zero audio stuttering</string>
-    <string name="car_night_chip_on">Night ON</string>
-    <string name="car_night_chip_off">Night</string>
+    <string name="car_night_chip_on">Night mode: on</string>
+    <string name="car_night_chip_off">Night mode: off</string>
     <string name="car_playlists_quick">Playlists</string>
+    <string name="car_tile_voice">Voice</string>
+    <string name="car_playlists_downloads_desc">Play without internet</string>
     <string name="car_playlists_empty">No saved playlists yet</string>
     <string name="car_voice_feedback_radio">Starting radio…</string>
     <string name="car_gesture_hint">Tap: voice · Swipe: skip · Hold: like</string>
@@ -1899,7 +1901,7 @@
     <string name="settings_download_wifi_only_desc">Applies to FLAC and YouTube Music downloads. Waits for an unmetered network.</string>
     <string name="settings_download_charging_only_title">Download only while charging</string>
     <string name="settings_download_charging_only_desc">Applies to FLAC and YouTube Music downloads. Useful for large playlists overnight.</string>
-    <string name="car_night_chip_auto">Night Auto</string>
+    <string name="car_night_chip_auto">Night mode: automatic</string>
     <string name="car_lightweight_streaming_title">Lightweight streaming in Car Mode</string>
     <string name="car_lightweight_streaming_desc">Uses lightweight YouTube audio (~128 kbps) for online tracks in Car Mode to save mobile data and prevent stuttering. Downloaded songs still play in offline FLAC</string>
 
