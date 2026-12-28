@@ -3,6 +3,12 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.83
+- **Player em tela cheia — indicação clara de faixa baixada/offline:**
+  - O botão de download na barra inferior do player (`PlayerBottomBar`) agora identifica em tempo real quando a música atual já está tocando offline ou já consta no catálogo baixado (FLAC, MP3 ou YouTube por ID), trocando para o ícone de offline com destaque na cor do tema e rótulo `"Baixada"` / `"Downloaded"`. O toque continua abrindo o menu para gerenciar, fazer upgrade para FLAC ou apagar o download.
+- **Confiabilidade do monitoramento diário no CI:**
+  - O `Daily Service Check` (`YouTubeServiceCheck`) agora diferencia bloqueios `LOGIN_REQUIRED` / anti-bot em IPs de datacenter do GitHub Actions de falhas reais dos clientes de fallback (`ANDROID_VR`, `ANDROID`, `IOS`), evitando alertas vermelhos falsos enquanto continua falhando imediatamente diante de quebras reais de reprodução.
+
 ## 2.0.82
 - **Mais fluidez em 120 Hz e menor consumo de GPU/RAM:**
   - Sombra da barra de navegação flutuante migrada de `Paint.setShadowLayer`/`drawPath` por frame para sombra nativa acelerada por hardware (`Modifier.shadow`), eliminando alocações offscreen de `BlurMaskFilter` que causavam picos de `Slow issue draw commands` durante a rolagem.

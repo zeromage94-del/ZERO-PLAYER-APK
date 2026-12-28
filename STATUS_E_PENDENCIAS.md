@@ -1,6 +1,6 @@
 # ZERO PLAYER (Android): status e pendências
 
-Atualizado em 28/12/2026. Branch `main`, versão 2.0.82 (versionCode 111).
+Atualizado em 28/12/2026. Branch `main`, versão 2.0.83 (versionCode 112).
 O que mudou em cada versão está em `RELEASE_NOTES.md`. A seção 4 guarda o histórico até a 1.4.8.
 
 ## 0. Evolução recente: versões 2.0.58 a 2.0.68 (versionCode 87–97)
@@ -17,6 +17,13 @@ Resumo consolidado (detalhes completos por versão em `RELEASE_NOTES.md`):
   - `CarVoiceMusicFilter` bloqueia podcasts, episódios com data no artista, programas em alfabetos não-latinos em buscas latinas, comentários/reações e edições `slowed` não solicitadas, priorizando downloads offline FLAC e playlists salvas.
   - Streaming leve do YouTube (~128 kbps) no Modo Carro ativo por padrão (faixas baixadas continuam 100% offline FLAC), pausa de letras em segundo plano no Modo Carro, janelas maiores no wake-word e debounce de 750 ms nos widgets Glance.
   - Verificação local da `v2.0.68`: **1.485 testes unitários passando (0 falhas)**, `:app:lintGmsMobileUniversalDebug` limpo e `:app:assembleGmsMobileUniversalRelease` (53,94 MB) compilado; Release `v2.0.68` publicada no GitHub Releases com os 4 APKs assinados.
+
+## 0.15 Versão 2.0.83 (versionCode 112): indicador offline no Full Player e proteção anti-falso-positivo no CI (28/12/2026)
+
+- **Full Player (`PlayerBottomBar` + `DownloadedTracks`):** adicionado lookup `O(1)` `hasYoutubeId(id)` em `DownloadedTracks`; `PlayerBottomBar` agora verifica `SignalOrigin.OFFLINE`, `hasYoutubeId` e `findBestByTitleAndArtist` via `LocalDownloadedTracks` + `derivedStateOf` (sem I/O em disco), destacando o botão com ícone `R.drawable.offline`, rótulo `"Baixada"` / `"Downloaded"` (`player_downloaded`) e cor `PlayerColors.accent` quando a música atual já está disponível offline.
+- **Resiliência do `Daily Service Check` (`YouTubeServiceCheck`):** `fallbackClientsDeliverPlayableAudio()` separa bloqueios `LOGIN_REQUIRED` / anti-bot em IPs de datacenter (`FallbackClientResult.SignInBlocked` -> `assumeTrue` se todos os clientes receberem pedido de login) de quebras reais (`UNPLAYABLE`, sem URL de áudio, HTTP de erro -> continuam falhando imediatamente).
+- **Validação local:** **1.521 testes unitários** (`1.484` em `:app` + `37` em `:core:innertube`, incluindo `PlayerBottomBarStateTest`, `YouTubeServiceCheckPolicyTest` e check ao vivo `ZP_SERVICE_CHECK=true` com `5/5` buscas/áudios + `ANDROID_VR`/`ANDROID`/`IOS` `HTTP 206`, `0` falhas), `:app:lintGmsMobileUniversalDebug` sem avisos novos nos arquivos alterados e `:app:assembleGmsMobileUniversalRelease` (R8 + `lintVital`) aprovado.
+- **Não testado / Limitações conhecidas:** a matriz completa de 4 APKs assinados roda no GitHub Actions (`release.yml`); subprojeto `desktop/` segue inalterado.
 
 ## 0.14 Versão 2.0.82 (versionCode 111): GPU/Haze 120 Hz, teto de buffer FLAC, widget 4×2 e polimento em Downloads/Dock (28/12/2026)
 
