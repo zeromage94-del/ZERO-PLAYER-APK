@@ -3,10 +3,13 @@ package re.muwmix.yuma.widget
 import android.appwidget.AppWidgetManager
 import android.content.BroadcastReceiver
 import android.content.Context
+import android.util.Log
 import androidx.glance.appwidget.GlanceAppWidget
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkStatic
 import io.mockk.spyk
+import io.mockk.unmockkStatic
 import io.mockk.verify
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -15,23 +18,35 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class BasePlaybackWidgetReceiverTest {
+    @Before
+    fun setUp() {
+        mockkStatic(Log::class)
+        every { Log.w(any(), any<String>()) } returns 0
+        every { Log.w(any(), any<String>(), any()) } returns 0
+        every { Log.e(any(), any<String>(), any()) } returns 0
+    }
+
+    @After
+    fun tearDown() {
+        unmockkStatic(Log::class)
+    }
     private class TestPlaybackWidgetReceiver(
         scopeProvider: () -> CoroutineScope,
         dispatcher: CoroutineDispatcher,
         timeoutMs: Long = UPDATE_TIMEOUT_MS,
         playbackUpdateAction: suspend (Context) -> Unit,
-        glanceUpdateAction: suspend (Context) -> Unit = {},
     ) : BasePlaybackWidgetReceiver(
             scopeProvider = scopeProvider,
             dispatcher = dispatcher,
             timeoutMs = timeoutMs,
             playbackUpdateAction = playbackUpdateAction,
-            glanceUpdateAction = glanceUpdateAction,
         ) {
         override val glanceAppWidget: GlanceAppWidget = mockk(relaxed = true)
 
@@ -64,19 +79,22 @@ class BasePlaybackWidgetReceiverTest {
     }
 
     @Test
-    fun `onUpdate catches errors and always finishes pending result`() = runTest {
+    fun `onUpdate delegates Glance update to super and catches playback sync errors`() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val pendingResult = mockk<BroadcastReceiver.PendingResult>(relaxed = true)
         val context = mockk<Context>(relaxed = true)
         val manager = mockk<AppWidgetManager>(relaxed = true)
+        var attempted = false
 
         val receiver =
             spyk(
                 TestPlaybackWidgetReceiver(
                     scopeProvider = { this },
                     dispatcher = dispatcher,
-                    glanceUpdateAction = { throw RuntimeException("Glance error") },
-                    playbackUpdateAction = { throw IllegalStateException("Service bind error") },
+                    playbackUpdateAction = {
+                        attempted = true
+                        throw IllegalStateException("Service bind error")
+                    },
                 ),
             )
         every { receiver.goAsync() } returns pendingResult
@@ -84,12 +102,13 @@ class BasePlaybackWidgetReceiverTest {
         receiver.onUpdate(context, manager, intArrayOf(1, 2))
         advanceUntilIdle()
 
+        assertTrue(attempted)
         verify(exactly = 1) { receiver.goAsync() }
         verify(exactly = 1) { pendingResult.finish() }
     }
 
     @Test
-    fun `onUpdate respects timeout and finishes pending result even when hung`() = runTest {
+    fun `onUpdate respects timeout on playback sync and does not double-call goAsync`() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val pendingResult = mockk<BroadcastReceiver.PendingResult>(relaxed = true)
         val context = mockk<Context>(relaxed = true)

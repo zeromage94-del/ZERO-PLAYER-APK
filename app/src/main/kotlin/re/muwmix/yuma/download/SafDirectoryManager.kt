@@ -140,6 +140,8 @@ class SafDirectoryManager internal constructor(
         val albumName = sanitizeFileName(album)
         val albumKey = "$baseTreeUri/$artistName/$albumName"
         cachedDir(albumKey)?.let { return@withContext it }
+        // Sem permissão persistida a consulta DocumentFile.exists() dispara NPE (Cursor nulo) a cada faixa.
+        if (!hasPersistedPermission(baseTreeUri)) return@withContext null
         val rootDir = runCatching { rootResolver(baseTreeUri)?.takeIf { it.exists() } }.getOrNull()
             ?: return@withContext null
         val artistDir = rootDir.findFile(artistName)?.takeIf { it.isDirectory } ?: return@withContext null

@@ -136,6 +136,14 @@ class SafDirectoryManagerTest {
     }
 
     @Test
+    fun `findAlbumDirectory skips DocumentFile lookup when permission is not persisted`() = runBlocking {
+        val calls = AtomicInteger()
+        val saf = manager(root = { dir("root") }, resolverCalls = calls)
+        assertNull(saf.findAlbumDirectory(treeUri, "Artista", "Album"))
+        assertEquals(0, calls.get())
+    }
+
+    @Test
     fun `fixSafDisplayName repairs doubled or missing extensions`() {
         assertEquals("Faixa.flac", fixSafDisplayName("Faixa.flac.flac", "Faixa", "flac"))
         assertEquals("Faixa.flac", fixSafDisplayName("Faixa", "Faixa", "flac"))

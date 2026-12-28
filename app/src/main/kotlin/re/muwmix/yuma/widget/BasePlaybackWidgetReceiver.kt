@@ -9,7 +9,7 @@ package re.muwmix.yuma.widget
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
-import androidx.glance.appwidget.updateAll
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -32,8 +32,11 @@ abstract class BasePlaybackWidgetReceiver internal constructor(
     private val playbackUpdateAction: suspend (Context) -> Unit = { appContext ->
         requestPlaybackWidgetUpdateSuspend(appContext)
     },
-    private val glanceUpdateAction: (suspend (Context) -> Unit)? = null,
 ) : GlanceAppWidgetReceiver() {
+    @OptIn(androidx.glance.ExperimentalGlanceApi::class)
+    override val coroutineContext: CoroutineContext
+        get() = dispatcher
+
     constructor() : this(
         scopeProvider = { defaultScope() },
         dispatcher = Dispatchers.Default,
@@ -41,7 +44,6 @@ abstract class BasePlaybackWidgetReceiver internal constructor(
         playbackUpdateAction = { appContext ->
             requestPlaybackWidgetUpdateSuspend(appContext)
         },
-        glanceUpdateAction = null,
     )
 
     protected open fun notifySuperOnEnabled(context: Context) {
@@ -50,7 +52,7 @@ abstract class BasePlaybackWidgetReceiver internal constructor(
 
     override fun onEnabled(context: Context) {
         notifySuperOnEnabled(context)
-        launchWidgetWork(context, includeGlanceUpdate = false)
+        launchWidgetWork(context, useGoAsync = true)
     }
 
     override fun onUpdate(
@@ -58,22 +60,22 @@ abstract class BasePlaybackWidgetReceiver internal constructor(
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray,
     ) {
-        launchWidgetWork(context, includeGlanceUpdate = true)
+        // Delega a atualização dos IDs pedidos ao GlanceAppWidgetReceiver (que já usa goAsync próprio
+        // e mantém a sessão Glance íntegra, evitando chamadas duplicadas e MissingSuperCall).
+        super.onUpdate(context, appWidgetManager, appWidgetIds)
+        launchWidgetWork(context, useGoAsync = false)
     }
 
     private fun launchWidgetWork(
         context: Context,
-        includeGlanceUpdate: Boolean,
+        useGoAsync: Boolean,
     ) {
-        val pending = goAsync()
+        val pending = if (useGoAsync) goAsync() else null
         val appContext = context.applicationContext ?: context
         scopeProvider().launch(dispatcher) {
             try {
                 val completed =
                     withTimeoutOrNull(timeoutMs) {
-                        if (includeGlanceUpdate) {
-                            runGlanceUpdate(appContext)
-                        }
                         playbackUpdateAction(appContext)
                         true
                     }
@@ -87,21 +89,6 @@ abstract class BasePlaybackWidgetReceiver internal constructor(
             } finally {
                 pending?.finish()
             }
-        }
-    }
-
-    private suspend fun runGlanceUpdate(appContext: Context) {
-        try {
-            val customAction = glanceUpdateAction
-            if (customAction != null) {
-                customAction(appContext)
-            } else {
-                glanceAppWidget.updateAll(appContext)
-            }
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            Timber.e(error, "Glance updateAll failed for %s", this::class.java.simpleName)
         }
     }
 
