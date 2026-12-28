@@ -1,6 +1,6 @@
 # Zero Player Documentation
 
-This directory contains internal documentation for **Zero Player** (current release: `v2.0.79` / `versionCode 108`, based on YumaPlayer / YDS).
+This directory contains internal documentation for **Zero Player** (current release: `v2.0.80` / `versionCode 109`, based on YumaPlayer / YDS).
 
 It is the primary entry point for contributors and AI assistants working on the project.
 

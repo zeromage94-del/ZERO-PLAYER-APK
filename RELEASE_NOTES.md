@@ -3,6 +3,19 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.80
+- **Abertura muito mais rápida e sem engasgos na thread principal:**
+  - Pré-carregamento paralelo em segundo plano do banco de dados, decodificador FLAC (FFmpeg), filtro DJ nativo (`yuma_analysis`) e preferências iniciais — eliminando 100% dos bloqueios de disco do app na abertura e reduzindo a criação do player de 292 ms para 33 ms no teste real.
+  - Remoção de verificação redundante de cache em disco na thread principal durante o pré-carregamento de faixas (`StreamPrefetcher`).
+  - Consolidação de 15 coletores independentes de preferências na raiz da interface em um único fluxo reativo.
+- **Fim da tempestade de GC em bibliotecas grandes e menor uso de memória:**
+  - A auditoria de consistência offline (`OfflineConsistencyAuditor`) agora usa índice por assinatura em O(N + M) no lugar do loop aninhado O(N × M), acabando com rajadas de até 16 GCs seguidos (~750 MB alocados em 13 s) ao voltar para o app.
+  - Reciclagem imediata do bitmap temporário ao salvar miniaturas de capas embutidas, liberação mais rápida do WebView do BotGuard (45 s) e telemetria de desempenho executada apenas sob demanda nas builds de lançamento.
+- **Áudio, animações 120 Hz e widgets corrigidos:**
+  - **Audio Offload corrigido no Media3 1.10.1:** substituída a reflection antiga que falhava silenciosamente pela API oficial `TrackSelectionParameters.AudioOffloadPreferences`.
+  - **Animações mais fluidas em 120 Hz / LTPO:** camada `CoverMorphLayer` sem decodificação duplicada quando recolhida e com forma cacheada sem salto de medição no 1º frame, votação estável de taxa de atualização em `HighFrameRateWhile` / `AmbientBackdrop`, e gesto de arrastar faixa (`SwipeToSongBox`) sem autoboxing nem relayout por frame.
+  - **Widgets Glance e estabilidade:** chamada correta a `super.onUpdate` nos receivers de reprodução, proteção contra consultas SAF sem permissão persistida, redução dos ícones vetoriais de `1024dp` para `24dp`/`108dp`, correção de strings de formatação (`100%`) e 73 avisos de Android Lint eliminados.
+
 ## 2.0.79
 - **YouTube Music (reprodução e downloads) restaurado:**
   - Atualizados os clientes de fallback do YouTube (`ANDROID 20.10.38`, `ANDROID_VR 1.65.10`, `IOS 20.10.4` e `IPADOS 20.10.3`) que tinham parado de entregar áudio direto após mudanças do YouTube (SABR/bloqueios), com limite de recuperação ampliado para 5 tentativas em caso de 403.
