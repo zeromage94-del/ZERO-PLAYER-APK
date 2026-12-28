@@ -3,6 +3,16 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.82
+- **Mais fluidez em 120 Hz e menor consumo de GPU/RAM:**
+  - Sombra da barra de navegação flutuante migrada de `Paint.setShadowLayer`/`drawPath` por frame para sombra nativa acelerada por hardware (`Modifier.shadow`), eliminando alocações offscreen de `BlurMaskFilter` que causavam picos de `Slow issue draw commands` durante a rolagem.
+  - Fator de escala do blur ao vivo (`HazeQualityFraction`) ajustado para `0.18x` em telas QHD+ (mesmo aspecto visual sob blur de 24 dp, com ~48% menos pixels/FBOs na GPU) e remoção de observadores redundantes em `PlayerSheetBackdrop`.
+  - Limite explícito de buffer nativo no ExoPlayer (`16 MB` no deck principal e `8 MB` no crossfade), evitando picos desnecessários de `Native Heap` ao tocar FLAC Hi-Res 24-bit/192 kHz sem afetar a folga de reprodução.
+- **Polimento visual no widget 4×2, na tela de Downloads e na barra inferior:**
+  - **`PlaybackCommandWidget` (4×2):** capa ampliada dinamicamente para `78 dp` e título em até 2 linhas quando a altura do widget é ≥ 200 dp (como no grid 4×2 da One UI), eliminando o espaço vazio no meio do cartão.
+  - **Tela de Downloads:** o chip de filtro `MP3` só aparece quando existem arquivos MP3 baixados (permitindo que `Todos`, `FLAC`, `Hi-Res 24-bit` e `YouTube` caibam inteiros sem corte); a barra de armazenamento agora mostra a proporção direta entre `FLAC` (dourado ZERO) e `YouTube`, alinhada à legenda logo abaixo.
+  - **`DockScrim`:** gradiente inferior fechado em opacidade 100% atrás da barra de navegação, eliminando qualquer texto da lista vazando por baixo da doca.
+
 ## 2.0.81
 - **Menos bloqueios e avisos do Google Play Protect:**
   - Removida completamente a permissão `REQUEST_INSTALL_PACKAGES` e todo o código interno de instalação de APK (`AppUpdateInstaller`, `AppUpdateInstallReceiver` e o resquício de `ACTION_MANAGE_UNKNOWN_APP_SOURCES` no onboarding). Agora o botão de atualização abre o link oficial do GitHub Releases no navegador ou gerenciador externo (como o Obtainium), eliminando a principal heurística de “dropper” do Play Protect.

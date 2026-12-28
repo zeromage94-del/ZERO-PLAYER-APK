@@ -1,6 +1,6 @@
 # ZERO PLAYER (Android): status e pendências
 
-Atualizado em 28/12/2026. Branch `main`, versão 2.0.81 (versionCode 110).
+Atualizado em 28/12/2026. Branch `main`, versão 2.0.82 (versionCode 111).
 O que mudou em cada versão está em `RELEASE_NOTES.md`. A seção 4 guarda o histórico até a 1.4.8.
 
 ## 0. Evolução recente: versões 2.0.58 a 2.0.68 (versionCode 87–97)
@@ -17,6 +17,14 @@ Resumo consolidado (detalhes completos por versão em `RELEASE_NOTES.md`):
   - `CarVoiceMusicFilter` bloqueia podcasts, episódios com data no artista, programas em alfabetos não-latinos em buscas latinas, comentários/reações e edições `slowed` não solicitadas, priorizando downloads offline FLAC e playlists salvas.
   - Streaming leve do YouTube (~128 kbps) no Modo Carro ativo por padrão (faixas baixadas continuam 100% offline FLAC), pausa de letras em segundo plano no Modo Carro, janelas maiores no wake-word e debounce de 750 ms nos widgets Glance.
   - Verificação local da `v2.0.68`: **1.485 testes unitários passando (0 falhas)**, `:app:lintGmsMobileUniversalDebug` limpo e `:app:assembleGmsMobileUniversalRelease` (53,94 MB) compilado; Release `v2.0.68` publicada no GitHub Releases com os 4 APKs assinados.
+
+## 0.14 Versão 2.0.82 (versionCode 111): GPU/Haze 120 Hz, teto de buffer FLAC, widget 4×2 e polimento em Downloads/Dock (28/12/2026)
+
+- **GPU, Haze e 120 Hz:** `NavigationShapeShadow` migrado de `Paint.setShadowLayer` + `drawPath` por frame para sombra acelerada por hardware (`Modifier.shadow`), eliminando `BlurMaskFilter` offscreen; `SettingsDimensions.HazeQualityFraction` otimizado de `0.25f` para `0.18f` (~48% menos pixels/FBOs em QHD+); `PlayerSheetBackdrop` usa `LocalBlurDisabled.current` sem assinaturas redundantes de DataStore.
+- **Memória nativa (FLAC Hi-Res):** `PlaybackConstants` e `PlayerEngineHolder` passam a configurar `targetBufferBytes` explícito (`16 MB` principal / `8 MB` crossfade) com `setPrioritizeTimeOverSizeThresholds(false)`, mantendo >20 s de folga em 24-bit Hi-Res sem inflar `Native Heap`.
+- **Widget 4×2, Downloads e Dock:** `PlaybackCommandWidget` adapta a capa (`78 dp`) e libera 2 linhas no título quando `height >= 200 dp` (ex.: `267 × 221 dp` da One UI); `DownloadLibraryHeader`/`DownloadList`/`DownloadedSummary` rastreiam `mp3Count`, ocultam o chip `MP3` quando zerado (evitando corte do chip `YouTube`) e exibem `UsageBar` proporcional em dourado ZERO (`FLAC` vs `YouTube`); `DockScrim` fecha em opacidade `1.0f` atrás da barra inferior sem vazamento de texto.
+- **Verificação real no Galaxy S25+ (`SM-S936B`, Android 17 / API 37) + CI local:** **1.501 testes unitários** (`:app` + `:designsystem`, `0` falhas), `:app:lintGmsMobileUniversalDebug` sem avisos novos, `2/2` testes instrumentados no S25+ (`DeviceHardeningAndWidgetRenderTest`, incluindo `PlaybackCommandWidget` em `268 × 222 dp`), teste ao vivo no S25+ (`50th/90th/95th = 5 ms`, GPU `1 ms`, `Graphics = 9,09 MB`, `Native Heap = 18,5 MB`, 0 erros do app) e `:app:assembleGmsMobileUniversalRelease` (R8 + `lintVital`) aprovado.
+- **Não testado / Limitações conhecidas:** a matriz completa de 20 variantes roda no GitHub Actions (`release.yml`); subprojeto `desktop/` segue inalterado.
 
 ## 0.13 Versão 2.0.81 (versionCode 110): endurecimento contra Play Protect e redesign ZERO nos 8 widgets (28/12/2026)
 

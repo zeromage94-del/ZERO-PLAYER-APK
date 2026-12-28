@@ -1,12 +1,12 @@
 # Zero Player Privacy Notice
 
-Last updated: 2026-12-28 (v2.0.81)
+Last updated: 2026-12-28 (v2.0.82)
 
 ## Scope
 
 This notice covers the Android **Zero Player** app in this repository (`zeromage94-del/ZERO-PLAYER-APK`). It explains what the app stores on your device, what it can send to external services when you use specific features, and what Android permissions it requests.
 
-This notice is based on the current source code and build configuration (`v2.0.81`, `versionCode 110`). It does not replace the privacy terms of YouTube or YouTube Music, Spotify, Qobuz, Google Gemini, OpenRouter, GitHub, or the active lyrics providers (LRCLIB, Unison, YouLyPlus).
+This notice is based on the current source code and build configuration (`v2.0.82`, `versionCode 111`). It does not replace the privacy terms of YouTube or YouTube Music, Spotify, Qobuz, Google Gemini, OpenRouter, GitHub, or the active lyrics providers (LRCLIB, Unison, YouLyPlus).
 
 ## Privacy Summary
 
