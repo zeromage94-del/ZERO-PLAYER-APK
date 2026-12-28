@@ -1,6 +1,6 @@
 # ZERO PLAYER (Android): status e pendências
 
-Atualizado em 27/12/2026. Branch `main`, versão 2.0.75 (versionCode 104).
+Atualizado em 27/12/2026. Branch `main`, versão 2.0.76 (versionCode 105).
 O que mudou em cada versão está em `RELEASE_NOTES.md`. A seção 4 guarda o histórico até a 1.4.8.
 
 ## 0. Evolução recente: versões 2.0.58 a 2.0.68 (versionCode 87–97)
@@ -17,6 +17,17 @@ Resumo consolidado (detalhes completos por versão em `RELEASE_NOTES.md`):
   - `CarVoiceMusicFilter` bloqueia podcasts, episódios com data no artista, programas em alfabetos não-latinos em buscas latinas, comentários/reações e edições `slowed` não solicitadas, priorizando downloads offline FLAC e playlists salvas.
   - Streaming leve do YouTube (~128 kbps) no Modo Carro ativo por padrão (faixas baixadas continuam 100% offline FLAC), pausa de letras em segundo plano no Modo Carro, janelas maiores no wake-word e debounce de 750 ms nos widgets Glance.
   - Verificação local da `v2.0.68`: **1.485 testes unitários passando (0 falhas)**, `:app:lintGmsMobileUniversalDebug` limpo e `:app:assembleGmsMobileUniversalRelease` (53,94 MB) compilado; Release `v2.0.68` publicada no GitHub Releases com os 4 APKs assinados.
+
+## 0.8 Versão 2.0.76 (versionCode 105): correções do teste completo por adb (27/12/2026)
+
+- **Buscar:** `SearchDiscoveryViewModel` mantém na tela a página salva e guarda a nova para a próxima abertura. Antes, os itens trocavam de lugar cerca de 1,4 s depois de aparecer.
+- **Player:** Voltar em Baixar e no Timer fecha o painel (`FullPlayerOptionsMenu`).
+- **Atualizações:** a tela consulta sempre o GitHub (`forceRefresh = true`), sem usar a resposta guardada por 6 horas.
+- **Bitrate:** `Format.displayBitrate` usa a média quando o pico informado pelo YouTube passa do dobro dela. Registros antigos no banco não são corrigidos.
+- **Alinhamento:** `alignMenuHeader()` nos cabeçalhos dos menus, `ActionsEndPadding` em `YumaCollapsingScaffold` e `YumaSwitch` como interruptor único.
+- **Medido no S25+ (APK Release com R8, antes dos consertos de Buscar, bitrate e botões do topo):** primeira tela em 138 a 158 ms segundo o Android, Biblioteca em 217 ms, Downloads em 175 ms, playlist em 433 ms, artista em cerca de 440 ms, quadros lentos na rolagem entre 0,24% e 0,97%, 585 MB PSS.
+- **Verificação:** portão padrão local aprovado (1.803 testes, 0 falhas, 25 pulados) e APK Release universal compilado com R8. O build completo da Fase 5 não foi rodado.
+- **Não testado:** no aparelho, só a tela Início foi conferida por foto; as outras telas e a reprodução foram conferidas no emulador, sem áudio. O cabeçalho do menu de álbum não foi visto na tela.
 
 ## 0.7 Versão 2.0.75 (versionCode 104): desempenho e polimento visual (27/12/2026)
 

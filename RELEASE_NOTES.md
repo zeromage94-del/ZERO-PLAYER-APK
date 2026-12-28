@@ -3,6 +3,19 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.76
+- **Correções:**
+  - **Buscar não troca mais de lugar:** gêneros e músicas sugeridas ficam parados na tela. A lista nova aparece na próxima abertura do app.
+  - **Voltar no player:** em Baixar e no Timer, o botão Voltar fecha o painel em vez de abrir o menu geral.
+  - **Verificação de atualizações:** a tela consulta sempre a versão mais nova. Antes, podia dizer que o app estava atualizado por até 6 horas depois de um lançamento.
+  - **Qualidade real:** músicas do YouTube Music que apareciam com um número exagerado, como "AAC 640", mostram o valor certo. Vale para o que for tocado ou baixado a partir desta versão.
+  - **Tela Conta:** mostra que as playlists do Spotify estão carregando, em vez de dizer que não encontrou nenhuma.
+- **Visual alinhado:**
+  - Histórico, Lançamentos, Conta, Armazenamento, Configurações, Sobre e os cabeçalhos dos menus seguem as mesmas margens.
+  - Os botões do topo e os "Mais opções" das listas ficam na mesma coluna.
+  - "Remover download" usa a lixeira em todos os menus, e todos os interruptores têm o mesmo desenho.
+  - As descrições longas dos ajustes aparecem inteiras.
+
 ## 2.0.75
 - **App mais rápido:**
   - **Abertura mais curta:** a tela inicial é montada antes de a animação começar e já aparece com a foto da conta.
