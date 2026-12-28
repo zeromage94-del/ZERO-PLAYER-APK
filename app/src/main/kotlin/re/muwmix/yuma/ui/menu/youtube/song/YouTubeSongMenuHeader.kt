@@ -41,6 +41,7 @@ import re.muwmix.yuma.db.entities.Song
 import re.muwmix.yuma.db.entities.SongEntity
 import re.muwmix.yuma.innertube.models.SongItem
 import re.muwmix.yuma.models.toMediaMetadata
+import re.muwmix.yuma.ui.menu.alignMenuHeader
 import re.muwmix.yuma.utils.SyncUtils
 import re.muwmix.yuma.utils.joinByBullet
 import re.muwmix.yuma.utils.makeTimeString
@@ -56,7 +57,7 @@ internal fun YouTubeSongMenuHeader(
     Surface(
         shape = RoundedCornerShape(28.dp),
         color = Color.Transparent,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.alignMenuHeader().fillMaxWidth(),
     ) {
         ListItem(
             headlineContent = {

@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -18,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import re.muwmix.yuma.ui.component.YumaSwitch
 import re.muwmix.yuma.ui.player.player_0.PlayerColors
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.LocalArchiveTuneFontFamily
@@ -74,7 +74,7 @@ fun SettingsSwitchRow(
                     fontFamily = LocalArchiveTuneFontFamily.current
                 )
             }
-            Switch(
+            YumaSwitch(
                 checked = checked,
                 onCheckedChange = null,
             )

@@ -103,7 +103,7 @@ internal fun UpdateScreenContent(
                     SwitchPreference(
                         title = { Text(text = stringResource(R.string.enable_update_notification)) },
                         description = stringResource(R.string.enable_update_notification_desc),
-                        icon = { Icon(painter = painterResource(R.drawable.new_release), contentDescription = null) },
+                        icon = { Icon(painter = painterResource(R.drawable.notifications), contentDescription = null) },
                         checked = enableUpdateNotification, onCheckedChange = onEnableNotificationCheckedChange,
                     )
                 }
@@ -140,7 +140,13 @@ internal suspend fun fetchLatestVersionInfo(
     updateChannel: UpdateChannel, onSuccess: (version: String, imageUrl: String?) -> Unit,
 ) {
     if (!BuildConfig.UPDATER_AVAILABLE) return
-    val result = if (updateChannel == UpdateChannel.DAILY_NIGHTLY) Updater.getLatestCanaryReleaseInfo() else Updater.getLatestReleaseInfo()
+    // Sem consultar agora, a tela dizia "versão mais recente" com a resposta guardada de até 6 h atrás.
+    val result =
+        if (updateChannel == UpdateChannel.DAILY_NIGHTLY) {
+            Updater.getLatestCanaryReleaseInfo(forceRefresh = true)
+        } else {
+            Updater.getLatestReleaseInfo(forceRefresh = true)
+        }
     result.onSuccess { release ->
         val v = if (updateChannel == UpdateChannel.DAILY_NIGHTLY) Updater.getCanaryReleaseVersionName(release) else Updater.getReleaseVersionName(release)
         onSuccess(v, release.imageUrl)

@@ -116,6 +116,8 @@ internal fun AccountIntegrationSection(
                 description = if (spotifyState.isAuthenticated) {
                     if (spotifyState.playlistCount > 0) {
                         stringResource(R.string.spotify_available_count, spotifyState.playlistCount)
+                    } else if (spotifyState.isLoading) {
+                        stringResource(R.string.loading)
                     } else {
                         stringResource(R.string.spotify_no_sources)
                     }

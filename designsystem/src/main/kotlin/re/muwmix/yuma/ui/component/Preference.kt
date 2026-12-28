@@ -101,7 +101,7 @@ enum class PreferenceGroupPosition { Single, First, Middle, Last }
 val LocalPreferenceGroupPosition = compositionLocalOf<PreferenceGroupPosition?> { null }
 
 /** A descrição explica a opção: melhor quebrar a linha do que cortar ou correr na tela. */
-private const val DescriptionMaxLines = 4
+private const val DescriptionMaxLines = 8
 
 private val PreferenceGroupHorizontalPadding = SettingsDimensions.ScreenHorizontalPadding
 
@@ -335,8 +335,8 @@ fun <T> ListPreference(
             Icon(
                 painter = painterResource(R.drawable.ic_arrow_right),
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(22.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = SettingsDimensions.RowChevronAlpha),
+                modifier = Modifier.size(SettingsDimensions.ChevronSize),
             )
         },
         onClick = { showBottomSheet = true },
@@ -572,6 +572,49 @@ private fun preferenceOptionKey(
     return "${value?.javaClass?.name.orEmpty()}:$valueKey:$index"
 }
 
+/** Interruptor do app: um só desenho em ajustes, player e janelas. */
+@Composable
+fun YumaSwitch(
+    checked: Boolean,
+    onCheckedChange: ((Boolean) -> Unit)?,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    Switch(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        modifier = modifier,
+        enabled = enabled,
+        thumbContent = {
+            AnimatedContent(
+                targetState = checked,
+                transitionSpec = {
+                    fadeIn(tween(100)) togetherWith fadeOut(tween(100))
+                },
+                label = "switchThumbIcon",
+            ) { isChecked ->
+                Icon(
+                    painter =
+                        painterResource(
+                            id = if (isChecked) R.drawable.check else R.drawable.close,
+                        ),
+                    contentDescription = null,
+                    modifier = Modifier.size(SwitchDefaults.IconSize),
+                )
+            }
+        },
+        colors =
+            SwitchDefaults.colors(
+                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                checkedIconColor = MaterialTheme.colorScheme.primary,
+                uncheckedThumbColor = MaterialTheme.colorScheme.onSurface,
+                uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                uncheckedIconColor = MaterialTheme.colorScheme.surfaceVariant,
+            ),
+    )
+}
+
 @Composable
 fun SwitchPreference(
     modifier: Modifier = Modifier,
@@ -588,37 +631,10 @@ fun SwitchPreference(
         description = description,
         icon = icon,
         trailingContent = {
-            Switch(
+            YumaSwitch(
                 checked = checked,
                 onCheckedChange = onCheckedChange,
                 enabled = isEnabled,
-                thumbContent = {
-                    AnimatedContent(
-                        targetState = checked,
-                        transitionSpec = {
-                            fadeIn(tween(100)) togetherWith fadeOut(tween(100))
-                        },
-                        label = "switchThumbIcon",
-                    ) { isChecked ->
-                        Icon(
-                            painter =
-                                painterResource(
-                                    id = if (isChecked) R.drawable.check else R.drawable.close,
-                                ),
-                            contentDescription = null,
-                            modifier = Modifier.size(SwitchDefaults.IconSize),
-                        )
-                    }
-                },
-                colors =
-                    SwitchDefaults.colors(
-                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                        checkedTrackColor = MaterialTheme.colorScheme.primary,
-                        checkedIconColor = MaterialTheme.colorScheme.primary,
-                        uncheckedThumbColor = MaterialTheme.colorScheme.onSurface,
-                        uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
-                        uncheckedIconColor = MaterialTheme.colorScheme.surfaceVariant,
-                    ),
             )
         },
         onClick = { onCheckedChange(!checked) },

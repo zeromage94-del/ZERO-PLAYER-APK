@@ -198,8 +198,7 @@ fun SettingsScreen(
                     .padding(
                         top = if (groupIndex == 0) 0.dp else SettingsDimensions.SectionSpacing,
                         bottom = SettingsDimensions.SectionHeaderBottomPadding
-                    )
-                    .padding(horizontal = SettingsDimensions.ScreenHorizontalPadding),
+                    ),
             )
 
             group.items.forEachIndexed { index, settingsItem ->

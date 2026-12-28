@@ -35,6 +35,7 @@ import re.muwmix.yuma.ui.component.MenuSurfaceSection
 import re.muwmix.yuma.ui.component.NewAction
 import re.muwmix.yuma.ui.component.NewActionGrid
 import re.muwmix.yuma.ui.component.PlaylistListItem
+import re.muwmix.yuma.ui.menu.alignMenuHeader
 
 @Composable
 internal fun PlaylistMenuHeader(
@@ -45,7 +46,7 @@ internal fun PlaylistMenuHeader(
     Surface(
         shape = RoundedCornerShape(28.dp),
         color = Color.Transparent,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.alignMenuHeader().fillMaxWidth(),
     ) {
         PlaylistListItem(
             playlist = playlist,

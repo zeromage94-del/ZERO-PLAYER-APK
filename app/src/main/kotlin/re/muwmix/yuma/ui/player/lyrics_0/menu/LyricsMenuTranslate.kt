@@ -20,8 +20,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -46,6 +44,7 @@ import re.muwmix.yuma.constants.GeminiApiKeyEncryptedKey
 import re.muwmix.yuma.constants.OpenRouterApiKeyEncryptedKey
 import re.muwmix.yuma.ui.component.YumaDropdownMenu
 import re.muwmix.yuma.ui.component.YumaDropdownMenuItem
+import re.muwmix.yuma.ui.component.YumaSwitch
 import re.muwmix.yuma.ui.player.player_0.PlayerMenuTitle
 import re.muwmix.yuma.ui.player.player_0.buttons.PlayerAction
 import re.muwmix.yuma.ui.state.PlayerUiState
@@ -144,16 +143,12 @@ internal fun LyricsMenuTranslate(
                         fontSize = 14.sp,
                         modifier = Modifier.weight(1f)
                     )
-                    Switch(
+                    YumaSwitch(
                         checked = useAi,
                         onCheckedChange = {
                             userToggledAi = true
                             useAi = it
                         },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = MaterialTheme.colorScheme.primary,
-                            checkedTrackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
-                        )
                     )
                 }
             }

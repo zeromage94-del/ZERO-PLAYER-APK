@@ -6,11 +6,6 @@
 
 package re.muwmix.yuma.ui.screens.settings
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,11 +31,10 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.WindowInsets
 import kotlinx.coroutines.CancellationException
+import re.muwmix.yuma.ui.component.YumaSwitch
 import re.muwmix.yuma.ui.navigation.SettingsRoutes
 import re.muwmix.yuma.ui.screens.settings.components.YumaSettingsScaffold
 import androidx.compose.runtime.Composable
@@ -388,7 +382,7 @@ fun InternetSettings(navController: NavController) {
                     IpRotationPreference(
                         title = { Text(stringResource(R.string.ip_rotation)) },
                         description = ipRotationDescription,
-                        icon = { Icon(painterResource(R.drawable.wifi_proxy), null) },
+                        icon = { Icon(painterResource(R.drawable.sync), null) },
                         checked = ipRotationEnabled,
                         isBusy = loadingIpRotation || refreshingIpRotation,
                         onCheckedChange = { enabled ->
@@ -498,37 +492,10 @@ private fun IpRotationPreference(
                         }
                     }
                 }
-                Switch(
+                YumaSwitch(
                     checked = checked,
                     onCheckedChange = onCheckedChange,
                     enabled = !isBusy,
-                    thumbContent = {
-                        AnimatedContent(
-                            targetState = checked,
-                            transitionSpec = {
-                                fadeIn(tween(100)) togetherWith fadeOut(tween(100))
-                            },
-                            label = "ipRotationSwitchThumbIcon",
-                        ) { isChecked ->
-                            Icon(
-                                painter =
-                                    painterResource(
-                                        id = if (isChecked) R.drawable.check else R.drawable.close,
-                                    ),
-                                contentDescription = null,
-                                modifier = Modifier.size(SwitchDefaults.IconSize),
-                            )
-                        }
-                    },
-                    colors =
-                        SwitchDefaults.colors(
-                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                            checkedTrackColor = MaterialTheme.colorScheme.primary,
-                            checkedIconColor = MaterialTheme.colorScheme.primary,
-                            uncheckedThumbColor = MaterialTheme.colorScheme.onSurface,
-                            uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
-                            uncheckedIconColor = MaterialTheme.colorScheme.surfaceVariant,
-                        ),
                 )
             }
         },

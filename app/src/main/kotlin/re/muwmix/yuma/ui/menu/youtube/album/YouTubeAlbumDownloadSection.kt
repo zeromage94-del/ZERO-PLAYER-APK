@@ -42,7 +42,7 @@ internal fun YouTubeAlbumDownloadSection(
                     },
                     leadingContent = {
                         Icon(
-                            painter = painterResource(R.drawable.offline),
+                            painter = painterResource(R.drawable.delete),
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.error,
                         )

@@ -25,8 +25,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -38,6 +36,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import re.muwmix.yuma.R
 import kotlin.math.abs
+import re.muwmix.yuma.ui.component.YumaSwitch
 
 @Composable
 internal fun EqSection(
@@ -185,16 +184,9 @@ internal fun EqToggleSliderRow(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
         ) {
-            Switch(
+            YumaSwitch(
                 checked = enabled,
                 onCheckedChange = onEnabledChange,
-                thumbContent = {
-                    Icon(
-                        painter = painterResource(id = if (enabled) R.drawable.check else R.drawable.close),
-                        contentDescription = null,
-                        modifier = Modifier.size(SwitchDefaults.IconSize),
-                    )
-                },
             )
 
             Spacer(Modifier.width(12.dp))

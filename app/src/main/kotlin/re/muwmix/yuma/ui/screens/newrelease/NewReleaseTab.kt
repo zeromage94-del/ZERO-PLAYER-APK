@@ -12,6 +12,8 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -35,6 +37,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -104,10 +107,21 @@ internal fun NewReleaseGridContent(
             if (selectedTab == NewReleaseTab.All) emptyList() else content.releasesFor(selectedTab)
         }
 
+    // Os cartões têm 4 dp próprios: 12 dp a mais na grade põem a capa na coluna de 16 dp do título.
+    val gridInset = if (selectedTab == NewReleaseTab.All) 0.dp else 12.dp
+    val layoutDirection = LocalLayoutDirection.current
+    val gridPadding =
+        PaddingValues(
+            start = paddingValues.calculateStartPadding(layoutDirection) + gridInset,
+            top = paddingValues.calculateTopPadding(),
+            end = paddingValues.calculateEndPadding(layoutDirection) + gridInset,
+            bottom = paddingValues.calculateBottomPadding(),
+        )
+
     LazyVerticalGrid(
         state = gridState,
         columns = GridCells.Adaptive(minSize = GridThumbnailHeight + 24.dp),
-        contentPadding = paddingValues,
+        contentPadding = gridPadding,
         modifier = Modifier.fillMaxSize(),
     ) {
         item(
@@ -119,6 +133,7 @@ internal fun NewReleaseGridContent(
                 content = content,
                 selectedTab = selectedTab,
                 onTabSelected = onTabSelected,
+                horizontalPadding = 16.dp - gridInset,
             )
         }
 

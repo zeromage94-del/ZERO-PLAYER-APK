@@ -323,7 +323,7 @@ fun SpotifyTrackMenu(
                         // pode ser removida (FLAC/MP3 do Qobuz e/ou cópia do YouTube Music).
                         add(
                             NewAction(
-                                icon = { MenuActionIcon(R.drawable.offline) },
+                                icon = { MenuActionIcon(R.drawable.delete) },
                                 text = stringResource(R.string.remove_download),
                                 onClick = {
                                     onDismiss()

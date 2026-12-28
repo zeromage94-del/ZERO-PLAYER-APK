@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -136,12 +135,12 @@ fun CreatePlaylistDialog(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        Switch(
+                        YumaSwitch(
                             checked = syncedPlaylist,
                             onCheckedChange = {
                                 if (syncedPlaylist) {
                                     syncedPlaylist = false
-                                    return@Switch
+                                    return@YumaSwitch
                                 }
                                 if (!isSignedIn) {
                                     Toast
@@ -150,7 +149,7 @@ fun CreatePlaylistDialog(
                                             resources.getString(R.string.not_logged_in_youtube),
                                             Toast.LENGTH_SHORT,
                                         ).show()
-                                    return@Switch
+                                    return@YumaSwitch
                                 }
                                 if (!isYtmSyncEnabled) {
                                     Toast
@@ -159,7 +158,7 @@ fun CreatePlaylistDialog(
                                             resources.getString(R.string.sync_disabled),
                                             Toast.LENGTH_SHORT,
                                         ).show()
-                                    return@Switch
+                                    return@YumaSwitch
                                 }
                                 syncedPlaylist = true
                             },

@@ -18,7 +18,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -31,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import re.muwmix.yuma.R
 import re.muwmix.yuma.spotify.SpotifyAccountUiState
+import re.muwmix.yuma.ui.component.YumaSwitch
 import re.muwmix.yuma.ui.screens.settings.SpotifyLoginSheet
 import re.muwmix.yuma.ui.theme.yumaClickable
 
@@ -141,7 +141,7 @@ internal fun SpotifyOptionsDialog(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
                                 )
                             }
-                            Switch(
+                            YumaSwitch(
                                 checked = showSpotifyPlaylists,
                                 onCheckedChange = onShowSpotifyPlaylistsChange,
                             )

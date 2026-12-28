@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import re.muwmix.yuma.ui.component.MenuSurfaceSection
 import re.muwmix.yuma.ui.component.NewMenuItem
+import re.muwmix.yuma.ui.component.YumaSwitch
 
 /** Ação da tela que abriu o menu, como "Alterar capa". Com [isChecked] vira uma chave liga/desliga. */
 @Immutable
@@ -39,7 +40,7 @@ internal fun CollectionMenuActionList(actions: List<CollectionMenuAction>) {
                 headlineContent = { Text(action.label) },
                 leadingContent = { Icon(painterResource(action.iconRes), contentDescription = null) },
                 supportingContent = action.detail?.let { detail -> { Text(detail) } },
-                trailingContent = action.isChecked?.let { checked -> { Switch(checked = checked, onCheckedChange = null) } },
+                trailingContent = action.isChecked?.let { checked -> { YumaSwitch(checked = checked, onCheckedChange = null) } },
                 onClick = action.onClick,
                 index = index,
                 count = actions.size,

@@ -88,7 +88,7 @@ internal fun SongMenuDownloadItems(
                 },
                 leadingContent = {
                     Icon(
-                        painter = painterResource(R.drawable.offline),
+                        painter = painterResource(R.drawable.delete),
                         tint = MaterialTheme.colorScheme.error,
                         contentDescription = null,
                     )
@@ -204,7 +204,7 @@ internal fun SongMenuDownloadItems(
                     headlineContent = { Text(text = stringResource(R.string.remove_download)) },
                     leadingContent = {
                         Icon(
-                            painter = painterResource(R.drawable.offline),
+                            painter = painterResource(R.drawable.delete),
                             contentDescription = null,
                         )
                     },

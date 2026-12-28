@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -62,6 +63,9 @@ enum class YumaTrackRowStyle {
 
 private val TrackThumbnailSize = 48.dp
 private val TrackMenuButtonSize = 48.dp
+
+/** Leva o ⋮ da linha para a mesma coluna do ⋮ do topo da tela. */
+private val TrackMenuButtonOffset = 4.dp
 private val TrackRowMinHeight = 64.dp
 
 /** Altura de uma linha de faixa com a letra escolhida no aparelho, para as grades que precisam dela fixa. */
@@ -413,6 +417,7 @@ fun YumaTrackMenuButton(
         contentAlignment = Alignment.Center,
         modifier =
             modifier
+                .offset(x = TrackMenuButtonOffset)
                 .size(TrackMenuButtonSize)
                 .yumaClickable(
                     pressedScale = 1f,

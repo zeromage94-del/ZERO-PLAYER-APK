@@ -127,7 +127,6 @@ internal fun LocalHistoryFeed(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 8.dp)
                                 .animateItem(),
                     )
                 }

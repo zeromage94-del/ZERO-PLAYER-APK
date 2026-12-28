@@ -301,7 +301,7 @@ fun StorageSettings(
                         description = stringResource(R.string.size_used, formatFileSize(downloadCacheSize)),
                         icon = {
                             Icon(
-                                painter = painterResource(R.drawable.download),
+                                painter = painterResource(R.drawable.delete),
                                 contentDescription = null,
                             )
                         },
@@ -531,6 +531,7 @@ private fun StorageFolderSection(
         item {
             SwitchPreference(
                 title = { Text(stringResource(R.string.smart_trimmer)) },
+                icon = { Icon(painterResource(R.drawable.cached), contentDescription = null) },
                 description = stringResource(R.string.smart_trimmer_description),
                 checked = smartTrimmer && isSmartTrimmerAvailable,
                 onCheckedChange = onSmartTrimmerChange,

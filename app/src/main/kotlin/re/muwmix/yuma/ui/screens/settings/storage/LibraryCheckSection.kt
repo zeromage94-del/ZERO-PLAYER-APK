@@ -86,7 +86,7 @@ fun LibraryCheckSection() {
             SwitchPreference(
                 title = { Text(stringResource(R.string.settings_download_wifi_only_title)) },
                 description = stringResource(R.string.settings_download_wifi_only_desc),
-                icon = { Icon(painterResource(R.drawable.download), contentDescription = null) },
+                icon = { Icon(painterResource(R.drawable.wifi_proxy), contentDescription = null) },
                 checked = wifiOnly,
                 onCheckedChange = onWifiOnly,
             )
@@ -95,7 +95,7 @@ fun LibraryCheckSection() {
             SwitchPreference(
                 title = { Text(stringResource(R.string.settings_download_charging_only_title)) },
                 description = stringResource(R.string.settings_download_charging_only_desc),
-                icon = { Icon(painterResource(R.drawable.download), contentDescription = null) },
+                icon = { Icon(painterResource(R.drawable.bolt), contentDescription = null) },
                 checked = chargingOnly,
                 onCheckedChange = onChargingOnly,
             )

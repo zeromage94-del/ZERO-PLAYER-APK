@@ -218,10 +218,6 @@ fun NewActionGrid(
                             contentColor = action.contentColor,
                         )
                     }
-
-                    repeat(columnCount - row.size) {
-                        Spacer(modifier = Modifier.weight(1f))
-                    }
                 }
             }
         }

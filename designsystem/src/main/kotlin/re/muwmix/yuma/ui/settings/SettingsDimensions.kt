@@ -62,7 +62,7 @@ object SettingsDimensions {
 
     // -- Section headers ---------------------------------------------------
     val SectionHeaderBottomPadding = 6.dp
-    val SectionHeaderHorizontalPadding = 20.dp
+    val SectionHeaderHorizontalPadding = 16.dp
 
     // -- Segmented groups (settings list) ----------------------------------
     val SegmentedGroupHorizontalPadding = 16.dp

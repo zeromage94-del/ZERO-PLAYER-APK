@@ -47,7 +47,7 @@ import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.LocalYumaColors
 import re.muwmix.yuma.ui.theme.yumaGlassCard
 
-private val RowIconSize = 42.dp
+private val RowIconSize = SettingsDimensions.SegmentedIconSize
 
 @Composable
 fun ExpressiveSegmentedRow(
@@ -89,8 +89,8 @@ fun ExpressiveSegmentedRow(
                 )
                 .clip(shape)
                 .padding(
-                    horizontal = SettingsDimensions.RowHorizontalPadding,
-                    vertical = SettingsDimensions.RowVerticalPadding,
+                    horizontal = SettingsDimensions.SegmentedItemPaddingHorizontal,
+                    vertical = SettingsDimensions.SegmentedItemPaddingVertical,
                 ),
     ) {
         Column(
@@ -100,7 +100,7 @@ fun ExpressiveSegmentedRow(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(SettingsDimensions.RowIconSpacing),
+                horizontalArrangement = Arrangement.spacedBy(SettingsDimensions.SegmentedIconSpacing),
             ) {
                 ExpressiveRowIcon(icon = icon)
 
@@ -111,9 +111,9 @@ fun ExpressiveSegmentedRow(
                 ) {
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.bodyLarge.copy(
+                        style = MaterialTheme.typography.titleMedium.copy(
                             color = MaterialTheme.colorScheme.onSurface,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Bold,
                         ),
                         maxLines = 1,
                         overflow = if (marqueeEnabled) TextOverflow.Clip else TextOverflow.Ellipsis,
@@ -122,7 +122,7 @@ fun ExpressiveSegmentedRow(
                     subtitle?.let {
                         Text(
                             text = it,
-                            style = MaterialTheme.typography.bodySmall.copy(
+                            style = MaterialTheme.typography.bodyMedium.copy(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             ),
                             maxLines = 1,

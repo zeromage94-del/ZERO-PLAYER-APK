@@ -33,6 +33,7 @@ import re.muwmix.yuma.innertube.models.SongItem
 import re.muwmix.yuma.innertube.utils.completed
 import re.muwmix.yuma.models.toMediaMetadata
 import re.muwmix.yuma.ui.component.YouTubeListItem
+import re.muwmix.yuma.ui.menu.alignMenuHeader
 
 @Composable
 internal fun YouTubePlaylistMenuHeader(
@@ -45,7 +46,7 @@ internal fun YouTubePlaylistMenuHeader(
     Surface(
         shape = RoundedCornerShape(28.dp),
         color = Color.Transparent,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.alignMenuHeader().fillMaxWidth(),
     ) {
         YouTubeListItem(
             item = playlist,

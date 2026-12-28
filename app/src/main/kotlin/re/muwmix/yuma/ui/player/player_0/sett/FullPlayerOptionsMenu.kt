@@ -69,8 +69,9 @@ fun FullPlayerOptionsMenu(
             currentScreen = initialScreen
         },
     ) {
-        BackHandler(enabled = expanded && currentScreen != PlayerMenuScreen.SETTINGS) {
-            currentScreen = PlayerMenuScreen.SETTINGS
+        // Aberto direto pelo player (Baixar, Timer), Voltar fecha o painel em vez de cair no menu geral.
+        BackHandler(enabled = expanded && currentScreen != initialScreen) {
+            currentScreen = initialScreen
         }
 
         AnimatedContent(
@@ -138,7 +139,13 @@ fun FullPlayerOptionsMenu(
                         SleepTimerMenuContent(
                             state = state,
                             onAction = onAction,
-                            onBackClick = { currentScreen = PlayerMenuScreen.SETTINGS }
+                            onBackClick = {
+                                if (initialScreen == PlayerMenuScreen.SLEEP_TIMER) {
+                                    onDismissRequest()
+                                } else {
+                                    currentScreen = PlayerMenuScreen.SETTINGS
+                                }
+                            }
                         )
                     }
                 }

@@ -118,7 +118,7 @@ internal fun TopBarAccountMenuContent(
     )
 
     TopBarDropdownMenuItem(
-        icon = painterResource(R.drawable.new_release),
+        icon = painterResource(R.drawable.album),
         title = stringResource(R.string.new_release_albums),
         onClick = onNavigateNewRelease,
     )

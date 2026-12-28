@@ -156,7 +156,6 @@ internal fun RemoteHistoryFeed(
                                     modifier =
                                         Modifier
                                             .fillMaxWidth()
-                                            .padding(horizontal = 8.dp)
                                             .animateItem(),
                                 ) {
                                     rowContent(Modifier)
@@ -165,7 +164,6 @@ internal fun RemoteHistoryFeed(
                                 rowContent(
                                     Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 8.dp)
                                         .animateItem(),
                                 )
                             }

@@ -31,6 +31,7 @@ import re.muwmix.yuma.db.entities.Song
 import re.muwmix.yuma.extensions.toMediaItem
 import re.muwmix.yuma.models.toMediaMetadata
 import re.muwmix.yuma.playback.PlayerConnection
+import re.muwmix.yuma.ui.menu.alignMenuHeader
 import re.muwmix.yuma.utils.SyncUtils
 import re.muwmix.yuma.playback.queues.YouTubeQueue
 import re.muwmix.yuma.ui.component.MenuSurfaceSection
@@ -52,7 +53,7 @@ internal fun SongMenuHeader(
     Surface(
         shape = RoundedCornerShape(28.dp),
         color = Color.Transparent,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.alignMenuHeader().fillMaxWidth(),
     ) {
         YumaTrackRow(
             song = song,
