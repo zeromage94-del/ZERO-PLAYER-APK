@@ -41,6 +41,7 @@ import re.muwmix.yuma.R
 import re.muwmix.yuma.car.CarMode
 import re.muwmix.yuma.extensions.SilentHandler
 import re.muwmix.yuma.playback.MusicService
+import re.muwmix.yuma.ui.component.quality.audioQualityOf
 import re.muwmix.yuma.utils.reportException
 import re.muwmix.yuma.widget.AlbumArtWidget
 import re.muwmix.yuma.widget.ListeningInsightsWidget
@@ -112,6 +113,7 @@ internal class MusicServiceWidgetUpdater(
         val mediaItem = player.currentMediaItem
         val meta = mediaItem?.mediaMetadata
         val cover = meta?.artworkUri?.let { coverSoon(it.toString()) }
+        val quality = if (mediaItem != null) audioQualityOf(service.audioSignalPath.value.source) else null
         val snapshot =
             WidgetSnapshot(
                 title = meta?.title?.toString() ?: service.getString(R.string.no_track_playing),
@@ -121,6 +123,8 @@ internal class MusicServiceWidgetUpdater(
                 playbackPosition = player.playbackProgress(),
                 artPath = cover?.file?.absolutePath,
                 dominantColor = cover?.dominantColor,
+                qualityLabel = quality?.shortLabel,
+                qualityTier = quality?.tier?.name,
                 insights = WidgetInsightsSnapshot.Empty,
             )
         shownProgress = snapshot.playbackPosition
@@ -180,6 +184,8 @@ internal class MusicServiceWidgetUpdater(
             this[MusicWidgetKeys.IS_AVAILABLE]?.let { mutable[MusicWidgetKeys.IS_AVAILABLE] = it }
             this[MusicWidgetKeys.DOMINANT_COLOR]?.let { mutable[MusicWidgetKeys.DOMINANT_COLOR] = it }
             this[MusicWidgetKeys.PLAYBACK_POSITION]?.let { mutable[MusicWidgetKeys.PLAYBACK_POSITION] = it }
+            this[MusicWidgetKeys.QUALITY_LABEL]?.let { mutable[MusicWidgetKeys.QUALITY_LABEL] = it }
+            this[MusicWidgetKeys.QUALITY_TIER]?.let { mutable[MusicWidgetKeys.QUALITY_TIER] = it }
             this[MusicWidgetKeys.LISTENING_TIME]?.let { mutable[MusicWidgetKeys.LISTENING_TIME] = it }
             this[MusicWidgetKeys.TOTAL_PLAYS]?.let { mutable[MusicWidgetKeys.TOTAL_PLAYS] = it }
             this[MusicWidgetKeys.RECENT_SONGS]?.let { mutable[MusicWidgetKeys.RECENT_SONGS] = it }
@@ -207,6 +213,20 @@ internal class MusicServiceWidgetUpdater(
             this[MusicWidgetKeys.DOMINANT_COLOR] = dominantColor
         } else {
             remove(MusicWidgetKeys.DOMINANT_COLOR)
+        }
+
+        val qualityLabel = snapshot.qualityLabel
+        if (!qualityLabel.isNullOrBlank()) {
+            this[MusicWidgetKeys.QUALITY_LABEL] = qualityLabel
+        } else {
+            remove(MusicWidgetKeys.QUALITY_LABEL)
+        }
+
+        val qualityTier = snapshot.qualityTier
+        if (!qualityTier.isNullOrBlank()) {
+            this[MusicWidgetKeys.QUALITY_TIER] = qualityTier
+        } else {
+            remove(MusicWidgetKeys.QUALITY_TIER)
         }
 
         writeInsights(snapshot.insights)
@@ -340,6 +360,8 @@ internal class MusicServiceWidgetUpdater(
         val playbackPosition: Float,
         val artPath: String?,
         val dominantColor: Int?,
+        val qualityLabel: String? = null,
+        val qualityTier: String? = null,
         val insights: WidgetInsightsSnapshot,
     ) {
         /** Same content on the widget: only the position moved, and not enough to notice (or widget has no progress bar). */

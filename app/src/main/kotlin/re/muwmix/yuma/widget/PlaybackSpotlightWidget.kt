@@ -7,16 +7,13 @@
 package re.muwmix.yuma.widget
 
 import android.content.Context
-import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.Preferences
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
-import androidx.glance.GlanceTheme
 import androidx.glance.LocalSize
-import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.cornerRadius
@@ -55,36 +52,25 @@ class PlaybackSpotlightWidget : GlanceAppWidget() {
 }
 
 @Composable
-private fun PlaybackSpotlightContent(context: Context) {
+internal fun PlaybackSpotlightContent(context: Context) {
     val prefs = currentState<Preferences>()
     val state = prefs.toWidgetPlaybackState(context)
 
-    GlanceTheme(
-        colors =
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                GlanceTheme.colors
-            } else {
-                ArchiveTuneWidgetColors.providers
-            },
-    ) {
+    ZeroWidgetTheme {
         val palette = rememberWidgetPalette(state.dominantColor)
         val size = LocalSize.current
         val minSide = if (size.width < size.height) size.width else size.height
         val compact = minSide < 142.dp
-        val padding = if (compact) 5.dp else 8.dp
+        val padding = if (compact) 4.dp else 6.dp
 
-        Box(
-            modifier =
-                GlanceModifier
-                    .fillMaxSize()
-                    .background(palette.surface)
-                    .cornerRadius(WidgetDimens.Corner)
-                    .padding(padding)
-                    .clickable(openArchiveTuneAction(context)),
+        WidgetSurface(
+            palette = palette,
+            context = context,
+            padding = padding,
         ) {
             if (!state.isAvailable && !compact) {
                 WidgetEmptyState(palette = palette, context = context, stacked = true)
-                return@Box
+                return@WidgetSurface
             }
 
             WidgetArtwork(
@@ -92,7 +78,7 @@ private fun PlaybackSpotlightContent(context: Context) {
                 context = context,
                 contentDescription = context.getString(R.string.album_cover_desc),
                 targetSize = minSide,
-                cornerRadius = if (compact) 24.dp else 26.dp,
+                cornerRadius = 18.dp,
                 palette = palette,
                 modifier = GlanceModifier.fillMaxSize(),
             )
@@ -115,7 +101,7 @@ private fun PlaybackSpotlightOverlay(
     compact: Boolean,
 ) {
     Box(
-        modifier = GlanceModifier.fillMaxSize(),
+        modifier = GlanceModifier.fillMaxSize().padding(6.dp),
         contentAlignment = Alignment.BottomCenter,
     ) {
         if (compact) {
@@ -124,27 +110,28 @@ private fun PlaybackSpotlightOverlay(
                     state = state,
                     palette = palette,
                     context = context,
-                    modifier = GlanceModifier
-                            .padding(bottom = 8.dp)
-                            .size(54.dp),
-                    iconSize = 27.dp,
+                    modifier =
+                        GlanceModifier
+                            .padding(bottom = 2.dp)
+                            .size(50.dp),
+                    iconSize = 25.dp,
                 )
             } else {
                 Box(
                     modifier =
                         GlanceModifier
                             .fillMaxWidth()
-                            .padding(bottom = 8.dp)
-                            .height(40.dp)
-                            .background(palette.secondaryContainer)
-                            .cornerRadius(20.dp),
+                            .height(36.dp)
+                            .background(palette.overlaySurface)
+                            .cornerRadius(WidgetDimens.CardCorner)
+                            .padding(horizontal = 10.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = state.title,
                         style =
                             TextStyle(
-                                color = palette.onSecondaryContainer,
+                                color = palette.onSurface,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium,
                             ),
@@ -157,39 +144,22 @@ private fun PlaybackSpotlightOverlay(
                 modifier =
                     GlanceModifier
                         .fillMaxWidth()
-                        .background(palette.secondaryContainer)
-                        .cornerRadius(24.dp)
-                        .padding(8.dp),
+                        .background(palette.overlaySurface)
+                        .cornerRadius(WidgetDimens.CardCorner)
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
             ) {
                 Row(
                     modifier = GlanceModifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(
+                    WidgetTrackText(
+                        state = state,
+                        palette = palette,
                         modifier = GlanceModifier.defaultWeight(),
-                        verticalAlignment = Alignment.Vertical.CenterVertically,
-                    ) {
-                        Text(
-                            text = state.title,
-                            style =
-                                TextStyle(
-                                    color = palette.onSecondaryContainer,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                ),
-                            maxLines = 1,
-                        )
-                        Spacer(GlanceModifier.height(2.dp))
-                        Text(
-                            text = state.artist,
-                            style =
-                                TextStyle(
-                                    color = palette.onSecondaryContainer,
-                                    fontSize = 11.sp,
-                                ),
-                            maxLines = 1,
-                        )
-                    }
+                        titleSize = 14.sp,
+                        artistSize = 11.sp,
+                        showQualityBadge = true,
+                    )
 
                     if (state.isAvailable) {
                         Spacer(GlanceModifier.width(8.dp))
@@ -197,8 +167,8 @@ private fun PlaybackSpotlightOverlay(
                             state = state,
                             palette = palette,
                             context = context,
-                            modifier = GlanceModifier.size(52.dp),
-                            iconSize = 26.dp,
+                            modifier = GlanceModifier.size(48.dp),
+                            iconSize = 24.dp,
                         )
                     }
                 }

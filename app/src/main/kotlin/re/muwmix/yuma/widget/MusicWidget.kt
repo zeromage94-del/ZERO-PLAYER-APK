@@ -7,7 +7,6 @@
 package re.muwmix.yuma.widget
 
 import android.content.Context
-import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -15,24 +14,18 @@ import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.Preferences
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
-import androidx.glance.GlanceTheme
 import androidx.glance.LocalSize
-import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.SizeMode
-import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
-import androidx.glance.background
 import androidx.glance.currentState
 import androidx.glance.layout.Alignment
-import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
-import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
 import androidx.glance.state.PreferencesGlanceStateDefinition
@@ -53,18 +46,11 @@ class MusicWidget : GlanceAppWidget() {
 }
 
 @Composable
-private fun MusicWidgetContent(context: Context) {
+internal fun MusicWidgetContent(context: Context) {
     val prefs = currentState<Preferences>()
     val state = prefs.toWidgetPlaybackState(context)
 
-    GlanceTheme(
-        colors =
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                GlanceTheme.colors
-            } else {
-                ArchiveTuneWidgetColors.providers
-            },
-    ) {
+    ZeroWidgetTheme {
         val palette = rememberWidgetPalette(state.dominantColor)
         val size = LocalSize.current
         when (size.toMusicWidgetLayout()) {
@@ -84,7 +70,7 @@ private fun MusicWidgetContent(context: Context) {
                     palette = palette,
                     context = context,
                     showFullControls = true,
-                    showProgress = state.isAvailable && state.playbackPosition > 0f && size.height >= 78.dp,
+                    showProgress = state.isAvailable && state.playbackPosition > 0f && size.height >= 74.dp,
                 )
             }
 
@@ -107,14 +93,10 @@ private fun MusicWidgetBar(
     showFullControls: Boolean,
     showProgress: Boolean,
 ) {
-    Box(
-        modifier =
-            GlanceModifier
-                .fillMaxSize()
-                .background(palette.surface)
-                .cornerRadius(WidgetDimens.Corner)
-                .padding(6.dp)
-                .clickable(openArchiveTuneAction(context)),
+    WidgetSurface(
+        palette = palette,
+        context = context,
+        padding = 8.dp,
     ) {
         Column(
             modifier = GlanceModifier.fillMaxSize(),
@@ -132,7 +114,7 @@ private fun MusicWidgetBar(
                     context = context,
                     contentDescription = context.getString(R.string.album_cover_desc),
                     targetSize = 48.dp,
-                    cornerRadius = 16.dp,
+                    cornerRadius = WidgetDimens.TileCorner,
                     palette = palette,
                     modifier = GlanceModifier.size(48.dp),
                 )
@@ -144,17 +126,18 @@ private fun MusicWidgetBar(
                     palette = palette,
                     modifier = GlanceModifier.defaultWeight(),
                     titleSize = 14.sp,
+                    showQualityBadge = showFullControls,
                 )
 
                 if (state.isAvailable) {
-                    Spacer(GlanceModifier.width(8.dp))
+                    Spacer(GlanceModifier.width(6.dp))
                     MusicWidgetControls(
                         state = state,
                         palette = palette,
                         context = context,
                         showPreviousNext = showFullControls,
                         modifier = GlanceModifier,
-                        buttonModifier = GlanceModifier.size(48.dp),
+                        buttonModifier = GlanceModifier.size(44.dp),
                     )
                 }
             }
@@ -174,17 +157,18 @@ private fun MusicWidgetPanel(
     context: Context,
 ) {
     val height = LocalSize.current.height
-    Box(
-        modifier =
-            GlanceModifier
-                .fillMaxSize()
-                .background(palette.surface)
-                .cornerRadius(WidgetDimens.Corner)
-                .padding(PanelPadding)
-                .clickable(openArchiveTuneAction(context)),
+    WidgetSurface(
+        palette = palette,
+        context = context,
+        padding = PanelPadding,
     ) {
         if (state.isAvailable) {
-            WidgetPlayerPanel(state = state, palette = palette, context = context, innerHeight = height - PanelPadding * 2)
+            WidgetPlayerPanel(
+                state = state,
+                palette = palette,
+                context = context,
+                innerHeight = height - PanelPadding * 2 - 2.dp,
+            )
         } else {
             WidgetEmptyState(palette = palette, context = context, stacked = height >= 156.dp)
         }
@@ -210,31 +194,33 @@ private fun MusicWidgetControls(
                 palette = palette,
                 context = context,
                 modifier = buttonModifier,
+                filled = false,
             )
-            Spacer(GlanceModifier.width(6.dp))
+            Spacer(GlanceModifier.width(2.dp))
         }
 
         WidgetPlayPauseButton(
             state = state,
             palette = palette,
             context = context,
-            modifier = buttonModifier,
+            modifier = GlanceModifier.size(48.dp),
             iconSize = 24.dp,
         )
 
         if (showPreviousNext) {
-            Spacer(GlanceModifier.width(6.dp))
+            Spacer(GlanceModifier.width(2.dp))
             WidgetSkipButton(
                 next = true,
                 palette = palette,
                 context = context,
                 modifier = buttonModifier,
+                filled = false,
             )
         }
     }
 }
 
-private val PanelPadding = 16.dp
+private val PanelPadding = 14.dp
 
 private enum class MusicWidgetLayout {
     Compact,

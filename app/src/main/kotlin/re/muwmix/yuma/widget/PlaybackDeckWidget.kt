@@ -7,37 +7,27 @@
 package re.muwmix.yuma.widget
 
 import android.content.Context
-import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.Preferences
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
-import androidx.glance.GlanceTheme
 import androidx.glance.LocalSize
-import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.SizeMode
-import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
-import androidx.glance.background
 import androidx.glance.currentState
 import androidx.glance.layout.Alignment
-import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
-import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
 import androidx.glance.state.PreferencesGlanceStateDefinition
-import androidx.glance.text.FontWeight
-import androidx.glance.text.Text
-import androidx.glance.text.TextStyle
 import re.muwmix.yuma.R
 
 class PlaybackDeckWidget : GlanceAppWidget() {
@@ -55,29 +45,19 @@ class PlaybackDeckWidget : GlanceAppWidget() {
 }
 
 @Composable
-private fun PlaybackDeckContent(context: Context) {
+internal fun PlaybackDeckContent(context: Context) {
     val prefs = currentState<Preferences>()
     val state = prefs.toWidgetPlaybackState(context)
 
-    GlanceTheme(
-        colors =
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                GlanceTheme.colors
-            } else {
-                ArchiveTuneWidgetColors.providers
-            },
-    ) {
+    ZeroWidgetTheme {
         val palette = rememberWidgetPalette(state.dominantColor)
         val size = LocalSize.current
+        val padding = if (size.height < 150.dp) 10.dp else 14.dp
 
-        Box(
-            modifier =
-                GlanceModifier
-                    .fillMaxSize()
-                    .background(palette.surface)
-                    .cornerRadius(WidgetDimens.Corner)
-                    .padding(if (size.height < 150.dp) 8.dp else 14.dp)
-                    .clickable(openArchiveTuneAction(context)),
+        WidgetSurface(
+            palette = palette,
+            context = context,
+            padding = padding,
         ) {
             when {
                 size.width < 170.dp || size.height < 150.dp ->
@@ -85,9 +65,13 @@ private fun PlaybackDeckContent(context: Context) {
 
                 !state.isAvailable -> WidgetEmptyState(palette = palette, context = context, stacked = true)
 
-                // Not large enough for the large cover above the controls.
                 size.width < 260.dp || size.height < 244.dp ->
-                    WidgetPlayerPanel(state = state, palette = palette, context = context, innerHeight = size.height - 28.dp)
+                    WidgetPlayerPanel(
+                        state = state,
+                        palette = palette,
+                        context = context,
+                        innerHeight = size.height - padding * 2 - 2.dp,
+                    )
 
                 else -> PlaybackDeckPanel(state = state, palette = palette, context = context)
             }
@@ -109,38 +93,21 @@ private fun PlaybackDeckCompact(
             artPath = state.artPath,
             context = context,
             contentDescription = context.getString(R.string.album_cover_desc),
-            targetSize = 54.dp,
-            cornerRadius = 18.dp,
+            targetSize = 52.dp,
+            cornerRadius = WidgetDimens.TileCorner,
             palette = palette,
-            modifier = GlanceModifier.size(54.dp),
+            modifier = GlanceModifier.size(52.dp),
         )
 
         Spacer(GlanceModifier.width(12.dp))
 
-        Column(
+        WidgetTrackText(
+            state = state,
+            palette = palette,
             modifier = GlanceModifier.defaultWeight(),
-            verticalAlignment = Alignment.Vertical.CenterVertically,
-        ) {
-            Text(
-                text = state.title,
-                style =
-                    TextStyle(
-                        color = palette.onSurface,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                    ),
-                maxLines = 1,
-            )
-            Text(
-                text = state.artist,
-                style =
-                    TextStyle(
-                        color = palette.onSurfaceVariant,
-                        fontSize = 12.sp,
-                    ),
-                maxLines = 1,
-            )
-        }
+            titleSize = 15.sp,
+            artistSize = 12.sp,
+        )
 
         if (state.isAvailable) {
             Spacer(GlanceModifier.width(10.dp))
@@ -148,8 +115,8 @@ private fun PlaybackDeckCompact(
                 state = state,
                 palette = palette,
                 context = context,
-                modifier = GlanceModifier.size(50.dp),
-                iconSize = 25.dp,
+                modifier = GlanceModifier.size(48.dp),
+                iconSize = 24.dp,
             )
         }
     }
@@ -171,7 +138,7 @@ private fun PlaybackDeckPanel(
             context = context,
             contentDescription = context.getString(R.string.album_cover_desc),
             targetSize = artworkHeight,
-            cornerRadius = 24.dp,
+            cornerRadius = WidgetDimens.CardCorner,
             palette = palette,
             modifier =
                 GlanceModifier
@@ -181,27 +148,13 @@ private fun PlaybackDeckPanel(
 
         Spacer(GlanceModifier.height(12.dp))
 
-        Text(
-            text = state.title,
-            style =
-                TextStyle(
-                    color = palette.onSurface,
-                    fontSize = 19.sp,
-                    fontWeight = FontWeight.Bold,
-                ),
-            maxLines = titleLines,
-        )
-
-        Spacer(GlanceModifier.height(3.dp))
-
-        Text(
-            text = state.artist,
-            style =
-                TextStyle(
-                    color = palette.onSurfaceVariant,
-                    fontSize = 13.sp,
-                ),
-            maxLines = 1,
+        WidgetTrackText(
+            state = state,
+            palette = palette,
+            titleSize = 18.sp,
+            artistSize = 13.sp,
+            titleLines = titleLines,
+            showQualityBadge = true,
         )
 
         Spacer(GlanceModifier.defaultWeight())

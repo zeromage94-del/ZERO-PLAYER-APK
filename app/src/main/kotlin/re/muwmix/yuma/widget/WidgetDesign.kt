@@ -6,7 +6,6 @@
 
 package re.muwmix.yuma.widget
 
-import androidx.compose.ui.graphics.luminance
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -19,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.Preferences
@@ -33,6 +33,7 @@ import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.background
+import androidx.glance.color.ColorProvider as DayNightColorProvider
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.ContentScale
@@ -42,6 +43,8 @@ import androidx.glance.material3.ColorProviders
 import androidx.glance.unit.ColorProvider
 import re.muwmix.yuma.MainActivity
 import re.muwmix.yuma.R
+import re.muwmix.yuma.ui.component.quality.QualityTier
+import re.muwmix.yuma.ui.theme.ZeroPalette
 import java.io.File
 
 @Immutable
@@ -53,20 +56,30 @@ internal data class WidgetPlaybackState(
     val isAvailable: Boolean,
     val dominantColor: Int?,
     val playbackPosition: Float,
+    val qualityLabel: String? = null,
+    val qualityTier: QualityTier? = null,
 )
 
 @Immutable
 internal data class WidgetPalette(
     val surface: ColorProvider,
+    val border: ColorProvider,
     val onSurface: ColorProvider,
     val onSurfaceVariant: ColorProvider,
+    /** Warm cream active fill while playing (mirrors Player & Car Mode so gold stays on progress & Hi-Res). */
+    val playActiveContainer: ColorProvider,
+    val onPlayActiveContainer: ColorProvider,
     val primaryContainer: ColorProvider,
     val onPrimaryContainer: ColorProvider,
-    /** Fill of the main action while music plays, and of the progress bar. */
+    /** ZERO brass gold accent for active progress bar and hero metrics. */
     val accent: ColorProvider,
     val onAccent: ColorProvider,
+    val goldTint: ColorProvider,
+    val goldStrong: ColorProvider,
     val secondaryContainer: ColorProvider,
     val onSecondaryContainer: ColorProvider,
+    /** High-contrast dark obsidian dock for floating overlays over album art. */
+    val overlaySurface: ColorProvider,
     val progress: ColorProvider,
     val progressTrack: ColorProvider,
     val artworkFallback: ColorProvider,
@@ -76,6 +89,9 @@ internal fun Preferences.toWidgetPlaybackState(context: Context): WidgetPlayback
     val isAvailable = this[MusicWidgetKeys.IS_AVAILABLE] ?: false
     val rawTitle = this[MusicWidgetKeys.TRACK_TITLE].orEmpty()
     val rawArtist = this[MusicWidgetKeys.TRACK_ARTIST].orEmpty()
+    val qualityTier =
+        this[MusicWidgetKeys.QUALITY_TIER]
+            ?.let { raw -> runCatching { QualityTier.valueOf(raw) }.getOrNull() }
 
     return WidgetPlaybackState(
         title =
@@ -92,7 +108,15 @@ internal fun Preferences.toWidgetPlaybackState(context: Context): WidgetPlayback
         isAvailable = isAvailable,
         dominantColor = this[MusicWidgetKeys.DOMINANT_COLOR],
         playbackPosition = (this[MusicWidgetKeys.PLAYBACK_POSITION] ?: 0f).coerceIn(0f, 1f),
+        qualityLabel = this[MusicWidgetKeys.QUALITY_LABEL]?.takeIf { isAvailable && it.isNotBlank() },
+        qualityTier = if (isAvailable) qualityTier else null,
     )
+}
+
+/** Shared ZERO theme wrapper for every home-screen widget (replaces legacy red ArchiveTune fallback). */
+@Composable
+internal fun ZeroWidgetTheme(content: @Composable () -> Unit) {
+    GlanceTheme(colors = ZeroWidgetColors.providers, content = content)
 }
 
 @Composable
@@ -100,14 +124,20 @@ internal fun rememberWidgetPalette(dominantColor: Int?): WidgetPalette {
     if (dominantColor == null) {
         return WidgetPalette(
             surface = GlanceTheme.colors.surface,
+            border = GlanceTheme.colors.outline,
             onSurface = GlanceTheme.colors.onSurface,
             onSurfaceVariant = GlanceTheme.colors.onSurfaceVariant,
+            playActiveContainer = GlanceTheme.colors.onSurface,
+            onPlayActiveContainer = GlanceTheme.colors.surface,
             accent = GlanceTheme.colors.primary,
             onAccent = GlanceTheme.colors.onPrimary,
+            goldTint = GlanceTheme.colors.tertiaryContainer,
+            goldStrong = GlanceTheme.colors.onTertiaryContainer,
             primaryContainer = GlanceTheme.colors.primaryContainer,
             onPrimaryContainer = GlanceTheme.colors.onPrimaryContainer,
             secondaryContainer = GlanceTheme.colors.secondaryContainer,
             onSecondaryContainer = GlanceTheme.colors.onSecondaryContainer,
+            overlaySurface = ZeroWidgetColors.idleOverlaySurface,
             progress = GlanceTheme.colors.primary,
             progressTrack = GlanceTheme.colors.surfaceVariant,
             artworkFallback = GlanceTheme.colors.surfaceVariant,
@@ -118,14 +148,20 @@ internal fun rememberWidgetPalette(dominantColor: Int?): WidgetPalette {
         val colors = widgetColorsFrom(Color(dominantColor))
         WidgetPalette(
             surface = ColorProvider(colors.surface),
+            border = ColorProvider(colors.border),
             onSurface = ColorProvider(colors.onSurface),
             onSurfaceVariant = ColorProvider(colors.onSurfaceVariant),
+            playActiveContainer = ColorProvider(colors.onSurface),
+            onPlayActiveContainer = ColorProvider(colors.surface),
             accent = ColorProvider(colors.accent),
-            onAccent = ColorProvider(colors.surface),
+            onAccent = ColorProvider(ZeroPalette.Dark.onGold),
+            goldTint = ColorProvider(ZeroPalette.Dark.goldTint),
+            goldStrong = ColorProvider(ZeroPalette.Dark.goldStrong),
             primaryContainer = ColorProvider(colors.strongContainer),
             onPrimaryContainer = ColorProvider(colors.onSurface),
             secondaryContainer = ColorProvider(colors.container),
             onSecondaryContainer = ColorProvider(colors.onSurface),
+            overlaySurface = ColorProvider(colors.overlaySurface),
             progress = ColorProvider(colors.accent),
             progressTrack = ColorProvider(colors.track),
             artworkFallback = ColorProvider(colors.container),
@@ -142,7 +178,7 @@ internal fun WidgetArtwork(
     cornerRadius: Dp,
     palette: WidgetPalette,
     modifier: GlanceModifier = GlanceModifier,
-    fallbackIconSize: Dp = targetSize * 0.54f,
+    fallbackIconSize: Dp = targetSize * 0.48f,
 ) {
     val bitmap =
         remember(artPath, targetSize) {
@@ -223,39 +259,60 @@ internal fun skipNextAction(): Action = actionRunCallback<SkipNextAction>()
 
 internal fun skipPreviousAction(): Action = actionRunCallback<SkipPrevAction>()
 
-internal object ArchiveTuneWidgetColors {
+/** ZERO Player widget palette backed directly by [ZeroPalette.Dark] and [ZeroPalette.Light]. */
+internal object ZeroWidgetColors {
+    val idleOverlaySurface: ColorProvider =
+        DayNightColorProvider(
+            day = ZeroPalette.Light.base.copy(alpha = 0.92f),
+            night = ZeroPalette.Dark.surface1.copy(alpha = 0.92f),
+        )
+
     val providers =
         ColorProviders(
             light =
-                lightColorScheme(
-                    primary = Color(0xFFB3181C),
-                    onPrimary = Color(0xFFFFFFFF),
-                    primaryContainer = Color(0xFFFFDAD6),
-                    onPrimaryContainer = Color(0xFF410003),
-                    secondary = Color(0xFF775651),
-                    onSecondary = Color(0xFFFFFFFF),
-                    secondaryContainer = Color(0xFFFFDAD6),
-                    onSecondaryContainer = Color(0xFF2C1512),
-                    surface = Color(0xFFFFF8F7),
-                    onSurface = Color(0xFF231919),
-                    onSurfaceVariant = Color(0xFF534342),
-                    surfaceVariant = Color(0xFFF5DDDB),
-                ),
+                ZeroPalette.Light.run {
+                    lightColorScheme(
+                        primary = gold,
+                        onPrimary = onGold,
+                        primaryContainer = surface4,
+                        onPrimaryContainer = text,
+                        secondary = text2,
+                        onSecondary = base,
+                        secondaryContainer = surface2,
+                        onSecondaryContainer = text,
+                        tertiary = goldStrong,
+                        onTertiary = onGold,
+                        tertiaryContainer = goldTint,
+                        onTertiaryContainer = goldStrong,
+                        surface = base,
+                        onSurface = text,
+                        onSurfaceVariant = text2,
+                        surfaceVariant = surface3,
+                        outline = line,
+                    )
+                },
             dark =
-                darkColorScheme(
-                    primary = Color(0xFFFFB3AD),
-                    onPrimary = Color(0xFF680007),
-                    primaryContainer = Color(0xFF93000D),
-                    onPrimaryContainer = Color(0xFFFFDAD6),
-                    secondary = Color(0xFFE7BDB8),
-                    onSecondary = Color(0xFF442926),
-                    secondaryContainer = Color(0xFF5D3F3C),
-                    onSecondaryContainer = Color(0xFFFFDAD6),
-                    surface = Color(0xFF1A1111),
-                    onSurface = Color(0xFFEEDEDD),
-                    onSurfaceVariant = Color(0xFFD8C2C0),
-                    surfaceVariant = Color(0xFF534342),
-                ),
+                ZeroPalette.Dark.run {
+                    darkColorScheme(
+                        primary = gold,
+                        onPrimary = onGold,
+                        primaryContainer = surface4,
+                        onPrimaryContainer = text,
+                        secondary = text2,
+                        onSecondary = base,
+                        secondaryContainer = surface2,
+                        onSecondaryContainer = text,
+                        tertiary = goldStrong,
+                        onTertiary = onGold,
+                        tertiaryContainer = goldTint,
+                        onTertiaryContainer = goldStrong,
+                        surface = surface1,
+                        onSurface = text,
+                        onSurfaceVariant = text2,
+                        surfaceVariant = surface3,
+                        outline = line,
+                    )
+                },
         )
 }
 
@@ -319,41 +376,55 @@ private fun calculateInSampleSize(
     return sampleSize.coerceAtLeast(1)
 }
 
-/** Opaque colors made from the cover. The minimum contrasts hold for every cover, light or dark. */
+/**
+ * ZERO dark-obsidian widget colors subtly tinted by the album cover.
+ * Mirrors PlayerColors: always deep graphite with warm cream text and ZERO brass gold accent,
+ * guaranteeing WCAG AAA/AA contrast for every cover color.
+ */
 internal data class WidgetColors(
     val surface: Color,
+    val border: Color,
     val onSurface: Color,
     val onSurfaceVariant: Color,
     val accent: Color,
     val container: Color,
     val strongContainer: Color,
+    val overlaySurface: Color,
     val track: Color,
 )
 
 internal fun widgetColorsFrom(dominant: Color): WidgetColors {
-    val dark = dominant.isDark()
-    val onSurface = if (dark) Color.White else Color.Black
-    val away = if (dark) Color.Black else Color.White
+    val palette = ZeroPalette.Dark
+    val onSurface = palette.text
     val surface =
-        dominant
-            .blendWith(away, if (dark) 0.24f else 0.76f)
-            .blendedUntil(away) { contrastRatio(it, onSurface) >= MIN_TEXT_SURFACE_CONTRAST }
+        palette.surface1
+            .blendWith(dominant, COVER_TINT_FRACTION)
+            .blendedUntil(palette.base) { contrastRatio(it, onSurface) >= MIN_TEXT_SURFACE_CONTRAST }
+    val container =
+        surface
+            .blendWith(palette.surface3, 0.62f)
+            .blendedUntil(palette.surface1) { contrastRatio(it, onSurface) >= MIN_CONTAINER_TEXT_CONTRAST }
+    val strongContainer =
+        surface
+            .blendWith(palette.surface4, 0.75f)
+            .blendedUntil(palette.surface2) { contrastRatio(it, onSurface) >= MIN_STRONG_CONTAINER_CONTRAST }
     return WidgetColors(
         surface = surface,
+        border = surface.blendWith(palette.line, 0.78f),
         onSurface = onSurface,
-        onSurfaceVariant = onSurface.blendWith(surface, 0.2f),
-        accent =
-            dominant
-                .blendWith(onSurface, if (dark) 0.7f else 0.28f)
-                .blendedUntil(onSurface) { contrastRatio(it, surface) >= MIN_ACCENT_CONTRAST },
-        container = surface.blendWith(onSurface, if (dark) 0.12f else 0.08f),
-        strongContainer = surface.blendWith(onSurface, if (dark) 0.2f else 0.16f),
-        track = surface.blendWith(onSurface, if (dark) 0.24f else 0.18f),
+        onSurfaceVariant = palette.text2,
+        accent = palette.gold,
+        container = container,
+        strongContainer = strongContainer,
+        overlaySurface = surface.copy(alpha = 0.92f),
+        track = surface.blendWith(palette.text, 0.16f),
     )
 }
 
-private const val MIN_TEXT_SURFACE_CONTRAST = 8f
-private const val MIN_ACCENT_CONTRAST = 4.5f
+private const val COVER_TINT_FRACTION = 0.16f
+private const val MIN_TEXT_SURFACE_CONTRAST = 10f
+private const val MIN_CONTAINER_TEXT_CONTRAST = 8f
+private const val MIN_STRONG_CONTAINER_CONTRAST = 6f
 private const val BLEND_STEP = 0.08f
 
 private inline fun Color.blendedUntil(
@@ -378,8 +449,6 @@ internal fun contrastRatio(
     val b = second.luminance()
     return (maxOf(a, b) + 0.05f) / (minOf(a, b) + 0.05f)
 }
-
-private fun Color.isDark(): Boolean = red * 0.299f + green * 0.587f + blue * 0.114f < 0.52f
 
 private fun Color.blendWith(
     other: Color,

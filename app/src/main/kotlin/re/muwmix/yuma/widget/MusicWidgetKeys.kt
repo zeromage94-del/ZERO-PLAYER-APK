@@ -19,6 +19,8 @@ object MusicWidgetKeys {
     val IS_AVAILABLE = booleanPreferencesKey("widget_is_available")
     val DOMINANT_COLOR = intPreferencesKey("widget_dominant_color")
     val PLAYBACK_POSITION = floatPreferencesKey("widget_position")
+    val QUALITY_LABEL = stringPreferencesKey("widget_quality_label")
+    val QUALITY_TIER = stringPreferencesKey("widget_quality_tier")
     val LISTENING_TIME = stringPreferencesKey("widget_listening_time")
     val TOTAL_PLAYS = stringPreferencesKey("widget_total_plays")
     val RECENT_SONGS = stringPreferencesKey("widget_recent_songs")

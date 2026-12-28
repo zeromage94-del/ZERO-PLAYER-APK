@@ -30,6 +30,7 @@ class WidgetColorsTest {
     @Test
     fun controlsStandOut() {
         assertContrast(4.5f, "pause icon") { it.surface to it.accent }
+        assertContrast(7f, "active play/pause button") { it.surface to it.onSurface }
         assertContrast(3f, "play icon") { it.onSurface to it.strongContainer }
         assertContrast(3f, "progress") { it.accent to it.surface }
     }

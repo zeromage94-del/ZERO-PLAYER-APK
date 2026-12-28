@@ -108,6 +108,7 @@ import re.muwmix.yuma.audiodsp.AudioDeck
 import re.muwmix.yuma.audiodsp.AutomixPlan
 import re.muwmix.yuma.audiodsp.shouldUseLegacyPath
 import re.muwmix.yuma.playback.audio.syncCarAudioProfileForActiveOutput
+import re.muwmix.yuma.ui.component.quality.audioQualityOf
 import re.muwmix.yuma.playback.crossmix.TransitionSettings
 import re.muwmix.yuma.playback.crossmix.transitionSettings
 import re.muwmix.yuma.audiodsp.CrossfadeTarget
@@ -1114,7 +1115,11 @@ class MusicService :
         combine(streamFlow, routeFlow, dspFlow) { stream, route, dsp ->
             buildAudioSignalPathState(stream, route, dsp)
         }.collect(scope) { state ->
+            val previousQuality = audioQualityOf(_audioSignalPath.value.source)
             _audioSignalPath.value = state
+            if (::widgetUpdater.isInitialized && audioQualityOf(state.source) != previousQuality) {
+                widgetUpdater.update()
+            }
         }
     }
 

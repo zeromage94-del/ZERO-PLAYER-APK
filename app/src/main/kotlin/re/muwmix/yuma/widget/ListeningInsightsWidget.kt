@@ -7,16 +7,13 @@
 package re.muwmix.yuma.widget
 
 import android.content.Context
-import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.Preferences
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
-import androidx.glance.GlanceTheme
 import androidx.glance.LocalSize
-import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.cornerRadius
@@ -55,31 +52,20 @@ class ListeningInsightsWidget : GlanceAppWidget() {
 }
 
 @Composable
-private fun ListeningInsightsContent(context: Context) {
+internal fun ListeningInsightsContent(context: Context) {
     val prefs = currentState<Preferences>()
     val playbackState = prefs.toWidgetPlaybackState(context)
     val insightsState = prefs.toWidgetInsightsState(context)
 
-    GlanceTheme(
-        colors =
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                GlanceTheme.colors
-            } else {
-                ArchiveTuneWidgetColors.providers
-            },
-    ) {
+    ZeroWidgetTheme {
         val palette = rememberWidgetPalette(playbackState.dominantColor)
         val size = LocalSize.current
         val compact = size.width < 270.dp || size.height < 180.dp
 
-        Box(
-            modifier =
-                GlanceModifier
-                    .fillMaxSize()
-                    .background(palette.surface)
-                    .cornerRadius(WidgetDimens.Corner)
-                    .padding(if (compact) 10.dp else 14.dp)
-                    .clickable(openArchiveTuneAction(context)),
+        WidgetSurface(
+            palette = palette,
+            context = context,
+            padding = if (compact) 12.dp else 14.dp,
         ) {
             if (compact) {
                 ListeningInsightsCompact(
@@ -117,7 +103,7 @@ private fun ListeningInsightsCompact(
                 context = context,
                 contentDescription = context.getString(R.string.album_cover_desc),
                 targetSize = 48.dp,
-                cornerRadius = 16.dp,
+                cornerRadius = WidgetDimens.TileCorner,
                 palette = palette,
                 modifier = GlanceModifier.size(48.dp),
             )
@@ -138,12 +124,14 @@ private fun ListeningInsightsCompact(
                         ),
                     maxLines = 1,
                 )
+                Spacer(GlanceModifier.height(2.dp))
                 Text(
                     text = insightsState.listeningTime,
                     style =
                         TextStyle(
-                            color = palette.onSurfaceVariant,
+                            color = palette.accent,
                             fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
                         ),
                     maxLines = 1,
                 )
@@ -251,10 +239,10 @@ private fun ListeningInsightsHeader(
             artPath = playbackState.artPath,
             context = context,
             contentDescription = context.getString(R.string.album_cover_desc),
-            targetSize = 58.dp,
-            cornerRadius = 18.dp,
+            targetSize = 54.dp,
+            cornerRadius = WidgetDimens.CardCorner,
             palette = palette,
-            modifier = GlanceModifier.size(58.dp),
+            modifier = GlanceModifier.size(54.dp),
         )
 
         Spacer(GlanceModifier.width(12.dp))
@@ -268,11 +256,12 @@ private fun ListeningInsightsHeader(
                 style =
                     TextStyle(
                         color = palette.onSurface,
-                        fontSize = 18.sp,
+                        fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
                     ),
                 maxLines = 1,
             )
+            Spacer(GlanceModifier.height(2.dp))
             Text(
                 text = playbackState.title,
                 style =
@@ -308,12 +297,14 @@ private fun InsightMetricRow(
             label = listeningTime,
             modifier = GlanceModifier.defaultWeight(),
             palette = palette,
+            highlight = true,
         )
         Spacer(GlanceModifier.width(8.dp))
         InsightMetric(
             label = totalPlays,
             modifier = GlanceModifier.defaultWeight(),
             palette = palette,
+            highlight = false,
         )
     }
 }
@@ -323,13 +314,14 @@ private fun InsightMetric(
     label: String,
     modifier: GlanceModifier,
     palette: WidgetPalette,
+    highlight: Boolean,
 ) {
     Box(
         modifier =
             modifier
-                .height(42.dp)
-                .background(palette.secondaryContainer)
-                .cornerRadius(21.dp)
+                .height(40.dp)
+                .background(if (highlight) palette.goldTint else palette.secondaryContainer)
+                .cornerRadius(WidgetDimens.TileCorner)
                 .padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -337,9 +329,9 @@ private fun InsightMetric(
             text = label,
             style =
                 TextStyle(
-                    color = palette.onSecondaryContainer,
+                    color = if (highlight) palette.goldStrong else palette.onSurface,
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.Bold,
                 ),
             maxLines = 1,
         )
@@ -360,7 +352,7 @@ private fun InsightLineSection(
             style =
                 TextStyle(
                     color = palette.onSurface,
-                    fontSize = 13.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                 ),
             maxLines = 1,
