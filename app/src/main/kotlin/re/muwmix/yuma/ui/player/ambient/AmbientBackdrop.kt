@@ -13,8 +13,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.FrameRateCategory
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.preferredFrameRate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -78,6 +80,7 @@ fun AmbientBackdrop(
 
     Spacer(
         modifier = modifier
+            .preferredFrameRate(FrameRateCategory.Normal)
             .downscaledLayer()
             .then(
                 if (shader != null && Build.VERSION.SDK_INT >= 33) {

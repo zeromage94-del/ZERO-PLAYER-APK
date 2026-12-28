@@ -41,7 +41,8 @@ internal fun App.createAppImageLoader(context: PlatformContext): ImageLoader {
         .crossfade(COVER_FADE_MILLIS)
         .precision(Precision.INEXACT)
         .allowHardware(Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
-        // RGB_565 corta pela metade a RAM de capas opacas (JPG/álbuns) mantendo transparência em PNGs.
+        // Em API 28+ com allowHardware(true), capas na GPU usam AHardwareBuffer (RGBA_8888);
+        // allowRgb565(true) ainda reduz pela metade a RAM nas decodificações em software (ex.: widgets/paleta/API <28).
         .allowRgb565(true)
         // Capas grandes decodificadas várias ao mesmo tempo enchiam o Large Object Space e disparavam GCs
         // em série (até 111 MB liberados de uma vez, com 224 ms de pausa). O peso vinha das capas gravadas nos

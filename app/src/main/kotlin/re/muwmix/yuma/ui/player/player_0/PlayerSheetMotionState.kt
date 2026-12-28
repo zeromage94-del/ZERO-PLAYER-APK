@@ -210,7 +210,7 @@ internal fun rememberPlayerSheetMotionScope(
     val predictiveBackProgressState = remember { mutableFloatStateOf(0f) }
     val isSheetSettlingState = remember { mutableStateOf(false) }
     val settleJobRef = remember { mutableStateOf<Job?>(null) }
-    val predictiveBackProgressProvider = remember { { predictiveBackProgressState.value } }
+    val predictiveBackProgressProvider = remember { { predictiveBackProgressState.floatValue } }
 
     val offsetAnimatable = remember { Animatable(0f) }
 

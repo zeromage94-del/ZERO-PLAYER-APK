@@ -1,7 +1,6 @@
 package re.muwmix.yuma.ui.state
 
 import android.graphics.Color
-import android.graphics.drawable.Drawable
 import re.muwmix.yuma.lyrics.model.LyricsEntry
 import re.muwmix.yuma.lyrics.language.LyricsRomanizationPreferences
 import re.muwmix.yuma.audiodsp.TrackAnalysisResult
@@ -80,7 +79,6 @@ data class PlayerUiState(
     val isAlbumCoverGlowEnabled: Boolean = false,
     val isLiveBackgroundEnabled: Boolean = true,
     val signal: SignalSummary = SignalSummary(),
-    val coverDrawable: android.graphics.drawable.Drawable? = null,
     val isSheetCollapseRequested: Boolean = false,
     val trackAnalysis: TrackAnalysisResult? = null,
     val transitionMarker: TransitionMarker? = null,

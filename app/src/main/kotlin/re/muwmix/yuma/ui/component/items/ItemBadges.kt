@@ -31,7 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -43,6 +43,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -92,12 +93,24 @@ fun SwipeToSongBox(
     val scope = rememberCoroutineScope()
     val offset = remember { mutableFloatStateOf(0f) }
     val threshold = 300f
+    val thresholdDp = remember(density) { with(density) { threshold.toDp() } }
     val resolvedContentBackgroundColor = contentBackgroundColor ?: Color.Transparent
 
     val dragState =
         rememberDraggableState { delta ->
-            offset.value = (offset.value + delta).coerceIn(-threshold, threshold)
+            offset.floatValue = (offset.floatValue + delta).coerceIn(-threshold, threshold)
         }
+    // Só recompõe quando entra/sai do arraste ou inverte direção — nunca a 120 Hz durante o gesto.
+    val swipeDirection by remember {
+        derivedStateOf {
+            val current = offset.floatValue
+            when {
+                current > 0f -> 1
+                current < 0f -> -1
+                else -> 0
+            }
+        }
+    }
 
     Box(
         modifier =
@@ -108,13 +121,13 @@ fun SwipeToSongBox(
                     state = dragState,
                     onDragStopped = {
                         when {
-                            offset.value >= threshold -> {
+                            offset.floatValue >= threshold -> {
                                 onPlayNext()
                                 Toast.makeText(ctx, R.string.play_next, Toast.LENGTH_SHORT).show()
                                 reset(offset, scope)
                             }
 
-                            offset.value <= -threshold -> {
+                            offset.floatValue <= -threshold -> {
                                 onAddToQueue()
                                 Toast.makeText(ctx, R.string.add_to_queue, Toast.LENGTH_SHORT).show()
                                 reset(offset, scope)
@@ -127,11 +140,10 @@ fun SwipeToSongBox(
                     },
                 ),
     ) {
-        if (offset.value != 0f) {
-            val swipeProgress = (abs(offset.value) / threshold).coerceIn(0f, 1f)
-            val revealedWidthDp = with(density) { abs(offset.value).toDp() }
+        if (swipeDirection != 0) {
+            val isRightSwipe = swipeDirection > 0
             val (iconRes, bg, tint, align) =
-                if (offset.value > 0) {
+                if (isRightSwipe) {
                     Quadruple(
                         R.drawable.playlist_play,
                         MaterialTheme.colorScheme.secondary,
@@ -150,13 +162,21 @@ fun SwipeToSongBox(
             Box(
                 modifier =
                     Modifier
-                        .width(revealedWidthDp)
+                        .width(thresholdDp)
                         .height(60.dp)
                         .align(align)
                         .clipToBounds()
-                        .alpha(swipeProgress)
+                        .graphicsLayer {
+                            val current = offset.floatValue
+                            alpha = (abs(current) / threshold).coerceIn(0f, 1f)
+                            translationX = if (isRightSwipe) {
+                                current - threshold
+                            } else {
+                                threshold + current
+                            }
+                        }
                         .background(bg),
-                contentAlignment = align,
+                contentAlignment = if (isRightSwipe) Alignment.CenterEnd else Alignment.CenterStart,
             ) {
                 Icon(
                     painter = painterResource(id = iconRes),
@@ -174,7 +194,7 @@ fun SwipeToSongBox(
         Box(
             modifier =
                 Modifier
-                    .offset { IntOffset(offset.value.roundToInt(), 0) }
+                    .offset { IntOffset(offset.floatValue.roundToInt(), 0) }
                     .fillMaxWidth()
                     .background(resolvedContentBackgroundColor),
             content = content,
@@ -183,15 +203,15 @@ fun SwipeToSongBox(
 }
 
 private fun reset(
-    offset: MutableState<Float>,
+    offset: MutableFloatState,
     scope: CoroutineScope,
 ) {
     scope.launch {
         animate(
-            initialValue = offset.value,
+            initialValue = offset.floatValue,
             targetValue = 0f,
             animationSpec = tween(durationMillis = 300),
-        ) { value, _ -> offset.value = value }
+        ) { value, _ -> offset.floatValue = value }
     }
 }
 

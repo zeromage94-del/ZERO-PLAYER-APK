@@ -27,7 +27,7 @@ internal fun coverIdentity(url: String): String =
     }
 
 /** A maior cópia desta capa, em qualquer tamanho, que já está na memória. */
-private fun copyInMemory(
+internal fun copyInMemory(
     context: Context,
     url: String,
 ): MemoryCache.Key? {

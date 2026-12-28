@@ -14,6 +14,7 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -22,8 +23,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.datastore.preferences.core.Preferences
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import re.muwmix.yuma.app.init.rememberAppSplashState
 import re.muwmix.yuma.constants.AppFontPreference
 import re.muwmix.yuma.constants.CustomFontUriKey
@@ -43,6 +48,7 @@ import re.muwmix.yuma.constants.HomeBackgroundStyleKey
 import re.muwmix.yuma.constants.MarqueeEnabledKey
 import re.muwmix.yuma.constants.PureBlackKey
 import re.muwmix.yuma.constants.RandomHomeBackgroundOnStartupKey
+import re.muwmix.yuma.constants.UpdateChannel
 import re.muwmix.yuma.constants.UpdateChannelKey
 import re.muwmix.yuma.db.MusicDatabase
 import re.muwmix.yuma.download.DownloadUtil
@@ -62,10 +68,73 @@ import re.muwmix.yuma.ui.screens.settings.rememberSupportedHighestFps
 import re.muwmix.yuma.ui.system.SystemBarController
 import re.muwmix.yuma.ui.theme.ArchiveTuneTheme
 import re.muwmix.yuma.ui.theme.ZeroTheme
+import re.muwmix.yuma.extensions.toEnum
+import re.muwmix.yuma.utils.PreferenceStore
 import re.muwmix.yuma.utils.SyncUtils
+import re.muwmix.yuma.utils.dataStore
 import re.muwmix.yuma.utils.isLowRamDevice
-import re.muwmix.yuma.utils.rememberEnumPreference
-import re.muwmix.yuma.utils.rememberPreference
+
+@Immutable
+private data class YumaRootPreferences(
+    val updateChannel: UpdateChannel,
+    val enableDynamicTheme: Boolean,
+    val customThemeColorValue: String,
+    val darkTheme: DarkMode,
+    val disableAnimations: Boolean,
+    val forceHighRefreshRate: Boolean,
+    val marqueeEnabled: Boolean,
+    val homeBackgroundStyle: HomeBackgroundStyle,
+    val randomHomeBackgroundOnStartup: Boolean,
+    val homeBackgroundParallaxEnabled: Boolean,
+    val homeBackgroundParallaxStrength: Float,
+    val homeBackgroundBrightness: Float,
+    val fontPreference: AppFontPreference,
+    val customFontUri: String,
+    val pureBlackEnabled: Boolean,
+) {
+    companion object {
+        fun fromPreferences(
+            prefs: Preferences,
+            defaultDisableAnimations: Boolean,
+        ): YumaRootPreferences =
+            YumaRootPreferences(
+                updateChannel = prefs[UpdateChannelKey].toEnum(defaultUpdateChannel),
+                enableDynamicTheme = prefs[DynamicThemeKey] ?: DefaultDynamicTheme,
+                customThemeColorValue = prefs[CustomThemeColorKey] ?: DefaultCustomThemeColor,
+                darkTheme = prefs[DarkModeKey].toEnum(DarkMode.DEFAULT),
+                disableAnimations = prefs[DisableAnimationsKey] ?: defaultDisableAnimations,
+                forceHighRefreshRate = prefs[ForceHighRefreshRateKey] ?: false,
+                marqueeEnabled = prefs[MarqueeEnabledKey] ?: true,
+                homeBackgroundStyle = prefs[HomeBackgroundStyleKey].toEnum(HomeBackgroundStyle.OFF),
+                randomHomeBackgroundOnStartup = prefs[RandomHomeBackgroundOnStartupKey] ?: false,
+                homeBackgroundParallaxEnabled = prefs[HomeBackgroundParallaxEnabledKey] ?: true,
+                homeBackgroundParallaxStrength = prefs[HomeBackgroundParallaxStrengthKey] ?: 0.6f,
+                homeBackgroundBrightness = prefs[HomeBackgroundBrightnessKey] ?: 1f,
+                fontPreference = prefs[FontPreferenceKey].toEnum(AppFontPreference.DEFAULT),
+                customFontUri = prefs[CustomFontUriKey] ?: "",
+                pureBlackEnabled = prefs[PureBlackKey] ?: false,
+            )
+
+        fun fromStore(defaultDisableAnimations: Boolean): YumaRootPreferences =
+            YumaRootPreferences(
+                updateChannel = PreferenceStore.get(UpdateChannelKey).toEnum(defaultUpdateChannel),
+                enableDynamicTheme = PreferenceStore.get(DynamicThemeKey) ?: DefaultDynamicTheme,
+                customThemeColorValue = PreferenceStore.get(CustomThemeColorKey) ?: DefaultCustomThemeColor,
+                darkTheme = PreferenceStore.get(DarkModeKey).toEnum(DarkMode.DEFAULT),
+                disableAnimations = PreferenceStore.get(DisableAnimationsKey) ?: defaultDisableAnimations,
+                forceHighRefreshRate = PreferenceStore.get(ForceHighRefreshRateKey) ?: false,
+                marqueeEnabled = PreferenceStore.get(MarqueeEnabledKey) ?: true,
+                homeBackgroundStyle = PreferenceStore.get(HomeBackgroundStyleKey).toEnum(HomeBackgroundStyle.OFF),
+                randomHomeBackgroundOnStartup = PreferenceStore.get(RandomHomeBackgroundOnStartupKey) ?: false,
+                homeBackgroundParallaxEnabled = PreferenceStore.get(HomeBackgroundParallaxEnabledKey) ?: true,
+                homeBackgroundParallaxStrength = PreferenceStore.get(HomeBackgroundParallaxStrengthKey) ?: 0.6f,
+                homeBackgroundBrightness = PreferenceStore.get(HomeBackgroundBrightnessKey) ?: 1f,
+                fontPreference = PreferenceStore.get(FontPreferenceKey).toEnum(AppFontPreference.DEFAULT),
+                customFontUri = PreferenceStore.get(CustomFontUriKey) ?: "",
+                pureBlackEnabled = PreferenceStore.get(PureBlackKey) ?: false,
+            )
+    }
+}
 
 @Composable
 fun YumaApp(
@@ -98,29 +167,29 @@ fun YumaApp(
         derivedStateOf { playerExpansionFractionProvider() < 0.7f }
     }
 
-    val updateChannel by rememberEnumPreference(UpdateChannelKey, defaultValue = defaultUpdateChannel)
+    val defaultDisableAnimations = remember(activity) { activity.applicationContext.isLowRamDevice() }
+    // Um único coletor DataStore na raiz substitui 15 assinaturas separadas a cada gravação de preferência.
+    val rootPrefs by remember(activity, defaultDisableAnimations) {
+        activity.applicationContext.dataStore.data
+            .map { prefs -> YumaRootPreferences.fromPreferences(prefs, defaultDisableAnimations) }
+            .distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = remember(defaultDisableAnimations) { YumaRootPreferences.fromStore(defaultDisableAnimations) })
 
+    val updateChannel = rootPrefs.updateChannel
     val bottomSheetPageState = remember { BottomSheetPageState() }
     val menuState = remember { MenuState() }
 
-    val enableDynamicTheme by rememberPreference(DynamicThemeKey, defaultValue = DefaultDynamicTheme)
-    val customThemeColorValue by rememberPreference(CustomThemeColorKey, defaultValue = DefaultCustomThemeColor)
-    val darkTheme by rememberEnumPreference(DarkModeKey, defaultValue = DarkMode.DEFAULT)
-    val defaultDisableAnimations = remember(activity) { activity.applicationContext.isLowRamDevice() }
-    val disableAnimations by rememberPreference(
-        DisableAnimationsKey,
-        defaultValue = defaultDisableAnimations,
-    )
-    val forceHighRefreshRate by rememberPreference(ForceHighRefreshRateKey, defaultValue = false)
+    val enableDynamicTheme = rootPrefs.enableDynamicTheme
+    val customThemeColorValue = rootPrefs.customThemeColorValue
+    val darkTheme = rootPrefs.darkTheme
+    val disableAnimations = rootPrefs.disableAnimations
+    val forceHighRefreshRate = rootPrefs.forceHighRefreshRate
     val highestFps = rememberSupportedHighestFps()
     ApplyRefreshRate(
         isEnabled = forceHighRefreshRate && highestFps > GraphicsContract.HIGH_REFRESH_RATE_THRESHOLD_FPS,
         targetFps = highestFps,
     )
-    val marqueeEnabled by rememberPreference(
-        MarqueeEnabledKey,
-        defaultValue = true,
-    )
+    val marqueeEnabled = rootPrefs.marqueeEnabled
     val splashState =
         rememberAppSplashState(
             activity = activity,
@@ -128,17 +197,8 @@ fun YumaApp(
             disableAnimations = disableAnimations,
             onReadyChange = onReadyChange,
         )
-    val homeBackgroundStyle by
-    rememberEnumPreference(
-        HomeBackgroundStyleKey,
-        HomeBackgroundStyle.OFF,
-    )
-
-    val randomHomeBackgroundOnStartup by
-    rememberPreference(
-        RandomHomeBackgroundOnStartupKey,
-        defaultValue = false,
-    )
+    val homeBackgroundStyle = rootPrefs.homeBackgroundStyle
+    val randomHomeBackgroundOnStartup = rootPrefs.randomHomeBackgroundOnStartup
 
     val randomStartupStyle =
         remember(randomHomeBackgroundOnStartup) {
@@ -152,21 +212,17 @@ fun YumaApp(
             homeBackgroundStyle
         }
 
-    val homeBackgroundParallaxEnabled by
-    rememberPreference(
-        HomeBackgroundParallaxEnabledKey,
-        defaultValue = true,
-    )
-    val homeBackgroundParallaxStrength by rememberPreference(HomeBackgroundParallaxStrengthKey, defaultValue = 0.6f)
-    val homeBackgroundBrightness by rememberPreference(HomeBackgroundBrightnessKey, defaultValue = 1f)
-    val fontPreference by rememberEnumPreference(FontPreferenceKey, defaultValue = AppFontPreference.DEFAULT)
-    val customFontUri by rememberPreference(CustomFontUriKey, defaultValue = "")
+    val homeBackgroundParallaxEnabled = rootPrefs.homeBackgroundParallaxEnabled
+    val homeBackgroundParallaxStrength = rootPrefs.homeBackgroundParallaxStrength
+    val homeBackgroundBrightness = rootPrefs.homeBackgroundBrightness
+    val fontPreference = rootPrefs.fontPreference
+    val customFontUri = rootPrefs.customFontUri
     val isSystemInDarkTheme = isSystemInDarkTheme()
     val useDarkTheme =
         remember(darkTheme, isSystemInDarkTheme) {
             if (darkTheme == DarkMode.AUTO) isSystemInDarkTheme else darkTheme == DarkMode.ON
         }
-    val pureBlackEnabled by rememberPreference(PureBlackKey, defaultValue = false)
+    val pureBlackEnabled = rootPrefs.pureBlackEnabled
     val pureBlack = pureBlackEnabled && useDarkTheme
 
     val dynamicThemeColorState =

@@ -8,7 +8,7 @@ package re.muwmix.yuma.ui.component
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -23,7 +23,6 @@ import androidx.compose.ui.FrameRateCategory
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.preferredFrameRate
-import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.collectLatest
 
 /** The content still fades for a moment after the movement ends. */
@@ -68,11 +67,13 @@ internal fun HighFrameRateWhile(
     ) {
         content()
         if (isHigh) {
+            // Camada de tela inteira (acima do limiar de área do Android ARR) com deslocamento
+            // sub-pixel invisível mantém o voto contínuo em HIGH (-4.0) sem oscilar com NaN.
             Spacer(
                 Modifier
-                    .requiredSize(1.dp)
+                    .fillMaxSize()
                     .preferredFrameRate(FrameRateCategory.High)
-                    .graphicsLayer { translationX = (frame and 1).toFloat() },
+                    .graphicsLayer { translationY = (frame and 1) * 0.001f },
             )
         }
     }

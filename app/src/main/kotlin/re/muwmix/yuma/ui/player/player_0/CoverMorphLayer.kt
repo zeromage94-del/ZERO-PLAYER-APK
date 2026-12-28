@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -50,6 +51,7 @@ import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
 import kotlin.math.roundToInt
+import re.muwmix.yuma.ui.component.copyInMemory
 import re.muwmix.yuma.ui.player.player_0.full.FullPlayerCoverHorizontalPadding
 import re.muwmix.yuma.ui.state.PlayerUiState
 import re.muwmix.yuma.ui.theme.ZeroRadius
@@ -247,6 +249,21 @@ private data class MorphRoundedRectShape(
     }
 }
 
+private class MorphShapeCache {
+    private var lastRx = Float.NaN
+    private var lastRy = Float.NaN
+    private var cached: MorphRoundedRectShape = MorphRoundedRectShape(0f, 0f)
+
+    fun getOrCreate(rx: Float, ry: Float): MorphRoundedRectShape {
+        if (rx != lastRx || ry != lastRy) {
+            lastRx = rx
+            lastRy = ry
+            cached = MorphRoundedRectShape(rx, ry)
+        }
+        return cached
+    }
+}
+
 @Composable
 internal fun CoverMorphLayer(
     state: PlayerUiState,
@@ -260,17 +277,23 @@ internal fun CoverMorphLayer(
     val midImmersiveRadiusPx = remember(density) { with(density) { 28.dp.toPx() } }
 
     val cleanUrl = state.coverUrl.trim().takeIf(String::isNotBlank)
-    val request = remember(cleanUrl) {
-        ImageRequest.Builder(context)
-            .data(cleanUrl)
-            .apply {
-                if (cleanUrl != null) {
-                    memoryCacheKey(cleanUrl)
-                    diskCacheKey(cleanUrl)
-                }
-            }
-            .playerCoverSize(context)
-            .build()
+    // Só dispara decodificação em resolução de player quando o gesto/transição realmente começa:
+    // colapsado, evita decodificar capas 1080×1080 (~4,5 MB GPU) a cada troca de música.
+    val shouldLoadCover by remember(morphState) {
+        derivedStateOf { morphState.expansionFraction() > 0.001f }
+    }
+    val request = remember(cleanUrl, shouldLoadCover) {
+        if (!shouldLoadCover || cleanUrl == null) {
+            null
+        } else {
+            ImageRequest.Builder(context)
+                .data(cleanUrl)
+                .memoryCacheKey(cleanUrl)
+                .diskCacheKey(cleanUrl)
+                .placeholderMemoryCacheKey(copyInMemory(context, cleanUrl))
+                .playerCoverSize(context)
+                .build()
+        }
     }
     val asyncPainter = rememberAsyncImagePainter(model = request)
     val painterState by asyncPainter.state.collectAsStateWithLifecycle()
@@ -306,26 +329,20 @@ internal fun CoverMorphLayer(
 
     val placeholder = painterResource(id = state.placeholderResId)
     val displayPainter = currentPainter ?: previousPainter ?: placeholder
+    val cachedShapeHolder = remember { MorphShapeCache() }
 
-    // Medição estável no tamanho final da capa (sem re-medir nem realocar RenderTarget Offscreen
-    // a 120 Hz); toda a transformação (posição, escala e recorte) roda na fase de desenho.
+    // Medição estável no tamanho final da capa mesmo inativa (alpha=0 e draw curto-circuitado):
+    // evita salto 0×0 -> endW×endH e reconstrução de drawWithCache no 1º frame do arraste.
     Box(
         modifier = modifier
             .fillMaxSize()
             .layout { measurable, constraints ->
-                if (!morphState.isMorphActive()) {
-                    val placeable = measurable.measure(Constraints.fixed(0, 0))
-                    layout(constraints.maxWidth, constraints.maxHeight) {
-                        placeable.place(0, 0)
-                    }
-                } else {
-                    val end = morphState.targetRect()
-                    val endW = end.width.roundToInt().coerceAtLeast(1)
-                    val endH = end.height.roundToInt().coerceAtLeast(1)
-                    val placeable = measurable.measure(Constraints.fixed(endW, endH))
-                    layout(constraints.maxWidth, constraints.maxHeight) {
-                        placeable.place(0, 0)
-                    }
+                val end = morphState.targetRect()
+                val endW = end.width.roundToInt().coerceAtLeast(1)
+                val endH = end.height.roundToInt().coerceAtLeast(1)
+                val placeable = measurable.measure(Constraints.fixed(endW, endH))
+                layout(constraints.maxWidth, constraints.maxHeight) {
+                    placeable.place(0, 0)
                 }
             }
     ) {
@@ -364,10 +381,10 @@ internal fun CoverMorphLayer(
                     val midRadius = lerp(miniCornerRadiusPx, midTargetRadius, p)
                     val settleT = ((p - 0.85f) / 0.15f).coerceIn(0f, 1f)
                     val visualRadius = lerp(midRadius, targetRadius, settleT)
-                    // Quantiza em 0,5 px no espaço local para garantir invalidação limpa sem churn excessivo.
-                    val localRx = ((visualRadius / sx) * 2f).roundToInt() / 2f
-                    val localRy = ((visualRadius / sy) * 2f).roundToInt() / 2f
-                    shape = MorphRoundedRectShape(localRx, localRy)
+                    // Quantiza em 1 px inteiro no espaço local e reaproveita a instância quando inalterada.
+                    val localRx = (visualRadius / sx).roundToInt().toFloat()
+                    val localRy = (visualRadius / sy).roundToInt().toFloat()
+                    shape = cachedShapeHolder.getOrCreate(localRx, localRy)
                     clip = true
 
                     val sideFade = sideEdgeFade(p)
