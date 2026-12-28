@@ -53,9 +53,10 @@ internal fun BoxScope.DockScrim(
         remember(background) {
             Brush.verticalGradient(
                 0f to background.copy(alpha = 0f),
-                0.4f to background.copy(alpha = 0.62f),
-                0.7f to background.copy(alpha = 0.92f),
-                1f to background.copy(alpha = 0.97f),
+                0.38f to background.copy(alpha = 0.68f),
+                0.72f to background.copy(alpha = 0.96f),
+                0.88f to background,
+                1f to background,
             )
         }
     val aboveBar = if (hasMiniPlayer) PlayerDockGeometry.miniPlayerHeight + MiniPlayerBottomSpacing else FadeAboveBar

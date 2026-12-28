@@ -188,7 +188,12 @@ internal fun DownloadList(
                 DownloadedControls(state.sort, isGrouped, items.isNotEmpty(), layout.margin, viewModel)
             }
             wideItem("downloaded_formats", layout) {
-                DownloadFormatChips(formatFilter, viewModel::selectFormat, layout.margin)
+                DownloadFormatChips(
+                    selected = formatFilter,
+                    onSelect = viewModel::selectFormat,
+                    margin = layout.margin,
+                    showMp3 = summary.mp3Count > 0,
+                )
             }
             if (upgradeCount > 0 && !isFiltering) {
                 wideItem("upgrade", layout) {

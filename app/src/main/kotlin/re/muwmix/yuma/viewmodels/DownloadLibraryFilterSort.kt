@@ -144,6 +144,7 @@ internal data class DownloadedSummary(
     val youtubeCount: Int = 0,
     val flacBytes: Long = 0L,
     val youtubeBytes: Long = 0L,
+    val mp3Count: Int = 0,
 )
 
 internal fun downloadedSummaryOf(
@@ -154,6 +155,7 @@ internal fun downloadedSummaryOf(
     val songs = sections.firstOrNull { it.mediaType == DownloadMediaType.SONG }?.entries.orEmpty()
     val youtubeBytes = songs.sumOf { it.sizeBytes }
     val flacBytes = qobuzItems.sumOf { it.sizeBytes }
+    val mp3Count = qobuzItems.count { it.badge.startsWith("MP3") }
     return DownloadedSummary(
         songCount = songs.size + qobuzItems.size,
         sizeBytes = youtubeBytes + flacBytes,
@@ -161,6 +163,7 @@ internal fun downloadedSummaryOf(
         youtubeCount = songs.size,
         flacBytes = flacBytes,
         youtubeBytes = youtubeBytes,
+        mp3Count = mp3Count,
     )
 }
 

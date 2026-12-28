@@ -121,7 +121,10 @@ private fun PlaybackCommandPanel(
         WidgetEmptyState(palette = palette, context = context, stacked = true)
         return
     }
-    val hasRoomForProgress = LocalSize.current.height >= 176.dp
+    val size = LocalSize.current
+    val isTall = size.height >= 200.dp
+    val hasRoomForProgress = size.height >= 176.dp
+    val artworkSize = if (isTall) 78.dp else 62.dp
     Column(modifier = GlanceModifier.fillMaxSize()) {
         Row(
             modifier = GlanceModifier.fillMaxWidth(),
@@ -131,10 +134,10 @@ private fun PlaybackCommandPanel(
                 artPath = state.artPath,
                 context = context,
                 contentDescription = context.getString(R.string.album_cover_desc),
-                targetSize = 62.dp,
+                targetSize = artworkSize,
                 cornerRadius = WidgetDimens.CardCorner,
                 palette = palette,
-                modifier = GlanceModifier.size(62.dp),
+                modifier = GlanceModifier.size(artworkSize),
             )
 
             Spacer(GlanceModifier.width(12.dp))
@@ -145,6 +148,7 @@ private fun PlaybackCommandPanel(
                 modifier = GlanceModifier.defaultWeight(),
                 titleSize = 17.sp,
                 artistSize = 13.sp,
+                titleLines = if (isTall) 2 else 1,
                 showQualityBadge = true,
             )
         }

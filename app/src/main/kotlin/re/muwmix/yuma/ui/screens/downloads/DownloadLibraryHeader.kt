@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -44,7 +43,6 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.media3.exoplayer.scheduler.Requirements
 import re.muwmix.yuma.LocalAnimationsDisabled
@@ -97,34 +95,51 @@ internal fun DownloadUsageCard(
             style = MaterialTheme.typography.bodyMedium,
             color = colors.onSurfaceVariant,
         )
-        UsageBar(summary, freeBytes, Modifier.padding(top = 10.dp, bottom = 6.dp))
+        UsageBar(summary, Modifier.padding(top = 10.dp, bottom = 6.dp))
+        val filesLabel = if (summary.mp3Count > 0) FILES_LABEL else FLAC_LABEL
         FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            if (summary.flacCount > 0) UsageLegend(colors.onSurface, FILES_LABEL, summary.flacBytes)
-            if (summary.youtubeCount > 0) UsageLegend(colors.outline, YOUTUBE_LABEL, summary.youtubeBytes)
+            if (summary.flacCount > 0) UsageLegend(colors.primary, filesLabel, summary.flacBytes)
+            if (summary.youtubeCount > 0) UsageLegend(colors.onSurfaceVariant, YOUTUBE_LABEL, summary.youtubeBytes)
         }
     }
 }
 
-/** Parte do espaço do aparelho usada por cada origem; o resto da barra é o que está livre. */
+/** Proporção do espaço ocupado pelos downloads entre FLAC/MP3 e YouTube (espelha exatamente a legenda abaixo). */
 @Composable
-private fun UsageBar(summary: DownloadedSummary, freeBytes: Long, modifier: Modifier = Modifier) {
+private fun UsageBar(summary: DownloadedSummary, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     Row(
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
         modifier = modifier
             .fillMaxWidth()
             .height(BarHeight)
             .clip(CircleShape)
             .background(colors.surfaceContainerHighest),
     ) {
-        val total = (summary.sizeBytes + freeBytes).coerceAtLeast(1L).toFloat()
-        val flac = summary.flacBytes / total
-        val youtube = summary.youtubeBytes / total
-        if (flac > 0f) Box(Modifier.weight(flac).fillMaxHeight().background(colors.onSurface))
-        if (youtube > 0f) Box(Modifier.weight(youtube).fillMaxHeight().background(colors.outline))
-        val rest = 1f - flac - youtube
-        if (rest > 0f) Spacer(Modifier.weight(rest))
+        val total = summary.sizeBytes.coerceAtLeast(1L).toFloat()
+        val hasFlac = summary.flacBytes > 0L
+        val hasYoutube = summary.youtubeBytes > 0L
+        val rawFlac = summary.flacBytes / total
+        val rawYoutube = summary.youtubeBytes / total
+        val flacWeight =
+            when {
+                !hasFlac -> 0f
+                hasYoutube -> rawFlac.coerceIn(MIN_SEGMENT_WEIGHT, 1f - MIN_SEGMENT_WEIGHT)
+                else -> 1f
+            }
+        val youtubeWeight =
+            when {
+                !hasYoutube -> 0f
+                hasFlac -> (1f - flacWeight).coerceAtLeast(MIN_SEGMENT_WEIGHT)
+                else -> 1f
+            }
+        if (flacWeight > 0f) Box(Modifier.weight(flacWeight).fillMaxHeight().background(colors.primary))
+        if (youtubeWeight > 0f) Box(Modifier.weight(youtubeWeight).fillMaxHeight().background(colors.onSurfaceVariant))
     }
 }
+
+private const val MIN_SEGMENT_WEIGHT = 0.025f
+private const val FLAC_LABEL = "FLAC"
 
 @Composable
 private fun UsageLegend(color: Color, label: String, bytes: Long) {
@@ -237,7 +252,14 @@ internal fun DownloadFormatChips(
     selected: DownloadFormatFilter,
     onSelect: (DownloadFormatFilter) -> Unit,
     margin: Dp,
+    showMp3: Boolean = true,
 ) {
+    val visibleFormats =
+        if (showMp3 || selected == DownloadFormatFilter.MP3) {
+            DownloadFormatFilter.entries
+        } else {
+            DownloadFormatFilter.entries.filterNot { it == DownloadFormatFilter.MP3 }
+        }
     LazyRow(
         contentPadding = PaddingValues(horizontal = margin),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -245,7 +267,7 @@ internal fun DownloadFormatChips(
             .fillMaxWidth()
             .selectableGroup(),
     ) {
-        items(DownloadFormatFilter.entries, key = { it.name }) { format ->
+        items(visibleFormats, key = { it.name }) { format ->
             YumaChip(
                 label =
                     when (format) {

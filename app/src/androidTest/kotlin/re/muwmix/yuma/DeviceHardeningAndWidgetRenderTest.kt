@@ -140,7 +140,7 @@ class DeviceHardeningAndWidgetRenderTest {
                     Triple("01_music_bar", DpSize(340.dp, 84.dp), hiResPlaying to @Composable { MusicWidgetContent(context) }),
                     Triple("02_music_panel", DpSize(340.dp, 180.dp), hiResPlaying to @Composable { MusicWidgetContent(context) }),
                     Triple("03_now_playing_card", DpSize(340.dp, 176.dp), hiResPlaying to @Composable { NowPlayingCardContent(context) }),
-                    Triple("04_playback_command_playing", DpSize(300.dp, 196.dp), hiResPlaying to @Composable { PlaybackCommandContent(context) }),
+                    Triple("04_playback_command_playing", DpSize(268.dp, 222.dp), hiResPlaying to @Composable { PlaybackCommandContent(context) }),
                     Triple("05_playback_command_paused", DpSize(300.dp, 196.dp), pausedLossless to @Composable { PlaybackCommandContent(context) }),
                     Triple("06_playback_deck", DpSize(300.dp, 310.dp), hiResPlaying to @Composable { PlaybackDeckContent(context) }),
                     Triple("07_playback_capsule", DpSize(340.dp, 88.dp), hiResPlaying to @Composable { PlaybackCapsuleContent(context) }),
