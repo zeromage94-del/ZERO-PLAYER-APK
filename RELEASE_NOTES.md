@@ -3,6 +3,19 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.78
+- **Modo Carro com visual novo:**
+  - Mesmas cores e botões do player, em pé, deitado e na tela de playlists. Todas as funções continuam.
+  - Os botões de baixo agora têm nome: Voz, Playlists, Aleatório e EQ.
+  - Aparecem o formato real do áudio, o tempo tocado e a duração da música.
+  - A dica dos gestos some da capa depois de alguns segundos.
+- **Capas:** músicas em Opus que apareciam com a logo do Zero Player agora mostram a capa. As que já estavam no aparelho se corrigem sozinhas ao abrir o app.
+- **Downloads em FLAC:**
+  - Quando a fonte só oferece AAC, o app procura a música em outra fonte. O arquivo só é aceito se for FLAC de verdade.
+  - Quando um link é recusado, o app pede um link novo em vez de desistir.
+  - Remixes com o nome escrito de outro jeito passam a ser encontrados.
+- **Reprodução:** a música escolhida continua tocando quando o YouTube não envia a fila.
+
 ## 2.0.77
 - **Downloads:**
   - **A fila não fica mais presa:** depois de "Forçar parada" ou de o Android fechar o app, os downloads do YouTube Music que ficavam em "Na fila" voltam a andar quando você abre o app.

@@ -1,6 +1,6 @@
 # ZERO PLAYER (Android): status e pendências
 
-Atualizado em 27/12/2026. Branch `main`, versão 2.0.77 (versionCode 106).
+Atualizado em 28/12/2026. Branch `main`, versão 2.0.78 (versionCode 107).
 O que mudou em cada versão está em `RELEASE_NOTES.md`. A seção 4 guarda o histórico até a 1.4.8.
 
 ## 0. Evolução recente: versões 2.0.58 a 2.0.68 (versionCode 87–97)
@@ -17,6 +17,18 @@ Resumo consolidado (detalhes completos por versão em `RELEASE_NOTES.md`):
   - `CarVoiceMusicFilter` bloqueia podcasts, episódios com data no artista, programas em alfabetos não-latinos em buscas latinas, comentários/reações e edições `slowed` não solicitadas, priorizando downloads offline FLAC e playlists salvas.
   - Streaming leve do YouTube (~128 kbps) no Modo Carro ativo por padrão (faixas baixadas continuam 100% offline FLAC), pausa de letras em segundo plano no Modo Carro, janelas maiores no wake-word e debounce de 750 ms nos widgets Glance.
   - Verificação local da `v2.0.68`: **1.485 testes unitários passando (0 falhas)**, `:app:lintGmsMobileUniversalDebug` limpo e `:app:assembleGmsMobileUniversalRelease` (53,94 MB) compilado; Release `v2.0.68` publicada no GitHub Releases com os 4 APKs assinados.
+
+## 0.10 Versão 2.0.78 (versionCode 107): capas do Opus, fontes de FLAC e Modo Carro (28/12/2026)
+
+- **Capas:** ao trocar FLAC por Opus, a música era gravada sem capa e o player mostrava a logo do app. `orYouTubeCover` usa a capa do vídeo quando não há nenhuma, e `SongDao.fillMissingYouTubeCovers()` conserta na abertura as músicas já gravadas. Conferido no emulador com duas músicas deixadas sem capa de propósito.
+- **Fonte só com AAC:** `CommunityLosslessSource` pede outra fonte em `/v2/play` quando o espelho entrega `audio/mp4`, e continua conferindo o cabeçalho `fLaC`. AAC nunca é gravado como FLAC.
+- **Link recusado:** 403 no `HEAD` não encerra mais o download, porque o `GET` decide. 401 ou 403 de origem `community:` pede um link novo até o limite de tentativas.
+- **Remixes:** `QobuzCandidateMatcher` aceita o nome do remix com hífen ou entre parênteses e continua recusando remix de outra pessoa.
+- **Fila do YouTube:** sem o painel da fila, `YouTubeQueue.knownSongsStatus()` mantém a música escolhida (erro "Watch next playlist panel unavailable" nos logs do aparelho).
+- **Modo Carro:** o visual fica em `CarModeContent.kt`; a lógica de voz, noite, EQ e playlists continua em `CarModeScreen.kt`.
+- **Verificação:** portão padrão local aprovado (1.815 testes, 0 falhas, 25 pulados) e APK Release universal compilado com R8. O build completo da Fase 5 não foi rodado.
+- **Não testado:** a rota `/v2/play` com uma sessão real do Monochrome (no emulador ela responde 401 `SESSION_REQUIRED`), e por isso os downloads que falharam nos logs não foram repetidos. No Modo Carro, segurar a capa para curtir e a busca por voz não foram acionados na tela nova. Nada desta versão foi conferido no aparelho.
+- **Fora do catálogo de FLAC nos logs:** Stay with Me (PATIØN), ACID (DnB), Hit or Miss (BOYO), Four Seasons (Digitalism), Nois Vai Pra Praia e Flower In A Hurricane continuam em Opus.
 
 ## 0.9 Versão 2.0.77 (versionCode 106): fila de downloads, estimativa e erros sem internet (27/12/2026)
 
