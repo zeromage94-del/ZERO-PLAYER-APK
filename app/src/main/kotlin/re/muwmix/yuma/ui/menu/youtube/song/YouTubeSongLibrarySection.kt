@@ -30,7 +30,9 @@ import re.muwmix.yuma.db.MusicDatabase
 import re.muwmix.yuma.db.entities.Song
 import re.muwmix.yuma.innertube.YouTube
 import re.muwmix.yuma.innertube.models.SongItem
+import re.muwmix.yuma.innertube.utils.hasYouTubeLoginCookie
 import re.muwmix.yuma.models.toMediaMetadata
+import re.muwmix.yuma.playback.resolvers.isNetworkConnectionFailure
 import re.muwmix.yuma.ui.component.BottomSheetPageState
 import re.muwmix.yuma.ui.component.LocalMenuState
 import re.muwmix.yuma.ui.component.MenuSurfaceSection
@@ -90,12 +92,13 @@ internal fun YouTubeSongLibrarySection(
             onClick = {
                 coroutineScope.launch(Dispatchers.IO) {
                     val shouldAdd = librarySong?.song?.inLibrary == null
-                    val remoteResult = YouTube.likeVideo(song.id, shouldAdd)
-                    if (remoteResult.isFailure) {
+                    // Sem conta não há onde curtir: a música entra só na biblioteca deste aparelho.
+                    val isSignedIn = hasYouTubeLoginCookie(YouTube.cookie)
+                    val failure = if (isSignedIn) YouTube.likeVideo(song.id, shouldAdd).exceptionOrNull() else null
+                    if (failure != null) {
+                        val message = if (failure.isNetworkConnectionFailure()) R.string.error_no_internet else R.string.error_unknown
                         withContext(Dispatchers.Main) {
-                            Toast
-                                .makeText(context, context.getString(R.string.error_unknown), Toast.LENGTH_SHORT)
-                                .show()
+                            Toast.makeText(context, context.getString(message), Toast.LENGTH_SHORT).show()
                         }
                         return@launch
                     }
@@ -107,12 +110,16 @@ internal fun YouTubeSongLibrarySection(
                             insert(song.toMediaMetadata())
                         }
                         update(
-                            base.copy(
-                                liked = shouldAdd,
-                                likedYtm = shouldAdd,
-                                likedDate = if (shouldAdd) now else null,
-                                inLibrary = if (shouldAdd) now else null,
-                            ),
+                            if (isSignedIn) {
+                                base.copy(
+                                    liked = shouldAdd,
+                                    likedYtm = shouldAdd,
+                                    likedDate = if (shouldAdd) now else null,
+                                    inLibrary = if (shouldAdd) now else null,
+                                )
+                            } else {
+                                base.toggleLibrary()
+                            },
                         )
                     }
                 }

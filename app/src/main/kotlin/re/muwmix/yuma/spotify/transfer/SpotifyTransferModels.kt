@@ -4,6 +4,7 @@
 
 package re.muwmix.yuma.spotify.transfer
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import re.muwmix.yuma.innertube.models.SongItem
 import re.muwmix.yuma.spotify.models.SpotifyTrack
@@ -95,5 +96,5 @@ data class SpotifyTransferUiState(
     val isManualSearching: Boolean = false,
     val manualSearchResults: List<TransferCandidate> = emptyList(),
     val summary: TransferSummary? = null,
-    val errorMessage: String? = null,
+    @StringRes val errorMessageRes: Int? = null,
 )

@@ -248,9 +248,9 @@ private fun SelectSourceContent(
                     shape = RoundedCornerShape(SettingsDimensions.GroupCardCornerRadius),
                 )
 
-                if (!uiState.errorMessage.isNullOrBlank()) {
+                uiState.errorMessageRes?.let { messageRes ->
                     Text(
-                        text = uiState.errorMessage,
+                        text = stringResource(messageRes),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
@@ -531,9 +531,9 @@ private fun ReviewContent(
                 subtitle = stringResource(R.string.spotify_transfer_review_subtitle),
                 iconResId = R.drawable.playlist_import,
             ) {
-                if (!uiState.errorMessage.isNullOrBlank()) {
+                uiState.errorMessageRes?.let { messageRes ->
                     Text(
-                        text = uiState.errorMessage,
+                        text = stringResource(messageRes),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )

@@ -326,7 +326,7 @@
     <string name="image_cache">Cache de imagens</string>
     <string name="song_cache">Cache de músicas</string>
     <string name="unlimited">Ilimitado</string>
-    <string name="clear_all_downloads">Limpar todos os downloads</string>
+    <string name="clear_all_downloads">Limpar downloads do YouTube Music</string>
     <string name="max_image_cache_size">Tamanho máximo do cache de imagens</string>
     <string name="clear_image_cache">Limpar cache de imagens</string>
     <string name="max_song_cache_size">Tamanho máximo do cache de músicas</string>
@@ -777,7 +777,7 @@
     <string name="storage_size_ratio">%1$s / %2$s</string>
     <string name="clear_song_cache_dialog">  Tem certeza de que deseja limpar todas as músicas em cache?</string>
     <string name="clear_image_cache_dialog">  Tem certeza de que deseja limpar todas as imagens em cache?</string>
-    <string name="clear_downloads_dialog">  Tem certeza de que deseja limpar todos os downloads?</string>
+    <string name="clear_downloads_dialog">As músicas baixadas do YouTube Music serão apagadas do aparelho. As baixadas em FLAC ou MP3 ficam.</string>
     <string name="disable">Desativar</string>
     <string name="not_logged_in_youtube">Não conectado ao YouTube</string>
     <string name="default_links">Abrir links compatíveis</string>
@@ -822,7 +822,7 @@
     </plurals>
     <string name="settings_section_player_content">Player e conteúdo</string>
     <string name="settings_appearance_subtitle">Temas, layout e estilos visuais</string>
-    <string name="settings_behavior_title">Comportamento</string>
+    <string name="settings_behavior_title">Privacidade</string>
     <string name="settings_behavior_subtitle">Histórico, padrões e comportamento de privacidade</string>
     <string name="settings_backup_restore_subtitle">Exporte e recupere seus dados pessoais do app</string>
     <string name="settings_lyrics_subtitle">Provedores de letras, pré-carregamento e tradução</string>
@@ -1533,12 +1533,12 @@
     <string name="download_failed_stream">Erro ao receber o áudio</string>
     <string name="qobuz_failed_missing_input">Dados da faixa incompletos</string>
     <string name="qobuz_failed_storage">Pasta de destino indisponível ou sem permissão</string>
-    <string name="qobuz_failed_source">Não encontrada no Qobuz, ou a conta está sem acesso</string>
+    <string name="qobuz_failed_source">Não encontrada em FLAC, ou a fonte está sem acesso</string>
     <string name="qobuz_failed_network">Erro de rede durante o download</string>
-    <string name="qobuz_failed_http">O Qobuz recusou o download (erro %1$d)</string>
-    <string name="qobuz_failed_rate_limited">Pedidos demais ao Qobuz (erro 429). Tente mais tarde</string>
-    <string name="qobuz_failed_timeout">O Qobuz demorou demais para responder</string>
-    <string name="qobuz_failed_invalid_format">O Qobuz enviou um arquivo que não é áudio</string>
+    <string name="qobuz_failed_http">A fonte de FLAC recusou o download (erro %1$d)</string>
+    <string name="qobuz_failed_rate_limited">Pedidos demais à fonte de FLAC (erro 429). Tente mais tarde</string>
+    <string name="qobuz_failed_timeout">A fonte de FLAC demorou demais para responder</string>
+    <string name="qobuz_failed_invalid_format">A fonte de FLAC enviou um arquivo que não é áudio</string>
     <string name="qobuz_failed_corrupt_file">O arquivo chegou corrompido ou incompleto</string>
     <string name="qobuz_failed_write">Não foi possível gravar o arquivo no armazenamento</string>
     <string name="qobuz_failed_storage_full">Sem espaço livre no aparelho</string>
@@ -1580,6 +1580,10 @@
     <string name="spotify_transfer_complete_title">Playlist criada</string>
     <string name="spotify_transfer_open_playlist">Abrir playlist</string>
     <string name="spotify_transfer_another">Transferir outra</string>
+    <string name="spotify_transfer_invalid_link">Link ou ID de playlist do Spotify inválido</string>
+    <string name="spotify_transfer_no_tracks">Nenhuma música encontrada nesta fonte do Spotify</string>
+    <string name="spotify_transfer_failed">Não foi possível carregar as músicas do Spotify</string>
+    <string name="spotify_transfer_create_failed">Não foi possível criar a playlist</string>
     <plurals name="copy_complete">
         <item quantity="one">%1$d faixa copiada</item>
         <item quantity="many">%1$d faixas copiadas</item>
@@ -1603,7 +1607,7 @@
     <string name="widget_playback_spotlight_description">Widget com a capa em destaque e controles de reprodução</string>
     <string name="widget_playback_command_description">Widget de controles com capa, progresso e botões de pular</string>
     <string name="widget_listening_insights_description">Widget de estatísticas com músicas recentes, gêneros e recomendações</string>
-    <string name="lossless_needs_qobuz">Toca FLAC verdadeiro da sua própria conta Qobuz (configure em Qualidade e fontes de áudio). Sem ela, usa o stream original do YouTube Music.</string>
+    <string name="lossless_needs_qobuz">Toca em FLAC pelo Monochrome ou pela sua conta Qobuz (configure em Qualidade e fontes de áudio). Sem FLAC, usa o áudio original do YouTube Music.</string>
     <string name="services_center_title">Central de serviços</string>
     <string name="services_center_intro">Estado e configuração das contas que o app realmente usa. Tokens e senhas nunca aparecem aqui.</string>
     <string name="service_connected">Conectado</string>
@@ -1695,7 +1699,7 @@
     <string name="downloads_filter_all">Todos</string>
     <string name="downloads_batch_progress">%1$d de %2$d concluídas</string>
     <string name="qobuz_queue_retrying">Aguardando nova tentativa…</string>
-    <string name="downloads_upgrade_fallback_started">Faixas fallback enviadas para a fila FLAC do Qobuz</string>
+    <string name="downloads_upgrade_fallback_started">Músicas do YouTube enviadas para a fila de FLAC</string>
     <string name="qobuz_fetch_web_credentials">Buscar App ID e Secret automaticamente</string>
     <string name="qobuz_fetch_web_credentials_desc">Preenche App ID e App Secret públicos do player web do Qobuz (seu token pessoal continua intacto)</string>
     <string name="qobuz_fetch_web_credentials_loading">Buscando credenciais públicas do Qobuz…</string>
@@ -1714,9 +1718,9 @@
     <string name="qobuz_test_tier_mp3">Apenas MP3</string>
     <string name="downloads_upgrade_fallback_dialog_title">Baixar a versão em FLAC</string>
     <plurals name="downloads_upgrade_fallback_dialog_body">
-        <item quantity="one">Procurar %1$d música em FLAC no Qobuz? Se existir, ela entra na fila.</item>
-        <item quantity="many">Procurar %1$d músicas em FLAC no Qobuz? As que existirem entram na fila.</item>
-        <item quantity="other">Procurar %1$d músicas em FLAC no Qobuz? As que existirem entram na fila.</item>
+        <item quantity="one">Procurar %1$d música em FLAC? Se existir, ela entra na fila.</item>
+        <item quantity="many">Procurar %1$d músicas em FLAC? As que existirem entram na fila.</item>
+        <item quantity="other">Procurar %1$d músicas em FLAC? As que existirem entram na fila.</item>
     </plurals>
     <string name="downloads_upgrade_fallback_remove_yt_option">Remover cópia antiga do YouTube quando o FLAC concluir</string>
     <string name="downloads_filter_hires_24bit">Hi-Res 24-bit</string>

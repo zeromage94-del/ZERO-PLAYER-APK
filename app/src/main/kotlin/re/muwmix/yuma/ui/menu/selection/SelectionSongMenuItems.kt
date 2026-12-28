@@ -26,7 +26,9 @@ import re.muwmix.yuma.db.entities.Song
 import re.muwmix.yuma.db.entities.SongEntity
 import re.muwmix.yuma.extensions.toMediaItem
 import re.muwmix.yuma.innertube.YouTube
+import re.muwmix.yuma.innertube.utils.hasYouTubeLoginCookie
 import re.muwmix.yuma.playback.PlayerConnection
+import re.muwmix.yuma.spotify.SpotifyPlaceholders
 import re.muwmix.yuma.utils.SyncUtils
 import re.muwmix.yuma.ui.component.MenuSurfaceSection
 import re.muwmix.yuma.ui.component.NewMenuItem
@@ -90,7 +92,13 @@ internal fun SelectionSongPrimaryMenuItems(
                     val now = LocalDateTime.now()
                     val failed = LinkedHashSet<String>()
                     val updatedSongs = ArrayList<SongEntity>()
+                    val isSignedIn = hasYouTubeLoginCookie(YouTube.cookie)
                     for (song in songSelection.asSequence().map { it.song }.distinctBy { it.id }) {
+                        // Sem conta, ou música que não é do YouTube Music: entra só na biblioteca deste aparelho.
+                        if (!isSignedIn || song.isLocal || SpotifyPlaceholders.isPlaceholder(song.id)) {
+                            if (shouldAdd == (song.inLibrary == null)) updatedSongs += song.toggleLibrary()
+                            continue
+                        }
                         val remoteResult = YouTube.likeVideo(song.id, shouldAdd)
                         if (remoteResult.isFailure) {
                             failed += song.id

@@ -154,6 +154,7 @@ fun YumaDropdownMenuItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    destructive: Boolean = false,
 ) {
     val itemShape = RoundedCornerShape(SettingsDimensions.LibraryCardRadius)
     val backgroundColor = if (selected) {
@@ -163,6 +164,7 @@ fun YumaDropdownMenuItem(
     }
     val textColor = when {
         !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = SettingsDimensions.YumaRowDisabledAlpha)
+        destructive -> MaterialTheme.colorScheme.error
         selected -> MaterialTheme.colorScheme.primary
         else -> MaterialTheme.colorScheme.onSurface
     }

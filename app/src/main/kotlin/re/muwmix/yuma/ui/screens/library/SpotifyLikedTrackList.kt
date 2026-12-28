@@ -60,10 +60,10 @@ fun LazyListScope.spotifyLikedTrackList(
         }
     }
 
-    error?.let { errorMessage ->
+    if (error != null) {
         item(key = "error") {
             ZeroStatePanel(
-                title = errorMessage,
+                title = stringResource(R.string.state_error_title),
                 iconRes = R.drawable.error,
                 message = stringResource(R.string.state_error_hint),
                 kind = ZeroStateKind.Error,

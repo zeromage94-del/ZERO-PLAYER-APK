@@ -21,6 +21,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
+import re.muwmix.yuma.R
+import re.muwmix.yuma.playback.resolvers.isNetworkConnectionFailure
 import re.muwmix.yuma.spotify.SpotifyLibraryRepository
 import re.muwmix.yuma.spotify.models.SpotifyTrack
 import re.muwmix.yuma.utils.reportException
@@ -97,17 +99,17 @@ class SpotifyTransferSession
         }
 
         fun onUrlInputChange(value: String) {
-            _uiState.update { it.copy(playlistUrlInput = value, errorMessage = null) }
+            _uiState.update { it.copy(playlistUrlInput = value, errorMessageRes = null) }
         }
 
         fun dismissError() {
-            _uiState.update { it.copy(errorMessage = null) }
+            _uiState.update { it.copy(errorMessageRes = null) }
         }
 
         fun startFromUrl() {
             val rawInput = _uiState.value.playlistUrlInput
             if (engine.parsePlaylistId(rawInput) == null) {
-                _uiState.update { it.copy(errorMessage = "Invalid Spotify playlist link or ID") }
+                _uiState.update { it.copy(errorMessageRes = R.string.spotify_transfer_invalid_link) }
                 return
             }
             launchTransfer(sourceTitle = "") {
@@ -150,7 +152,7 @@ class SpotifyTransferSession
                             items = emptyList(),
                             reviewItemIndex = null,
                             summary = null,
-                            errorMessage = null,
+                            errorMessageRes = null,
                         )
                     }
 
@@ -163,7 +165,7 @@ class SpotifyTransferSession
                                 it.copy(
                                     phase = TransferPhase.SelectSource,
                                     isFetchingSourceTracks = false,
-                                    errorMessage = "No tracks found in this Spotify source",
+                                    errorMessageRes = R.string.spotify_transfer_no_tracks,
                                 )
                             }
                             return@launch
@@ -221,7 +223,7 @@ class SpotifyTransferSession
                             it.copy(
                                 phase = TransferPhase.SelectSource,
                                 isFetchingSourceTracks = false,
-                                errorMessage = e.message ?: "Transfer failed",
+                                errorMessageRes = e.transferMessageRes(R.string.spotify_transfer_failed),
                             )
                         }
                     }
@@ -403,7 +405,7 @@ class SpotifyTransferSession
             transferJob?.cancel()
             transferJob =
                 scope.launch {
-                    _uiState.update { it.copy(phase = TransferPhase.Saving, errorMessage = null) }
+                    _uiState.update { it.copy(phase = TransferPhase.Saving, errorMessageRes = null) }
                     try {
                         val summary =
                             engine.savePlaylist(
@@ -424,7 +426,7 @@ class SpotifyTransferSession
                         _uiState.update {
                             it.copy(
                                 phase = TransferPhase.Review,
-                                errorMessage = e.message ?: "Failed to create playlist",
+                                errorMessageRes = e.transferMessageRes(R.string.spotify_transfer_create_failed),
                             )
                         }
                     }
@@ -479,3 +481,6 @@ class SpotifyTransferSession
             const val MATCH_CONCURRENCY = 3
         }
     }
+
+private fun Exception.transferMessageRes(fallback: Int): Int =
+    if (isNetworkConnectionFailure()) R.string.error_no_internet else fallback

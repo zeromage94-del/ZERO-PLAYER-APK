@@ -455,7 +455,7 @@ internal fun DownloadedItemRow(
                     if (file.fileUri != null) RowMenuItem(R.string.share, close) { actions.onShare(file) }
                     RowMenuItem(R.string.downloads_file_details_title, close) { actions.onShowDetails(file) }
                 }
-                RowMenuItem(R.string.remove_download, close) {
+                RowMenuItem(R.string.remove_download, close, destructive = true) {
                     when (item) {
                         is DownloadedItem.File -> viewModel.requestRemoveQobuz(listOf(item.item))
                         is DownloadedItem.YouTube -> viewModel.requestRemove(item.entry)
@@ -523,7 +523,7 @@ internal fun YouTubeCollectionRow(
             if (entry.children.isNotEmpty()) ExpandButton(isExpanded, onToggle)
             RowMenu { close ->
                 RowMenuItem(R.string.download_batch_open, close) { viewModel.open(entry) }
-                RowMenuItem(R.string.remove_download, close) { viewModel.requestRemove(entry) }
+                RowMenuItem(R.string.remove_download, close, destructive = true) { viewModel.requestRemove(entry) }
             }
         },
     )
@@ -564,10 +564,11 @@ private fun RowMenu(
 }
 
 @Composable
-private fun RowMenuItem(@StringRes labelRes: Int, close: () -> Unit, onClick: () -> Unit) {
+private fun RowMenuItem(@StringRes labelRes: Int, close: () -> Unit, destructive: Boolean = false, onClick: () -> Unit) {
     YumaDropdownMenuItem(
         text = stringResource(labelRes),
         selected = false,
+        destructive = destructive,
         onClick = {
             close()
             onClick()

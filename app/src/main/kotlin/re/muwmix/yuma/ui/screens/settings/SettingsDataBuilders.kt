@@ -215,8 +215,8 @@ fun buildSettingsGroups(
                             SettingsItem(
                                 key = "debug_logs",
                                 icon = painterResource(R.drawable.manage_search),
-                                title = stringResource(R.string.debug_logs),
-                                subtitle = stringResource(R.string.experiment_settings),
+                                title = stringResource(R.string.experiment_settings),
+                                subtitle = stringResource(R.string.debug_logs),
                                 onClick = { navController.navigate(SettingsRoutes.MISC) },
                             ),
                         )
