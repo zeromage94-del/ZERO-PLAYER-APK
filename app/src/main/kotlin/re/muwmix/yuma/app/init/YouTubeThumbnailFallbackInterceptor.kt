@@ -12,7 +12,8 @@ internal class YouTubeThumbnailFallbackInterceptor : Interceptor {
     override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
         val result = chain.proceed()
         if (result !is ErrorResult) return result
-        val fallback = (chain.request.data as? String)?.let(::youTubeMaxresFallbackUrl) ?: return result
+        // A notificação pede a capa como Uri, as telas como texto.
+        val fallback = youTubeMaxresFallbackUrl(chain.request.data.toString()) ?: return result
         return chain.withRequest(chain.request.newBuilder().data(fallback).build()).proceed()
     }
 }

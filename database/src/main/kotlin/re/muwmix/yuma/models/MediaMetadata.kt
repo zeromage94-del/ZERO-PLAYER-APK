@@ -12,6 +12,7 @@ import re.muwmix.yuma.db.entities.SongEntity
 import re.muwmix.yuma.innertube.models.SongItem
 import re.muwmix.yuma.innertube.models.WatchEndpoint.WatchEndpointMusicSupportedConfigs.WatchEndpointMusicConfig.Companion.MUSIC_VIDEO_TYPE_OMV
 import re.muwmix.yuma.innertube.models.WatchEndpoint.WatchEndpointMusicSupportedConfigs.WatchEndpointMusicConfig.Companion.MUSIC_VIDEO_TYPE_UGC
+import re.muwmix.yuma.ui.utils.orYouTubeCover
 import re.muwmix.yuma.ui.utils.resize
 import java.io.Serializable
 import java.time.LocalDateTime
@@ -61,7 +62,7 @@ data class MediaMetadata(
             id = id,
             title = title,
             duration = duration,
-            thumbnailUrl = thumbnailUrl,
+            thumbnailUrl = thumbnailUrl.orYouTubeCover(id),
             albumId = album?.id,
             albumName = album?.title,
             isrc = isrc,
@@ -105,7 +106,7 @@ fun Song.toMediaMetadata() =
                 )
             },
         duration = song.duration,
-        thumbnailUrl = song.thumbnailUrl,
+        thumbnailUrl = song.thumbnailUrl.orYouTubeCover(song.id),
         album =
             album?.let {
                 MediaMetadata.Album(

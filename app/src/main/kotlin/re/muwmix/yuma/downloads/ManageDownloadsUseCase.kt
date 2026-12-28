@@ -11,6 +11,7 @@ import re.muwmix.yuma.db.entities.Song
 import re.muwmix.yuma.download.DownloadFailureReason
 import re.muwmix.yuma.models.MediaMetadata
 import re.muwmix.yuma.models.toMediaMetadata
+import re.muwmix.yuma.ui.utils.orYouTubeCover
 import javax.inject.Inject
 import kotlin.math.roundToInt
 
@@ -308,13 +309,14 @@ class ManageDownloadsUseCase
                                 id = "song:$songId",
                                 title = song?.song?.title ?: download.requestTitle(),
                                 supportingText = song?.artists?.joinToString { it.name }?.ifBlank { null },
-                                thumbnailUrl = song?.song?.thumbnailUrl,
+                                thumbnailUrl = song?.song?.thumbnailUrl.orYouTubeCover(songId),
                                 destinationRoute = null,
                                 playbackMetadata = song?.toMediaMetadata() ?: MediaMetadata(
                                     id = songId,
                                     title = download.requestTitle(),
                                     artists = emptyList(),
                                     duration = -1,
+                                    thumbnailUrl = null.orYouTubeCover(songId),
                                 ),
                                 durationSeconds = song?.song?.duration?.takeIf { it > 0 },
                                 songIds = listOf(songId),
@@ -368,13 +370,14 @@ class ManageDownloadsUseCase
                                 id = "song:$songId",
                                 title = song?.song?.title ?: download.requestTitle(),
                                 supportingText = song?.artists?.joinToString { it.name }?.ifBlank { null },
-                                thumbnailUrl = song?.song?.thumbnailUrl,
+                                thumbnailUrl = song?.song?.thumbnailUrl.orYouTubeCover(songId),
                                 destinationRoute = null,
                                 playbackMetadata = song?.toMediaMetadata() ?: MediaMetadata(
                                     id = songId,
                                     title = download.requestTitle(),
                                     artists = emptyList(),
                                     duration = -1,
+                                    thumbnailUrl = null.orYouTubeCover(songId),
                                 ),
                                 durationSeconds = song?.song?.duration?.takeIf { it > 0 },
                                 songIds = listOf(songId),
@@ -419,7 +422,7 @@ class ManageDownloadsUseCase
                         id = "song:$songId",
                         title = song?.song?.title ?: download.requestTitle(),
                         supportingText = song?.artists?.joinToString { it.name }?.ifBlank { null },
-                        thumbnailUrl = song?.song?.thumbnailUrl,
+                        thumbnailUrl = song?.song?.thumbnailUrl.orYouTubeCover(songId),
                         destinationRoute = null,
                         playbackMetadata =
                             song?.toMediaMetadata()
@@ -428,6 +431,7 @@ class ManageDownloadsUseCase
                                     title = download.requestTitle(),
                                     artists = emptyList(),
                                     duration = -1,
+                                    thumbnailUrl = null.orYouTubeCover(songId),
                                 ),
                         durationSeconds = song?.song?.duration?.takeIf { it > 0 },
                         songIds = listOf(songId),

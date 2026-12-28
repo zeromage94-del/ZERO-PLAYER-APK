@@ -50,6 +50,16 @@ internal fun App.initializeDeferredAsync() {
 
     applicationScope.launch(Dispatchers.IO) {
         try {
+            SplashGate.awaitSplashDone(5000L)
+            val filled = musicDatabase.get().fillMissingYouTubeCovers()
+            if (filled > 0) Timber.i("Filled the cover of %d YouTube songs saved without one", filled)
+        } catch (e: Exception) {
+            Timber.w(e, "Could not fill the missing covers")
+        }
+    }
+
+    applicationScope.launch(Dispatchers.IO) {
+        try {
             val locale = java.util.Locale.getDefault()
             val languageTag = locale.toLanguageTag().replace("-Hant", "")
             YouTube.locale = re.muwmix.yuma.innertube.models.YouTubeLocale(

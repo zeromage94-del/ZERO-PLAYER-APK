@@ -33,6 +33,7 @@ import re.muwmix.yuma.LocalAnimationsDisabled
 import re.muwmix.yuma.ui.player.player_0.buttons.PlayerAction
 import re.muwmix.yuma.ui.state.PlayerUiState
 import re.muwmix.yuma.ui.state.QueueUiState
+import re.muwmix.yuma.utils.isLocalMediaId
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.floor
@@ -100,6 +101,7 @@ class SongCarousel internal constructor(private val scope: CoroutineScope) {
     private var lastWindows: List<Timeline.Window>? = null
     private var lastCurrentIndex: Int = -1
     private var lastTrackUrl: String? = null
+    private var lastCoverUrl: String? = null
 
     internal var swipeSkip: ((forward: Boolean) -> Unit)? = null
     internal var animationsDisabled: Boolean = false
@@ -114,12 +116,13 @@ class SongCarousel internal constructor(private val scope: CoroutineScope) {
         val items = queue.queueWindows
         val index = queue.currentWindowIndex
 
-        if (items === lastWindows && index == lastCurrentIndex && trackUrl == lastTrackUrl && playing != null) {
+        if (items === lastWindows && index == lastCurrentIndex && trackUrl == lastTrackUrl && coverUrl == lastCoverUrl && playing != null) {
             return
         }
         lastWindows = items
         lastCurrentIndex = index
         lastTrackUrl = trackUrl
+        lastCoverUrl = coverUrl
 
         val now = if (index in items.indices) {
             songOf(items[index], step, trackUrl, title, artist, coverUrl, current = true)
@@ -182,9 +185,11 @@ class SongCarousel internal constructor(private val scope: CoroutineScope) {
         val mediaItem = window.mediaItem
         val metadata = mediaItem.mediaMetadata
         val isTrack = mediaItem.mediaId == trackUrl
+        // O endereço do item só serve de capa em arquivo do aparelho: numa música da internet ele é o id dela, e o
+        // player ficava com a logo do app mesmo sabendo a capa.
         val uri = metadata.artworkUri?.toString()
-            ?: mediaItem.localConfiguration?.uri?.toString()
-            ?: coverUrl.takeIf { current && isTrack }
+            ?: coverUrl?.takeIf { current && isTrack && it.isNotBlank() }
+            ?: mediaItem.localConfiguration?.uri?.toString()?.takeIf(String::isLocalMediaId)
 
         return CarouselSong(
             uid = window.uid,

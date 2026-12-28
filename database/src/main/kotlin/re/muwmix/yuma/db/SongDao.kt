@@ -918,6 +918,16 @@ interface SongDao {
     @Query("SELECT * FROM set_video_id WHERE videoId = :videoId")
     suspend fun getSetVideoId(videoId: String): SetVideoIdEntity?
 
+    /** Dá às músicas do YouTube guardadas sem capa o endereço da capa do vídeo (ver `orYouTubeCover`). */
+    @Query(
+        """
+        UPDATE song SET thumbnailUrl = 'https://i.ytimg.com/vi/' || id || '/maxresdefault.jpg'
+        WHERE (thumbnailUrl IS NULL OR thumbnailUrl = '') AND isLocal = 0
+            AND length(id) = 11 AND id NOT GLOB '*[^A-Za-z0-9_-]*'
+        """,
+    )
+    suspend fun fillMissingYouTubeCovers(): Int
+
     @Transaction
     @Query("UPDATE song SET inLibrary = :inLibrary WHERE id = :songId")
     fun inLibraryInternal(

@@ -18,6 +18,7 @@ import re.muwmix.yuma.models.MediaMetadata
 import re.muwmix.yuma.models.toMediaMetadata
 import re.muwmix.yuma.ui.utils.YTThumbQuality
 import re.muwmix.yuma.ui.utils.buildYTThumbnailUrl
+import re.muwmix.yuma.ui.utils.orYouTubeCover
 import re.muwmix.yuma.ui.utils.resize
 import re.muwmix.yuma.utils.isLocalMediaId
 
@@ -54,7 +55,7 @@ fun Song.toMediaItem(): MediaItem {
                     if (metadata.isMusicVideo) {
                         buildYTThumbnailUrl(song.id, YTThumbQuality.HQ).toUri()
                     } else {
-                        song.thumbnailUrl.toNotificationArtworkUri()
+                        metadata.thumbnailUrl.toNotificationArtworkUri()
                     },
                 )
                 .setAlbumTitle(song.albumName)
@@ -97,7 +98,7 @@ fun MediaMetadata.toMediaItem() =
         .setMediaId(id)
         .setUri(id)
         .setCacheKeyIfRemote(id)
-        .setTag(this)
+        .setTag(copy(thumbnailUrl = thumbnailUrl.orYouTubeCover(id)))
         .setMediaMetadata(
             androidx.media3.common.MediaMetadata
                 .Builder()
@@ -108,7 +109,7 @@ fun MediaMetadata.toMediaItem() =
                     if (isMusicVideo) {
                         buildYTThumbnailUrl(id, YTThumbQuality.HQ).toUri()
                     } else {
-                        thumbnailUrl.toNotificationArtworkUri()
+                        thumbnailUrl.orYouTubeCover(id).toNotificationArtworkUri()
                     },
                 ).setAlbumTitle(album?.title)
                 .setIsPlayable(true)

@@ -20,6 +20,16 @@ fun buildYTThumbnailUrl(
     quality: YTThumbQuality = YTThumbQuality.MAXRES,
 ): String = "https://i.ytimg.com/vi/$videoId/${quality.value}.jpg"
 
+private val youTubeVideoId = Regex("[A-Za-z0-9_-]{11}")
+
+/**
+ * Esta capa ou, quando a música foi guardada sem nenhuma, a que o YouTube tem para o vídeo [songId]. Uma faixa que
+ * trocou o FLAC pelo Opus era gravada sem capa, e o player mostrava a logo do app no lugar.
+ * Continua null quando [songId] não é do YouTube (arquivo do aparelho, `spotify:…`).
+ */
+fun String?.orYouTubeCover(songId: String): String? =
+    this?.takeIf(String::isNotBlank) ?: songId.takeIf(youTubeVideoId::matches)?.let { buildYTThumbnailUrl(it) }
+
 private val wHPathRegex = Regex("w\\d+-h\\d+")
 private val wHParamRegex = Regex("=w(\\d+)-h(\\d+)")
 private val sParamRegex = Regex("=s(\\d+)")
