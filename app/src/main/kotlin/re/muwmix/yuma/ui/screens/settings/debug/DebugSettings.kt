@@ -231,6 +231,7 @@ private fun LogViewerPanel() {
     }
 
     LaunchedEffect(Unit) {
+        PerformanceTelemetry.start(context)
         measureNow()
         while (isActive) {
             logcatEntries = readLogcatEntries()
@@ -981,7 +982,7 @@ private fun NerdStatsSection(playerConnection: re.muwmix.yuma.playback.PlayerCon
                             value =
                                 currentFormat?.contentLength?.let {
                                     if (it > 0) {
-                                        "${String.format("%.2f", it / 1024.0 / 1024.0)} MB"
+                                        "${String.format(java.util.Locale.getDefault(), "%.2f", it / 1024.0 / 1024.0)} MB"
                                     } else {
                                         stringResource(R.string.unknown_content_length)
                                     }

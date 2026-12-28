@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.intl.Locale as ComposeLocale
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import re.muwmix.yuma.R
@@ -159,7 +160,7 @@ internal fun LyricsLineSpacingDialog(
             )
 
             Text(
-                text = "${String.format("%.1f", tempLineSpacing)}x",
+                text = "${String.format(ComposeLocale.current.platformLocale, "%.1f", tempLineSpacing)}x",
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.padding(bottom = 16.dp),
             )
@@ -228,7 +229,7 @@ internal fun LyricsDisplaySection(
         item {
             PreferenceEntry(
                 title = { Text(stringResource(R.string.lyrics_line_spacing)) },
-                description = "${String.format("%.1f", lyricsLineSpacing)}x",
+                description = "${String.format(ComposeLocale.current.platformLocale, "%.1f", lyricsLineSpacing)}x",
                 icon = { Icon(painterResource(R.drawable.text_fields), null) },
                 onClick = onOpenLineSpacingDialog,
             )

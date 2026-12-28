@@ -44,9 +44,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -126,10 +126,10 @@ fun QueueScreen(
     val isPlaying by (playerConnection?.isPlaying ?: remember { MutableStateFlow(false) }).collectAsStateWithLifecycle()
     val dislikedTrackText = stringResource(R.string.disliked_track)
     val undoText = stringResource(R.string.undo)
-    val configuration = LocalConfiguration.current
+    val containerWidthPx = LocalWindowInfo.current.containerSize.width
     val density = LocalDensity.current
-    val itemWidthPx = remember(configuration.screenWidthDp, density) {
-        with(density) { (configuration.screenWidthDp.dp - DragHandleSize).toPx() }
+    val itemWidthPx = remember(containerWidthPx, density) {
+        containerWidthPx - with(density) { DragHandleSize.toPx() }
     }
 
     val mutableQueueWindows = remember { mutableStateListOf<Timeline.Window>() }

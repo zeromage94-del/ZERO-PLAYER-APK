@@ -107,9 +107,12 @@ open class SpotifyPlaylistQueue(
                         )
                     }
                     Timber.tag("SpotifyPipeline").d(
-                        "Initial status resolved ${match.items.size} tracks " +
-                            "(targetIndex=$targetIndex, mediaItemIndex=${match.mediaItemIndex}, " +
-                            "loaded=${matcher.loadedTrackCount}, total=$apiTotal)"
+                        "Initial status resolved %d tracks (targetIndex=%d, mediaItemIndex=%d, loaded=%d, total=%s)",
+                        match.items.size,
+                        targetIndex,
+                        match.mediaItemIndex,
+                        matcher.loadedTrackCount,
+                        apiTotal,
                     )
 
                     Queue.Status(

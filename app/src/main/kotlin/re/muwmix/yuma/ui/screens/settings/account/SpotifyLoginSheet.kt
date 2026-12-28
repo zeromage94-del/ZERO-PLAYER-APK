@@ -352,6 +352,7 @@ private fun WebView.configureSpotifyLoginWebView() {
         displayZoomControls = false
         mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
         cacheMode = WebSettings.LOAD_DEFAULT
+        @Suppress("RestrictedApi")
         if (WebViewFeature.isFeatureSupported(WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST)) {
             WebSettingsCompat.setRequestedWithHeaderOriginAllowList(this, emptySet())
         }

@@ -97,6 +97,8 @@ internal suspend fun MusicService.awaitCrossfadePlayerReady(
             Player.STATE_ENDED -> {
                 return false
             }
+
+            Player.STATE_BUFFERING -> Unit
         }
         delay(50L)
     }

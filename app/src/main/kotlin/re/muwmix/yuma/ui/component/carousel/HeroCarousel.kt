@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -131,11 +132,12 @@ internal fun HeroCarousel(
             }
         }
 
-        LaunchedEffect(pagerState.currentPage, displayItems) {
+        val containerWidthPx = LocalWindowInfo.current.containerSize.width
+        LaunchedEffect(pagerState.currentPage, displayItems, containerWidthPx) {
             val nextItem = displayItems[(pagerState.currentPage + 1).mod(displayItems.size)]
             if (nextItem is HeroDisplayItem.Track) {
                 nextItem.item.thumbnailUrl?.let { url ->
-                    val maxPx = context.resources.displayMetrics.widthPixels.coerceIn(480, 1080)
+                    val maxPx = containerWidthPx.coerceIn(480, 1080)
                     context.imageLoader.enqueue(
                         ImageRequest.Builder(context)
                             .data(url)

@@ -89,6 +89,8 @@ fun headerDownloadState(
                     hasAnyDownload = true
                 }
             }
+
+            else -> Unit
         }
     }
 

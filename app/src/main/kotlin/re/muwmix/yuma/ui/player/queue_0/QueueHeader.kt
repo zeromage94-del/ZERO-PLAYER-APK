@@ -20,8 +20,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -59,7 +60,7 @@ internal fun QueueHeader(
         }
     }
     // Com a tela deitada a altura é pouca e o nome da fila já está na barra de cima.
-    val showTitle = LocalConfiguration.current.screenHeightDp >= 480
+    val showTitle = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } >= 480.dp
     var confirmClear by remember { mutableStateOf(false) }
 
     Column(modifier = modifier.fillMaxWidth()) {

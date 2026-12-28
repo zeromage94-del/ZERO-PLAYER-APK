@@ -166,7 +166,7 @@ fun buildSettingsGroups(
                                 onClick = { navController.navigate(SettingsRoutes.PRIVACY) },
                             ),
                         )
-                        if (isAndroid12OrLater) {
+                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
                             add(
                                 SettingsItem(
                                     key = "default_links",

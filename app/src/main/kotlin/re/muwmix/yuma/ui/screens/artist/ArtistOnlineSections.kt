@@ -234,9 +234,12 @@ private fun openArtistItems(
         "artist/${Uri.encode(artistId)}/items?browseId=${Uri.encode(endpoint.browseId)}" +
             if (endpoint.params.isNullOrBlank()) "" else "&params=<masked_len_${endpoint.params?.length}>"
     Timber.tag("ArtistItemsTrace").d(
-        "HeaderClick: sectionTitle=\"$sectionTitle\", browseId=${endpoint.browseId}, " +
-            "paramsPresent=${!endpoint.params.isNullOrEmpty()}, paramsLength=${endpoint.params?.length ?: 0}, " +
-            "safeRoute=$safeRoute"
+        "HeaderClick: sectionTitle=\"%s\", browseId=%s, paramsPresent=%b, paramsLength=%d, safeRoute=%s",
+        sectionTitle,
+        endpoint.browseId,
+        !endpoint.params.isNullOrEmpty(),
+        endpoint.params?.length ?: 0,
+        safeRoute,
     )
     navController.navigate(buildArtistItemsRoute(artistId, endpoint, sectionTitle))
 }

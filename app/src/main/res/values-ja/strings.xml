@@ -742,7 +742,6 @@
     <string name="news_tooltip_title">新しいお知らせ</string>
     <string name="news_author_on_date">%1$s · %2$s</string>
     <plurals name="news_article_count">
-        <item quantity="one">%d件の記事</item>
         <item quantity="other">%d件の記事</item>
     </plurals>
     <string name="unknown_artist">不明なアーティスト</string>
@@ -815,7 +814,6 @@
     <string name="show_tags_in_library_desc">ライブラリにタグフィルターチップを表示</string>
     <string name="already_in_playlist">すでにプレイリスト内:</string>
     <plurals name="n_element">
-        <item quantity="one">%d個</item>
         <item quantity="other">%d個</item>
     </plurals>
     <string name="default_style">デフォルト</string>
@@ -915,7 +913,6 @@
     <string name="empty_album">空のアルバム</string>
     <string name="empty_album_desc">このアルバムには曲がない</string>
     <plurals name="seconds">
-        <item quantity="one">1秒</item>
         <item quantity="other">%d秒</item>
     </plurals>
     <string name="settings_section_player_content">プレイヤーとコンテンツ</string>

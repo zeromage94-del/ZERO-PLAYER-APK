@@ -28,6 +28,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.getSystemService
@@ -168,6 +169,7 @@ internal fun ArtistEffects(
     snackbarHostState: SnackbarHostState,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
@@ -182,12 +184,12 @@ internal fun ArtistEffects(
 
                 is ArtistEvent.CopyLink -> {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    clipboard.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.copy_link), event.link))
+                    clipboard.setPrimaryClip(ClipData.newPlainText(resources.getString(R.string.copy_link), event.link))
                     Toast.makeText(context, R.string.link_copied, Toast.LENGTH_SHORT).show()
                 }
 
                 is ArtistEvent.ShowMessage -> {
-                    snackbarHostState.showSnackbar(context.getString(event.messageRes))
+                    snackbarHostState.showSnackbar(resources.getString(event.messageRes))
                 }
             }
         }

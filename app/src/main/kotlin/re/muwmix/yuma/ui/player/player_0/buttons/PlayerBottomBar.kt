@@ -12,8 +12,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -41,7 +41,8 @@ fun PlayerBottomBar(
     enabled: Boolean = true,
 ) {
     // Sem espaço para quatro rótulos ficam só os ícones, com o nome para o leitor de tela.
-    val showLabels = LocalConfiguration.current.screenWidthDp >= 360 && LocalDensity.current.fontScale < 1.7f
+    val density = LocalDensity.current
+    val showLabels = with(density) { LocalWindowInfo.current.containerSize.width.toDp() } >= 360.dp && density.fontScale < 1.7f
     val timerSeconds = state.sleepTimerRemainingSeconds?.takeIf { it > 0 }
 
     Row(

@@ -104,10 +104,16 @@ internal fun MusicService.startCrossfade(
                     -1L
                 }
                 Timber.tag("MusicServiceCrossfade").d(
-                    "Fade start: foldMs=$elapsedBeforeStartMs cueMs=$effectiveCueMs" +
-                        " outPos=$outPositionMs outDuration=$outDurationMs outRemaining=$outRemainingMs" +
-                        " pauseAtEnd=${localPlayer.pauseAtEndOfMediaItems} plannedMs=$durationMs" +
-                        " outgoing=${player.audioTrackDescription()} incoming=${standbyPlayer.audioTrackDescription()}",
+                    "Fade start: foldMs=%d cueMs=%d outPos=%d outDuration=%d outRemaining=%d pauseAtEnd=%b plannedMs=%d outgoing=%s incoming=%s",
+                    elapsedBeforeStartMs,
+                    effectiveCueMs,
+                    outPositionMs,
+                    outDurationMs,
+                    outRemainingMs,
+                    localPlayer.pauseAtEndOfMediaItems,
+                    durationMs,
+                    player.audioTrackDescription(),
+                    standbyPlayer.audioTrackDescription(),
                 )
                 if (crossfadePlaybackRequested) {
                     standbyPlayer.play()
@@ -127,8 +133,11 @@ internal fun MusicService.startCrossfade(
                     if (!outgoingEndedLogged && player.playbackState == Player.STATE_ENDED) {
                         outgoingEndedLogged = true
                         Timber.tag("MusicServiceCrossfade").w(
-                            "Outgoing reached STATE_ENDED mid-fade at p=${"%.2f".format(crossfadeProgress)} " +
-                                "elapsedMs=$elapsedMs of $durationMs volume=${player.volume}",
+                            "Outgoing reached STATE_ENDED mid-fade at p=%.2f elapsedMs=%d of %d volume=%.3f",
+                            crossfadeProgress,
+                            elapsedMs,
+                            durationMs,
+                            player.volume,
                         )
                     }
                     if (player.currentMediaItem?.mediaId != outgoingMediaId) {
@@ -165,10 +174,16 @@ internal fun MusicService.startCrossfade(
                                 val inDuck = transitionDeck?.djFilter?.gain ?: 1.0
                                 val sum = outVol * outDuck + inVol * inDuck
                                 Timber.tag("MusicServiceCrossfade").d(
-                                    "Sync p=${"%.2f".format(crossfadeProgress)} out=$outPos in=$inPos delta=${inPos - outPos}" +
-                                        " outVol=${"%.3f".format(outVol)} inVol=${"%.3f".format(inVol)}" +
-                                        " outDuck=${"%.3f".format(outDuck)} inDuck=${"%.3f".format(inDuck)}" +
-                                        " sum=${"%.3f".format(sum)}",
+                                    "Sync p=%.2f out=%d in=%d delta=%d outVol=%.3f inVol=%.3f outDuck=%.3f inDuck=%.3f sum=%.3f",
+                                    crossfadeProgress,
+                                    outPos,
+                                    inPos,
+                                    inPos - outPos,
+                                    outVol,
+                                    inVol,
+                                    outDuck,
+                                    inDuck,
+                                    sum,
                                 )
                             }
                         } else {

@@ -154,12 +154,12 @@ fun LazyItemScope.OnlinePlaylistSongRow(
     if (swipeEnabled) {
         SwipeToSongBox(
             mediaItem = songItem.toMediaItem(),
-            modifier = modifier.fillMaxWidth().then(longListItemAnimation()),
+            modifier = modifier.fillMaxWidth().longListItemAnimation(this),
         ) {
             rowContent(Modifier)
         }
     } else {
-        rowContent(modifier.then(longListItemAnimation()))
+        rowContent(modifier.longListItemAnimation(this))
     }
 }
 

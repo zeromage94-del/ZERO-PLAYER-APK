@@ -39,9 +39,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -93,8 +93,11 @@ private const val MP3_FORMAT_ID = 5
 
 /** Com letra grande ou tela estreita os botões descem para baixo do texto, que ganha outra linha. */
 @Composable
-private fun isTightRow(): Boolean =
-    LocalDensity.current.fontScale > LARGE_FONT_SCALE || LocalConfiguration.current.screenWidthDp < NARROW_WIDTH_DP
+private fun isTightRow(): Boolean {
+    val density = LocalDensity.current
+    val widthDp = with(density) { LocalWindowInfo.current.containerSize.width.toDp() }
+    return density.fontScale > LARGE_FONT_SCALE || widthDp < NARROW_WIDTH_DP.dp
+}
 
 /** Linha de Downloads: capa, nome, selo do formato com texto de apoio e as ações. Em dourado, a que toca. */
 @Composable

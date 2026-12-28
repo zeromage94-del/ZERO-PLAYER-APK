@@ -52,7 +52,7 @@ internal fun isPitchSemitoneAligned(pitch: Float): Boolean {
     return abs(reconstructed - pitch) < 0.0015f
 }
 
-internal fun formatMultiplier(multiplier: Float): String = String.format("%.2f", multiplier)
+internal fun formatMultiplier(multiplier: Float): String = String.format(java.util.Locale.US, "%.2f", multiplier)
 
 internal fun sliderToMultiplier(slider: Float): Float {
     val t = slider.coerceIn(0f, 1f)

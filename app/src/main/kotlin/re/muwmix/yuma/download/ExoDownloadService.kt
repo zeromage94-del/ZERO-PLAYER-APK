@@ -194,7 +194,7 @@ class ExoDownloadService : DownloadService(FOREGROUND_NOTIFICATION_ID_NONE) {
                 this,
                 NOTIFICATION_ID,
                 notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0,
                 "dataSync",
             )
         }

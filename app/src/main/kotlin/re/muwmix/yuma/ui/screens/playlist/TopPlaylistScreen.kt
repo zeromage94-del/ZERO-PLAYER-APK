@@ -328,7 +328,7 @@ fun TopPlaylistScreen(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .then(longListItemAnimation()),
+                        .longListItemAnimation(this),
             )
         }
     }

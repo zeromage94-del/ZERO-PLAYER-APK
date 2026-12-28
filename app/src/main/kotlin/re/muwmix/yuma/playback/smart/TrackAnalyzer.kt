@@ -501,9 +501,13 @@ object TrackAnalyzer : AnalysisStore {
                 if (seen.add("content_end")) add("content_end@${fmt(result.contentEndTime)}")
             }.joinToString(", ")
             Timber.tag("TrackAnalyzer").d(
-                "Cues $safeId: contentEnd=${fmt(result.contentEndTime)} " +
-                    "mixIn=${fmt(result.mixInTime)} mixInCandidates=[${candidates("mixInCandidates")}] " +
-                    "mixOut=${fmt(result.mixOutTime)} mixOutCandidates=[$mixOutCands]",
+                "Cues %s: contentEnd=%s mixIn=%s mixInCandidates=[%s] mixOut=%s mixOutCandidates=[%s]",
+                safeId,
+                fmt(result.contentEndTime),
+                fmt(result.mixInTime),
+                candidates("mixInCandidates"),
+                fmt(result.mixOutTime),
+                mixOutCands,
             )
         }
     }

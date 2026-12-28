@@ -107,7 +107,7 @@ internal object LocalFileRules {
         primaryRoot: String,
     ): String? =
         if (path.startsWith("$primaryRoot/")) {
-            MediaStore.VOLUME_EXTERNAL_PRIMARY
+            LocalFileEvidence.EXTERNAL_PRIMARY_VOLUME_NAME
         } else {
             STORAGE_PATH.find(path)?.groupValues?.get(1)?.lowercase(Locale.ROOT)
         }
@@ -220,6 +220,7 @@ internal class LocalFileEvidence private constructor(
         }
 
     companion object {
+        internal const val EXTERNAL_PRIMARY_VOLUME_NAME = "external_primary"
         private const val PreferencesName = "local_media_volumes"
         private const val LogTag = "LocalFileEvidence"
 
@@ -235,7 +236,7 @@ internal class LocalFileEvidence private constructor(
                         ?.storageVolumes
                         .orEmpty()
                         .filter { it.state == Environment.MEDIA_MOUNTED || it.state == Environment.MEDIA_MOUNTED_READ_ONLY }
-                        .mapNotNullTo(HashSet()) { if (it.isPrimary) MediaStore.VOLUME_EXTERNAL_PRIMARY else it.uuid?.lowercase(Locale.ROOT) }
+                        .mapNotNullTo(HashSet()) { if (it.isPrimary) EXTERNAL_PRIMARY_VOLUME_NAME else it.uuid?.lowercase(Locale.ROOT) }
             }
 
         /**

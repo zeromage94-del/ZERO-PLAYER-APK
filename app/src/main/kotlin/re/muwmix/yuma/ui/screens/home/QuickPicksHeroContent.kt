@@ -21,8 +21,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -75,9 +74,7 @@ internal fun QuickPicksHeroContent(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    val configuration = LocalConfiguration.current
-    val density = LocalDensity.current
-    val screenHeightPx = with(density) { configuration.screenHeightDp.dp.toPx() }
+    val screenHeightPx = LocalWindowInfo.current.containerSize.height.toFloat()
     var isSectionInViewport by remember { mutableStateOf(true) }
 
     val isCarouselActive = isLifecycleResumed && !isPlayerExpanded && !isAppObscured && isSectionInViewport

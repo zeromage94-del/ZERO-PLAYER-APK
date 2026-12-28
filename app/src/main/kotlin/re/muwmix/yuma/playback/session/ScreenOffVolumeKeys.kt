@@ -178,14 +178,20 @@ internal class ScreenOffVolumeKeys(
         const val PRIORITY_DELAY_MS = 300L
 
         /** Sem os de voz (SCO): um relógio conectado aparece como um deles e a música não sai por ele. */
-        val WIRELESS_MUSIC =
-            setOf(
-                AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
-                AudioDeviceInfo.TYPE_BLE_HEADSET,
-                AudioDeviceInfo.TYPE_BLE_SPEAKER,
-                AudioDeviceInfo.TYPE_BLE_BROADCAST,
-                AudioDeviceInfo.TYPE_HEARING_AID,
-            )
+        val WIRELESS_MUSIC: Set<Int> =
+            buildSet {
+                add(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP)
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                    add(AudioDeviceInfo.TYPE_HEARING_AID)
+                }
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                    add(AudioDeviceInfo.TYPE_BLE_HEADSET)
+                    add(AudioDeviceInfo.TYPE_BLE_SPEAKER)
+                }
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                    add(AudioDeviceInfo.TYPE_BLE_BROADCAST)
+                }
+            }
     }
 }
 

@@ -94,10 +94,16 @@ class ArtistItemsViewModel
                         val publishedCount = blockedFilteredItems.size
 
                         Timber.tag("ArtistItemsTrace").d(
-                            "ViewModelLoadSuccess: browseId=$browseId, title=\"${artistItemsPage.title}\", " +
-                                "layout=${artistItemsPage.layout}, rawCount=$rawCount, distinctCount=$distinctCount, " +
-                                "explicitFilteredCount=$explicitFilteredCount, blockedFilteredCount=$blockedFilteredCount, " +
-                                "publishedCount=$publishedCount, continuationPresent=${artistItemsPage.continuation != null}"
+                            "ViewModelLoadSuccess: browseId=%s, title=\"%s\", layout=%s, rawCount=%d, distinctCount=%d, explicitFilteredCount=%d, blockedFilteredCount=%d, publishedCount=%d, continuationPresent=%b",
+                            browseId,
+                            artistItemsPage.title,
+                            artistItemsPage.layout,
+                            rawCount,
+                            distinctCount,
+                            explicitFilteredCount,
+                            blockedFilteredCount,
+                            publishedCount,
+                            artistItemsPage.continuation != null,
                         )
 
                         itemsPage.value =
@@ -147,9 +153,12 @@ class ArtistItemsViewModel
                         val publishedCount = blockedFilteredItems.size
 
                         Timber.tag("ArtistItemsTrace").d(
-                            "ViewModelLoadMoreSuccess: browseId=$browseId, prevCount=$prevPublishedCount, " +
-                                "rawContinuationCount=$rawContinuationCount, publishedCount=$publishedCount, " +
-                                "continuationPresent=${artistItemsContinuationPage.continuation != null}"
+                            "ViewModelLoadMoreSuccess: browseId=%s, prevCount=%d, rawContinuationCount=%d, publishedCount=%d, continuationPresent=%b",
+                            browseId,
+                            prevPublishedCount,
+                            rawContinuationCount,
+                            publishedCount,
+                            artistItemsContinuationPage.continuation != null,
                         )
 
                         itemsPage.update {

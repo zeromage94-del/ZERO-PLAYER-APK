@@ -181,6 +181,8 @@ class Media3DownloadRepository
                             NO_STOP_REASON,
                             true,
                         )
+
+                    else -> Unit
                 }
             }
         }

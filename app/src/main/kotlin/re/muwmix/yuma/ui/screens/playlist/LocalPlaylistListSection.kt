@@ -157,7 +157,7 @@ fun LazyItemScope.LocalPlaylistSongItem(
     ReorderableItem(
         state = reorderableState,
         key = song.map.id,
-        modifier = modifier.then(if (reorderableState.isAnyItemDragging) Modifier else longListItemAnimation()),
+        modifier = if (reorderableState.isAnyItemDragging) modifier else modifier.longListItemAnimation(this),
     ) { isDragging ->
         val scale by animateFloatAsState(
             targetValue = if (isDragging) 1.02f else 1f,

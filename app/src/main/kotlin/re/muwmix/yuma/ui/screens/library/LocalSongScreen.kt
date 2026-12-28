@@ -443,7 +443,7 @@ fun LocalSongScreen(
                             Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = SettingsDimensions.ScreenHorizontalPadding)
-                                .then(longListItemAnimation()),
+                                .longListItemAnimation(this),
                     )
                 }
             }

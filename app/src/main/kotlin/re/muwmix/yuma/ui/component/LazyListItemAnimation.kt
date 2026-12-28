@@ -11,9 +11,9 @@ import re.muwmix.yuma.LocalAnimationsDisabled
  * frames; com as animações desligadas nas configurações não há animação alguma.
  */
 @Composable
-fun LazyItemScope.longListItemAnimation(): Modifier =
+fun Modifier.longListItemAnimation(scope: LazyItemScope): Modifier =
     if (LocalAnimationsDisabled.current) {
-        Modifier
+        this
     } else {
-        Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null)
+        with(scope) { animateItem(fadeInSpec = null, fadeOutSpec = null) }
     }

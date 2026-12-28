@@ -64,6 +64,7 @@ internal class PlayerStateHandler(
                     "PLAYER_READY", attemptId = attemptId,
                     mediaId = mediaId,
                 )
+                else -> Unit
             }
         }
         historyDelegate.updateHistoryTrackingPlaybackState()

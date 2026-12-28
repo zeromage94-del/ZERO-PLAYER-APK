@@ -39,8 +39,10 @@ private fun Context.hasBluetoothAudioOutput(): Boolean =
         .orEmpty()
         .any {
             it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
-                it.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
-                it.type == AudioDeviceInfo.TYPE_BLE_SPEAKER
+                (
+                    android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S &&
+                        (it.type == AudioDeviceInfo.TYPE_BLE_HEADSET || it.type == AudioDeviceInfo.TYPE_BLE_SPEAKER)
+                    )
         }
 
 /** Mesma consulta da biblioteca `androidx.car.app` (CarConnection), sem trazer a biblioteca inteira. */

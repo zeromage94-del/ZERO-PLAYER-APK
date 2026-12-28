@@ -29,9 +29,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -127,10 +127,11 @@ internal fun MiniPlayerContentInternal(
             }
         }
 
+        val containerWidthDp = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
         MiniPlayerButtons(
             state = state,
             progress = { if (durationMs > 0L) progressMs.toFloat() / durationMs else 0f },
-            showPrevious = LocalConfiguration.current.screenWidthDp >= PREVIOUS_BUTTON_MIN_WIDTH_DP,
+            showPrevious = containerWidthDp >= PREVIOUS_BUTTON_MIN_WIDTH_DP.dp,
             onAction = onAction,
             contentColor = colors.onSurface,
             accentColor = colors.primary,

@@ -356,6 +356,8 @@ fun BoxScope.GlobalDialogsHost(
                                         ?: 0f
                                 progressSum += itemProgress.coerceIn(0f, 1f)
                             }
+
+                            else -> Unit
                         }
                     }
 

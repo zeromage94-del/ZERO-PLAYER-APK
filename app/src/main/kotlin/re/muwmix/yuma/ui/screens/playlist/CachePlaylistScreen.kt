@@ -345,7 +345,7 @@ fun CachePlaylistScreen(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .then(longListItemAnimation()),
+                        .longListItemAnimation(this),
             )
         }
     }
