@@ -60,6 +60,7 @@ internal fun SongMenuDownloadItems(
     if (showFormatDialog) {
         re.muwmix.yuma.ui.screens.playlist.download.SingleTrackFormatDialog(
             trackTitle = song.song.title,
+            durationSeconds = song.song.duration,
             onDismiss = { showFormatDialog = false },
             onConfirm = { chosenFormat ->
                 showFormatDialog = false
@@ -201,10 +202,16 @@ internal fun SongMenuDownloadItems(
             }
             hasLocalFlac -> {
                 NewMenuItem(
-                    headlineContent = { Text(text = stringResource(R.string.remove_download)) },
+                    headlineContent = {
+                        Text(
+                            text = stringResource(R.string.remove_download),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    },
                     leadingContent = {
                         Icon(
                             painter = painterResource(R.drawable.delete),
+                            tint = MaterialTheme.colorScheme.error,
                             contentDescription = null,
                         )
                     },

@@ -84,6 +84,7 @@ internal fun YouTubeSongDownloadSection(
     if (showFormatDialog) {
         re.muwmix.yuma.ui.screens.playlist.download.SingleTrackFormatDialog(
             trackTitle = song.title,
+            durationSeconds = song.duration ?: 0,
             onDismiss = { showFormatDialog = false },
             onConfirm = { chosenFormat ->
                 showFormatDialog = false

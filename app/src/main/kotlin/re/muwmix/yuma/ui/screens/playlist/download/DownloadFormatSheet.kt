@@ -53,6 +53,7 @@ import re.muwmix.yuma.constants.FlacQuality
 import re.muwmix.yuma.download.PlaylistDownloadFormat
 import re.muwmix.yuma.download.PlaylistDownloadFormatOptions
 import re.muwmix.yuma.download.PlaylistDownloadProgressCalculator
+import re.muwmix.yuma.download.loadFlacBytesPerSecond
 import re.muwmix.yuma.extensions.toEnum
 import re.muwmix.yuma.ui.component.YumaSheetTokens
 import re.muwmix.yuma.ui.main.LocalOpenRoute
@@ -72,6 +73,7 @@ internal enum class DownloadFormatTarget { Track, Album, Playlist, Selection, So
 internal fun DownloadFormatSheet(
     name: String,
     trackCount: Int,
+    totalSeconds: Long,
     target: DownloadFormatTarget,
     canDownloadFlac: Boolean,
     initialFormat: PlaylistDownloadFormat,
@@ -93,8 +95,12 @@ internal fun DownloadFormatSheet(
         }
     }
 
+    val flacBytesPerSecond by produceState<Long?>(initialValue = null, flacQuality) {
+        value = withContext(Dispatchers.IO) { loadFlacBytesPerSecond(context, flacQuality) }
+    }
+
     fun estimatedBytes(format: PlaylistDownloadFormat): Long =
-        PlaylistDownloadProgressCalculator.estimatePlaylistBytes(trackCount, format, flacQuality)
+        PlaylistDownloadProgressCalculator.estimatePlaylistBytes(trackCount, format, flacQuality, totalSeconds, flacBytesPerSecond)
 
     val colors = MaterialTheme.colorScheme
     ModalBottomSheet(

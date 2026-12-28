@@ -187,6 +187,34 @@ class PlaylistDownloadProgressStateTest {
     }
 
     @Test
+    fun `size estimate follows the duration and the learned FLAC rate`() {
+        val calculator = PlaylistDownloadProgressCalculator
+        assertEquals(480L + PlaylistDownloadProgressCalculator.TYPICAL_TRACK_SECONDS, calculator.totalSeconds(listOf(180, 300, 0)))
+        assertEquals(
+            calculator.ESTIMATED_YOUTUBE_BYTES_PER_TRACK * 2,
+            calculator.estimatePlaylistBytes(1, PlaylistDownloadFormat.YOUTUBE, totalSeconds = 480L),
+        )
+        assertEquals(
+            30_000_000L,
+            calculator.estimatePlaylistBytes(1, PlaylistDownloadFormat.FLAC, totalSeconds = 200L, flacBytesPerSecond = 150_000L),
+        )
+        // A média dos FLACs não muda o tamanho do YouTube Music.
+        assertEquals(
+            calculator.ESTIMATED_YOUTUBE_BYTES_PER_TRACK,
+            calculator.estimatePlaylistBytes(1, PlaylistDownloadFormat.YOUTUBE, flacBytesPerSecond = 150_000L),
+        )
+    }
+
+    @Test
+    fun `queue message is announced once per request and never for a restored one`() {
+        val job = PlaylistDownloadJob(playlistId = "announce", format = PlaylistDownloadFormat.FLAC, total = 3, startedAtMs = 10L)
+        assertTrue(PlaylistDownloadCoordinator.claimAnnouncement(job))
+        assertFalse(PlaylistDownloadCoordinator.claimAnnouncement(job))
+        assertTrue(PlaylistDownloadCoordinator.claimAnnouncement(job.copy(startedAtMs = 20L)))
+        assertFalse(PlaylistDownloadCoordinator.claimAnnouncement(job.copy(startedAtMs = 30L, restored = true)))
+    }
+
+    @Test
     fun `cancelled playlist reports CANCELLED state and average speed is computed over elapsed duration`() {
         val cancelledJob = PlaylistDownloadJob(
             playlistId = "p_cancel",

@@ -88,6 +88,11 @@ fun PlaylistDownloadPanelHost(
                     val ytId = info.outputData.getString(FlacDownloader.OUT_FALLBACK_ID) ?: id
                     return youtubeSnapshot(id, title, youtubeDownloads[ytId])
                 }
+                // O WorkManager esquece as tarefas antigas: num pedido lido do disco, quem diz se a faixa terminou é o arquivo.
+                val isForgotten = info == null && job.restored && meta != null && job.phase != PlaylistDownloadPhase.CANCELLED
+                if (isForgotten && youtubeDownloads[id]?.state == Download.STATE_COMPLETED) {
+                    return youtubeSnapshot(id, title, youtubeDownloads[id])
+                }
                 var transferState = when (info?.state) {
                     WorkInfo.State.SUCCEEDED -> TrackTransferState.SUCCEEDED
                     WorkInfo.State.RUNNING ->
@@ -98,7 +103,12 @@ fun PlaylistDownloadPanelHost(
                     WorkInfo.State.ENQUEUED,
                     WorkInfo.State.BLOCKED,
                     -> TrackTransferState.QUEUED
-                    null -> if (job.phase == PlaylistDownloadPhase.CANCELLED) TrackTransferState.CANCELLED else TrackTransferState.QUEUED
+                    null ->
+                        when {
+                            isForgotten -> TrackTransferState.SUCCEEDED
+                            job.phase == PlaylistDownloadPhase.CANCELLED -> TrackTransferState.CANCELLED
+                            else -> TrackTransferState.QUEUED
+                        }
                 }
                 if (transferState == TrackTransferState.SUCCEEDED && meta != null) {
                     // O registro do download vem primeiro: a pasta leva o nome do álbum do Qobuz, que pode não ser o da playlist.

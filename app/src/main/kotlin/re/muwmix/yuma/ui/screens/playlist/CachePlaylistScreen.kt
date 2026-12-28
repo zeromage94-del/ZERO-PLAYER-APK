@@ -34,7 +34,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
-import java.time.LocalDateTime
 import re.muwmix.yuma.R
 import re.muwmix.yuma.constants.HideExplicitKey
 import re.muwmix.yuma.constants.SongSortDescendingKey
@@ -95,7 +94,7 @@ fun CachePlaylistScreen(
             val sortedSongs =
                 when (sortType) {
                     SongSortType.CREATE_DATE -> {
-                        cachedSongs.sortedBy { it.song.song.dateDownload ?: LocalDateTime.MIN }
+                        cachedSongs.sortedBy { it.lastUsedAtMs }
                     }
 
                     SongSortType.NAME -> {

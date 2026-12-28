@@ -214,17 +214,27 @@ object PlaylistDownloadProgressCalculator {
         )
     }
 
+    /** Os tamanhos por faixa abaixo valem para uma música desta duração. */
+    const val TYPICAL_TRACK_SECONDS = 240L
+
     const val ESTIMATED_FLAC_BYTES_PER_TRACK = 32_000_000L
     const val ESTIMATED_FLAC_HIRES_BYTES_PER_TRACK = 85_000_000L
     const val ESTIMATED_FLAC_MAX_BYTES_PER_TRACK = 95_000_000L
     const val ESTIMATED_MP3_BYTES_PER_TRACK = 9_000_000L
     const val ESTIMATED_YOUTUBE_BYTES_PER_TRACK = 4_000_000L
 
+    /**
+     * [totalSeconds] é a duração somada das faixas. [flacBytesPerSecond] vem dos FLACs que a pessoa já tem
+     * ([averageFlacBytesPerSecond]); sem ele valem os tamanhos por faixa da qualidade pedida.
+     */
     fun estimatePlaylistBytes(
         trackCount: Int,
         format: PlaylistDownloadFormat,
         flacQuality: re.muwmix.yuma.constants.FlacQuality = re.muwmix.yuma.constants.FlacQuality.CD,
+        totalSeconds: Long = trackCount.coerceAtLeast(0) * TYPICAL_TRACK_SECONDS,
+        flacBytesPerSecond: Long? = null,
     ): Long {
+        if (format == PlaylistDownloadFormat.FLAC && flacBytesPerSecond != null) return totalSeconds * flacBytesPerSecond
         val perTrack = when (format) {
             PlaylistDownloadFormat.FLAC -> when (flacQuality) {
                 re.muwmix.yuma.constants.FlacQuality.CD -> ESTIMATED_FLAC_BYTES_PER_TRACK
@@ -234,8 +244,11 @@ object PlaylistDownloadProgressCalculator {
             PlaylistDownloadFormat.MP3_320 -> ESTIMATED_MP3_BYTES_PER_TRACK
             PlaylistDownloadFormat.YOUTUBE -> ESTIMATED_YOUTUBE_BYTES_PER_TRACK
         }
-        return trackCount.coerceAtLeast(0).toLong() * perTrack
+        return totalSeconds * perTrack / TYPICAL_TRACK_SECONDS
     }
+
+    /** Soma das durações; faixa sem duração conhecida conta como uma de [TYPICAL_TRACK_SECONDS]. */
+    fun totalSeconds(durations: Iterable<Int>): Long = durations.sumOf { if (it > 0) it.toLong() else TYPICAL_TRACK_SECONDS }
 
     fun resolveOfflineStatus(
         totalTracks: Int,

@@ -45,7 +45,6 @@ import re.muwmix.yuma.ui.utils.formatFileSize
 import re.muwmix.yuma.utils.dataStore
 import re.muwmix.yuma.utils.get
 import timber.log.Timber
-import java.time.LocalDateTime
 import javax.inject.Inject
 
 private const val TAG = "CachePlaylistViewModel"
@@ -59,6 +58,8 @@ data class CachedSong(
     val cachedBytes: Long,
     val formattedSize: String,
     val isFullyCached: Boolean,
+    /** Último uso dos bytes guardados. */
+    val lastUsedAtMs: Long = 0L,
 ) {
     val id: String get() = song.id
     val title: String get() = song.song.title
@@ -218,6 +219,15 @@ internal fun evaluateSongCache(
     )
 }
 
+private fun lastCacheUse(
+    mediaId: String,
+    playerCache: Cache,
+    downloadCache: Cache,
+): Long =
+    listOf(ytStreamCacheKey(mediaId), mediaId, flacStreamCacheKey(mediaId), flacCacheKey(mediaId))
+        .flatMap { key -> playerCache.getCachedSpans(key) + downloadCache.getCachedSpans(key) }
+        .maxOfOrNull { it.lastTouchTimestamp } ?: 0L
+
 internal fun evaluateEligibleCachedSong(
     song: Song,
     playerCache: Cache,
@@ -241,6 +251,7 @@ internal fun evaluateEligibleCachedSong(
             cachedBytes = evaluation.totalCachedBytes,
             formattedSize = evaluation.formattedSize,
             isFullyCached = evaluation.isFullyCached,
+            lastUsedAtMs = lastCacheUse(song.id, playerCache, downloadCache),
         )
     } else {
         null
@@ -373,33 +384,12 @@ class CachePlaylistViewModel
                 )
             }
 
-            val now = LocalDateTime.now()
-            val songsToUpdate = evaluatedSongs.mapNotNull { cachedSong ->
-                if (cachedSong.song.song.dateDownload == null) {
-                    cachedSong.song.song.copy(dateDownload = now)
-                } else {
-                    null
-                }
-            }
-            if (songsToUpdate.isNotEmpty()) {
-                database.query {
-                    songsToUpdate.forEach { update(it) }
-                }
-            }
-
-            val updatedSongs = evaluatedSongs.map { cachedSong ->
-                if (cachedSong.song.song.dateDownload == null) {
-                    cachedSong.copy(song = cachedSong.song.copy(song = cachedSong.song.song.copy(dateDownload = now)))
-                } else {
-                    cachedSong
-                }
-            }
-
+            // Música em cache não é download: gravar `dateDownload` aqui a punha entre as baixadas.
             _cachedSongs.value =
-                updatedSongs
+                evaluatedSongs
                     .filter { !hideExplicit || !it.song.song.explicit }
                     .filter { it.song.artists.none { artist -> artist.blockedAt != null } }
-                    .sortedByDescending { it.song.song.dateDownload }
+                    .sortedByDescending { it.lastUsedAtMs }
         }
 
         fun removeSongFromCache(songId: String) {

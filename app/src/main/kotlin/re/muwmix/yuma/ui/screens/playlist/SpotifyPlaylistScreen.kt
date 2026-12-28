@@ -37,6 +37,7 @@ import re.muwmix.yuma.download.KeptPlaylists
 import re.muwmix.yuma.download.PlaylistDownloadCoordinator
 import re.muwmix.yuma.download.PlaylistDownloadFormat
 import re.muwmix.yuma.download.PlaylistDownloadPhase
+import re.muwmix.yuma.download.PlaylistDownloadProgressCalculator
 import re.muwmix.yuma.download.shortBadgeLabel
 import re.muwmix.yuma.extensions.togglePlayPause
 import re.muwmix.yuma.models.MediaMetadata
@@ -141,12 +142,11 @@ fun SpotifyPlaylistScreen(
         }
     }
 
-    var announcedJob by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(downloadJob?.phase, downloadJob?.startedAtMs) {
         val job = downloadJob ?: return@LaunchedEffect
-        if (job.phase != PlaylistDownloadPhase.QUEUED || announcedJob == job.startedAtMs) return@LaunchedEffect
-        announcedJob = job.startedAtMs
+        if (job.phase != PlaylistDownloadPhase.QUEUED || !PlaylistDownloadCoordinator.claimAnnouncement(job)) return@LaunchedEffect
         val queued = job.trackedIds.size - job.alreadyQueued
+        if (queued == 0 && job.notFound == 0) return@LaunchedEffect
         val message = buildString {
             append(
                 if (job.notFound == 0) {
@@ -385,10 +385,10 @@ fun SpotifyPlaylistScreen(
             }
         }
 
-        state.errorMessage?.let { error ->
+        if (state.errorMessage != null) {
             item(key = "error") {
                 ZeroStatePanel(
-                    title = error,
+                    title = stringResource(R.string.state_error_title),
                     iconRes = R.drawable.error,
                     message = stringResource(R.string.state_error_hint),
                     kind = ZeroStateKind.Error,
@@ -463,6 +463,10 @@ fun SpotifyPlaylistScreen(
             DownloadFormatSheet(
                 name = currentPlaylist.name,
                 trackCount = tracks.distinctBy { it.id }.size,
+                totalSeconds =
+                    PlaylistDownloadProgressCalculator.totalSeconds(
+                        tracks.distinctBy { it.id }.map { it.durationMs / 1000 },
+                    ),
                 target = DownloadFormatTarget.Playlist,
                 canDownloadFlac = canDownloadFlac,
                 initialFormat = savedFormat,

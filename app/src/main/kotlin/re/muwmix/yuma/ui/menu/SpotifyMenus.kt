@@ -200,6 +200,7 @@ fun SpotifyTrackMenu(
     if (showDownloadFormatDialog) {
         SingleTrackFormatDialog(
             trackTitle = track.name,
+            durationSeconds = track.durationMs / 1000,
             onDismiss = { showDownloadFormatDialog = false },
             onConfirm = { chosenFormat ->
                 showDownloadFormatDialog = false
@@ -323,7 +324,7 @@ fun SpotifyTrackMenu(
                         // pode ser removida (FLAC/MP3 do Qobuz e/ou cópia do YouTube Music).
                         add(
                             NewAction(
-                                icon = { MenuActionIcon(R.drawable.delete) },
+                                icon = { MenuActionIcon(R.drawable.delete, tint = MaterialTheme.colorScheme.error) },
                                 text = stringResource(R.string.remove_download),
                                 onClick = {
                                     onDismiss()
@@ -945,12 +946,15 @@ private fun SpotifyMenuHeader(
 }
 
 @Composable
-private fun MenuActionIcon(resId: Int) {
+private fun MenuActionIcon(
+    resId: Int,
+    tint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+) {
     Icon(
         painter = painterResource(resId),
         contentDescription = null,
         modifier = Modifier.size(28.dp),
-        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        tint = tint,
     )
 }
 

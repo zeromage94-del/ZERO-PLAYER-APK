@@ -506,6 +506,24 @@ class CachePlaylistViewModelTest {
     }
 
     @Test
+    fun testCachedSongKeepsItsDownloadDateAndReportsLastUse() {
+        val mediaId = "streamedTrack"
+        val song = Song(song = SongEntity(id = mediaId, title = "Title"), artists = emptyList())
+        val ytKey = ytStreamCacheKey(mediaId)
+        val playerCache = mockk<Cache>(relaxed = true)
+        val downloadCache = mockk<Cache>(relaxed = true)
+        every { playerCache.getCachedSpans(ytKey) } returns TreeSet<CacheSpan>().apply {
+            add(CacheSpan(ytKey, 0L, 4_000L, 100L, java.io.File("a")))
+            add(CacheSpan(ytKey, 4_000L, 6_000L, 300L, java.io.File("b")))
+        }
+
+        val cached = evaluateEligibleCachedSong(song, playerCache, downloadCache, storedYtLength = 10_000L)
+
+        assertEquals(300L, cached?.lastUsedAtMs)
+        assertNull(cached?.song?.song?.dateDownload)
+    }
+
+    @Test
     fun testGenuineCompletedUserDownloadExcluded() {
         val mediaId = "downloadedTrack"
         val song = Song(song = SongEntity(id = mediaId, title = "Title"), artists = emptyList())

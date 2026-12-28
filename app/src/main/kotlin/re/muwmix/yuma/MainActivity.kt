@@ -77,6 +77,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         musicServiceBinding.onStart()
+        downloadUtil.resumeWaitingDownloads()
     }
 
     override fun onResume() {

@@ -19,4 +19,6 @@ interface FlacDownloaderEntryPoint {
     fun downloadUtil(): DownloadUtil
 
     fun localSongScanner(): LocalSongScanner
+
+    fun qobuzDownloadLibrary(): QobuzDownloadLibrary
 }

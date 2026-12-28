@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -20,8 +21,10 @@ import androidx.media3.exoplayer.offline.DownloadRequest
 import androidx.media3.exoplayer.offline.DownloadService
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 import re.muwmix.yuma.R
 import re.muwmix.yuma.constants.FlacDownloadQualityKey
 import re.muwmix.yuma.constants.FlacQuality
@@ -29,6 +32,7 @@ import re.muwmix.yuma.download.DownloadDestinationTracker
 import re.muwmix.yuma.download.FlacDownloader
 import re.muwmix.yuma.download.PlaylistDownloadFormat
 import re.muwmix.yuma.download.PlaylistDownloadProgressCalculator
+import re.muwmix.yuma.download.loadFlacBytesPerSecond
 import re.muwmix.yuma.playback.ExoDownloadService
 import re.muwmix.yuma.ui.component.rememberHasLocalFlac
 import re.muwmix.yuma.ui.main.LocalDownloadUtil
@@ -69,6 +73,9 @@ private fun FlacDownloadRow(
     val openRoute = LocalOpenRoute.current
     val hasFlac = rememberCanDownloadFlac()
     val quality by rememberEnumPreference(FlacDownloadQualityKey, FlacQuality.HI_RES)
+    val flacBytesPerSecond by produceState<Long?>(initialValue = null, quality) {
+        value = withContext(Dispatchers.IO) { loadFlacBytesPerSecond(context, quality) }
+    }
     val workInfos by remember(state.trackUrl) {
         WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow("flac_download_${state.trackUrl}")
     }.collectAsStateWithLifecycle(emptyList())
@@ -118,7 +125,7 @@ private fun FlacDownloadRow(
         hasFlac ->
             CompactMenuRow(
                 title = stringResource(R.string.playlist_format_flac_title),
-                subtitle = stringResource(R.string.playlist_format_flac_desc, estimatedSize(PlaylistDownloadFormat.FLAC, quality)),
+                subtitle = stringResource(R.string.playlist_format_flac_desc, estimatedSize(PlaylistDownloadFormat.FLAC, state.durationMs, quality, flacBytesPerSecond)),
                 iconResId = R.drawable.download,
                 onClick = {
                     FlacDownloader.downloadFlac(
@@ -190,7 +197,7 @@ private fun YoutubeDownloadRow(state: PlayerUiState) {
         else ->
             CompactMenuRow(
                 title = stringResource(R.string.playlist_format_youtube_title),
-                subtitle = stringResource(R.string.playlist_format_youtube_desc, estimatedSize(PlaylistDownloadFormat.YOUTUBE)),
+                subtitle = stringResource(R.string.playlist_format_youtube_desc, estimatedSize(PlaylistDownloadFormat.YOUTUBE, state.durationMs)),
                 iconResId = R.drawable.download,
                 onClick = {
                     DownloadDestinationTracker.recordSingleTrack(
@@ -227,8 +234,16 @@ private fun DownloadProgress() {
 
 private fun estimatedSize(
     format: PlaylistDownloadFormat,
+    durationMs: Long,
     quality: FlacQuality = FlacQuality.CD,
+    flacBytesPerSecond: Long? = null,
 ): String =
     PlaylistDownloadProgressCalculator.formatBytes(
-        PlaylistDownloadProgressCalculator.estimatePlaylistBytes(trackCount = 1, format = format, flacQuality = quality),
+        PlaylistDownloadProgressCalculator.estimatePlaylistBytes(
+            trackCount = 1,
+            format = format,
+            flacQuality = quality,
+            totalSeconds = PlaylistDownloadProgressCalculator.totalSeconds(listOf((durationMs / 1000).toInt())),
+            flacBytesPerSecond = flacBytesPerSecond,
+        ),
     )

@@ -115,6 +115,12 @@ object PlaylistDownloadCoordinator {
 
     private fun persistAsync(appContext: Context) = saver.request(appContext)
 
+    private val announced = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    /** true uma única vez por pedido feito nesta abertura do app: voltar à playlist não repete o aviso da fila. */
+    fun claimAnnouncement(job: PlaylistDownloadJob): Boolean =
+        !job.restored && announced.add("${job.playlistId}:${job.startedAtMs}")
+
     /** false = já tem um pedido identificando esta playlist. */
     fun start(
         context: Context,

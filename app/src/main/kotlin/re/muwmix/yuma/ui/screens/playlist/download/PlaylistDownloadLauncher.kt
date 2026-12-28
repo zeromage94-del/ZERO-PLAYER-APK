@@ -34,6 +34,7 @@ import re.muwmix.yuma.download.FlacDownloader
 import re.muwmix.yuma.download.PlaylistDownloadCoordinator
 import re.muwmix.yuma.download.PlaylistDownloadFormat
 import re.muwmix.yuma.download.PlaylistDownloadFormatOptions
+import re.muwmix.yuma.download.PlaylistDownloadProgressCalculator
 import re.muwmix.yuma.download.shortBadgeLabel
 import re.muwmix.yuma.innertube.utils.completed
 import re.muwmix.yuma.models.MediaMetadata
@@ -149,9 +150,11 @@ fun PlaylistDownloadLauncherDialogs(
     }
 
     val request = state.request ?: return
+    val distinctSeeds = remember(request) { request.seeds.distinctBy { it.key } }
     DownloadFormatSheet(
         name = request.name,
-        trackCount = request.seeds.distinctBy { it.key }.size,
+        trackCount = distinctSeeds.size,
+        totalSeconds = PlaylistDownloadProgressCalculator.totalSeconds(distinctSeeds.map { it.durationSeconds }),
         target =
             when {
                 request.jobId.startsWith("album:") || request.jobId.startsWith("spotify_album:") -> DownloadFormatTarget.Album
@@ -328,6 +331,7 @@ suspend fun enqueueSingleSpotifyTrackDownload(
 @Composable
 fun SingleTrackFormatDialog(
     trackTitle: String,
+    durationSeconds: Int,
     onDismiss: () -> Unit,
     onConfirm: (PlaylistDownloadFormat) -> Unit,
 ) {
@@ -339,6 +343,7 @@ fun SingleTrackFormatDialog(
     DownloadFormatSheet(
         name = trackTitle,
         trackCount = 1,
+        totalSeconds = PlaylistDownloadProgressCalculator.totalSeconds(listOf(durationSeconds)),
         target = DownloadFormatTarget.Track,
         canDownloadFlac = canDownloadQobuz,
         initialFormat = PlaylistDownloadFormatOptions.fromSavedName(savedFormatName, canDownloadQobuz),

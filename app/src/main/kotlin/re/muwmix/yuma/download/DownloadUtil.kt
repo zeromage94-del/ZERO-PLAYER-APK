@@ -720,6 +720,28 @@ class DownloadUtil
 
         fun getDownload(songId: String): Flow<Download?> = downloads.map { it[songId] }.distinctUntilChanged()
 
+        /**
+         * Solta a fila que ficou parada. O [DownloadManager] nasce pausado e quem o solta é o serviço de download,
+         * que o Android não religa depois de "Forçar parada": sem isto a fila só andava quando a pessoa pedia outra
+         * música. Chamar com o app aberto, na thread principal.
+         */
+        fun resumeWaitingDownloads() {
+            if (!downloadManager.isInitialized) {
+                downloadManager.addListener(
+                    object : DownloadManager.Listener {
+                        override fun onInitialized(downloadManager: DownloadManager) {
+                            downloadManager.removeListener(this)
+                            resumeWaitingDownloads()
+                        }
+                    },
+                )
+                return
+            }
+            if (!downloadManager.downloadsPaused || downloadManager.currentDownloads.none { it.state == Download.STATE_QUEUED }) return
+            runCatching { DownloadService.start(context, ExoDownloadService::class.java) }
+                .onFailure { Timber.tag(TAG).w(it, "Could not resume the waiting downloads") }
+        }
+
         private fun Download.toProgressSnapshot(): Download {
             val progressSnapshot =
                 DownloadProgress().apply {
