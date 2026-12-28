@@ -47,6 +47,7 @@ class MonochromeWebCheckActivity : ComponentActivity() {
         val url: String,
         val tokenField: String,
         val deferred: CompletableDeferred<String?>,
+        val started: CompletableDeferred<Unit> = CompletableDeferred(),
     )
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -91,6 +92,7 @@ class MonochromeWebCheckActivity : ComponentActivity() {
         }
         request = currentRequest
         activeActivity = this
+        currentRequest.started.complete(Unit)
         startedAtMs = SystemClock.elapsedRealtime()
         configureSystemBars()
 

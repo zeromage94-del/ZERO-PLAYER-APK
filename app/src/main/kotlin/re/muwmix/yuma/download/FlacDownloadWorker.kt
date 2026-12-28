@@ -98,6 +98,7 @@ class FlacDownloadWorker(
             val quality: FlacQuality,
             val entryPoint: FlacDownloaderEntryPoint,
             val lowerQuality: ExistingFlac?,
+            val requestedFormatId: Int? = null,
         ) : Preparation
     }
 
@@ -440,8 +441,10 @@ class FlacDownloadWorker(
             }
 
         val folderAlbum = FlacDownloader.folderAlbumName(album, song.song.albumName)
+        val requestedFormatId = inputData.getInt(FlacDownloader.KEY_FORMAT_ID, -1).takeIf { it > 0 }
         val quality =
-            context.dataStore.getAsync(FlacDownloadQualityKey, FlacQuality.HI_RES.name).toEnum(FlacQuality.HI_RES)
+            requestedFormatId?.let { fid -> FlacQuality.entries.firstOrNull { it.streamQuality == fid } }
+                ?: context.dataStore.getAsync(FlacDownloadQualityKey, FlacQuality.HI_RES.name).toEnum(FlacQuality.HI_RES)
         val keepExisting16Bit = context.dataStore.getAsync(KeepExisting16BitFlacKey, true)
         val requestedBits = if (quality == FlacQuality.CD || keepExisting16Bit) 16 else 24
 
@@ -526,7 +529,7 @@ class FlacDownloadWorker(
                     lowerQuality = ExistingFlac(found.bytes, found.info, found.uri)
                 }
         }
-        return Preparation.Ready(song, target, quality, entryPoint, lowerQuality)
+        return Preparation.Ready(song, target, quality, entryPoint, lowerQuality, requestedFormatId)
     }
 
     private fun withKnownIsrc(
@@ -578,7 +581,12 @@ class FlacDownloadWorker(
                 return it
             }
         }
-        return resolver.resolveForDownload(prepared.song, prepared.quality)
+        val explicitFormatId = prepared.requestedFormatId
+        return if (explicitFormatId != null) {
+            resolver.resolveFormatForDownload(prepared.song, explicitFormatId)
+        } else {
+            resolver.resolveForDownload(prepared.song, prepared.quality)
+        }
     }
 
     private suspend fun downloadPhaseWithPermit(
@@ -659,7 +667,9 @@ class FlacDownloadWorker(
         val tmpDir =
             (prepared.target as? AlbumFolder.FileFolder)?.dir
                 ?: File(context.externalCacheDir ?: context.cacheDir, "flac_download").apply { mkdirs() }
-        val tmp = File(tmpDir, ".${id}.part")
+        // Nome determinístico por songId (e não pelo UUID do WorkRequest) para que Pausar/Retomar
+        // reaproveite o mesmo .part/.part.meta sem recomeçar do zero nem vazar arquivos órfãos.
+        val tmp = File(tmpDir, partFileNameFor(song.song.id))
         if (cdQualityFallback) ParallelRangeState.deleteTempAndMeta(tmp)
         if (tmp.exists() && (System.currentTimeMillis() - tmp.lastModified() > PART_RESUME_MAX_AGE_MS || tmp.length() == 0L)) {
             ParallelRangeState.deleteTempAndMeta(tmp)
@@ -672,7 +682,7 @@ class FlacDownloadWorker(
                 sampleRateHz = streamUrl.sampleRateHz,
                 origin = streamUrl.origin,
             )
-        val resolvedCoverUrl = streamUrl.coverArtUrl ?: song.song.thumbnailUrl
+        val coverCandidates = listOfNotNull(streamUrl.coverArtUrl, song.song.thumbnailUrl).distinct()
         val primaryArtist = song.artists.map { it.name }.firstOrNull { it.isNotBlank() } ?: artist
         val lastWorkerFgNs = AtomicLong(System.nanoTime())
         val rangeDownloader =
@@ -695,7 +705,7 @@ class FlacDownloadWorker(
         return try {
             val (transfer, prefetchedCover, prefetchedLyrics) =
                 coroutineScope {
-                    val coverDeferred = async(FlacDownloadDispatcher) { rangeDownloader.fetchCover(resolvedCoverUrl, coverCache) }
+                    val coverDeferred = async(FlacDownloadDispatcher) { rangeDownloader.fetchCoverFromCandidates(coverCandidates, coverCache) }
                     val lyricsDeferred =
                         async(FlacDownloadDispatcher) {
                             FlacLyricsSidecar.fetchLyrics(
@@ -993,6 +1003,16 @@ class FlacDownloadWorker(
         internal fun parallelChunksFor(totalBytes: Long): Int = FlacRangeDownloader.parallelChunksFor(totalBytes)
 
         internal fun parallelSegmentsFor(totalBytes: Long): Int = FlacRangeDownloader.parallelSegmentsFor(totalBytes)
+
+        internal fun partFileNameFor(songId: String): String {
+            val clean = songId.replace(Regex("[^A-Za-z0-9._-]"), "_")
+            val hash = songId.hashCode().toUInt().toString(16)
+            return if (clean.isNotEmpty() && clean == songId && clean.length <= 64) {
+                ".$clean.part"
+            } else {
+                ".${clean.take(48).ifBlank { "track" }}_$hash.part"
+            }
+        }
 
         internal val httpClient: OkHttpClient by lazy {
             re.muwmix.yuma.innertube.network.SharedHttpClient.newBuilder()

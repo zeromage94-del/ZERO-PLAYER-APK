@@ -112,7 +112,7 @@ internal fun MusicService.buildResolvedFlacDataSpec(
     explicitKey: String? = null,
 ): DataSpec {
     val headers = mutableMapOf<String, String>()
-    if (streamUrl.origin in QobuzOrigins) {
+    if (streamUrl.origin in QobuzOrigins || streamUrl.origin.startsWith("community:")) {
         headers["User-Agent"] =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
     }

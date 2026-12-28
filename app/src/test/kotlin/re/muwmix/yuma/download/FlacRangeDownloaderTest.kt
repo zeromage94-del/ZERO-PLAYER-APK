@@ -443,4 +443,33 @@ class FlacRangeDownloaderTest {
         assertEquals(12_000L, parseRetryAfterMs("12"))
         assertEquals(30_000L, parseRetryAfterMs("120", maxMs = 30_000L))
     }
+
+    @Test
+    fun fetchCoverFromCandidatesFallsBackWhenFirstUrlFails() = runBlocking {
+        val validJpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte()) + ByteArray(32)
+        server.createContext("/cover-404.jpg") { ex ->
+            ex.sendResponseHeaders(404, -1)
+            ex.close()
+        }
+        server.createContext("/cover-ok.jpg") { ex ->
+            ex.sendResponseHeaders(200, validJpeg.size.toLong())
+            ex.responseBody.use { it.write(validJpeg) }
+        }
+        val downloader = FlacRangeDownloader(httpClient = client, dispatcher = Dispatchers.IO, delayFn = {})
+
+        val bytes = downloader.fetchCoverFromCandidates(listOf("$baseUrl/cover-404.jpg", "$baseUrl/cover-ok.jpg"))
+
+        assertArrayEquals(validJpeg, bytes)
+        assertEquals("https://lh3.googleusercontent.com/abc=w1200-h1200", downloader.normalizeCoverUrl("https://lh3.googleusercontent.com/abc=w120-h120-l90-rj"))
+        assertEquals("https://yt3.ggpht.com/xyz=s1200", downloader.normalizeCoverUrl("https://yt3.ggpht.com/xyz=s192-c-k-c0x00ffffff-no-rj"))
+    }
+
+    @Test
+    fun partFileNameForSongIdIsDeterministicAndSafe() {
+        assertEquals(".fJ9rUzIMcZQ.part", FlacDownloadWorker.partFileNameFor("fJ9rUzIMcZQ"))
+        val spotifyPart = FlacDownloadWorker.partFileNameFor("spotify:3n3Ppam7vgaVa1iaRUc9Lp")
+        assertEquals(spotifyPart, FlacDownloadWorker.partFileNameFor("spotify:3n3Ppam7vgaVa1iaRUc9Lp"))
+        assertFalse(spotifyPart.contains(':'))
+        assertTrue(spotifyPart.startsWith(".") && spotifyPart.endsWith(".part"))
+    }
 }

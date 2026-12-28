@@ -3,6 +3,8 @@ package re.muwmix.yuma.lossless
 import android.content.Context
 import re.muwmix.yuma.constants.EnableLosslessKey
 import re.muwmix.yuma.constants.EnableQobuzKey
+import re.muwmix.yuma.constants.PlaybackSource
+import re.muwmix.yuma.constants.PlaybackSourceKey
 import re.muwmix.yuma.constants.QobuzAppIdKey
 import re.muwmix.yuma.constants.QobuzAppSecretKey
 import re.muwmix.yuma.constants.QobuzUserAuthTokenKey
@@ -12,7 +14,9 @@ import re.muwmix.yuma.utils.getAsync
 
 class FlacConfigImpl(private val context: Context) : FlacConfig {
     override suspend fun qbdlxEnabled(): Boolean {
-        return context.dataStore.getAsync(EnableLosslessKey, true)
+        val flag = context.dataStore.getAsync(EnableLosslessKey, false)
+        if (flag) return true
+        return context.dataStore.getAsync(PlaybackSourceKey, PlaybackSource.YT_MUSIC.name) == PlaybackSource.FLAC.name
     }
 
     override suspend fun qobuzEnabled(): Boolean {

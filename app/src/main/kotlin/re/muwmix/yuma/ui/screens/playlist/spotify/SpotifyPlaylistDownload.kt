@@ -26,6 +26,8 @@ import re.muwmix.yuma.constants.EnableCommunityLosslessKey
 import re.muwmix.yuma.constants.EnableQobuzKey
 import re.muwmix.yuma.constants.MonochromeSessionExpiresKey
 import re.muwmix.yuma.constants.MonochromeSessionTokenKey
+import re.muwmix.yuma.constants.QobuzAppIdKey
+import re.muwmix.yuma.constants.QobuzAppSecretKey
 import re.muwmix.yuma.constants.QobuzUserAuthTokenKey
 import re.muwmix.yuma.db.MusicDatabase
 import re.muwmix.yuma.db.entities.SpotifyMatchEntity
@@ -38,7 +40,10 @@ import re.muwmix.yuma.download.PlaylistDownloadFormat
 import re.muwmix.yuma.download.SafDirectoryManager
 import re.muwmix.yuma.flaccore.community.CommunityBackend
 import re.muwmix.yuma.flaccore.community.CommunityLosslessSource
+import re.muwmix.yuma.lossless.FlacKvStoreImpl
 import re.muwmix.yuma.lossless.MonochromeWebCheckImpl
+import re.muwmix.yuma.lossless.QobuzAccount
+import re.muwmix.yuma.lossless.qobuzAccountOf
 import re.muwmix.yuma.models.MediaMetadata
 import re.muwmix.yuma.playback.ExoDownloadService
 import re.muwmix.yuma.playback.resolvers.LocalAudioIndex
@@ -454,7 +459,20 @@ object SpotifyPlaylistDownload {
             val communityEnabled = appContext.dataStore.getAsync(EnableCommunityLosslessKey, DefaultCommunityLossless)
             if (!communityEnabled) return
             val qobuzEnabled = appContext.dataStore.getAsync(EnableQobuzKey, true)
-            val qobuzReady = qobuzEnabled && appContext.dataStore.getAsync(QobuzUserAuthTokenKey, "").isNotBlank()
+            val qobuzAccount =
+                qobuzAccountOf(
+                    pasted = listOf(
+                        appContext.dataStore.getAsync(QobuzAppIdKey, ""),
+                        appContext.dataStore.getAsync(QobuzAppSecretKey, ""),
+                        appContext.dataStore.getAsync(QobuzUserAuthTokenKey, ""),
+                    ),
+                    emailLogin = listOf(
+                        appContext.dataStore.getAsync(FlacKvStoreImpl.EmailLoginAppIdKey, ""),
+                        appContext.dataStore.getAsync(FlacKvStoreImpl.EmailLoginAppSecretKey, ""),
+                        appContext.dataStore.getAsync(FlacKvStoreImpl.EmailLoginTokenKey, ""),
+                    ),
+                )
+            val qobuzReady = qobuzEnabled && qobuzAccount != QobuzAccount.None
             if (qobuzReady) return
             val backend = CommunityBackend.fromId(appContext.dataStore.getAsync(CommunityLosslessBackendKey, CommunityBackend.AUTO.id))
             val usesMono = backend == CommunityBackend.AUTO || backend == CommunityBackend.MONOCHROME

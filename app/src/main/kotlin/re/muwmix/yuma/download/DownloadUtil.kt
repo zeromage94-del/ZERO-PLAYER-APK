@@ -141,6 +141,7 @@ class DownloadUtil
         @DownloadCache val downloadCache: Cache,
         @PlayerCache val playerCache: Cache,
         private val qbdlxSource: dagger.Lazy<QbdlxQobuzSource>,
+        private val communitySource: dagger.Lazy<re.muwmix.yuma.flaccore.community.CommunityLosslessSource>,
     ) {
         private val connectivityManager = context.getSystemService<ConnectivityManager>()!!
         private val downloadScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -156,7 +157,17 @@ class DownloadUtil
         private val mediaOkHttpClient: OkHttpClient by lazy {
             re.muwmix.yuma.innertube.network.SharedHttpClient
                 .newBuilder()
-                .proxy(YouTube.streamOkHttpProxy)
+                .proxySelector(
+                    object : java.net.ProxySelector() {
+                        override fun select(uri: java.net.URI?): List<java.net.Proxy> = listOf(YouTube.streamOkHttpProxy)
+
+                        override fun connectFailed(
+                            uri: java.net.URI?,
+                            sa: java.net.SocketAddress?,
+                            ioe: java.io.IOException?,
+                        ) = Unit
+                    },
+                )
                 .proxyAuthenticator(ProxyAuth.proxyAuthenticator)
                 .followRedirects(true)
                 .followSslRedirects(true)
@@ -980,7 +991,7 @@ class DownloadUtil
             reason: DownloadFailureReason,
         ): Boolean {
             return try {
-                val enabled = qbdlxSource.get().isEnabledForStreaming()
+                val enabled = qbdlxSource.get().isEnabledForStreaming() || communitySource.get().isEnabled()
                 if (!DownloadFallbackPolicy.shouldFallbackYouTubeToQobuz(reason, allowFallback = true, qobuzEnabled = enabled)) {
                     return false
                 }
@@ -992,9 +1003,10 @@ class DownloadUtil
                         ?: placeholderMeta?.artists?.mapNotNull { it.name.takeIf(String::isNotBlank) }?.joinToString(", ")?.takeIf { it.isNotBlank() }
                         ?: return false
                 val album = dbSong?.song?.albumName.orEmpty().ifBlank { placeholderMeta?.album?.title.orEmpty() }
+                val isrc = dbSong?.song?.isrc?.takeIf(String::isNotBlank)
 
                 Timber.tag(TAG).w(
-                    "Fallback YouTube Music -> Qobuz para '%s' (id=%s, motivo=%s)",
+                    "Fallback YouTube Music -> FLAC para '%s' (id=%s, motivo=%s)",
                     title,
                     downloadId,
                     reason,
@@ -1006,6 +1018,7 @@ class DownloadUtil
                     artist = artist,
                     album = album,
                     allowFallback = false,
+                    isrc = isrc,
                 )
                 synchronized(batchLock) {
                     batchFailedIds.remove(downloadId)

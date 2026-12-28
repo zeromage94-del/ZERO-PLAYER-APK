@@ -900,7 +900,17 @@ class CommunityLosslessSource(
         synchronized(searchCacheLock) {
             searchCache[cacheKey]?.let { return it }
         }
-        for (term in query.searchTerms().take(2)) {
+        // O /search/tracks do Monochrome não indexa ISRC: gastar a primeira tentativa nele devolve faixas aleatórias
+        // e impede tentar o artista principal / título limpo. Mantemos o ISRC no scorer (QobuzCandidateMatcher).
+        val searchTerms =
+            if (backend == CommunityBackend.MONOCHROME) {
+                query.searchTerms().filterNot { term ->
+                    !query.isrc.isNullOrBlank() && term.equals(query.isrc.trim(), ignoreCase = true)
+                }.take(3)
+            } else {
+                query.searchTerms().take(3)
+            }
+        for (term in searchTerms) {
             val candidates = searchFn(term)
             val best = candidates
                 .map { cand ->

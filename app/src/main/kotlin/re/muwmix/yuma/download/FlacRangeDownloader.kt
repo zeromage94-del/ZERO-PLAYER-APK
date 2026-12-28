@@ -5,7 +5,11 @@
 
 package re.muwmix.yuma.download
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.util.LruCache
+import java.io.ByteArrayOutputStream
+import re.muwmix.yuma.app.init.youTubeMaxresFallbackUrl
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
@@ -431,28 +435,84 @@ internal class FlacRangeDownloader(
         }
     }
 
+    suspend fun fetchCoverFromCandidates(
+        urls: List<String?>,
+        coverCache: LruCache<String, ByteArray>? = null,
+    ): ByteArray? {
+        for (candidate in urls.asSequence().mapNotNull { it?.trim()?.takeIf(String::isNotBlank) }.distinct()) {
+            fetchCover(candidate, coverCache)?.let { return it }
+        }
+        return null
+    }
+
     suspend fun fetchCover(
         url: String?,
         coverCache: LruCache<String, ByteArray>? = null,
     ): ByteArray? {
         if (url.isNullOrBlank() || !url.startsWith("http")) return null
-        val big = url.replace(Regex("=w\\d+-h\\d+[^/]*$"), "=w1200-h1200")
+        val big = normalizeCoverUrl(url)
         coverCache?.get(big)?.let { return it }
-        return try {
-            val req = Request.Builder().url(big).build()
-            httpClient.executeCancellable(req) { resp ->
-                if (!resp.isSuccessful) return@executeCancellable null
-                val bytes = resp.body.bytes()
-                val valid = bytes.takeIf { it.size in 1..(8 * 1024 * 1024) && FlacMetadataWriter.imageMime(it) != null }
-                if (valid != null) coverCache?.put(big, valid)
-                valid
+        val candidates = listOfNotNull(big, youTubeMaxresFallbackUrl(big)).distinct()
+        for (candidate in candidates) {
+            val fetched =
+                try {
+                    val req =
+                        Request.Builder()
+                            .url(candidate)
+                            .header("User-Agent", DOWNLOAD_USER_AGENT)
+                            .build()
+                    httpClient.executeCancellable(req) { resp ->
+                        if (!resp.isSuccessful) return@executeCancellable null
+                        val raw = resp.body.bytes()
+                        if (raw.isEmpty() || raw.size > MAX_COVER_BYTES) return@executeCancellable null
+                        val normalized = normalizeCoverBytes(raw) ?: return@executeCancellable null
+                        normalized.takeIf { it.size in 1..MAX_COVER_BYTES && FlacMetadataWriter.imageMime(it) != null }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }
+            if (fetched != null) {
+                coverCache?.put(big, fetched)
+                return fetched
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            null
         }
+        return null
     }
+
+    internal fun normalizeCoverUrl(url: String): String =
+        when {
+            COVER_WH_PARAM_REGEX.containsMatchIn(url) -> url.replace(COVER_WH_PARAM_REGEX, "=w1200-h1200")
+            COVER_S_PARAM_REGEX.containsMatchIn(url) -> url.replace(COVER_S_PARAM_REGEX, "=s1200")
+            else -> url
+        }
+
+    private fun normalizeCoverBytes(raw: ByteArray): ByteArray? {
+        if (FlacMetadataWriter.imageMime(raw) != null) return raw
+        if (!isWebpBytes(raw)) return null
+        return runCatching {
+            val bitmap = BitmapFactory.decodeByteArray(raw, 0, raw.size) ?: return@runCatching null
+            try {
+                ByteArrayOutputStream().use { out ->
+                    if (bitmap.compress(Bitmap.CompressFormat.JPEG, 92, out)) out.toByteArray() else null
+                }
+            } finally {
+                bitmap.recycle()
+            }
+        }.getOrNull()
+    }
+
+    private fun isWebpBytes(data: ByteArray): Boolean =
+        data.size >= 12 &&
+            data[0] == 'R'.code.toByte() &&
+            data[1] == 'I'.code.toByte() &&
+            data[2] == 'F'.code.toByte() &&
+            data[3] == 'F'.code.toByte() &&
+            data[8] == 'W'.code.toByte() &&
+            data[9] == 'E'.code.toByte() &&
+            data[10] == 'B'.code.toByte() &&
+            data[11] == 'P'.code.toByte()
 
     private suspend fun copyWithProgress(
         input: InputStream,
@@ -491,6 +551,9 @@ internal class FlacRangeDownloader(
 
     companion object {
         private const val LOG_TAG = "FlacDownloadWorker"
+        private const val MAX_COVER_BYTES = 8 * 1024 * 1024
+        private val COVER_WH_PARAM_REGEX = Regex("=w\\d+-h\\d+[^/]*$")
+        private val COVER_S_PARAM_REGEX = Regex("=s\\d+[^/]*$")
         const val MAX_INTERNAL_RETRIES = 4
         const val DOWNLOAD_USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"

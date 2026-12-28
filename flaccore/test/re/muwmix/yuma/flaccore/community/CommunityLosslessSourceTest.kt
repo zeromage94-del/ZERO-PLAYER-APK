@@ -634,4 +634,48 @@ class CommunityLosslessSourceTest {
         assertNull(result)
         assertEquals(0, server.requestCount)
     }
+
+    @Test
+    fun `monochrome skips raw ISRC query term and searches by artist and title`() = runTest {
+        val searchBody = """
+            {
+              "tracks": [
+                {
+                  "id": "mono_bohemian",
+                  "title": "Bohemian Rhapsody",
+                  "artist": "Queen",
+                  "duration": 354,
+                  "isrc": "GBAYE0601498"
+                }
+              ]
+            }
+        """.trimIndent()
+        server.enqueue(MockResponse().setResponseCode(200).setBody(searchBody))
+        server.enqueue(flacHeaderResponse(sampleRateHz = 44_100, bitsPerSample = 16))
+
+        val baseUrl = server.url("").toString().trimEnd('/')
+        val source = CommunityLosslessSource(
+            httpClient = client,
+            config = config(
+                backend = CommunityBackend.MONOCHROME,
+                monochromeSessionToken = "sess_123",
+                monochromeSessionExpiresSec = System.currentTimeMillis() / 1000L + 3600L,
+            ),
+            rateLimiter = AggregatorRateLimiter(),
+            baseUrlOverrides = mapOf(CommunityBackend.MONOCHROME to baseUrl),
+        )
+        val result = source.resolveForDownload(
+            TrackQuery(
+                artist = "Queen",
+                title = "Bohemian Rhapsody",
+                isrc = "GBAYE0601498",
+                durationMs = 354_000L,
+            ),
+            requestedQuality = 27,
+        )
+
+        assertNotNull(result)
+        val searchReq = server.takeRequest()
+        assertEquals("Queen Bohemian Rhapsody", searchReq.requestUrl?.queryParameter("q"))
+    }
 }
