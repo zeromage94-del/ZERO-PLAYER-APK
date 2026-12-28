@@ -56,14 +56,18 @@ class YouTubeQueue(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (fallbackItems.size <= 1) throw e
-                Timber.tag(TAG).w(e, "YouTube.next failed; playing the %d songs already on screen", fallbackItems.size)
-                return fallbackStatus()
+                val known = knownSongsStatus() ?: throw e
+                Timber.tag(TAG).w(e, "YouTube.next failed; playing the %d song(s) already known", known.items.size)
+                return known
             }
         val items = nextResult.items.map { it.toMediaItem() }
         if (items.size <= 1 && fallbackItems.size > 1) {
             Timber.tag(TAG).w("YouTube.next returned %d item(s); playing the %d songs already on screen", items.size, fallbackItems.size)
             return fallbackStatus()
+        }
+        // An answer without the queue panel has no songs: an empty status would stop the clicked song.
+        if (items.isEmpty()) {
+            knownSongsStatus()?.let { return it }
         }
         endpoint = nextResult.endpoint
         continuation = nextResult.continuation
@@ -73,6 +77,14 @@ class YouTubeQueue(
             mediaItemIndex = nextResult.currentIndex ?: 0,
             originRoute = endpoint.playlistId?.let { "online_playlist/$it" },
         )
+    }
+
+    /** What can play without YouTube's queue: the songs on screen or, failing that, the clicked one. */
+    internal fun knownSongsStatus(): Queue.Status? {
+        if (fallbackItems.size > 1) return fallbackStatus()
+        val clicked = preloadItem ?: return null
+        continuation = null
+        return Queue.Status(title = fallbackTitle, items = listOf(clicked.toMediaItem()), mediaItemIndex = 0)
     }
 
     private fun fallbackStatus(): Queue.Status {
