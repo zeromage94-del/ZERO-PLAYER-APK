@@ -40,6 +40,7 @@ fun ArtistMenu(
 
     ArtistListItem(
         artist = artist,
+        modifier = Modifier.alignMenuHeader(),
         badges = {},
         trailingContent = {},
     )

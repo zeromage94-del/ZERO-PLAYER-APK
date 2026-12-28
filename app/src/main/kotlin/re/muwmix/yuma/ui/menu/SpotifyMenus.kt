@@ -921,7 +921,7 @@ private fun SpotifyMenuHeader(
     Surface(
         shape = RoundedCornerShape(28.dp),
         color = Color.Transparent,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.alignMenuHeader().fillMaxWidth(),
     ) {
         ListItem(
             title = title,

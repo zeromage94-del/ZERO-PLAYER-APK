@@ -40,6 +40,7 @@ fun YouTubeArtistMenu(
 
     YouTubeListItem(
         item = artist,
+        modifier = Modifier.alignMenuHeader(),
         trailingContent = {},
     )
 

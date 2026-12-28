@@ -64,10 +64,7 @@ internal fun AboutSectionHeader(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         letterSpacing = MaterialTheme.typography.labelSmall.letterSpacing,
         modifier =
-            modifier.padding(
-                horizontal = SettingsDimensions.SectionHeaderHorizontalPadding,
-                vertical = SettingsDimensions.SectionHeaderBottomPadding,
-            ),
+            modifier.padding(vertical = SettingsDimensions.SectionHeaderBottomPadding),
     )
 }
 

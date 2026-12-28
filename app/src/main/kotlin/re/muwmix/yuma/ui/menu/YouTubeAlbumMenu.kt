@@ -153,6 +153,7 @@ fun YouTubeAlbumMenu(
 
     YouTubeListItem(
         item = albumItem,
+        modifier = Modifier.alignMenuHeader(),
         badges = {},
         trailingContent = {
             IconButton(

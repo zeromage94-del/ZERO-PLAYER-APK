@@ -97,6 +97,9 @@ fun YumaCollapsingScaffold(
     )
 }
 
+/** O botão tem folga própria: com esta margem o ícone fica na mesma coluna das telas principais e das listas. */
+private val ActionsEndPadding = 4.dp
+
 @Composable
 internal fun YumaCollapsingScaffoldInternal(
     titleContent: @Composable () -> Unit,
@@ -127,6 +130,7 @@ internal fun YumaCollapsingScaffoldInternal(
     val surfaceColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface
     val density = LocalDensity.current
     val horizontalPaddingPx = with(density) { SettingsDimensions.ScreenHorizontalPadding.toPx() }
+    val actionsEndPaddingPx = with(density) { ActionsEndPadding.toPx() }
     val appBarHeightPx = with(density) { AppBarHeight.toPx() }
     val backStartPx = with(density) { BackButtonStart.toPx() }
     val backButtonSizePx = with(density) { YumaBackButtonSize.toPx() }
@@ -201,7 +205,7 @@ internal fun YumaCollapsingScaffoldInternal(
         }
 
         val titlePlaceables = if (searchBar == null) {
-            val actionsStartX = constraints.maxWidth - horizontalPaddingPx - actionsWidthPx
+            val actionsStartX = constraints.maxWidth - actionsEndPaddingPx - actionsWidthPx
             val availableCollapsedWidth = (actionsStartX - titleClearancePx - collapsedX).coerceAtLeast(0f)
             val maxExpandedWidth = (constraints.maxWidth - horizontalPaddingPx - horizontalPaddingPx).coerceAtLeast(0f)
             val titleMaxWidthPx = minOf(maxExpandedWidth, availableCollapsedWidth / targetScale)
@@ -275,7 +279,7 @@ internal fun YumaCollapsingScaffoldInternal(
             backdropPlaceables.forEach { it.placeRelative(0, 0) }
             topBarPlaceables.forEach { it.placeRelative(0, 0) }
             actionsPlaceables.forEach { placeable ->
-                val actionsX = (constraints.maxWidth - horizontalPaddingPx - placeable.width).roundToInt()
+                val actionsX = (constraints.maxWidth - actionsEndPaddingPx - placeable.width).roundToInt()
                 val actionsY = (statusBarTopPx + (appBarHeightPx - placeable.height) / 2f).roundToInt()
                 placeable.placeRelative(actionsX, actionsY)
             }

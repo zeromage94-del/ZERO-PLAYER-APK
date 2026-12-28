@@ -28,6 +28,7 @@ import re.muwmix.yuma.ui.component.AlbumListItem
 import re.muwmix.yuma.ui.component.MenuSurfaceSection
 import re.muwmix.yuma.ui.component.NewAction
 import re.muwmix.yuma.ui.component.NewActionGrid
+import re.muwmix.yuma.ui.menu.alignMenuHeader
 
 @Composable
 internal fun AlbumMenuHeader(
@@ -36,6 +37,7 @@ internal fun AlbumMenuHeader(
 ) {
     AlbumListItem(
         album = album,
+        modifier = Modifier.alignMenuHeader(),
         showLikedIcon = false,
         badges = {},
         trailingContent = {
