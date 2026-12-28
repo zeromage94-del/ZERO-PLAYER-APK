@@ -49,19 +49,19 @@ object PlaybackClientSelector {
     val STREAM_FALLBACK_CLIENTS: Array<YouTubeClient> =
         arrayOf(
             VISIONOS,
-            ANDROID_MUSIC,
-            MOBILE,
             ANDROID_VR_NO_AUTH,
+            MOBILE,
+            IOS,
+            IPADOS,
+            WEB_REMIX,
+            ANDROID_MUSIC,
+            TVHTML5,
             ANDROID_VR_1_61_48,
             ANDROID_VR_1_43_32,
-            WEB_REMIX,
-            TVHTML5,
             IOS_MUSIC,
             ANDROID_UNPLUGGED,
             WEB,
             WEB_CREATOR,
-            IOS,
-            IPADOS,
             ANDROID_CREATOR,
             ANDROID_TESTSUITE,
             TVHTML5_SIMPLY_EMBEDDED_PLAYER,
@@ -86,7 +86,9 @@ object PlaybackClientSelector {
         if (authState.hasPlaybackLoginContext) {
             MAIN_CLIENT
         } else {
-            VISIONOS
+            // O caminho rápido já tentou (ou pulou por bloqueio) o VISIONOS antes de chegar aqui;
+            // pedir metadados ao ANDROID_VR evita repetir a mesma requisição ao VISIONOS.
+            ANDROID_VR_NO_AUTH
         }
 
     fun resolvePreferredPlaybackClient(

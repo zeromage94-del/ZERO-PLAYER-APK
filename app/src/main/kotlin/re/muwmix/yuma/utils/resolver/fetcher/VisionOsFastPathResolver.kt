@@ -41,7 +41,7 @@ internal object VisionOsFastPathResolver {
         }
     }
 
-    private fun isInGlobalCooldown(authFingerprint: String): Boolean {
+    internal fun isInGlobalCooldown(authFingerprint: String): Boolean {
         val now = System.currentTimeMillis()
         synchronized(cooldownLock) {
             if (cooldownFingerprint != authFingerprint) {
@@ -142,7 +142,7 @@ internal object VisionOsFastPathResolver {
                 val reason = response.playabilityStatus.reason.orEmpty()
                 fallbackReason = when {
                     PlaybackErrorMapper.isBotDetectionError(reason) -> "bot_detection"
-                    PlaybackErrorMapper.isLoginRecoveryError(reason) -> "login_recovery"
+                    PlaybackErrorMapper.isLoginRecoveryError(response.playabilityStatus.status, reason) -> "login_recovery"
                     else -> "status_${response.playabilityStatus.status}"
                 }
             } else if ((response.videoDetails?.lengthSeconds?.toLongOrNull() ?: 0L) <= 0L) {

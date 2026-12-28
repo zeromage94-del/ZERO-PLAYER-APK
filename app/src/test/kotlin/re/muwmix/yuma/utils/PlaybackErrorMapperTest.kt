@@ -59,9 +59,12 @@ class PlaybackErrorMapperTest {
     @Test
     fun botReason_identifiesBotDetection() {
         assertTrue(PlaybackErrorMapper.isBotDetectionError("Sign in to confirm you're not a bot"))
+        assertTrue(PlaybackErrorMapper.isBotDetectionError("Faça login para confirmar que você não é um bot"))
+        assertTrue(PlaybackErrorMapper.isBotDetectionError("Faça login para confirmar que você não é um robô"))
         assertTrue(PlaybackErrorMapper.isBotDetectionError("Unusual traffic from your computer network"))
         assertTrue(PlaybackErrorMapper.isBotDetectionError("automated queries"))
         assertFalse(PlaybackErrorMapper.isBotDetectionError("Sign in to confirm your age"))
+        assertTrue(PlaybackErrorMapper.isLoginRecoveryError("Faça login para confirmar sua idade"))
     }
 
     @Test

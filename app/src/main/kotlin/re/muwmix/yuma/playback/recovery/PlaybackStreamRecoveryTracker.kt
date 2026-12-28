@@ -47,6 +47,6 @@ internal class PlaybackStreamRecoveryTracker {
     }
 
     private companion object {
-        const val MAX_REFUSED_STREAM_RETRIES = 3
+        const val MAX_REFUSED_STREAM_RETRIES = 5
     }
 }

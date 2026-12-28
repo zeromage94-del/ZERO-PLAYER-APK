@@ -319,7 +319,7 @@ internal fun MusicService.resolvePlaybackDataSpec(
         Timber.tag("PlaybackTiming").d("[$mediaId] DISK CACHE MISS (checked in ${cacheProbeDuration}ms)")
     }
 
-    if (preferredStreamClient == PlayerStreamClient.ARCHIVETUNE_EXTRACTOR) {
+    if (preferredStreamClient == PlayerStreamClient.ARCHIVETUNE_EXTRACTOR && re.muwmix.yuma.BuildConfig.EXTRACTOR_BEARER.isNotBlank()) {
         setActualPlaybackSource(mediaId, PlaybackSource.YT_MUSIC)
         val res = resolveArchiveTuneExtractorDataSpec(dataSpec = dataSpec, mediaId = mediaId)
         Timber.tag("PlaybackTiming").i("[$mediaId] EXTRACTOR RESOLVE in ${android.os.SystemClock.elapsedRealtime() - startTime}ms")

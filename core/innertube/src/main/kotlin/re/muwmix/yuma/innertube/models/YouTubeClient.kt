@@ -56,13 +56,13 @@ data class YouTubeClient(
 
     fun requestOrigin(): String =
         when (clientName.uppercase(Locale.US)) {
-            "WEB", "TVHTML5", "TVHTML5_SIMPLY_EMBEDDED_PLAYER", "TVHTML5_SIMPLY" -> ORIGIN_YOUTUBE
+            "WEB", "WEB_EMBEDDED_PLAYER", "TVHTML5", "TVHTML5_SIMPLY_EMBEDDED_PLAYER", "TVHTML5_SIMPLY" -> ORIGIN_YOUTUBE
             else -> ORIGIN_YOUTUBE_MUSIC
         }
 
     fun requestReferer(): String =
         when (clientName.uppercase(Locale.US)) {
-            "WEB" -> REFERER_YOUTUBE
+            "WEB", "WEB_EMBEDDED_PLAYER" -> REFERER_YOUTUBE
             "TVHTML5", "TVHTML5_SIMPLY_EMBEDDED_PLAYER", "TVHTML5_SIMPLY" -> REFERER_YOUTUBE_TV
             else -> REFERER_YOUTUBE_MUSIC
         }
@@ -137,30 +137,38 @@ data class YouTubeClient(
         val IOS =
             YouTubeClient(
                 clientName = "IOS",
-                clientVersion = "19.29.1",
+                clientVersion = "20.10.4",
                 clientId = "5",
-                userAgent = "com.google.ios.youtube/19.29.1 (iPhone16,2; U; CPU iOS 17_5_1 like Mac OS X;)",
-                osVersion = "17.5.1.21F90",
+                userAgent = "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
+                osName = "iPhone",
+                osVersion = "18.3.2.22D82",
+                deviceMake = "Apple",
+                deviceModel = "iPhone16,2",
             )
 
         val MOBILE =
             YouTubeClient(
                 clientName = "ANDROID",
-                clientVersion = "21.10.38",
+                clientVersion = "20.10.38",
                 clientId = "3",
-                userAgent = "com.google.android.youtube/21.10.38 (Linux; U; Android 15; en_US; Pixel 9 Pro; Build/AP4A.250205.002; Cronet/132.0.6834.79) gzip",
+                userAgent = "com.google.android.youtube/20.10.38 (Linux; U; Android 14; en_US; Pixel 9 Pro; Build/AP4A.250205.002; Cronet/132.0.6834.79) gzip",
+                osName = "Android",
+                osVersion = "14",
+                deviceMake = "Google",
+                deviceModel = "Pixel 9 Pro",
+                androidSdkVersion = "34",
                 loginSupported = true,
-                useSignatureTimestamp = true,
+                useSignatureTimestamp = false,
             )
 
         val ANDROID_VR_NO_AUTH =
             YouTubeClient(
                 clientName = "ANDROID_VR",
-                clientVersion = "1.37",
+                clientVersion = "1.65.10",
                 clientId = "28",
-                userAgent = "com.google.android.apps.youtube.vr.oculus/1.37 (Linux; U; Android 12; en_US; Quest 3; Build/SQ3A.220605.009.A1; Cronet/107.0.5284.2)",
+                userAgent = "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
                 osName = "Android",
-                osVersion = "12",
+                osVersion = "12L",
                 deviceMake = "Oculus",
                 deviceModel = "Quest 3",
                 androidSdkVersion = "32",
@@ -243,13 +251,13 @@ data class YouTubeClient(
         val IPADOS =
             YouTubeClient(
                 clientName = "IOS",
-                clientVersion = "19.22.3",
+                clientVersion = "20.10.3",
                 clientId = "5",
-                userAgent = "com.google.ios.youtube/19.22.3 (iPad7,6; U; CPU iPadOS 17_7_10 like Mac OS X; en-US)",
+                userAgent = "com.google.ios.youtube/20.10.3 (iPad14,5; U; CPU iPadOS 18_3_2 like Mac OS X; en-US)",
                 osName = "iPadOS",
-                osVersion = "17.7.10.21H450",
+                osVersion = "18.3.2.22D82",
                 deviceMake = "Apple",
-                deviceModel = "iPad7,6",
+                deviceModel = "iPad14,5",
                 friendlyName = "iPadOS",
                 loginSupported = false,
                 useSignatureTimestamp = false,

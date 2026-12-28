@@ -14,8 +14,8 @@ class PlaybackStreamRecoveryTrackerTest {
     private val tracker = PlaybackStreamRecoveryTracker()
 
     @Test
-    fun aRefusedStreamIsRetriedThreeTimesAndThenGivesUp() {
-        repeat(3) { assertTrue(tracker.registerRefusedStreamRetry("a")) }
+    fun aRefusedStreamIsRetriedFiveTimesAndThenGivesUp() {
+        repeat(5) { assertTrue(tracker.registerRefusedStreamRetry("a")) }
 
         assertFalse(tracker.registerRefusedStreamRetry("a"))
     }
@@ -30,9 +30,9 @@ class PlaybackStreamRecoveryTrackerTest {
 
     @Test
     fun theCountStartsAgainWhenTheSongPlaysOrChanges() {
-        repeat(3) { tracker.registerRefusedStreamRetry("a") }
+        repeat(5) { tracker.registerRefusedStreamRetry("a") }
         tracker.onPlaybackRecovered("a")
-        repeat(3) { assertTrue(tracker.registerRefusedStreamRetry("a")) }
+        repeat(5) { assertTrue(tracker.registerRefusedStreamRetry("a")) }
 
         tracker.onMediaItemChanged("a")
         assertFalse(tracker.registerRefusedStreamRetry("a"))

@@ -17,18 +17,13 @@ internal class JavaScriptPlanCompiler {
         script: PlayerScript,
         nowMillis: Long,
     ): TransformPlan {
-        println("CompilerDebug: 1. findFunctionName for signature...")
         val signatureFunction = findFunctionName(script.source, signatureCallPatterns)
-        println("CompilerDebug: signatureFunction = $signatureFunction")
 
-        println("CompilerDebug: 2. findNTransform...")
         val nTransform = findNTransform(script.source)
         val nFunction = nTransform.functionName
-        println("CompilerDebug: nFunction = $nFunction, state = ${nTransform.state}")
 
         val declarationCache = HashMap<String, String?>()
 
-        println("CompilerDebug: 3. buildProgram for signature...")
         val signatureProgram =
             signatureFunction?.let {
                 buildProgram(
@@ -37,9 +32,7 @@ internal class JavaScriptPlanCompiler {
                     declarationCache = declarationCache,
                 )
             }
-        println("CompilerDebug: signatureProgram done (len=${signatureProgram?.length})")
 
-        println("CompilerDebug: 4. buildProgram for nFunction...")
         val nProgram =
             nFunction?.let {
                 buildProgram(
@@ -48,11 +41,8 @@ internal class JavaScriptPlanCompiler {
                     declarationCache = declarationCache,
                 )
             }
-        println("CompilerDebug: nProgram done (len=${nProgram?.length})")
 
-        println("CompilerDebug: 5. findSignatureTimestamp...")
         val signatureTimestamp = findSignatureTimestamp(script.source)
-        println("CompilerDebug: signatureTimestamp = $signatureTimestamp")
 
         if (
             signatureProgram == null &&
@@ -160,11 +150,8 @@ internal class JavaScriptPlanCompiler {
 
         enqueue(rootName)
 
-        println("CompilerDebug: buildProgram($rootName) starting while loop, queue size: ${pending.size}")
-
         while (pending.isNotEmpty() && declarations.size < MAX_DECLARATIONS) {
             val name = pending.removeFirst()
-            println("CompilerDebug: resolving declaration for: '$name' (declarations: ${declarations.size}, pending: ${pending.size})")
             if (name in namespaceOwners) continue
             val declaration =
                 if (declarationCache.containsKey(name)) {
@@ -173,7 +160,6 @@ internal class JavaScriptPlanCompiler {
                     findDeclaration(source, name).also { declarationCache[name] = it }
                 } ?: continue
             if (declaration.length > MAX_DECLARATION_LENGTH) {
-                println("CompilerDebug: REJECT oversized declaration '$name', len=${declaration.length}")
                 continue
             }
             declarations[name] = declaration

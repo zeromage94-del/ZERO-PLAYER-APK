@@ -238,7 +238,7 @@ internal class StreamPrefetcher(
                 var downloadUrl: String? = null; var targetCacheKey = streamCacheKey(mediaId, effectiveSource); var downloadClient = dataSourceFactories.mediaOkHttpClient
                 val requestHeaders = mutableMapOf<String, String>()
 
-                if (streamClient == PlayerStreamClient.ARCHIVETUNE_EXTRACTOR) {
+                if (streamClient == PlayerStreamClient.ARCHIVETUNE_EXTRACTOR && re.muwmix.yuma.BuildConfig.EXTRACTOR_BEARER.isNotBlank()) {
                     val authState = YouTube.currentPlaybackAuthState()
                     val streamUrl = delegate.streamingExtractionManager.extractAudioUrl(mediaId.toYouTubeWatchUrl(), authState.resolveExtractorPoToken(), authState.resolveExtractorCookies(), authState.resolveExtractorGvsToken())
                     if (targetGeneration != prefetchTimelineGeneration.get() || !isActive) return@launch

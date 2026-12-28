@@ -85,6 +85,10 @@ object PlaybackErrorMapper {
             "automated" in lower ||
             "confirm" in lower && "not a" in lower ||
             "not a robot" in lower ||
+            "não é um robô" in lower ||
+            "nao e um robo" in lower ||
+            "confirmar que você não é" in lower ||
+            "confirmar que voce nao e" in lower ||
             "verify" in lower && "human" in lower
     }
 
@@ -97,7 +101,10 @@ object PlaybackErrorMapper {
         }
 
         val hasSignInOrAgeText = "sign in" in lowerReason ||
+            "faça login" in lowerReason ||
+            "faca login" in lowerReason ||
             "confirm your age" in lowerReason ||
+            "confirmar sua idade" in lowerReason ||
             "log in" in lowerReason ||
             "login" in lowerReason ||
             "age-restricted" in lowerReason ||
@@ -123,17 +130,19 @@ object PlaybackErrorMapper {
         val lower = reason.lowercase(Locale.US)
         if ("login_required" in lower) return true
         return "confirm your age" in lower ||
+            "confirmar sua idade" in lower ||
             "age-restricted" in lower ||
             "age restricted" in lower ||
             "inappropriate for some users" in lower ||
             "mature audiences" in lower ||
-            "adult" in lower && "sign in" in lower ||
+            "adult" in lower && ("sign in" in lower || "faça login" in lower || "faca login" in lower) ||
             "allow" in lower && "youtube music" in lower ||
-            ("sign in" in lower && (
+            (("sign in" in lower || "faça login" in lower || "faca login" in lower) && (
                 "content_check_required" in lower ||
                 "age_check_required" in lower ||
                 "age_verification_required" in lower ||
-                "age" in lower
+                "age" in lower ||
+                "idade" in lower
             )) ||
             "age_check_required" in lower ||
             "age_verification_required" in lower

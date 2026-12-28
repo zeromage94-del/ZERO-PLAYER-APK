@@ -25,7 +25,7 @@ object CipherBootstrap {
     @Synchronized
     fun init(
         context: Context,
-        defaultEngine: CipherEngineType = CipherEngineType.RHINO,
+        defaultEngine: CipherEngineType = CipherEngineType.QUICKJS,
     ) {
         if (initialized) {
             CipherBridge.selectEngine(defaultEngine)

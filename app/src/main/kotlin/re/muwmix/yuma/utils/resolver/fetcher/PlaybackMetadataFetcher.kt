@@ -98,7 +98,7 @@ internal object PlaybackMetadataFetcher {
                 client = metadataClient,
                 signatureTimestamp = signatureTimestamp,
                 poToken = metadataPoToken,
-                setLogin = true,
+                setLogin = canUseLoggedInPlayback,
                 authState = authState,
             )
         if (re.muwmix.yuma.BuildConfig.DEBUG) {
@@ -167,7 +167,7 @@ internal object PlaybackMetadataFetcher {
                     client = metadataClient,
                     signatureTimestamp = signatureTimestamp,
                     poToken = metadataPoToken,
-                    setLogin = true,
+                    setLogin = false,
                     authState = authState,
                 )
         }

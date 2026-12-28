@@ -92,7 +92,9 @@ internal object PlaybackFallbackLadderResolver {
                 clientKey = StreamClientUtils.buildClientKey(VISIONOS),
                 authFingerprint = authState.fingerprint,
             )
+        var triedVisionOsFastPath = false
         if (allowVisionOs && !visionOsBlocked && !(re.muwmix.yuma.BuildConfig.DEBUG && DISABLE_VISIONOS_FAST_START)) {
+            triedVisionOsFastPath = true
             val fastPathData =
                 VisionOsFastPathResolver.tryVisionOsFastPath(
                     videoId = videoId,
@@ -155,7 +157,11 @@ internal object PlaybackFallbackLadderResolver {
             PlaybackClientSelector.buildStreamClientOrder(
                 preferredStreamClient = preferredStreamClient,
                 authState = authState,
-                includeVisionOs = allowVisionOs,
+                includeVisionOs =
+                    allowVisionOs &&
+                        !visionOsBlocked &&
+                        !triedVisionOsFastPath &&
+                        !VisionOsFastPathResolver.isInGlobalCooldown(authState.fingerprint),
             )
         if (re.muwmix.yuma.BuildConfig.DEBUG) {
             re.muwmix.yuma.playback.PlaybackTiming.log(
@@ -357,24 +363,23 @@ internal object PlaybackFallbackLadderResolver {
                     val statusMessage =
                         "Player response status not OK for ${PlaybackClientSelector.describeClient(client)} [auth=${authMode()}]: " +
                             "${playabilityStatus.status}, reason: $reason, loginRecovery: $isLoginRecovery, botDetection: $isBotDetection"
-                    if (isLoginRecovery) {
-                        Timber.tag(TAG).i(statusMessage)
-                    } else {
+                    if (isBotDetection) {
                         Timber.tag(TAG).w(statusMessage)
-                    }
-                    if (isLoginRecovery && canUseLoggedInPlayback) {
-                        // Cookie salvo e mesmo assim "Faça login": a sessão expirou, não é falta de login.
-                        re.muwmix.yuma.utils.YtmSessionHealth.reportLoginRequiredWhileLoggedIn()
-                    }
-                    if (isLoginRecovery) {
+                        botDetectedClients.add(PlaybackClientSelector.describeClient(client))
+                    } else if (isLoginRecovery) {
+                        Timber.tag(TAG).i(statusMessage)
+                        if (canUseLoggedInPlayback) {
+                            // Cookie salvo e mesmo assim "Faça login": a sessão expirou, não é falta de login.
+                            re.muwmix.yuma.utils.YtmSessionHealth.reportLoginRequiredWhileLoggedIn()
+                        }
                         gateFailure =
                             PlaybackErrorMapper.PlaybackGateFailure(
                                 clientName = PlaybackClientSelector.describeClient(client),
                                 status = playabilityStatus.status,
                                 reason = playabilityStatus.reason,
                             )
-                    } else if (isBotDetection) {
-                        botDetectedClients.add(PlaybackClientSelector.describeClient(client))
+                    } else {
+                        Timber.tag(TAG).w(statusMessage)
                     }
                     if (re.muwmix.yuma.BuildConfig.DEBUG) {
                         re.muwmix.yuma.playback.PlaybackTiming.log(

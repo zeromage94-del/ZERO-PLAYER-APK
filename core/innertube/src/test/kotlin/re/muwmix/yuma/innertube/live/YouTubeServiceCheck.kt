@@ -37,6 +37,47 @@ class YouTubeServiceCheck {
         assertTrue(problems.joinToString("\n"), problems.size - blocked <= ALLOWED_FAILURES)
     }
 
+    @Test
+    fun fallbackClientsDeliverPlayableAudio() =
+        runBlocking {
+            YouTube.locale = YouTubeLocale(gl = "BR", hl = "pt-BR")
+            if (YouTube.visitorData == null) YouTube.visitorData = YouTube.visitorData().getOrNull()
+            val clients = listOf(YouTubeClient.ANDROID_VR_NO_AUTH, YouTubeClient.MOBILE, YouTubeClient.IOS)
+            val problems =
+                clients.mapNotNull { client ->
+                    val player =
+                        YouTube
+                            .player(videoId = "fJ9rUzIMcZQ", client = client)
+                            .getOrElse { return@mapNotNull "${client.clientName}@${client.clientVersion}: ${describe(it)}" }
+                    val status = player.playabilityStatus
+                    if (status.status != "OK") {
+                        return@mapNotNull "${client.clientName}@${client.clientVersion}: ${status.status} ${status.reason.orEmpty()}"
+                    }
+                    val url =
+                        player.streamingData
+                            ?.adaptiveFormats
+                            ?.filter { it.isAudio && !it.url.isNullOrBlank() }
+                            ?.maxByOrNull { it.bitrate }
+                            ?.url ?: return@mapNotNull "${client.clientName}@${client.clientVersion}: no direct audio URL"
+                    val req =
+                        Request
+                            .Builder()
+                            .url(url)
+                            .header("User-Agent", client.userAgent)
+                            .header("Range", "bytes=0-1023")
+                            .build()
+                    http.newCall(req).execute().use { resp ->
+                        if (!resp.isSuccessful) {
+                            "${client.clientName}@${client.clientVersion}: audio HTTP ${resp.code}"
+                        } else {
+                            println("${client.clientName}@${client.clientVersion}: OK (HTTP ${resp.code})")
+                            null
+                        }
+                    }
+                }
+            assertTrue(problems.joinToString("\n"), problems.isEmpty())
+        }
+
     private fun problemWith(song: String): String? =
         runBlocking {
             if (YouTube.visitorData == null) YouTube.visitorData = YouTube.visitorData().getOrNull()

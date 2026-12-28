@@ -79,14 +79,17 @@ class LogAnalysisFixesTest {
         val clients = PlaybackClientSelector.STREAM_FALLBACK_CLIENTS.toList()
         val healthy = listOf(
             YouTubeClient.VISIONOS,
-            YouTubeClient.ANDROID_MUSIC,
+            YouTubeClient.ANDROID_VR_NO_AUTH,
             YouTubeClient.MOBILE,
+            YouTubeClient.IOS,
+            YouTubeClient.IPADOS,
             YouTubeClient.WEB_REMIX,
+            YouTubeClient.ANDROID_MUSIC,
             YouTubeClient.TVHTML5,
         )
         val demoted = listOf(
-            YouTubeClient.IOS,
-            YouTubeClient.IPADOS,
+            YouTubeClient.ANDROID_VR_1_61_48,
+            YouTubeClient.ANDROID_VR_1_43_32,
             YouTubeClient.ANDROID_CREATOR,
             YouTubeClient.ANDROID_TESTSUITE,
             YouTubeClient.TVHTML5_SIMPLY_EMBEDDED_PLAYER,
@@ -97,6 +100,12 @@ class LogAnalysisFixesTest {
             "expected healthy clients (maxIdx=$maxHealthyIndex) before demoted clients (minIdx=$minDemotedIndex)",
             maxHealthyIndex < minDemotedIndex,
         )
+    }
+
+    @Test
+    fun `anonymous metadata client avoids repeating visionOS after fast path`() {
+        val anonymous = re.muwmix.yuma.innertube.network.PlaybackAuthState.EMPTY
+        assertEquals(YouTubeClient.ANDROID_VR_NO_AUTH, PlaybackClientSelector.resolveMetadataClient(anonymous))
     }
 
     @Test

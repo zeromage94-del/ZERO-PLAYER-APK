@@ -106,7 +106,17 @@ class PlayerEngineHolder {
     val mediaOkHttpClient: OkHttpClient by lazy {
         re.muwmix.yuma.innertube.network.SharedHttpClient
             .newBuilder()
-            .proxy(YouTube.streamOkHttpProxy)
+            .proxySelector(
+                object : java.net.ProxySelector() {
+                    override fun select(uri: java.net.URI?): List<Proxy> = listOf(YouTube.streamOkHttpProxy)
+
+                    override fun connectFailed(
+                        uri: java.net.URI?,
+                        sa: java.net.SocketAddress?,
+                        ioe: java.io.IOException?,
+                    ) = Unit
+                },
+            )
             .proxyAuthenticator(ProxyAuth.proxyAuthenticator)
             .followRedirects(true)
             .followSslRedirects(true)
