@@ -3,6 +3,15 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.81
+- **Menos bloqueios e avisos do Google Play Protect:**
+  - Removida completamente a permissão `REQUEST_INSTALL_PACKAGES` e todo o código interno de instalação de APK (`AppUpdateInstaller`, `AppUpdateInstallReceiver` e o resquício de `ACTION_MANAGE_UNKNOWN_APP_SOURCES` no onboarding). Agora o botão de atualização abre o link oficial do GitHub Releases no navegador ou gerenciador externo (como o Obtainium), eliminando a principal heurística de “dropper” do Play Protect.
+  - Segurança de rede endurecida (`network_security_config.xml`): HTTPS obrigatório globalmente em toda a rede (`cleartextTrafficPermitted="false"`), mantendo HTTP liberado apenas em loopback local (`localhost` e `127.0.0.1`) e zerando o aviso de segurança `InsecureBaseConfiguration`.
+  - Tela de verificação do Monochrome (`MonochromeWebCheckActivity`) migrada do tema translúcido oculto dos recentes para o tema opaco padrão do app (`Theme.ArchiveTune`), com fundo escuro sólido e barras de sistema legíveis.
+- **Todos os 8 widgets redesenhados na identidade visual ZERO:**
+  - `MusicWidget`, `NowPlayingCardWidget`, `PlaybackDeckWidget`, `PlaybackCommandWidget`, `PlaybackCapsuleWidget`, `AlbumArtWidget`, `PlaybackSpotlightWidget` e `ListeningInsightsWidget` agora usam diretamente a paleta grafite/obsidiana e dourado ZERO (`ZeroPalette`), moldura com borda fina de 1 dp, raios padronizados (`ZeroRadius`) e tingimento sutil da capa com contraste garantido.
+  - Botão Play/Pause alinhado ao player e ao Modo Carro (creme quente ao tocar e círculo grafite ao pausar), barra de progresso fina (4 dp) em dourado ZERO e **selo real de qualidade de áudio** (`FLAC 24-bit` em dourado, `FLAC 16-bit`, `Opus`, `AAC`) sincronizado ao vivo pelo `MusicService`.
+
 ## 2.0.80
 - **Abertura muito mais rápida e sem engasgos na thread principal:**
   - Pré-carregamento paralelo em segundo plano do banco de dados, decodificador FLAC (FFmpeg), filtro DJ nativo (`yuma_analysis`) e preferências iniciais — eliminando 100% dos bloqueios de disco do app na abertura e reduzindo a criação do player de 292 ms para 33 ms no teste real.

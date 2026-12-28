@@ -1,6 +1,6 @@
 # ZERO PLAYER (Android): status e pendências
 
-Atualizado em 28/12/2026. Branch `main`, versão 2.0.80 (versionCode 109).
+Atualizado em 28/12/2026. Branch `main`, versão 2.0.81 (versionCode 110).
 O que mudou em cada versão está em `RELEASE_NOTES.md`. A seção 4 guarda o histórico até a 1.4.8.
 
 ## 0. Evolução recente: versões 2.0.58 a 2.0.68 (versionCode 87–97)
@@ -17,6 +17,13 @@ Resumo consolidado (detalhes completos por versão em `RELEASE_NOTES.md`):
   - `CarVoiceMusicFilter` bloqueia podcasts, episódios com data no artista, programas em alfabetos não-latinos em buscas latinas, comentários/reações e edições `slowed` não solicitadas, priorizando downloads offline FLAC e playlists salvas.
   - Streaming leve do YouTube (~128 kbps) no Modo Carro ativo por padrão (faixas baixadas continuam 100% offline FLAC), pausa de letras em segundo plano no Modo Carro, janelas maiores no wake-word e debounce de 750 ms nos widgets Glance.
   - Verificação local da `v2.0.68`: **1.485 testes unitários passando (0 falhas)**, `:app:lintGmsMobileUniversalDebug` limpo e `:app:assembleGmsMobileUniversalRelease` (53,94 MB) compilado; Release `v2.0.68` publicada no GitHub Releases com os 4 APKs assinados.
+
+## 0.13 Versão 2.0.81 (versionCode 110): endurecimento contra Play Protect e redesign ZERO nos 8 widgets (28/12/2026)
+
+- **Endurecimento contra heurísticas do Google Play Protect:** removidos `REQUEST_INSTALL_PACKAGES`, `AppUpdateInstaller`, `AppUpdateInstallReceiver`, rota `app_update` do `FileProvider` e os resquícios de `canRequestPackageInstalls()` / `ACTION_MANAGE_UNKNOWN_APP_SOURCES` no onboarding (`UpdateScreen` delega o download da Release oficial ao navegador/Obtainium; `<queries>` inclui categoria `BROWSABLE` para links `https`); `network_security_config.xml` passa para `<base-config cleartextTrafficPermitted="false">` com HTTP restrito a `localhost`/`127.0.0.1` (zerando `InsecureBaseConfiguration`); `MonochromeWebCheckActivity` troca `Theme.Translucent.NoTitleBar` + `excludeFromRecents="true"` por `@style/Theme.ArchiveTune` com fundo opaco `#0E0E12`; `PRIVACY.md` atualizado.
+- **Redesign dos 8 widgets Glance na identidade ZERO:** substituída a paleta vermelha legada (`ArchiveTuneWidgetColors`) por `ZeroWidgetColors` (`ZeroPalette.Dark`/`Light`) + `ZeroWidgetTheme`, novo `WidgetSurface` com borda fina de 1 dp, `WidgetDimens` alinhado a `ZeroRadius`, `widgetColorsFrom` em obsidiana ZERO com tingimento sutil da capa (contraste validado nas 1.331 cores RGB em `WidgetColorsTest`), botão Play/Pause em creme quente/grafite, barra de progresso fina (4 dp) em dourado ZERO e selo real de qualidade de áudio (`WidgetQualityBadge` via `MusicService` → `MusicServiceWidgetUpdater` → `MusicWidgetKeys.QUALITY_LABEL`/`QUALITY_TIER`).
+- **Verificação real no Galaxy S25+ (`SM-S936B`, Android 17 / API 37) + CI local:** **1.479 testes unitários** (`0` falhas), `:app:lintGmsMobileUniversalDebug` limpo (`0` erros, `InsecureBaseConfiguration` zerado), teste instrumentado `DeviceHardeningAndWidgetRenderTest` validado no S25+ (composição, inflação e renderização real dos 8 widgets em 11 estados + `NetworkSecurityPolicy` + permissões), comandos de widget (`WIDGET_PLAY_PAUSE`, `WIDGET_SKIP_NEXT`, `WIDGET_SKIP_PREV`) e playback HTTPS testados no aparelho, além de `:app:assembleGmsMobileUniversalRelease` (R8 + `lintVital`) aprovado.
+- **Não testado / Limitações conhecidas:** a matriz completa de 20 variantes roda no GitHub Actions (`release.yml`); subprojeto `desktop/` segue inalterado.
 
 ## 0.12 Versão 2.0.80 (versionCode 109): cold start, auditoria offline O(N+M), 120 Hz, Audio Offload e Lint (28/12/2026)
 
