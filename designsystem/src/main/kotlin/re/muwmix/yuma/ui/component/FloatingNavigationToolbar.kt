@@ -89,8 +89,6 @@ fun FloatingNavigationToolbar(
         }
     }
 
-    val shadowPaint = rememberNavigationShadowPaint()
-
     val animatedVisibilityFactor by animateFloatAsState(
         targetValue = visibilityFactor.coerceIn(0f, 1f),
         animationSpec = tween(
@@ -145,7 +143,7 @@ fun FloatingNavigationToolbar(
             }
             .fillMaxWidth()
             .height(NavigationBarHeight)
-            .navigationShapeShadow(capsuleShape, shadowPaint)
+            .navigationShapeShadow(capsuleShape)
             .clip(capsuleShape)
             .then(
                 if (hazeState != null && blurNavBar && blurEnabled) {

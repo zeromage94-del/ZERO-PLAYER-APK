@@ -38,8 +38,8 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.HazeColorEffect
 import dev.chrisbanes.haze.blur.hazeBlur
+import re.muwmix.yuma.LocalBlurDisabled
 import re.muwmix.yuma.constants.BlurNavBarKey
-import re.muwmix.yuma.constants.DisableBlurKey
 import re.muwmix.yuma.ui.player.player_0.scoped.isMiniPlayerBlurAllowed
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.ZeroRadius
@@ -69,9 +69,8 @@ internal fun Modifier.playerSheetBackdrop(
     expansionFractionProvider: () -> Float = { 0f },
     inMotionProvider: () -> Boolean = { false },
 ): Modifier = this.composed {
-    val (blurNavBarPref) = rememberPreference(BlurNavBarKey, defaultValue = true)
-    val (disableBlur) = rememberPreference(DisableBlurKey, defaultValue = false)
-    val effectiveBlurNavBar = blurNavBar ?: blurNavBarPref
+    val effectiveBlurNavBar = blurNavBar ?: rememberPreference(BlurNavBarKey, defaultValue = true).value
+    val disableBlur = LocalBlurDisabled.current
 
     // A cor da capa só entra quando o player abre: parado, o mini-player é grafite como a barra.
     val restColor = MaterialTheme.colorScheme.surfaceContainer

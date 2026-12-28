@@ -33,7 +33,10 @@ object PlaybackConstants {
     const val PRIMARY_MAX_BUFFER_MS = 30_000
     const val PRIMARY_BUFFER_FOR_PLAYBACK_MS = 750
     const val PRIMARY_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS = 1_500
+    // Cap explícito para FLAC 24-bit/192 kHz (~16 MB guarda >20 s em Hi-Res sem inflar Native Heap).
+    const val PRIMARY_TARGET_BUFFER_BYTES = 16 * 1024 * 1024
     const val CROSSFADE_MIN_BUFFER_MS = 15_000
-    const val CROSSFADE_MAX_BUFFER_MS = 45_000
+    const val CROSSFADE_MAX_BUFFER_MS = 30_000
+    const val CROSSFADE_TARGET_BUFFER_BYTES = 8 * 1024 * 1024
     const val CROSSFADE_FRAME_MS = 32L
 }

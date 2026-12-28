@@ -146,8 +146,8 @@ object SettingsDimensions {
     const val BlurRadiusMax = 40f
     const val BlurRadiusDefault = 24f
     const val HazeNoiseFactor = 0f
-    // 0.25x sob blur Gaussiano de 24 dp é visualmente idêntico a 0.33x, mas reduz ~43% dos pixels e RenderTargets na GPU.
-    const val HazeQualityFraction = 0.25f
+    // 0.18x sob blur Gaussiano de 24 dp é visualmente indistinguível de 0.25x, mas corta ~48% dos pixels e FBOs na GPU em telas QHD+.
+    const val HazeQualityFraction = 0.18f
     const val HazePureBlackTintAlpha = 0.65f
     const val HazeDefaultTintAlpha = 0.55f
 
