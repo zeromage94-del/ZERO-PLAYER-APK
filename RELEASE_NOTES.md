@@ -3,6 +3,21 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.77
+- **Downloads:**
+  - **A fila não fica mais presa:** depois de "Forçar parada" ou de o Android fechar o app, os downloads do YouTube Music que ficavam em "Na fila" voltam a andar quando você abre o app.
+  - **Tamanho estimado mais próximo do real:** o cálculo usa a duração das músicas. Com 10 ou mais FLACs no aparelho, usa também a média dos seus arquivos.
+  - **Só o que foi baixado conta como baixado:** abrir "Mais opções" não marca mais como baixadas as músicas que estavam apenas no cache.
+  - **Aviso sem repetição:** "músicas na fila de download" aparece uma vez por pedido, e não a cada vez que você volta à playlist.
+  - **Playlist concluída:** depois de reabrir o app, o painel mostra as músicas já baixadas como prontas, em vez de "Na fila".
+- **Música sem internet:** o player avisa "Sem conexão de rede" em poucos segundos e começa a tocar sozinho quando a rede volta. Antes, ficava em "Carregando…" e podia pedir login sem motivo.
+- **Sem conta do YouTube Music:** "Adicionar à biblioteca" funciona e guarda a música na biblioteca do aparelho. Antes, dava erro.
+- **Textos corrigidos:**
+  - "Limpar todos os downloads" agora é "Limpar downloads do YouTube Music", que é o que o botão faz. Os arquivos em FLAC e MP3 ficam.
+  - As telas do Spotify e a transferência de playlists mostram os erros em português.
+  - Avisos de FLAC falam da fonte de FLAC, e não só do Qobuz, porque o Monochrome também é usado.
+- **Visual:** "Remover download" aparece em vermelho em todos os menus. Em Configurações, "Privacidade" e "Configurações experimentais" têm o mesmo nome das páginas que abrem.
+
 ## 2.0.76
 - **Correções:**
   - **Buscar não troca mais de lugar:** gêneros e músicas sugeridas ficam parados na tela. A lista nova aparece na próxima abertura do app.

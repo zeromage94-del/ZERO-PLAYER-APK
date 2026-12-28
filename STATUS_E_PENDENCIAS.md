@@ -1,6 +1,6 @@
 # ZERO PLAYER (Android): status e pendências
 
-Atualizado em 27/12/2026. Branch `main`, versão 2.0.76 (versionCode 105).
+Atualizado em 27/12/2026. Branch `main`, versão 2.0.77 (versionCode 106).
 O que mudou em cada versão está em `RELEASE_NOTES.md`. A seção 4 guarda o histórico até a 1.4.8.
 
 ## 0. Evolução recente: versões 2.0.58 a 2.0.68 (versionCode 87–97)
@@ -17,6 +17,17 @@ Resumo consolidado (detalhes completos por versão em `RELEASE_NOTES.md`):
   - `CarVoiceMusicFilter` bloqueia podcasts, episódios com data no artista, programas em alfabetos não-latinos em buscas latinas, comentários/reações e edições `slowed` não solicitadas, priorizando downloads offline FLAC e playlists salvas.
   - Streaming leve do YouTube (~128 kbps) no Modo Carro ativo por padrão (faixas baixadas continuam 100% offline FLAC), pausa de letras em segundo plano no Modo Carro, janelas maiores no wake-word e debounce de 750 ms nos widgets Glance.
   - Verificação local da `v2.0.68`: **1.485 testes unitários passando (0 falhas)**, `:app:lintGmsMobileUniversalDebug` limpo e `:app:assembleGmsMobileUniversalRelease` (53,94 MB) compilado; Release `v2.0.68` publicada no GitHub Releases com os 4 APKs assinados.
+
+## 0.9 Versão 2.0.77 (versionCode 106): fila de downloads, estimativa e erros sem internet (27/12/2026)
+
+- **Fila presa:** o `DownloadManager` nasce pausado e só o serviço o solta. `DownloadUtil.resumeWaitingDownloads()` roda no `MainActivity.onStart()` e retoma o que ficou em `STATE_QUEUED`. Downloads pausados pela pessoa (`STATE_STOPPED`) não mudam. No emulador, 3 músicas presas na 2.0.76 depois de `am force-stop` terminaram em 8 s com a correção.
+- **Estimativa do FLAC:** `PlaylistDownloadProgressCalculator.estimatePlaylistBytes` usa a duração somada e, com 10 ou mais FLACs no aparelho, a média de bytes por segundo deles (`FlacSizeAverage.kt`). A atualização das playlists mantidas offline continua com a estimativa conservadora.
+- **Marca de baixada:** `CachePlaylistViewModel` não grava mais `dateDownload` em música só em cache. Na 2.0.76, abrir "Mais opções" uma vez no emulador marcou 40 músicas. As marcas erradas já gravadas saem pela verificação de downloads (`OfflineConsistencyAuditor`).
+- **Reprodução sem rede:** `PlaybackFallbackLadderResolver` para na primeira falha de conexão quando não há rede ativa. Antes, tentava todos os clientes por cerca de 30 s e podia terminar em pedido de login. `PlaybackErrorInfo` reconhece falha de rede e tempo esgotado pela causa.
+- **Playlists:** o aviso da fila aparece uma vez por pedido (`claimAnnouncement`), e um pedido lido do disco sem registro no WorkManager é decidido pelo arquivo.
+- **Biblioteca sem conta:** "Adicionar à biblioteca" grava só no aparelho. Com conta, continua curtindo a música no YouTube Music, como antes.
+- **Verificação:** portão padrão local aprovado (1.805 testes, 0 falhas, 25 pulados) e APK Release universal compilado com R8. O build completo da Fase 5 não foi rodado.
+- **Não testado:** nada desta versão foi conferido no aparelho; as telas foram vistas no emulador, sem áudio e sem conta do YouTube Music. O painel de playlist reaberta, o aviso único da fila, a média dos FLACs da pessoa e o erro ao carregar uma playlist do Spotify não foram vistos na tela.
 
 ## 0.8 Versão 2.0.76 (versionCode 105): correções do teste completo por adb (27/12/2026)
 
