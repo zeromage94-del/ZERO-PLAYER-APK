@@ -21,10 +21,30 @@ import kotlin.math.abs
 @UnstableApi
 class DjFilterAudioProcessor : BaseAudioProcessor() {
     companion object {
-        internal val nativeLoaded: Boolean = runCatching {
-            System.loadLibrary("yuma_analysis")
-            true
-        }.getOrDefault(false)
+        @Volatile
+        private var nativeLoadAttempted: Boolean = false
+
+        @Volatile
+        private var nativeLoadedFlag: Boolean = false
+
+        internal val nativeLoaded: Boolean
+            get() = nativeLoadedFlag
+
+        /** Carrega `yuma_analysis` fora da main thread (evita ~320 ms de DiskReadViolation no boot). */
+        fun preloadNativeLibrary(): Boolean {
+            if (nativeLoadAttempted) return nativeLoadedFlag
+            synchronized(this) {
+                if (!nativeLoadAttempted) {
+                    nativeLoadedFlag =
+                        runCatching {
+                            System.loadLibrary("yuma_analysis")
+                            true
+                        }.getOrDefault(false)
+                    nativeLoadAttempted = true
+                }
+            }
+            return nativeLoadedFlag
+        }
 
         const val BYPASS_CUTOFF_HZ = 20_000.0
         const val BYPASS_HIGH_PASS_HZ = 20.0
@@ -91,6 +111,9 @@ class DjFilterAudioProcessor : BaseAudioProcessor() {
     }
 
     override fun queueInput(inputBuffer: ByteBuffer) {
+        if (!isBypassed && !nativeLoadAttempted) {
+            preloadNativeLibrary()
+        }
         if (!isActive || isBypassed || !nativeLoaded || !inputBuffer.isDirect) {
             if (!isActive && !bypassLogged) {
                 bypassLogged = true

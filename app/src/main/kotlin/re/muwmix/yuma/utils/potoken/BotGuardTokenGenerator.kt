@@ -6,6 +6,7 @@
 
 package re.muwmix.yuma.utils.potoken
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
@@ -84,8 +85,8 @@ object BotGuardTokenGenerator {
     /** Maximum number of cached player tokens. */
     private const val PLAYER_TOKEN_CACHE_SIZE = 200
 
-    /** Libera o WebView após 2 min sem novos mints (~180 MB RAM/GPU livres) mantendo os tokens em cache. */
-    private const val ENGINE_IDLE_RELEASE_MS = 120_000L
+    /** Libera o WebView após 45 s sem novos mints (~180 MB RAM/GPU livres) mantendo os tokens em cache. */
+    private const val ENGINE_IDLE_RELEASE_MS = 45_000L
 
     private val httpClient by lazy {
         re.muwmix.yuma.innertube.network.SharedHttpClient
@@ -95,12 +96,15 @@ object BotGuardTokenGenerator {
     }
 
     // ── state ────────────────────────────────────────────────────────
+    // Sempre applicationContext; engine cria WebView com applicationContext e chama destroy() em idle/background.
+    @SuppressLint("StaticFieldLeak")
     private var appContext: Context? = null
     private var permanentlyBroken = false
 
     private val mutex = Mutex()
     private val idleScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
     private var idleReleaseJob: kotlinx.coroutines.Job? = null
+    @SuppressLint("StaticFieldLeak")
     private var engine: BotGuardEngine? = null
     private var engineSessionId: String? = null
     private var cachedSessionToken: String? = null

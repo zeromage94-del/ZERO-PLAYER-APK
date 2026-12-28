@@ -521,7 +521,7 @@ class DownloadedTrackCatalog
             const val TAG = "DownloadedTracks"
             const val REFRESH_INTERVAL_MS = 2_000L
             const val OBSERVER_DEBOUNCE_MS = 1_000L
-            const val RECONCILE_MIN_INTERVAL_MS = 60_000L
+            const val RECONCILE_MIN_INTERVAL_MS = 5 * 60_000L
             val PLAYABLE_FILES = setOf("flac", "mp3", "m4a", "ogg", "opus", "wav", "aac")
 
         }

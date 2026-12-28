@@ -124,10 +124,20 @@ class App :
         }
         BotGuardTokenGenerator.initialize(this)
         PreferenceStore.start(this)
-        // A MainActivity pede o banco na thread principal. Começar a abri-lo aqui, fora dela, adianta esse trabalho; é a
-        // mesma instância única, e se falhar a tela tenta de novo e mostra o erro como antes.
+        // Pré-aquece banco, FFmpeg, DSP e SharedPreferences em paralelo fora da Main Thread
+        // (sem enfileirar o banco atrás do carregamento de bibliotecas nativas).
         applicationScope.launch(Dispatchers.IO) {
             runCatching { musicDatabase.get() }.onFailure { Timber.w(it, "Early database open failed") }
+        }
+        applicationScope.launch(Dispatchers.IO) {
+            runCatching { re.muwmix.yuma.playback.engine.FfmpegFlac.isUsable() }
+            runCatching { re.muwmix.yuma.audiodsp.DjFilterAudioProcessor.preloadNativeLibrary() }
+        }
+        applicationScope.launch(Dispatchers.IO) {
+            runCatching {
+                getSharedPreferences("_settings", MODE_PRIVATE).getBoolean("dark_theme", true)
+                getSharedPreferences("yuma_prefs", MODE_PRIVATE).getBoolean("is_first_launch", true)
+            }
         }
         if (BuildConfig.DEBUG) {
             StrictMode.setThreadPolicy(
@@ -150,7 +160,11 @@ class App :
         }
         try {
             Timber.plant(re.muwmix.yuma.utils.GlobalLogTree())
-            re.muwmix.yuma.utils.PerformanceTelemetry.start(this)
+            // Em Release a telemetria só inicia sob demanda (tela de Debug), evitando OnFrameMetricsAvailableListener
+            // em todo frame e leituras periódicas de /proc/pid/smaps (getProcessMemoryInfo) em segundo plano.
+            if (BuildConfig.DEBUG) {
+                re.muwmix.yuma.utils.PerformanceTelemetry.start(this)
+            }
         } catch (_: Exception) {
         }
 

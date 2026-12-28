@@ -259,6 +259,15 @@ object PerformanceTelemetry {
         override fun onActivityDestroyed(activity: Activity) = Unit
     }
 
+    private fun findActivity(context: Context): Activity? {
+        var current: Context? = context
+        while (current is android.content.ContextWrapper) {
+            if (current is Activity) return current
+            current = current.baseContext
+        }
+        return current as? Activity
+    }
+
     private fun updateRefreshRate(context: Context) {
         val display =
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R && context is Activity) {
@@ -269,7 +278,7 @@ object PerformanceTelemetry {
         frameStats.setRefreshRate(display.refreshRate.toDouble())
     }
 
-    /** Chamar em Application.onCreate, antes da primeira Activity. */
+    /** Chamar em Application.onCreate (Debug) ou sob demanda ao abrir a tela de diagnóstico (Release). */
     fun start(context: Context) {
         if (!started.compareAndSet(false, true)) return
         val appContext = context.applicationContext
@@ -277,6 +286,12 @@ object PerformanceTelemetry {
         lastCpuMs = Process.getElapsedCpuTime()
 
         (appContext as? Application)?.registerActivityLifecycleCallbacks(lifecycleCallbacks)
+        // Se iniciado sob demanda com uma Activity já visível, anexa o listener imediatamente.
+        findActivity(context)?.let { activity ->
+            startedActivities = 1
+            updateRefreshRate(activity)
+            runCatching { activity.window.addOnFrameMetricsAvailableListener(frameMetricsListener, frameMetricsHandler) }
+        }
         appContext.getSystemService(DisplayManager::class.java)?.registerDisplayListener(
             object : DisplayManager.DisplayListener {
                 override fun onDisplayChanged(displayId: Int) {

@@ -71,13 +71,17 @@ internal class EmbeddedCoverFetcher(
         bytes: ByteArray,
     ): DiskCache.Snapshot? {
         val bitmap = decodeThumbnail(bytes) ?: return null
-        val editor = cache.openEditor(thumbnailKey) ?: return null
         return try {
-            cache.fileSystem.write(editor.data) { bitmap.compress(Bitmap.CompressFormat.JPEG, THUMBNAIL_QUALITY, outputStream()) }
-            editor.commitAndOpenSnapshot()
-        } catch (_: IOException) {
-            editor.abort()
-            null
+            val editor = cache.openEditor(thumbnailKey) ?: return null
+            try {
+                cache.fileSystem.write(editor.data) { bitmap.compress(Bitmap.CompressFormat.JPEG, THUMBNAIL_QUALITY, outputStream()) }
+                editor.commitAndOpenSnapshot()
+            } catch (_: IOException) {
+                editor.abort()
+                null
+            }
+        } finally {
+            bitmap.recycle()
         }
     }
 

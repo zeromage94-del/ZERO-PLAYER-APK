@@ -129,9 +129,28 @@ object LibraryCheck {
 
     const val DURATION_TOLERANCE_SEC = 3
 
-    fun sameTrack(a: String, b: String): Boolean =
-        normalizedKey(a).isNotEmpty() && normalizedKey(a) == normalizedKey(b) &&
+    /** Assinatura pré-computada de uma faixa para comparações O(1) em lotes grandes. */
+    data class TrackSignature(
+        val normalizedKey: String,
+        val versionTags: Set<String>,
+        val detailKeys: Set<String>,
+    )
+
+    fun trackSignature(title: String): TrackSignature? {
+        val key = normalizedKey(title)
+        if (key.isEmpty()) return null
+        return TrackSignature(
+            normalizedKey = key,
+            versionTags = versionTags(title),
+            detailKeys = detailKeys(title),
+        )
+    }
+
+    fun sameTrack(a: String, b: String): Boolean {
+        val keyA = normalizedKey(a)
+        return keyA.isNotEmpty() && keyA == normalizedKey(b) &&
             versionTags(a) == versionTags(b) && detailKeys(a) == detailKeys(b)
+    }
 
     /** Abaixo disso um "MP3" é cabeçalho ou prévia, não a faixa. */
     const val MIN_AUDIO_BYTES = 200_000L

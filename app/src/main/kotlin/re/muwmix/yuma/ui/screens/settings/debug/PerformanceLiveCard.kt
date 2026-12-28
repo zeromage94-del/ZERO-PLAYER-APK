@@ -42,6 +42,7 @@ internal fun PerformanceLiveCard(
     val snapshot by PerformanceTelemetry.latest.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) {
+        PerformanceTelemetry.start(context)
         while (true) {
             delay(LIVE_INTERVAL_MS)
             try {

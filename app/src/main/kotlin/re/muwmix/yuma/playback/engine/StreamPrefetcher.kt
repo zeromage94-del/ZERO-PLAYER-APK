@@ -194,17 +194,9 @@ internal class StreamPrefetcher(
         val metadata = nextMediaItem.metadata
         val initialSource = delegate.currentPlaybackSource
         val initialLowData = delegate.isLowDataEnabled
-        if (!carModeOpen) {
-            val fastBypassFlac =
-                shouldBypassFlac(
-                    lowData = initialLowData,
-                    metered = isMetered,
-                    carLightweightStreaming = false,
-                )
-            val fastEffectiveSource = effectiveSource(source = initialSource, shouldBypassFlac = fastBypassFlac)
-            if (delegate.isSourceFullyCached(mediaId, fastEffectiveSource)) return
-        }
 
+        // A verificação de cache completo (LazyCache / SimpleCache) roda dentro de prefetchContext (IO)
+        // para não inicializar o índice de cache em disco na Main Thread (StrictMode DiskReadViolation).
         cancelPrefetch()
         if (!resolvingPrefetchMediaIds.add(mediaId)) return
         activePrefetchMediaId = mediaId

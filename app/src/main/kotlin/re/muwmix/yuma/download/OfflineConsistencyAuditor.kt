@@ -67,21 +67,23 @@ object OfflineConsistencyPlanner {
         registeredFile: (String) -> FileState? = { null },
     ): List<OfflineCandidateSong> {
         if (songsMarkedDownloaded.isEmpty() || completedYoutubeIds == null || !everyFolderRead) return emptyList()
+        // Índice O(M) das assinaturas saudáveis em disco evita varredura O(N × M) com Normalizer/Regex
+        // que disparava dezenas de NativeAlloc GCs (~750 MB) em bibliotecas grandes.
+        val healthySignatures = HashSet<LibraryCheck.TrackSignature>(healthyLocalTrackNames.size)
+        for (fileName in healthyLocalTrackNames) {
+            val ext = extensionOf(fileName)
+            if (ext != "flac" && ext !in LOSSY_EXTENSIONS) continue
+            LibraryCheck.trackSignature(fileName.substringBeforeLast('.'))?.let(healthySignatures::add)
+        }
         return songsMarkedDownloaded.filter { song ->
             if (song.isLocal) return@filter false
             if (song.id in completedYoutubeIds) return@filter false
-            if (healthyLocalTrackNames.any { isDownloadOf(song.title, it) }) return@filter false
+            val signature = LibraryCheck.trackSignature(song.title)
+            if (signature != null && signature in healthySignatures) return@filter false
             val registered = registeredFile(song.id)
             registered == null || registered == FileState.GONE
         }
     }
-
-    private fun isDownloadOf(
-        title: String,
-        fileName: String,
-    ): Boolean =
-        LibraryCheck.isFlacOf(title, fileName) ||
-            (extensionOf(fileName) in LOSSY_EXTENSIONS && LibraryCheck.sameTrack(title, fileName.substringBeforeLast('.')))
 
     /**
      * Este arquivo da pasta de downloads segura a marca de "baixada"? Um FLAC que não abriu agora (o
@@ -164,7 +166,8 @@ object OfflineConsistencyAuditor {
             if (completedYoutubeIds == null) emptyList() else downloadedSongs.filter { !it.song.isLocal && it.song.id !in completedYoutubeIds }
         // As pastas padrão ficam no armazenamento principal: sem a leitura dele, elas parecem vazias. O resultado
         // é null quando alguma pasta não respondeu.
-        val defaultFoldersAnswer = evidence.reading?.readVolumes.orEmpty().contains(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val defaultFoldersAnswer =
+            evidence.reading?.readVolumes.orEmpty().contains(LocalFileEvidence.EXTERNAL_PRIMARY_VOLUME_NAME)
         val healthyFileNames =
             when {
                 nonLocalNonYoutube.isEmpty() -> emptyList()

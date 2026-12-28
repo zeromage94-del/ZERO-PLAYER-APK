@@ -20,12 +20,15 @@ internal object FfmpegFlac {
 
     fun isUsable(): Boolean {
         cached?.let { return it }
-        val usable = runCatching { FfmpegLibrary.isAvailable() && FfmpegLibrary.supportsFormat(MimeTypes.AUDIO_FLAC) }
-            .onFailure { Timber.tag("AudioPipelineDiag").w(it, "FFmpeg FLAC decoder unavailable") }
-            .getOrDefault(false)
-        Timber.tag("AudioPipelineDiag").i("FFmpeg FLAC decoder usable=%s version=%s", usable, runCatching { FfmpegLibrary.getVersion() }.getOrNull())
-        cached = usable
-        return usable
+        synchronized(this) {
+            cached?.let { return it }
+            val usable = runCatching { FfmpegLibrary.isAvailable() && FfmpegLibrary.supportsFormat(MimeTypes.AUDIO_FLAC) }
+                .onFailure { Timber.tag("AudioPipelineDiag").w(it, "FFmpeg FLAC decoder unavailable") }
+                .getOrDefault(false)
+            Timber.tag("AudioPipelineDiag").i("FFmpeg FLAC decoder usable=%s version=%s", usable, runCatching { FfmpegLibrary.getVersion() }.getOrNull())
+            cached = usable
+            return usable
+        }
     }
 }
 
