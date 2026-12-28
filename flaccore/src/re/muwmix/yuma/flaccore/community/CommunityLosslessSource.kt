@@ -42,6 +42,8 @@ data class CommunityResolvedStream(
     val coverArtUrl: String?,
     val sourceTrackId: String,
     val trackInfo: FlacTrackInfo? = null,
+    /** Até quando o servidor disse que o link vale; null quando ele não disse. */
+    val expiresAtMs: Long? = null,
 )
 
 /**
@@ -60,6 +62,8 @@ class CommunityLosslessSource(
     private val baseUrlOverrides: Map<CommunityBackend, String> = emptyMap(),
     private val monochromeWebCheck: MonochromeWebCheck? = null,
     private val monochromeSessionEndpoint: String = MONOCHROME_SESSION_ENDPOINT,
+    private val monochromePlayUrl: String? =
+        MONOCHROME_PLAY_URL.takeUnless { baseUrlOverrides.containsKey(CommunityBackend.MONOCHROME) },
 ) {
     private val logger = FlacLogger(TAG)
     private val json = sharedJson
@@ -82,6 +86,10 @@ class CommunityLosslessSource(
     private var monochromeFailedChecks = 0
     @Volatile
     private var monochromeLastFailedAtMs = 0L
+
+    /** Sessão que a rota nova não aceitou: não vale a pena perguntar de novo com ela. */
+    @Volatile
+    private var sessionRefusedByPlay: String? = null
 
     private val searchCacheLock = Any()
     private val searchCache = object : LinkedHashMap<String, CandidateTrack>(256, 0.75f, true) {
@@ -633,6 +641,7 @@ class CommunityLosslessSource(
             activeMonochromeSession()
         }
         var refreshedSessionOnce = false
+        var askedOtherSources = false
 
         // 2) Abre o stream FLAC com probe Range: bytes=0-41, rotacionando automaticamente entre os espelhos
         // em caso de 429/5xx/erro de rede e reutilizando a mesma sessão ?s=.
@@ -697,7 +706,16 @@ class CommunityLosslessSource(
                             "monochrome stream from $mirror for '${query.title}' is not valid FLAC header " +
                                 "(ct=${probe.contentType.ifBlank { "?" }}, len=${headBytes.size}, magic=$magic)",
                         )
-                        monochromeMirrorCooldownUntilMs[mirror] = clockMs() + MONOCHROME_MIRROR_COOLDOWN_MS
+                        if (probe.contentType.startsWith("audio/", ignoreCase = true)) {
+                            // O espelho está bem: ele só tem esta faixa com perda (AAC). Os cinco repetem a mesma fonte,
+                            // então pergunta-se à rota que sabe trocar de fonte.
+                            if (!askedOtherSources) {
+                                askedOtherSources = true
+                                playFromOtherSources(client, track, query, sessionToken)?.let { return it }
+                            }
+                        } else {
+                            monochromeMirrorCooldownUntilMs[mirror] = clockMs() + MONOCHROME_MIRROR_COOLDOWN_MS
+                        }
                         break
                     }
                     monochromeMirrorCooldownUntilMs.remove(mirror)
@@ -736,6 +754,92 @@ class CommunityLosslessSource(
             }
         }
         throw BackendUnansweredException("no monochrome mirror delivered the stream")
+    }
+
+    /**
+     * Pede a faixa pela rota do cliente oficial (monochrome-music/mobile, Apache-2.0), que escolhe entre várias fontes.
+     * Quando a escolhida só tem áudio com perda, ou o arquivo não é FLAC de verdade, repete dizendo qual falhou
+     * (`failed`) e recebe outra. null = nenhuma entregou FLAC; o chamador segue nos espelhos.
+     */
+    private fun playFromOtherSources(
+        client: OkHttpClient,
+        track: CandidateTrack,
+        query: TrackQuery,
+        sessionToken: String?,
+    ): CommunityResolvedStream? {
+        val root = monochromePlayUrl ?: return null
+        if (sessionToken != null && sessionToken == sessionRefusedByPlay) return null
+        var failedGrant: String? = null
+        repeat(MONOCHROME_PLAY_SOURCES) {
+            val url = "$root/v2/play/".toHttpUrlOrNull()
+                ?.newBuilder()
+                ?.addPathSegment(track.id)
+                ?.addQueryParameter("q", "lossless")
+                ?.apply {
+                    failedGrant?.let { addQueryParameter("failed", it) }
+                    if (!sessionToken.isNullOrBlank()) addQueryParameter("s", sessionToken)
+                }?.build()
+                ?: return null
+            val request = Request.Builder().url(url).get()
+                .header("Accept", "application/json")
+                .header("User-Agent", DESKTOP_USER_AGENT)
+                .build()
+            val (code, grant) =
+                try {
+                    client.newCall(request).execute().use { resp ->
+                        resp.code to runCatching { json.parseToJsonElement(resp.body.string()).jsonObject }.getOrNull()
+                    }
+                } catch (e: java.io.IOException) {
+                    logger.w("monochrome play route unreachable for '${query.title}' (${e.javaClass.simpleName})")
+                    return null
+                }
+            if (code !in 200..299 || grant == null) {
+                if (code == 401) sessionRefusedByPlay = sessionToken
+                logger.w("monochrome play route returned HTTP $code (${grant?.optString("error") ?: "?"}) for '${query.title}'")
+                return null
+            }
+            val streamUrl = grant.optString("url")?.takeIf(::isAllowedStreamUrl)
+            val format = grant.optString("format").orEmpty()
+            val saysLossy = grant.optBoolean("lossless") == false || (format.isNotBlank() && !format.contains("flac", ignoreCase = true))
+            val flacInfo = streamUrl?.takeUnless { saysLossy }?.let { readFlacHeader(client, it) }
+            if (streamUrl != null && flacInfo != null) {
+                logger.i("monochrome play route served '${query.title}' in FLAC (source ${it + 1})")
+                return CommunityResolvedStream(
+                    backend = CommunityBackend.MONOCHROME,
+                    url = streamUrl,
+                    codec = "flac",
+                    bitDepth = flacInfo.bitsPerSample,
+                    sampleRateHz = flacInfo.sampleRateHz,
+                    confidence = track.confidence,
+                    coverArtUrl = track.coverArtUrl,
+                    sourceTrackId = track.id,
+                    trackInfo = track.trackInfo,
+                    expiresAtMs = (grant["exp"] as? JsonPrimitive)?.content?.toLongOrNull()?.takeIf { sec -> sec > 0L }?.times(1000L),
+                )
+            }
+            logger.w("monochrome play route has no FLAC for '${query.title}' in source ${it + 1} (format=${format.ifBlank { "?" }})")
+            val grantId = grant.optString("rid")?.takeIf(String::isNotBlank)
+            if (grantId == null || grantId == failedGrant) return null
+            failedGrant = grantId
+        }
+        return null
+    }
+
+    private fun readFlacHeader(
+        client: OkHttpClient,
+        url: String,
+    ): FlacStreamHeaderInfo? {
+        val request = Request.Builder().url(url).get()
+            .header("User-Agent", DESKTOP_USER_AGENT)
+            .header("Range", "bytes=0-41")
+            .build()
+        return runCatching {
+            val call = client.newCall(request)
+            call.execute().use { resp ->
+                if (!resp.isSuccessful) return@use null
+                readPrefixBytes(resp.body, 42).also { if (resp.code == 200) call.cancel() }
+            }
+        }.getOrNull()?.let(FlacStreamHeaderInfo::parse)
     }
 
     private fun executeMonochromeSearchJson(client: OkHttpClient, req: Request): JsonObject {
@@ -959,6 +1063,10 @@ class CommunityLosslessSource(
             "https://search-api.monochrome.st",
         )
         private const val MONOCHROME_MIRROR_COOLDOWN_MS = 3 * 60_000L
+
+        /** No mesmo domínio dos espelhos: a sessão do usuário não vai para outro servidor. */
+        const val MONOCHROME_PLAY_URL = "https://conductor.monochrome.st"
+        private const val MONOCHROME_PLAY_SOURCES = 3
         private val SAFE_TRACK_ID_REGEX = Regex("^[A-Za-z0-9_-]+$")
         private val RELAY_ARTIST_JOIN = Regex("""(?<! )&(?! )""")
         private val CUSTOM_URL_SPLIT = Regex("""[,;\n]+""")

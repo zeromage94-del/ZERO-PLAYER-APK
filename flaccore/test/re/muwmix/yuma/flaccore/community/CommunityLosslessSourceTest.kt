@@ -404,6 +404,63 @@ class CommunityLosslessSourceTest {
         }
     }
 
+    private val afterglowSearch =
+        """{"tracks":[{"id":"mono_1","title":"Afterglow","artistNames":["Bob Moses"],"duration":269000}]}"""
+
+    private fun aacResponse() =
+        MockResponse().setResponseCode(206).setHeader("Content-Type", "audio/mp4")
+            .setBody(Buffer().write(byteArrayOf(0, 0, 0, 0x1c) + "ftypmp42".toByteArray() + ByteArray(30)))
+
+    private fun playGrant(rid: String, format: String, path: String) =
+        MockResponse().setResponseCode(200).setBody(
+            """{"url":"${server.url(path)}","rid":"$rid","exp":1900000000,"quality":"lossless","lossless":${format == "flac"},"format":"$format"}""",
+        )
+
+    private suspend fun resolveAfterglowForDownload(session: String = "sess_1"): CommunityResolvedStream? {
+        val baseUrl = server.url("").toString().trimEnd('/')
+        return CommunityLosslessSource(
+            httpClient = client,
+            config = config(backend = CommunityBackend.MONOCHROME, monochromeSessionToken = session),
+            rateLimiter = AggregatorRateLimiter(),
+            baseUrlOverrides = mapOf(CommunityBackend.MONOCHROME to baseUrl),
+            monochromePlayUrl = baseUrl,
+        ).resolveForDownload(TrackQuery(artist = "Bob Moses", title = "Afterglow", durationMs = 269_000L), requestedQuality = 27)
+    }
+
+    @Test
+    fun `asks the play route for another source when the mirror only has AAC`() = runTest {
+        server.enqueue(MockResponse().setResponseCode(200).setBody(afterglowSearch))
+        server.enqueue(aacResponse())
+        server.enqueue(playGrant("r1", "aac", "/a/lossy"))
+        server.enqueue(playGrant("r2", "flac", "/a/fake"))
+        server.enqueue(aacResponse()) // says FLAC and delivers AAC
+        server.enqueue(playGrant("r3", "flac", "/a/real"))
+        server.enqueue(flacHeaderResponse(sampleRateHz = 44_100, bitsPerSample = 16))
+
+        val result = resolveAfterglowForDownload()
+
+        assertEquals(server.url("/a/real").toString(), result!!.url)
+        assertEquals("flac", result.codec)
+        assertEquals(1_900_000_000_000L, result.expiresAtMs)
+        val paths = List(server.requestCount) { server.takeRequest().path }
+        assertEquals("/track/mono_1?s=sess_1", paths[1])
+        assertEquals("/v2/play/mono_1?q=lossless&s=sess_1", paths[2])
+        assertEquals("/v2/play/mono_1?q=lossless&failed=r1&s=sess_1", paths[3])
+        assertEquals("/v2/play/mono_1?q=lossless&failed=r2&s=sess_1", paths[5])
+    }
+
+    @Test
+    fun `never delivers AAC as FLAC when no source has it`() = runTest {
+        server.enqueue(MockResponse().setResponseCode(200).setBody(afterglowSearch))
+        server.enqueue(aacResponse())
+        server.enqueue(MockResponse().setResponseCode(404).setBody("""{"error":"NOT_AVAILABLE"}"""))
+
+        val error = runCatching { resolveAfterglowForDownload() }.exceptionOrNull()
+
+        assertTrue(error is re.muwmix.yuma.flaccore.streaming.LosslessLookupException)
+        assertEquals(3, server.requestCount)
+    }
+
     @Test
     fun `monochrome rotates across mirror nodes on 429 or 503 reusing session`() = runTest {
         val mirror2 = MockWebServer()

@@ -207,6 +207,19 @@ class QobuzCandidateMatcherTest {
         )
     }
 
+    @Test fun `remix com hifen casa com o catalogo que escreve o remix entre parenteses`() {
+        assertEquals(1f, score("Weightless - jamesjamesjames Remix", "Weightless (jamesjamesjames Remix)"), 0.0001f)
+        assertEquals(1f, score("Weightless (jamesjamesjames Remix)", "Weightless - jamesjamesjames Remix"), 0.0001f)
+        assertEquals(1f, score("Weightless (jamesjamesjames Remix)", "Weightless", candVersion = "jamesjamesjames Extended Remix"), 0.0001f)
+    }
+
+    @Test fun `remix de outra pessoa ou de outra musica e recusado`() {
+        assertEquals(0f, score("Weightless - jamesjamesjames Remix", "Weightless (Nora En Pure Remix)"), 0.0001f)
+        assertEquals(0f, score("Weightless (jamesjamesjames Remix)", "Weightless", candVersion = "Nora En Pure Remix"), 0.0001f)
+        assertEquals(0f, score("Breathing - jamesjamesjames Remix", "Weightless (jamesjamesjames Remix)"), 0.0001f)
+        assertEquals(0f, score("Weightless - jamesjamesjames Remix", "Weightless"), 0.0001f)
+    }
+
     @Test fun `sufixo Album Mix e Radio Mix no formato com hifen sao aceitos`() {
         assertTrue(score("Disconnected - Album Mix", "Disconnected") >= 0.99f)
         assertTrue(score("Disconnected - Radio Mix", "Disconnected") >= 0.99f)

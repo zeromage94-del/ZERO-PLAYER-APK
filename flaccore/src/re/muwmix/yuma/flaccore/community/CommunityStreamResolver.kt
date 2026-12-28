@@ -29,7 +29,7 @@ class CommunityStreamResolver(
             return null
         }
         val now = System.currentTimeMillis()
-        val expiresAtMs = QbdlxStreamResolver.expiresAtMs(resolved.url, now)
+        val expiresAtMs = resolved.expiresAtMs ?: QbdlxStreamResolver.expiresAtMs(resolved.url, now)
         val isLossy320 = resolved.codec.lowercase(java.util.Locale.ROOT) in LOSSY_320_CODECS
         return FlacStreamUrl(
             url = resolved.url,

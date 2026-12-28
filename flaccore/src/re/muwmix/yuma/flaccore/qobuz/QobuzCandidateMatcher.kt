@@ -66,12 +66,25 @@ object QobuzCandidateMatcher {
         val candParts = TitleParts.of("$candTitle ${candVersion.orEmpty()}")
         if (queryParts.isNotEmpty() && candParts.isNotEmpty() && queryParts != candParts) return 0f
 
+        // "Weightless - X Remix" (Spotify) e "Weightless (X Remix)" (catálogo) são a mesma gravação, mas o normalize() só
+        // apaga os parênteses. Com o remix dito dos dois lados, compara-se quem remixou e o nome da música em separado.
+        val queryRemix = remixLabel(query.title)
+        val candRemix = remixLabel(if (candVersion.isNullOrBlank()) candTitle else "$candTitle ($candVersion)")
+        val sameRemix = queryRemix != null && candRemix != null
+        if (queryRemix != null && candRemix != null) {
+            val queryRemixer = remixerWords(queryRemix)
+            val candRemixer = remixerWords(candRemix)
+            if (queryRemixer.isNotEmpty() && candRemixer.isNotEmpty() && queryRemixer.none { it in candRemixer }) return 0f
+        }
+
         val normQueryTitle = normalize(query.title)
         val baseTitleSim = jaccard(normQueryTitle, normalize(candTitle))
         // O Qobuz separa título e versão (ex.: title="Weightless", version="jamesjamesjames Remix"),
         // enquanto o Spotify/YouTube junta ambos no título ("Weightless - jamesjamesjames Remix").
         val titleSim =
-            if (!candVersion.isNullOrBlank()) {
+            if (sameRemix) {
+                jaccard(normalize(withoutRemixLabel(query.title)), normalize(withoutRemixLabel(candTitle)))
+            } else if (!candVersion.isNullOrBlank()) {
                 maxOf(baseTitleSim, jaccard(normQueryTitle, normalize("$candTitle $candVersion")))
             } else {
                 baseTitleSim
@@ -131,6 +144,25 @@ object QobuzCandidateMatcher {
         val lower = text.lowercase()
         return VERSION_MARKERS.filter { (_, regex) -> regex.containsMatchIn(lower) }.mapTo(HashSet()) { it.first }
     }
+
+    /** Trecho entre parênteses/colchetes, ou depois de um traço. */
+    private val TITLE_SEGMENT = Regex("""\s*[(\[]([^)\]]*)[)\]]|\s+[-–—]\s+([^(\[]*)""")
+
+    /** Palavras de um rótulo de remix que não dizem quem remixou. */
+    private val REMIX_COMMON_WORDS =
+        setOf("remix", "remixed", "rmx", "bootleg", "vip", "mix", "edit", "version", "extended", "radio", "original", "club", "the")
+
+    private fun MatchResult.isRemixLabel(): Boolean = "remix" in versionMarkers(value)
+
+    /** "X Remix", esteja entre parênteses ou depois do traço; null quando o título não diz que é remix nesse formato. */
+    private fun remixLabel(title: String): String? =
+        TITLE_SEGMENT.findAll(title).firstOrNull { it.isRemixLabel() }?.let { it.groupValues[1].ifBlank { it.groupValues[2] } }
+
+    private fun withoutRemixLabel(title: String): String =
+        TITLE_SEGMENT.replace(title) { if (it.isRemixLabel()) " " else it.value }
+
+    private fun remixerWords(label: String): Set<String> =
+        normalize(label).split(" ").filterTo(HashSet()) { it.isNotEmpty() && it !in REMIX_COMMON_WORDS }
 
     /**
      * Lowercase + strip parenthetical content, "feat./featuring"

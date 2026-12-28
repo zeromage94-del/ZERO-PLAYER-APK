@@ -35,7 +35,7 @@ import java.util.concurrent.atomic.AtomicInteger
  * Testes JVM reais com OkHttp + servidor HTTP loopback local cobrindo o motor [FlacRangeDownloader]:
  * - HTTP 429 com Retry-After;
  * - HTTP 502/503 com backoff;
- * - HTTP 401/403 terminal sem fallback redundante para o modo linear;
+ * - HTTP 401 no HEAD é terminal; 403 no HEAD deixa o GET decidir (link assinado só para GET);
  * - Download Range paralelo com 1 chunk falhando (recuperação + fallback 200 -> linear);
  * - Retomada de `.part` (linear e paralelo `.part.meta`) após interrupção;
  * - Cancelamento imediato do socket OkHttp ao cancelar a coroutine;
@@ -157,8 +157,8 @@ class FlacRangeDownloaderTest {
     }
 
     @Test
-    fun http401And403InHeadFailImmediatelyWithoutLinearFallback() = runBlocking {
-        for (status in listOf(401, 403)) {
+    fun http401InHeadFailsImmediatelyAnd403AsksTheGetOnce() = runBlocking {
+        for ((status, expectedGets) in listOf(401 to 0, 403 to 1)) {
             val headCount = AtomicInteger(0)
             val getCount = AtomicInteger(0)
             val path = "/terminal-$status"
@@ -180,9 +180,30 @@ class FlacRangeDownloaderTest {
             assertEquals(FlacRangeDownloader.Outcome.FAIL, result.outcome)
             assertEquals(status, result.lastHttpError)
             assertEquals(1, headCount.get())
-            assertEquals("Must not fall back to linear GET on terminal $status", 0, getCount.get())
+            assertEquals("GET requests after HEAD $status", expectedGets, getCount.get())
             assertFalse(tmp.exists())
         }
+    }
+
+    @Test
+    fun linkThatRefusesHeadButServesGetIsDownloaded() = runBlocking {
+        val payload = ByteArray(64 * 1024) { ((it * 5 + 1) % 256).toByte() }
+        server.createContext("/get-only") { ex ->
+            if (ex.requestMethod == "HEAD") {
+                ex.sendResponseHeaders(403, -1)
+            } else {
+                ex.sendResponseHeaders(200, payload.size.toLong())
+                ex.responseBody.write(payload)
+            }
+            ex.close()
+        }
+
+        val tmp = File(tempFolder.root, "get-only.part")
+        val downloader = FlacRangeDownloader(httpClient = client, dispatcher = Dispatchers.IO, delayFn = {})
+        val result = downloader.downloadResilient("$baseUrl/get-only", tmp, "fp-get-only")
+
+        assertEquals(FlacRangeDownloader.Outcome.OK, result.outcome)
+        assertArrayEquals(payload, tmp.readBytes())
     }
 
     @Test

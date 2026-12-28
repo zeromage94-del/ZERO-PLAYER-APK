@@ -54,6 +54,7 @@ import re.muwmix.yuma.spotify.SpotifyPlaybackResolver
 import re.muwmix.yuma.spotify.models.SpotifySimpleAlbum
 import re.muwmix.yuma.spotify.models.SpotifySimpleArtist
 import re.muwmix.yuma.spotify.models.SpotifyTrack
+import re.muwmix.yuma.ui.utils.orYouTubeCover
 import re.muwmix.yuma.utils.dataStore
 import re.muwmix.yuma.utils.getAsync
 import timber.log.Timber
@@ -419,7 +420,7 @@ class FlacDownloadWorker(
             withKnownIsrc(
                 entryPoint,
                 storedSong ?: Song(
-                    song = SongEntity(id = songId, title = title, albumName = album),
+                    song = SongEntity(id = songId, title = title, albumName = album, thumbnailUrl = null.orYouTubeCover(songId)),
                     artists = listOf(ArtistEntity(id = artist, name = artist)),
                 ),
                 persist = storedSong != null,
@@ -612,7 +613,7 @@ class FlacDownloadWorker(
         val streamUrl = fresh.url
         val trouble = fresh.trouble
         if (streamUrl == null && trouble != null && canRetryAfterFailure(inTransfer = false)) {
-            Timber.tag("FlacDownloadWorker").w("Qobuz com problema para '%s' (%s): reagendando", title, trouble)
+            Timber.tag("FlacDownloadWorker").w("Fonte de FLAC com problema para '%s' (%s): reagendando", title, trouble)
             downloadLimiter.report(success = false)
             return NetworkOutcome.Done(DownloadOutcome.Retry)
         }
@@ -775,6 +776,12 @@ class FlacDownloadWorker(
                                 prefs.remove(MonochromeSessionExpiresKey)
                             }
                         }
+                    }
+                    // O link da fonte comunitária vale por pouco tempo e para poucos pedidos: recusado, pede-se outro.
+                    val refusedLink = lastHttpError == 401 || lastHttpError == 403
+                    if (refusedLink && streamUrl.origin.startsWith("community:") && canRetryAfterFailure(inTransfer = true)) {
+                        Timber.tag("FlacDownloadWorker").w("Link recusado (HTTP %d) para '%s': pedindo outro", lastHttpError, title)
+                        return NetworkOutcome.Done(DownloadOutcome.Retry)
                     }
                     failOrFallback(
                         FlacDownloader.FlacFailureReason.NETWORK_ERROR,

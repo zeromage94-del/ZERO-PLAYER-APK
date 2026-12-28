@@ -186,6 +186,9 @@ internal class FlacRangeDownloader(
         val totalBytes: Long =
             try {
                 httpClient.executeCancellable(headReq) { resp ->
+                    // Um link assinado só para GET responde 403 ao HEAD e entrega o arquivo normalmente: quem decide é o
+                    // GET do modo linear. Desistir aqui fazia falhar o download de uma música que estava tocando.
+                    if (resp.code == HttpURLConnection.HTTP_FORBIDDEN) return@executeCancellable -1L
                     if (resp.code in TERMINAL_HTTP_STATUS) {
                         throw TerminalHttpException(resp.code)
                     }
