@@ -47,4 +47,11 @@ class CoverRequestTest {
         assertEquals(64 * mb, coverMemoryCeiling(5_600 * mb))
         assertEquals(112 * mb, coverMemoryCeiling(11_300 * mb))
     }
+
+    @Test
+    fun googleCdnResizeHonorsSmartCropOnParamUrls() {
+        val cover = "https://lh3.googleusercontent.com/abc=w120-h120-l90-rj"
+        assertEquals("https://lh3.googleusercontent.com/abc=w544-h544-p-l90-rj", cover.resize(544, 544, smartCrop = true))
+        assertEquals("https://lh3.googleusercontent.com/abc=w544-h544-c-l90-rj", cover.resize(544, 544, smartCrop = false))
+    }
 }

@@ -27,12 +27,11 @@ object YouLyPlus {
     private const val TTML_PATH = "v1/ttml/get"
     private const val LYRICS_PATH = "v2/lyrics/get"
 
-    // Fora da lista por estarem quebrados: prjktla.my.id (HTTP 530), atomix.one (SSL inválido)
-    // e lyricsplus-seven.vercel.app (HTTP 402).
+    // Fora da lista por estarem quebrados: prjktla.my.id (HTTP 530), atomix.one (SSL inválido),
+    // lyricsplus-seven.vercel.app (HTTP 402) e lyricsplus.prjktla.workers.dev (HTTP 404 / CF 1042).
     internal val baseUrls =
         listOf(
             "https://lyricsplus.binimum.org/",
-            "https://lyricsplus.prjktla.workers.dev/",
         )
 
     private val jsonFormat by lazy {

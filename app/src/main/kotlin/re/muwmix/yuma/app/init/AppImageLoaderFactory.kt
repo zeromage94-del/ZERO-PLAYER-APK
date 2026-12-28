@@ -12,6 +12,7 @@ import coil3.PlatformContext
 import coil3.disk.DiskCache
 import coil3.disk.directory
 import coil3.memory.MemoryCache
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.CachePolicy
 import coil3.request.allowHardware
 import coil3.request.allowRgb565
@@ -22,9 +23,12 @@ import kotlinx.coroutines.launch
 import re.muwmix.yuma.App
 import re.muwmix.yuma.constants.MaxImageCacheSizeKey
 import re.muwmix.yuma.constants.SmartTrimmerKey
+import re.muwmix.yuma.innertube.YouTube
+import re.muwmix.yuma.innertube.network.SharedHttpClient
 import re.muwmix.yuma.storage.StorageFolderKind
 import re.muwmix.yuma.storage.StorageLocationRepository
 import re.muwmix.yuma.utils.PreferenceStore
+import re.muwmix.yuma.utils.ProxyAuth
 import coil3.bitmapFactoryMaxParallelism
 
 internal fun App.createAppImageLoader(context: PlatformContext): ImageLoader {
@@ -65,12 +69,33 @@ internal fun App.createAppImageLoader(context: PlatformContext): ImageLoader {
         }
         .diskCachePolicy(imageCacheConfig.policy)
         .components {
+            add(OkHttpNetworkFetcherFactory(callFactory = { coverHttpClient() }))
             add(YouTubeThumbnailFallbackInterceptor())
             add(EmbeddedCoverKeyer())
             add(EmbeddedCoverFetcher.Factory(this@createAppImageLoader))
         }
         .build()
 }
+
+private val sharedCoverHttpClient by lazy {
+    SharedHttpClient
+        .newBuilder()
+        .proxySelector(
+            object : java.net.ProxySelector() {
+                override fun select(uri: java.net.URI?): List<java.net.Proxy> = listOf(YouTube.streamOkHttpProxy)
+
+                override fun connectFailed(
+                    uri: java.net.URI?,
+                    sa: java.net.SocketAddress?,
+                    ioe: java.io.IOException?,
+                ) = Unit
+            },
+        )
+        .proxyAuthenticator(ProxyAuth.proxyAuthenticator)
+        .build()
+}
+
+private fun coverHttpClient(): okhttp3.Call.Factory = sharedCoverHttpClient
 
 /** Curta: a capa que vem do disco não pode parecer que ainda está sendo baixada. */
 private const val COVER_FADE_MILLIS = 120
