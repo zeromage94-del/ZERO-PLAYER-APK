@@ -3,6 +3,20 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.79
+- **YouTube Music (reprodução e downloads) restaurado:**
+  - Atualizados os clientes de fallback do YouTube (`ANDROID 20.10.38`, `ANDROID_VR 1.65.10`, `IOS 20.10.4` e `IPADOS 20.10.3`) que tinham parado de entregar áudio direto após mudanças do YouTube (SABR/bloqueios), com limite de recuperação ampliado para 5 tentativas em caso de 403.
+  - Verificação antibot do YouTube não é mais confundida com "sessão expirada" nem dispara pedido falso de login; eliminadas tentativas duplicadas no `VISIONOS` e envios de login após reset de contexto.
+  - Trocas de proxy nas configurações passam a valer na hora para reprodução, downloads e capas (sem precisar reiniciar o app).
+- **Downloads em FLAC (Qobuz e Monochrome):**
+  - **Pausar e retomar fila de verdade:** os arquivos temporários `.part` agora usam nome fixo por música em vez do ID aleatório do WorkManager, retomando do ponto onde parou sem recomeçar do zero nem deixar sobras no disco.
+  - **Matching no Monochrome corrigido:** a busca não desperdiça mais a primeira tentativa pesquisando ISRC (que o servidor não indexa) e testa até 3 variações de artista/título; adicionada proteção contra trava de 90 s quando a verificação do Monochrome é disparada em segundo plano.
+  - Respeito ao formato explicitamente pedido (`formatId`), reconhecimento do login Qobuz por e-mail/senha no download de playlists do Spotify, alinhamento do padrão `EnableLosslessKey`, e fallback YouTube → FLAC agora também cobre a fonte comunitária preservando o ISRC.
+- **Capas, Spotify e Letras:**
+  - **Embutimento de capas em FLAC mais confiável:** fallback automático `maxresdefault` → `hqdefault`, tentativa da capa da música caso a do provedor falhe, redimensionamento de URLs `=s…`, conversão de capas WebP para JPEG e envio de `User-Agent` padrão.
+  - Carregamento de capas no Coil ligado ao `SharedHttpClient` (respeitando DoH e Proxy) e correção do recorte inteligente (`smartCrop`) em thumbnails do Google CDN.
+  - Atualizados 13 hashes GraphQL do Spotify para o bundle atual do Web Player e removido o espelho fora do ar `lyricsplus.prjktla.workers.dev` no YouLyPlus.
+
 ## 2.0.78
 - **Modo Carro com visual novo:**
   - Mesmas cores e botões do player, em pé, deitado e na tela de playlists. Todas as funções continuam.
