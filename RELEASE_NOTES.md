@@ -3,6 +3,16 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.88
+- **Quatro temas novos, em Configurações > Aparência > Temas e cores:**
+  - **Constelação:** céu estrelado no app inteiro, com o Z da abertura desenhado em estrelas e a barra de tempo em forma de constelação.
+  - **Overclock:** visual gamer em vermelho, com cantos cortados, fonte própria nos títulos, parte da capa em pontos de LED e barra de tempo em segmentos.
+  - **Receiver:** aparelho de som de vidro preto, com um mostrador no player que aponta a qualidade confirmada da faixa.
+  - **Eclipse:** preto total, capa redonda com um anel que acompanha a música e destaque na cor da capa.
+  - Cada tema muda também a abertura, o mini-player, a barra de navegação e os widgets. Os quatro são sempre escuros, e a troca vale na hora. Escolher um tema desliga o tema dinâmico.
+- **Tema ZERO, que continua o padrão, com mais profundidade:** luz suave no alto da tela, Z gravado no fundo do Início e barra de tempo com degradê e brilho.
+- **O som não muda:** os temas só alteram o visual. O "Som puro" e os efeitos ficam como você deixou.
+
 ## 2.0.87
 - **Filtro estrito de alta qualidade (256–320 kbps reais) no Monochrome e no fallback antes do YouTube:**
   - Bloqueado o aceite de streams **Ogg/Opus** e de qualquer áudio abaixo de **256 kbps declarados / 240 kbps reais** (`tamanho / duração`) tanto na resolução do Monochrome (`q=high`) quanto na validação final de disco (`FlacFinalizer`). Áudio Opus/baixa taxa volta a ser exclusivo do fallback final do YouTube Music.
