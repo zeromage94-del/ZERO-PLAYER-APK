@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -24,11 +23,12 @@ import androidx.compose.ui.unit.dp
 import re.muwmix.yuma.constants.ListItemHeight
 import re.muwmix.yuma.constants.ListThumbnailSize
 import re.muwmix.yuma.constants.ThumbnailCornerRadius
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
 fun ListItemPlaceHolder(
     modifier: Modifier = Modifier,
-    thumbnailShape: Shape = RoundedCornerShape(ThumbnailCornerRadius),
+    thumbnailShape: Shape = zeroShape(ThumbnailCornerRadius),
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,

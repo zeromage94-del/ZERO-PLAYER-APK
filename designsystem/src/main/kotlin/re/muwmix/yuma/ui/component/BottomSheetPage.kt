@@ -33,7 +33,6 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -54,6 +53,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import re.muwmix.yuma.ui.theme.ZeroRadius
+import re.muwmix.yuma.ui.theme.zeroShape
 
 val LocalBottomSheetPageState = compositionLocalOf { BottomSheetPageState() }
 
@@ -131,7 +131,7 @@ fun BottomSheetPage(
                     .padding(horizontal = 16.dp)
                     .padding(bottom = 20.dp)
                     .navigationBarsPadding(),
-            shape = RoundedCornerShape(ZeroRadius.Sheet),
+            shape = zeroShape(ZeroRadius.Sheet),
             color = background,
         ) {
             Column(

@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -48,6 +47,7 @@ import re.muwmix.yuma.ui.component.ListDialog
 import re.muwmix.yuma.ui.menu.AddToPlaylistDialog
 import re.muwmix.yuma.utils.joinByBullet
 import re.muwmix.yuma.utils.makeTimeString
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
 internal fun YouTubePlaylistAddToPlaylistDialog(
@@ -192,7 +192,7 @@ internal fun YouTubePlaylistErrorDialog(
                             modifier =
                                 Modifier
                                     .fillMaxSize()
-                                    .clip(RoundedCornerShape(ThumbnailCornerRadius)),
+                                    .clip(zeroShape(ThumbnailCornerRadius)),
                         )
                     }
                 },

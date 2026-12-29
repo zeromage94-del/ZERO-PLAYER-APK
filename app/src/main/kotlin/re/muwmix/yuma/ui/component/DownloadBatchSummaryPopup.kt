@@ -33,7 +33,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -74,6 +73,8 @@ import re.muwmix.yuma.ui.theme.ThemePreviews
 import re.muwmix.yuma.ui.theme.YumaSegmentPosition
 import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.ui.theme.yumaGlassCard
+import re.muwmix.yuma.ui.theme.zeroButtonShapes
+import re.muwmix.yuma.ui.theme.zeroShape
 
 private const val AUTO_DISMISS_DELAY_MS = 6_000L
 private const val SWIPE_DISMISS_THRESHOLD_PX = -72f
@@ -167,7 +168,7 @@ private fun DownloadBatchBannerCard(
     onRetryFailed: (() -> Unit)? = null,
 ) {
     val hasFailures = state is DownloadPopupState.Summary && state.summary.failed > 0
-    val cardShape = RoundedCornerShape(SettingsDimensions.SegmentedCornerLarge)
+    val cardShape = zeroShape(SettingsDimensions.SegmentedCornerLarge)
     val badgeShape = MaterialTheme.shapes.medium
     val yumaColors = LocalYumaColors.current
     val disableAnimations = LocalAnimationsDisabled.current
@@ -390,7 +391,7 @@ private fun DownloadBatchBannerCard(
                         is DownloadPopupState.Summary ->
                             if (hasFailures && onRetryFailed != null) onRetryFailed else onOpenDownloads
                     },
-                shapes = ButtonDefaults.shapes(),
+                shapes = zeroButtonShapes(),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                 colors =
                     if (hasFailures) {

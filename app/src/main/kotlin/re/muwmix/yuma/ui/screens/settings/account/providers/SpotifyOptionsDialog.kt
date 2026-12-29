@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -33,6 +32,7 @@ import re.muwmix.yuma.spotify.SpotifyAccountUiState
 import re.muwmix.yuma.ui.component.YumaSwitch
 import re.muwmix.yuma.ui.screens.settings.SpotifyLoginSheet
 import re.muwmix.yuma.ui.theme.yumaClickable
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
 fun AccountSpotifyLoginSheet(
@@ -59,7 +59,7 @@ internal fun SpotifyOptionsDialog(
 ) {
     Dialog(onDismissRequest = onDismissRequest) {
         Card(
-            shape = RoundedCornerShape(24.dp),
+            shape = zeroShape(24.dp),
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             ),
@@ -77,7 +77,7 @@ internal fun SpotifyOptionsDialog(
 
                 if (!spotifyState.isAuthenticated) {
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = zeroShape(16.dp),
                         color = MaterialTheme.colorScheme.primaryContainer,
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier
@@ -110,7 +110,7 @@ internal fun SpotifyOptionsDialog(
                     }
                 } else {
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = zeroShape(16.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerHighest,
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
@@ -149,7 +149,7 @@ internal fun SpotifyOptionsDialog(
                     }
 
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = zeroShape(16.dp),
                         color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.30f),
                         contentColor = MaterialTheme.colorScheme.error,
                         modifier = Modifier

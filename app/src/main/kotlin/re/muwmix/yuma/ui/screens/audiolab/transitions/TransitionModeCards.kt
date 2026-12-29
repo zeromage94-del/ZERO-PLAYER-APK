@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,6 +48,8 @@ import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.ui.theme.yumaGlassCard
 import kotlin.math.roundToInt
+import re.muwmix.yuma.ui.theme.zeroShape
+import androidx.compose.ui.graphics.Shape
 
 private val GridModes = listOf(
     TransitionMode.CROSSFADE,
@@ -60,8 +61,8 @@ private val SmallCardHeight = 136.dp
 private val BigStageHeight = 144.dp
 private val MinStageHeight = 44.dp
 private val CardPadding = 14.dp
-private val CardShape = RoundedCornerShape(SettingsDimensions.SegmentedCornerLarge)
-private val StageShape = RoundedCornerShape(16.dp)
+private val CardShape: Shape @Composable get() = zeroShape(SettingsDimensions.SegmentedCornerLarge)
+private val StageShape: Shape @Composable get() = zeroShape(16.dp)
 private val CardSpring = spring<Float>(dampingRatio = 0.86f, stiffness = 360f)
 
 private class CardMotion(

@@ -13,16 +13,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -42,7 +42,11 @@ import re.muwmix.yuma.LocalBlurDisabled
 import re.muwmix.yuma.constants.BlurNavBarKey
 import re.muwmix.yuma.ui.player.player_0.scoped.isMiniPlayerBlurAllowed
 import re.muwmix.yuma.ui.settings.SettingsDimensions
+import re.muwmix.yuma.ui.skin.cornerOutline
 import re.muwmix.yuma.ui.theme.ZeroRadius
+import re.muwmix.yuma.ui.theme.ZeroSkin
+import re.muwmix.yuma.ui.theme.corner
+import re.muwmix.yuma.ui.theme.hasCutCorners
 import re.muwmix.yuma.utils.rememberPreference
 
 @Composable
@@ -105,13 +109,20 @@ private const val RestColorFadeFraction = 0.3f
 internal fun Modifier.playerSheetGlassBorder(
     expansionFractionProvider: () -> Float,
     density: Density,
+    skin: ZeroSkin?,
+    outline: Color,
 ): Modifier = this.drawWithCache {
     val strokeWidthPx = SettingsDimensions.GlassBorderThickness.toPx()
     val halfStroke = strokeWidthPx / 2f
-    val borderBrush = Brush.verticalGradient(
-        0.0f to Color.White.copy(alpha = SettingsDimensions.GlassBorderTopAlpha),
-        1.0f to Color.Black.copy(alpha = SettingsDimensions.GlassBorderBottomAlpha)
-    )
+    // Sem bloco cheio no Eclipse, é o contorno que mostra onde o mini-player começa e termina.
+    val borderBrush = if (skin == ZeroSkin.ECLIPSE) {
+        SolidColor(outline)
+    } else {
+        Brush.verticalGradient(
+            0.0f to Color.White.copy(alpha = SettingsDimensions.GlassBorderTopAlpha),
+            1.0f to Color.Black.copy(alpha = SettingsDimensions.GlassBorderBottomAlpha)
+        )
+    }
 
     onDrawWithContent {
         val fraction = expansionFractionProvider()
@@ -121,16 +132,21 @@ internal fun Modifier.playerSheetGlassBorder(
             val borderFade = (1f - (fraction / SettingsDimensions.ExpansionThresholdFraction)).coerceIn(0f, 1f)
             if (borderFade > 0f) {
                 val radiusPx = with(density) {
-                    androidx.compose.ui.unit.lerp(ZeroRadius.Large, 0.dp, fraction.coerceIn(0f, 1f)).toPx()
+                    androidx.compose.ui.unit.lerp(skin.corner(ZeroRadius.Large), 0.dp, fraction.coerceIn(0f, 1f)).toPx()
                 }
-                drawRoundRect(
-                    brush = borderBrush,
-                    alpha = borderFade,
-                    topLeft = Offset(halfStroke, halfStroke),
-                    size = Size(size.width - strokeWidthPx, size.height - strokeWidthPx),
-                    cornerRadius = CornerRadius(radiusPx, radiusPx),
-                    style = Stroke(width = strokeWidthPx)
-                )
+                translate(halfStroke, halfStroke) {
+                    drawOutline(
+                        outline = cornerOutline(
+                            size = Size(size.width - strokeWidthPx, size.height - strokeWidthPx),
+                            radiusX = radiusPx,
+                            radiusY = radiusPx,
+                            isCut = skin.hasCutCorners,
+                        ),
+                        brush = borderBrush,
+                        alpha = borderFade,
+                        style = Stroke(width = strokeWidthPx)
+                    )
+                }
             }
         }
     }
@@ -140,7 +156,8 @@ internal fun Modifier.playerSheetGlassBorder(
 internal fun rememberPlayerSheetPillShape(
     density: Density,
     expansionFraction: Animatable<Float, *>,
-): Shape = remember(density) {
+    skin: ZeroSkin?,
+): Shape = remember(density, skin) {
     object : Shape {
         override fun createOutline(
             size: Size,
@@ -151,17 +168,9 @@ internal fun rememberPlayerSheetPillShape(
             val fraction = expansionFraction.value
             if (fraction >= 0.99f) return Outline.Rectangle(Rect(0f, 0f, size.width, size.height))
             val radiusPx = with(density) {
-                androidx.compose.ui.unit.lerp(ZeroRadius.Large, 0.dp, fraction.coerceIn(0f, 1f)).toPx()
+                androidx.compose.ui.unit.lerp(skin.corner(ZeroRadius.Large), 0.dp, fraction.coerceIn(0f, 1f)).toPx()
             }
-            return Outline.Rounded(
-                RoundRect(
-                    left = 0f,
-                    top = 0f,
-                    right = size.width,
-                    bottom = size.height,
-                    cornerRadius = CornerRadius(radiusPx, radiusPx),
-                )
-            )
+            return cornerOutline(size, radiusX = radiusPx, radiusY = radiusPx, isCut = skin.hasCutCorners)
         }
     }
 }

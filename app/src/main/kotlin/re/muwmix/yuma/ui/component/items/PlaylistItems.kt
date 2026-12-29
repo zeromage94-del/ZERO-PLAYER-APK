@@ -8,7 +8,6 @@ package re.muwmix.yuma.ui.component
 
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
@@ -20,6 +19,7 @@ import re.muwmix.yuma.R
 import re.muwmix.yuma.constants.ListThumbnailSize
 import re.muwmix.yuma.constants.YumaThumbnailCornerRadius
 import re.muwmix.yuma.db.entities.Playlist
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
 fun PlaylistListItem(
@@ -69,7 +69,7 @@ fun PlaylistListItem(
                     modifier = Modifier.size(ListThumbnailSize / 2),
                 )
             },
-            shape = RoundedCornerShape(YumaThumbnailCornerRadius),
+            shape = zeroShape(YumaThumbnailCornerRadius),
         )
     },
     trailingContent = trailingContent,

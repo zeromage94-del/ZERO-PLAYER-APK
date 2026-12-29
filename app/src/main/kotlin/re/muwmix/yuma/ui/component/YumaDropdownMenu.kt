@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -60,6 +59,7 @@ import re.muwmix.yuma.ui.theme.LocalYumaColors
 import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.ui.theme.yumaGlassCard
 import re.muwmix.yuma.utils.rememberPreference
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
 fun YumaDropdownMenu(
@@ -104,7 +104,7 @@ fun YumaDropdownMenu(
         )
     }
 
-    val containerShape = RoundedCornerShape(SettingsDimensions.SegmentedCornerLarge)
+    val containerShape = zeroShape(SettingsDimensions.SegmentedCornerLarge)
     val yumaColors = LocalYumaColors.current
     val (pureBlack) = rememberPreference(PureBlackKey, false)
     val baseSurfaceColor = if (pureBlack) {
@@ -156,7 +156,7 @@ fun YumaDropdownMenuItem(
     enabled: Boolean = true,
     destructive: Boolean = false,
 ) {
-    val itemShape = RoundedCornerShape(SettingsDimensions.LibraryCardRadius)
+    val itemShape = zeroShape(SettingsDimensions.LibraryCardRadius)
     val backgroundColor = if (selected) {
         MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
     } else {

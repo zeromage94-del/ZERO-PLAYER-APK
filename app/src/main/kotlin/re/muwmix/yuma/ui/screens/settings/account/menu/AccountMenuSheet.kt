@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -31,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import re.muwmix.yuma.R
 import re.muwmix.yuma.ui.settings.SettingsDimensions
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -51,7 +51,7 @@ internal fun AccountMenuSheet(
                 .padding(horizontal = SettingsDimensions.BottomSheetHorizontalPadding)
                 .padding(bottom = SettingsDimensions.BottomSheetBottomPadding)
                 .navigationBarsPadding(),
-            shape = RoundedCornerShape(SettingsDimensions.BottomSheetCornerRadius),
+            shape = zeroShape(SettingsDimensions.BottomSheetCornerRadius),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
             Column(

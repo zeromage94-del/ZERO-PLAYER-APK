@@ -85,6 +85,7 @@ import re.muwmix.yuma.ui.screens.settings.PoTokenViewModel
 import re.muwmix.yuma.ui.screens.settings.components.YumaSettingsScaffold
 import re.muwmix.yuma.ui.theme.LocalYumaColors
 import re.muwmix.yuma.ui.theme.yumaGlassCard
+import re.muwmix.yuma.ui.theme.zeroButtonShapes
 import re.muwmix.yuma.ui.utils.backToMain
 import re.muwmix.yuma.utils.rememberPreference
 
@@ -436,7 +437,7 @@ fun PoTokenScreen(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
                     ),
-                shapes = ButtonDefaults.shapes(),
+                shapes = zeroButtonShapes(),
             ) {
                 Text(stringResource(R.string.regenerate_token))
             }

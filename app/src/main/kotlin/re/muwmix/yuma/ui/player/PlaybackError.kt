@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.Button
@@ -61,6 +60,8 @@ import re.muwmix.yuma.MainActivity
 import re.muwmix.yuma.R
 import re.muwmix.yuma.ui.screens.login.buildLoginRoute
 import re.muwmix.yuma.ui.settings.SettingsDimensions
+import re.muwmix.yuma.ui.theme.zeroButtonShapes
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
 fun PlaybackErrorDialog(
@@ -87,7 +88,7 @@ fun PlaybackErrorDialog(
                 modifier = Modifier
                     .width(dialogWidth)
                     .heightIn(max = maxHeight),
-                shape = RoundedCornerShape(SettingsDimensions.BottomSheetCornerRadius),
+                shape = zeroShape(SettingsDimensions.BottomSheetCornerRadius),
                 color = AlertDialogDefaults.containerColor,
                 border = BorderStroke(
                     width = SettingsDimensions.GlassBorderThickness,
@@ -313,14 +314,14 @@ fun PlaybackError(
                 }
                 Button(
                     onClick = handleLogin,
-                    shapes = ButtonDefaults.shapes(),
+                    shapes = zeroButtonShapes(),
                 ) {
                     Text(text = loginText)
                 }
             } else {
                 Button(
                     onClick = onRetry,
-                    shapes = ButtonDefaults.shapes(),
+                    shapes = zeroButtonShapes(),
                 ) {
                     Text(text = retryText)
                 }
@@ -339,7 +340,7 @@ private fun PlaybackErrorDetails(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(SettingsDimensions.LibraryCardRadius),
+        shape = zeroShape(SettingsDimensions.LibraryCardRadius),
         color = MaterialTheme.colorScheme.surfaceContainerHighest,
     ) {
         Column(

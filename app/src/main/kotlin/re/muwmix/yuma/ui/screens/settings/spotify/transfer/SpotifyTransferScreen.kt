@@ -27,7 +27,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
@@ -86,6 +85,8 @@ import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.ui.theme.yumaGlassCard
 import re.muwmix.yuma.ui.theme.yumaSegmentPosition
 import re.muwmix.yuma.ui.utils.backToMain
+import re.muwmix.yuma.ui.theme.zeroShape
+import re.muwmix.yuma.ui.theme.zeroGroupShape
 
 @Composable
 fun SpotifyTransferScreen(
@@ -245,7 +246,7 @@ private fun SelectSourceContent(
                     },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { onStartFromUrl() }),
-                    shape = RoundedCornerShape(SettingsDimensions.GroupCardCornerRadius),
+                    shape = zeroShape(SettingsDimensions.GroupCardCornerRadius),
                 )
 
                 uiState.errorMessageRes?.let { messageRes ->
@@ -365,14 +366,14 @@ private fun PlaylistSourceRow(
                 modifier =
                     Modifier
                         .size(46.dp)
-                        .clip(RoundedCornerShape(SettingsDimensions.BadgeCornerRadius)),
+                        .clip(zeroShape(SettingsDimensions.BadgeCornerRadius)),
             )
         } else {
             Box(
                 modifier =
                     Modifier
                         .size(46.dp)
-                        .clip(RoundedCornerShape(SettingsDimensions.BadgeCornerRadius))
+                        .clip(zeroShape(SettingsDimensions.BadgeCornerRadius))
                         .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)),
                 contentAlignment = Alignment.Center,
             ) {
@@ -643,7 +644,7 @@ private fun ReviewContent(
                         Box(
                             modifier =
                                 Modifier
-                                    .clip(RoundedCornerShape(SettingsDimensions.BadgeCornerRadius))
+                                    .clip(zeroShape(SettingsDimensions.BadgeCornerRadius))
                                     .background(
                                         when (item.status) {
                                             TransferMatchStatus.Matched -> MaterialTheme.colorScheme.primaryContainer
@@ -782,7 +783,7 @@ private fun TransferActionButton(
     enabled: Boolean = true,
     isPrimary: Boolean = true,
 ) {
-    val shape = RoundedCornerShape(SettingsDimensions.GroupCardCornerRadius)
+    val shape = zeroShape(SettingsDimensions.GroupCardCornerRadius)
     val containerColor =
         when {
             !enabled -> MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f)
@@ -838,10 +839,7 @@ private fun ReviewCandidateSheet(
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         shape =
-            RoundedCornerShape(
-                topStart = SettingsDimensions.BottomSheetCornerRadius,
-                topEnd = SettingsDimensions.BottomSheetCornerRadius,
-            ),
+            zeroGroupShape(SettingsDimensions.BottomSheetCornerRadius, 0.dp),
     ) {
         Column(
             modifier =
@@ -890,12 +888,12 @@ private fun ReviewCandidateSheet(
                     placeholder = { Text(stringResource(R.string.spotify_transfer_search_ytm)) },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { onSearch() }),
-                    shape = RoundedCornerShape(SettingsDimensions.GroupCardCornerRadius),
+                    shape = zeroShape(SettingsDimensions.GroupCardCornerRadius),
                 )
                 Button(
                     onClick = onSearch,
                     enabled = searchQuery.isNotBlank() && !isSearching,
-                    shape = RoundedCornerShape(SettingsDimensions.GroupCardCornerRadius),
+                    shape = zeroShape(SettingsDimensions.GroupCardCornerRadius),
                     modifier = Modifier.height(54.dp),
                 ) {
                     Icon(
@@ -999,7 +997,7 @@ private fun TransferSectionCard(
                     modifier =
                         Modifier
                             .size(40.dp)
-                            .clip(RoundedCornerShape(SettingsDimensions.BadgeCornerRadius))
+                            .clip(zeroShape(SettingsDimensions.BadgeCornerRadius))
                             .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -1041,7 +1039,7 @@ private fun StatPill(
     Row(
         modifier =
             Modifier
-                .clip(RoundedCornerShape(SettingsDimensions.BadgeCornerRadius))
+                .clip(zeroShape(SettingsDimensions.BadgeCornerRadius))
                 .background(yumaColors.glassBackground)
                 .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,

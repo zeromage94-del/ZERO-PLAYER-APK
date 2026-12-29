@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -69,6 +68,7 @@ import re.muwmix.yuma.ui.utils.backToMain
 import re.muwmix.yuma.utils.isLowRamDevice
 import re.muwmix.yuma.utils.rememberEnumPreference
 import re.muwmix.yuma.utils.rememberPreference
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
 fun GraphicsSettings(navController: NavController) {
@@ -336,7 +336,7 @@ internal fun DeviceLoadHudCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(8.dp)
-                        .clip(RoundedCornerShape(4.dp)),
+                        .clip(zeroShape(4.dp)),
                     color = animatedColor,
                     trackColor = MaterialTheme.colorScheme.surfaceVariant,
                 )
@@ -352,7 +352,7 @@ internal fun DeviceLoadHudCard(
             Box(
                 modifier = Modifier
                     .size(94.dp)
-                    .clip(RoundedCornerShape(16.dp)),
+                    .clip(zeroShape(16.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 ZeroLogo(modifier = Modifier.fillMaxSize())

@@ -38,7 +38,6 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -93,6 +92,8 @@ import re.muwmix.yuma.ui.theme.YumaSegmentPosition
 import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.ui.theme.yumaGlassCard
 import re.muwmix.yuma.ui.theme.yumaSegmentPosition
+import re.muwmix.yuma.ui.theme.zeroShape
+import re.muwmix.yuma.ui.theme.zeroGroupShape
 
 val LocalPreferenceInGroup = compositionLocalOf { false }
 
@@ -105,6 +106,7 @@ private const val DescriptionMaxLines = 8
 
 private val PreferenceGroupHorizontalPadding = SettingsDimensions.ScreenHorizontalPadding
 
+@Composable
 private fun segmentedPreferenceItemShape(
     index: Int,
     count: Int,
@@ -113,33 +115,24 @@ private fun segmentedPreferenceItemShape(
     val small = SettingsDimensions.SegmentedCornerSmall
     return when {
         count <= 1 -> {
-            RoundedCornerShape(large)
+            zeroShape(large)
         }
 
         index == 0 -> {
-            RoundedCornerShape(
-                topStart = large,
-                topEnd = large,
-                bottomEnd = small,
-                bottomStart = small,
-            )
+            zeroGroupShape(large, small)
         }
 
         index == count - 1 -> {
-            RoundedCornerShape(
-                topStart = small,
-                topEnd = small,
-                bottomEnd = large,
-                bottomStart = large,
-            )
+            zeroGroupShape(small, large)
         }
 
         else -> {
-            RoundedCornerShape(small)
+            zeroShape(small)
         }
     }
 }
 
+@Composable
 private fun preferenceItemShapeForPosition(position: PreferenceGroupPosition?): Shape =
     when (position) {
         null,
@@ -395,7 +388,7 @@ private fun <T> PreferenceSelectionBottomSheet(
                 .padding(horizontal = SettingsDimensions.BottomSheetHorizontalPadding)
                 .padding(bottom = SettingsDimensions.BottomSheetBottomPadding)
                 .navigationBarsPadding(),
-            shape = RoundedCornerShape(SettingsDimensions.BottomSheetCornerRadius),
+            shape = zeroShape(SettingsDimensions.BottomSheetCornerRadius),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
             Column(
@@ -543,7 +536,7 @@ private fun PreferenceValueChip(text: String) {
         modifier =
             Modifier
                 .height(38.dp)
-                .clip(RoundedCornerShape(20.dp))
+                .clip(zeroShape(20.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainerHighest)
                 .padding(horizontal = 14.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,

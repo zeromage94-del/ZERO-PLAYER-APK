@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -42,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import re.muwmix.yuma.R
 import re.muwmix.yuma.db.entities.Playlist
 import re.muwmix.yuma.ui.component.PlaylistListItem
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
 internal fun AddToPlaylistContent(
@@ -84,7 +84,7 @@ internal fun AddToPlaylistContent(
                         modifier =
                             Modifier
                                 .size(44.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(zeroShape(12.dp))
                                 .background(MaterialTheme.colorScheme.primaryContainer),
                     ) {
                         Icon(

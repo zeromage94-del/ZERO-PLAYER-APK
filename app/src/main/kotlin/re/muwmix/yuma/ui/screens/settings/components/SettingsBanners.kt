@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -40,6 +39,8 @@ import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.LocalYumaColors
 import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.ui.theme.yumaGlassCard
+import re.muwmix.yuma.ui.theme.zeroButtonShapes
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
 fun SettingsPermissionBanner(
@@ -48,7 +49,7 @@ fun SettingsPermissionBanner(
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(SettingsDimensions.BannerCardCornerRadius),
+        shape = zeroShape(SettingsDimensions.BannerCardCornerRadius),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.secondaryContainer,
         ),
@@ -116,7 +117,7 @@ fun SettingsPermissionBanner(
                     horizontal = SettingsDimensions.BannerButtonPaddingH,
                     vertical = SettingsDimensions.BannerButtonPaddingV,
                 ),
-                shapes = ButtonDefaults.shapes(),
+                shapes = zeroButtonShapes(),
             ) {
                 Text(
                     text = stringResource(R.string.allow),
@@ -136,7 +137,7 @@ fun SettingsUpdateBanner(
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalYumaColors.current
-    val shape = RoundedCornerShape(SettingsDimensions.BannerCardCornerRadius)
+    val shape = zeroShape(SettingsDimensions.BannerCardCornerRadius)
 
     Box(
         modifier = modifier

@@ -36,7 +36,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -71,10 +70,13 @@ import re.muwmix.yuma.spotify.SpotifyAuth
 import re.muwmix.yuma.ui.theme.ZeroRadius
 import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.ui.theme.yumaGlassCard
+import re.muwmix.yuma.ui.theme.zeroPillShape
 import re.muwmix.yuma.utils.AppSecurityPolicies
 import re.muwmix.yuma.utils.getCleanChromeUserAgent
 import re.muwmix.yuma.utils.keepScrollGestures
 import re.muwmix.yuma.utils.resetAuthWebViewSession
+import re.muwmix.yuma.ui.theme.zeroShape
+import re.muwmix.yuma.ui.theme.zeroGroupShape
 
 @Composable
 fun SpotifyLoginFallback(
@@ -84,7 +86,7 @@ fun SpotifyLoginFallback(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .yumaGlassCard(shape = RoundedCornerShape(24.dp))
+            .yumaGlassCard(shape = zeroShape(24.dp))
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -104,7 +106,7 @@ fun SpotifyLoginFallback(
         Spacer(modifier = Modifier.height(24.dp))
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(16.dp))
+                .clip(zeroShape(16.dp))
                 .background(MaterialTheme.colorScheme.primaryContainer)
                 .yumaClickable(onClick = onLoginClick)
                 .padding(horizontal = 24.dp, vertical = 12.dp),
@@ -166,7 +168,7 @@ fun SpotifyLoginSheet(
         modifier = Modifier.fillMaxHeight(),
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = ZeroRadius.Sheet, topEnd = ZeroRadius.Sheet),
+        shape = zeroGroupShape(ZeroRadius.Sheet, 0.dp),
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
         Column(
@@ -205,7 +207,7 @@ fun SpotifyLoginSheet(
                     placeholder = { Text(text = stringResource(R.string.spotify_sp_dc)) },
                     singleLine = true,
                     visualTransformation = VisualTransformation.None,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = zeroShape(12.dp),
                     trailingIcon = {
                         TextButton(onClick = {
                             clipboard.getText()?.text?.trim()?.takeIf { it.isNotBlank() }?.let { spDcInput = it }
@@ -218,6 +220,7 @@ fun SpotifyLoginSheet(
                         if (token.isNotBlank()) onCookiesCaptured(token, "")
                     },
                     enabled = spDcInput.trim().isNotBlank(),
+                    shape = zeroPillShape(),
                 ) {
                     Text(text = stringResource(R.string.spotify_login_via_token))
                 }

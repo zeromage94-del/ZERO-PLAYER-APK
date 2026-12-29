@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
@@ -58,6 +57,7 @@ import re.muwmix.yuma.ui.theme.LocalYumaColors
 import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.ui.theme.yumaGlassCard
 import re.muwmix.yuma.utils.ReleaseNoteCategory
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
 internal fun ReleaseTimelineSection(
@@ -69,7 +69,7 @@ internal fun ReleaseTimelineSection(
     val title = section.title ?: stringResource(sectionTitleRes(section.category))
     val categoryColors = releaseCategoryColors(section.category)
     val colors = LocalYumaColors.current
-    val sectionShape = RoundedCornerShape(SettingsDimensions.LibrarySmallRadius)
+    val sectionShape = zeroShape(SettingsDimensions.LibrarySmallRadius)
 
     val stateLabel =
         stringResource(
@@ -112,7 +112,7 @@ internal fun ReleaseTimelineSection(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Surface(
-                shape = RoundedCornerShape(6.dp),
+                shape = zeroShape(6.dp),
                 color = categoryColors.container,
                 modifier = Modifier.size(SettingsDimensions.BannerIconInnerSize),
             ) {
@@ -137,7 +137,7 @@ internal fun ReleaseTimelineSection(
             )
 
             Surface(
-                shape = RoundedCornerShape(6.dp),
+                shape = zeroShape(6.dp),
                 color = categoryColors.container,
                 modifier = Modifier.padding(horizontal = 4.dp),
             ) {
@@ -205,7 +205,7 @@ internal fun ReleaseTimelineSection(
                             Modifier
                                 .fillMaxWidth()
                                 .minimumInteractiveComponentSize()
-                                .clip(RoundedCornerShape(6.dp))
+                                .clip(zeroShape(6.dp))
                                 .yumaClickable(onClick = { onTogglePreview(releaseKey, section.id) })
                                 .padding(vertical = SettingsDimensions.BadgeSpacing),
                         horizontalArrangement = Arrangement.Center,
@@ -227,7 +227,7 @@ internal fun ReleaseTimelineSection(
 @Composable
 internal fun ReleaseTimelineFallback(markdown: String?) {
     val colors = LocalYumaColors.current
-    val sectionShape = RoundedCornerShape(SettingsDimensions.LibrarySmallRadius)
+    val sectionShape = zeroShape(SettingsDimensions.LibrarySmallRadius)
 
     if (markdown.isNullOrBlank()) {
         Text(

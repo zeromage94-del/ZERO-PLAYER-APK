@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -60,6 +59,8 @@ import re.muwmix.yuma.ui.theme.LocalYumaColors
 import re.muwmix.yuma.ui.theme.yumaGlassCard
 import re.muwmix.yuma.about.AboutDialog
 import re.muwmix.yuma.about.AboutUiModel
+import re.muwmix.yuma.ui.theme.zeroShape
+import re.muwmix.yuma.ui.theme.zeroGroupShape
 
 @Composable
 internal fun AboutFullScreenDialogs(
@@ -227,6 +228,7 @@ internal fun SegmentedListItemSurface(
     }
 }
 
+@Composable
 internal fun segmentedListItemShape(
     index: Int,
     itemCount: Int,
@@ -235,29 +237,19 @@ internal fun segmentedListItemShape(
     val innerCorner = SettingsDimensions.SegmentedCornerSmall
     return when {
         itemCount <= 1 -> {
-            RoundedCornerShape(outerCorner)
+            zeroShape(outerCorner)
         }
 
         index == 0 -> {
-            RoundedCornerShape(
-                topStart = outerCorner,
-                topEnd = outerCorner,
-                bottomEnd = innerCorner,
-                bottomStart = innerCorner,
-            )
+            zeroGroupShape(outerCorner, innerCorner)
         }
 
         index == itemCount - 1 -> {
-            RoundedCornerShape(
-                topStart = innerCorner,
-                topEnd = innerCorner,
-                bottomEnd = outerCorner,
-                bottomStart = outerCorner,
-            )
+            zeroGroupShape(innerCorner, outerCorner)
         }
 
         else -> {
-            RoundedCornerShape(innerCorner)
+            zeroShape(innerCorner)
         }
     }
 }

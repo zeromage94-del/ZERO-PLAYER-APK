@@ -20,6 +20,9 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
 import re.muwmix.yuma.R
+import re.muwmix.yuma.constants.CustomThemeColorKey
+import re.muwmix.yuma.constants.DefaultCustomThemeColor
+import re.muwmix.yuma.ui.theme.ZeroSkin
 import re.muwmix.yuma.ui.utils.backToMain
 import re.muwmix.yuma.constants.AppFontPreference
 import re.muwmix.yuma.constants.ChipSortTypeKey
@@ -59,6 +62,12 @@ fun AppearanceSettings(navController: NavController) {
             DynamicThemeKey,
             defaultValue = DefaultDynamicTheme,
         )
+    val (customThemeColor, _) =
+        rememberPreference(
+            CustomThemeColorKey,
+            defaultValue = DefaultCustomThemeColor,
+        )
+    val isDarkOnlyTheme = !dynamicTheme && ZeroSkin.fromPreference(customThemeColor)?.isDarkOnly == true
     val (randomThemeOnStartup, onRandomThemeOnStartupChange) =
         rememberPreference(
             RandomThemeOnStartupKey,
@@ -166,8 +175,8 @@ fun AppearanceSettings(navController: NavController) {
 
     val isSystemInDarkTheme = isSystemInDarkTheme()
     val useDarkTheme =
-        remember(darkMode, isSystemInDarkTheme) {
-            if (darkMode == DarkMode.AUTO) isSystemInDarkTheme else darkMode == DarkMode.ON
+        remember(darkMode, isSystemInDarkTheme, isDarkOnlyTheme) {
+            isDarkOnlyTheme || if (darkMode == DarkMode.AUTO) isSystemInDarkTheme else darkMode == DarkMode.ON
         }
 
     val state =
@@ -176,6 +185,7 @@ fun AppearanceSettings(navController: NavController) {
             randomThemeOnStartup = randomThemeOnStartup,
             darkMode = darkMode,
             useDarkTheme = useDarkTheme,
+            isDarkOnlyTheme = isDarkOnlyTheme,
             pureBlack = pureBlack,
             splashOverlayEnabled = splashOverlayEnabled,
             splashShapePreference = splashShapePreference,

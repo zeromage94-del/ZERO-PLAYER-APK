@@ -10,7 +10,6 @@ package re.muwmix.yuma.ui.screens.downloads
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -26,6 +25,7 @@ import re.muwmix.yuma.ui.settings.SettingsAnimations
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.viewmodels.DownloadRemovalConfirmation
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
 internal fun DownloadRemovalConfirmationDialog(
@@ -33,7 +33,7 @@ internal fun DownloadRemovalConfirmationDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val dialogShape = RoundedCornerShape(SettingsDimensions.BottomSheetCornerRadius)
+    val dialogShape = zeroShape(SettingsDimensions.BottomSheetCornerRadius)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -62,7 +62,7 @@ internal fun DownloadRemovalConfirmationDialog(
                             pressedScale = SettingsAnimations.PressScale,
                             onClick = onConfirm,
                         )
-                        .clip(RoundedCornerShape(SettingsDimensions.LibrarySmallRadius))
+                        .clip(zeroShape(SettingsDimensions.LibrarySmallRadius))
                         .padding(horizontal = 14.dp, vertical = 8.dp),
             ) {
                 Text(
@@ -81,7 +81,7 @@ internal fun DownloadRemovalConfirmationDialog(
                             pressedScale = SettingsAnimations.PressScale,
                             onClick = onDismiss,
                         )
-                        .clip(RoundedCornerShape(SettingsDimensions.LibrarySmallRadius))
+                        .clip(zeroShape(SettingsDimensions.LibrarySmallRadius))
                         .padding(horizontal = 14.dp, vertical = 8.dp),
             ) {
                 Text(

@@ -31,6 +31,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import re.muwmix.yuma.R
+import re.muwmix.yuma.ui.theme.zeroButtonShapes
 
 @Composable
 internal fun AddToPlaylistButtons(
@@ -55,7 +56,7 @@ internal fun AddToPlaylistButtons(
             enabled = selectedPlaylistCount > 0 && !isAddingToPlaylist,
             onClick = onConfirm,
             contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
-            shapes = ButtonDefaults.shapes(),
+            shapes = zeroButtonShapes(),
         ) {
             if (isAddingToPlaylist) {
                 CircularWavyProgressIndicator(

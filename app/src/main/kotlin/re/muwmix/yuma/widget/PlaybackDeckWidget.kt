@@ -49,8 +49,8 @@ internal fun PlaybackDeckContent(context: Context) {
     val prefs = currentState<Preferences>()
     val state = prefs.toWidgetPlaybackState(context)
 
-    ZeroWidgetTheme {
-        val palette = rememberWidgetPalette(state.dominantColor)
+    ZeroWidgetTheme(state.skin) {
+        val palette = rememberWidgetPalette(state.dominantColor, state.skin)
         val size = LocalSize.current
         val padding = if (size.height < 150.dp) 10.dp else 14.dp
 

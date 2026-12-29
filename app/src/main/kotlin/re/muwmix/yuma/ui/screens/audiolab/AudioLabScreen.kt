@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -78,11 +77,13 @@ import re.muwmix.yuma.ui.navigation.SettingsRoutes
 import re.muwmix.yuma.ui.screens.audiolab.quality.normalizeProviderOrder
 import re.muwmix.yuma.ui.screens.settings.components.YumaSettingsScaffold
 import re.muwmix.yuma.ui.settings.SettingsDimensions
+import re.muwmix.yuma.ui.theme.zeroPillShape
 import re.muwmix.yuma.utils.rememberCommunitySourceState
 import re.muwmix.yuma.utils.rememberEnumPreference
 import re.muwmix.yuma.utils.rememberPreference
 import re.muwmix.yuma.utils.rememberQobuzAccount
 import re.muwmix.yuma.viewmodels.AudioLabViewModel
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
 fun AudioLabScreen(
@@ -231,7 +232,7 @@ fun AudioLabScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = SettingsDimensions.ScreenHorizontalPadding),
-            shape = RoundedCornerShape(20.dp),
+            shape = zeroShape(20.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
             Column(
@@ -288,6 +289,7 @@ fun AudioLabScreen(
                     },
                     enabled = !isPureAudioActive,
                     modifier = Modifier.fillMaxWidth(),
+                    shape = zeroPillShape(),
                 ) {
                     Text(
                         text = if (isPureAudioActive) {
@@ -306,7 +308,7 @@ fun AudioLabScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = SettingsDimensions.ScreenHorizontalPadding),
-            shape = RoundedCornerShape(20.dp),
+            shape = zeroShape(20.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
             Column(
@@ -420,7 +422,7 @@ val autoEqResources = androidx.compose.ui.platform.LocalResources.current
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = SettingsDimensions.ScreenHorizontalPadding),
-            shape = RoundedCornerShape(20.dp),
+            shape = zeroShape(20.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
             Column(

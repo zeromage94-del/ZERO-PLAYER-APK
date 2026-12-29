@@ -61,6 +61,7 @@ fun SplashOverlay(
     isDark: Boolean = true,
     contentColor: Color? = null,
     primaryColor: Color? = null,
+    glowColor: Color? = null,
     onBurstStart: () -> Unit = {},
     onPrewarmStart: () -> Unit = {},
     onDismiss: () -> Unit = {},
@@ -204,6 +205,7 @@ fun SplashOverlay(
                                 isDark = isDark,
                                 contentColor = resolvedContentColor,
                                 primaryColor = resolvedPrimaryColor,
+                                glowColor = glowColor,
                             )
                         }
                     },

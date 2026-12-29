@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -62,6 +61,7 @@ import re.muwmix.yuma.ui.main.LocalPlayerConnection
 import re.muwmix.yuma.R
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
 fun SwipeToSongBox(
@@ -290,7 +290,7 @@ fun ItemFlacBadge(
         modifier =
             modifier
                 .padding(end = 3.dp)
-                .clip(RoundedCornerShape(4.dp))
+                .clip(zeroShape(4.dp))
                 .background(MaterialTheme.colorScheme.primaryContainer)
                 .padding(horizontal = 5.dp, vertical = 1.dp),
         contentAlignment = Alignment.Center,

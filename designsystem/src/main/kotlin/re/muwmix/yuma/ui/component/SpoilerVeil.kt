@@ -23,7 +23,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,6 +58,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
+import re.muwmix.yuma.ui.theme.zeroShape
 
 private const val MIN_PARTICLES = 24
 private const val MAX_PARTICLES = 160
@@ -83,7 +84,7 @@ fun SpoilerVeil(
     hiddenDescription: String = "",
     revealedDescription: String = "",
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(SettingsDimensions.GlassCornerRadius),
+    shape: Shape = zeroShape(SettingsDimensions.GlassCornerRadius),
     content: @Composable () -> Unit,
 ) {
     val animationsDisabled = LocalAnimationsDisabled.current
@@ -164,7 +165,7 @@ fun SpoilerVeil(
         with(density) { SettingsDimensions.GlassCornerRadius.toPx() }
     }
     val veilCornerSize = remember(shape) {
-        (shape as? RoundedCornerShape)?.topStart
+        (shape as? CornerBasedShape)?.topStart
     }
     val borderStroke = remember(density) {
         Stroke(width = with(density) { SettingsDimensions.GlassBorderThickness.toPx() })

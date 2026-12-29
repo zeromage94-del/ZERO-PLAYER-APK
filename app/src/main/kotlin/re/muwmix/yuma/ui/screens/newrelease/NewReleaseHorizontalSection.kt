@@ -25,7 +25,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -51,6 +50,7 @@ import re.muwmix.yuma.ui.navigation.containerTransformSource
 import re.muwmix.yuma.ui.screens.newrelease.NewReleaseContent
 import re.muwmix.yuma.ui.settings.SettingsAnimations
 import re.muwmix.yuma.ui.theme.yumaClickable
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -112,7 +112,7 @@ internal fun NewReleaseSummaryCard(
     onTabSelected: (NewReleaseTab) -> Unit,
     horizontalPadding: Dp = 16.dp,
 ) {
-    val summaryShape = remember { RoundedCornerShape(28.dp) }
+    val summaryShape = zeroShape(28.dp)
 
     Surface(
         shape = summaryShape,

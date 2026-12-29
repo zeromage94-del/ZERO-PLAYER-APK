@@ -15,13 +15,11 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.painterResource
@@ -32,12 +30,13 @@ import re.muwmix.yuma.LocalPlayerAwareWindowInsets
 import re.muwmix.yuma.R
 import re.muwmix.yuma.constants.CustomThemeColorKey
 import re.muwmix.yuma.constants.DefaultCustomThemeColor
-import re.muwmix.yuma.ui.theme.ZeroPalette
-import re.muwmix.yuma.ui.theme.ZeroTheme
+import re.muwmix.yuma.constants.DefaultDynamicTheme
+import re.muwmix.yuma.constants.DynamicThemeKey
 import re.muwmix.yuma.ui.component.IconButton
 import re.muwmix.yuma.ui.screens.settings.components.YumaSettingsScaffold
 import re.muwmix.yuma.ui.theme.ThemePreviews
 import re.muwmix.yuma.ui.theme.TestThemeWrapper
+import re.muwmix.yuma.ui.theme.ZeroSkin
 import re.muwmix.yuma.ui.utils.backToMain
 import re.muwmix.yuma.utils.rememberPreference
 import androidx.navigation.compose.rememberNavController
@@ -61,9 +60,17 @@ fun PalettePickerScreen(navController: NavController) {
         CustomThemeColorKey,
         defaultValue = DefaultCustomThemeColor
     )
+    val (dynamicTheme, onDynamicThemeChange) = rememberPreference(
+        DynamicThemeKey,
+        defaultValue = DefaultDynamicTheme,
+    )
+    val select: (String) -> Unit = { value ->
+        onCustomThemeColorChange(value)
+        if (dynamicTheme) onDynamicThemeChange(false)
+    }
 
     YumaSettingsScaffold(
-        title = { Text(stringResource(R.string.color_palette)) },
+        title = { Text(stringResource(R.string.themes_and_colors)) },
         onBackClick = navController::navigateUp,
         onBackLongClick = navController::backToMain,
     ) {
@@ -72,16 +79,17 @@ fun PalettePickerScreen(navController: NavController) {
                 .fillMaxSize()
                 .padding(horizontal = 24.dp)
         ) {
+            ThemePicker(
+                selected = if (dynamicTheme) null else ZeroSkin.fromPreference(customThemeColor),
+                onSelect = { skin -> select(skin.preferenceValue) },
+                modifier = Modifier.padding(top = 16.dp),
+            )
+
             Text(
                 text = stringResource(R.string.palette_picker_description),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = 16.dp)
-            )
-
-            ZeroPaletteOption(
-                selected = customThemeColor == ZeroTheme.PREFERENCE_VALUE,
-                onClick = { onCustomThemeColorChange(ZeroTheme.PREFERENCE_VALUE) },
             )
 
             Column(
@@ -95,7 +103,7 @@ fun PalettePickerScreen(navController: NavController) {
                     ) {
                         rowColors.forEach { color ->
                             val hexString = String.format("#%06X", 0xFFFFFF and color.toArgb())
-                            val isSelected = customThemeColor == hexString || (customThemeColor == "default" && hexString == "#ED5564")
+                            val isSelected = !dynamicTheme && (customThemeColor == hexString || (customThemeColor == "default" && hexString == "#ED5564"))
 
                             Box(
                                 modifier = Modifier
@@ -109,7 +117,7 @@ fun PalettePickerScreen(navController: NavController) {
                                         shape = CircleShape,
                                     )
                                     .clickable {
-                                        onCustomThemeColorChange(hexString)
+                                        select(hexString)
                                     },
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -126,57 +134,6 @@ fun PalettePickerScreen(navController: NavController) {
                     }
                 }
             }
-        }
-    }
-}
-
-/** Paleta ZERO (preto + grafite + dourado): a identidade padrão do app. */
-@Composable
-private fun ZeroPaletteOption(selected: Boolean, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 20.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(ZeroPalette.Dark.surface2)
-            .border(
-                width = if (selected) 2.dp else 1.dp,
-                color = if (selected) ZeroPalette.Dark.gold else Color.White.copy(alpha = 0.08f),
-                shape = RoundedCornerShape(20.dp),
-            )
-            .clickable(onClick = onClick)
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .clip(CircleShape)
-                .background(Brush.linearGradient(listOf(ZeroPalette.Dark.goldStrong, ZeroPalette.Dark.gold, ZeroPalette.Light.gold)))
-                .border(3.dp, ZeroPalette.Dark.base, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (selected) {
-                Icon(
-                    painter = painterResource(R.drawable.check),
-                    contentDescription = null,
-                    tint = ZeroPalette.Dark.base,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = stringResource(R.string.zero_palette_title),
-                style = MaterialTheme.typography.titleMedium,
-                color = ZeroPalette.Dark.text,
-            )
-            Text(
-                text = stringResource(R.string.zero_palette_subtitle),
-                style = MaterialTheme.typography.bodySmall,
-                color = ZeroPalette.Dark.text2,
-            )
         }
     }
 }

@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -41,6 +40,7 @@ import re.muwmix.yuma.ui.component.MarqueeText
 import re.muwmix.yuma.ui.state.PlayerUiState
 import re.muwmix.yuma.ui.theme.LocalArchiveTuneFontFamily
 import re.muwmix.yuma.ui.theme.SoftTextShadow
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
 fun PlayerMetadata(
@@ -86,7 +86,7 @@ fun PlayerMetadata(
                         scaleY = if (enabled) trackScale else 1f
                         transformOrigin = TransformOrigin(0f, 0.5f)
                     }
-                    .clip(RoundedCornerShape(4.dp))
+                    .clip(zeroShape(4.dp))
                     .then(
                         if (enabled) {
                             Modifier.clickable(
@@ -136,7 +136,7 @@ fun PlayerMetadata(
                         scaleY = if (enabled) artistScale else 1f
                         transformOrigin = TransformOrigin(0f, 0.5f)
                     }
-                    .clip(RoundedCornerShape(4.dp))
+                    .clip(zeroShape(4.dp))
                     .then(
                         if (enabled) {
                             Modifier.clickable(

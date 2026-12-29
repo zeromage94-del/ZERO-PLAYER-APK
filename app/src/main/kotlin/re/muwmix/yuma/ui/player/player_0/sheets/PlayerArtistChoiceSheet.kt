@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -55,6 +54,8 @@ import re.muwmix.yuma.ui.theme.yumaGlassCard
 import re.muwmix.yuma.ui.theme.yumaSegmentPosition
 import re.muwmix.yuma.ui.utils.resize
 import re.muwmix.yuma.utils.rememberPreference
+import re.muwmix.yuma.ui.theme.zeroShape
+import re.muwmix.yuma.ui.theme.zeroGroupShape
 
 @Composable
 internal fun PlayerArtistChoiceSheet(
@@ -163,14 +164,14 @@ private fun ArtistChoiceItem(
 
     val displayThumbnail = avatarUrl ?: dbArtist?.artist?.thumbnailUrl ?: artist.thumbnailUrl
 
-    val shape = remember(index, count) {
+    val shape = run {
         val large = SettingsDimensions.SegmentedCornerLarge
         val small = SettingsDimensions.SegmentedCornerSmall
         when {
-            count <= 1 -> RoundedCornerShape(large)
-            index == 0 -> RoundedCornerShape(topStart = large, topEnd = large, bottomEnd = small, bottomStart = small)
-            index == count - 1 -> RoundedCornerShape(topStart = small, topEnd = small, bottomEnd = large, bottomStart = large)
-            else -> RoundedCornerShape(small)
+            count <= 1 -> zeroShape(large)
+            index == 0 -> zeroGroupShape(large, small)
+            index == count - 1 -> zeroGroupShape(small, large)
+            else -> zeroShape(small)
         }
     }
     val position = remember(index, count) { yumaSegmentPosition(index, count) }

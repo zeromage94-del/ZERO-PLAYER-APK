@@ -57,8 +57,8 @@ internal fun ListeningInsightsContent(context: Context) {
     val playbackState = prefs.toWidgetPlaybackState(context)
     val insightsState = prefs.toWidgetInsightsState(context)
 
-    ZeroWidgetTheme {
-        val palette = rememberWidgetPalette(playbackState.dominantColor)
+    ZeroWidgetTheme(playbackState.skin) {
+        val palette = rememberWidgetPalette(playbackState.dominantColor, playbackState.skin)
         val size = LocalSize.current
         val compact = size.width < 270.dp || size.height < 180.dp
 

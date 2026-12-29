@@ -10,7 +10,6 @@ package re.muwmix.yuma.ui.screens.settings
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -34,6 +33,7 @@ import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.LocalYumaColors
 import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.ui.theme.yumaGlassCard
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -60,8 +60,8 @@ internal fun UpdateSummaryCard(
     val statusContentColor = if (isUpdateAvailable) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSecondaryContainer
 
     val colors = LocalYumaColors.current
-    val cardShape = RoundedCornerShape(28.dp)
-    val imageShape = RoundedCornerShape(16.dp)
+    val cardShape = zeroShape(28.dp)
+    val imageShape = zeroShape(16.dp)
 
     Box(
         modifier = Modifier
@@ -142,7 +142,7 @@ internal fun StatusBadgeChip(
     containerColor: Color,
     contentColor: Color,
 ) {
-    Surface(shape = RoundedCornerShape(12.dp), color = containerColor) {
+    Surface(shape = zeroShape(12.dp), color = containerColor) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -163,7 +163,7 @@ internal fun InteractiveChip(
     enabled: Boolean = true,
 ) {
     val colors = LocalYumaColors.current
-    val shape = RoundedCornerShape(16.dp)
+    val shape = zeroShape(16.dp)
     val contentAlpha = if (enabled) 1f else 0.38f
 
     Box(

@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -27,6 +26,7 @@ import re.muwmix.yuma.constants.ListItemHeight
 import re.muwmix.yuma.ui.component.shimmer.GridItemPlaceHolder
 import re.muwmix.yuma.ui.component.shimmer.ShimmerHost
 import re.muwmix.yuma.ui.component.shimmer.TextPlaceholder
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
 fun ChartsShimmer(
@@ -69,7 +69,7 @@ fun ChartsShimmer(
                                 modifier =
                                     Modifier
                                         .size(ListItemHeight - 16.dp)
-                                        .clip(RoundedCornerShape(4.dp))
+                                        .clip(zeroShape(4.dp))
                                         .background(MaterialTheme.colorScheme.onSurface),
                             )
                             Spacer(modifier = Modifier.width(8.dp))

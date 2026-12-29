@@ -54,6 +54,7 @@ import re.muwmix.yuma.constants.NavigationTabSlotPaddingHorizontal
 import re.muwmix.yuma.constants.NavigationTabSlotPaddingVertical
 import re.muwmix.yuma.ui.screens.Screens
 import re.muwmix.yuma.ui.theme.yumaCombinedClickable
+import re.muwmix.yuma.ui.theme.zeroPillShape
 
 private const val NavigationTabArrivalScale = 0.84f
 
@@ -74,7 +75,7 @@ internal fun RowScope.NavigationTabItem(
     activityDescription: String? = null,
 ) {
     val contentColor by animateColorAsState(
-        targetValue = if (selected) NavBarColors.iconActive else NavBarColors.iconInactive,
+        targetValue = if (selected) NavBarColors.iconSelected else NavBarColors.iconInactive,
         animationSpec = tween(durationMillis = NavigationTabContentDurationMs),
         label = "ContentColor",
     )
@@ -106,7 +107,7 @@ internal fun RowScope.NavigationTabItem(
                 horizontal = NavigationTabSlotPaddingHorizontal,
                 vertical = NavigationTabSlotPaddingVertical,
             )
-            .clip(CircleShape)
+            .clip(zeroPillShape())
             .yumaCombinedClickable(
                 pressedScale = NavigationTabPressedScale,
                 onClick = onClick,
@@ -151,7 +152,7 @@ internal fun RowScope.NavigationTabItem(
                             .align(Alignment.TopEnd)
                             .offset(x = NavigationTabActivityDotSize)
                             .size(NavigationTabActivityDotSize)
-                            .background(NavBarColors.iconActive, CircleShape),
+                            .background(if (selected) NavBarColors.iconSelected else NavBarColors.iconActive, CircleShape),
                     )
                 }
             }

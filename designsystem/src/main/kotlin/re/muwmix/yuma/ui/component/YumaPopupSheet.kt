@@ -32,7 +32,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -61,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import re.muwmix.yuma.LocalPlayerAwareWindowInsets
 import re.muwmix.yuma.ui.settings.SettingsDimensions
+import re.muwmix.yuma.ui.theme.zeroShape
 
 object YumaSheetTokens {
     const val MaxHeightFraction = 0.86f
@@ -276,7 +276,7 @@ fun YumaPopupSheet(
                         indication = null,
                         onClick = {},
                     ),
-                shape = RoundedCornerShape(SettingsDimensions.BottomSheetCornerRadius),
+                shape = zeroShape(SettingsDimensions.BottomSheetCornerRadius),
                 color = containerColor,
                 contentColor = contentColor,
             ) {

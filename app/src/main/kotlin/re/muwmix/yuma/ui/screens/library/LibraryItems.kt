@@ -35,7 +35,6 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -74,6 +73,7 @@ import re.muwmix.yuma.ui.component.ZeroStatePanel
 import re.muwmix.yuma.ui.navigation.containerTransformSource
 import re.muwmix.yuma.ui.theme.ZeroRadius
 import re.muwmix.yuma.ui.theme.yumaClickable
+import re.muwmix.yuma.ui.theme.zeroShape
 
 private val RowMinHeight = 64.dp
 private val RowCoverSize = 48.dp
@@ -158,7 +158,7 @@ private fun LibraryCover(
     cornerRadius: Dp,
     modifier: Modifier = Modifier,
 ) {
-    val shape = if (isRound) CircleShape else RoundedCornerShape(cornerRadius)
+    val shape = if (isRound) CircleShape else zeroShape(cornerRadius)
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
@@ -352,7 +352,7 @@ internal fun LibraryShortcuts(
                             .heightIn(min = RowMinHeight)
                             .containerTransformSource(key = shortcut.transformKey, cornerRadius = ZeroRadius.Medium)
                             .yumaClickable(onClick = shortcut.onClick)
-                            .clip(RoundedCornerShape(ZeroRadius.Medium))
+                            .clip(zeroShape(ZeroRadius.Medium))
                             .background(colors.surfaceContainer)
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                     ) {

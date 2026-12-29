@@ -9,7 +9,6 @@ package re.muwmix.yuma.ui.scaffold.accountmenu
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -20,6 +19,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import re.muwmix.yuma.R
 import re.muwmix.yuma.ui.theme.ZeroRadius
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
 internal fun TopBarAccountDropdownMenu(
@@ -28,7 +28,7 @@ internal fun TopBarAccountDropdownMenu(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(ZeroRadius.Large)
+    val shape = zeroShape(ZeroRadius.Large)
     val menuTitle = stringResource(R.string.more_options)
 
     DropdownMenu(

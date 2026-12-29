@@ -50,8 +50,8 @@ internal fun AlbumArtWidgetContent(context: Context) {
     val prefs = currentState<Preferences>()
     val state = prefs.toWidgetPlaybackState(context)
 
-    ZeroWidgetTheme {
-        val palette = rememberWidgetPalette(state.dominantColor)
+    ZeroWidgetTheme(state.skin) {
+        val palette = rememberWidgetPalette(state.dominantColor, state.skin)
         val size = LocalSize.current
         val minSide = if (size.width < size.height) size.width else size.height
         val outerPadding = if (minSide < 112.dp) 4.dp else 6.dp

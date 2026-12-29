@@ -28,8 +28,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -48,7 +46,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -70,9 +67,11 @@ import re.muwmix.yuma.constants.AppBarHeight
 import re.muwmix.yuma.ui.component.quality.AudioQuality
 import re.muwmix.yuma.ui.component.quality.ZeroQualityBadge
 import re.muwmix.yuma.ui.component.rememberLargeCoverRequest
-import re.muwmix.yuma.ui.theme.ZeroPalette
 import re.muwmix.yuma.ui.theme.ZeroRadius
+import re.muwmix.yuma.ui.theme.zeroPalette
+import re.muwmix.yuma.ui.theme.zeroPillShape
 import re.muwmix.yuma.ui.utils.resize
+import re.muwmix.yuma.ui.theme.zeroShape
 
 internal val CollectionCoverSize = 208.dp
 private val WideWidth = 600.dp
@@ -158,8 +157,8 @@ private fun CollectionCover(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(CollectionCoverSize)
-            .shadow(16.dp, RoundedCornerShape(ZeroRadius.Large))
-            .clip(RoundedCornerShape(ZeroRadius.Large))
+            .shadow(16.dp, zeroShape(ZeroRadius.Large))
+            .clip(zeroShape(ZeroRadius.Large))
             .background(MaterialTheme.colorScheme.surfaceContainerHigh),
     ) {
         when {
@@ -269,7 +268,7 @@ private fun CollectionTexts(
             if (quality != null) {
                 ZeroQualityBadge(
                     quality = quality,
-                    palette = if (colors.surface.luminance() > 0.5f) ZeroPalette.Light else ZeroPalette.Dark,
+                    palette = zeroPalette(),
                 )
             }
         }
@@ -340,7 +339,7 @@ private fun CollectionButton(
     val colors = MaterialTheme.colorScheme
     Button(
         onClick = onClick,
-        shape = CircleShape,
+        shape = zeroPillShape(),
         colors =
             ButtonDefaults.buttonColors(
                 containerColor = if (isPrimary) colors.primary else colors.surfaceContainerHighest,
@@ -378,7 +377,7 @@ private fun CollectionDownloadButton(
     val progress = (download as? CollectionDownload.Running)?.progress
     FilledIconButton(
         onClick = onClick,
-        shape = CircleShape,
+        shape = zeroPillShape(),
         colors =
             IconButtonDefaults.filledIconButtonColors(
                 containerColor = colors.surfaceContainerHighest,

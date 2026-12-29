@@ -43,7 +43,10 @@ import re.muwmix.yuma.ui.player.player_0.buttons.PlayerAction
 import re.muwmix.yuma.ui.player.player_0.buttons.PlayerBottomBar
 import re.muwmix.yuma.ui.player.player_0.sett.PlayerMenuScreen
 import re.muwmix.yuma.ui.settings.SettingsDimensions
+import re.muwmix.yuma.ui.skin.QualityMeter
 import re.muwmix.yuma.ui.state.PlayerUiState
+import re.muwmix.yuma.ui.theme.LocalZeroSkin
+import re.muwmix.yuma.ui.theme.ZeroSkin
 import timber.log.Timber
 
 internal object FullPlayerControlsDefaults {
@@ -201,6 +204,20 @@ internal fun FullPlayerControlsGroup(
             .widthIn(max = 420.dp)
             .offset { IntOffset(x = 0, y = controlsOffsetY().roundToPx()) }
     ) {
+        if (LocalZeroSkin.current == ZeroSkin.RECEIVER && !isWide && isTallPlayer()) {
+            QualityMeter(
+                quality = state.signal.quality,
+                palette = PlayerColors.Palette,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = PlayerSeekBarDefaults.HorizontalPadding)
+                    .padding(top = 12.dp, bottom = 14.dp)
+                    .height(92.dp)
+                    // Some antes de o bloco subir para a fila: ele passaria por cima do mostrador.
+                    .graphicsLayer { alpha = (1f - queueFractionProvider() / 0.2f).coerceIn(0f, 1f) },
+            )
+        }
+
         Box(
             modifier = Modifier
                 .fillMaxWidth()

@@ -40,6 +40,7 @@ import re.muwmix.yuma.R
 import re.muwmix.yuma.db.entities.LyricsEntity.Companion.LYRICS_NOT_FOUND
 import re.muwmix.yuma.ui.component.shimmer.ShimmerHost
 import re.muwmix.yuma.ui.component.shimmer.TextPlaceholder
+import re.muwmix.yuma.ui.theme.zeroPillShape
 
 @Composable
 internal fun LyricsDisplayView(
@@ -164,6 +165,7 @@ private fun LyricsNotFound(
             modifier = Modifier
                 .padding(top = 8.dp)
                 .heightIn(min = 48.dp),
+            shape = zeroPillShape(),
         ) {
             Text(stringResource(R.string.refetch))
         }

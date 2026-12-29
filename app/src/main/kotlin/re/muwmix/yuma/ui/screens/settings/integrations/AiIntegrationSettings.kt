@@ -36,7 +36,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularWavyProgressIndicator
@@ -99,6 +98,7 @@ import re.muwmix.yuma.ui.theme.ZeroRadius
 import re.muwmix.yuma.ui.utils.backToMain
 import re.muwmix.yuma.utils.rememberEnumPreference
 import re.muwmix.yuma.utils.rememberPreference
+import re.muwmix.yuma.ui.theme.zeroGroupShape
 
 private const val OpenRouterKeysUrl = "https://openrouter.ai/keys"
 private const val GeminiKeysUrl = "https://aistudio.google.com/apikey"
@@ -456,7 +456,7 @@ private fun ModelPickerPreference(
         ModalBottomSheet(
             onDismissRequest = { showSheet = false },
             sheetState = sheetState,
-            shape = RoundedCornerShape(topStart = ZeroRadius.Sheet, topEnd = ZeroRadius.Sheet),
+            shape = zeroGroupShape(ZeroRadius.Sheet, 0.dp),
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
             Text(

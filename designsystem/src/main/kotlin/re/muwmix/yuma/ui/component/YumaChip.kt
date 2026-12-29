@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -29,6 +28,7 @@ import re.muwmix.yuma.ui.theme.LocalYumaColors
 import re.muwmix.yuma.ui.theme.TestThemeWrapper
 import re.muwmix.yuma.ui.theme.ThemePreviews
 import re.muwmix.yuma.ui.theme.yumaClickable
+import re.muwmix.yuma.ui.theme.zeroPillShape
 
 @Composable
 fun YumaChip(
@@ -50,7 +50,7 @@ fun YumaChip(
         .height(SettingsDimensions.YumaChipHeight)
         .yumaClickable(onClick = onClick)
         .semantics { this.selected = selected }
-        .clip(CircleShape)
+        .clip(zeroPillShape())
         .background(if (selected) yumaColors.chipSelectedBackground else yumaColors.chipUnselectedBackground)
 
     Row(

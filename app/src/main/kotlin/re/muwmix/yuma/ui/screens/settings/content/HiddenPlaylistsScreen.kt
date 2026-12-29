@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -49,7 +48,9 @@ import re.muwmix.yuma.ui.component.rememberCollapseProgress
 import re.muwmix.yuma.ui.main.LocalDatabase
 import re.muwmix.yuma.ui.screens.settings.components.playerAwareBottomInset
 import re.muwmix.yuma.ui.settings.SettingsDimensions
+import re.muwmix.yuma.ui.theme.zeroPillShape
 import re.muwmix.yuma.ui.utils.backToMain
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
 fun HiddenPlaylistsScreen(navController: NavController) {
@@ -126,7 +127,7 @@ private fun HiddenPlaylistCard(
     playlist: Playlist,
     onUnhide: () -> Unit,
 ) {
-    val cardShape = RoundedCornerShape(20.dp)
+    val cardShape = zeroShape(20.dp)
 
     Row(
         modifier =
@@ -144,7 +145,7 @@ private fun HiddenPlaylistCard(
             modifier =
                 Modifier
                     .size(56.dp)
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(zeroShape(16.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant),
         )
 
@@ -171,6 +172,7 @@ private fun HiddenPlaylistCard(
         FilledTonalButton(
             onClick = onUnhide,
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+            shape = zeroPillShape(),
         ) {
             Icon(
                 painter = painterResource(R.drawable.visibility_off),

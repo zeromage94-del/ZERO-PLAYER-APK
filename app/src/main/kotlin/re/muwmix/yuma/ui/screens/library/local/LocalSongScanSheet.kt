@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -64,6 +63,7 @@ import re.muwmix.yuma.ui.component.YumaPopupSheet
 import re.muwmix.yuma.ui.settings.SettingsAnimations
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.yumaClickable
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @OptIn(
     ExperimentalMaterial3ExpressiveApi::class,
@@ -188,7 +188,7 @@ internal fun LocalSongScanSheet(
         ) {
 
                 Surface(
-                    shape = RoundedCornerShape(SettingsDimensions.LibraryCardRadius),
+                    shape = zeroShape(SettingsDimensions.LibraryCardRadius),
                     color = heroContainerColor,
                     modifier = Modifier.size(80.dp),
                 ) {
@@ -241,7 +241,7 @@ internal fun LocalSongScanSheet(
                             Modifier
                                 .fillMaxWidth()
                                 .alpha(contentAlpha),
-                        shape = RoundedCornerShape(SettingsDimensions.LibraryCardRadius),
+                        shape = zeroShape(SettingsDimensions.LibraryCardRadius),
                         color = MaterialTheme.colorScheme.surfaceContainer,
                     ) {
                         Row(
@@ -269,7 +269,7 @@ internal fun LocalSongScanSheet(
                         Modifier
                             .fillMaxWidth()
                             .alpha(contentAlpha),
-                    shape = RoundedCornerShape(SettingsDimensions.LibraryCardRadius),
+                    shape = zeroShape(SettingsDimensions.LibraryCardRadius),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                 ) {
                     Column(modifier = Modifier.padding(vertical = 6.dp)) {
@@ -279,7 +279,7 @@ internal fun LocalSongScanSheet(
                             description = stringResource(R.string.permission_storage_desc),
                             trailing = {
                                 Surface(
-                                    shape = RoundedCornerShape(16.dp),
+                                    shape = zeroShape(16.dp),
                                     color =
                                         if (hasStoragePermission) {
                                             MaterialTheme.colorScheme.primaryContainer
@@ -345,7 +345,7 @@ internal fun LocalSongScanSheet(
                         Modifier
                             .fillMaxWidth()
                             .alpha(contentAlpha),
-                    shape = RoundedCornerShape(SettingsDimensions.LibraryCardRadius),
+                    shape = zeroShape(SettingsDimensions.LibraryCardRadius),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                 ) {
                     Column(
@@ -560,7 +560,7 @@ internal fun LocalSongScanSheet(
                 ) {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(SettingsDimensions.LibrarySmallRadius),
+                        shape = zeroShape(SettingsDimensions.LibrarySmallRadius),
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     ) {
                         Row(

@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -59,6 +58,7 @@ import kotlin.math.roundToInt
 import re.muwmix.yuma.LocalAnimationsDisabled
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.yumaGlassCard
+import re.muwmix.yuma.ui.theme.zeroShape
 
 private val ArrowGap = 24.dp
 
@@ -95,7 +95,7 @@ internal fun ProviderOrderCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .yumaGlassCard(shape = RoundedCornerShape(SettingsDimensions.SegmentedCornerLarge))
+            .yumaGlassCard(shape = zeroShape(SettingsDimensions.SegmentedCornerLarge))
             .padding(12.dp),
     ) {
         Box(
@@ -210,7 +210,7 @@ private fun ProviderRow(
         modifier = modifier
             .fillMaxWidth()
             .height(rowHeight)
-            .clip(RoundedCornerShape(SettingsDimensions.GlassCornerRadius))
+            .clip(zeroShape(SettingsDimensions.GlassCornerRadius))
             .background(rowBg)
             .then(if (onTap != null) Modifier.clickable(onClick = onTap) else Modifier)
             .padding(start = 16.dp, end = if (draggable) 6.dp else 16.dp),

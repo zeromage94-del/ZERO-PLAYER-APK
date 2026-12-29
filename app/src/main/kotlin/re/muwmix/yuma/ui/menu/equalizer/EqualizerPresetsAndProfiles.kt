@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -33,6 +32,8 @@ import re.muwmix.yuma.R
 import re.muwmix.yuma.playback.EqCapabilities
 import re.muwmix.yuma.playback.PlayerConnection
 import re.muwmix.yuma.ui.component.YumaChip
+import re.muwmix.yuma.ui.theme.zeroPillShape
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
 internal fun EqualizerPresetsSection(
@@ -86,7 +87,7 @@ internal fun EqualizerProfilesSection(
     ) {
         Surface(
             color = MaterialTheme.colorScheme.surfaceContainerHighest,
-            shape = RoundedCornerShape(20.dp),
+            shape = zeroShape(20.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Row(
@@ -129,13 +130,13 @@ internal fun EqualizerProfilesSection(
                     .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            OutlinedButton(onClick = onShowManageProfiles) {
+            OutlinedButton(onClick = onShowManageProfiles, shape = zeroPillShape()) {
                 Text(text = stringResource(R.string.eq_manage))
             }
-            FilledTonalButton(onClick = onShowSaveProfile) {
+            FilledTonalButton(onClick = onShowSaveProfile, shape = zeroPillShape()) {
                 Text(text = stringResource(R.string.eq_save))
             }
-            OutlinedButton(onClick = onImportClick) {
+            OutlinedButton(onClick = onImportClick, shape = zeroPillShape()) {
                 Text(text = stringResource(R.string.eq_import))
             }
         }

@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -77,6 +76,7 @@ import okhttp3.Request
 import java.net.Proxy
 import java.util.concurrent.TimeUnit
 import re.muwmix.yuma.ui.settings.SettingsDimensions
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
 fun InternetWarningBox(modifier: Modifier = Modifier) {
@@ -85,7 +85,7 @@ fun InternetWarningBox(modifier: Modifier = Modifier) {
             modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
-        shape = RoundedCornerShape(SettingsDimensions.BannerCardCornerRadius),
+        shape = zeroShape(SettingsDimensions.BannerCardCornerRadius),
         colors =
             CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),

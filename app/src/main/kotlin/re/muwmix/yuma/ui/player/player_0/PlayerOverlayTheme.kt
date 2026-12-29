@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import re.muwmix.yuma.ui.component.YumaPopupSheet
 import re.muwmix.yuma.ui.theme.LocalYumaColors
+import re.muwmix.yuma.ui.theme.ZeroPalette
 import re.muwmix.yuma.ui.theme.ZeroTheme
 import re.muwmix.yuma.ui.theme.darkYumaColorScheme
 
@@ -26,7 +27,8 @@ import re.muwmix.yuma.ui.theme.darkYumaColorScheme
 @Composable
 internal fun PlayerOverlayTheme(content: @Composable () -> Unit) {
     val accent = PlayerColors.accent
-    val colors = remember(accent) { playerOverlayColors(accent) }
+    val palette = PlayerColors.Palette
+    val colors = remember(palette, accent) { playerOverlayColors(palette, accent) }
     val yumaColors = remember(colors) { darkYumaColorScheme(colors) }
     MaterialTheme(colorScheme = colors) {
         CompositionLocalProvider(
@@ -37,12 +39,16 @@ internal fun PlayerOverlayTheme(content: @Composable () -> Unit) {
     }
 }
 
-private fun playerOverlayColors(accent: Color): ColorScheme {
-    if (accent == PlayerColors.Palette.gold) return ZeroTheme.DarkColors
-    val tint = accent.copy(alpha = 0.18f).compositeOver(PlayerColors.Palette.surface3)
-    return ZeroTheme.DarkColors.copy(
+private fun playerOverlayColors(
+    palette: ZeroPalette,
+    accent: Color,
+): ColorScheme {
+    val scheme = if (palette === ZeroPalette.Dark) ZeroTheme.DarkColors else ZeroTheme.darkColors(palette)
+    if (accent == palette.gold) return scheme
+    val tint = accent.copy(alpha = 0.18f).compositeOver(palette.surface3)
+    return scheme.copy(
         primary = accent,
-        onPrimary = PlayerColors.OnText,
+        onPrimary = palette.base,
         primaryContainer = tint,
         onPrimaryContainer = accent,
         secondaryContainer = tint,

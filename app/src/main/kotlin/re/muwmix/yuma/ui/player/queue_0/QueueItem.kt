@@ -6,7 +6,6 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -33,6 +32,7 @@ import re.muwmix.yuma.R
 import re.muwmix.yuma.extensions.metadata
 import re.muwmix.yuma.ui.component.YumaTrackRow
 import re.muwmix.yuma.ui.theme.ZeroRadius
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
 internal fun QueueItem(
@@ -158,7 +158,7 @@ private fun QueueItemMenu(
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(ZeroRadius.Medium),
+        shape = zeroShape(ZeroRadius.Medium),
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
         DropdownMenuItem(

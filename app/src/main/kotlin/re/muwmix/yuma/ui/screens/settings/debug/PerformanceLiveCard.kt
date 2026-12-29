@@ -26,6 +26,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import re.muwmix.yuma.R
+import re.muwmix.yuma.ui.theme.zeroPillShape
 import re.muwmix.yuma.utils.PerformanceSnapshot
 import re.muwmix.yuma.utils.PerformanceTelemetry
 import java.util.Locale
@@ -69,7 +70,7 @@ internal fun PerformanceLiveCard(
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
             )
-            FilledTonalButton(onClick = onMeasure) {
+            FilledTonalButton(onClick = onMeasure, shape = zeroPillShape()) {
                 Text(stringResource(R.string.perf_measure_now))
             }
         }

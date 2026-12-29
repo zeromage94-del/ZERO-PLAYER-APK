@@ -62,6 +62,7 @@ import re.muwmix.yuma.playlisttags.PlaylistTagPlaylistUiModel
 import re.muwmix.yuma.playlisttags.PlaylistTagUiModel
 import re.muwmix.yuma.playlisttags.PlaylistTagsScreenState
 import re.muwmix.yuma.playlisttags.PlaylistTagsViewModel
+import re.muwmix.yuma.ui.theme.zeroButtonShapes
 
 @Composable
 fun AssignTagsDialog(
@@ -194,7 +195,7 @@ private fun AssignTagsContent(
                 Button(
                     enabled = state is PlaylistTagsScreenState.Success,
                     onClick = onSave,
-                    shapes = ButtonDefaults.shapes(),
+                    shapes = zeroButtonShapes(),
                 ) {
                     Text(text = stringResource(R.string.save))
                 }
@@ -333,7 +334,7 @@ private fun AssignTagsToPlaylistsDialog(
                 Button(
                     enabled = state.selectedBulkPlaylistIds.isNotEmpty() && state.selectedBulkTagIds.isNotEmpty(),
                     onClick = onSave,
-                    shapes = ButtonDefaults.shapes(),
+                    shapes = zeroButtonShapes(),
                 ) {
                     Text(text = stringResource(R.string.save))
                 }
@@ -579,7 +580,7 @@ private fun AssignTagsEmptyContent(onManageTags: () -> Unit) {
             )
             FilledTonalButton(
                 onClick = onManageTags,
-                shapes = ButtonDefaults.shapes(),
+                shapes = zeroButtonShapes(),
             ) {
                 Text(text = stringResource(R.string.manage_tags))
             }

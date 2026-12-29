@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import re.muwmix.yuma.R
 import re.muwmix.yuma.ui.theme.ZeroRadius
 import re.muwmix.yuma.viewmodels.AudioLabViewModel
+import re.muwmix.yuma.ui.theme.zeroGroupShape
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -52,7 +52,7 @@ internal fun AutoEqSearchSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        shape = RoundedCornerShape(topStart = ZeroRadius.Sheet, topEnd = ZeroRadius.Sheet),
+        shape = zeroGroupShape(ZeroRadius.Sheet, 0.dp),
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
         Column(modifier = Modifier.fillMaxWidth().imePadding().padding(horizontal = 20.dp)) {

@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -48,6 +47,7 @@ import re.muwmix.yuma.ui.state.PlayerUiState
 import re.muwmix.yuma.ui.theme.LocalArchiveTuneFontFamily
 import re.muwmix.yuma.ui.theme.ZeroRadius
 import re.muwmix.yuma.utils.rememberPreference
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
 internal fun LyricsMenuProviders(
@@ -209,7 +209,7 @@ internal fun LyricsMenuProviders(
                             }
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(ZeroRadius.Small))
+                                    .clip(zeroShape(ZeroRadius.Small))
                                     .background(
                                         when (providerState.syncKind) {
                                             LyricsSyncKind.WORD -> MaterialTheme.colorScheme.primaryContainer

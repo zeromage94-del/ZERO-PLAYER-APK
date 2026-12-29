@@ -28,7 +28,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
@@ -58,6 +57,7 @@ import re.muwmix.yuma.ui.component.shimmer.ListItemPlaceHolder
 import re.muwmix.yuma.ui.component.shimmer.ShimmerHost
 import re.muwmix.yuma.ui.scaffold.rememberHeaderScrollProgress
 import re.muwmix.yuma.ui.theme.ZeroRadius
+import re.muwmix.yuma.ui.theme.zeroShape
 
 /** Até onde a cor da capa desce além dela: some antes da linha de dados, que fica sobre o fundo do app. */
 private val TintBelowCover = 72.dp
@@ -173,11 +173,11 @@ internal fun CollectionSkeleton(modifier: Modifier = Modifier) {
             .padding(top = top, start = 16.dp, end = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Spacer(Modifier.size(CollectionCoverSize).background(block, RoundedCornerShape(ZeroRadius.Large)))
+        Spacer(Modifier.size(CollectionCoverSize).background(block, zeroShape(ZeroRadius.Large)))
         Spacer(Modifier.height(20.dp))
-        Spacer(Modifier.size(width = 200.dp, height = 24.dp).background(block, RoundedCornerShape(ZeroRadius.Small)))
+        Spacer(Modifier.size(width = 200.dp, height = 24.dp).background(block, zeroShape(ZeroRadius.Small)))
         Spacer(Modifier.height(16.dp))
-        Spacer(Modifier.size(width = 140.dp, height = 16.dp).background(block, RoundedCornerShape(ZeroRadius.Small)))
+        Spacer(Modifier.size(width = 140.dp, height = 16.dp).background(block, zeroShape(ZeroRadius.Small)))
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Spacer(Modifier.weight(1f).height(48.dp).background(block, CircleShape))

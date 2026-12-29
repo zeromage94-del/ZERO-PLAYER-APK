@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -42,6 +41,7 @@ import re.muwmix.yuma.ui.theme.TestThemeWrapper
 import re.muwmix.yuma.ui.theme.ThemePreviews
 import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.ui.theme.yumaGlassCard
+import re.muwmix.yuma.ui.theme.zeroPillShape
 
 @Composable
 fun YumaSortPill(
@@ -66,7 +66,7 @@ fun YumaSortPill(
     Row(
         modifier = modifier
             .height(40.dp)
-            .yumaGlassCard(shape = CircleShape)
+            .yumaGlassCard(shape = zeroPillShape())
             .padding(start = 14.dp, end = if (showSortDirection) 4.dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -78,7 +78,7 @@ fun YumaSortPill(
                     pressedScale = 0.975f,
                     onClick = onSortTypeClick,
                 )
-                .clip(CircleShape)
+                .clip(zeroPillShape())
                 .padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -105,10 +105,10 @@ fun YumaSortPill(
                 modifier = Modifier
                     .size(32.dp)
                     .yumaClickable(onClick = onSortDescendingToggle)
-                    .clip(CircleShape)
+                    .clip(zeroPillShape())
                     .background(
                         color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f),
-                        shape = CircleShape,
+                        shape = zeroPillShape(),
                     ),
                 contentAlignment = Alignment.Center,
             ) {

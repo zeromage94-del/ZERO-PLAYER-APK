@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -51,6 +50,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import re.muwmix.yuma.ui.screens.Screens
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
 fun TvNavigationRail(
@@ -148,7 +148,7 @@ private fun TvNavigationRailItem(
             modifier
                 .scale(scale)
                 .width(104.dp)
-                .clip(RoundedCornerShape(28.dp))
+                .clip(zeroShape(28.dp))
                 .background(containerColor)
                 .onKeyEvent { event ->
                     if (event.type != KeyEventType.KeyDown) return@onKeyEvent false

@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -16,6 +17,10 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import re.muwmix.yuma.constants.HomeBackgroundStyle
+import re.muwmix.yuma.ui.skin.ScrollPause
+import re.muwmix.yuma.ui.skin.SkinBackdrop
+import re.muwmix.yuma.ui.theme.LocalZeroSkin
+import re.muwmix.yuma.ui.theme.ZeroSkin
 import re.muwmix.yuma.ui.utils.LocalAppContentObscured
 
 data class HomeBackgroundSettings(
@@ -28,13 +33,33 @@ data class HomeBackgroundSettings(
 val LocalHomeBackgroundStyle = compositionLocalOf { HomeBackgroundSettings() }
 
 @Composable
-fun ScreenBackground(modifier: Modifier = Modifier, isVisible: Boolean = true) {
+fun ScreenBackground(
+    modifier: Modifier = Modifier,
+    isVisible: Boolean = true,
+    isHome: Boolean = false,
+    isSplash: Boolean = false,
+    scrollPause: ScrollPause = remember { ScrollPause() },
+) {
     val homeBackground = LocalHomeBackgroundStyle.current
     val isObscured by LocalAppContentObscured.current
 
-    if (homeBackground.style == HomeBackgroundStyle.OFF || !isVisible) {
+    if (!isVisible) return
+
+    // Os outros temas trazem o próprio fundo. No Zero, quem escolheu um fundo do Início fica com ele.
+    val skin = LocalZeroSkin.current
+    if (skin != null && (skin != ZeroSkin.ZERO || homeBackground.style == HomeBackgroundStyle.OFF)) {
+        SkinBackdrop(
+            skin = skin,
+            isHome = isHome && !isSplash,
+            isSplash = isSplash,
+            isObscured = isObscured,
+            scrollPause = scrollPause,
+            modifier = modifier,
+        )
         return
     }
+
+    if (homeBackground.style == HomeBackgroundStyle.OFF || isSplash) return
 
     Box(
         modifier = modifier

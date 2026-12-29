@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -39,7 +38,6 @@ import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -68,10 +66,12 @@ import re.muwmix.yuma.ui.component.shimmer.ShimmerHost
 import re.muwmix.yuma.ui.screens.collection.CollectionActions
 import re.muwmix.yuma.ui.screens.collection.CollectionDownload
 import re.muwmix.yuma.ui.screens.collection.LARGE_FONT_SCALE
-import re.muwmix.yuma.ui.theme.ZeroPalette
 import re.muwmix.yuma.ui.theme.ZeroRadius
+import re.muwmix.yuma.ui.theme.zeroPalette
+import re.muwmix.yuma.ui.theme.zeroPillShape
 import re.muwmix.yuma.ui.utils.resize
 import re.muwmix.yuma.utils.joinByBullet
+import re.muwmix.yuma.ui.theme.zeroShape
 
 private val MinPhotoHeight = 200.dp
 private val MaxPhotoHeight = 420.dp
@@ -213,7 +213,7 @@ private fun ArtistFacts(
             if (quality != null) {
                 ZeroQualityBadge(
                     quality = quality,
-                    palette = if (colors.surface.luminance() > 0.5f) ZeroPalette.Light else ZeroPalette.Dark,
+                    palette = zeroPalette(),
                 )
             }
         }
@@ -243,7 +243,7 @@ private fun FollowButton(
     val colors = MaterialTheme.colorScheme
     OutlinedButton(
         onClick = onClick,
-        shape = CircleShape,
+        shape = zeroPillShape(),
         border = BorderStroke(1.dp, if (isFollowing) colors.primary else colors.outline),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = if (isFollowing) colors.primary else colors.onSurface),
         contentPadding = PaddingValues(horizontal = 14.dp),
@@ -320,7 +320,7 @@ internal fun ArtistSkeleton(
                 .padding(horizontal = 16.dp),
         ) {
             Spacer(Modifier.height(16.dp))
-            Spacer(Modifier.size(width = 200.dp, height = 16.dp).background(block, RoundedCornerShape(ZeroRadius.Small)))
+            Spacer(Modifier.size(width = 200.dp, height = 16.dp).background(block, zeroShape(ZeroRadius.Small)))
             Spacer(Modifier.height(28.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.widthIn(max = ActionsMaxWidth)) {
                 Spacer(Modifier.weight(1f).height(48.dp).background(block, CircleShape))

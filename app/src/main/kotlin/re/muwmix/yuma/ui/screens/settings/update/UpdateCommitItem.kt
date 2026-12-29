@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -49,6 +48,7 @@ import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
 internal fun CommitItem(
@@ -58,7 +58,7 @@ internal fun CommitItem(
     onClick: () -> Unit,
 ) {
     val colors = LocalYumaColors.current
-    val itemShape = remember(index, count) { segmentedSettingsItemShape(index, count) }
+    val itemShape = segmentedSettingsItemShape(index, count)
 
     Box(
         modifier =
@@ -93,7 +93,7 @@ internal fun CommitItem(
                 ) {
                     Surface(
                         color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                        shape = RoundedCornerShape(6.dp),
+                        shape = zeroShape(6.dp),
                     ) {
                         Text(
                             text = commit.sha.take(7),

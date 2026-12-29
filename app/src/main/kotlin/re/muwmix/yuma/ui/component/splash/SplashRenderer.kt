@@ -135,10 +135,11 @@ class SplashRenderer {
         engine: SplashEngine,
         isDark: Boolean = true,
         contentColor: Color = Color.White,
-        primaryColor: Color = Color.White
+        primaryColor: Color = Color.White,
+        glowColor: Color? = null,
     ) {
         ensureDensity(density)
-        drawFormationGlow(engine, isDark, primaryColor)
+        drawFormationGlow(engine, isDark, primaryColor, glowColor)
 
         val timeSec = engine.currentTimeMs / 1000f
         val isErrorCross = engine.shape == SplashSlots.SHAPE_CROSS && engine.currentPhase == SplashPhase.Error
@@ -152,7 +153,7 @@ class SplashRenderer {
                     drawFormationLinks(engine, contentColor)
                     drawParticles(engine, contentColor)
                     if (engine.phase == "ignite") {
-                        drawIgnite(engine, isDark, contentColor, primaryColor)
+                        drawIgnite(engine, isDark, contentColor, primaryColor, glowColor)
                     }
                 }
             }
@@ -162,13 +163,14 @@ class SplashRenderer {
             shockwave = engine.shockwave,
             color = if (engine.shape == SplashSlots.SHAPE_CROSS) Fu.fail.color else contentColor,
         )
-        drawScreenFlash(engine, isDark, primaryColor)
+        drawScreenFlash(engine, isDark, primaryColor, glowColor)
     }
 
     fun DrawScope.drawFormationGlow(
         engine: SplashEngine,
         isDark: Boolean = true,
-        primaryColor: Color = Color.White
+        primaryColor: Color = Color.White,
+        glowColor: Color? = null,
     ) {
         val effectiveForm = if (engine.shape == SplashSlots.SHAPE_CROSS) {
             val threshold = maxOf(30f, engine.width * 0.15f)
@@ -185,7 +187,7 @@ class SplashRenderer {
         val baseColor = if (engine.shape == SplashSlots.SHAPE_CROSS) {
             Fu.fail.color
         } else if (isDark) {
-            Fu.ok.color
+            glowColor ?: Fu.ok.color
         } else {
             primaryColor
         }
@@ -427,10 +429,11 @@ class SplashRenderer {
         engine: SplashEngine,
         isDark: Boolean = true,
         contentColor: Color = Color.White,
-        primaryColor: Color = Color.White
+        primaryColor: Color = Color.White,
+        glowColor: Color? = null,
     ) {
         val coreColor = if (engine.shape == SplashSlots.SHAPE_CROSS) Fu.fail.coreColor else contentColor
-        val haloColor = if (engine.shape == SplashSlots.SHAPE_CROSS) Fu.fail.color else if (isDark) Color.White else primaryColor
+        val haloColor = if (engine.shape == SplashSlots.SHAPE_CROSS) Fu.fail.color else if (isDark) glowColor ?: Color.White else primaryColor
 
         val elapsed = engine.phaseElapsedMs
         val limit = if (engine.isShort) SplashConfig.Timings.IGNITE_SHORT_MS else SplashConfig.Timings.IGNITE_FULL_MS
@@ -493,14 +496,15 @@ class SplashRenderer {
     fun DrawScope.drawScreenFlash(
         engine: SplashEngine,
         isDark: Boolean = true,
-        primaryColor: Color = Color.White
+        primaryColor: Color = Color.White,
+        glowColor: Color? = null,
     ) {
         if (engine.currentPhase != SplashPhase.Burst || engine.phaseElapsedMs > SplashConfig.Look.Flash.DURATION_MS) return
         val progress = (engine.phaseElapsedMs / SplashConfig.Look.Flash.DURATION_MS).coerceIn(0f, 1f)
         val alpha = SplashConfig.Look.Flash.MAX_ALPHA * (1f - progress).pow(3)
         if (alpha <= SplashConfig.Look.Cutoffs.FLASH_ALPHA) return
         val radius = flashRadiusPx
-        val flashColor = if (isDark) Color.White else primaryColor
+        val flashColor = if (isDark) glowColor ?: Color.White else primaryColor
         val alphaBin = (alpha * 20f).toInt()
         val c = center
         if (alphaBin > 0) {

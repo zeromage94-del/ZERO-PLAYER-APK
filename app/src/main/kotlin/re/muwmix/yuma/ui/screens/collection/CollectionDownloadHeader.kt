@@ -30,6 +30,7 @@ import re.muwmix.yuma.download.PlaylistDownloadSnapshot
 import re.muwmix.yuma.ui.component.quality.AudioQuality
 import re.muwmix.yuma.ui.main.LocalDownloadUtil
 import re.muwmix.yuma.ui.screens.playlist.download.PlaylistDownloadPanelHost
+import re.muwmix.yuma.ui.theme.zeroPillShape
 
 /**
  * Cabeçalho e painel de download num item só da lista: assim o painel aparece sem mudar a conta de itens que
@@ -68,7 +69,7 @@ internal fun NewTracksNotice(
     count: Int,
     onClick: () -> Unit,
 ) {
-    FilledTonalButton(onClick = onClick, modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp)) {
+    FilledTonalButton(onClick = onClick, modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp), shape = zeroPillShape()) {
         Icon(painterResource(R.drawable.sync), contentDescription = null, modifier = Modifier.size(18.dp))
         Text(
             text = pluralStringResource(R.plurals.playlist_sync_new_tracks, count, count),

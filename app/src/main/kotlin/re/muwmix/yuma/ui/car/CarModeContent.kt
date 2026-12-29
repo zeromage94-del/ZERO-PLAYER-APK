@@ -41,7 +41,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -103,8 +102,10 @@ import re.muwmix.yuma.ui.theme.ZeroRadius
 import re.muwmix.yuma.ui.utils.bounceClick
 import re.muwmix.yuma.utils.makeTimeString
 import kotlin.math.abs
+import re.muwmix.yuma.ui.theme.zeroShape
+import androidx.compose.ui.graphics.Shape
 
-private val CardShape = RoundedCornerShape(ZeroRadius.Large)
+private val CardShape: Shape @Composable get() = zeroShape(ZeroRadius.Large)
 private const val HINT_VISIBLE_MS = 8_000L
 private const val PRESSED_SCALE = 0.92f
 
@@ -871,7 +872,7 @@ private fun CarPlaylistCard(
             modifier =
                 Modifier
                     .size(64.dp)
-                    .clip(RoundedCornerShape(ZeroRadius.Medium))
+                    .clip(zeroShape(ZeroRadius.Medium))
                     .background(PlayerColors.Palette.surface4),
             contentAlignment = Alignment.Center,
         ) {

@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,6 +29,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import re.muwmix.yuma.ui.theme.zeroShape
 
 private val ContainerRadius = 24.dp
 private val SegmentInset = 4.dp
@@ -48,7 +48,7 @@ fun ZeroSegmentedControl(
         modifier = modifier
             .fillMaxWidth()
             .height(IntrinsicSize.Min)
-            .clip(RoundedCornerShape(ContainerRadius))
+            .clip(zeroShape(ContainerRadius))
             .background(colors.surfaceContainer)
             .selectableGroup(),
     ) {
@@ -65,10 +65,10 @@ fun ZeroSegmentedControl(
                     .weight(1f)
                     .fillMaxHeight()
                     .heightIn(min = 48.dp)
-                    .clip(RoundedCornerShape(ContainerRadius))
+                    .clip(zeroShape(ContainerRadius))
                     .selectable(selected = isSelected, role = Role.Tab, onClick = { onSelect(index) })
                     .padding(SegmentInset)
-                    .clip(RoundedCornerShape(ContainerRadius - SegmentInset))
+                    .clip(zeroShape(ContainerRadius - SegmentInset))
                     .background(background)
                     .padding(horizontal = 12.dp, vertical = 8.dp),
             ) {

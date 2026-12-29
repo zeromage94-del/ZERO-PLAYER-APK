@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
@@ -50,6 +49,8 @@ import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.ui.screens.library.LibraryTopMixEmptyReason
 import re.muwmix.yuma.ui.screens.library.LibraryTopMixUiModel
 import re.muwmix.yuma.ui.screens.library.LibraryTopMixesUiState
+import re.muwmix.yuma.ui.theme.zeroPillShape
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
 internal fun TopMixesForYouSection(
@@ -170,7 +171,7 @@ private fun TopMixesEmptySection(
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = SettingsDimensions.ScreenHorizontalPadding)
-                    .clip(RoundedCornerShape(ZeroRadius.Medium))
+                    .clip(zeroShape(ZeroRadius.Medium))
                     .background(MaterialTheme.colorScheme.surfaceContainer)
                     .padding(20.dp),
             contentAlignment = Alignment.Center,
@@ -207,12 +208,13 @@ private fun TopMixesEmptySection(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Button(onClick = onConfigureAi) {
+                        Button(onClick = onConfigureAi, shape = zeroPillShape()) {
                             Text(text = stringResource(R.string.library_top_mixes_configure_ai))
                         }
                         FilledTonalButton(
                             onClick = onRefresh,
                             enabled = !isRefreshing,
+                            shape = zeroPillShape(),
                         ) {
                             Text(text = stringResource(R.string.library_top_mixes_refresh))
                         }
@@ -221,6 +223,7 @@ private fun TopMixesEmptySection(
                     FilledTonalButton(
                         onClick = onRefresh,
                         enabled = !isRefreshing,
+                        shape = zeroPillShape(),
                     ) {
                         Text(text = stringResource(R.string.library_top_mixes_refresh))
                     }
@@ -276,7 +279,7 @@ private fun LibraryTopMixCard(
                     pressedScale = SettingsAnimations.PressScale,
                     onClick = onPlay,
                 )
-                .clip(RoundedCornerShape(ZeroRadius.Medium))
+                .clip(zeroShape(ZeroRadius.Medium))
                 .background(MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Column(

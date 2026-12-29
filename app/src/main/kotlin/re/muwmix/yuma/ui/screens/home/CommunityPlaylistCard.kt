@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -65,6 +64,7 @@ import re.muwmix.yuma.ui.menu.YouTubeSongMenu
 import re.muwmix.yuma.ui.navigation.containerTransformSource
 import re.muwmix.yuma.ui.theme.TestThemeWrapper
 import re.muwmix.yuma.ui.theme.ThemePreviews
+import re.muwmix.yuma.ui.theme.zeroShape
 
 // --- Community / Featured Card Geometry ---
 private const val CommunityCardWidthRatio = 0.88f
@@ -295,7 +295,7 @@ private fun CommunityPlaylistCardHeader(
                     modifier = Modifier.size(32.dp),
                 )
             },
-            shape = RoundedCornerShape(CommunityCoverCornerRadius),
+            shape = zeroShape(CommunityCoverCornerRadius),
         )
 
         Column(
@@ -338,7 +338,7 @@ private fun CommunityPlaylistCardPlaceholderRows() {
                     modifier = Modifier
                         .padding(8.dp)
                         .size(ListThumbnailSize)
-                        .clip(RoundedCornerShape(YumaThumbnailCornerRadius))
+                        .clip(zeroShape(YumaThumbnailCornerRadius))
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                 )
                 Column(
@@ -351,14 +351,14 @@ private fun CommunityPlaylistCardPlaceholderRows() {
                         Modifier
                             .fillMaxWidth(0.65f)
                             .height(14.dp)
-                            .clip(RoundedCornerShape(4.dp))
+                            .clip(zeroShape(4.dp))
                             .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                     )
                     Box(
                         Modifier
                             .fillMaxWidth(0.38f)
                             .height(11.dp)
-                            .clip(RoundedCornerShape(4.dp))
+                            .clip(zeroShape(4.dp))
                             .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f)),
                     )
                 }

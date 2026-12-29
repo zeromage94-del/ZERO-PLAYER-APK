@@ -26,7 +26,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -59,6 +58,7 @@ import re.muwmix.yuma.utils.joinByBullet
 import re.muwmix.yuma.utils.rememberPreference
 import re.muwmix.yuma.viewmodels.DownloadFormatFilter
 import re.muwmix.yuma.viewmodels.DownloadedSummary
+import re.muwmix.yuma.ui.theme.zeroShape
 
 private const val PROGRESS_ANIMATION_MS = 400
 private val BarHeight = 6.dp
@@ -77,7 +77,7 @@ internal fun DownloadUsageCard(
         modifier = modifier
             .padding(horizontal = margin)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(ZeroRadius.Medium))
+            .clip(zeroShape(ZeroRadius.Medium))
             .background(colors.surfaceContainer)
             .padding(16.dp),
     ) {

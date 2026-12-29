@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
@@ -43,6 +42,7 @@ import re.muwmix.yuma.utils.LikeSourceResolver
 import re.muwmix.yuma.utils.makeTimeString
 import re.muwmix.yuma.viewmodels.SpotifyVersionTarget
 import re.muwmix.yuma.viewmodels.YoutubeVersionViewModel
+import re.muwmix.yuma.ui.theme.zeroShape
 
 /** A faixa do Spotify que está tocando agora, ou null se a música atual não veio do Spotify. */
 @Composable
@@ -116,7 +116,7 @@ internal fun YoutubeVersionMenuContent(
                         AsyncImage(
                             model = song.thumbnail,
                             contentDescription = null,
-                            modifier = Modifier.size(24.dp).clip(RoundedCornerShape(4.dp)),
+                            modifier = Modifier.size(24.dp).clip(zeroShape(4.dp)),
                         )
                     },
                     trailingContent = if (state.manual && song.id == state.currentId) ({ ChosenIcon() }) else null,

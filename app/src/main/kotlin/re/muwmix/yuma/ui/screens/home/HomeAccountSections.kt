@@ -24,7 +24,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import re.muwmix.yuma.ui.theme.YdsInsets
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -55,6 +54,7 @@ import re.muwmix.yuma.models.MediaMetadata
 import re.muwmix.yuma.models.SimilarRecommendation
 import re.muwmix.yuma.playback.PlayerConnection
 import re.muwmix.yuma.ui.component.MenuState
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -227,7 +227,7 @@ fun SimilarRecommendationsTitle(
                         if (recommendation.title is Artist) {
                             CircleShape
                         } else {
-                            RoundedCornerShape(YumaThumbnailCornerRadius)
+                            zeroShape(YumaThumbnailCornerRadius)
                         }
                     AsyncImage(
                         model = thumbnailUrl,

@@ -17,7 +17,6 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -134,7 +133,7 @@ fun Modifier.coverBorder(
 /** Superfície lisa. A borda só aparece quando a tela pede uma cor própria, como em "selecionado" ou erro. */
 @Composable
 fun Modifier.pseudoGlass(
-    shape: Shape = RoundedCornerShape(SettingsDimensions.GlassCornerRadius),
+    shape: Shape = zeroShape(SettingsDimensions.GlassCornerRadius),
     pseudoBlur: PseudoBlur = PseudoBlur.default(),
 ): Modifier {
     val hasOwnBorder = pseudoBlur.borderColor != LocalYumaColors.current.glassBorder && pseudoBlur.borderColor.alpha > 0f
@@ -146,7 +145,7 @@ fun Modifier.pseudoGlass(
 
 @Composable
 fun Modifier.pseudoGlass(
-    shape: Shape = RoundedCornerShape(SettingsDimensions.GlassCornerRadius),
+    shape: Shape = zeroShape(SettingsDimensions.GlassCornerRadius),
     position: YumaSegmentPosition = YumaSegmentPosition.Single,
     backgroundColor: Color = LocalYumaColors.current.glassBackground,
     borderColor: Color = LocalYumaColors.current.glassBorder,
@@ -167,7 +166,7 @@ fun Modifier.pseudoGlass(
 
 @Composable
 fun Modifier.yumaGlassCard(
-    shape: Shape = RoundedCornerShape(SettingsDimensions.GlassCornerRadius),
+    shape: Shape = zeroShape(SettingsDimensions.GlassCornerRadius),
     backgroundColor: Color = LocalYumaColors.current.glassBackground,
     borderColor: Color = LocalYumaColors.current.glassBorder,
     strokeWidth: Dp = SettingsDimensions.GlassBorderThickness,

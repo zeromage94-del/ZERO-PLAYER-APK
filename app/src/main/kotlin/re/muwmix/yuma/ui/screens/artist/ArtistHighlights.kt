@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -37,6 +36,7 @@ import re.muwmix.yuma.ui.theme.ZeroRadius
 import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.ui.utils.resize
 import re.muwmix.yuma.utils.joinByBullet
+import re.muwmix.yuma.ui.theme.zeroShape
 
 private const val ABOUT_COLLAPSED_LINES = 5
 
@@ -50,7 +50,7 @@ internal fun ArtistLatestReleaseCard(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(ZeroRadius.Medium)
+    val shape = zeroShape(ZeroRadius.Medium)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -69,7 +69,7 @@ internal fun ArtistLatestReleaseCard(
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .size(72.dp)
-                .clip(RoundedCornerShape(ZeroRadius.Small))
+                .clip(zeroShape(ZeroRadius.Small))
                 .background(colors.surfaceContainerHigh),
         )
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {

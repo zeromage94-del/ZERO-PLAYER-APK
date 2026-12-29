@@ -17,9 +17,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -28,6 +25,10 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import re.muwmix.yuma.ui.skin.SeekFrame
+import re.muwmix.yuma.ui.skin.SeekPathCache
+import re.muwmix.yuma.ui.skin.drawSeekTrack
+import re.muwmix.yuma.ui.theme.LocalZeroSkin
 
 @Composable
 internal fun PlayerProgressSlider(
@@ -87,6 +88,10 @@ internal fun PlayerProgressSlider(
     } else {
         0f
     }
+
+    val skin = LocalZeroSkin.current
+    val palette = PlayerColors.Palette
+    val seekPaths = remember { SeekPathCache() }
 
     Canvas(
         modifier = modifier
@@ -163,40 +168,18 @@ internal fun PlayerProgressSlider(
                 } else Modifier
             ),
     ) {
-        val trackHeightPx = trackHeight.toPx()
-        val top = (size.height - trackHeightPx) / 2f
-
-        drawRoundRect(
-            color = PlayerColors.Text.copy(alpha = 0.22f),
-            topLeft = Offset(0f, top),
-            size = Size(size.width, trackHeightPx),
-            cornerRadius = CornerRadius(trackHeightPx / 2f, trackHeightPx / 2f),
-        )
-
-        val animatedMarkerStart = markerStartAnimatable.value
-        if (animatedMarkerStart < 0.999f) {
-            val startX = size.width * animatedMarkerStart
-            drawRoundRect(
-                color = PlayerColors.Text.copy(alpha = 0.35f),
-                topLeft = Offset(startX, top),
-                size = Size(size.width - startX, trackHeightPx),
-                cornerRadius = CornerRadius(trackHeightPx / 2f, trackHeightPx / 2f),
-            )
-        }
-
-        val fraction = progressFractionProvider()
-        val fillWidth = size.width * fraction
-        drawRoundRect(
-            color = accentColor,
-            topLeft = Offset(0f, top),
-            size = Size(fillWidth, trackHeightPx),
-            cornerRadius = CornerRadius(trackHeightPx / 2f, trackHeightPx / 2f),
-        )
-        val thumbRadius = thumbSize.toPx() / 2f
-        drawCircle(
-            color = accentColor,
-            radius = thumbRadius,
-            center = Offset(fillWidth.coerceAtMost(size.width - thumbRadius).coerceAtLeast(thumbRadius), size.height / 2f),
+        drawSeekTrack(
+            skin = skin,
+            frame =
+                SeekFrame(
+                    fraction = progressFractionProvider(),
+                    markerStart = markerStartAnimatable.value,
+                    trackHeight = trackHeight.toPx(),
+                    thumbRadius = thumbSize.toPx() / 2f,
+                    accent = accentColor,
+                    palette = palette,
+                ),
+            cache = seekPaths,
         )
     }
 }

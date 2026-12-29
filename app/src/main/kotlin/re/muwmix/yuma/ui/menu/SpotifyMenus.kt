@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -102,6 +101,7 @@ import re.muwmix.yuma.utils.LikeSourceResolver
 import re.muwmix.yuma.utils.isTrackLiked
 import re.muwmix.yuma.utils.joinByBullet
 import re.muwmix.yuma.viewmodels.SpotifyVersionTarget
+import re.muwmix.yuma.ui.theme.zeroShape
 
 internal fun enqueueSpotifyTrack(
     scope: CoroutineScope,
@@ -920,7 +920,7 @@ private fun SpotifyMenuHeader(
     trailingContent: @Composable () -> Unit = {},
 ) {
     Surface(
-        shape = RoundedCornerShape(28.dp),
+        shape = zeroShape(28.dp),
         color = Color.Transparent,
         modifier = Modifier.alignMenuHeader().fillMaxWidth(),
     ) {
@@ -932,7 +932,7 @@ private fun SpotifyMenuHeader(
                     thumbnailUrl = thumbnailUrl?.resize(200, 200),
                     isActive = false,
                     isPlaying = false,
-                    shape = if (isCircular) CircleShape else RoundedCornerShape(ThumbnailCornerRadius),
+                    shape = if (isCircular) CircleShape else zeroShape(ThumbnailCornerRadius),
                     placeholderIconRes = placeholderIconRes,
                     modifier = Modifier.size(ListThumbnailSize),
                 )

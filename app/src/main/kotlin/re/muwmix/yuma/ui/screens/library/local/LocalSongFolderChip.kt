@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -26,6 +25,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import re.muwmix.yuma.R
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -35,7 +35,7 @@ internal fun LocalSongFolderChip(
     onRemove: () -> Unit,
 ) {
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = zeroShape(20.dp),
         color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
@@ -56,7 +56,7 @@ internal fun LocalSongFolderChip(
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
             )
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = zeroShape(12.dp),
                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
                 modifier = Modifier.alpha(if (enabled) 1f else 0.5f),
             ) {

@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -48,6 +47,9 @@ import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.LocalYumaColors
 import re.muwmix.yuma.ui.theme.yumaGlassCard
 import re.muwmix.yuma.ui.theme.yumaSegmentPosition
+import re.muwmix.yuma.ui.theme.zeroPillShape
+import re.muwmix.yuma.ui.theme.zeroShape
+import re.muwmix.yuma.ui.theme.zeroGroupShape
 
 @Composable
 fun SettingsSectionLabel(
@@ -73,7 +75,7 @@ fun SettingsSegmentedItem(
     count: Int,
     modifier: Modifier = Modifier,
 ) {
-    val shape = remember(index, count) { segmentedSettingsItemShape(index, count) }
+    val shape = segmentedSettingsItemShape(index, count)
     val position = remember(index, count) { yumaSegmentPosition(index, count) }
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -138,7 +140,7 @@ fun SettingsSegmentedItem(
             item.badge?.let { badge ->
                 Spacer(modifier = Modifier.width(SettingsDimensions.SegmentedBadgeSpacing))
                 Surface(
-                    shape = RoundedCornerShape(SettingsDimensions.SegmentedBadgeCornerPercent),
+                    shape = zeroPillShape(),
                     color = MaterialTheme.colorScheme.surfaceContainerHighest,
                 ) {
                     Text(
@@ -161,13 +163,14 @@ fun SettingsSegmentedItem(
     }
 }
 
+@Composable
 fun segmentedSettingsItemShape(index: Int, count: Int): Shape {
     val large = SettingsDimensions.SegmentedCornerLarge
     val small = SettingsDimensions.SegmentedCornerSmall
     return when {
-        count <= 1 -> RoundedCornerShape(large)
-        index == 0 -> RoundedCornerShape(topStart = large, topEnd = large, bottomEnd = small, bottomStart = small)
-        index == count - 1 -> RoundedCornerShape(topStart = small, topEnd = small, bottomEnd = large, bottomStart = large)
-        else -> RoundedCornerShape(small)
+        count <= 1 -> zeroShape(large)
+        index == 0 -> zeroGroupShape(large, small)
+        index == count - 1 -> zeroGroupShape(small, large)
+        else -> zeroShape(small)
     }
 }

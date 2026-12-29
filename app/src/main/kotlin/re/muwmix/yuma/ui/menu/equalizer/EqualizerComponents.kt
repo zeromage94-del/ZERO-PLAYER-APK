@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -37,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import re.muwmix.yuma.R
 import kotlin.math.abs
 import re.muwmix.yuma.ui.component.YumaSwitch
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
 internal fun EqSection(
@@ -47,7 +47,7 @@ internal fun EqSection(
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
-        shape = RoundedCornerShape(28.dp),
+        shape = zeroShape(28.dp),
         modifier = Modifier.fillMaxWidth().animateContentSize(),
     ) {
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 18.dp)) {
@@ -105,7 +105,7 @@ internal fun EqBandSliderRow(
 
     Surface(
         color = containerColor,
-        shape = RoundedCornerShape(22.dp),
+        shape = zeroShape(22.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
@@ -137,7 +137,7 @@ internal fun EqBandSliderRow(
             Spacer(Modifier.width(12.dp))
 
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = zeroShape(16.dp),
                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
             ) {
                 Text(
@@ -177,7 +177,7 @@ internal fun EqToggleSliderRow(
 
     Surface(
         color = containerColor,
-        shape = RoundedCornerShape(22.dp),
+        shape = zeroShape(22.dp),
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(
@@ -208,7 +208,7 @@ internal fun EqToggleSliderRow(
             Spacer(Modifier.width(12.dp))
 
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = zeroShape(16.dp),
                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
             ) {
                 Text(

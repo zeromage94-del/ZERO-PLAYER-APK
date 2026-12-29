@@ -10,7 +10,7 @@ import android.os.Build
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -26,6 +26,9 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import re.muwmix.yuma.ui.component.BlurEffectCache
+import re.muwmix.yuma.ui.theme.LocalZeroSkin
+import re.muwmix.yuma.ui.theme.ZeroSkin
+import re.muwmix.yuma.ui.theme.zeroShape
 
 private const val GLOW_TEXTURE_SIZE = 80
 private val GlowRadiusDp = 32.dp
@@ -52,7 +55,7 @@ fun PlayerCoverGlow(
             .build()
     }
 
-    val glowShape = remember { RoundedCornerShape(18.dp) }
+    val glowShape = if (LocalZeroSkin.current == ZeroSkin.ECLIPSE) CircleShape else zeroShape(18.dp)
 
     val glowColorFilter = remember {
         ColorFilter.colorMatrix(

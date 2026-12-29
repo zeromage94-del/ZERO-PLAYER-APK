@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -46,6 +45,8 @@ import re.muwmix.yuma.ui.component.PreferenceGroupPosition
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.LocalYumaColors
 import re.muwmix.yuma.ui.theme.yumaGlassCard
+import re.muwmix.yuma.ui.theme.zeroShape
+import re.muwmix.yuma.ui.theme.zeroGroupShape
 
 private val RowIconSize = SettingsDimensions.SegmentedIconSize
 
@@ -62,20 +63,10 @@ fun ExpressiveSegmentedRow(
 
     val shape = when (groupPosition) {
         null,
-        PreferenceGroupPosition.Single -> RoundedCornerShape(SettingsDimensions.SegmentedCornerLarge)
-        PreferenceGroupPosition.First -> RoundedCornerShape(
-            topStart = SettingsDimensions.SegmentedCornerLarge,
-            topEnd = SettingsDimensions.SegmentedCornerLarge,
-            bottomEnd = SettingsDimensions.SegmentedCornerSmall,
-            bottomStart = SettingsDimensions.SegmentedCornerSmall,
-        )
-        PreferenceGroupPosition.Middle -> RoundedCornerShape(SettingsDimensions.SegmentedCornerSmall)
-        PreferenceGroupPosition.Last -> RoundedCornerShape(
-            topStart = SettingsDimensions.SegmentedCornerSmall,
-            topEnd = SettingsDimensions.SegmentedCornerSmall,
-            bottomEnd = SettingsDimensions.SegmentedCornerLarge,
-            bottomStart = SettingsDimensions.SegmentedCornerLarge,
-        )
+        PreferenceGroupPosition.Single -> zeroShape(SettingsDimensions.SegmentedCornerLarge)
+        PreferenceGroupPosition.First -> zeroGroupShape(SettingsDimensions.SegmentedCornerLarge, SettingsDimensions.SegmentedCornerSmall)
+        PreferenceGroupPosition.Middle -> zeroShape(SettingsDimensions.SegmentedCornerSmall)
+        PreferenceGroupPosition.Last -> zeroGroupShape(SettingsDimensions.SegmentedCornerSmall, SettingsDimensions.SegmentedCornerLarge)
     }
 
     Box(
@@ -142,7 +133,7 @@ fun ExpressiveSegmentedRow(
                 label = "SourceIndicatorOffset"
             )
 
-            val barShape = RoundedCornerShape(16.dp)
+            val barShape = zeroShape(16.dp)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -159,7 +150,7 @@ fun ExpressiveSegmentedRow(
                     val tabWidth = maxWidth / 2
 
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = zeroShape(12.dp),
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
                             .size(width = tabWidth, height = 36.dp)
@@ -171,7 +162,7 @@ fun ExpressiveSegmentedRow(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(36.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(zeroShape(12.dp))
                                 .clickable { onValueSelected(false) },
                             contentAlignment = Alignment.Center
                         ) {
@@ -191,7 +182,7 @@ fun ExpressiveSegmentedRow(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(36.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(zeroShape(12.dp))
                                 .clickable { onValueSelected(true) },
                             contentAlignment = Alignment.Center
                         ) {

@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,6 +48,7 @@ import re.muwmix.yuma.db.entities.Song
 import re.muwmix.yuma.ui.navigation.containerTransformSource
 import re.muwmix.yuma.ui.theme.ZeroRadius
 import re.muwmix.yuma.ui.theme.yumaClickable
+import re.muwmix.yuma.ui.theme.zeroShape
 
 /** Quantos atalhos abrem o Início; o resto de "Continuar ouvindo" segue na fileira de baixo. */
 internal const val HomeShortcutCount = 8
@@ -104,7 +104,7 @@ internal fun HomeShortcutCell(
     val colors = MaterialTheme.colorScheme
     val context = LocalContext.current
     val density = LocalDensity.current
-    val shape = RoundedCornerShape(ZeroRadius.Medium)
+    val shape = zeroShape(ZeroRadius.Medium)
     val coverSize = if (isArtist) ShortcutArtistCoverSize else ShortcutHeight
     val imageRequest = remember(imageUrl, coverSize) {
         val sizePx = with(density) { coverSize.roundToPx() }

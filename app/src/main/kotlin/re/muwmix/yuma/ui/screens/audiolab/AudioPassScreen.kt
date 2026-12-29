@@ -43,7 +43,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -106,6 +105,9 @@ import re.muwmix.yuma.ui.theme.yumaSegmentPosition
 import re.muwmix.yuma.utils.rememberEnumPreference
 import re.muwmix.yuma.utils.rememberPreference
 import java.util.Locale
+import re.muwmix.yuma.ui.theme.zeroPillShape
+import re.muwmix.yuma.ui.theme.zeroShape
+import re.muwmix.yuma.ui.theme.zeroGroupShape
 
 private sealed interface Shown {
     data class Dac(val details: UsbDacDetails) : Shown
@@ -363,7 +365,7 @@ private fun SignalPathHeroCard(
         Shown.Nothing -> stringResource(R.string.audiopass_kind_speaker)
     }
 
-    val cardShape = RoundedCornerShape(SettingsDimensions.SegmentedCornerLarge)
+    val cardShape = zeroShape(SettingsDimensions.SegmentedCornerLarge)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -399,7 +401,7 @@ private fun SignalPathHeroCard(
 
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(SettingsDimensions.SegmentedBadgeCornerPercent))
+                    .clip(zeroPillShape())
                     .background(badgeBg)
                     .padding(horizontal = 10.dp, vertical = 4.dp),
             ) {
@@ -471,7 +473,7 @@ private fun SignalPathHeroCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(zeroShape(14.dp))
                     .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f))
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -504,7 +506,7 @@ private fun SignalPathHeroCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
+                .clip(zeroShape(14.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.28f))
                 .padding(14.dp),
         ) {
@@ -550,7 +552,7 @@ private fun SignalNodePill(
     }
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(SettingsDimensions.SegmentedBadgeCornerPercent))
+            .clip(zeroPillShape())
             .background(bg)
             .padding(horizontal = 10.dp, vertical = 5.dp),
     ) {
@@ -900,7 +902,7 @@ private fun CapabilityBadge(
     }
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(SettingsDimensions.SegmentedBadgeCornerPercent))
+            .clip(zeroPillShape())
             .background(bg)
             .padding(horizontal = 7.dp, vertical = 2.dp),
     ) {
@@ -913,21 +915,12 @@ private fun CapabilityBadge(
     }
 }
 
+@Composable
 private fun segmentShape(position: YumaSegmentPosition): Shape = when (position) {
-    YumaSegmentPosition.Single -> RoundedCornerShape(SettingsDimensions.SegmentedCornerLarge)
-    YumaSegmentPosition.First -> RoundedCornerShape(
-        topStart = SettingsDimensions.SegmentedCornerLarge,
-        topEnd = SettingsDimensions.SegmentedCornerLarge,
-        bottomStart = SettingsDimensions.SegmentedCornerSmall,
-        bottomEnd = SettingsDimensions.SegmentedCornerSmall,
-    )
-    YumaSegmentPosition.Middle -> RoundedCornerShape(SettingsDimensions.SegmentedCornerSmall)
-    YumaSegmentPosition.Last -> RoundedCornerShape(
-        topStart = SettingsDimensions.SegmentedCornerSmall,
-        topEnd = SettingsDimensions.SegmentedCornerSmall,
-        bottomStart = SettingsDimensions.SegmentedCornerLarge,
-        bottomEnd = SettingsDimensions.SegmentedCornerLarge,
-    )
+    YumaSegmentPosition.Single -> zeroShape(SettingsDimensions.SegmentedCornerLarge)
+    YumaSegmentPosition.First -> zeroGroupShape(SettingsDimensions.SegmentedCornerLarge, SettingsDimensions.SegmentedCornerSmall)
+    YumaSegmentPosition.Middle -> zeroShape(SettingsDimensions.SegmentedCornerSmall)
+    YumaSegmentPosition.Last -> zeroGroupShape(SettingsDimensions.SegmentedCornerSmall, SettingsDimensions.SegmentedCornerLarge)
 }
 
 @Composable
@@ -1203,7 +1196,7 @@ private fun DirectUsbCard(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(zeroShape(14.dp))
                             .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.35f))
                             .padding(14.dp),
                     ) {
@@ -1288,7 +1281,7 @@ private fun BlockersCard(
     onClear: () -> Unit,
     onRestore: () -> Unit,
 ) {
-    val cardShape = RoundedCornerShape(SettingsDimensions.SegmentedCornerLarge)
+    val cardShape = zeroShape(SettingsDimensions.SegmentedCornerLarge)
     Column(
         modifier = Modifier
             .fillMaxWidth()

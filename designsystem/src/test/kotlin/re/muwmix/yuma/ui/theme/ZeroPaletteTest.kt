@@ -9,7 +9,8 @@ import org.junit.Test
 
 /** WCAG 2.2: 4.5:1 for text, 3:1 for icons and control borders, on every surface where they can appear. */
 class ZeroPaletteTest {
-    private val palettes = mapOf("dark" to ZeroPalette.Dark, "light" to ZeroPalette.Light)
+    private val palettes =
+        mapOf("light" to ZeroPalette.Light) + ZeroSkin.entries.associate { it.name to it.palette }
 
     private fun contrast(
         a: Color,
@@ -78,7 +79,7 @@ class ZeroPaletteTest {
                 "dark" to ZeroTheme.DarkColors,
                 "light" to ZeroTheme.LightColors,
                 "pure black" to ZeroTheme.DarkColors.pureBlack(true),
-            )
+            ) + ZeroSkin.entries.associate { it.name to ZeroTheme.darkColors(it.palette) }
         schemes.forEach { (name, scheme) ->
             scheme.pairs().forEach { (role, pair) -> assertContrast("$name $role", 4.5, pair.first, pair.second) }
         }

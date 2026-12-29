@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -32,6 +31,7 @@ import re.muwmix.yuma.ui.settings.SettingsAnimations
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.ui.theme.yumaGlassCard
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
 internal fun LocalSongScanSettingCard(
@@ -44,7 +44,7 @@ internal fun LocalSongScanSettingCard(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(SettingsDimensions.LibrarySmallRadius),
+        shape = zeroShape(SettingsDimensions.LibrarySmallRadius),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
         Column(
@@ -57,7 +57,7 @@ internal fun LocalSongScanSettingCard(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Surface(
-                    shape = RoundedCornerShape(SettingsDimensions.LibrarySmallRadius),
+                    shape = zeroShape(SettingsDimensions.LibrarySmallRadius),
                     color = MaterialTheme.colorScheme.surfaceContainerHighest,
                     modifier = Modifier.size(44.dp),
                 ) {
@@ -97,10 +97,10 @@ internal fun LocalSongScanSettingCard(
                                         onClick = onActionClick,
                                     )
                                     .yumaGlassCard(
-                                        shape = RoundedCornerShape(SettingsDimensions.LibrarySmallRadius),
+                                        shape = zeroShape(SettingsDimensions.LibrarySmallRadius),
                                         backgroundColor = MaterialTheme.colorScheme.secondaryContainer,
                                     )
-                                    .clip(RoundedCornerShape(SettingsDimensions.LibrarySmallRadius)),
+                                    .clip(zeroShape(SettingsDimensions.LibrarySmallRadius)),
                             contentAlignment = Alignment.Center,
                         ) {
                             Row(

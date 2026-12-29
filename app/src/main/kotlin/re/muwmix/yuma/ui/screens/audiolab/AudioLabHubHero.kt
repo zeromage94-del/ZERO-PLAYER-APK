@@ -53,6 +53,7 @@ import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.ui.theme.yumaGlassCard
 import kotlin.math.pow
+import re.muwmix.yuma.ui.theme.zeroShape
 
 private const val SpectrumBandCount = 28
 private val HeroSpectrumBands = DoubleArray(SpectrumBandCount) { index ->
@@ -108,7 +109,7 @@ fun AudioLabSpectrumHero(
     }
     val hasActiveChain = activeNodes.isNotEmpty()
 
-    val shape = RoundedCornerShape(SettingsDimensions.SegmentedCornerLarge)
+    val shape = zeroShape(SettingsDimensions.SegmentedCornerLarge)
     Column(
         modifier = modifier
             .fillMaxWidth()

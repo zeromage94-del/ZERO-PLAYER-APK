@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -49,6 +48,7 @@ import re.muwmix.yuma.utils.ReleaseNoteCategory
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
 internal fun ReleaseTimelineCard(
@@ -60,7 +60,7 @@ internal fun ReleaseTimelineCard(
     onVersionBaseline: (Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val imageShape = RoundedCornerShape(SettingsDimensions.LibraryCardRadius)
+    val imageShape = zeroShape(SettingsDimensions.LibraryCardRadius)
     val baselineTracker = remember { VersionBaselineTracker() }
     val reportVersionBaseline = {
         val cardTop = baselineTracker.cardTop
@@ -263,7 +263,7 @@ private fun ReleaseSummaryChip(
 ) {
     val categoryColors = releaseCategoryColors(category)
     Surface(
-        shape = RoundedCornerShape(SettingsDimensions.LibrarySmallRadius),
+        shape = zeroShape(SettingsDimensions.LibrarySmallRadius),
         color = categoryColors.container,
     ) {
         Text(

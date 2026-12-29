@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -55,6 +54,7 @@ import re.muwmix.yuma.ui.utils.resize
 import re.muwmix.yuma.utils.joinByBullet
 import re.muwmix.yuma.utils.makeTimeString
 import re.muwmix.yuma.utils.rememberPreference
+import re.muwmix.yuma.ui.theme.zeroShape
 
 enum class YumaTrackRowStyle {
     Flat,
@@ -220,7 +220,7 @@ fun YumaTrackRow(
             ""
         }
 
-    val flatShape = RoundedCornerShape(YumaTrackFlatCornerRadius)
+    val flatShape = zeroShape(YumaTrackFlatCornerRadius)
     val segmentedShape = segmentedSettingsItemShape(segmentIndex, segmentCount)
 
     val activeBgColor =
@@ -298,7 +298,7 @@ fun YumaTrackRow(
                 isSelected = isSelected,
                 isActive = isActive,
                 isPlaying = isPlaying,
-                shape = RoundedCornerShape(ZeroRadius.Small),
+                shape = zeroShape(ZeroRadius.Small),
                 placeholderIconRes = if (showSongIconPlaceholder) R.drawable.music_note else null,
                 cropToSquare = cropToSquare,
                 modifier = Modifier.size(TrackThumbnailSize),

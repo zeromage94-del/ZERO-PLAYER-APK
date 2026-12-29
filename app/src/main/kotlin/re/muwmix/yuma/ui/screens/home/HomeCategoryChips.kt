@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -51,6 +50,7 @@ import re.muwmix.yuma.R
 import re.muwmix.yuma.innertube.pages.HomePage
 import re.muwmix.yuma.ui.component.horizontalFadingEdge
 import re.muwmix.yuma.ui.theme.yumaClickable
+import re.muwmix.yuma.ui.theme.zeroPillShape
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -131,7 +131,7 @@ fun HomeCategoryChips(
                                 // 36 dp de desenho dentro de 48 dp de toque.
                                 .padding(vertical = 6.dp)
                                 .heightIn(min = 36.dp)
-                                .clip(CircleShape)
+                                .clip(zeroPillShape())
                                 .background(chipBgColor)
                                 .padding(horizontal = 14.dp, vertical = 6.dp),
                         contentAlignment = Alignment.Center,

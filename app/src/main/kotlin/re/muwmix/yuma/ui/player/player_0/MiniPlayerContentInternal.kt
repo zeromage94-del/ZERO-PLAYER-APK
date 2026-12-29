@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,7 +27,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -51,8 +50,11 @@ import re.muwmix.yuma.ui.player.player_0.buttons.MiniPlayerButtons
 import re.muwmix.yuma.ui.player.player_0.buttons.PlayerAction
 import re.muwmix.yuma.ui.state.PlayerUiState
 import re.muwmix.yuma.ui.theme.LocalArchiveTuneFontFamily
-import re.muwmix.yuma.ui.theme.ZeroPalette
+import re.muwmix.yuma.ui.theme.LocalZeroSkin
 import re.muwmix.yuma.ui.theme.ZeroRadius
+import re.muwmix.yuma.ui.theme.ZeroSkin
+import re.muwmix.yuma.ui.theme.zeroPalette
+import re.muwmix.yuma.ui.theme.zeroShape
 
 internal val MiniPlayerCoverSize = 44.dp
 
@@ -160,7 +162,7 @@ private fun MiniPlayerSubtitle(
         state.signal.quality?.takeIf { !hasFailed && !state.isLoading }?.let { quality ->
             ZeroQualityBadge(
                 quality = quality,
-                palette = if (colors.surface.luminance() > 0.5f) ZeroPalette.Light else ZeroPalette.Dark,
+                palette = zeroPalette(),
             )
         }
         MarqueeText(
@@ -185,7 +187,7 @@ private fun MiniPlayerCover(state: PlayerUiState) {
         modifier = Modifier
             .size(MiniPlayerCoverSize)
             .graphicsLayer { alpha = if (coverMorphState?.isMorphActive() == true) 0f else 1f }
-            .clip(RoundedCornerShape(ZeroRadius.Small)),
+            .clip(if (LocalZeroSkin.current == ZeroSkin.ECLIPSE) CircleShape else zeroShape(ZeroRadius.Small)),
     ) {
         Crossfade(
             targetState = state.coverUrl.takeIf { it.isNotBlank() },

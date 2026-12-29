@@ -24,9 +24,8 @@ import re.muwmix.yuma.playback.PlayerConnection
 import re.muwmix.yuma.ui.theme.ColorSaver
 import re.muwmix.yuma.ui.theme.DefaultThemeColor
 import re.muwmix.yuma.ui.theme.ThemeSeedPalette
-import re.muwmix.yuma.ui.theme.ZeroPalette
-import re.muwmix.yuma.ui.theme.ZeroTheme
 import re.muwmix.yuma.ui.theme.ThemeSeedPaletteCodec
+import re.muwmix.yuma.ui.theme.ZeroSkin
 import re.muwmix.yuma.ui.theme.extractSeedColor
 import re.muwmix.yuma.ui.theme.getCachedSeedColor
 
@@ -61,10 +60,10 @@ fun rememberDynamicThemeColor(
                 } catch (e: Exception) {
                     DefaultThemeColor
                 }
-            } else if (customThemeColorValue == ZeroTheme.PREFERENCE_VALUE) {
-                ZeroPalette.Dark.gold
             } else {
-                customThemeSeedPalette?.primary ?: DefaultThemeColor
+                ZeroSkin.fromPreference(customThemeColorValue)?.palette?.gold
+                    ?: customThemeSeedPalette?.primary
+                    ?: DefaultThemeColor
             }
         }
 

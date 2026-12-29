@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Error
@@ -32,7 +31,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -41,8 +39,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import re.muwmix.yuma.ui.theme.LocalYumaColors
-import re.muwmix.yuma.ui.theme.ZeroPalette
 import re.muwmix.yuma.ui.theme.ZeroRadius
+import re.muwmix.yuma.ui.theme.zeroPalette
+import re.muwmix.yuma.ui.theme.zeroPillShape
+import re.muwmix.yuma.ui.theme.zeroShape
 
 enum class ServiceTone { Ready, Attention, Failed, Off, Busy }
 
@@ -76,6 +76,7 @@ fun ZeroServiceCard(
                 contentColor = colors.onSurface,
             ),
             modifier = buttonModifier,
+            shape = zeroPillShape(),
         ) {
             Text(actionLabel, maxLines = 1)
         }
@@ -85,7 +86,7 @@ fun ZeroServiceCard(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(ZeroRadius.Large))
+            .clip(zeroShape(ZeroRadius.Large))
             .background(LocalYumaColors.current.glassBackground)
             .clickable(onClick = onClick)
             .heightIn(min = 72.dp)
@@ -142,7 +143,7 @@ fun ZeroServiceCard(
 @Composable
 private fun ServiceStatus(status: String, tone: ServiceTone) {
     val colors = MaterialTheme.colorScheme
-    val palette = if (colors.surface.luminance() > 0.5f) ZeroPalette.Light else ZeroPalette.Dark
+    val palette = zeroPalette()
     val tint = when (tone) {
         ServiceTone.Ready -> palette.success
         ServiceTone.Attention -> palette.warning

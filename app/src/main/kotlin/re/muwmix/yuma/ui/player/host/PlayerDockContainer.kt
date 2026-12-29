@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,6 +26,7 @@ import re.muwmix.yuma.constants.NavigationBarMaxWidth
 import re.muwmix.yuma.ui.theme.TestThemeWrapper
 import re.muwmix.yuma.ui.theme.ThemePreviews
 import re.muwmix.yuma.ui.theme.ZeroRadius
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
 fun PlayerDockContainer(
@@ -79,7 +79,7 @@ private fun PlayerDockContainerPreview() {
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(MiniPlayerHeight)
-                            .clip(RoundedCornerShape(ZeroRadius.Large))
+                            .clip(zeroShape(ZeroRadius.Large))
                             .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -91,7 +91,7 @@ private fun PlayerDockContainerPreview() {
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(NavigationBarHeight)
-                            .clip(RoundedCornerShape(NavigationBarCornerRadius))
+                            .clip(zeroShape(NavigationBarCornerRadius))
                             .background(MaterialTheme.colorScheme.surfaceContainer),
                         contentAlignment = Alignment.Center,
                     ) {

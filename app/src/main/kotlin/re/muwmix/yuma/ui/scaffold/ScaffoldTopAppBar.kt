@@ -166,7 +166,9 @@ fun ScaffoldTopAppBar(
                 hazeState = if (isTopBlurActive) hazeState else null,
                 pureBlack = pureBlack,
                 blurRadius = blurRadius,
-                alwaysShowFallback = true,
+                // Com a tela no topo não há lista debaixo do título: o cabeçalho deixa ver o fundo do tema.
+                // Sem a posição real da lista não dá para saber, e o cabeçalho fica cheio.
+                alwaysShowFallback = headerScrollConnection?.isBound != true,
                 statusBarScrim = false,
                 blurAllowed = isTopBlurActive,
                 modifier = Modifier.offset {

@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -47,6 +46,7 @@ import re.muwmix.yuma.db.entities.Song
 import re.muwmix.yuma.playback.queues.LocalAlbumRadio
 import re.muwmix.yuma.ui.utils.resize
 import re.muwmix.yuma.utils.joinByBullet
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
 fun ArtistListItem(
@@ -176,7 +176,7 @@ fun AlbumListItem(
             thumbnailUrl = album.album.thumbnailUrl,
             isActive = isActive,
             isPlaying = isPlaying,
-            shape = RoundedCornerShape(YumaThumbnailCornerRadius),
+            shape = zeroShape(YumaThumbnailCornerRadius),
             modifier = Modifier.size(ListThumbnailSize),
         )
     },
@@ -259,7 +259,7 @@ fun AlbumGridItem(
             thumbnailUrl = album.album.thumbnailUrl,
             isActive = isActive,
             isPlaying = isPlaying,
-            shape = RoundedCornerShape(YumaThumbnailCornerRadius),
+            shape = zeroShape(YumaThumbnailCornerRadius),
         )
 
         AlbumPlayButton(

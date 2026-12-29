@@ -46,7 +46,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -100,6 +99,7 @@ import re.muwmix.yuma.ui.theme.LocalArchiveTuneFontFamily
 import re.muwmix.yuma.ui.trackLink
 import re.muwmix.yuma.utils.makeTimeString
 import re.muwmix.yuma.utils.reportException
+import re.muwmix.yuma.ui.theme.zeroShape
 
 private enum class MediaInfoTab(
     @StringRes val labelRes: Int,
@@ -556,7 +556,7 @@ private fun MediaInfoCompactHeader(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Surface(
-            shape = RoundedCornerShape(12.dp),
+            shape = zeroShape(12.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             modifier = Modifier.size(52.dp),
         ) {
@@ -567,7 +567,7 @@ private fun MediaInfoCompactHeader(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxSize()
-                        .clip(RoundedCornerShape(12.dp)),
+                        .clip(zeroShape(12.dp)),
                 )
             } else {
                 Box(
@@ -645,10 +645,10 @@ private fun MediaInfoTonalChip(
     onClick: () -> Unit,
 ) {
     Surface(
-        shape = RoundedCornerShape(10.dp),
+        shape = zeroShape(10.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(zeroShape(10.dp))
             .clickable(onClick = onClick),
     ) {
         Row(
@@ -694,7 +694,7 @@ private fun MediaInfoTabSelector(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
+        shape = zeroShape(14.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         border = BorderStroke(
             width = 1.dp,
@@ -709,7 +709,7 @@ private fun MediaInfoTabSelector(
             val tabWidth = maxWidth / tabs.size
 
             Surface(
-                shape = RoundedCornerShape(10.dp),
+                shape = zeroShape(10.dp),
                 color = MaterialTheme.colorScheme.primaryContainer,
                 modifier = Modifier
                     .size(width = tabWidth, height = 36.dp)
@@ -725,7 +725,7 @@ private fun MediaInfoTabSelector(
                         modifier = Modifier
                             .weight(1f)
                             .height(36.dp)
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(zeroShape(10.dp))
                             .clickable(
                                 interactionSource = tabInteraction,
                                 indication = null,
@@ -759,7 +759,7 @@ private fun MediaInfoDetailList(
     onCopy: (String) -> Unit,
 ) {
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = zeroShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHighest,
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -820,7 +820,7 @@ private fun MediaInfoNarrativeCard(
     onCopy: () -> Unit,
 ) {
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = zeroShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHighest,
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -879,7 +879,7 @@ private fun MediaInfoMetricsGrid(metrics: List<MediaInfoMetric>) {
             ) {
                 rowMetrics.forEach { metric ->
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = zeroShape(16.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerHighest,
                         modifier = Modifier.weight(1f),
                     ) {
@@ -920,7 +920,7 @@ private fun MediaInfoPendingCard(
     message: String,
 ) {
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = zeroShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHighest,
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -960,7 +960,7 @@ private fun MediaInfoErrorCard(
     onRetry: (() -> Unit)? = null,
 ) {
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = zeroShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHighest,
         modifier = Modifier.fillMaxWidth(),
     ) {

@@ -17,8 +17,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.painterResource
@@ -30,7 +33,13 @@ import re.muwmix.yuma.R
 import re.muwmix.yuma.ui.component.PlayPauseMorphIcon
 import re.muwmix.yuma.ui.haptics.rememberYumaHaptics
 import re.muwmix.yuma.ui.player.player_0.buttons.PlayerAction
+import re.muwmix.yuma.ui.skin.MetalDark
+import re.muwmix.yuma.ui.skin.MetalLight
 import re.muwmix.yuma.ui.state.PlayerUiState
+import re.muwmix.yuma.ui.theme.LocalZeroSkin
+import re.muwmix.yuma.ui.theme.ZeroRadius
+import re.muwmix.yuma.ui.theme.ZeroSkin
+import re.muwmix.yuma.ui.theme.zeroShape
 import re.muwmix.yuma.ui.utils.bounceClick
 
 private val SideButtonSize = 48.dp
@@ -51,6 +60,7 @@ fun PlayerTransportControls(
 ) {
     val haptics = rememberYumaHaptics()
     val accent = PlayerColors.accent
+    val playStyle = playButtonStyle()
 
     val shuffleIcon = when (state.shuffleState) {
         "smart" -> R.drawable.ic_shuffle_mix
@@ -112,20 +122,20 @@ fun PlayerTransportControls(
                         }
                     }
                     .size(CenterButtonSize)
-                    .clip(CircleShape)
-                    .background(PlayerColors.Text),
+                    .clip(playStyle.shape)
+                    .background(playStyle.container),
                 contentAlignment = Alignment.Center,
             ) {
                 if (state.isLoading) {
                     CircularWavyProgressIndicator(
                         modifier = Modifier.size(CenterIconSize - 12.dp),
-                        color = PlayerColors.OnText,
-                        trackColor = PlayerColors.OnText.copy(alpha = 0.16f),
+                        color = playStyle.content,
+                        trackColor = playStyle.content.copy(alpha = 0.16f),
                     )
                 } else {
                     PlayPauseMorphIcon(
                         isPlaying = isPlaying,
-                        color = PlayerColors.OnText,
+                        color = playStyle.content,
                         contentDescription = stringResource(R.string.play_pause),
                         modifier = Modifier.size(CenterIconSize),
                     )
@@ -156,6 +166,23 @@ fun PlayerTransportControls(
                 },
             )
         }
+    }
+}
+
+private class PlayButtonStyle(
+    val shape: Shape,
+    val container: Brush,
+    val content: Color,
+)
+
+/** Branco suave em todos, menos onde o tema tem um botão próprio: chapa cortada no Overclock e metal no Receiver. */
+@Composable
+private fun playButtonStyle(): PlayButtonStyle {
+    val palette = PlayerColors.Palette
+    return when (LocalZeroSkin.current) {
+        ZeroSkin.OVERCLOCK -> PlayButtonStyle(zeroShape(ZeroRadius.Sheet), SolidColor(palette.gold), palette.onGold)
+        ZeroSkin.RECEIVER -> PlayButtonStyle(CircleShape, Brush.verticalGradient(listOf(MetalLight, MetalDark)), palette.base)
+        else -> PlayButtonStyle(CircleShape, SolidColor(palette.text), palette.base)
     }
 }
 

@@ -46,6 +46,7 @@ import re.muwmix.yuma.R
 import re.muwmix.yuma.ui.component.quality.QualityTier
 import re.muwmix.yuma.ui.theme.ZeroPalette
 import java.io.File
+import re.muwmix.yuma.ui.theme.ZeroSkin
 
 @Immutable
 internal data class WidgetPlaybackState(
@@ -58,6 +59,7 @@ internal data class WidgetPlaybackState(
     val playbackPosition: Float,
     val qualityLabel: String? = null,
     val qualityTier: QualityTier? = null,
+    val skin: ZeroSkin = ZeroSkin.ZERO,
 )
 
 @Immutable
@@ -110,17 +112,24 @@ internal fun Preferences.toWidgetPlaybackState(context: Context): WidgetPlayback
         playbackPosition = (this[MusicWidgetKeys.PLAYBACK_POSITION] ?: 0f).coerceIn(0f, 1f),
         qualityLabel = this[MusicWidgetKeys.QUALITY_LABEL]?.takeIf { isAvailable && it.isNotBlank() },
         qualityTier = if (isAvailable) qualityTier else null,
+        skin = ZeroSkin.fromPreference(this[MusicWidgetKeys.THEME].orEmpty()) ?: ZeroSkin.ZERO,
     )
 }
 
 /** Shared ZERO theme wrapper for every home-screen widget (replaces legacy red ArchiveTune fallback). */
 @Composable
-internal fun ZeroWidgetTheme(content: @Composable () -> Unit) {
-    GlanceTheme(colors = ZeroWidgetColors.providers, content = content)
+internal fun ZeroWidgetTheme(
+    skin: ZeroSkin,
+    content: @Composable () -> Unit,
+) {
+    GlanceTheme(colors = ZeroWidgetColors.providersFor(skin), content = content)
 }
 
 @Composable
-internal fun rememberWidgetPalette(dominantColor: Int?): WidgetPalette {
+internal fun rememberWidgetPalette(
+    dominantColor: Int?,
+    skin: ZeroSkin,
+): WidgetPalette {
     if (dominantColor == null) {
         return WidgetPalette(
             surface = GlanceTheme.colors.surface,
@@ -137,15 +146,16 @@ internal fun rememberWidgetPalette(dominantColor: Int?): WidgetPalette {
             onPrimaryContainer = GlanceTheme.colors.onPrimaryContainer,
             secondaryContainer = GlanceTheme.colors.secondaryContainer,
             onSecondaryContainer = GlanceTheme.colors.onSecondaryContainer,
-            overlaySurface = ZeroWidgetColors.idleOverlaySurface,
+            overlaySurface = ZeroWidgetColors.idleOverlaySurfaceFor(skin),
             progress = GlanceTheme.colors.primary,
             progressTrack = GlanceTheme.colors.surfaceVariant,
             artworkFallback = GlanceTheme.colors.surfaceVariant,
         )
     }
 
-    return remember(dominantColor) {
-        val colors = widgetColorsFrom(Color(dominantColor))
+    return remember(dominantColor, skin) {
+        val theme = skin.widgetPalette(Color(dominantColor))
+        val colors = widgetColorsFrom(Color(dominantColor), theme)
         WidgetPalette(
             surface = ColorProvider(colors.surface),
             border = ColorProvider(colors.border),
@@ -154,9 +164,9 @@ internal fun rememberWidgetPalette(dominantColor: Int?): WidgetPalette {
             playActiveContainer = ColorProvider(colors.onSurface),
             onPlayActiveContainer = ColorProvider(colors.surface),
             accent = ColorProvider(colors.accent),
-            onAccent = ColorProvider(ZeroPalette.Dark.onGold),
-            goldTint = ColorProvider(ZeroPalette.Dark.goldTint),
-            goldStrong = ColorProvider(ZeroPalette.Dark.goldStrong),
+            onAccent = ColorProvider(theme.onGold),
+            goldTint = ColorProvider(theme.goldTint),
+            goldStrong = ColorProvider(theme.goldStrong),
             primaryContainer = ColorProvider(colors.strongContainer),
             onPrimaryContainer = ColorProvider(colors.onSurface),
             secondaryContainer = ColorProvider(colors.container),
@@ -259,62 +269,83 @@ internal fun skipNextAction(): Action = actionRunCallback<SkipNextAction>()
 
 internal fun skipPreviousAction(): Action = actionRunCallback<SkipPrevAction>()
 
-/** ZERO Player widget palette backed directly by [ZeroPalette.Dark] and [ZeroPalette.Light]. */
+/** Widget palettes backed directly by the [ZeroPalette] of each theme. */
 internal object ZeroWidgetColors {
-    val idleOverlaySurface: ColorProvider =
-        DayNightColorProvider(
-            day = ZeroPalette.Light.base.copy(alpha = 0.92f),
-            night = ZeroPalette.Dark.surface1.copy(alpha = 0.92f),
-        )
+    private val providers =
+        ZeroSkin.entries.associateWith { skin ->
+            val night = darkScheme(skin.palette)
+            ColorProviders(light = if (skin.isDarkOnly) night else lightScheme(), dark = night)
+        }
 
-    val providers =
-        ColorProviders(
-            light =
-                ZeroPalette.Light.run {
-                    lightColorScheme(
-                        primary = gold,
-                        onPrimary = onGold,
-                        primaryContainer = surface4,
-                        onPrimaryContainer = text,
-                        secondary = text2,
-                        onSecondary = base,
-                        secondaryContainer = surface2,
-                        onSecondaryContainer = text,
-                        tertiary = goldStrong,
-                        onTertiary = onGold,
-                        tertiaryContainer = goldTint,
-                        onTertiaryContainer = goldStrong,
-                        surface = base,
-                        onSurface = text,
-                        onSurfaceVariant = text2,
-                        surfaceVariant = surface3,
-                        outline = line,
-                    )
-                },
-            dark =
-                ZeroPalette.Dark.run {
-                    darkColorScheme(
-                        primary = gold,
-                        onPrimary = onGold,
-                        primaryContainer = surface4,
-                        onPrimaryContainer = text,
-                        secondary = text2,
-                        onSecondary = base,
-                        secondaryContainer = surface2,
-                        onSecondaryContainer = text,
-                        tertiary = goldStrong,
-                        onTertiary = onGold,
-                        tertiaryContainer = goldTint,
-                        onTertiaryContainer = goldStrong,
-                        surface = surface1,
-                        onSurface = text,
-                        onSurfaceVariant = text2,
-                        surfaceVariant = surface3,
-                        outline = line,
-                    )
-                },
+    fun providersFor(skin: ZeroSkin) = providers.getValue(skin)
+
+    fun idleOverlaySurfaceFor(skin: ZeroSkin): ColorProvider {
+        val night = skin.palette.surface1.copy(alpha = 0.92f)
+        return DayNightColorProvider(
+            day = if (skin.isDarkOnly) night else ZeroPalette.Light.base.copy(alpha = 0.92f),
+            night = night,
         )
+    }
+
+    private fun lightScheme() =
+        ZeroPalette.Light.run {
+            lightColorScheme(
+                primary = gold,
+                onPrimary = onGold,
+                primaryContainer = surface4,
+                onPrimaryContainer = text,
+                secondary = text2,
+                onSecondary = base,
+                secondaryContainer = surface2,
+                onSecondaryContainer = text,
+                tertiary = goldStrong,
+                onTertiary = onGold,
+                tertiaryContainer = goldTint,
+                onTertiaryContainer = goldStrong,
+                surface = base,
+                onSurface = text,
+                onSurfaceVariant = text2,
+                surfaceVariant = surface3,
+                outline = line,
+            )
+        }
+
+    private fun darkScheme(palette: ZeroPalette) =
+        palette.run {
+            darkColorScheme(
+                primary = gold,
+                onPrimary = onGold,
+                primaryContainer = surface4,
+                onPrimaryContainer = text,
+                secondary = text2,
+                onSecondary = base,
+                secondaryContainer = surface2,
+                onSecondaryContainer = text,
+                tertiary = goldStrong,
+                onTertiary = onGold,
+                tertiaryContainer = goldTint,
+                onTertiaryContainer = goldStrong,
+                surface = surface1,
+                onSurface = text,
+                onSurfaceVariant = text2,
+                surfaceVariant = surface3,
+                outline = line,
+            )
+        }
 }
+
+/** Tema que os widgets mostram: com cor dinâmica ou cor avulsa ligada, ficam no visual ZERO. */
+internal fun widgetTheme(
+    dynamicTheme: Boolean?,
+    customThemeColor: String?,
+): String {
+    val skin = if (dynamicTheme == true) null else ZeroSkin.fromPreference(customThemeColor.orEmpty())
+    return (skin ?: ZeroSkin.ZERO).preferenceValue
+}
+
+/** No Eclipse o destaque é a cor da capa, como no app. Nos outros temas ele é fixo. */
+internal fun ZeroSkin.widgetPalette(dominant: Color): ZeroPalette =
+    if (this == ZeroSkin.ECLIPSE) palette.withAccent(dominant) else palette
 
 private object WidgetArtworkCache {
     private const val CacheSizeBytes = 4 * 1024 * 1024
@@ -393,13 +424,18 @@ internal data class WidgetColors(
     val track: Color,
 )
 
-internal fun widgetColorsFrom(dominant: Color): WidgetColors {
-    val palette = ZeroPalette.Dark
+internal fun widgetColorsFrom(
+    dominant: Color,
+    palette: ZeroPalette = ZeroPalette.Dark,
+): WidgetColors {
     val onSurface = palette.text
     val surface =
         palette.surface1
             .blendWith(dominant, COVER_TINT_FRACTION)
-            .blendedUntil(palette.base) { contrastRatio(it, onSurface) >= MIN_TEXT_SURFACE_CONTRAST }
+            .blendedUntil(palette.base) {
+                contrastRatio(it, onSurface) >= MIN_TEXT_SURFACE_CONTRAST &&
+                    contrastRatio(it, palette.gold) >= MIN_ACCENT_SURFACE_CONTRAST
+            }
     val container =
         surface
             .blendWith(palette.surface3, 0.62f)
@@ -423,6 +459,7 @@ internal fun widgetColorsFrom(dominant: Color): WidgetColors {
 
 private const val COVER_TINT_FRACTION = 0.16f
 private const val MIN_TEXT_SURFACE_CONTRAST = 10f
+private const val MIN_ACCENT_SURFACE_CONTRAST = 4.5f
 private const val MIN_CONTAINER_TEXT_CONTRAST = 8f
 private const val MIN_STRONG_CONTAINER_CONTRAST = 6f
 private const val BLEND_STEP = 0.08f

@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -45,6 +44,7 @@ import re.muwmix.yuma.ui.menu.alignMenuHeader
 import re.muwmix.yuma.utils.SyncUtils
 import re.muwmix.yuma.utils.joinByBullet
 import re.muwmix.yuma.utils.makeTimeString
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
 internal fun YouTubeSongMenuHeader(
@@ -55,7 +55,7 @@ internal fun YouTubeSongMenuHeader(
 ) {
     val context = LocalContext.current
     Surface(
-        shape = RoundedCornerShape(28.dp),
+        shape = zeroShape(28.dp),
         color = Color.Transparent,
         modifier = Modifier.alignMenuHeader().fillMaxWidth(),
     ) {
@@ -83,7 +83,7 @@ internal fun YouTubeSongMenuHeader(
                     modifier =
                         Modifier
                             .size(ListThumbnailSize)
-                            .clip(RoundedCornerShape(ThumbnailCornerRadius)),
+                            .clip(zeroShape(ThumbnailCornerRadius)),
                 ) {
                     AsyncImage(
                         model = song.thumbnail,
@@ -91,7 +91,7 @@ internal fun YouTubeSongMenuHeader(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(ThumbnailCornerRadius)),
+                                .clip(zeroShape(ThumbnailCornerRadius)),
                     )
                 }
             },

@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -31,13 +30,14 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import re.muwmix.yuma.ui.theme.ZeroRadius
+import re.muwmix.yuma.ui.theme.zeroGroupShape
 
 @Composable
 internal fun PlayerOverlaySheet(
     fractionProvider: () -> Float,
     containerColor: Color,
     modifier: Modifier = Modifier,
-    cardShape: Shape = RoundedCornerShape(topStart = ZeroRadius.Sheet, topEnd = ZeroRadius.Sheet),
+    cardShape: Shape = zeroGroupShape(ZeroRadius.Sheet, 0.dp),
     headerContent: (@Composable BoxScope.() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {

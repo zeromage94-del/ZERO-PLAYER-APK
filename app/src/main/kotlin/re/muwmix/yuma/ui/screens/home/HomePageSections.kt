@@ -23,7 +23,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import re.muwmix.yuma.ui.theme.YdsInsets
@@ -42,6 +41,7 @@ import re.muwmix.yuma.playback.PlayerConnection
 import re.muwmix.yuma.ui.component.MenuState
 import re.muwmix.yuma.ui.screens.Screens
 import re.muwmix.yuma.ui.navigation.buildBrowseRoute
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -137,7 +137,7 @@ fun HomePageSectionTitle(
                         if (section.endpoint?.isArtistEndpoint == true) {
                             CircleShape
                         } else {
-                            RoundedCornerShape(YumaThumbnailCornerRadius)
+                            zeroShape(YumaThumbnailCornerRadius)
                         }
                     AsyncImage(
                         model = thumbnailUrl,

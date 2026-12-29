@@ -75,6 +75,7 @@ import re.muwmix.yuma.playlisttags.PlaylistTagEditorState
 import re.muwmix.yuma.playlisttags.PlaylistTagUiModel
 import re.muwmix.yuma.playlisttags.PlaylistTagsScreenState
 import re.muwmix.yuma.playlisttags.PlaylistTagsViewModel
+import re.muwmix.yuma.ui.theme.zeroButtonShapes
 
 @Composable
 fun TagsManagementDialog(
@@ -166,7 +167,7 @@ private fun TagsManagementContent(
 
             Button(
                 onClick = onAddTag,
-                shapes = ButtonDefaults.shapes(),
+                shapes = zeroButtonShapes(),
             ) {
                 Icon(
                     painter = painterResource(R.drawable.add),
@@ -418,7 +419,7 @@ private fun AddEditTagDialog(
                         keyboardController?.hide()
                         onSave()
                     },
-                    shapes = ButtonDefaults.shapes(),
+                    shapes = zeroButtonShapes(),
                 ) {
                     Text(text = stringResource(R.string.save))
                 }

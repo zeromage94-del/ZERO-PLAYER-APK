@@ -32,7 +32,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -75,6 +74,7 @@ import re.muwmix.yuma.ui.screens.home.YouTubeGridItemWrapper
 import re.muwmix.yuma.ui.screens.library.rememberLibraryNowPlaying
 import re.muwmix.yuma.ui.theme.ZeroRadius
 import re.muwmix.yuma.ui.theme.yumaClickable
+import re.muwmix.yuma.ui.theme.zeroShape
 
 /** Quantos humores e gêneros aparecem antes de "Ver tudo". */
 private const val MOOD_LIMIT = 8
@@ -250,7 +250,7 @@ private fun MoodTile(mood: MoodAndGenres.Item, modifier: Modifier, onClick: () -
                 .fillMaxHeight()
                 .heightIn(min = 56.dp)
                 .yumaClickable(onClick = onClick)
-                .clip(RoundedCornerShape(ZeroRadius.Medium))
+                .clip(zeroShape(ZeroRadius.Medium))
                 .background(MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Box(
@@ -284,7 +284,7 @@ private fun DiscoveryLoading() {
                         Modifier
                             .weight(1f)
                             .height(56.dp)
-                            .clip(RoundedCornerShape(ZeroRadius.Medium))
+                            .clip(zeroShape(ZeroRadius.Medium))
                             .background(MaterialTheme.colorScheme.onSurface),
                     )
                 }

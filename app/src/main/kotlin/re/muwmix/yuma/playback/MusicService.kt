@@ -8,8 +8,11 @@
 
 package re.muwmix.yuma.playback
 
+import kotlinx.coroutines.flow.drop
 import re.muwmix.yuma.App
 import re.muwmix.yuma.constants.CrossmixStartLatencyMsKey
+import re.muwmix.yuma.constants.CustomThemeColorKey
+import re.muwmix.yuma.constants.DynamicThemeKey
 import re.muwmix.yuma.playback.audio.PreferredDeviceGate
 import re.muwmix.yuma.audiodsp.CustomEqualizerAudioProcessor
 import re.muwmix.yuma.audiodsp.EightDAudioProcessor
@@ -76,6 +79,7 @@ import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import dagger.hilt.android.AndroidEntryPoint
 import re.muwmix.yuma.utils.PreferenceStore
+import re.muwmix.yuma.widget.widgetTheme
 import timber.log.Timber
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
@@ -946,6 +950,11 @@ class MusicService :
                 scope = scope,
                 loadWidgetInsights = loadWidgetInsightsUseCase,
             )
+        dataStore.data
+            .map { widgetTheme(it[DynamicThemeKey], it[CustomThemeColorKey]) }
+            .distinctUntilChanged()
+            .drop(1)
+            .collect(scope) { widgetUpdater.update() }
 
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

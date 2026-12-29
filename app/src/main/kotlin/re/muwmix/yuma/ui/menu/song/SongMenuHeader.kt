@@ -11,7 +11,6 @@ import android.content.Intent
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -41,6 +40,7 @@ import re.muwmix.yuma.ui.component.YumaTrackRow
 import re.muwmix.yuma.ui.trackLink
 import re.muwmix.yuma.utils.LikeSourceResolver
 import re.muwmix.yuma.utils.shareLocalAudio
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
 internal fun SongMenuHeader(
@@ -51,7 +51,7 @@ internal fun SongMenuHeader(
     syncUtils: SyncUtils,
 ) {
     Surface(
-        shape = RoundedCornerShape(28.dp),
+        shape = zeroShape(28.dp),
         color = Color.Transparent,
         modifier = Modifier.alignMenuHeader().fillMaxWidth(),
     ) {

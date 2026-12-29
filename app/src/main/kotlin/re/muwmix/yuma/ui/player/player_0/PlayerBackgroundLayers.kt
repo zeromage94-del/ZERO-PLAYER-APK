@@ -40,7 +40,10 @@ import re.muwmix.yuma.ui.player.ambient.AmbientBackdrop
 import re.muwmix.yuma.ui.player.ambient.FollowPicture
 import re.muwmix.yuma.ui.player.ambient.rememberAmbientColors
 import re.muwmix.yuma.ui.player.player_0.buttons.PlayerAction
+import re.muwmix.yuma.ui.skin.PlayerSkinLayer
 import re.muwmix.yuma.ui.state.PlayerUiState
+import re.muwmix.yuma.ui.theme.LocalZeroSkin
+import re.muwmix.yuma.ui.theme.ZeroSkin
 
 @Composable
 fun PlayerBackgroundLayers(
@@ -56,6 +59,10 @@ fun PlayerBackgroundLayers(
 ) {
     val currentState by rememberUpdatedState(state)
     val animationsDisabled = LocalAnimationsDisabled.current
+    val skin = LocalZeroSkin.current
+    // O Eclipse é preto puro: desenhar as cores da capa por baixo dele só gastaria bateria.
+    val showsCoverColors = skin != ZeroSkin.ECLIPSE
+    val isLiveBackgroundEnabled = state.isLiveBackgroundEnabled && showsCoverColors
     val currentExpansionProvider by rememberUpdatedState(expansionFractionProvider)
     val currentLyricsProvider by rememberUpdatedState(lyricsFractionProvider)
     val currentQueueProvider by rememberUpdatedState(queueFractionProvider)
@@ -136,7 +143,7 @@ fun PlayerBackgroundLayers(
 
     val ambientColors = rememberAmbientColors()
     if (shouldRenderHeavyBackground) {
-        FollowPicture(colors = ambientColors, url = targetUrl.takeIf { state.isLiveBackgroundEnabled })
+        FollowPicture(colors = ambientColors, url = targetUrl.takeIf { isLiveBackgroundEnabled })
     }
 
     var backgroundRootCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -147,7 +154,7 @@ fun PlayerBackgroundLayers(
             .background(Color(0xFF080808))
             .onGloballyPositioned { backgroundRootCoordinates = it }
     ) {
-        if (!state.isLiveBackgroundEnabled) {
+        if (!isLiveBackgroundEnabled && showsCoverColors) {
             PlayerGradientBackdrop(
                 carousel = carousel,
                 animatedBgColor = animatedBgColor,
@@ -159,7 +166,7 @@ fun PlayerBackgroundLayers(
             derivedStateOf { currentExpansionProvider() >= 0.99f }
         }
 
-        if (state.isLiveBackgroundEnabled && shouldRenderHeavyBackground) {
+        if (isLiveBackgroundEnabled && shouldRenderHeavyBackground) {
             AmbientBackdrop(
                 colors = ambientColors,
                 modifier = Modifier.fillMaxSize(),
@@ -190,28 +197,33 @@ fun PlayerBackgroundLayers(
             return@Box
         }
 
-        PlayerBlurBackdrop(
-            carousel = carousel,
-            targetUrl = targetUrl,
-            needsBlur = needsBlur,
-            blurOverlayAlpha = blurOverlayAlpha
-        )
+        if (showsCoverColors) {
+            PlayerBlurBackdrop(
+                carousel = carousel,
+                targetUrl = targetUrl,
+                needsBlur = needsBlur,
+                blurOverlayAlpha = blurOverlayAlpha
+            )
+        }
+
+        val base = PlayerColors.Base
 
         Spacer(
             modifier = Modifier
                 .fillMaxSize()
                 .drawWithCache {
                     val veil = Brush.verticalGradient(
-                        0.0f to PlayerColors.Base.copy(alpha = 0.35f),
-                        0.30f to PlayerColors.Base.copy(alpha = 0.55f),
-                        0.58f to PlayerColors.Base.copy(alpha = 0.80f),
-                        1.0f to PlayerColors.Base.copy(alpha = 0.96f),
+                        0.0f to base.copy(alpha = 0.35f),
+                        0.30f to base.copy(alpha = 0.55f),
+                        0.58f to base.copy(alpha = 0.80f),
+                        1.0f to base.copy(alpha = 0.96f),
                         startY = 0f,
                         endY = size.height,
                     )
                     onDrawBehind { drawRect(brush = veil) }
                 },
         )
+        PlayerSkinLayer(skin = skin, palette = PlayerColors.Palette)
 
         // Read while drawing: the queue changes it on every frame.
         val queueArtworkFade = remember {

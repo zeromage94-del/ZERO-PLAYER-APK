@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -68,6 +67,7 @@ import re.muwmix.yuma.ui.component.lyrics.insertInstrumentalBreaks
 import re.muwmix.yuma.ui.theme.LocalArchiveTuneFontFamily
 import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.utils.rememberPreference
+import re.muwmix.yuma.ui.theme.zeroShape
 
 private val InlineLyricsSlotHeight = 30.dp
 
@@ -222,7 +222,7 @@ internal fun PlayerInlineLyricsStrip(
                     .fillMaxWidth()
                     .graphicsLayer { alpha = contentAlpha }
                     .yumaClickable(enabled = enabled && isLineVisible, onClick = onOpenLyrics)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(zeroShape(10.dp))
                     .padding(horizontal = 16.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

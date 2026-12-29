@@ -38,7 +38,6 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -97,8 +96,10 @@ import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.LocalYumaColors
 import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.ui.theme.yumaGlassCard
+import re.muwmix.yuma.ui.theme.zeroPillShape
 import re.muwmix.yuma.utils.rememberEnumPreference
 import re.muwmix.yuma.utils.rememberPreference
+import re.muwmix.yuma.ui.theme.zeroShape
 
 private const val MinDurationSeconds = 1f
 private const val MaxDurationSeconds = 20f
@@ -252,7 +253,7 @@ private fun TransitionMasterToggle(
     enabled: Boolean,
     onToggle: (Boolean) -> Unit,
 ) {
-    val cardShape = RoundedCornerShape(SettingsDimensions.SegmentedCornerLarge)
+    val cardShape = zeroShape(SettingsDimensions.SegmentedCornerLarge)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -332,7 +333,7 @@ private fun FadeOptions(
     ) {
         DurationPresets.forEach { preset ->
             val isSelected = selectedInt == preset
-            val chipShape = RoundedCornerShape(12.dp)
+            val chipShape = zeroShape(12.dp)
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
@@ -451,7 +452,7 @@ private fun CrossmixOptions(
         subtitle = stringResource(R.string.crossmix_style_desc),
     )
     Spacer(Modifier.height(8.dp))
-    val pickerShape = RoundedCornerShape(14.dp)
+    val pickerShape = zeroShape(14.dp)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -498,7 +499,7 @@ private fun CrossmixOptions(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(zeroShape(14.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.36f))
             .padding(12.dp),
     ) {
@@ -519,6 +520,7 @@ private fun CrossmixOptions(
             onClick = onTestClick,
             enabled = canTest,
             modifier = Modifier.fillMaxWidth(),
+            shape = zeroPillShape(),
         ) {
             Text(stringResource(R.string.crossmix_test_title))
         }
@@ -578,7 +580,7 @@ private fun CrossmixStylePickerSheet(
                 .padding(horizontal = SettingsDimensions.BottomSheetHorizontalPadding)
                 .padding(bottom = SettingsDimensions.BottomSheetBottomPadding)
                 .navigationBarsPadding(),
-            shape = RoundedCornerShape(SettingsDimensions.BottomSheetCornerRadius),
+            shape = zeroShape(SettingsDimensions.BottomSheetCornerRadius),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
             Column(
@@ -680,7 +682,7 @@ private fun StyleGridTile(
     onClick: () -> Unit,
 ) {
     val colors = LocalYumaColors.current
-    val tileShape = RoundedCornerShape(12.dp)
+    val tileShape = zeroShape(12.dp)
     val backgroundColor = if (selected) {
         MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
     } else {
@@ -755,8 +757,8 @@ private fun SegmentedOptionRow(
         label = "CrossmixSegmentedPillOffset",
     )
 
-    val barShape = RoundedCornerShape(16.dp)
-    val pillShape = RoundedCornerShape(12.dp)
+    val barShape = zeroShape(16.dp)
+    val pillShape = zeroShape(12.dp)
     val itemHeight = 40.dp
 
     Box(
@@ -830,7 +832,7 @@ private fun InlineSwitchRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(zeroShape(12.dp))
             .yumaClickable { onCheckedChange(!checked) }
             .padding(vertical = 6.dp),
     ) {

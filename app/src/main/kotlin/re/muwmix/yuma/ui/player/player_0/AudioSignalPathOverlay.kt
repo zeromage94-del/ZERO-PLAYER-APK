@@ -42,7 +42,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -81,6 +80,8 @@ import re.muwmix.yuma.constants.AudioPassMode
 import re.muwmix.yuma.playback.audio.AudioSignalPathState
 import re.muwmix.yuma.playback.audio.pass.AudioPass
 import re.muwmix.yuma.ui.settings.SettingsDimensions
+import re.muwmix.yuma.ui.theme.zeroPillShape
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -184,7 +185,7 @@ private fun SignalPathSheetCard(
     } else {
         Color.White.copy(alpha = 0.12f)
     }
-    val cardShape = RoundedCornerShape(SettingsDimensions.SegmentedCornerLarge)
+    val cardShape = zeroShape(SettingsDimensions.SegmentedCornerLarge)
     var cumulativeDrag by remember { mutableFloatStateOf(0f) }
 
     val flowProgress =
@@ -265,7 +266,7 @@ private fun SignalPathSheetCard(
             }
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(SettingsDimensions.SegmentedBadgeCornerPercent))
+                    .clip(zeroPillShape())
                     .background(badgeBg)
                     .padding(horizontal = 10.dp, vertical = 4.dp),
             ) {
@@ -523,7 +524,7 @@ private fun SignalStageRow(
                     tags.forEach { tag ->
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(zeroShape(8.dp))
                                 .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f))
                                 .padding(horizontal = 8.dp, vertical = 2.dp),
                         ) {

@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -42,6 +41,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import re.muwmix.yuma.R
 import re.muwmix.yuma.ui.component.YumaChip
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
 internal fun AddToPlaylistHeader(
@@ -147,7 +147,7 @@ internal fun AddToPlaylistHeader(
                         focusedIndicatorColor = Color.Transparent,
                         unfocusedIndicatorColor = Color.Transparent,
                     ),
-                shape = RoundedCornerShape(18.dp),
+                shape = zeroShape(18.dp),
                 modifier =
                     Modifier
                         .fillMaxWidth()

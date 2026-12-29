@@ -67,8 +67,9 @@ import re.muwmix.yuma.ui.screens.settings.graphics.GraphicsContract
 import re.muwmix.yuma.ui.screens.settings.rememberSupportedHighestFps
 import re.muwmix.yuma.ui.system.SystemBarController
 import re.muwmix.yuma.ui.theme.ArchiveTuneTheme
-import re.muwmix.yuma.ui.theme.ZeroTheme
 import re.muwmix.yuma.extensions.toEnum
+import re.muwmix.yuma.ui.theme.DefaultThemeColor
+import re.muwmix.yuma.ui.theme.ZeroSkin
 import re.muwmix.yuma.utils.PreferenceStore
 import re.muwmix.yuma.utils.SyncUtils
 import re.muwmix.yuma.utils.dataStore
@@ -218,9 +219,14 @@ fun YumaApp(
     val fontPreference = rootPrefs.fontPreference
     val customFontUri = rootPrefs.customFontUri
     val isSystemInDarkTheme = isSystemInDarkTheme()
+    val skin =
+        remember(enableDynamicTheme, customThemeColorValue) {
+            if (enableDynamicTheme) null else ZeroSkin.fromPreference(customThemeColorValue)
+        }
+    val darkMode = if (skin?.isDarkOnly == true) DarkMode.ON else darkTheme
     val useDarkTheme =
-        remember(darkTheme, isSystemInDarkTheme) {
-            if (darkTheme == DarkMode.AUTO) isSystemInDarkTheme else darkTheme == DarkMode.ON
+        remember(darkMode, isSystemInDarkTheme) {
+            if (darkMode == DarkMode.AUTO) isSystemInDarkTheme else darkMode == DarkMode.ON
         }
     val pureBlackEnabled = rootPrefs.pureBlackEnabled
     val pureBlack = pureBlackEnabled && useDarkTheme
@@ -229,16 +235,16 @@ fun YumaApp(
         rememberDynamicThemeColor(
             activity = activity,
             playerConnection = playerConnection,
-            enableDynamicTheme = enableDynamicTheme,
+            enableDynamicTheme = enableDynamicTheme || skin == ZeroSkin.ECLIPSE,
             customThemeColorValue = customThemeColorValue,
             isSystemInDarkTheme = isSystemInDarkTheme,
         )
 
-    LaunchedEffect(isReady, darkTheme) {
+    LaunchedEffect(isReady, darkMode) {
         if (!isReady) return@LaunchedEffect
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             activity.getSystemService(UiModeManager::class.java)?.setApplicationNightMode(
-                when (darkTheme) {
+                when (darkMode) {
                     DarkMode.ON -> UiModeManager.MODE_NIGHT_YES
                     DarkMode.OFF -> UiModeManager.MODE_NIGHT_NO
                     DarkMode.AUTO -> UiModeManager.MODE_NIGHT_AUTO
@@ -246,7 +252,7 @@ fun YumaApp(
             )
         } else {
             AppCompatDelegate.setDefaultNightMode(
-                when (darkTheme) {
+                when (darkMode) {
                     DarkMode.ON -> AppCompatDelegate.MODE_NIGHT_YES
                     DarkMode.OFF -> AppCompatDelegate.MODE_NIGHT_NO
                     DarkMode.AUTO -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
@@ -263,7 +269,8 @@ fun YumaApp(
         disableAnimations = disableAnimations,
         fontPreference = fontPreference,
         customFontUri = customFontUri,
-        zeroIdentity = !enableDynamicTheme && customThemeColorValue == ZeroTheme.PREFERENCE_VALUE,
+        skin = skin,
+        skinAccent = dynamicThemeColorState.themeColor.takeIf { skin == ZeroSkin.ECLIPSE && it != DefaultThemeColor },
     ) {
         LaunchedEffect(useDarkTheme) {
             systemBarController.setSystemBarAppearance(useDarkTheme)

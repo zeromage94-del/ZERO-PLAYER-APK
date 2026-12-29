@@ -8,7 +8,6 @@ package re.muwmix.yuma.ui.menu.youtube.playlist
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -34,6 +33,7 @@ import re.muwmix.yuma.innertube.utils.completed
 import re.muwmix.yuma.models.toMediaMetadata
 import re.muwmix.yuma.ui.component.YouTubeListItem
 import re.muwmix.yuma.ui.menu.alignMenuHeader
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
 internal fun YouTubePlaylistMenuHeader(
@@ -44,7 +44,7 @@ internal fun YouTubePlaylistMenuHeader(
     coroutineScope: CoroutineScope,
 ) {
     Surface(
-        shape = RoundedCornerShape(28.dp),
+        shape = zeroShape(28.dp),
         color = Color.Transparent,
         modifier = Modifier.alignMenuHeader().fillMaxWidth(),
     ) {

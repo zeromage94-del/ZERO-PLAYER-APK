@@ -14,9 +14,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -28,19 +30,26 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import re.muwmix.yuma.LocalAnimationsDisabled
 import re.muwmix.yuma.constants.DisablePlayerCoverAnimationsKey
 import re.muwmix.yuma.ui.component.LikeBurstState
 import re.muwmix.yuma.ui.player.player_0.FullPlayerMotionState
 import re.muwmix.yuma.ui.player.player_0.LocalCoverMorphState
+import re.muwmix.yuma.ui.player.player_0.PlayerColors
 import re.muwmix.yuma.ui.player.player_0.PlayerCoverCard
 import re.muwmix.yuma.ui.player.player_0.PlayerCoverGlow
 import re.muwmix.yuma.ui.player.player_0.buttons.PlayerAction
 import re.muwmix.yuma.ui.player.player_0.playerArtworkFade
+import re.muwmix.yuma.ui.skin.EclipseCorona
+import re.muwmix.yuma.ui.skin.coverInset
 import re.muwmix.yuma.ui.state.PlayerUiState
+import re.muwmix.yuma.ui.theme.LocalZeroSkin
+import re.muwmix.yuma.ui.theme.ZeroSkin
 import re.muwmix.yuma.utils.rememberPreference
 
 /** A mesma margem do título e da barra de tempo. O CoverMorphLayer parte dela para animar a abertura. */
@@ -49,6 +58,7 @@ internal val FullPlayerCoverHorizontalPadding = 24.dp
 @Composable
 internal fun FullPlayerCoverSlot(
     state: PlayerUiState,
+    playbackProgress: StateFlow<Long>,
     motionState: FullPlayerMotionState,
     rootCoordinates: LayoutCoordinates?,
     rootHeightPx: Float,
@@ -95,6 +105,11 @@ internal fun FullPlayerCoverSlot(
         }
     }
 
+    val isPlayerOpen by remember(slideOffset) { derivedStateOf { slideOffset() >= 0.99f } }
+    val skin = LocalZeroSkin.current
+    val coverInset = skin.coverInset
+    val coverInsetPx = with(LocalDensity.current) { coverInset.toPx() }
+
     var cardWidthPx by remember { mutableFloatStateOf(0f) }
     var cardTopInRoot by remember { mutableFloatStateOf(0f) }
 
@@ -125,7 +140,7 @@ internal fun FullPlayerCoverSlot(
                         val w = coverCoords.size.width.toFloat()
                         val h = coverCoords.size.height.toFloat()
                         if (w > 0f && h > 0f) {
-                            coverMorphState?.updateCardRect(Rect(pos.x, pos.y, pos.x + w, pos.y + h))
+                            coverMorphState?.updateCardRect(Rect(pos.x, pos.y, pos.x + w, pos.y + h).deflate(coverInsetPx))
                         }
                     }
                 }
@@ -157,9 +172,19 @@ internal fun FullPlayerCoverSlot(
                     alpha = if (hideForMorph) 0f else kinematics.alpha * (1f - covered)
                 }
         ) {
+            if (skin == ZeroSkin.ECLIPSE) {
+                EclipseProgress(
+                    state = state,
+                    playbackProgress = playbackProgress,
+                    slideOffset = slideOffset,
+                    // A capa se apaga para dar lugar à fila, e a coroa sai antes para não riscar o título.
+                    modifier = Modifier.graphicsLayer { alpha = (1f - queueFractionProvider() / 0.3f).coerceIn(0f, 1f) },
+                )
+            }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .padding(coverInset)
                     .then(if (isWide) Modifier else Modifier.playerArtworkFade(queueFractionProvider))
             ) {
                 PlayerCoverGlow(
@@ -172,6 +197,7 @@ internal fun FullPlayerCoverSlot(
                     coverUrl = state.coverUrl,
                     placeholderResId = state.placeholderResId,
                     gestureEnabled = motionState.coverGestureEnabled,
+                    isPlaying = state.isPlaying && isPlayerOpen,
                     onCoverLoaded = {
                         if (!disableCoverAnimations) {
                             coroutineScope.launch {
@@ -199,4 +225,25 @@ internal fun FullPlayerCoverSlot(
             }
         }
     }
+}
+
+/** Coroa em volta da capa. Só acompanha a música com o player aberto. */
+@Composable
+private fun EclipseProgress(
+    state: PlayerUiState,
+    playbackProgress: StateFlow<Long>,
+    slideOffset: () -> Float,
+    modifier: Modifier = Modifier,
+) {
+    val isOpen by remember(slideOffset) { derivedStateOf { slideOffset() > 0.5f } }
+    var positionMs by remember { mutableLongStateOf(playbackProgress.value) }
+    LaunchedEffect(isOpen, playbackProgress) {
+        if (isOpen) playbackProgress.collect { positionMs = it }
+    }
+    val durationMs = state.durationMs
+    EclipseCorona(
+        progress = { if (durationMs > 0L) positionMs.toFloat() / durationMs else 0f },
+        palette = PlayerColors.Palette,
+        modifier = modifier,
+    )
 }

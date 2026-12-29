@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +37,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import re.muwmix.yuma.R
 import re.muwmix.yuma.ui.component.YumaSwitch
+import re.muwmix.yuma.ui.theme.zeroPillShape
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
 internal fun EqActivateRow(
@@ -52,7 +53,7 @@ internal fun EqActivateRow(
 
     Surface(
         color = containerColor,
-        shape = RoundedCornerShape(28.dp),
+        shape = zeroShape(28.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
@@ -91,7 +92,7 @@ internal fun EqHeroCard(
 
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shape = RoundedCornerShape(32.dp),
+        shape = zeroShape(32.dp),
         tonalElevation = 4.dp,
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -156,6 +157,7 @@ internal fun EqHeroCard(
                 FilledTonalButton(
                     onClick = onOpenSystemEqualizer,
                     modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = zeroPillShape(),
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.tune),

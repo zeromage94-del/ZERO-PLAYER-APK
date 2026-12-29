@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -51,6 +50,7 @@ import re.muwmix.yuma.utils.joinByBullet
 import re.muwmix.yuma.utils.makeTimeString
 import re.muwmix.yuma.utils.rememberPreference
 import re.muwmix.yuma.utils.reportException
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
 fun SongGridItem(
@@ -103,7 +103,7 @@ fun SongGridItem(
     },
     badges = badges,
     thumbnailContent = {
-        val shape = RoundedCornerShape(YumaThumbnailCornerRadius)
+        val shape = zeroShape(YumaThumbnailCornerRadius)
         ItemThumbnail(
             thumbnailUrl = song.song.thumbnailUrl,
             isActive = isActive,
@@ -199,7 +199,7 @@ fun YouTubeListItem(
                     isSelected = isSelected,
                     isActive = isActive,
                     isPlaying = isPlaying,
-                    shape = if (item is ArtistItem) CircleShape else RoundedCornerShape(YumaThumbnailCornerRadius),
+                    shape = if (item is ArtistItem) CircleShape else zeroShape(YumaThumbnailCornerRadius),
                     modifier = Modifier.size(ListThumbnailSize),
                 )
             },
@@ -301,7 +301,7 @@ fun YouTubeGridItem(
     thumbnailContent = {
         val database = LocalDatabase.current
         val playerConnection = LocalPlayerConnection.current
-        val shape = if (item is ArtistItem) CircleShape else RoundedCornerShape(YumaThumbnailCornerRadius)
+        val shape = if (item is ArtistItem) CircleShape else zeroShape(YumaThumbnailCornerRadius)
 
         ItemThumbnail(
             thumbnailUrl = item.thumbnail,

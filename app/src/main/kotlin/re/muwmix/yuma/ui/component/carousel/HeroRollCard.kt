@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -49,6 +48,7 @@ import re.muwmix.yuma.R
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -84,7 +84,7 @@ internal fun HeroRollCard(
         ) {
             val unit = maxHeight.value / HeroCarouselTokens.GachaDesignHeight
             val focus = (unit * HeroCarouselTokens.GachaFocusSize).dp
-            val coverShape = RoundedCornerShape((unit * HeroCarouselTokens.GachaCornerRadius).dp)
+            val coverShape = zeroShape((unit * HeroCarouselTokens.GachaCornerRadius).dp)
             val focusPx = with(LocalDensity.current) { focus.toPx() }
 
             HeroRollWashBackground(

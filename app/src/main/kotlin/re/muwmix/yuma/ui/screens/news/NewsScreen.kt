@@ -41,7 +41,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -100,7 +99,9 @@ import re.muwmix.yuma.ui.screens.news.NewsViewModel
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.ui.theme.yumaGlassCard
+import re.muwmix.yuma.ui.theme.zeroPillShape
 import re.muwmix.yuma.ui.utils.backToMain
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
 fun NewsScreen(
@@ -323,7 +324,7 @@ private fun NewsListHeader(
     isSearching: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(SettingsDimensions.GroupCardCornerRadius)
+    val shape = zeroShape(SettingsDimensions.GroupCardCornerRadius)
 
     Box(
         modifier =
@@ -389,7 +390,7 @@ private fun NewsCard(
     val hasImages = item.imageUrls.isNotEmpty()
     val hasId = item.id.isNotEmpty()
     var fullImageUrl by remember { mutableStateOf<String?>(null) }
-    val shape = RoundedCornerShape(SettingsDimensions.GroupCardCornerRadius)
+    val shape = zeroShape(SettingsDimensions.GroupCardCornerRadius)
 
     Box(
         modifier =
@@ -453,7 +454,7 @@ private fun NewsCard(
                     ) {
                         FilledTonalButton(
                             onClick = onNavigateToArticle,
-                            shape = CircleShape,
+                            shape = zeroPillShape(),
                         ) {
                             Text(text = stringResource(R.string.more))
                         }
@@ -483,7 +484,7 @@ private fun NewsMetaRow(
     ) {
         if (item.important) {
             Surface(
-                shape = RoundedCornerShape(SettingsDimensions.BadgeCornerRadius),
+                shape = zeroShape(SettingsDimensions.BadgeCornerRadius),
                 color = MaterialTheme.colorScheme.errorContainer,
                 contentColor = MaterialTheme.colorScheme.onErrorContainer,
             ) {
@@ -501,7 +502,7 @@ private fun NewsMetaRow(
         }
 
         Surface(
-            shape = RoundedCornerShape(SettingsDimensions.BadgeCornerRadius),
+            shape = zeroShape(SettingsDimensions.BadgeCornerRadius),
             color = MaterialTheme.colorScheme.surfaceContainerHighest,
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f, fill = false),
@@ -543,7 +544,7 @@ private fun NewsImageCarousel(
     onImageClick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val imageShape = RoundedCornerShape(SettingsDimensions.GroupCardCornerRadius)
+    val imageShape = zeroShape(SettingsDimensions.GroupCardCornerRadius)
     if (imageUrls.size == 1) {
         Box(
             modifier =

@@ -24,9 +24,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -53,8 +51,13 @@ import coil3.request.ImageRequest
 import kotlin.math.roundToInt
 import re.muwmix.yuma.ui.component.copyInMemory
 import re.muwmix.yuma.ui.player.player_0.full.FullPlayerCoverHorizontalPadding
+import re.muwmix.yuma.ui.skin.cornerOutline
 import re.muwmix.yuma.ui.state.PlayerUiState
+import re.muwmix.yuma.ui.theme.LocalZeroSkin
 import re.muwmix.yuma.ui.theme.ZeroRadius
+import re.muwmix.yuma.ui.theme.ZeroSkin
+import re.muwmix.yuma.ui.theme.corner
+import re.muwmix.yuma.ui.theme.hasCutCorners
 
 internal val LocalCoverMorphState = staticCompositionLocalOf<CoverMorphState?> { null }
 
@@ -229,36 +232,27 @@ private fun sideEdgeFade(p: Float): Float = when {
 private data class MorphRoundedRectShape(
     val radiusXPx: Float,
     val radiusYPx: Float,
+    val isCut: Boolean,
 ) : Shape {
     override fun createOutline(
         size: Size,
         layoutDirection: LayoutDirection,
         density: Density,
-    ): Outline {
-        val rx = radiusXPx.coerceIn(0f, size.width / 2f)
-        val ry = radiusYPx.coerceIn(0f, size.height / 2f)
-        return Outline.Rounded(
-            RoundRect(
-                left = 0f,
-                top = 0f,
-                right = size.width,
-                bottom = size.height,
-                cornerRadius = CornerRadius(rx, ry),
-            ),
-        )
-    }
+    ): Outline = cornerOutline(size, radiusXPx, radiusYPx, isCut)
 }
 
-private class MorphShapeCache {
+private class MorphShapeCache(
+    private val isCut: Boolean,
+) {
     private var lastRx = Float.NaN
     private var lastRy = Float.NaN
-    private var cached: MorphRoundedRectShape = MorphRoundedRectShape(0f, 0f)
+    private var cached: MorphRoundedRectShape = MorphRoundedRectShape(0f, 0f, isCut)
 
     fun getOrCreate(rx: Float, ry: Float): MorphRoundedRectShape {
         if (rx != lastRx || ry != lastRy) {
             lastRx = rx
             lastRy = ry
-            cached = MorphRoundedRectShape(rx, ry)
+            cached = MorphRoundedRectShape(rx, ry, isCut)
         }
         return cached
     }
@@ -272,8 +266,10 @@ internal fun CoverMorphLayer(
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
-    val miniCornerRadiusPx = remember(density) { with(density) { ZeroRadius.Small.toPx() } }
-    val cardCornerRadiusPx = remember(density) { with(density) { ZeroRadius.Large.toPx() } }
+    val skin = LocalZeroSkin.current
+    val isRoundCover = skin == ZeroSkin.ECLIPSE
+    val miniCornerRadiusPx = with(density) { if (isRoundCover) MiniPlayerCoverSize.toPx() / 2f else skin.corner(ZeroRadius.Small).toPx() }
+    val cardCornerRadiusPx = with(density) { skin.corner(if (skin.hasCutCorners) ZeroRadius.Sheet else ZeroRadius.Large).toPx() }
     val midImmersiveRadiusPx = remember(density) { with(density) { 28.dp.toPx() } }
 
     val cleanUrl = state.coverUrl.trim().takeIf(String::isNotBlank)
@@ -329,7 +325,7 @@ internal fun CoverMorphLayer(
 
     val placeholder = painterResource(id = state.placeholderResId)
     val displayPainter = currentPainter ?: previousPainter ?: placeholder
-    val cachedShapeHolder = remember { MorphShapeCache() }
+    val cachedShapeHolder = remember(skin) { MorphShapeCache(isCut = skin.hasCutCorners) }
 
     // Medição estável no tamanho final da capa mesmo inativa (alpha=0 e draw curto-circuitado):
     // evita salto 0×0 -> endW×endH e reconstrução de drawWithCache no 1º frame do arraste.
@@ -376,8 +372,9 @@ internal fun CoverMorphLayer(
                     translationX = cx - baseW / 2f
                     translationY = cy - baseH / 2f
 
-                    val midTargetRadius = if (immersive) midImmersiveRadiusPx else cardCornerRadiusPx
-                    val targetRadius = if (immersive) 0f else cardCornerRadiusPx
+                    val cardRadiusPx = if (isRoundCover) end.width / 2f else cardCornerRadiusPx
+                    val midTargetRadius = if (immersive) midImmersiveRadiusPx else cardRadiusPx
+                    val targetRadius = if (immersive) 0f else cardRadiusPx
                     val midRadius = lerp(miniCornerRadiusPx, midTargetRadius, p)
                     val settleT = ((p - 0.85f) / 0.15f).coerceIn(0f, 1f)
                     val visualRadius = lerp(midRadius, targetRadius, settleT)

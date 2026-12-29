@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
@@ -37,7 +36,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -73,14 +71,16 @@ import re.muwmix.yuma.ui.component.quality.AudioQuality
 import re.muwmix.yuma.ui.component.quality.ZeroQualityBadge
 import re.muwmix.yuma.ui.component.quality.audioQualityOf
 import re.muwmix.yuma.ui.screens.library.LibraryToolButton
-import re.muwmix.yuma.ui.theme.ZeroPalette
 import re.muwmix.yuma.ui.theme.ZeroRadius
 import re.muwmix.yuma.ui.theme.yumaClickable
+import re.muwmix.yuma.ui.theme.zeroPalette
+import re.muwmix.yuma.ui.theme.zeroPillShape
 import re.muwmix.yuma.ui.utils.formatFileSize
 import re.muwmix.yuma.utils.joinByBullet
 import re.muwmix.yuma.viewmodels.DownloadLibraryViewModel
 import re.muwmix.yuma.viewmodels.DownloadedItem
 import re.muwmix.yuma.viewmodels.QobuzAlbumGroup
+import re.muwmix.yuma.ui.theme.zeroShape
 
 private val RowMinHeight = 64.dp
 private val CoverSize = 48.dp
@@ -150,7 +150,7 @@ internal fun DownloadRow(
                 quality?.let {
                     ZeroQualityBadge(
                         quality = it,
-                        palette = if (colors.surface.luminance() > 0.5f) ZeroPalette.Light else ZeroPalette.Dark,
+                        palette = zeroPalette(),
                     )
                 }
             }
@@ -190,7 +190,7 @@ private fun DownloadCover(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(CoverSize)
-            .clip(RoundedCornerShape(ZeroRadius.Small))
+            .clip(zeroShape(ZeroRadius.Small))
             .background(MaterialTheme.colorScheme.surfaceContainerHigh),
     ) {
         // Só quando não há mesmo capa: enquanto ela carrega, o ícone piscava em todas as linhas.
@@ -320,6 +320,7 @@ private fun FlacFailedRow(
                     contentColor = MaterialTheme.colorScheme.onSurface,
                 ),
             contentPadding = PaddingValues(horizontal = 14.dp),
+            shape = zeroPillShape(),
         ) {
             Text(stringResource(R.string.downloads_use_youtube), maxLines = 1)
         }

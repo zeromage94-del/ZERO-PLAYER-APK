@@ -68,8 +68,12 @@ import re.muwmix.yuma.ui.navigation.openRoute
 import re.muwmix.yuma.ui.player.host.PlayerOverlayHost
 import re.muwmix.yuma.ui.screens.Screens
 import re.muwmix.yuma.ui.settings.SettingsDimensions
+import re.muwmix.yuma.ui.skin.ScrollPause
+import re.muwmix.yuma.ui.skin.splashColors
 import re.muwmix.yuma.ui.system.SystemBarController
 import re.muwmix.yuma.ui.system.rememberBarScrollVisibility
+import re.muwmix.yuma.ui.theme.LocalZeroPalette
+import re.muwmix.yuma.ui.theme.LocalZeroSkin
 import re.muwmix.yuma.ui.utils.LocalAppContentObscured
 import re.muwmix.yuma.ui.utils.LocalGlobalVisibility
 import re.muwmix.yuma.ui.utils.LocalPlayerIsExpanded
@@ -208,8 +212,12 @@ fun ScaffoldShell(
             LocalPlayerIsExpanded provides appState.playerBottomSheetState.isExpanded,
             LocalAppContentObscured provides isAppContentObscuredState,
         ) {
+            val scrollPause = remember { ScrollPause() }
             ScreenBackground(
-                isVisible = LocalGlobalVisibility.current && contentVisible,
+                isVisible = LocalGlobalVisibility.current,
+                isHome = appState.currentRoute == Screens.Home.route,
+                isSplash = splashEnabled && !contentVisible,
+                scrollPause = scrollPause,
                 // Montado com o player por cima (só pausa a animação), mas fora do desenho quando ele cobre tudo.
                 modifier = Modifier
                     .fillMaxSize()
@@ -244,7 +252,7 @@ fun ScaffoldShell(
                     )
 
                     Box(
-                        modifier = Modifier.fillMaxSize().nestedScroll(barScrollVisibility.nestedScrollConnection),
+                        modifier = Modifier.fillMaxSize().nestedScroll(scrollPause.connection).nestedScroll(barScrollVisibility.nestedScrollConnection),
                     ) {
                         ScaffoldChrome(
                             appState = appState,
@@ -327,8 +335,11 @@ fun ScaffoldShell(
             }
             if (splashDone || !splashEnabled) re.muwmix.yuma.ui.car.CarModeHost()
             if (splashEnabled) {
+                val splashColors = LocalZeroSkin.current?.takeIf { useDarkTheme }?.splashColors(LocalZeroPalette.current)
                 SplashOverlay(
                     isDark = useDarkTheme,
+                    contentColor = splashColors?.stars,
+                    glowColor = splashColors?.glow,
                     onBurstStart = onBurstStart,
                     onPrewarmStart = onPrewarmStart,
                     onDismiss = onSplashDismiss,

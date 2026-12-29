@@ -58,8 +58,10 @@ import re.muwmix.yuma.download.PlaylistDownloadSnapshot
 import re.muwmix.yuma.download.PlaylistOfflineStatus
 import re.muwmix.yuma.download.TrackTransferState
 import re.muwmix.yuma.ui.theme.ZeroRadius
+import re.muwmix.yuma.ui.theme.zeroPillShape
 import re.muwmix.yuma.utils.dataStore
 import re.muwmix.yuma.utils.getAsync
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -90,7 +92,7 @@ internal fun SpotifyPlaylistDownloadPanel(
     val etaText = PlaylistDownloadProgressCalculator.formatEta(snapshot.estimatedRemainingSeconds)
 
     Surface(
-        shape = RoundedCornerShape(ZeroRadius.Large),
+        shape = zeroShape(ZeroRadius.Large),
         color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = modifier
             .fillMaxWidth()
@@ -242,7 +244,7 @@ internal fun SpotifyPlaylistDownloadPanel(
                     }
                 }
                 if (snapshot.canRetry) {
-                    FilledTonalButton(onClick = onRetryFailed) {
+                    FilledTonalButton(onClick = onRetryFailed, shape = zeroPillShape()) {
                         Text(stringResource(R.string.playlist_download_retry_errors, snapshot.failedSongIds.size))
                     }
                 }
@@ -250,12 +252,12 @@ internal fun SpotifyPlaylistDownloadPanel(
                     !snapshot.canCancel &&
                     (snapshot.status == PlaylistOfflineStatus.CANCELLED || snapshot.status == PlaylistOfflineStatus.PARTIAL)
                 ) {
-                    FilledTonalButton(onClick = onResume) {
+                    FilledTonalButton(onClick = onResume, shape = zeroPillShape()) {
                         Text(stringResource(R.string.playlist_download_resume))
                     }
                 }
                 if (snapshot.canCancel) {
-                    OutlinedButton(onClick = onCancelAll) {
+                    OutlinedButton(onClick = onCancelAll, shape = zeroPillShape()) {
                         Text(stringResource(R.string.playlist_download_cancel_all))
                     }
                 }
@@ -377,7 +379,7 @@ internal fun PlaylistTrackSkeletonRow(modifier: Modifier = Modifier) {
         Box(
             modifier = Modifier
                 .size(48.dp)
-                .background(placeholderColor, RoundedCornerShape(10.dp)),
+                .background(placeholderColor, zeroShape(10.dp)),
         )
         Spacer(modifier = Modifier.width(12.dp))
         Column(
@@ -388,13 +390,13 @@ internal fun PlaylistTrackSkeletonRow(modifier: Modifier = Modifier) {
                 modifier = Modifier
                     .fillMaxWidth(0.68f)
                     .height(14.dp)
-                    .background(placeholderColor, RoundedCornerShape(6.dp)),
+                    .background(placeholderColor, zeroShape(6.dp)),
             )
             Box(
                 modifier = Modifier
                     .fillMaxWidth(0.42f)
                     .height(11.dp)
-                    .background(placeholderColor, RoundedCornerShape(6.dp)),
+                    .background(placeholderColor, zeroShape(6.dp)),
             )
         }
     }

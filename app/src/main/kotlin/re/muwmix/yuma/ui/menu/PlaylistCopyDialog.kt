@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -57,6 +56,7 @@ import re.muwmix.yuma.ui.component.PlaylistListItem
 import re.muwmix.yuma.ui.main.LocalDatabase
 import re.muwmix.yuma.ui.menu.addtoplaylist.playlistsForAddToPlaylist
 import re.muwmix.yuma.utils.rememberPreference
+import re.muwmix.yuma.ui.theme.zeroShape
 
 private const val MAX_LISTED_FAILURES = 5
 
@@ -236,7 +236,7 @@ private fun NewPlaylistRow(
                 modifier =
                     Modifier
                         .size(ListThumbnailSize)
-                        .clip(RoundedCornerShape(ThumbnailCornerRadius))
+                        .clip(zeroShape(ThumbnailCornerRadius))
                         .background(MaterialTheme.colorScheme.primaryContainer),
             ) {
                 Icon(

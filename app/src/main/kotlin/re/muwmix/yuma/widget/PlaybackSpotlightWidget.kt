@@ -56,8 +56,8 @@ internal fun PlaybackSpotlightContent(context: Context) {
     val prefs = currentState<Preferences>()
     val state = prefs.toWidgetPlaybackState(context)
 
-    ZeroWidgetTheme {
-        val palette = rememberWidgetPalette(state.dominantColor)
+    ZeroWidgetTheme(state.skin) {
+        val palette = rememberWidgetPalette(state.dominantColor, state.skin)
         val size = LocalSize.current
         val minSide = if (size.width < size.height) size.width else size.height
         val compact = minSide < 142.dp

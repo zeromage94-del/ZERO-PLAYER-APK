@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -50,6 +49,7 @@ import re.muwmix.yuma.ui.theme.yumaCombinedClickable
 import re.muwmix.yuma.ui.theme.yumaGlassCard
 import re.muwmix.yuma.ui.utils.showDislikeUndoSnackbar
 import re.muwmix.yuma.utils.rememberPreference
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
 fun SettingsMenuContent(
@@ -138,7 +138,7 @@ fun SettingsMenuContent(
                             },
                         )
                         .yumaGlassCard(
-                            shape = RoundedCornerShape(SettingsDimensions.RadiusL),
+                            shape = zeroShape(SettingsDimensions.RadiusL),
                             backgroundColor = colors.glassBackground,
                             borderColor = colors.glassBorder,
                             strokeWidth = SettingsDimensions.GlassBorderThickness,
@@ -170,7 +170,7 @@ fun SettingsMenuContent(
                         )
                     }
                     .yumaGlassCard(
-                        shape = RoundedCornerShape(SettingsDimensions.SegmentedCornerLarge),
+                        shape = zeroShape(SettingsDimensions.SegmentedCornerLarge),
                         backgroundColor = Color(0xFFB33A3A).copy(alpha = 0.8f),
                         borderColor = Color.White.copy(alpha = 0.2f),
                         strokeWidth = SettingsDimensions.GlassBorderThickness

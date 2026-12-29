@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import re.muwmix.yuma.ui.theme.zeroPillShape
 
 enum class ZeroStateKind { Empty, Error, Loading }
 
@@ -149,6 +150,7 @@ private fun StateButton(action: ZeroStateAction, isPrimary: Boolean) {
                 )
             },
         modifier = Modifier.heightIn(min = 48.dp),
+        shape = zeroPillShape(),
     ) {
         Text(action.label, textAlign = TextAlign.Center)
     }

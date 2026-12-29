@@ -22,7 +22,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -77,6 +76,7 @@ import re.muwmix.yuma.ui.utils.showDislikeUndoSnackbar
 import re.muwmix.yuma.utils.rememberPreference
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import re.muwmix.yuma.ui.theme.zeroShape
 
 private const val BackwardPreloadThreshold = 2
 private const val UP_NEXT_KEY = "queue_up_next"
@@ -349,7 +349,7 @@ fun QueueScreen(
                             if (isDragging) {
                                 Modifier.background(
                                     MaterialTheme.colorScheme.surfaceContainerHighest,
-                                    RoundedCornerShape(ZeroRadius.Medium),
+                                    zeroShape(ZeroRadius.Medium),
                                 )
                             } else {
                                 Modifier

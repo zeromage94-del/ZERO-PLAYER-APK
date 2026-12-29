@@ -8,56 +8,21 @@ import androidx.compose.ui.graphics.Color
 /**
  * Identidade ZERO: preto profundo, grafite nas superfícies e dourado nos destaques.
  *
- * É o tema padrão do app. O tema dinâmico pela capa, as paletas, o modo claro e o preto puro
- * continuam disponíveis em Aparência; escolher qualquer um deles substitui este esquema.
+ * É o tema padrão do app; os outros estão em [ZeroSkin]. O tema dinâmico pela capa, as paletas,
+ * o modo claro e o preto puro continuam disponíveis em Aparência; escolher qualquer um deles
+ * substitui este esquema.
  */
 object ZeroTheme {
     /** Valor salvo em CustomThemeColorKey para a paleta ZERO. */
     const val PREFERENCE_VALUE = "zero"
 
     val DarkColors: ColorScheme =
-        ZeroPalette.Dark.run {
-            darkColorScheme(
-                primary = gold,
-                onPrimary = onGold,
-                primaryContainer = goldTint,
-                onPrimaryContainer = goldStrong,
-                inversePrimary = ZeroPalette.Light.gold,
-                // Linhas de lista e cartões escrevem o artista em `secondary`: é texto de apoio, não destaque.
-                secondary = text2,
-                onSecondary = base,
-                secondaryContainer = goldTint,
-                onSecondaryContainer = goldStrong,
-                tertiary = text3,
-                onTertiary = base,
-                tertiaryContainer = surface4,
-                onTertiaryContainer = text,
-                background = base,
-                onBackground = text,
-                surface = base,
-                onSurface = text,
-                surfaceVariant = surface4,
-                onSurfaceVariant = text2,
-                // Neutro: com o dourado aqui, toda superfície elevada ficava amarelada.
-                surfaceTint = text,
-                inverseSurface = Color(0xFFECE8DF),
-                inverseOnSurface = Color(0xFF1A1917),
-                error = error,
-                onError = onError,
-                errorContainer = errorTint,
-                onErrorContainer = onErrorTint,
-                outline = outline,
-                outlineVariant = line,
-                scrim = Color.Black,
-                surfaceBright = surface4,
-                surfaceDim = base,
-                surfaceContainerLowest = base,
-                surfaceContainerLow = surface1,
-                surfaceContainer = surface2,
-                surfaceContainerHigh = surface3,
-                surfaceContainerHighest = surface4,
-            )
-        }
+        darkColors(
+            palette = ZeroPalette.Dark,
+            inverseSurface = Color(0xFFECE8DF),
+            inverseOnSurface = Color(0xFF1A1917),
+            inversePrimary = ZeroPalette.Light.gold,
+        )
 
     val LightColors: ColorScheme =
         ZeroPalette.Light.run {
@@ -102,4 +67,54 @@ object ZeroTheme {
         }
 
     fun colors(darkTheme: Boolean): ColorScheme = if (darkTheme) DarkColors else LightColors
+
+    /** Papéis do Material a partir de uma paleta escura: a dos outros temas e a do Eclipse com a cor da capa. */
+    fun darkColors(
+        palette: ZeroPalette,
+        inverseSurface: Color = palette.text,
+        inverseOnSurface: Color = palette.surface1,
+        inversePrimary: Color = palette.gold.towards(Color.Black) { contrast(it, inverseSurface) >= 5f },
+    ): ColorScheme =
+        with(palette) {
+            darkColorScheme(
+                primary = gold,
+                onPrimary = onGold,
+                primaryContainer = goldTint,
+                onPrimaryContainer = goldStrong,
+                inversePrimary = inversePrimary,
+                // Linhas de lista e cartões escrevem o artista em `secondary`: é texto de apoio, não destaque.
+                secondary = text2,
+                onSecondary = base,
+                secondaryContainer = goldTint,
+                onSecondaryContainer = goldStrong,
+                tertiary = text3,
+                onTertiary = base,
+                tertiaryContainer = surface4,
+                onTertiaryContainer = text,
+                background = base,
+                onBackground = text,
+                surface = base,
+                onSurface = text,
+                surfaceVariant = surface4,
+                onSurfaceVariant = text2,
+                // Neutro: com o dourado aqui, toda superfície elevada ficava amarelada.
+                surfaceTint = text,
+                inverseSurface = inverseSurface,
+                inverseOnSurface = inverseOnSurface,
+                error = error,
+                onError = onError,
+                errorContainer = errorTint,
+                onErrorContainer = onErrorTint,
+                outline = outline,
+                outlineVariant = line,
+                scrim = Color.Black,
+                surfaceBright = surface4,
+                surfaceDim = base,
+                surfaceContainerLowest = base,
+                surfaceContainerLow = surface1,
+                surfaceContainer = surface2,
+                surfaceContainerHigh = surface3,
+                surfaceContainerHighest = surface4,
+            )
+        }
 }

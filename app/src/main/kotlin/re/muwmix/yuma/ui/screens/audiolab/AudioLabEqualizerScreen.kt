@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -45,6 +44,7 @@ import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.yumaGlassCard
 import re.muwmix.yuma.viewmodels.AudioLabViewModel
 import kotlin.math.ln
+import re.muwmix.yuma.ui.theme.zeroShape
 
 private val GridFrequencies = doubleArrayOf(60.0, 250.0, 1000.0, 4000.0, 16000.0)
 
@@ -88,7 +88,7 @@ private fun EqResponseCurveCard(
     eq: AudioLabEqSettings,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(SettingsDimensions.SegmentedCornerLarge)
+    val shape = zeroShape(SettingsDimensions.SegmentedCornerLarge)
     val primary = MaterialTheme.colorScheme.primary
     val onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
     val surface = MaterialTheme.colorScheme.surface

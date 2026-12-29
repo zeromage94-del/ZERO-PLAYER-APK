@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,6 +34,7 @@ import re.muwmix.yuma.ui.component.MarqueeText
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.ui.theme.yumaGlassCard
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
 internal fun AudioPassHubCard(
@@ -44,7 +44,7 @@ internal fun AudioPassHubCard(
     onClick: () -> Unit,
     sketch: @Composable () -> Unit,
 ) {
-    val cardShape = RoundedCornerShape(SettingsDimensions.SegmentedCornerLarge)
+    val cardShape = zeroShape(SettingsDimensions.SegmentedCornerLarge)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -94,7 +94,7 @@ internal fun SummarySketchCard(
     modifier: Modifier = Modifier,
     sketch: @Composable () -> Unit,
 ) {
-    val cardShape = RoundedCornerShape(SettingsDimensions.SegmentedCornerLarge)
+    val cardShape = zeroShape(SettingsDimensions.SegmentedCornerLarge)
     Column(
         modifier = modifier
             .heightIn(min = 128.dp)
@@ -151,7 +151,7 @@ internal fun StatusBadgePill(
     val fg = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(SettingsDimensions.BadgeCornerRadius))
+            .clip(zeroShape(SettingsDimensions.BadgeCornerRadius))
             .background(bg)
             .padding(
                 horizontal = SettingsDimensions.BadgePaddingH,

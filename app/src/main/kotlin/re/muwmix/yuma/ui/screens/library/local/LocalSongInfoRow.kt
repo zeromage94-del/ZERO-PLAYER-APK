@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -29,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import re.muwmix.yuma.localmedia.LocalSongScanConfig
 import re.muwmix.yuma.ui.settings.SettingsDimensions
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
 internal fun ScanSheetInfoRow(
@@ -50,7 +50,7 @@ internal fun ScanSheetInfoRow(
             modifier =
                 Modifier
                     .size(44.dp)
-                    .clip(RoundedCornerShape(SettingsDimensions.LibrarySmallRadius))
+                    .clip(zeroShape(SettingsDimensions.LibrarySmallRadius))
                     .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
         ) {
             Icon(

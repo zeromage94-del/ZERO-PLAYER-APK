@@ -44,9 +44,12 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import re.muwmix.yuma.R
 import re.muwmix.yuma.car.CarMode
+import re.muwmix.yuma.constants.CustomThemeColorKey
+import re.muwmix.yuma.constants.DynamicThemeKey
 import re.muwmix.yuma.extensions.SilentHandler
 import re.muwmix.yuma.playback.MusicService
 import re.muwmix.yuma.ui.component.quality.audioQualityOf
+import re.muwmix.yuma.utils.PreferenceStore
 import re.muwmix.yuma.utils.reportException
 import re.muwmix.yuma.widget.AlbumArtWidget
 import re.muwmix.yuma.widget.ListeningInsightsWidget
@@ -60,6 +63,7 @@ import re.muwmix.yuma.widget.PlaybackDeckWidget
 import re.muwmix.yuma.widget.PlaybackSpotlightWidget
 import re.muwmix.yuma.widget.WidgetInsightsSnapshot
 import re.muwmix.yuma.widget.toWidgetPreferenceValue
+import re.muwmix.yuma.widget.widgetTheme
 
 internal class MusicServiceWidgetUpdater(
     private val service: MusicService,
@@ -153,6 +157,7 @@ internal class MusicServiceWidgetUpdater(
                 dominantColor = cover?.dominantColor,
                 qualityLabel = quality?.shortLabel,
                 qualityTier = quality?.tier?.name,
+                theme = widgetTheme(PreferenceStore.get(DynamicThemeKey), PreferenceStore.get(CustomThemeColorKey)),
                 insights = WidgetInsightsSnapshot.Empty,
             )
         shownProgress = snapshot.playbackPosition
@@ -258,6 +263,7 @@ internal class MusicServiceWidgetUpdater(
             this[MusicWidgetKeys.RECENT_SONGS]?.let { mutable[MusicWidgetKeys.RECENT_SONGS] = it }
             this[MusicWidgetKeys.GENRES]?.let { mutable[MusicWidgetKeys.GENRES] = it }
             this[MusicWidgetKeys.RECOMMENDATIONS]?.let { mutable[MusicWidgetKeys.RECOMMENDATIONS] = it }
+            this[MusicWidgetKeys.THEME]?.let { mutable[MusicWidgetKeys.THEME] = it }
             this[MusicWidgetKeys.TOP_SONG_SUMMARY]?.let { mutable[MusicWidgetKeys.TOP_SONG_SUMMARY] = it }
         }
 
@@ -267,6 +273,7 @@ internal class MusicServiceWidgetUpdater(
         this[MusicWidgetKeys.IS_PLAYING] = snapshot.isPlaying
         this[MusicWidgetKeys.IS_AVAILABLE] = snapshot.isAvailable
         this[MusicWidgetKeys.PLAYBACK_POSITION] = snapshot.playbackPosition
+        this[MusicWidgetKeys.THEME] = snapshot.theme
 
         val artPath = snapshot.artPath
         if (artPath != null) {
@@ -479,6 +486,7 @@ internal class MusicServiceWidgetUpdater(
         val dominantColor: Int?,
         val qualityLabel: String? = null,
         val qualityTier: String? = null,
+        val theme: String,
         val insights: WidgetInsightsSnapshot,
     ) {
         /** Same content on the widget: only the position moved, and not enough to notice (or widget has no progress bar). */

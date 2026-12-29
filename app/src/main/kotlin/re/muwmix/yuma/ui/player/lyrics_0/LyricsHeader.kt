@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -35,6 +34,7 @@ import re.muwmix.yuma.ui.player.player_0.buttons.ToolbarButtonSize
 import re.muwmix.yuma.ui.player.player_0.isWidePlayer
 import re.muwmix.yuma.ui.state.PlayerUiState
 import re.muwmix.yuma.ui.theme.ZeroRadius
+import re.muwmix.yuma.ui.theme.zeroShape
 
 private val CoverSize = 40.dp
 
@@ -62,7 +62,7 @@ internal fun LyricsHeader(
         ) {
             val coverModifier = Modifier
                 .size(CoverSize)
-                .clip(RoundedCornerShape(ZeroRadius.Small))
+                .clip(zeroShape(ZeroRadius.Small))
             if (state.coverUrl.isNotEmpty()) {
                 AsyncImage(
                     model = state.coverUrl,

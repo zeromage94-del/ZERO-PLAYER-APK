@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -31,6 +30,7 @@ import re.muwmix.yuma.ui.theme.LocalYumaColors
 import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.ui.theme.yumaGlassCard
 import re.muwmix.yuma.about.AboutLinkCollection
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -66,7 +66,7 @@ internal fun InteractiveLinkChip(
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalYumaColors.current
-    val shape = RoundedCornerShape(12.dp)
+    val shape = zeroShape(12.dp)
 
     Box(
         modifier =

@@ -140,6 +140,7 @@ private val MaxControlsWidth = 520.dp
 private val WideCoverVerticalMargin = 32.dp
 private val WideMinWidth = 560.dp
 private val ShortMaxHeight = 480.dp
+private val TallMinHeight = 700.dp
 
 /** Tela deitada: capa de um lado e controles do outro. Conta a janela, então vale também na tela dividida. */
 @Composable
@@ -152,3 +153,8 @@ internal fun isWidePlayer(): Boolean {
 @Composable
 internal fun isShortPlayer(): Boolean =
     with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } < ShortMaxHeight
+
+/** Altura que comporta uma peça a mais entre a capa e os controles, como o mostrador do Receiver. */
+@Composable
+internal fun isTallPlayer(): Boolean =
+    with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } >= TallMinHeight

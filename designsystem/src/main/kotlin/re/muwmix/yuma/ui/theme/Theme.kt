@@ -69,12 +69,13 @@ fun ArchiveTuneTheme(
     disableAnimations: Boolean = false,
     fontPreference: AppFontPreference = AppFontPreference.DEFAULT,
     customFontUri: String = "",
-    zeroIdentity: Boolean = false,
+    skin: ZeroSkin? = null,
+    skinAccent: Color? = null,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
     val useSystemDynamicColor =
-        (!zeroIdentity && seedPalette == null && themeColor == DefaultThemeColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+        (skin == null && seedPalette == null && themeColor == DefaultThemeColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
 
     val customFontFamily =
         produceState<FontFamily?>(
@@ -114,10 +115,18 @@ fun ArchiveTuneTheme(
             if (disableAnimations) DisabledMotionScheme else MotionScheme.expressive()
         }
 
+    val skinPalette =
+        remember(skin, skinAccent) {
+            val palette = skin?.palette ?: ZeroPalette.Dark
+            if (skinAccent != null) palette.withAccent(skinAccent) else palette
+        }
+
     val appColorScheme =
-        remember(seedPalette, themeColor, darkTheme, zeroIdentity) {
-            if (zeroIdentity) {
+        remember(seedPalette, themeColor, darkTheme, skin, skinPalette) {
+            if (skin == ZeroSkin.ZERO) {
                 ZeroTheme.colors(darkTheme)
+            } else if (skin != null) {
+                ZeroTheme.darkColors(skinPalette)
             } else if (seedPalette != null) {
                 if (darkTheme) {
                     darkColorScheme(
@@ -160,13 +169,13 @@ fun ArchiveTuneTheme(
         }
 
     val expressiveShapes =
-        remember {
+        remember(skin) {
             Shapes(
-                extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(ZeroRadius.Small),
-                small = androidx.compose.foundation.shape.RoundedCornerShape(ZeroRadius.Medium),
-                medium = androidx.compose.foundation.shape.RoundedCornerShape(ZeroRadius.Large),
-                large = androidx.compose.foundation.shape.RoundedCornerShape(ZeroRadius.Sheet),
-                extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(ZeroRadius.Sheet),
+                extraSmall = skin.shape(ZeroRadius.Small),
+                small = skin.shape(ZeroRadius.Medium),
+                medium = skin.shape(ZeroRadius.Large),
+                large = skin.shape(ZeroRadius.Sheet),
+                extraLarge = skin.shape(ZeroRadius.Sheet),
             )
         }
 
@@ -174,6 +183,8 @@ fun ArchiveTuneTheme(
         LocalArchiveTuneFontPreference provides fontPreference,
         LocalArchiveTuneFontFamily provides resolvedFontFamily,
         LocalDisableAnimations provides disableAnimations,
+        LocalZeroSkin provides skin,
+        LocalZeroPalette provides skinPalette,
     ) {
         MaterialExpressiveTheme(
             colorScheme = colorScheme,

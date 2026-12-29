@@ -48,7 +48,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -138,6 +137,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import re.muwmix.yuma.ui.settings.SettingsDimensions
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -359,7 +359,7 @@ private fun LogViewerPanel() {
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = zeroShape(24.dp),
         colors =
             CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -393,7 +393,7 @@ private fun LogViewerPanel() {
                         fontWeight = FontWeight.SemiBold,
                     )
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
+                        shape = zeroShape(8.dp),
                         color = MaterialTheme.colorScheme.primaryContainer,
                     ) {
                         Text(
@@ -547,7 +547,7 @@ private fun LogViewerPanel() {
             if (filterMode == 0) PerformanceLiveCard(onMeasure = measureNow)
 
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = zeroShape(16.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHighest,
                 modifier =
                     Modifier
@@ -774,7 +774,7 @@ private fun LogEntryItem(
         }
 
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = zeroShape(12.dp),
         color = levelColor.copy(alpha = 0.08f),
         modifier =
             Modifier
@@ -812,7 +812,7 @@ private fun LogEntryItem(
                 }
                 if (!entry.tag.isNullOrBlank()) {
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
+                        shape = zeroShape(6.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerHighest,
                     ) {
                         Text(
@@ -854,7 +854,7 @@ private fun LogLevelBadge(
         }
 
     Surface(
-        shape = RoundedCornerShape(6.dp),
+        shape = zeroShape(6.dp),
         color = color,
         modifier = Modifier.size(if (compact) 20.dp else 24.dp),
     ) {
@@ -895,7 +895,7 @@ private fun NerdStatsSection(playerConnection: re.muwmix.yuma.playback.PlayerCon
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = zeroShape(24.dp),
         colors =
             CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -1002,7 +1002,7 @@ private fun NerdStatsSection(playerConnection: re.muwmix.yuma.playback.PlayerCon
                     }
                 } else {
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = zeroShape(12.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
@@ -1057,7 +1057,7 @@ private fun NerdStatsSection(playerConnection: re.muwmix.yuma.playback.PlayerCon
                             Modifier
                                 .fillMaxWidth()
                                 .height(8.dp)
-                                .clip(RoundedCornerShape(4.dp)),
+                                .clip(zeroShape(4.dp)),
                         color =
                             when {
                                 bufferPercentage > 70 -> Color(0xFF43B581)
@@ -1107,7 +1107,7 @@ private fun NerdStatsSection(playerConnection: re.muwmix.yuma.playback.PlayerCon
 
                 OutlinedCard(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = zeroShape(12.dp),
                 ) {
                     Row(
                         modifier =
@@ -1143,7 +1143,7 @@ private fun NerdStatsSection(playerConnection: re.muwmix.yuma.playback.PlayerCon
                 }
             } else {
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = zeroShape(16.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -1184,7 +1184,7 @@ private fun NerdStatCard(
     accentColor: Color,
 ) {
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = zeroShape(12.dp),
         color = accentColor.copy(alpha = 0.1f),
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -1234,7 +1234,7 @@ internal fun NerdStatChip(
     valueColor: Color = MaterialTheme.colorScheme.onSurface,
 ) {
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = zeroShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = modifier,
     ) {

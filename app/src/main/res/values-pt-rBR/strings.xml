@@ -220,6 +220,17 @@
     <string name="color_palette">Paleta de cores</string>
     <string name="zero_palette_title">ZERO</string>
     <string name="zero_palette_subtitle">Preto profundo, grafite e dourado — a identidade do Zero Player</string>
+    <string name="themes_and_colors">Temas e cores</string>
+    <string name="themes_and_colors_desc">Escolha o visual do app inteiro</string>
+    <string name="themes_note">Todos os temas, menos o ZERO, são sempre escuros e trazem o próprio fundo do Início.</string>
+    <string name="theme_constellation">Constelação</string>
+    <string name="theme_constellation_desc">Céu noturno com o Z da abertura em estrelas</string>
+    <string name="theme_overclock">Overclock</string>
+    <string name="theme_overclock_desc">Vermelho, cortes retos e capa em LEDs no player</string>
+    <string name="theme_receiver">Receiver</string>
+    <string name="theme_receiver_desc">Vidro preto e um mostrador que aponta a qualidade</string>
+    <string name="theme_eclipse">Eclipse</string>
+    <string name="theme_eclipse_desc">Preto total com luz na cor da capa</string>
     <string name="customize_theme_colors">Escolha as cores do tema do app</string>
     <string name="dark_theme">Tema escuro</string>
     <string name="dark_theme_on">Ativado</string>

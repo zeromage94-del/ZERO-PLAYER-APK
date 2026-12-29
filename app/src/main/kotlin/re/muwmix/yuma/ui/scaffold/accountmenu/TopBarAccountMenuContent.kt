@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -37,6 +36,7 @@ import re.muwmix.yuma.R
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.LocalYumaColors
 import re.muwmix.yuma.ui.theme.yumaClickable
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
 internal fun TopBarAccountMenuContent(
@@ -54,13 +54,13 @@ internal fun TopBarAccountMenuContent(
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 4.dp)
             .yumaClickable(pressedScale = 0.96f, onClick = onNavigateProfile),
-        shape = RoundedCornerShape(16.dp),
+        shape = zeroShape(16.dp),
         color = Color.Transparent,
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
+                .clip(zeroShape(16.dp))
                 .background(LocalYumaColors.current.glassBackground)
                 .heightIn(min = 56.dp)
                 .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -144,7 +144,7 @@ private fun TopBarDropdownMenuItem(
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 2.dp)
             .yumaClickable(pressedScale = 0.96f, onClick = onClick),
-        shape = RoundedCornerShape(12.dp),
+        shape = zeroShape(12.dp),
         color = Color.Transparent,
     ) {
         Row(

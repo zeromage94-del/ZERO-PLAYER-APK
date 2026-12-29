@@ -5,7 +5,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -19,8 +18,10 @@ import androidx.compose.ui.unit.sp
 import re.muwmix.yuma.ui.theme.LocalArchiveTuneFontFamily
 import re.muwmix.yuma.ui.theme.ZeroPalette
 import re.muwmix.yuma.ui.theme.ZeroRadius
+import re.muwmix.yuma.ui.theme.zeroShape
+import androidx.compose.ui.graphics.Shape
 
-private val BadgeShape = RoundedCornerShape(ZeroRadius.Small)
+private val BadgeShape: Shape @Composable get() = zeroShape(ZeroRadius.Small)
 
 /** Selo do formato real. [full] é a versão do player, com taxa de amostragem ou bitrate por extenso. */
 @Composable

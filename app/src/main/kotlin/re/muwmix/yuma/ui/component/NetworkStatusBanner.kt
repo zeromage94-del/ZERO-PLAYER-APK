@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudOff
@@ -40,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import re.muwmix.yuma.R
 import re.muwmix.yuma.network.NetworkBannerUiState
+import re.muwmix.yuma.ui.theme.zeroShape
 
 private data class NetworkBannerVisuals(
     val message: String,
@@ -94,7 +94,7 @@ fun NetworkStatusBanner(
         label = "networkStatusBanner",
     ) {
         Surface(
-            shape = RoundedCornerShape(14.dp),
+            shape = zeroShape(14.dp),
             color = visuals.containerColor,
             contentColor = visuals.contentColor,
             shadowElevation = 8.dp,

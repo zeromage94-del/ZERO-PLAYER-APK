@@ -91,6 +91,7 @@ import re.muwmix.yuma.ui.component.ListPreference
 import re.muwmix.yuma.ui.component.PreferenceEntry
 import re.muwmix.yuma.ui.component.PreferenceGroup
 import re.muwmix.yuma.ui.component.SwitchPreference
+import re.muwmix.yuma.ui.theme.zeroButtonShapes
 import re.muwmix.yuma.ui.utils.backToMain
 import re.muwmix.yuma.ui.utils.formatFileSize
 import re.muwmix.yuma.utils.rememberPreference
@@ -701,7 +702,7 @@ private fun StorageLocationPickerSheet(
             Button(
                 onClick = onConfirm,
                 enabled = canApplySelection,
-                shapes = ButtonDefaults.shapes(),
+                shapes = zeroButtonShapes(),
                 contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
                 modifier =
                     Modifier

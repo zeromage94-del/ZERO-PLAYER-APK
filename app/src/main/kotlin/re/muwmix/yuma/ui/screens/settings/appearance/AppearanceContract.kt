@@ -49,6 +49,7 @@ data class AppearanceSettingsUiState(
     val randomThemeOnStartup: Boolean = false,
     val darkMode: DarkMode = DarkMode.DEFAULT,
     val useDarkTheme: Boolean = false,
+    val isDarkOnlyTheme: Boolean = false,
     val pureBlack: Boolean = false,
     val splashOverlayEnabled: Boolean = true,
     val splashShapePreference: SplashShapePreference = SplashShapePreference.LOGO,

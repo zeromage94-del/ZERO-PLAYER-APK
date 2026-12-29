@@ -133,6 +133,7 @@ fun FullPlayer(
                 cover = {
                     FullPlayerCoverSlot(
                         state = state,
+                        playbackProgress = playbackProgress,
                         motionState = motionState,
                         rootCoordinates = rootCoordinates,
                         rootHeightPx = rootHeightPx,

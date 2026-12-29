@@ -36,6 +36,7 @@ import re.muwmix.yuma.ui.theme.LocalYumaColors
 import re.muwmix.yuma.ui.theme.yumaCombinedClickable
 import re.muwmix.yuma.ui.theme.yumaGlassCard
 import re.muwmix.yuma.utils.rememberPreference
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
 fun SleepTimerMenuContent(
@@ -152,7 +153,7 @@ fun SleepTimerMenuContent(
                     onBackClick()
                 }
                 .yumaGlassCard(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = zeroShape(16.dp),
                     backgroundColor = actionColor,
                     borderColor = Color.Transparent,
                     strokeWidth = SettingsDimensions.GlassBorderThickness,

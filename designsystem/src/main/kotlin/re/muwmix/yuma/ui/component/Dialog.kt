@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -73,6 +72,7 @@ import kotlinx.coroutines.delay
 import re.muwmix.yuma.designsystem.R
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.yumaClickable
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
 fun DefaultDialog(
@@ -100,7 +100,7 @@ fun DefaultDialog(
         ) {
             Surface(
                 modifier = Modifier.heightIn(max = maxHeight),
-                shape = RoundedCornerShape(SettingsDimensions.BottomSheetCornerRadius),
+                shape = zeroShape(SettingsDimensions.BottomSheetCornerRadius),
                 color = AlertDialogDefaults.containerColor,
             ) {
                 Column(
@@ -197,7 +197,7 @@ fun ActionPromptDialog(
         ) {
             Surface(
                 modifier = Modifier.heightIn(max = maxHeight),
-                shape = RoundedCornerShape(SettingsDimensions.BottomSheetCornerRadius),
+                shape = zeroShape(SettingsDimensions.BottomSheetCornerRadius),
                 color = AlertDialogDefaults.containerColor,
             ) {
                 Column(
@@ -283,7 +283,7 @@ fun ListDialog(
         ) {
             Surface(
                 modifier = Modifier.heightIn(max = maxHeight),
-                shape = RoundedCornerShape(SettingsDimensions.BottomSheetCornerRadius),
+                shape = zeroShape(SettingsDimensions.BottomSheetCornerRadius),
                 color = AlertDialogDefaults.containerColor,
             ) {
                 Column(

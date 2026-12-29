@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -44,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import re.muwmix.yuma.R
 import re.muwmix.yuma.ui.theme.ZeroRadius
+import re.muwmix.yuma.ui.theme.zeroShape
 
 private val FieldHeight = 56.dp
 
@@ -159,7 +159,7 @@ private fun SearchFieldFrame(modifier: Modifier, content: @Composable RowScope.(
             modifier
                 .fillMaxWidth()
                 .height(FieldHeight)
-                .clip(RoundedCornerShape(ZeroRadius.Medium))
+                .clip(zeroShape(ZeroRadius.Medium))
                 .background(MaterialTheme.colorScheme.surfaceContainerHighest),
     )
 }

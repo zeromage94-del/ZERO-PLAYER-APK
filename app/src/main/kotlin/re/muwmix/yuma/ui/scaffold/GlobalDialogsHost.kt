@@ -48,7 +48,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AlertDialogDefaults
@@ -121,6 +120,7 @@ import re.muwmix.yuma.ui.utils.sendRemoveDownloads
 import re.muwmix.yuma.utils.UpdateNotificationManager
 import re.muwmix.yuma.utils.Updater
 import kotlin.time.Duration.Companion.days
+import re.muwmix.yuma.ui.theme.zeroShape
 
 private const val BATCH_GRACE_MS = 5_000L
 
@@ -453,7 +453,7 @@ fun BoxScope.GlobalDialogsHost(
                 model = ImageRequest.Builder(context).data(url).crossfade(true).build(),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxWidth().heightIn(max = 180.dp).clip(RoundedCornerShape(16.dp)),
+                modifier = Modifier.fillMaxWidth().heightIn(max = 180.dp).clip(zeroShape(16.dp)),
             )
         }
         Spacer(Modifier.height(12.dp))
@@ -585,7 +585,7 @@ fun BoxScope.GlobalDialogsHost(
             ) {
                 Surface(
                     modifier = Modifier.padding(24.dp),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = zeroShape(16.dp),
                     color = AlertDialogDefaults.containerColor,
                     tonalElevation = AlertDialogDefaults.TonalElevation,
                 ) {

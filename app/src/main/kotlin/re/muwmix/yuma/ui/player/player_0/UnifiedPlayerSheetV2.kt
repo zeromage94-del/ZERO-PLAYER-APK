@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -47,6 +48,8 @@ import re.muwmix.yuma.ui.state.PlayerSheetState
 import re.muwmix.yuma.ui.state.PlayerUiState
 import re.muwmix.yuma.ui.state.QueueUiState
 import re.muwmix.yuma.ui.state.UpdateState
+import re.muwmix.yuma.ui.theme.LocalZeroSkin
+import re.muwmix.yuma.ui.theme.ZeroSkin
 import re.muwmix.yuma.utils.rememberPreference
 
 @OptIn(dev.chrisbanes.haze.ExperimentalHazeApi::class)
@@ -144,6 +147,7 @@ fun UnifiedPlayerSheetV2(
         val pillShape = rememberPlayerSheetPillShape(
             density = density,
             expansionFraction = motionScope.expansionFraction,
+            skin = LocalZeroSkin.current,
         )
         val miniHazeStyle = rememberMiniHazeStyle(blurRadius = blurRadius)
         val statusBarTopPx = WindowInsets.statusBars.getTop(density).toFloat()
@@ -182,13 +186,15 @@ fun UnifiedPlayerSheetV2(
                     .playerSheetBackdrop(
                         hazeState = hazeState,
                         hazeStyle = miniHazeStyle,
-                        playerColor = if (pureBlack) Color.Black else Color(state.gradientColor),
+                        playerColor = if (pureBlack || LocalZeroSkin.current == ZeroSkin.ECLIPSE) Color.Black else Color(state.gradientColor),
                         expansionFractionProvider = { motionScope.expansionFraction.value },
                         inMotionProvider = { motionScope.isInMotion },
                     )
                     .playerSheetGlassBorder(
                         expansionFractionProvider = { motionScope.expansionFraction.value },
-                        density = density
+                        density = density,
+                        skin = LocalZeroSkin.current,
+                        outline = MaterialTheme.colorScheme.outlineVariant,
                     ),
                 dropState = dropState,
                 content = {

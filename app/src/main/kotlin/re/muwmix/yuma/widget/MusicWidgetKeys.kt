@@ -26,5 +26,6 @@ object MusicWidgetKeys {
     val RECENT_SONGS = stringPreferencesKey("widget_recent_songs")
     val GENRES = stringPreferencesKey("widget_genres")
     val RECOMMENDATIONS = stringPreferencesKey("widget_recommendations")
+    val THEME = stringPreferencesKey("widget_theme")
     val TOP_SONG_SUMMARY = stringPreferencesKey("widget_top_song_summary")
 }

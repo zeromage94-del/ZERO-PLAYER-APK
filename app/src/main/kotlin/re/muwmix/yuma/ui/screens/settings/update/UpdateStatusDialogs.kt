@@ -41,6 +41,7 @@ import re.muwmix.yuma.BuildConfig
 import re.muwmix.yuma.R
 import re.muwmix.yuma.constants.UpdateChannel
 import kotlin.math.roundToInt
+import re.muwmix.yuma.ui.theme.zeroPillShape
 
 @Composable
 internal fun UpdateCheckingDialog() {
@@ -190,6 +191,7 @@ internal fun UpdateUpToDateDialog(
                 OutlinedButton(
                     onClick = onDismiss,
                     modifier = Modifier.fillMaxWidth(),
+                    shape = zeroPillShape(),
                 ) {
                     Text(stringResource(android.R.string.ok))
                 }

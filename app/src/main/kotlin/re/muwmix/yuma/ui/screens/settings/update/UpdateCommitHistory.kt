@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +42,7 @@ import re.muwmix.yuma.ui.theme.LocalYumaColors
 import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.ui.theme.yumaGlassCard
 import re.muwmix.yuma.utils.GitCommit
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
 internal fun CommitHistorySection(
@@ -55,7 +55,7 @@ internal fun CommitHistorySection(
     onCommitClick: (GitCommit) -> Unit,
 ) {
     val colors = LocalYumaColors.current
-    val cardRadius = RoundedCornerShape(SettingsDimensions.GlassCornerRadius)
+    val cardRadius = zeroShape(SettingsDimensions.GlassCornerRadius)
 
     Column(
         modifier = modifier.animateContentSize(),

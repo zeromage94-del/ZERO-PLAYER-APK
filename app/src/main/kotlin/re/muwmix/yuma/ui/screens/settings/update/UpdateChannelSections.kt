@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -41,6 +40,7 @@ import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.LocalYumaColors
 import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.utils.GitCommit
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
 internal fun UpdateChannelPanel(
@@ -61,7 +61,7 @@ internal fun UpdateChannelPanel(
         content = {
             Spacer(Modifier.height(10.dp))
             val colors = LocalYumaColors.current
-            val barShape = RoundedCornerShape(16.dp)
+            val barShape = zeroShape(16.dp)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -117,7 +117,7 @@ internal fun ChannelSelectChip(
     Box(
         modifier = modifier
             .yumaClickable(enabled = enabled, pressedScale = SettingsAnimations.PressScale, onClick = onClick)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(zeroShape(12.dp))
             .background(containerColor)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,

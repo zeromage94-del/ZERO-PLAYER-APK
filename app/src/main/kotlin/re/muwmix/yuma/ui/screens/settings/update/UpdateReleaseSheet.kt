@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import re.muwmix.yuma.R
 import re.muwmix.yuma.ui.component.MarkdownText
+import re.muwmix.yuma.ui.theme.zeroButtonShapes
 
 @Composable
 internal fun ColumnScope.UpdateReleaseSheetContent(
@@ -93,7 +94,7 @@ internal fun ColumnScope.UpdateReleaseSheetContent(
     Button(
         onClick = onDownloadOrInstall,
         modifier = Modifier.fillMaxWidth(),
-        shapes = ButtonDefaults.shapes(),
+        shapes = zeroButtonShapes(),
     ) {
         Text(text = updateButtonText)
     }

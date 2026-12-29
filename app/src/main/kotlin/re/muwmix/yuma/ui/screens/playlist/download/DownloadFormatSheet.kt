@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -60,9 +59,12 @@ import re.muwmix.yuma.ui.main.LocalOpenRoute
 import re.muwmix.yuma.ui.navigation.SettingsRoutes
 import re.muwmix.yuma.ui.screens.playlist.spotify.availableDownloadBytes
 import re.muwmix.yuma.ui.theme.ZeroRadius
+import re.muwmix.yuma.ui.theme.zeroPillShape
 import re.muwmix.yuma.utils.dataStore
 import re.muwmix.yuma.utils.getAsync
 import re.muwmix.yuma.utils.joinByBullet
+import re.muwmix.yuma.ui.theme.zeroShape
+import re.muwmix.yuma.ui.theme.zeroGroupShape
 
 /** O que está sendo baixado: muda só o título e se há um nome para citar. */
 internal enum class DownloadFormatTarget { Track, Album, Playlist, Selection, SongList }
@@ -106,7 +108,7 @@ internal fun DownloadFormatSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        shape = RoundedCornerShape(topStart = ZeroRadius.Sheet, topEnd = ZeroRadius.Sheet),
+        shape = zeroGroupShape(ZeroRadius.Sheet, 0.dp),
         containerColor = colors.surfaceContainerHigh,
         scrimColor = Color.Black.copy(alpha = YumaSheetTokens.ScrimMaxAlpha),
     ) {
@@ -204,7 +206,7 @@ internal fun DownloadFormatSheet(
                     color = colors.onErrorContainer,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(ZeroRadius.Medium))
+                        .clip(zeroShape(ZeroRadius.Medium))
                         .background(colors.errorContainer)
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                 )
@@ -229,6 +231,7 @@ internal fun DownloadFormatSheet(
                 .fillMaxWidth()
                 .padding(horizontal = YumaSheetTokens.ContentHorizontalPadding, vertical = 16.dp)
                 .heightIn(min = 48.dp),
+            shape = zeroPillShape(),
         ) {
             Text(
                 stringResource(
@@ -269,7 +272,7 @@ private fun FormatOption(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(ZeroRadius.Medium))
+            .clip(zeroShape(ZeroRadius.Medium))
             .background(if (isSelected) colors.primaryContainer else colors.surfaceContainerHighest)
             .selectable(selected = isSelected, enabled = isEnabled, role = Role.RadioButton, onClick = onClick)
             .heightIn(min = 72.dp)
@@ -305,6 +308,7 @@ private fun FormatOption(
                             contentColor = colors.onSurface,
                         ),
                     modifier = Modifier.padding(top = 4.dp),
+                    shape = zeroPillShape(),
                 ) {
                     Text(stringResource(R.string.download_set_up_flac))
                 }

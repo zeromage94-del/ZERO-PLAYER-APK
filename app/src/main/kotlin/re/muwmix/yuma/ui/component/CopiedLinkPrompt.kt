@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -42,9 +41,11 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import re.muwmix.yuma.R
 import re.muwmix.yuma.constants.DetectCopiedLinksKey
+import re.muwmix.yuma.ui.theme.zeroPillShape
 import re.muwmix.yuma.utils.CopiedLinks
 import re.muwmix.yuma.utils.SpotifyLinks
 import re.muwmix.yuma.utils.rememberPreference
+import re.muwmix.yuma.ui.theme.zeroShape
 
 private const val PROMPT_VISIBLE_MS = 12_000L
 
@@ -116,7 +117,7 @@ fun CopiedLinkPrompt(
             else -> stringResource(R.string.copied_link_song)
         }
         Surface(
-            shape = RoundedCornerShape(20.dp),
+            shape = zeroShape(20.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             shadowElevation = 6.dp,
             modifier = Modifier
@@ -142,7 +143,7 @@ fun CopiedLinkPrompt(
                     val url = current?.url
                     found = null
                     if (url != null) onOpen(url)
-                }) { Text(stringResource(R.string.copied_link_open)) }
+                }, shape = zeroPillShape()) { Text(stringResource(R.string.copied_link_open)) }
                 IconButton(onClick = { found = null }) {
                     Icon(painterResource(R.drawable.close), contentDescription = stringResource(R.string.copied_link_dismiss))
                 }

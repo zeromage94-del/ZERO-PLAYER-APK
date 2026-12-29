@@ -11,10 +11,10 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -49,10 +49,14 @@ import coil3.request.crossfade
 import coil3.request.error
 import coil3.request.placeholder
 import kotlinx.coroutines.launch
+import re.muwmix.yuma.LocalAnimationsDisabled
 import re.muwmix.yuma.R
 import re.muwmix.yuma.ui.haptics.LocalYumaHaptics
-import re.muwmix.yuma.ui.theme.ZeroRadius
 import kotlin.math.abs
+import re.muwmix.yuma.ui.skin.LedCoverOverlay
+import re.muwmix.yuma.ui.skin.coverShape
+import re.muwmix.yuma.ui.theme.LocalZeroSkin
+import re.muwmix.yuma.ui.theme.ZeroSkin
 
 @Composable
 fun PlayerCoverCard(
@@ -61,6 +65,7 @@ fun PlayerCoverCard(
     placeholderResId: Int,
     vibrantColor: Color = Color.Transparent,
     gestureEnabled: Boolean = true,
+    isPlaying: Boolean = false,
     onCoverLoaded: () -> Unit = {}, // <-- Новый колбэк
     onNext: () -> Unit = {},
     onPrevious: () -> Unit = {},
@@ -157,7 +162,11 @@ fun PlayerCoverCard(
         }
     }
 
-    val coverShape = remember { RoundedCornerShape(ZeroRadius.Large) }
+    val skin = LocalZeroSkin.current
+    val coverShape = skin.coverShape
+    val morphState = LocalCoverMorphState.current
+    val isCoverSettled by remember(morphState) { derivedStateOf { morphState?.isMorphActive() != true } }
+    val animationsDisabled = LocalAnimationsDisabled.current
     val carousel = LocalSongCarousel.current
     val cardGapPx = 0f
 
@@ -299,6 +308,14 @@ fun PlayerCoverCard(
                             modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Crop,
                         )
+                        if (skin == ZeroSkin.OVERCLOCK) {
+                            LedCoverOverlay(
+                                coverUrl = slotUrl,
+                                palette = PlayerColors.Palette,
+                                running = isCurrent && isPlaying && isCoverSettled && !animationsDisabled,
+                                isShown = isCoverSettled,
+                            )
+                        }
                     }
                 }
             }
@@ -321,6 +338,14 @@ fun PlayerCoverCard(
                             alpha = newArtAlpha.value
                         },
                     contentScale = ContentScale.Crop,
+                )
+            }
+            if (skin == ZeroSkin.OVERCLOCK) {
+                LedCoverOverlay(
+                    coverUrl = cleanUrl,
+                    palette = PlayerColors.Palette,
+                    running = isPlaying && isCoverSettled && !animationsDisabled,
+                    isShown = isCoverSettled,
                 )
             }
         }

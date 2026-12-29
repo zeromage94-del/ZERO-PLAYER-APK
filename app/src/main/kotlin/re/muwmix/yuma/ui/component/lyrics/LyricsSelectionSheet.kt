@@ -20,7 +20,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -48,6 +47,9 @@ import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import re.muwmix.yuma.R
 import re.muwmix.yuma.ui.theme.ZeroRadius
+import re.muwmix.yuma.ui.theme.zeroPillShape
+import re.muwmix.yuma.ui.theme.zeroShape
+import re.muwmix.yuma.ui.theme.zeroGroupShape
 
 @Immutable
 internal data class LyricSelectionLine(
@@ -80,7 +82,7 @@ internal fun LyricsSelectionBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = ZeroRadius.Sheet, topEnd = ZeroRadius.Sheet),
+        shape = zeroGroupShape(ZeroRadius.Sheet, 0.dp),
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         contentColor = MaterialTheme.colorScheme.onSurface,
         dragHandle = { BottomSheetDefaults.DragHandle() },
@@ -142,6 +144,7 @@ internal fun LyricsSelectionBottomSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp),
+                    shape = zeroPillShape(),
                 ) {
                     Text(text = stringResource(R.string.share_as_image))
                 }
@@ -155,6 +158,7 @@ internal fun LyricsSelectionBottomSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp),
+                    shape = zeroPillShape(),
                 ) {
                     Text(text = stringResource(R.string.share_as_text))
                 }
@@ -172,7 +176,7 @@ internal fun LyricsSelectionLineItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(ZeroRadius.Medium))
+            .clip(zeroShape(ZeroRadius.Medium))
             .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
             .toggleable(value = selected, role = Role.Checkbox, onValueChange = { onClick() })
             .heightIn(min = 48.dp)

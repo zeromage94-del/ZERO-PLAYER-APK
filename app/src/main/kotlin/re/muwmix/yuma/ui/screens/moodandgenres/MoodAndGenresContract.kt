@@ -1,10 +1,12 @@
 package re.muwmix.yuma.ui.screens.moodandgenres
 
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
+import re.muwmix.yuma.ui.theme.zeroShape
 
-internal val MoodAndGenresButtonShape = RoundedCornerShape(24.dp)
-internal val MoodAndGenresCoverShape = RoundedCornerShape(16.dp)
+internal val MoodAndGenresButtonShape: CornerBasedShape @Composable get() = zeroShape(24.dp)
+internal val MoodAndGenresCoverShape: CornerBasedShape @Composable get() = zeroShape(16.dp)
 internal val MoodAndGenresCoverSize = 80.dp
 internal val MoodAndGenresArtworkRequestSize = 80.dp
 

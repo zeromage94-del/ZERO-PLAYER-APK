@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -45,6 +44,7 @@ import re.muwmix.yuma.ui.component.PreferenceGroup
 import re.muwmix.yuma.ui.component.SwitchPreference
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
 internal fun LyricsProviderOrderDialog(
@@ -112,7 +112,7 @@ internal fun LyricsProviderOrderDialog(
                                 Modifier
                                     .fillMaxWidth()
                                     .padding(bottom = if (index < providers.size - 1) 4.dp else 0.dp)
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .clip(zeroShape(8.dp))
                                     .background(containerColor)
                                     .padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,

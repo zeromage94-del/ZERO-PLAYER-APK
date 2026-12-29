@@ -38,10 +38,10 @@ import re.muwmix.yuma.ui.component.rememberHasLocalFlac
 import re.muwmix.yuma.ui.main.LocalDownloadUtil
 import re.muwmix.yuma.ui.main.LocalOpenRoute
 import re.muwmix.yuma.ui.navigation.SettingsRoutes
+import re.muwmix.yuma.ui.player.player_0.PlayerColors
 import re.muwmix.yuma.ui.player.player_0.PlayerMenuTitle
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.state.PlayerUiState
-import re.muwmix.yuma.ui.theme.ZeroPalette
 import re.muwmix.yuma.utils.rememberCanDownloadFlac
 import re.muwmix.yuma.utils.rememberEnumPreference
 
@@ -108,7 +108,7 @@ private fun FlacDownloadRow(
                 subtitle = stringResource(R.string.flac_downloaded_desc),
                 iconResId = R.drawable.offline,
                 isActive = true,
-                activeIconTint = ZeroPalette.Dark.success,
+                activeIconTint = PlayerColors.Palette.success,
                 onClick = {
                     FlacDownloader.deleteFlac(
                         context,
@@ -178,7 +178,7 @@ private fun YoutubeDownloadRow(state: PlayerUiState) {
                 subtitle = stringResource(R.string.tap_to_delete_offline_cache),
                 iconResId = R.drawable.offline,
                 isActive = true,
-                activeIconTint = ZeroPalette.Dark.success,
+                activeIconTint = PlayerColors.Palette.success,
                 onClick = remove,
                 index = 1,
                 count = 2,

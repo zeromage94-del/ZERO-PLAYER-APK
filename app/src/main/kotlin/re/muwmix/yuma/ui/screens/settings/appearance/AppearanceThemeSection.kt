@@ -39,6 +39,7 @@ fun AppearanceThemeSection(
         darkMode = state.darkMode,
         onDarkModeChange = actions.onDarkModeChange,
         useDarkTheme = state.useDarkTheme,
+        isDarkOnlyTheme = state.isDarkOnlyTheme,
         pureBlack = state.pureBlack,
         onPureBlackChange = actions.onPureBlackChange,
         splashOverlayEnabled = state.splashOverlayEnabled,
@@ -65,6 +66,7 @@ fun AppearanceThemeSection(
     darkMode: DarkMode,
     onDarkModeChange: (DarkMode) -> Unit,
     useDarkTheme: Boolean,
+    isDarkOnlyTheme: Boolean,
     pureBlack: Boolean,
     onPureBlackChange: (Boolean) -> Unit,
     splashOverlayEnabled: Boolean,
@@ -82,6 +84,17 @@ fun AppearanceThemeSection(
         title = stringResource(R.string.theme),
         modifier = modifier,
     ) {
+        // Sempre à vista: escolher um tema aqui também desliga a cor dinâmica.
+        item {
+            PreferenceEntry(
+                title = { Text(stringResource(R.string.themes_and_colors)) },
+                description = stringResource(R.string.themes_and_colors_desc),
+                icon = { Icon(painterResource(R.drawable.format_paint), null, modifier = Modifier.size(24.dp)) },
+                onClick = onNavigatePalettePicker,
+                showChevron = true,
+            )
+        }
+
         item {
             SwitchPreference(
                 title = { Text(stringResource(R.string.enable_dynamic_theme)) },
@@ -101,17 +114,7 @@ fun AppearanceThemeSection(
             )
         }
 
-        item(visible = !dynamicTheme || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            PreferenceEntry(
-                title = { Text(stringResource(R.string.color_palette)) },
-                description = stringResource(R.string.customize_theme_colors),
-                icon = { Icon(painterResource(R.drawable.format_paint), null, modifier = Modifier.size(24.dp)) },
-                onClick = onNavigatePalettePicker,
-                showChevron = true,
-            )
-        }
-
-        item {
+        item(visible = !isDarkOnlyTheme) {
             DarkModeSelector(
                 darkMode = darkMode,
                 onDarkModeChange = onDarkModeChange,

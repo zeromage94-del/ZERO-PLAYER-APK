@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -33,6 +32,7 @@ import re.muwmix.yuma.ui.component.YumaChip
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.LocalYumaColors
 import re.muwmix.yuma.ui.theme.yumaGlassCard
+import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
 internal fun HistoryOverviewCard(
@@ -44,7 +44,7 @@ internal fun HistoryOverviewCard(
     onSourceChange: (HistorySource) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val cardShape = remember { RoundedCornerShape(SettingsDimensions.LibraryCardRadius) }
+    val cardShape = zeroShape(SettingsDimensions.LibraryCardRadius)
     Box(
         modifier =
             modifier

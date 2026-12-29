@@ -6,6 +6,7 @@ import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -47,11 +47,18 @@ import re.muwmix.yuma.constants.NavigationBarInnerPaddingHorizontal
 import re.muwmix.yuma.constants.NavigationBarVisibilityDurationMs
 import re.muwmix.yuma.ui.screens.Screens
 import re.muwmix.yuma.ui.settings.SettingsDimensions
+import re.muwmix.yuma.ui.theme.LocalZeroSkin
+import re.muwmix.yuma.ui.theme.ZeroSkin
 import re.muwmix.yuma.ui.theme.glassStroke
+import re.muwmix.yuma.ui.theme.zeroShape
 
 internal object NavBarColors {
     val container @Composable get() = MaterialTheme.colorScheme.surfaceContainer
     val iconActive @Composable get() = MaterialTheme.colorScheme.primary
+
+    /** Sobre a chapa vermelha do Overclock o ícone usa a cor de texto dela. */
+    val iconSelected @Composable get() =
+        if (LocalZeroSkin.current == ZeroSkin.OVERCLOCK) MaterialTheme.colorScheme.onPrimary else iconActive
     val iconInactive @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
 }
 
@@ -59,7 +66,7 @@ internal object NavBarColors {
 fun FloatingNavigationToolbar(
     items: List<Screens>,
     modifier: Modifier = Modifier,
-    capsuleShape: Shape = RoundedCornerShape(NavigationBarCornerRadius),
+    capsuleShape: Shape = zeroShape(NavigationBarCornerRadius),
     hazeState: HazeState? = null,
     blurRadius: Float = SettingsDimensions.BlurRadiusDefault,
     showBorder: Boolean = true,
@@ -169,6 +176,14 @@ fun FloatingNavigationToolbar(
                 } else {
                     Modifier
                 },
+            )
+            // Sem bloco cheio no Eclipse, é o contorno que mostra onde a barra começa e termina.
+            .then(
+                if (LocalZeroSkin.current == ZeroSkin.ECLIPSE) {
+                    Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, capsuleShape)
+                } else {
+                    Modifier
+                },
             ),
         contentAlignment = Alignment.Center,
     ) {
@@ -179,6 +194,11 @@ fun FloatingNavigationToolbar(
             contentAlignment = Alignment.CenterStart,
         ) {
             val showLabels = tabLabelsFit(items, maxWidth / items.size)
+            NavigationSkinDecor(
+                tabCount = items.size,
+                selectedIndex = selectedIndex,
+                showLabels = showLabels,
+            )
             // A aba ativa se vê pela cor e pelo ícone cheio; a pílula só aparece ao arrastar de uma aba para outra.
             if (gestureState.isDragging) NavigationDragSelectorOverlay(gestureState.selectorState)
 
