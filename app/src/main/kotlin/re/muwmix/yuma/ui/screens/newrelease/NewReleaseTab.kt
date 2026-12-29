@@ -39,7 +39,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import re.muwmix.yuma.R
@@ -49,6 +48,7 @@ import re.muwmix.yuma.ui.component.YouTubeGridItem
 import re.muwmix.yuma.ui.navigation.containerTransformSource
 import re.muwmix.yuma.ui.screens.newrelease.NewReleaseContent
 import re.muwmix.yuma.ui.settings.SettingsAnimations
+import re.muwmix.yuma.ui.theme.sectionTitle
 import re.muwmix.yuma.ui.theme.yumaClickable
 
 @Immutable
@@ -216,13 +216,12 @@ private fun NewReleaseSectionHeader(
     ) {
         Text(
             text = count.toString(),
-            style = MaterialTheme.typography.labelLarge,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
             text = title,
-            style = MaterialTheme.typography.titleLargeEmphasized,
-            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.sectionTitle,
             color = MaterialTheme.colorScheme.onSurface,
         )
     }

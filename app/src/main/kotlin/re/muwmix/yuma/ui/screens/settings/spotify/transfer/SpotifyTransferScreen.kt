@@ -81,6 +81,7 @@ import re.muwmix.yuma.ui.screens.settings.components.segmentedSettingsItemShape
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.LocalYumaColors
 import re.muwmix.yuma.ui.theme.YumaSegmentPosition
+import re.muwmix.yuma.ui.theme.groupTitle
 import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.ui.theme.yumaGlassCard
 import re.muwmix.yuma.ui.theme.yumaSegmentPosition
@@ -275,9 +276,8 @@ private fun SelectSourceContent(
             item(key = "library_header", contentType = "section_header") {
                 Text(
                     text = stringResource(R.string.spotify_transfer_your_library),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.groupTitle,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
                 )
             }
@@ -389,8 +389,7 @@ private fun PlaylistSourceRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = option.name,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.bodyLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -857,8 +856,7 @@ private fun ReviewCandidateSheet(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = item.spotifyTrack.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.bodyLarge,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

@@ -45,7 +45,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -72,6 +71,7 @@ import re.muwmix.yuma.ui.component.quality.ZeroQualityBadge
 import re.muwmix.yuma.ui.component.quality.audioQualityOf
 import re.muwmix.yuma.ui.screens.library.LibraryToolButton
 import re.muwmix.yuma.ui.theme.ZeroRadius
+import re.muwmix.yuma.ui.theme.boldIf
 import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.ui.theme.zeroPalette
 import re.muwmix.yuma.ui.theme.zeroPillShape
@@ -140,8 +140,7 @@ internal fun DownloadRow(
         ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.bodyLarge.boldIf(isActive),
                 color = if (isActive) colors.primary else colors.onSurface,
                 maxLines = if (isLargeFont) 2 else 1,
                 overflow = TextOverflow.Ellipsis,

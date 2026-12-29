@@ -28,13 +28,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import re.muwmix.yuma.constants.GridThumbnailHeight
 import re.muwmix.yuma.constants.ListItemHeight
 import re.muwmix.yuma.ui.theme.LocalYumaColors
+import re.muwmix.yuma.ui.theme.boldIf
 import re.muwmix.yuma.ui.theme.zeroShape
 
 // --- Layout Parameters ---
@@ -94,10 +94,7 @@ inline fun ListItem(
         ) {
             MarqueeText(
                 text = title,
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    color = titleColor,
-                ),
+                style = MaterialTheme.typography.bodyLarge.boldIf(isActive).copy(color = titleColor),
                 maxLines = 1,
                 modifier = Modifier,
                 isVisible = isSheetActive,
@@ -221,7 +218,6 @@ fun GridItem(
         MarqueeText(
             text = title,
             style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.Bold,
             maxLines = 1,
             textAlign = TextAlign.Start,
             modifier = Modifier.fillMaxWidth(),

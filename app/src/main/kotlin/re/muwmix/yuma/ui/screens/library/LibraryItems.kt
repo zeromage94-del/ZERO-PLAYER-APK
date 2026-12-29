@@ -57,7 +57,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -72,6 +71,8 @@ import re.muwmix.yuma.ui.component.YumaDropdownMenuItem
 import re.muwmix.yuma.ui.component.ZeroStatePanel
 import re.muwmix.yuma.ui.navigation.containerTransformSource
 import re.muwmix.yuma.ui.theme.ZeroRadius
+import re.muwmix.yuma.ui.theme.boldIf
+import re.muwmix.yuma.ui.theme.sectionTitle
 import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.ui.theme.zeroShape
 
@@ -226,8 +227,7 @@ internal fun LibraryRow(
         ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.bodyLarge.boldIf(isActive),
                 color = if (isActive) colors.primary else colors.onSurface,
                 maxLines = minLines,
                 overflow = TextOverflow.Ellipsis,
@@ -289,7 +289,7 @@ internal fun LibraryCell(
         )
         Text(
             text = title,
-            style = MaterialTheme.typography.labelLarge,
+            style = MaterialTheme.typography.bodyMedium.boldIf(isActive),
             color = if (isActive) colors.primary else colors.onSurface,
             textAlign = if (isRound) TextAlign.Center else TextAlign.Start,
             maxLines = 1,
@@ -402,7 +402,7 @@ internal fun LibrarySectionTitle(
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.titleLarge,
+            style = MaterialTheme.typography.sectionTitle,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,

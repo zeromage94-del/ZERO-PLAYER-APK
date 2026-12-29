@@ -23,6 +23,8 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -61,6 +63,7 @@ internal fun LocalHistoryFeed(
             Modifier
                 .fillMaxSize()
                 .padding(top = topPadding)
+                .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
                 .windowInsetsPadding(
                     LocalPlayerAwareWindowInsets.current.only(
                         WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom,
@@ -94,7 +97,7 @@ internal fun LocalHistoryFeed(
                 stickyHeader(key = "header_$dateAgo") {
                     NavigationTitle(
                         title = dateAgoToString(dateAgo),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().hideRowsBehind(),
                     )
                 }
 

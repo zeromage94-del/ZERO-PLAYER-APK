@@ -72,6 +72,7 @@ import re.muwmix.yuma.ui.main.LocalSnackbarHostState
 import re.muwmix.yuma.ui.player.player_0.buttons.PlayerAction
 import re.muwmix.yuma.ui.state.QueueUiState
 import re.muwmix.yuma.ui.theme.ZeroRadius
+import re.muwmix.yuma.ui.theme.groupTitle
 import re.muwmix.yuma.ui.utils.showDislikeUndoSnackbar
 import re.muwmix.yuma.utils.rememberPreference
 import sh.calvin.reorderable.ReorderableItem
@@ -391,7 +392,7 @@ private fun LazyListScope.queueRows(
 private fun UpNextTitle() {
     Text(
         text = stringResource(R.string.queue_up_next),
-        style = MaterialTheme.typography.titleMedium,
+        style = MaterialTheme.typography.groupTitle,
         modifier = Modifier
             .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)
             .semantics { heading() },

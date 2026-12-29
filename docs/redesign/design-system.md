@@ -312,15 +312,20 @@ Todos os tamanhos em `sp`, então seguem o ajuste de fonte do Android.
 | `verso` | 28/36 | 700 | Verso atual da letra | próprio |
 | `tela` | 26/32 | 700 | Título de tela raiz | `headlineMedium` |
 | `capa` | 24/30 | 700 | Nome de álbum, playlist, artista | `headlineSmall` |
-| `secao` | 20/26 | 700 | Título de seção | `titleLarge` |
+| `secao` | 22/28 | 700 | Título de seção | `Typography.sectionTitle` |
+| `grupo` | 18/24 | 700 | Título de grupo em Configurações e em folhas | `Typography.groupTitle` |
+| `folha` | 20/26 | 700 | Título de diálogo, folha e estado vazio | `titleLarge` |
 | `faixaPlayer` | 22/28 | 700 | Nome da faixa no player; versos fora do atual | próprio |
-| `linha` | 16/22 | 700 | Título de linha e de cartão | `titleMedium` |
+| `nome` | 16/24 | 400 | Nome de música, álbum, artista e playlist; opção em Configurações. 700 só no que está tocando | `bodyLarge.boldIf(isActive)` |
+| `cartao` | 16/22 | 700 | Título de cartão com conteúdo dentro | `titleMedium` |
 | `texto` | 16/24 | 400 | Descrição, diálogo | `bodyLarge` |
 | `apoio` | 14/20 | 400 | Artista, metadados | `bodyMedium` |
 | `botao` | 14/20 | 700 | Botões, chips | `labelLarge` |
 | `selo` | 12/16 | 700 | Selo de qualidade, rótulo da barra | `labelMedium` |
 
 Regras: 12 sp é o menor tamanho permitido; número que muda (tempo, velocidade) usa algarismos de largura fixa (`tnum`); nada em caixa alta; no máximo duas linhas em título de linha e uma em apoio.
+
+**Título e nome nunca têm o mesmo peso.** O título de seção é maior e em negrito, com o espaço maior acima dele, e o nome embaixo tem peso normal. A diferença não usa cor, porque o destaque marca o que está tocando. A Google Sans do app só tem os pesos 400 e 700: pedir 600 (`SemiBold`) sai igual ao negrito.
 
 ## b.3 Espaço, forma e elevação
 

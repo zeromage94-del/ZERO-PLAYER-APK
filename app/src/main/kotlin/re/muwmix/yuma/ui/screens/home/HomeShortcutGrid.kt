@@ -47,6 +47,7 @@ import re.muwmix.yuma.db.entities.Playlist
 import re.muwmix.yuma.db.entities.Song
 import re.muwmix.yuma.ui.navigation.containerTransformSource
 import re.muwmix.yuma.ui.theme.ZeroRadius
+import re.muwmix.yuma.ui.theme.boldIf
 import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.ui.theme.zeroShape
 
@@ -136,7 +137,7 @@ internal fun HomeShortcutCell(
         )
         Text(
             text = title,
-            style = MaterialTheme.typography.labelLarge,
+            style = MaterialTheme.typography.bodyMedium.boldIf(isActive),
             color = if (isActive) colors.primary else colors.onSurface,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,

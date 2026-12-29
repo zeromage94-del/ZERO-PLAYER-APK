@@ -36,6 +36,7 @@ import re.muwmix.yuma.ui.component.YumaChip
 import re.muwmix.yuma.ui.haptics.rememberYumaHaptics
 import re.muwmix.yuma.ui.player.player_0.buttons.PlayerAction
 import re.muwmix.yuma.ui.state.QueueUiState
+import re.muwmix.yuma.ui.theme.sectionTitle
 import re.muwmix.yuma.utils.makeTimeString
 
 /** Cabeçalho da fila: quantas músicas, quanto tempo e o que dá para fazer com ela, com nome em cada botão. */
@@ -74,7 +75,7 @@ internal fun QueueHeader(
             ) {
                 Text(
                     text = stringResource(R.string.queue),
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.sectionTitle,
                     modifier = Modifier.semantics { heading() },
                 )
                 Text(

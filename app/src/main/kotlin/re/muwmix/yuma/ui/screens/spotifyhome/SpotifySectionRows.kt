@@ -191,7 +191,7 @@ internal fun SpotifyArtistSectionRow(
                 )
                 Text(
                     text = artist.name,
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,

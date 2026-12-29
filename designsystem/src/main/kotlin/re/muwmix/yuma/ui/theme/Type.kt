@@ -47,6 +47,20 @@ private fun buildTypography(fontFamily: FontFamily) =
         labelSmall = style(fontFamily, FontWeight.Normal, size = 12, lineHeight = 16),
     )
 
+/**
+ * Título de seção, como "Músicas mais ouvidas". Precisa se separar do nome da música logo abaixo sem depender de cor:
+ * a cor de destaque é de quem está tocando.
+ */
+val Typography.sectionTitle: TextStyle
+    get() = titleLarge.copy(fontSize = 22.sp, lineHeight = 28.sp)
+
+/** Título de grupo em Configurações e em folhas, onde os itens ficam mais juntos. */
+val Typography.groupTitle: TextStyle
+    get() = titleLarge.copy(fontSize = 18.sp, lineHeight = 24.sp)
+
+/** Nome de música, álbum, artista ou playlist: peso normal, e negrito só no que está tocando. */
+fun TextStyle.boldIf(isActive: Boolean): TextStyle = if (isActive) copy(fontWeight = FontWeight.Bold) else this
+
 val AppFontFamily =
     FontFamily(
         Font(R.font.google_sans_regular, FontWeight.Normal),

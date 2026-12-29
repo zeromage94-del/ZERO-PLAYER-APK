@@ -77,6 +77,7 @@ import re.muwmix.yuma.ui.navigation.SettingsRoutes
 import re.muwmix.yuma.ui.screens.audiolab.quality.normalizeProviderOrder
 import re.muwmix.yuma.ui.screens.settings.components.YumaSettingsScaffold
 import re.muwmix.yuma.ui.settings.SettingsDimensions
+import re.muwmix.yuma.ui.theme.groupTitle
 import re.muwmix.yuma.ui.theme.zeroPillShape
 import re.muwmix.yuma.utils.rememberCommunitySourceState
 import re.muwmix.yuma.utils.rememberEnumPreference
@@ -632,9 +633,8 @@ val autoEqResources = androidx.compose.ui.platform.LocalResources.current
         ) {
             Text(
                 text = stringResource(R.string.audio_lab_playback_section),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.groupTitle,
+                color = MaterialTheme.colorScheme.onSurface,
             )
 
             Row(

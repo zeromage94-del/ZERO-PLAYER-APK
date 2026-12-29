@@ -19,7 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.media3.exoplayer.offline.Download
@@ -44,6 +43,7 @@ import re.muwmix.yuma.innertube.models.PlaylistItem
 import re.muwmix.yuma.innertube.models.SongItem
 import re.muwmix.yuma.innertube.models.YTItem
 import re.muwmix.yuma.playback.queues.LocalAlbumRadio
+import re.muwmix.yuma.ui.theme.boldIf
 import re.muwmix.yuma.ui.theme.coverBorder
 import re.muwmix.yuma.ui.utils.resize
 import re.muwmix.yuma.utils.joinByBullet
@@ -83,7 +83,7 @@ fun SongGridItem(
     title = {
         MarqueeText(
             text = song.song.title,
-            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
+            style = MaterialTheme.typography.bodyLarge.boldIf(isActive),
             maxLines = 1,
             modifier = Modifier,
         )
@@ -274,7 +274,7 @@ fun YouTubeGridItem(
     title = {
         MarqueeText(
             text = item.title,
-            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
+            style = MaterialTheme.typography.bodyLarge.boldIf(isActive),
             maxLines = 1,
             modifier = Modifier,
         )

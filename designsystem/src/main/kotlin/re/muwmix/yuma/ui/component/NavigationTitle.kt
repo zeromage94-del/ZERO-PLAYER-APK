@@ -25,10 +25,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import re.muwmix.yuma.designsystem.R
+import re.muwmix.yuma.ui.theme.sectionTitle
 
 @Composable
 fun NavigationTitle(
@@ -51,7 +53,7 @@ fun NavigationTitle(
                 .then(if (onClick != null) Modifier.focusable() else Modifier)
                 .clickable(enabled = onClick != null) {
                     onClick?.invoke()
-                }.padding(horizontal = 16.dp, vertical = 12.dp),
+                }.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp),
     ) {
         thumbnail?.invoke()
 
@@ -70,11 +72,11 @@ fun NavigationTitle(
 
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.sectionTitle,
                 color = MaterialTheme.colorScheme.onSurface,
                 overflow = TextOverflow.Ellipsis,
-                maxLines = 1,
+                maxLines = 2,
+                modifier = Modifier.semantics { heading() },
             )
 
             subtitle?.let {

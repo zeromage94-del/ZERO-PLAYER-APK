@@ -33,7 +33,7 @@ import androidx.compose.foundation.gestures.snapping.SnapLayoutInfoProvider
 
 internal val HomeFeedMaxWidth = 1_200.dp
 /** Com os 48 dp do título, dá 24 dp de respiro acima do texto. */
-internal val HomeSectionSpacing = 12.dp
+internal val HomeSectionSpacing = 20.dp
 
 @Immutable
 internal data class HomeFeedMediaContext(

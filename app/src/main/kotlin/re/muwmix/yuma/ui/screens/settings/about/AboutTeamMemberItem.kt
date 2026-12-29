@@ -51,6 +51,7 @@ import re.muwmix.yuma.R
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.about.AboutLinkCollection
 import re.muwmix.yuma.about.TeamMember
+import re.muwmix.yuma.ui.theme.groupTitle
 
 @Composable
 internal fun AboutSectionHeader(
@@ -58,11 +59,9 @@ internal fun AboutSectionHeader(
     modifier: Modifier = Modifier,
 ) {
     Text(
-        text = title.uppercase(),
-        style = MaterialTheme.typography.labelSmall,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        letterSpacing = MaterialTheme.typography.labelSmall.letterSpacing,
+        text = title,
+        style = MaterialTheme.typography.groupTitle,
+        color = MaterialTheme.colorScheme.onSurface,
         modifier =
             modifier.padding(vertical = SettingsDimensions.SectionHeaderBottomPadding),
     )

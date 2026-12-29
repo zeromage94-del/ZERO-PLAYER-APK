@@ -89,6 +89,7 @@ import re.muwmix.yuma.designsystem.R
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.LocalYumaColors
 import re.muwmix.yuma.ui.theme.YumaSegmentPosition
+import re.muwmix.yuma.ui.theme.groupTitle
 import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.ui.theme.yumaGlassCard
 import re.muwmix.yuma.ui.theme.yumaSegmentPosition
@@ -235,10 +236,7 @@ fun PreferenceEntry(
                 modifier = Modifier.weight(1f),
             ) {
                 ProvideTextStyle(
-                    MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                    MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface)
                 ) {
                     title()
                 }
@@ -903,7 +901,7 @@ fun PreferenceGroupTitle(
 ) {
     MarqueeText(
         text = title,
-        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant),
+        style = MaterialTheme.typography.groupTitle.copy(color = MaterialTheme.colorScheme.onSurface),
         maxLines = 1,
         modifier = modifier.padding(
             horizontal = SettingsDimensions.SectionHeaderHorizontalPadding,
