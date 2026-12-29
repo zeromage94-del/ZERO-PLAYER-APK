@@ -472,4 +472,48 @@ class FlacRangeDownloaderTest {
         assertFalse(spotifyPart.contains(':'))
         assertTrue(spotifyPart.startsWith(".") && spotifyPart.endsWith(".part"))
     }
+
+    @Test
+    fun knownContentLengthSkipsHeadRequestInParallelRangeDownload() = runBlocking {
+        val total = 512 * 1024
+        val payload = ByteArray(total) { ((it * 11 + 3) % 256).toByte() }
+        val headCount = AtomicInteger(0)
+
+        server.createContext("/skip-head") { ex ->
+            if (ex.requestMethod == "HEAD") {
+                headCount.incrementAndGet()
+                ex.sendResponseHeaders(405, -1)
+                ex.close()
+                return@createContext
+            }
+            val match = Regex("bytes=(\\d+)-(\\d+)").matchEntire(ex.requestHeaders.getFirst("Range").orEmpty())!!
+            val start = match.groupValues[1].toInt()
+            val end = match.groupValues[2].toInt()
+            val len = end - start + 1
+            ex.responseHeaders.add("Content-Range", "bytes $start-$end/$total")
+            ex.sendResponseHeaders(206, len.toLong())
+            ex.responseBody.use { it.write(payload, start, len) }
+        }
+
+        val tmp = File(tempFolder.root, "skip_head.part")
+        val downloader =
+            FlacRangeDownloader(
+                httpClient = client,
+                dispatcher = Dispatchers.IO,
+                delayFn = {},
+                parallelMinBytes = 256 * 1024L,
+                parallelChunkBytes = 256 * 1024L,
+            )
+        val result =
+            downloader.downloadResilient(
+                streamUrl = "$baseUrl/skip-head",
+                tmp = tmp,
+                resumeFingerprint = "fp-skip-head",
+                knownContentLength = total.toLong(),
+            )
+
+        assertEquals(FlacRangeDownloader.Outcome.OK, result.outcome)
+        assertEquals("HEAD should be skipped when knownContentLength is provided", 0, headCount.get())
+        assertArrayEquals(payload, tmp.readBytes())
+    }
 }

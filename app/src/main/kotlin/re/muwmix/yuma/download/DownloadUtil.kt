@@ -172,8 +172,8 @@ class DownloadUtil
                 .followRedirects(true)
                 .followSslRedirects(true)
                 .retryOnConnectionFailure(true)
-                .connectTimeout(30, TimeUnit.SECONDS)
-                .readTimeout(30, TimeUnit.SECONDS)
+                .connectTimeout(12, TimeUnit.SECONDS)
+                .readTimeout(20, TimeUnit.SECONDS)
                 .addInterceptor { chain ->
                     val request = chain.request()
                     val host = request.url.host
@@ -1056,8 +1056,8 @@ class DownloadUtil
             // several times before the download is marked failed.
             private const val DEFAULT_MIN_RETRY_COUNT = 5
             private const val DOWNLOAD_WRITE_BUFFER_SIZE = 256 * 1024
-            private const val DOWNLOAD_RESOLVE_TIMEOUT_SECONDS = 20L
-            private const val RESOLVE_MAX_ATTEMPTS = 3
+            private const val DOWNLOAD_RESOLVE_TIMEOUT_SECONDS = 25L
+            private const val RESOLVE_MAX_ATTEMPTS = 2
             private const val RESOLVE_RETRY_BASE_DELAY_MS = 750L
             private const val BATCH_SUMMARY_NOTIFICATION_ID = 2001
         }

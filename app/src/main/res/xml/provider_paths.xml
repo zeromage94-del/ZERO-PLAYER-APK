@@ -3,6 +3,9 @@
     <!-- Restringe o FileProvider apenas aos subdiretórios de cache realmente compartilhados,
          sem expor filesDir (onde ficam datastore/settings.preferences_pb e tokens) nem storage raiz. -->
     <cache-path
+        name="app_update"
+        path="app_update/" />
+    <cache-path
         name="shared_crash_logs"
         path="shared_crash_logs/" />
     <cache-path

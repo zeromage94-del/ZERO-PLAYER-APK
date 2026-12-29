@@ -282,7 +282,7 @@ internal fun WidgetPlayerPanel(
     context: Context,
     innerHeight: Dp,
 ) {
-    val showProgress = state.playbackPosition > 0f && innerHeight >= 124.dp
+    val showProgress = state.isAvailable && innerHeight >= 124.dp
     val controlsHeight = WidgetDimens.PillHeight + if (showProgress) 14.dp else 0.dp
     val artworkSize = (innerHeight - controlsHeight - 10.dp).coerceIn(WidgetDimens.MinTouch, 72.dp)
 

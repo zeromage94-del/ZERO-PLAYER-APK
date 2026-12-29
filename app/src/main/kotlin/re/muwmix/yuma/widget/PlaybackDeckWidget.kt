@@ -161,7 +161,7 @@ private fun PlaybackDeckPanel(
 
         WidgetExpressiveControlPill(state = state, palette = palette, context = context)
 
-        if (state.playbackPosition > 0f) {
+        if (state.isAvailable) {
             Spacer(GlanceModifier.height(10.dp))
             WidgetProgressBar(state = state, palette = palette)
         }

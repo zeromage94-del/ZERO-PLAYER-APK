@@ -136,6 +136,8 @@ internal class PlayerStateHandler(
             localPlayer.pauseAtEndOfMediaItems = false
             crossfadeHooks.releaseSecondaryCrossfadePlayer()
         }
+        widgetDelegate.update()
+        widgetDelegate.updateProgressTracking()
     }
 
     fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {

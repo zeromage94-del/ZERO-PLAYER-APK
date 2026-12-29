@@ -7,6 +7,7 @@
 package re.muwmix.yuma.playback.host
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -14,12 +15,13 @@ import kotlinx.coroutines.sync.withLock
 import re.muwmix.yuma.extensions.SilentHandler
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.abs
 
-internal const val WIDGET_UPDATE_DEBOUNCE_MS = 750L
-internal const val WIDGET_PROGRESS_INTERVAL_MS = 15_000L
-private const val MIN_VISIBLE_PROGRESS = 0.01f
-private const val MAX_PALETTE_SIDE_PX = 128
+internal const val WIDGET_UPDATE_DEBOUNCE_MS = 40L
+internal const val WIDGET_PROGRESS_INTERVAL_MS = 3_000L
+private const val MIN_VISIBLE_PROGRESS = 0.005f
+private const val MAX_PALETTE_SIDE_PX = 96
 
 /**
  * Runs [push] some time after it is asked for. The requests that arrive meanwhile become one, and a
@@ -33,15 +35,30 @@ internal class WidgetUpdateQueue(
 ) {
     private val mutex = Mutex()
     private val requested = AtomicBoolean(false)
+    private val pendingSleep = AtomicReference<Job?>(null)
 
     fun request() {
         if (!requested.compareAndSet(false, true)) return
-        scope.launch(SilentHandler) {
-            delay(debounceMs)
-            mutex.withLock {
-                requested.set(false)
-                push()
+        val sleepJob =
+            scope.launch(SilentHandler) {
+                if (debounceMs > 0L) delay(debounceMs)
+                pendingSleep.compareAndSet(coroutineContext[Job], null)
+                scope.launch(SilentHandler) { drain() }
             }
+        pendingSleep.set(sleepJob)
+    }
+
+    /** Pushes right away (0 ms debounce), cancelling only any pending sleep without interrupting an active push. */
+    fun requestImmediate() {
+        pendingSleep.getAndSet(null)?.cancel()
+        requested.set(true)
+        scope.launch(SilentHandler) { drain() }
+    }
+
+    private suspend fun drain() {
+        mutex.withLock {
+            if (!requested.getAndSet(false)) return
+            push()
         }
     }
 
@@ -81,17 +98,26 @@ internal data class WidgetCover(
 
 /** Remembers the last covers, so that play, pause and seek do not prepare the same one again. */
 internal class WidgetCoverCache(
-    private val maxEntries: Int = 8,
+    private val maxEntries: Int = 24,
     private val load: suspend (String) -> WidgetCover?,
 ) {
+    private val lock = Any()
     private val covers = LinkedHashMap<String, WidgetCover>(maxEntries, 0.75f, true)
 
+    /** Instant RAM lookup without suspending; returns null if missing or evicted from disk cache. */
+    fun peek(uri: String): WidgetCover? =
+        synchronized(lock) {
+            covers[uri]?.let { if (it.file.exists()) it else null.also { covers.remove(uri) } }
+        }
+
     suspend fun get(uri: String): WidgetCover? {
-        covers[uri]?.let { if (it.file.exists()) return it else covers.remove(uri) }
+        peek(uri)?.let { return it }
         // A cover that could not be loaded is tried again on the next update.
         val cover = load(uri) ?: return null
-        covers[uri] = cover
-        while (covers.size > maxEntries) covers.remove(covers.keys.first())
+        synchronized(lock) {
+            covers[uri] = cover
+            while (covers.size > maxEntries) covers.remove(covers.keys.first())
+        }
         return cover
     }
 }

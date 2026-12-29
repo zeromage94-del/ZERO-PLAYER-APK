@@ -481,15 +481,19 @@ class LyricsHelper
             val duration: Int,
             val providers: List<String>,
         ) {
-            /** A duração varia alguns segundos entre as telas; só importa saber se ela é conhecida. */
-            fun missingKey() = MissingKey(mediaId, title, artists, duration > 0, providers)
+            /** Chave canônica por faixa (independe de duration==0 vs duration carregado no Player) para coalescer buscas simultâneas e cache negativo. */
+            fun missingKey() = MissingKey(
+                mediaId = mediaId.trim(),
+                title = title.trim().lowercase(java.util.Locale.ROOT),
+                artists = artists.trim().lowercase(java.util.Locale.ROOT),
+                providers = providers,
+            )
         }
 
         private data class MissingKey(
             val mediaId: String,
             val title: String,
             val artists: String,
-            val hasDuration: Boolean,
             val providers: List<String>,
         )
 

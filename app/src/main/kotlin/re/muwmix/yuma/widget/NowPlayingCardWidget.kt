@@ -169,7 +169,7 @@ private fun NowPlayingCardPanel(
 
             WidgetExpressiveControlPill(state = state, palette = palette, context = context)
 
-            if (state.playbackPosition > 0f && size.height >= 146.dp) {
+            if (state.isAvailable && size.height >= 146.dp) {
                 Spacer(GlanceModifier.height(8.dp))
                 WidgetProgressBar(state = state, palette = palette)
             }

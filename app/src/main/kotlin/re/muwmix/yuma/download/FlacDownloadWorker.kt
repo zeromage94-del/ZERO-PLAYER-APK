@@ -272,11 +272,18 @@ class FlacDownloadWorker(
                 currentArtist = artist
                 currentSongId = songId
                 publishProgress(done = 0L, total = -1L, speed = 0L)
-                FlacNotificationPresenter.awaitNotificationSlot()
-                updateProgressNotification(title = title)
-                val resolved = qobuzGate.run { resolveStream(prepared) }
-                val preResolved = PreResolvedStream(resolved, SystemClock.elapsedRealtime())
-                downloadPhaseWithPermit(prepared, title, artist, album, allowFallback, preResolved)
+                coroutineScope {
+                    val notifJob =
+                        launch {
+                            FlacNotificationPresenter.awaitNotificationSlot()
+                            updateProgressNotification(title = title)
+                        }
+                    val resolved = qobuzGate.run { resolveStream(prepared) }
+                    val preResolved = PreResolvedStream(resolved, SystemClock.elapsedRealtime())
+                    val result = downloadPhaseWithPermit(prepared, title, artist, album, allowFallback, preResolved)
+                    notifJob.cancel()
+                    result
+                }
             }
 
         return@withContext when (netOutcome) {
@@ -559,10 +566,15 @@ class FlacDownloadWorker(
         return try {
             requestStream(prepared)
         } catch (e: LosslessLookupException) {
-            if (e.kind == LosslessLookupException.Kind.RETRY_LATER) throw e
-            Timber.tag("FlacDownloadWorker").w("Fonte lossless sem resposta para '%s': %s", prepared.song.song.title, e.message)
-            sourceUnanswered = true
-            null
+            if (e.kind == LosslessLookupException.Kind.DISABLED) {
+                Timber.tag("FlacDownloadWorker").w("Nenhuma fonte lossless ativa para '%s': %s", prepared.song.song.title, e.message)
+                sourceUnanswered = true
+                return null
+            }
+            // Tanto RETRY_LATER quanto UNANSWERED (falha/sessão/rate-limit temporário em Qobuz ou Comunidade)
+            // devem reagendar a busca lossless antes de cair para YouTube Music (sempre última opção).
+            Timber.tag("FlacDownloadWorker").w("Fonte lossless instável para '%s' (%s): %s", prepared.song.song.title, e.kind, e.message)
+            throw e
         }
     }
 
@@ -716,7 +728,14 @@ class FlacDownloadWorker(
                                 durationSeconds = song.song.duration,
                             )
                         }
-                    val res = rangeDownloader.downloadResilient(streamUrl.url, tmp, resumeFingerprint, titleForLog = title)
+                    val res =
+                        rangeDownloader.downloadResilient(
+                            streamUrl = streamUrl.url,
+                            tmp = tmp,
+                            resumeFingerprint = resumeFingerprint,
+                            titleForLog = title,
+                            knownContentLength = streamUrl.contentLengthBytes,
+                        )
                     val cover =
                         if (res.outcome == FlacRangeDownloader.Outcome.OK) {
                             runCatching { coverDeferred.await() }.getOrNull()
@@ -961,7 +980,7 @@ class FlacDownloadWorker(
         val TERMINAL_HTTP_STATUS = FlacRangeDownloader.TERMINAL_HTTP_STATUS
         internal const val PARALLEL_CHUNK_BYTES = FlacRangeDownloader.PARALLEL_CHUNK_BYTES
 
-        private const val LYRICS_AWAIT_GRACE_MS = 2_500L
+        private const val LYRICS_AWAIT_GRACE_MS = 600L
         private const val POST_FINISH_REFRESH_DEBOUNCE_MS = 1_500L
         private const val PART_RESUME_MAX_AGE_MS = 30L * 60L * 1000L
         private const val STOPPED_CLEAN_UP_DELAY_MS = 1_000L
@@ -1032,7 +1051,7 @@ class FlacDownloadWorker(
             coverCache.evictAll()
         }
 
-        private val downloadLimiter = AdaptiveLimiter(min = 1, max = 2, initial = 2)
+        private val downloadLimiter = AdaptiveLimiter(min = 2, max = 4, initial = 3, growAfter = 6)
         private val qobuzGate = QobuzRequestGate()
         private val stoppedCleanUpPending = AtomicBoolean(false)
         private val diskWriteSemaphore = Semaphore(3)

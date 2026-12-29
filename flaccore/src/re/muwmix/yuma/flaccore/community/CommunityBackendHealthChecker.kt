@@ -51,8 +51,19 @@ class CommunityBackendHealthChecker(
         CommunityLosslessSource.parseCustomServerUrls(customServerUrl).forEach { custom ->
             add(Target(CommunityBackend.CUSTOM, custom))
         }
+        val monoUrl = monochromeHealthProbeUrl(CommunityBackend.MONOCHROME.defaultBaseUrl, monochromeSessionToken)
+        add(Target(CommunityBackend.MONOCHROME, monoUrl))
+    }
+
+    private fun monochromeHealthProbeUrl(base: String, monochromeSessionToken: String? = null): String {
+        val clean = base.trimEnd('/')
+        val isV2 = clean.contains("jukebox.work", ignoreCase = true)
         val monoQuery = if (!monochromeSessionToken.isNullOrBlank()) "&s=$monochromeSessionToken" else ""
-        add(Target(CommunityBackend.MONOCHROME, "${CommunityBackend.MONOCHROME.defaultBaseUrl}/search/tracks?q=Creep&limit=1$monoQuery"))
+        return if (isV2) {
+            "$clean/catalog/search?q=Creep"
+        } else {
+            "$clean/search/tracks?q=Creep&limit=1$monoQuery"
+        }
     }
 
     suspend fun checkAll(
@@ -84,7 +95,7 @@ class CommunityBackendHealthChecker(
     ): Result = coroutineScope {
         val results = CommunityLosslessSource.MONOCHROME_MIRROR_URLS.map { base ->
             async(Dispatchers.IO) {
-                checkEndpoint(target, "$base/search/tracks?q=Creep&limit=1", hasFreshMonoSession)
+                checkEndpoint(target, monochromeHealthProbeUrl(base), hasFreshMonoSession)
             }
         }.awaitAll()
         val reachable = results.filter { it.status == Status.ONLINE || it.status == Status.NEEDS_SESSION }

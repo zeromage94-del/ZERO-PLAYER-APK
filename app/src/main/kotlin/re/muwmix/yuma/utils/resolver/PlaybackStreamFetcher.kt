@@ -244,10 +244,12 @@ object PlaybackStreamFetcher {
                     preferredStreamClient.name,
                     videoId,
                 )
-                // Cada tentativa já percorre todos os clientes: repetir durante um bloqueio ou restrição de login só prolonga a falha.
+                // Cada tentativa já percorre todos os 17 clientes: repetir durante um bloqueio, restrição de login
+                // ou falha total da escada (BadStreamPlayerResponseException) só estoura o timeout do download.
                 if (lastError is BotDetectionPlaybackException ||
                     lastError is LoginRequiredForPlaybackException ||
-                    lastError is YTPlayerUtils.InvalidPlaybackLoginContextException
+                    lastError is YTPlayerUtils.InvalidPlaybackLoginContextException ||
+                    lastError is YTPlayerUtils.BadStreamPlayerResponseException
                 ) {
                     break
                 }

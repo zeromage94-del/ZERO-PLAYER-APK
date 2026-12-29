@@ -189,7 +189,7 @@ private fun PlaybackCommandPanel(
             )
         }
 
-        if (state.playbackPosition > 0f && hasRoomForProgress) {
+        if (state.isAvailable && hasRoomForProgress) {
             Spacer(GlanceModifier.height(10.dp))
             WidgetProgressBar(state = state, palette = palette)
         }

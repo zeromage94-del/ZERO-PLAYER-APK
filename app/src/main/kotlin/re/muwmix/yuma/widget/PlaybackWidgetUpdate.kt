@@ -37,7 +37,7 @@ internal suspend fun requestPlaybackWidgetUpdateSuspend(context: Context) {
                     binder: IBinder?,
                 ) {
                     try {
-                        (binder as? MusicService.MusicBinder)?.service?.updateWidget()
+                        (binder as? MusicService.MusicBinder)?.service?.updateWidgetImmediate()
                     } finally {
                         runCatching { appContext.unbindService(this) }
                         finishOnce()

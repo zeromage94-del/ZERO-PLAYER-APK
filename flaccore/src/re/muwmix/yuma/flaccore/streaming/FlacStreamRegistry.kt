@@ -25,9 +25,9 @@ class FlacStreamRegistry(
     var timeoutMs = 15_000L
     /**
      * Teto de uma consulta de download. O app serializa as consultas antes de chegar aqui (a espera na
-     * fila não conta), então 30 s bastam; os 180 s antigos escondiam a fila de dezenas de workers.
+     * fila não conta), então 20 s bastam com chamadas OkHttp canceláveis.
      */
-    var downloadTimeoutMs = 30_000L
+    var downloadTimeoutMs = 20_000L
 
     internal var clockMs: () -> Long = { System.currentTimeMillis() }
 

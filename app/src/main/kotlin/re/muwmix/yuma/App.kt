@@ -251,7 +251,7 @@ class App :
     }
 
     companion object {
-        private const val WORK_MANAGER_CONCURRENCY = 4
+        private const val WORK_MANAGER_CONCURRENCY = 6
 
         private val accountSessionMutex = Mutex()
         private val fallbackBackgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

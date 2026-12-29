@@ -25,9 +25,9 @@ import kotlin.random.Random
  * - "Não está no catálogo" respondido rápido é [Outcome.Missing]: não é sinal de sobrecarga.
  */
 internal class QobuzRequestGate(
-    private val minSpacingMs: Long = 600L,
-    private val maxSpacingMs: Long = 1_200L,
-    private val callTimeoutMs: Long = 30_000L,
+    private val minSpacingMs: Long = 150L,
+    private val maxSpacingMs: Long = 300L,
+    private val callTimeoutMs: Long = 25_000L,
     private val breakAfter: Int = 3,
     private val baseBackoffMs: Long = 15_000L,
     private val maxBackoffMs: Long = 5 * 60_000L,

@@ -40,6 +40,7 @@ class FlacCoreLosslessStreamResolver @Inject constructor(
             coverArtUrl = flacUrl.coverArtUrl,
             origin = flacUrl.origin,
             trackInfo = flacUrl.trackInfo,
+            contentLengthBytes = flacUrl.contentLengthBytes,
         )
     }
 }

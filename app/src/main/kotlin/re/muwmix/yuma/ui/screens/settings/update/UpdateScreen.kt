@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.core.content.ContextCompat
 import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import re.muwmix.yuma.BuildConfig
 import re.muwmix.yuma.R
@@ -57,6 +58,7 @@ fun UpdateScreen(
     val showNightlyDialog = rememberSaveable { mutableStateOf(false) }
     val showDailyNightlyDialog = rememberSaveable { mutableStateOf(false) }
     val showEnableNotificationDialog = rememberSaveable { mutableStateOf(false) }
+    val showDownloadDialog = remember { mutableStateOf(false) }
     val showUpToDateDialog = remember { mutableStateOf(false) }
     val showErrorDialog = remember { mutableStateOf(false) }
     val updateSheetState = remember { BottomSheetPageState() }
@@ -64,9 +66,10 @@ fun UpdateScreen(
     var updateSheetVersion by remember { mutableStateOf<String?>(null) }
     var updateSheetNotes by remember { mutableStateOf<String?>(null) }
     var updateSheetError by remember { mutableStateOf<String?>(null) }
-    // Sem REQUEST_INSTALL_PACKAGES para reduzir bloqueios heurísticos do Google Play Protect:
-    // o download da atualização abre no navegador ou gerenciador externo (ex.: Obtainium).
-    val useInAppUpdateInstaller = false
+    var updateDownloadProgress by remember { mutableStateOf<Float?>(null) }
+    var updateDownloadJob by remember { mutableStateOf<Job?>(null) }
+    // Baixa e instala dentro do app (PackageInstaller), sem abrir navegador externo.
+    val useInAppUpdateInstaller = true
     val snackbarHostState = remember { SnackbarHostState() }
 
     var hasNotificationPermission by remember {
@@ -89,7 +92,15 @@ fun UpdateScreen(
 
     val installUpdate: (String) -> Unit = { url ->
         if (url.isBlank()) { updateSheetError = resources.getString(R.string.update_download_url_unavailable); showErrorDialog.value = true }
-        else openUpdateUrl(url)
+        else if (!useInAppUpdateInstaller) openUpdateUrl(url)
+        else if (updateDownloadJob?.isActive != true) {
+            updateDownloadProgress = null; updateSheetError = null; showErrorDialog.value = false; showDownloadDialog.value = true
+            updateDownloadJob = coroutineScope.launchUpdateDownload(
+                context = context, url = url, onProgress = { updateDownloadProgress = it },
+                onSuccess = { showDownloadDialog.value = false; coroutineScope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.download_complete)) } },
+                onFailure = { showDownloadDialog.value = false; updateSheetError = it; showErrorDialog.value = true },
+            )
+        }
     }
 
     val downloadUrl = remember(updateChannel, latestVersion) {
@@ -177,8 +188,10 @@ fun UpdateScreen(
         },
         nightlyChannelDialog = showNightlyDialog, onConfirmNightly = { onUpdateChannelChange(UpdateChannel.NIGHTLY) },
         dailyNightlyChannelDialog = showDailyNightlyDialog, onConfirmDailyNightly = { onUpdateChannelChange(UpdateChannel.DAILY_NIGHTLY) },
-        showCheckingDialog = updateSheetLoading,
-        downloadVersion = updateSheetVersion ?: latestVersion,
+        showCheckingDialog = updateSheetLoading, downloadDialog = showDownloadDialog,
+        onCancelDownload = { updateDownloadJob?.cancel(); updateDownloadJob = null; updateDownloadProgress = null },
+        updateChannel = updateChannel, latestCommitSha = latestCommit?.sha,
+        downloadVersion = updateSheetVersion ?: latestVersion, downloadProgress = updateDownloadProgress,
         upToDateDialog = showUpToDateDialog, errorDialog = showErrorDialog, errorMessage = updateSheetError,
     )
 }

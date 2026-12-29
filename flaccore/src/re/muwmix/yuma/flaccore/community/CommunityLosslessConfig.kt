@@ -2,7 +2,7 @@ package re.muwmix.yuma.flaccore.community
 
 /**
  * Backends comunitários lossless ativos sem necessidade de conta própria:
- * - Monochrome (5 espelhos oficiais com sessão via verificação web)
+ * - Monochrome (API oficial api.jukebox.work + failover legado com sessão via verificação web)
  * - Servidores Custom (Relay v2, Echo lossless-extension ou Qobuz-DL próprio)
  */
 enum class CommunityBackend(
@@ -12,7 +12,7 @@ enum class CommunityBackend(
     val defaultBaseUrl: String,
 ) {
     AUTO("auto", "Automático (Failover)", "Monochrome + Custom", ""),
-    MONOCHROME("monochrome", "Monochrome", "YumaPlayer / Echo", "https://apiv2.monochrome.st/default"),
+    MONOCHROME("monochrome", "Monochrome", "YumaPlayer / Echo", "https://api.jukebox.work"),
     CUSTOM("custom", "Servidores Custom (Relay/Echo/Qobuz-DL)", "Multi-URL", ""),
     ;
 

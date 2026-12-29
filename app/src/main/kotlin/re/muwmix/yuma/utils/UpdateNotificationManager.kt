@@ -198,7 +198,7 @@ object UpdateNotificationManager {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
 
-        // "Baixar" abre a tela de atualização do app, que encaminha o download oficial para o navegador.
+        // "Baixar" abre a tela de atualização dentro do app para baixar e instalar diretamente via PackageInstaller.
         val downloadPendingIntent = openAppPendingIntent
 
         val notification =

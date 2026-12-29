@@ -6,8 +6,15 @@
 
 package re.muwmix.yuma.ui.screens.settings
 
+import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import re.muwmix.yuma.R
+import re.muwmix.yuma.constants.UpdateChannel
+import re.muwmix.yuma.utils.AppUpdateInstaller
 
 @Composable
 internal fun UpdateScreenDialogsHost(
@@ -18,7 +25,12 @@ internal fun UpdateScreenDialogsHost(
     dailyNightlyChannelDialog: MutableState<Boolean>,
     onConfirmDailyNightly: () -> Unit,
     showCheckingDialog: Boolean,
+    downloadDialog: MutableState<Boolean>,
+    onCancelDownload: () -> Unit,
+    updateChannel: UpdateChannel,
+    latestCommitSha: String?,
     downloadVersion: String?,
+    downloadProgress: Float?,
     upToDateDialog: MutableState<Boolean>,
     errorDialog: MutableState<Boolean>,
     errorMessage: String?,
@@ -42,10 +54,24 @@ internal fun UpdateScreenDialogsHost(
         )
     }
     if (showCheckingDialog) UpdateCheckingDialog()
+    if (downloadDialog.value) {
+        UpdateDownloadDialog(
+            updateChannel = updateChannel, latestCommitSha = latestCommitSha, version = downloadVersion, progress = downloadProgress,
+            onCancel = { downloadDialog.value = false; onCancelDownload() },
+        )
+    }
     if (upToDateDialog.value) {
         UpdateUpToDateDialog(version = downloadVersion, onDismiss = { upToDateDialog.value = false })
     }
     if (errorDialog.value) {
         UpdateErrorDialog(errorMessage = errorMessage, onDismiss = { errorDialog.value = false })
     }
+}
+
+internal fun CoroutineScope.launchUpdateDownload(
+    context: Context, url: String, onProgress: (Float?) -> Unit, onSuccess: () -> Unit, onFailure: (String) -> Unit,
+): Job = launch {
+    AppUpdateInstaller.downloadAndInstall(context, url) { onProgress(it.fraction) }
+        .onSuccess { onSuccess() }
+        .onFailure { onFailure(it.message ?: context.getString(R.string.error_unknown)) }
 }

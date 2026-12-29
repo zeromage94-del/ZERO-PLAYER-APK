@@ -678,4 +678,90 @@ class CommunityLosslessSourceTest {
         val searchReq = server.takeRequest()
         assertEquals("Queen Bohemian Rhapsody", searchReq.requestUrl?.queryParameter("q"))
     }
+
+    @Test
+    fun `monochrome v2 searches catalog with x colon ids, retries failed source, refreshes 401 and returns contentLengthBytes`() = runTest {
+        val searchBody = """
+            {
+              "tracks": [
+                {
+                  "id": "x:iWbwIM9Wf5XAhEfC6tqChTCv0j31bzl61I7ZVZfahLE",
+                  "trackId": "x:iWbwIM9Wf5XAhEfC6tqChTCv0j31bzl61I7ZVZfahLE",
+                  "title": "Places We've Never Been",
+                  "artists": [{"displayName": "Ourson", "name": "Ourson"}],
+                  "albumTitle": "Places We've Never Been",
+                  "duration": 212000,
+                  "trackNumber": 1,
+                  "discNumber": 1,
+                  "releaseDate": "2024-06-07T00:00:00.000Z",
+                  "isrc": "FR1234567890",
+                  "playable": true
+                }
+              ]
+            }
+        """.trimIndent()
+        val futureExp = (System.currentTimeMillis() / 1000L) + 7200L
+        server.enqueue(MockResponse().setResponseCode(200).setBody(searchBody))
+        // 1st /v2/play returns 401 SESSION_REQUIRED
+        server.enqueue(MockResponse().setResponseCode(401).setBody("""{"error":"SESSION_REQUIRED"}"""))
+        // Session exchange returns fresh token
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"session":"v2_fresh_sess","expires":$futureExp}"""))
+        // 2nd /v2/play returns lossy source r1
+        server.enqueue(playGrant("r1", "aac", "/v2/lossy"))
+        // 3rd /v2/play with failed=r1 returns true FLAC source r2
+        server.enqueue(playGrant("r2", "flac", "/v2/real.flac"))
+        // Range probe returns HTTP 206 with Content-Range total size
+        server.enqueue(
+            flacHeaderResponse(sampleRateHz = 44_100, bitsPerSample = 16)
+                .addHeader("Content-Range", "bytes 0-41/28456789"),
+        )
+
+        var savedSession = "expired_tok"
+        var savedExpires = futureExp
+        val mutableConfig = object : CommunityLosslessConfig {
+            override suspend fun losslessEnabled(): Boolean = true
+            override suspend fun enabled(): Boolean = true
+            override suspend fun selectedBackend(): CommunityBackend = CommunityBackend.MONOCHROME
+            override suspend fun region(): String = "US"
+            override suspend fun customServerUrl(): String = ""
+            override suspend fun monochromeSessionToken(): String = savedSession
+            override suspend fun monochromeSessionExpiresSec(): Long = savedExpires
+            override suspend fun saveMonochromeSession(session: String, expiresSec: Long) {
+                savedSession = session
+                savedExpires = expiresSec
+            }
+            override suspend fun clearMonochromeSession() {
+                savedSession = ""
+                savedExpires = 0L
+            }
+        }
+
+        val baseUrl = server.url("").toString().trimEnd('/')
+        val source = CommunityLosslessSource(
+            httpClient = client,
+            config = mutableConfig,
+            rateLimiter = AggregatorRateLimiter(),
+            baseUrlOverrides = mapOf(CommunityBackend.MONOCHROME to baseUrl),
+            monochromeWebCheck = MonochromeWebCheck { _, _ -> "cf_v2_token" },
+            monochromeSessionEndpoint = "$baseUrl/session",
+            useMonochromeV2 = true,
+        )
+        val result = source.resolveForDownload(
+            TrackQuery(artist = "Ourson", title = "Places We've Never Been", durationMs = 212_000L),
+            requestedQuality = 27,
+        )
+
+        assertNotNull(result)
+        assertEquals("v2_fresh_sess", savedSession)
+        assertEquals(server.url("/v2/real.flac").toString(), result!!.url)
+        assertEquals(28_456_789L, result.contentLengthBytes)
+        assertEquals("Places We've Never Been", result.trackInfo?.album)
+        assertEquals(1, result.trackInfo?.trackNumber)
+        assertEquals("2024-06-07", result.trackInfo?.releaseDate)
+        val paths = List(server.requestCount) { server.takeRequest().path }
+        assertTrue(paths[0]!!.startsWith("/catalog/search?q="))
+        assertTrue(paths[1]!!.startsWith("/v2/play/x:iWbwIM9Wf5XAhEfC6tqChTCv0j31bzl61I7ZVZfahLE?q=lossless"))
+        assertEquals("/session", paths[2])
+        assertTrue(paths[4]!!.contains("failed=r1"))
+    }
 }

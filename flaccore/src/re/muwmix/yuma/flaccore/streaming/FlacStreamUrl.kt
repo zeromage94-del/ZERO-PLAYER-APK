@@ -10,6 +10,8 @@ data class FlacStreamUrl(
     val coverArtUrl: String? = null,
     val origin: String,
     val trackInfo: FlacTrackInfo? = null,
+    /** Tamanho total já confirmado em probe Range 206 (evita HEAD extra no download). */
+    val contentLengthBytes: Long? = null,
 )
 
 /** O que o catálogo da fonte diz da faixa escolhida, para as etiquetas do arquivo baixado. */

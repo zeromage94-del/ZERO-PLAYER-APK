@@ -118,7 +118,7 @@ private fun PlaybackCapsuleLayout(
             }
         }
 
-        if (state.isAvailable && state.playbackPosition > 0f) {
+        if (state.isAvailable) {
             Spacer(GlanceModifier.height(6.dp))
             WidgetProgressBar(state = state, palette = palette)
         }

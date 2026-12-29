@@ -108,6 +108,24 @@ class AggregatorRateLimiter {
             circuitBreakDurationMs = 10 * 60_000L,
             rateLimitTripsBreaker = false, // a Qobuz 429 = "slow down", not "broken"
         )
+        // Monochrome (api.jukebox.work) e servidores customizados: sem entrada aqui eles caiam
+        // no defaultConfig conservador de 0.125 req/s (1 faixa a cada 8 segundos) e circuit breaker de 30 min.
+        configs["community_monochrome"] = Config(
+            tokensPerSecond = 2.0,
+            burstCapacity = 6.0,
+            backoff429Ms = 30_000L,
+            circuitBreakAfter = 6,
+            circuitBreakDurationMs = 3 * 60_000L,
+            rateLimitTripsBreaker = false,
+        )
+        configs["community_custom"] = Config(
+            tokensPerSecond = 2.0,
+            burstCapacity = 6.0,
+            backoff429Ms = 30_000L,
+            circuitBreakAfter = 6,
+            circuitBreakDurationMs = 3 * 60_000L,
+            rateLimitTripsBreaker = false,
+        )
     }
 
     companion object {

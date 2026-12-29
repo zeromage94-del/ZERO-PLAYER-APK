@@ -79,33 +79,33 @@ const float LOOP_DISTANCE = 4.0;
 // ==========================================
 // SIMPLEX NOISE
 // ==========================================
-vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
-vec2 mod289(vec2 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
-vec3 permute(vec3 x) { return mod289(((x * 34.0) + 1.0) * x); }
+float3 mod289(float3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+float2 mod289(float2 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+float3 permute(float3 x) { return mod289(((x * 34.0) + 1.0) * x); }
 
-float snoise(vec2 v) {
-    const vec4 C = vec4(
+float snoise(float2 v) {
+    const float4 C = float4(
         0.211324865405187,
         0.366025403784439,
         -0.577350269189626,
         0.024390243902439
     );
 
-    vec2 i = floor(v + dot(v, C.yy));
-    vec2 x0 = v - i + dot(i, C.xx);
-    vec2 i1 = (x0.x > x0.y) ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+    float2 i = floor(v + dot(v, C.yy));
+    float2 x0 = v - i + dot(i, C.xx);
+    float2 i1 = (x0.x > x0.y) ? float2(1.0, 0.0) : float2(0.0, 1.0);
 
-    vec4 x12 = x0.xyxy + C.xxzz;
+    float4 x12 = x0.xyxy + C.xxzz;
     x12.xy -= i1;
     i = mod289(i);
 
-    vec3 p = permute(
-        permute(i.y + vec3(0.0, i1.y, 1.0))
-        + i.x + vec3(0.0, i1.x, 1.0)
+    float3 p = permute(
+        permute(i.y + float3(0.0, i1.y, 1.0))
+        + i.x + float3(0.0, i1.x, 1.0)
     );
 
-    vec3 m = max(
-        0.5 - vec3(
+    float3 m = max(
+        0.5 - float3(
             dot(x0, x0),
             dot(x12.xy, x12.xy),
             dot(x12.zw, x12.zw)
@@ -116,14 +116,14 @@ float snoise(vec2 v) {
     m = m * m;
     m = m * m;
 
-    vec3 x = 2.0 * fract(p * C.www) - 1.0;
-    vec3 h = abs(x) - 0.5;
-    vec3 ox = floor(x + 0.5);
-    vec3 a0 = x - ox;
+    float3 x = 2.0 * fract(p * C.www) - 1.0;
+    float3 h = abs(x) - 0.5;
+    float3 ox = floor(x + 0.5);
+    float3 a0 = x - ox;
 
     m *= 1.79284291400159 - 0.85373472095314 * (a0 * a0 + h * h);
 
-    vec3 g;
+    float3 g;
     g.x = a0.x * x0.x + h.x * x0.y;
     g.yz = a0.yz * x12.xz + h.yz * x12.yw;
 
@@ -133,7 +133,7 @@ float snoise(vec2 v) {
 // ==========================================
 // DOMAIN WARPING (Seamless Loop)
 // ==========================================
-vec2 warpedNoise(vec2 uv, float t) {
+float2 warpedNoise(float2 uv, float t) {
     float phase = fract(t / LOOP_DISTANCE);
     float blend = phase * phase * (3.0 - 2.0 * phase);
 
@@ -141,22 +141,22 @@ vec2 warpedNoise(vec2 uv, float t) {
     float offsetA = -phase * LOOP_DISTANCE;
     float offsetB = (1.0 - phase) * LOOP_DISTANCE;
 
-    vec2 qA = vec2(
-        snoise(uv * NOISE_SCALE + vec2(0.0, offsetA)),
-        snoise(uv * NOISE_SCALE + vec2(5.2, 1.3 + offsetA))
+    float2 qA = float2(
+        snoise(uv * NOISE_SCALE + float2(0.0, offsetA)),
+        snoise(uv * NOISE_SCALE + float2(5.2, 1.3 + offsetA))
     );
-    vec2 qB = vec2(
-        snoise(uv * NOISE_SCALE + vec2(0.0, offsetB)),
-        snoise(uv * NOISE_SCALE + vec2(5.2, 1.3 + offsetB))
+    float2 qB = float2(
+        snoise(uv * NOISE_SCALE + float2(0.0, offsetB)),
+        snoise(uv * NOISE_SCALE + float2(5.2, 1.3 + offsetB))
     );
 
-    vec2 rA = vec2(
-        snoise(uv * NOISE_DETAIL + NOISE_WARP * qA + vec2(1.7, 9.2 + offsetA * 0.7)),
-        snoise(uv * NOISE_DETAIL + NOISE_WARP * qA + vec2(8.3, 2.8 + offsetA * 0.6))
+    float2 rA = float2(
+        snoise(uv * NOISE_DETAIL + NOISE_WARP * qA + float2(1.7, 9.2 + offsetA * 0.7)),
+        snoise(uv * NOISE_DETAIL + NOISE_WARP * qA + float2(8.3, 2.8 + offsetA * 0.6))
     );
-    vec2 rB = vec2(
-        snoise(uv * NOISE_DETAIL + NOISE_WARP * qB + vec2(1.7, 9.2 + offsetB * 0.7)),
-        snoise(uv * NOISE_DETAIL + NOISE_WARP * qB + vec2(8.3, 2.8 + offsetB * 0.6))
+    float2 rB = float2(
+        snoise(uv * NOISE_DETAIL + NOISE_WARP * qB + float2(1.7, 9.2 + offsetB * 0.7)),
+        snoise(uv * NOISE_DETAIL + NOISE_WARP * qB + float2(8.3, 2.8 + offsetB * 0.6))
     );
 
     return mix(rA, rB, blend);
@@ -166,30 +166,30 @@ vec2 warpedNoise(vec2 uv, float t) {
 // MAIN SHADER
 // ==========================================
 half4 main(float2 fragCoord) {
-    vec2 uv = fragCoord / resolution;
+    float2 uv = fragCoord / resolution;
 
     // Distortion vector
-    vec2 warp = warpedNoise(uv, time);
+    float2 warp = warpedNoise(uv, time);
 
     // Warped glow dome coordinates
-    vec2 domeUv = (uv - GLOW_CENTER) + warp * WARP_AMOUNT;
+    float2 domeUv = (uv - GLOW_CENTER) + warp * WARP_AMOUNT;
 
     // Broad soft elliptical Gaussian falloff
-    float d = length(domeUv * vec2(GLOW_WIDTH, GLOW_HEIGHT));
+    float d = length(domeUv * float2(GLOW_WIDTH, GLOW_HEIGHT));
     float edge = exp(-GLOW_FALLOFF * d * d) * OPACITY;
 
     // Bottom edge fade-out (edge0 < edge1 para evitar UB no compilador SPIR-V/AdrenoVK)
     float bottomFade = 1.0 - smoothstep(FADE_START, FADE_END, uv.y);
 
     // Dithering
-    float dither = (fract(dot(fragCoord, vec2(0.7548776662, 0.5698402909))) - 0.5) / 255.0;
+    float dither = (fract(dot(fragCoord, float2(0.7548776662, 0.5698402909))) - 0.5) / 255.0;
 
     float rawAlpha = edge * bottomFade;
     float alpha = clamp(rawAlpha + (rawAlpha > 0.01 ? dither : 0.0), 0.0, 1.0);
 
     float3 color;
     if (hasAvatar > 0.5) {
-        vec2 sampleUv = clamp((domeUv * 0.85) + 0.5, 0.0, 1.0);
+        float2 sampleUv = clamp((domeUv * 0.85) + 0.5, 0.0, 1.0);
         color = float3(avatarTex.eval(sampleUv * resolution).rgb) + dither;
     } else {
         color = float3(baseColor.rgb);

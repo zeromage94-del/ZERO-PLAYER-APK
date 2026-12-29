@@ -2006,6 +2006,10 @@ class MusicService :
 
     fun updateWidget() = widgetUpdater.update()
 
+    override fun updateWidgetImmediate() {
+        if (::widgetUpdater.isInitialized) widgetUpdater.updateImmediate()
+    }
+
     inner class MusicBinder : Binder() {
         val service: MusicService get() = this@MusicService
     }

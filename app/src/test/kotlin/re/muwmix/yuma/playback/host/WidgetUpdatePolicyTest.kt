@@ -72,22 +72,42 @@ class WidgetUpdatePolicyTest {
         }
 
     @Test
+    fun requestImmediateBypassesDebounceWithoutInterruptingRunningPush() =
+        runTest {
+            var pushes = 0
+            val queue = WidgetUpdateQueue(this, debounceMs = 250) { pushes++ }
+
+            queue.request()
+            advanceTimeBy(10)
+            runCurrent()
+            assertEquals(0, pushes)
+
+            queue.requestImmediate()
+            runCurrent()
+            assertEquals(1, pushes)
+            advanceUntilIdle()
+            assertEquals(1, pushes)
+        }
+
+    @Test
     fun progressIsOnlySentWhenSomeoneCanSeeItMove() {
         assertTrue(shouldPushWidgetProgress(installed = true, interactive = true, shown = 0.10f, current = 0.15f))
+        assertTrue(shouldPushWidgetProgress(installed = true, interactive = true, shown = 0.10f, current = 0.106f))
         assertFalse(shouldPushWidgetProgress(installed = false, interactive = true, shown = 0.10f, current = 0.15f))
         assertFalse(shouldPushWidgetProgress(installed = true, interactive = false, shown = 0.10f, current = 0.15f))
-        assertFalse(shouldPushWidgetProgress(installed = true, interactive = true, shown = 0.10f, current = 0.105f))
-        assertTrue(WIDGET_PROGRESS_INTERVAL_MS >= 15_000L)
+        assertFalse(shouldPushWidgetProgress(installed = true, interactive = true, shown = 0.10f, current = 0.102f))
+        assertTrue(WIDGET_PROGRESS_INTERVAL_MS in 2_000L..5_000L)
+        assertTrue(WIDGET_UPDATE_DEBOUNCE_MS <= 100L)
     }
 
     @Test
     fun coversAreReducedForThePalette() {
-        for ((width, height) in listOf(1 to 1, 128 to 128, 129 to 10, 512 to 512, 3000 to 1200, 0 to 0)) {
+        for ((width, height) in listOf(1 to 1, 96 to 96, 128 to 128, 129 to 10, 512 to 512, 3000 to 1200, 0 to 0)) {
             val sample = paletteSampleSize(width, height)
-            assertTrue("$width x $height", maxOf(width, height) / sample <= 128)
+            assertTrue("$width x $height", maxOf(width, height) / sample <= 96)
         }
-        assertEquals(1, paletteSampleSize(128, 128))
-        assertEquals(4, paletteSampleSize(512, 512))
+        assertEquals(1, paletteSampleSize(96, 96))
+        assertEquals(8, paletteSampleSize(512, 512))
     }
 
     @Test
@@ -101,7 +121,9 @@ class WidgetUpdatePolicyTest {
                     if (uri == "missing") null else WidgetCover(temp.root.resolve(uri).apply { writeText("x") }, dominantColor = 1)
                 }
 
+            assertNull(cache.peek("a"))
             val first = cache.get("a")
+            assertEquals(first, cache.peek("a"))
             assertEquals(first, cache.get("a"))
             assertEquals(listOf("a"), loads)
 

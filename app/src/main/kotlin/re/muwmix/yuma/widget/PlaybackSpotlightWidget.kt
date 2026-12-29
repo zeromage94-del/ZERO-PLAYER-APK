@@ -173,7 +173,7 @@ private fun PlaybackSpotlightOverlay(
                     }
                 }
 
-                if (state.isAvailable && state.playbackPosition > 0f) {
+                if (state.isAvailable) {
                     Spacer(GlanceModifier.height(7.dp))
                     WidgetProgressBar(state = state, palette = palette)
                 }

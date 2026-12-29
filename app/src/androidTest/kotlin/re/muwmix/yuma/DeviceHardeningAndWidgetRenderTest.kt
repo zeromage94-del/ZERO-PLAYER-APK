@@ -51,13 +51,13 @@ class DeviceHardeningAndWidgetRenderTest {
         val pm = context.packageManager
         val pkgInfo = pm.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS or PackageManager.GET_RECEIVERS)
         val permissions = pkgInfo.requestedPermissions?.toSet().orEmpty()
-        assertFalse(
-            "REQUEST_INSTALL_PACKAGES must not be declared",
+        assertTrue(
+            "REQUEST_INSTALL_PACKAGES must be declared for in-app updates",
             permissions.contains("android.permission.REQUEST_INSTALL_PACKAGES"),
         )
         val receiverNames = pkgInfo.receivers?.map { it.name }.orEmpty()
-        assertFalse(
-            "AppUpdateInstallReceiver must not be registered",
+        assertTrue(
+            "AppUpdateInstallReceiver must be registered for PackageInstaller updates",
             receiverNames.any { it.endsWith("AppUpdateInstallReceiver") },
         )
 

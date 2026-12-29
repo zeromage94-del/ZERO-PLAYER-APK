@@ -15,6 +15,8 @@ import re.muwmix.yuma.innertube.models.WatchEndpoint
 object YouTubeLyricsProvider : LyricsProvider {
     override val name = "YouTube Music"
 
+    private val youtubeVideoIdRegex = Regex("^[A-Za-z0-9_-]{11}$")
+
     override fun isEnabled(context: Context) = true
 
     override suspend fun getLyrics(
@@ -25,6 +27,10 @@ object YouTubeLyricsProvider : LyricsProvider {
         duration: Int,
     ): Result<String> =
         runCatching {
+            // Evita chamar YouTube.next() com IDs Spotify (`spotify:...`) ou locais (`local_...`).
+            if (!youtubeVideoIdRegex.matches(id)) {
+                throw IllegalStateException("Lyrics unavailable (non-YouTube id)")
+            }
             val nextResult = YouTube.next(WatchEndpoint(videoId = id)).getOrThrow()
             YouTube
                 .lyrics(

@@ -41,6 +41,7 @@ class CommunityStreamResolver(
             coverArtUrl = resolved.coverArtUrl?.takeIf(String::isNotBlank),
             origin = "$ORIGIN_PREFIX:${resolved.backend.id}",
             trackInfo = resolved.trackInfo,
+            contentLengthBytes = resolved.contentLengthBytes,
         )
     }
 

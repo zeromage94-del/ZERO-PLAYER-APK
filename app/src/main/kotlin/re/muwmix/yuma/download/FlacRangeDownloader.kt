@@ -73,10 +73,11 @@ internal class FlacRangeDownloader(
         tmp: File,
         resumeFingerprint: String,
         titleForLog: String = "",
+        knownContentLength: Long? = null,
     ): TransferResult {
         val metaFile = ParallelRangeState.metaFileFor(tmp)
         if (!tmp.exists() || tmp.length() == 0L || metaFile.exists()) {
-            tryParallelRangeDownload(streamUrl, tmp, resumeFingerprint, titleForLog)?.let { return it }
+            tryParallelRangeDownload(streamUrl, tmp, resumeFingerprint, titleForLog, knownContentLength)?.let { return it }
             if (metaFile.exists()) ParallelRangeState.deleteTempAndMeta(tmp)
         }
         if (tmp.exists() && LinearResume.resumableTotal(tmp, resumeFingerprint) == null) {
@@ -179,41 +180,46 @@ internal class FlacRangeDownloader(
         tmp: File,
         resumeFingerprint: String,
         titleForLog: String = "",
+        knownContentLength: Long? = null,
     ): TransferResult? {
         val metaFile = ParallelRangeState.metaFileFor(tmp)
-        val headReq =
-            Request.Builder()
-                .url(streamUrl)
-                .head()
-                .header("User-Agent", DOWNLOAD_USER_AGENT)
-                .build()
         val totalBytes: Long =
-            try {
-                httpClient.executeCancellable(headReq) { resp ->
-                    // Um link assinado só para GET responde 403 ao HEAD e entrega o arquivo normalmente: quem decide é o
-                    // GET do modo linear. Desistir aqui fazia falhar o download de uma música que estava tocando.
-                    if (resp.code == HttpURLConnection.HTTP_FORBIDDEN) return@executeCancellable -1L
-                    if (resp.code in TERMINAL_HTTP_STATUS) {
-                        throw TerminalHttpException(resp.code)
+            if (knownContentLength != null && knownContentLength > 0L) {
+                if (knownContentLength >= parallelMinBytes) knownContentLength else -1L
+            } else {
+                val headReq =
+                    Request.Builder()
+                        .url(streamUrl)
+                        .head()
+                        .header("User-Agent", DOWNLOAD_USER_AGENT)
+                        .build()
+                try {
+                    httpClient.executeCancellable(headReq) { resp ->
+                        // Um link assinado só para GET responde 403 ao HEAD e entrega o arquivo normalmente: quem decide é o
+                        // GET do modo linear. Desistir aqui fazia falhar o download de uma música que estava tocando.
+                        if (resp.code == HttpURLConnection.HTTP_FORBIDDEN) return@executeCancellable -1L
+                        if (resp.code in TERMINAL_HTTP_STATUS) {
+                            throw TerminalHttpException(resp.code)
+                        }
+                        if (resp.code in RETRYABLE_STATUS) throw IOException("HEAD HTTP ${resp.code}")
+                        if (!resp.isSuccessful) return@executeCancellable -1L
+                        val acceptRanges = resp.header("Accept-Ranges").orEmpty()
+                        val len = resp.header("Content-Length")?.toLongOrNull() ?: -1L
+                        if (acceptRanges.contains("bytes", ignoreCase = true) && len >= parallelMinBytes) len else -1L
                     }
-                    if (resp.code in RETRYABLE_STATUS) throw IOException("HEAD HTTP ${resp.code}")
-                    if (!resp.isSuccessful) return@executeCancellable -1L
-                    val acceptRanges = resp.header("Accept-Ranges").orEmpty()
-                    val len = resp.header("Content-Length")?.toLongOrNull() ?: -1L
-                    if (acceptRanges.contains("bytes", ignoreCase = true) && len >= parallelMinBytes) len else -1L
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: TerminalHttpException) {
+                    ParallelRangeState.deleteTempAndMeta(tmp)
+                    return TransferResult(Outcome.FAIL, lastHttpError = e.code)
+                } catch (e: IOException) {
+                    if (metaFile.exists() && tmp.exists()) {
+                        Timber.tag(LOG_TAG).i("HEAD falhou (%s); parcial preservado", e.message.orEmpty())
+                        onLimiterReport(false)
+                        return TransferResult(Outcome.RETRY, lastHttpError = 0)
+                    }
+                    -1L
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: TerminalHttpException) {
-                ParallelRangeState.deleteTempAndMeta(tmp)
-                return TransferResult(Outcome.FAIL, lastHttpError = e.code)
-            } catch (e: IOException) {
-                if (metaFile.exists() && tmp.exists()) {
-                    Timber.tag(LOG_TAG).i("HEAD falhou (%s); parcial preservado", e.message.orEmpty())
-                    onLimiterReport(false)
-                    return TransferResult(Outcome.RETRY, lastHttpError = 0)
-                }
-                -1L
             }
         if (totalBytes < parallelMinBytes) {
             if (metaFile.exists()) ParallelRangeState.deleteTempAndMeta(tmp)

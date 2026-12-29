@@ -2,10 +2,15 @@ package re.muwmix.yuma.flaccore.community
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -44,11 +49,13 @@ data class CommunityResolvedStream(
     val trackInfo: FlacTrackInfo? = null,
     /** Até quando o servidor disse que o link vale; null quando ele não disse. */
     val expiresAtMs: Long? = null,
+    /** Tamanho total confirmado via HTTP 206 Content-Range (pula HEAD no motor de download). */
+    val contentLengthBytes: Long? = null,
 )
 
 /**
  * Motor comunitário lossless sem conta própria, reunindo:
- * - Monochrome (5 espelhos oficiais com sessão via verificação web)
+ * - Monochrome (API oficial v2 em api.jukebox.work + failover legado com sessão via verificação web)
  * - Servidores customizados (Monochrome Relay v2, Echo lossless-extension ou Qobuz-DL próprio)
  *
  * Mantém circuit breaker / cooldown automático por backend após 403/captcha/429/5xx, usa o mesmo
@@ -64,6 +71,7 @@ class CommunityLosslessSource(
     private val monochromeSessionEndpoint: String = MONOCHROME_SESSION_ENDPOINT,
     private val monochromePlayUrl: String? =
         MONOCHROME_PLAY_URL.takeUnless { baseUrlOverrides.containsKey(CommunityBackend.MONOCHROME) },
+    private val useMonochromeV2: Boolean = !baseUrlOverrides.containsKey(CommunityBackend.MONOCHROME),
 ) {
     private val logger = FlacLogger(TAG)
     private val json = sharedJson
@@ -282,7 +290,7 @@ class CommunityLosslessSource(
      * `/search` -> `data` + `/s/{id}?q=flac`) e Echo lossless-extension (`/search` -> `tracks` + `/stream/{id}`)
      * numa única chamada `/search` por URL.
      */
-    private fun resolveRelayOrEchoCustom(
+    private suspend fun resolveRelayOrEchoCustom(
         client: OkHttpClient,
         baseUrl: String,
         query: TrackQuery,
@@ -380,15 +388,15 @@ class CommunityLosslessSource(
                 .header("X-Relay-Client", "relay/2")
                 .header("Range", "bytes=0-41")
                 .build()
-            return runCatching {
-                val call = client.newCall(probeReq)
-                call.execute().use { resp ->
-                    if (!resp.isSuccessful) return@use null
-                    val streamLink = resp.header("X-Relay-Stream")?.takeIf { it.startsWith("$origin/") } ?: return@use null
+            return try {
+                executeCancellable(client, probeReq) { resp, call ->
+                    if (!resp.isSuccessful) return@executeCancellable null
+                    val streamLink = resp.header("X-Relay-Stream")?.takeIf { it.startsWith("$origin/") } ?: return@executeCancellable null
+                    val totalBytes = parseContentLengthFromProbe(resp.code, resp.header("Content-Range"))
                     val head = readPrefixBytes(resp.body, 42)
                     if (resp.code == 200) call.cancel()
                     if (wants320) {
-                        val lossyCodec = sniffLossyAudioCodec(head) ?: return@use null
+                        val lossyCodec = sniffLossyAudioCodec(head) ?: return@executeCancellable null
                         CommunityResolvedStream(
                             backend = CommunityBackend.CUSTOM,
                             url = streamLink,
@@ -399,9 +407,10 @@ class CommunityLosslessSource(
                             coverArtUrl = track.coverArtUrl,
                             sourceTrackId = track.id,
                             trackInfo = track.trackInfo,
+                            contentLengthBytes = totalBytes,
                         )
                     } else {
-                        val flacInfo = FlacStreamHeaderInfo.parse(head) ?: return@use null
+                        val flacInfo = FlacStreamHeaderInfo.parse(head) ?: return@executeCancellable null
                         CommunityResolvedStream(
                             backend = CommunityBackend.CUSTOM,
                             url = streamLink,
@@ -412,10 +421,15 @@ class CommunityLosslessSource(
                             coverArtUrl = track.coverArtUrl,
                             sourceTrackId = track.id,
                             trackInfo = track.trackInfo,
+                            contentLengthBytes = totalBytes,
                         )
                     }
                 }
-            }.getOrNull()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
         }
 
         val streamReqUrl = "$baseUrl/stream/${track.id}".toHttpUrlOrNull()
@@ -447,7 +461,7 @@ class CommunityLosslessSource(
         )
     }
 
-    private fun resolveQobuzDlStyle(
+    private suspend fun resolveQobuzDlStyle(
         client: OkHttpClient,
         backend: CommunityBackend,
         baseUrl: String,
@@ -534,19 +548,37 @@ class CommunityLosslessSource(
         baseUrl: String,
         query: TrackQuery,
     ): CommunityResolvedStream? {
+        if (useMonochromeV2) {
+            val v2Root = baseUrlOverrides[CommunityBackend.MONOCHROME]?.let(::sanitizeBaseUrl) ?: MONOCHROME_API_ROOT
+            val now = clockMs()
+            val v2Blocked = (monochromeMirrorCooldownUntilMs[v2Root] ?: 0L) > now
+            if (!v2Blocked) {
+                when (val v2 = resolveMonochromeV2(client, v2Root, query)) {
+                    is MonochromeV2Result.Found -> return v2.stream
+                    MonochromeV2Result.NotAvailable -> return null
+                    is MonochromeV2Result.Unanswered -> {
+                        if (baseUrlOverrides.containsKey(CommunityBackend.MONOCHROME) || !v2.shouldTryLegacy) {
+                            throw BackendUnansweredException(v2.reason)
+                        }
+                        logger.w("monochrome v2 ($v2Root) unavailable (${v2.reason}); falling back to legacy mirrors")
+                    }
+                }
+            } else if (baseUrlOverrides.containsKey(CommunityBackend.MONOCHROME)) {
+                throw BackendUnansweredException("monochrome v2 in cooldown")
+            }
+        }
+
         val allMirrors =
             if (baseUrlOverrides.containsKey(CommunityBackend.MONOCHROME)) {
                 parseCustomServerUrls(baseUrl).ifEmpty { listOfNotNull(sanitizeBaseUrl(baseUrl)) }
             } else {
-                MONOCHROME_MIRROR_URLS
+                MONOCHROME_LEGACY_MIRROR_URLS
             }
         if (allMirrors.isEmpty()) return null
 
         val now = clockMs()
         val healthyRaw = allMirrors.filter { (monochromeMirrorCooldownUntilMs[it] ?: 0L) <= now }
             .ifEmpty { allMirrors }
-        // Round-robin entre os 5 nós saudáveis: com downloads paralelos (2x), cada worker atinge
-        // um espelho diferente reduzindo 429 e mantendo failover imediato para os demais.
         val healthyMirrors =
             if (healthyRaw.size > 1) {
                 val offset = Math.floorMod(monochromeMirrorCursor.getAndIncrement(), healthyRaw.size)
@@ -555,8 +587,6 @@ class CommunityLosslessSource(
                 healthyRaw
             }
 
-        // 1) Busca no catálogo usando o primeiro nó saudável; se um nó falhar (429/5xx/rede),
-        // entra em cooldown individual e faz failover imediato para o próximo espelho.
         var matchedTrack: CandidateTrack? = null
         var searchMirror: String? = null
         for (mirror in healthyMirrors) {
@@ -578,35 +608,7 @@ class CommunityLosslessSource(
                         val root = executeMonochromeSearchJson(client, req)
                         mirrorRespondedOk = true
                         val items = root.optArray("tracks") ?: return@findCandidate emptyList()
-                        items.mapNotNull { elem ->
-                            val obj = elem as? JsonObject ?: return@mapNotNull null
-                            if (obj.optBoolean("playable") == false) return@mapNotNull null
-                            val id = obj.optString("trackId") ?: obj.optString("id") ?: return@mapNotNull null
-                            if (!SAFE_TRACK_ID_REGEX.matches(id)) return@mapNotNull null
-                            val title = obj.optString("title")?.trim()?.takeIf(String::isNotEmpty) ?: return@mapNotNull null
-                            val artists = obj.optArray("artistNames")
-                                ?.mapNotNull { (it as? JsonPrimitive)?.content?.takeIf(String::isNotBlank) }
-                                ?.joinToString(", ")
-                                .orEmpty()
-                            val durationSec = obj.optInt("duration")?.let { raw -> if (raw > 3600) raw / 1000 else raw } ?: 0
-                            val cover = obj.optString("artwork") ?: obj.optString("cover")
-                            ParsedCandidate(
-                                id = id,
-                                title = title,
-                                version = null,
-                                artist = artists,
-                                isrc = obj.optString("isrc"),
-                                durationSec = durationSec,
-                                streamable = true,
-                                bitDepth = 16,
-                                samplingRateKhz = 44.1,
-                                coverArtUrl = cover,
-                                trackInfo = FlacTrackInfo(
-                                    album = obj.optString("albumTitle") ?: obj.optString("releaseTitle") ?: obj.optString("album"),
-                                    isrc = obj.optString("isrc"),
-                                ),
-                            )
-                        }
+                        parseMonochromeTrackItems(items)
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -622,7 +624,6 @@ class CommunityLosslessSource(
                 break
             }
             if (mirrorRespondedOk) {
-                // Todos os 5 nós espelham o mesmo catálogo Monochrome: resposta 200 sem match = faixa ausente.
                 return null
             }
         }
@@ -634,7 +635,7 @@ class CommunityLosslessSource(
                 if (m != searchMirror) add(m)
             }
         }
-        val isProtectedMonochromeHost = orderedStreamMirrors.any { it.contains("monochrome.st", ignoreCase = true) }
+        val isProtectedMonochromeHost = orderedStreamMirrors.any(::isProtectedMonochromeHost)
         var sessionToken = if (isProtectedMonochromeHost) {
             ensureMonochromeSession() ?: throw BackendUnansweredException("no monochrome session")
         } else {
@@ -643,13 +644,12 @@ class CommunityLosslessSource(
         var refreshedSessionOnce = false
         var askedOtherSources = false
 
-        // 2) Abre o stream FLAC com probe Range: bytes=0-41, rotacionando automaticamente entre os espelhos
-        // em caso de 429/5xx/erro de rede e reutilizando a mesma sessão ?s=.
         for (mirror in orderedStreamMirrors) {
             var attempt = 0
             while (attempt < 2) {
-                val streamUrl = "$mirror/track/${track.id}".toHttpUrlOrNull()
+                val streamUrl = "$mirror/track/".toHttpUrlOrNull()
                     ?.newBuilder()
+                    ?.addPathSegment(track.id)
                     ?.apply { if (!sessionToken.isNullOrBlank()) addQueryParameter("s", sessionToken) }
                     ?.build()
                     ?.toString()
@@ -662,20 +662,25 @@ class CommunityLosslessSource(
                     .header("User-Agent", DESKTOP_USER_AGENT)
                     .header("Range", "bytes=0-41")
                     .build()
-                val probe = runCatching {
-                    val call = client.newCall(headReq)
-                    call.execute().use { resp ->
-                        val retryAfter = resp.header("Retry-After")?.toLongOrNull()
-                        val contentType = resp.header("Content-Type").orEmpty()
-                        val head =
-                            if (resp.isSuccessful) {
-                                readPrefixBytes(resp.body, 42).also { if (resp.code == 200) call.cancel() }
-                            } else {
-                                null
-                            }
-                        MonochromeProbeResponse(resp.code, retryAfter, contentType, head)
+                val probe =
+                    try {
+                        executeCancellable(client, headReq) { resp, call ->
+                            val retryAfter = resp.header("Retry-After")?.toLongOrNull()
+                            val contentType = resp.header("Content-Type").orEmpty()
+                            val totalBytes = parseContentLengthFromProbe(resp.code, resp.header("Content-Range"))
+                            val head =
+                                if (resp.isSuccessful) {
+                                    readPrefixBytes(resp.body, 42).also { if (resp.code == 200) call.cancel() }
+                                } else {
+                                    null
+                                }
+                            MonochromeProbeResponse(resp.code, retryAfter, contentType, head, totalBytes)
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        null
                     }
-                }.getOrNull()
                 if (probe == null) {
                     monochromeMirrorCooldownUntilMs[mirror] = clockMs() + MONOCHROME_MIRROR_COOLDOWN_MS
                     logger.w("monochrome stream mirror $mirror unreachable; trying next mirror")
@@ -707,8 +712,6 @@ class CommunityLosslessSource(
                                 "(ct=${probe.contentType.ifBlank { "?" }}, len=${headBytes.size}, magic=$magic)",
                         )
                         if (probe.contentType.startsWith("audio/", ignoreCase = true)) {
-                            // O espelho está bem: ele só tem esta faixa com perda (AAC). Os cinco repetem a mesma fonte,
-                            // então pergunta-se à rota que sabe trocar de fonte.
                             if (!askedOtherSources) {
                                 askedOtherSources = true
                                 playFromOtherSources(client, track, query, sessionToken)?.let { return it }
@@ -729,6 +732,7 @@ class CommunityLosslessSource(
                         coverArtUrl = track.coverArtUrl,
                         sourceTrackId = track.id,
                         trackInfo = track.trackInfo,
+                        contentLengthBytes = probe.contentLengthBytes,
                     )
                 }
                 if (code == 401 && attempt == 0 && !refreshedSessionOnce) {
@@ -757,11 +761,214 @@ class CommunityLosslessSource(
     }
 
     /**
+     * Protocolo oficial atual do Monochrome (`api.jukebox.work`):
+     * 1. `GET /catalog/search?q=...` (retorna IDs `x:...`, ISRC, duração e metadados completos);
+     * 2. `GET /v2/play/{trackId}?q=lossless&s={session}` com retry `&failed={rid}` em até 3 fontes
+     *    e refresh automático de sessão em HTTP 401 / `SESSION_REQUIRED`.
+     */
+    private suspend fun resolveMonochromeV2(
+        client: OkHttpClient,
+        v2Root: String,
+        query: TrackQuery,
+    ): MonochromeV2Result {
+        var searchRespondedOk = false
+        val matchedTrack =
+            try {
+                findCandidate(CommunityBackend.MONOCHROME, query) { term ->
+                    val url = "$v2Root/catalog/search".toHttpUrlOrNull()
+                        ?.newBuilder()
+                        ?.addQueryParameter("q", term)
+                        ?.build()
+                        ?: return@findCandidate emptyList()
+                    val req = Request.Builder()
+                        .url(url)
+                        .get()
+                        .header("Accept", "application/json")
+                        .header("User-Agent", DESKTOP_USER_AGENT)
+                        .build()
+                    val root = executeMonochromeSearchJson(client, req)
+                    searchRespondedOk = true
+                    val items = root.optArray("tracks") ?: return@findCandidate emptyList()
+                    parseMonochromeTrackItems(items)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                monochromeMirrorCooldownUntilMs[v2Root] = clockMs() + MONOCHROME_MIRROR_COOLDOWN_MS
+                logger.w("monochrome v2 search failed on $v2Root (${e.message})")
+                return MonochromeV2Result.Unanswered("monochrome v2 search failed: ${e.message}", shouldTryLegacy = true)
+            }
+
+        val track = matchedTrack ?: return if (searchRespondedOk) {
+            MonochromeV2Result.NotAvailable
+        } else {
+            MonochromeV2Result.Unanswered("monochrome v2 search produced no response", shouldTryLegacy = true)
+        }
+
+        monochromeMirrorCooldownUntilMs.remove(v2Root)
+        val isProtected = isProtectedMonochromeHost(v2Root)
+        var sessionToken = if (isProtected) {
+            ensureMonochromeSession() ?: return MonochromeV2Result.Unanswered("no monochrome session", shouldTryLegacy = false)
+        } else {
+            activeMonochromeSession()
+        }
+
+        var failedGrant: String? = null
+        var refreshedSessionOnce = false
+        var sourceIndex = 0
+        while (sourceIndex < MONOCHROME_PLAY_SOURCES) {
+            val url = "$v2Root/v2/play/".toHttpUrlOrNull()
+                ?.newBuilder()
+                ?.addPathSegment(track.id)
+                ?.addQueryParameter("q", "lossless")
+                ?.apply {
+                    failedGrant?.let { addQueryParameter("failed", it) }
+                    if (!sessionToken.isNullOrBlank()) addQueryParameter("s", sessionToken)
+                }
+                ?.build()
+                ?: return MonochromeV2Result.Unanswered("invalid monochrome v2 play url", shouldTryLegacy = false)
+            val request = Request.Builder()
+                .url(url)
+                .get()
+                .header("Accept", "application/json")
+                .header("User-Agent", DESKTOP_USER_AGENT)
+                .build()
+
+            val playResponse =
+                try {
+                    executeCancellable(client, request) { resp, _ ->
+                        val retryAfterSec = resp.header("Retry-After")?.toLongOrNull()
+                        val bodyText = resp.body.string()
+                        val obj = runCatching { json.parseToJsonElement(bodyText).jsonObject }.getOrNull()
+                        Triple(resp.code, retryAfterSec, obj)
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: IOException) {
+                    monochromeMirrorCooldownUntilMs[v2Root] = clockMs() + MONOCHROME_MIRROR_COOLDOWN_MS
+                    logger.w("monochrome v2 play unreachable for '${query.title}' (${e.javaClass.simpleName})")
+                    return MonochromeV2Result.Unanswered("monochrome v2 play unreachable", shouldTryLegacy = true)
+                }
+
+            val (code, retryAfterSec, grant) = playResponse
+            val errorCode = grant?.optString("error").orEmpty()
+            if (code == 401 || errorCode.equals("SESSION_REQUIRED", ignoreCase = true)) {
+                if (!refreshedSessionOnce) {
+                    refreshedSessionOnce = true
+                    logger.w("monochrome v2 returned 401/SESSION_REQUIRED for '${query.title}'; refreshing session")
+                    config.clearMonochromeSession()
+                    sessionToken = ensureMonochromeSession(forceRefresh = true)
+                        ?: return MonochromeV2Result.Unanswered("no monochrome session", shouldTryLegacy = false)
+                    continue
+                }
+                return MonochromeV2Result.Unanswered("monochrome session rejected (401)", shouldTryLegacy = false)
+            }
+            if (code == 404 || errorCode.equals("NOT_AVAILABLE", ignoreCase = true)) {
+                logger.i("monochrome v2 has no lossless stream for '${query.title}' (HTTP $code ${errorCode.ifBlank { "NOT_AVAILABLE" }})")
+                return MonochromeV2Result.NotAvailable
+            }
+            if (code == 429 || errorCode.equals("RATE_LIMITED", ignoreCase = true)) {
+                val backoffSec = (retryAfterSec ?: grant?.optInt("retryAfter")?.toLong() ?: 15L).coerceIn(5L, 180L)
+                rateLimiter.reportRateLimited(rateLimitKey(CommunityBackend.MONOCHROME), backoffSec * 1000L)
+                logger.w("monochrome v2 rate limited for '${query.title}' (retryAfter=${backoffSec}s)")
+                return MonochromeV2Result.Unanswered("monochrome v2 rate limited", shouldTryLegacy = false)
+            }
+            if (code !in 200..299 || grant == null) {
+                monochromeMirrorCooldownUntilMs[v2Root] = clockMs() + MONOCHROME_MIRROR_COOLDOWN_MS
+                logger.w("monochrome v2 play returned HTTP $code (${errorCode.ifBlank { "?" }}) for '${query.title}'")
+                return MonochromeV2Result.Unanswered("monochrome v2 HTTP $code", shouldTryLegacy = true)
+            }
+
+            val streamUrl = grant.optString("url")?.takeIf(::isAllowedStreamUrl)
+            val format = grant.optString("format").orEmpty()
+            val saysLossy = grant.optBoolean("lossless") == false ||
+                (format.isNotBlank() && !format.contains("flac", ignoreCase = true))
+            val probe = streamUrl?.takeUnless { saysLossy }?.let { probeFlacHeader(client, it) }
+            if (streamUrl != null && probe != null) {
+                monochromeMirrorCooldownUntilMs.remove(v2Root)
+                logger.i("monochrome v2 served '${query.title}' in FLAC (source ${sourceIndex + 1})")
+                return MonochromeV2Result.Found(
+                    CommunityResolvedStream(
+                        backend = CommunityBackend.MONOCHROME,
+                        url = streamUrl,
+                        codec = "flac",
+                        bitDepth = probe.header.bitsPerSample,
+                        sampleRateHz = probe.header.sampleRateHz,
+                        confidence = track.confidence,
+                        coverArtUrl = track.coverArtUrl,
+                        sourceTrackId = track.id,
+                        trackInfo = track.trackInfo,
+                        expiresAtMs = (grant["exp"] as? JsonPrimitive)?.content?.toLongOrNull()?.takeIf { sec -> sec > 0L }?.times(1000L),
+                        contentLengthBytes = probe.contentLengthBytes,
+                    ),
+                )
+            }
+
+            logger.w(
+                "monochrome v2 has no FLAC for '${query.title}' in source ${sourceIndex + 1} (format=${format.ifBlank { "?" }})",
+            )
+            val grantId = grant.optString("rid")?.takeIf(String::isNotBlank)
+            if (grantId == null || grantId == failedGrant) break
+            failedGrant = grantId
+            sourceIndex++
+        }
+        return MonochromeV2Result.NotAvailable
+    }
+
+    private fun parseMonochromeTrackItems(items: JsonArray): List<ParsedCandidate> =
+        items.mapNotNull { elem ->
+            val obj = elem as? JsonObject ?: return@mapNotNull null
+            if (obj.optBoolean("playable") == false) return@mapNotNull null
+            val id = obj.optString("trackId") ?: obj.optString("id") ?: return@mapNotNull null
+            if (!SAFE_TRACK_ID_REGEX.matches(id)) return@mapNotNull null
+            val title = obj.optString("title")?.trim()?.takeIf(String::isNotEmpty) ?: return@mapNotNull null
+            val artists =
+                obj.optArray("artistNames")
+                    ?.mapNotNull { (it as? JsonPrimitive)?.content?.takeIf(String::isNotBlank) }
+                    ?.takeIf { it.isNotEmpty() }
+                    ?.joinToString(", ")
+                    ?: obj.optArray("artists")
+                        ?.mapNotNull { a ->
+                            val ao = a as? JsonObject ?: return@mapNotNull null
+                            (ao.optString("displayName") ?: ao.optString("name"))?.takeIf(String::isNotBlank)
+                        }
+                        ?.takeIf { it.isNotEmpty() }
+                        ?.joinToString(", ")
+                    ?: obj.optString("artist")
+                    ?: ""
+            val durationSec = obj.optInt("duration")?.let { raw -> if (raw > 3600) raw / 1000 else raw } ?: 0
+            val cover = obj.optString("artwork") ?: obj.optString("cover")
+            ParsedCandidate(
+                id = id,
+                title = title,
+                version = null,
+                artist = artists,
+                isrc = obj.optString("isrc"),
+                durationSec = durationSec,
+                streamable = true,
+                bitDepth = 16,
+                samplingRateKhz = 44.1,
+                coverArtUrl = cover,
+                trackInfo = FlacTrackInfo(
+                    album = obj.optString("albumTitle") ?: obj.optString("releaseTitle") ?: obj.optString("album"),
+                    trackNumber = obj.optInt("trackNumber"),
+                    discNumber = obj.optInt("discNumber"),
+                    releaseDate = obj.optString("releaseDate")?.take(10),
+                    isrc = obj.optString("isrc"),
+                ),
+            )
+        }
+
+    private fun isProtectedMonochromeHost(url: String): Boolean =
+        url.contains("monochrome.st", ignoreCase = true) ||
+            url.contains("jukebox.work", ignoreCase = true)
+
+    /**
      * Pede a faixa pela rota do cliente oficial (monochrome-music/mobile, Apache-2.0), que escolhe entre várias fontes.
      * Quando a escolhida só tem áudio com perda, ou o arquivo não é FLAC de verdade, repete dizendo qual falhou
      * (`failed`) e recebe outra. null = nenhuma entregou FLAC; o chamador segue nos espelhos.
      */
-    private fun playFromOtherSources(
+    private suspend fun playFromOtherSources(
         client: OkHttpClient,
         track: CandidateTrack,
         query: TrackQuery,
@@ -786,10 +993,12 @@ class CommunityLosslessSource(
                 .build()
             val (code, grant) =
                 try {
-                    client.newCall(request).execute().use { resp ->
+                    executeCancellable(client, request) { resp, _ ->
                         resp.code to runCatching { json.parseToJsonElement(resp.body.string()).jsonObject }.getOrNull()
                     }
-                } catch (e: java.io.IOException) {
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: IOException) {
                     logger.w("monochrome play route unreachable for '${query.title}' (${e.javaClass.simpleName})")
                     return null
                 }
@@ -801,20 +1010,21 @@ class CommunityLosslessSource(
             val streamUrl = grant.optString("url")?.takeIf(::isAllowedStreamUrl)
             val format = grant.optString("format").orEmpty()
             val saysLossy = grant.optBoolean("lossless") == false || (format.isNotBlank() && !format.contains("flac", ignoreCase = true))
-            val flacInfo = streamUrl?.takeUnless { saysLossy }?.let { readFlacHeader(client, it) }
-            if (streamUrl != null && flacInfo != null) {
+            val probe = streamUrl?.takeUnless { saysLossy }?.let { probeFlacHeader(client, it) }
+            if (streamUrl != null && probe != null) {
                 logger.i("monochrome play route served '${query.title}' in FLAC (source ${it + 1})")
                 return CommunityResolvedStream(
                     backend = CommunityBackend.MONOCHROME,
                     url = streamUrl,
                     codec = "flac",
-                    bitDepth = flacInfo.bitsPerSample,
-                    sampleRateHz = flacInfo.sampleRateHz,
+                    bitDepth = probe.header.bitsPerSample,
+                    sampleRateHz = probe.header.sampleRateHz,
                     confidence = track.confidence,
                     coverArtUrl = track.coverArtUrl,
                     sourceTrackId = track.id,
                     trackInfo = track.trackInfo,
                     expiresAtMs = (grant["exp"] as? JsonPrimitive)?.content?.toLongOrNull()?.takeIf { sec -> sec > 0L }?.times(1000L),
+                    contentLengthBytes = probe.contentLengthBytes,
                 )
             }
             logger.w("monochrome play route has no FLAC for '${query.title}' in source ${it + 1} (format=${format.ifBlank { "?" }})")
@@ -825,34 +1035,44 @@ class CommunityLosslessSource(
         return null
     }
 
-    private fun readFlacHeader(
+    private data class FlacProbeResult(
+        val header: FlacStreamHeaderInfo,
+        val contentLengthBytes: Long?,
+    )
+
+    private suspend fun probeFlacHeader(
         client: OkHttpClient,
         url: String,
-    ): FlacStreamHeaderInfo? {
+    ): FlacProbeResult? {
         val request = Request.Builder().url(url).get()
             .header("User-Agent", DESKTOP_USER_AGENT)
             .header("Range", "bytes=0-41")
             .build()
-        return runCatching {
-            val call = client.newCall(request)
-            call.execute().use { resp ->
-                if (!resp.isSuccessful) return@use null
-                readPrefixBytes(resp.body, 42).also { if (resp.code == 200) call.cancel() }
+        return try {
+            executeCancellable(client, request) { resp, call ->
+                if (!resp.isSuccessful) return@executeCancellable null
+                val totalBytes = parseContentLengthFromProbe(resp.code, resp.header("Content-Range"))
+                val head = readPrefixBytes(resp.body, 42).also { if (resp.code == 200) call.cancel() }
+                val header = FlacStreamHeaderInfo.parse(head) ?: return@executeCancellable null
+                FlacProbeResult(header, totalBytes)
             }
-        }.getOrNull()?.let(FlacStreamHeaderInfo::parse)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
     }
 
-    private fun executeMonochromeSearchJson(client: OkHttpClient, req: Request): JsonObject {
-        client.newCall(req).execute().use { resp ->
+    private suspend fun executeMonochromeSearchJson(client: OkHttpClient, req: Request): JsonObject =
+        executeCancellable(client, req) { resp, _ ->
             val code = resp.code
             if (code == 429 || code >= 500 || code == 403 || !resp.isSuccessful) {
                 throw BackendTroubleException("HTTP $code", MONOCHROME_MIRROR_COOLDOWN_MS)
             }
             val body = resp.body.string()
-            return runCatching { sharedJson.parseToJsonElement(body).jsonObject }.getOrNull()
+            runCatching { sharedJson.parseToJsonElement(body).jsonObject }.getOrNull()
                 ?: throw BackendTroubleException("invalid JSON", MONOCHROME_MIRROR_COOLDOWN_MS)
         }
-    }
 
     private fun parseQobuzItems(items: JsonArray): List<ParsedCandidate> =
         items.mapNotNull { elem ->
@@ -891,10 +1111,10 @@ class CommunityLosslessSource(
             )
         }
 
-    private fun findCandidate(
+    private suspend fun findCandidate(
         backend: CommunityBackend,
         query: TrackQuery,
-        searchFn: (String) -> List<ParsedCandidate>,
+        searchFn: suspend (String) -> List<ParsedCandidate>,
     ): CandidateTrack? {
         val cacheKey = "${backend.id}|${query.isrc?.uppercase(Locale.US).orEmpty()}|${query.artist.lowercase(Locale.US)}|${query.title.lowercase(Locale.US)}|${query.durationMs?.div(1000) ?: 0}"
         synchronized(searchCacheLock) {
@@ -943,8 +1163,8 @@ class CommunityLosslessSource(
         return null
     }
 
-    private fun executeJson(client: OkHttpClient, request: Request, backend: CommunityBackend): JsonObject? {
-        client.newCall(request).execute().use { response ->
+    private suspend fun executeJson(client: OkHttpClient, request: Request, backend: CommunityBackend): JsonObject? =
+        executeCancellable(client, request) { response, _ ->
             val code = response.code
             val contentType = response.header("Content-Type").orEmpty()
             val body = response.body.string()
@@ -957,14 +1177,13 @@ class CommunityLosslessSource(
             if (backend != CommunityBackend.CUSTOM && (code == 404 || code == 410 || contentType.contains("text/html", ignoreCase = true))) {
                 throw BackendTroubleException("${backend.id} HTTP $code / HTML", DEFAULT_ERROR_COOLDOWN_MS)
             }
-            if (!response.isSuccessful || body.isBlank()) return null
+            if (!response.isSuccessful || body.isBlank()) return@executeCancellable null
             val parsed = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull()
             if (parsed == null && backend != CommunityBackend.CUSTOM) {
                 throw BackendTroubleException("${backend.id} invalid JSON", DEFAULT_ERROR_COOLDOWN_MS)
             }
-            return parsed
+            parsed
         }
-    }
 
     private fun recordTrouble(
         backend: CommunityBackend,
@@ -990,11 +1209,18 @@ class CommunityLosslessSource(
 
     private class BackendTroubleException(message: String, val cooldownMs: Long) : RuntimeException(message)
 
+    private sealed interface MonochromeV2Result {
+        data class Found(val stream: CommunityResolvedStream) : MonochromeV2Result
+        data object NotAvailable : MonochromeV2Result
+        data class Unanswered(val reason: String, val shouldTryLegacy: Boolean) : MonochromeV2Result
+    }
+
     private class MonochromeProbeResponse(
         val code: Int,
         val retryAfterSec: Long?,
         val contentType: String,
         val headBytes: ByteArray?,
+        val contentLengthBytes: Long? = null,
     )
 
     private data class ParsedCandidate(
@@ -1023,7 +1249,9 @@ class CommunityLosslessSource(
     companion object {
         private const val TAG = "CommunityLossless"
         private val sharedJson = Json { ignoreUnknownKeys = true; isLenient = true }
-        const val MONOCHROME_SESSION_ENDPOINT = "https://apiv2.monochrome.st/session"
+        const val MONOCHROME_API_ROOT = "https://api.jukebox.work"
+        const val MONOCHROME_SESSION_ENDPOINT = "$MONOCHROME_API_ROOT/session"
+        private const val MONOCHROME_LEGACY_SESSION_ENDPOINT = "https://apiv2.monochrome.st/session"
         const val MONOCHROME_CHALLENGE_URL = "https://monochrome.st/challenge"
         const val TURNSTILE_FIELD = "cf-turnstile-response"
         private val MONOCHROME_CHECK_REST_MS = longArrayOf(0L, 60_000L, 300_000L, 900_000L)
@@ -1042,42 +1270,94 @@ class CommunityLosslessSource(
         ): MonochromeSession? = withContext(Dispatchers.IO) {
             val clean = challengeToken.trim()
             if (clean.isEmpty()) return@withContext null
-            val payload = """{"token":"${clean.replace("\\", "\\\\").replace("\"", "\\\"")}"}"""
-            val req = Request.Builder()
-                .url(endpoint)
-                .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
-                .header("Accept", "application/json")
-                .header("User-Agent", DESKTOP_USER_AGENT)
-                .build()
-            runCatching {
-                httpClient.newCall(req).execute().use { resp ->
-                    if (!resp.isSuccessful) return@use null
-                    val body = resp.body.string()
-                    val obj = sharedJson.parseToJsonElement(body).jsonObject
-                    val session = obj.optString("session")?.takeIf(String::isNotBlank) ?: return@use null
-                    val rawExpires = (obj["expires"] as? JsonPrimitive)?.content.orEmpty()
-                    val nowSec = System.currentTimeMillis() / 1000L
-                    val expires = MonochromeSessionParser.normalizeExpirySec(session, rawExpires)
-                        .takeIf { it > nowSec }
-                        ?: (nowSec + 6 * 3600L)
-                    MonochromeSession(session = session, expiresSec = expires)
+            val endpoints =
+                if (endpoint == MONOCHROME_SESSION_ENDPOINT) {
+                    listOf(MONOCHROME_SESSION_ENDPOINT, MONOCHROME_LEGACY_SESSION_ENDPOINT)
+                } else {
+                    listOf(endpoint)
                 }
-            }.getOrNull()
+            val payload = """{"token":"${clean.replace("\\", "\\\\").replace("\"", "\\\"")}"}"""
+            for (target in endpoints) {
+                val req = Request.Builder()
+                    .url(target)
+                    .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
+                    .header("Accept", "application/json")
+                    .header("User-Agent", DESKTOP_USER_AGENT)
+                    .build()
+                val session =
+                    try {
+                        executeCancellable(httpClient, req) { resp, _ ->
+                            if (!resp.isSuccessful) return@executeCancellable null
+                            val body = resp.body.string()
+                            val obj = sharedJson.parseToJsonElement(body).jsonObject
+                            val token = obj.optString("session")?.takeIf(String::isNotBlank) ?: return@executeCancellable null
+                            val rawExpires = (obj["expires"] as? JsonPrimitive)?.content.orEmpty()
+                            val nowSec = System.currentTimeMillis() / 1000L
+                            val expires = MonochromeSessionParser.normalizeExpirySec(token, rawExpires)
+                                .takeIf { it > nowSec }
+                                ?: (nowSec + 6 * 3600L)
+                            MonochromeSession(session = token, expiresSec = expires)
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        null
+                    }
+                if (session != null) return@withContext session
+            }
+            null
         }
-        /** Os 5 nós espelhos oficiais do Monochrome (compartilham a mesma sessão ?s=). */
+
+        /** Nós ativos do Monochrome: API oficial v2 primeiro, com failover para espelhos legados saudáveis. */
         val MONOCHROME_MIRROR_URLS: List<String> = listOf(
-            "https://apiv2.monochrome.st/default",
-            "https://tracks.monochrome.st",
+            MONOCHROME_API_ROOT,
             "https://apiv2n2.monochrome.st",
-            "https://senl.monochrome.st",
-            "https://search-api.monochrome.st",
+            "https://apiv2.monochrome.st/default",
+        )
+        private val MONOCHROME_LEGACY_MIRROR_URLS: List<String> = listOf(
+            "https://apiv2n2.monochrome.st",
+            "https://apiv2.monochrome.st/default",
         )
         private const val MONOCHROME_MIRROR_COOLDOWN_MS = 3 * 60_000L
 
-        /** No mesmo domínio dos espelhos: a sessão do usuário não vai para outro servidor. */
-        const val MONOCHROME_PLAY_URL = "https://conductor.monochrome.st"
+        /** Rota oficial de play multi-fonte do Monochrome (`api.jukebox.work`). */
+        const val MONOCHROME_PLAY_URL = MONOCHROME_API_ROOT
         private const val MONOCHROME_PLAY_SOURCES = 3
-        private val SAFE_TRACK_ID_REGEX = Regex("^[A-Za-z0-9_-]+$")
+        private val SAFE_TRACK_ID_REGEX = Regex("^[A-Za-z0-9_:-]+$")
+
+        private suspend fun <T> executeCancellable(
+            client: OkHttpClient,
+            request: Request,
+            block: (okhttp3.Response, okhttp3.Call) -> T,
+        ): T {
+            val call = client.newCall(request)
+            val handle =
+                currentCoroutineContext()[Job]?.invokeOnCompletion { cause ->
+                    if (cause is CancellationException) {
+                        call.cancel()
+                    }
+                }
+            return try {
+                currentCoroutineContext().ensureActive()
+                call.execute().use { response ->
+                    currentCoroutineContext().ensureActive()
+                    block(response, call)
+                }
+            } catch (e: IOException) {
+                if (call.isCanceled() && !currentCoroutineContext().isActive) {
+                    throw CancellationException("HTTP call cancelled", e)
+                }
+                throw e
+            } finally {
+                handle?.dispose()
+            }
+        }
+
+        internal fun parseContentLengthFromProbe(code: Int, contentRange: String?): Long? {
+            if (code != 206) return null
+            val fromRange = contentRange?.substringAfterLast('/', "")?.trim()?.toLongOrNull()
+            return fromRange?.takeIf { it > 0L }
+        }
         private val RELAY_ARTIST_JOIN = Regex("""(?<! )&(?! )""")
         private val CUSTOM_URL_SPLIT = Regex("""[,;\n]+""")
         private const val SEARCH_CACHE_MAX = 256

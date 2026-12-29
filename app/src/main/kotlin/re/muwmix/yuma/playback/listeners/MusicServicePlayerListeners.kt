@@ -82,6 +82,7 @@ internal class MusicServicePlayerListeners(
 
     interface WidgetDelegate {
         fun update()
+        fun updateImmediate() = update()
         fun updateProgressTracking()
     }
 

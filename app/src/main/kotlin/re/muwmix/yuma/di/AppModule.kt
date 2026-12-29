@@ -333,8 +333,9 @@ object AppModule {
         rateLimiter: re.muwmix.yuma.flaccore.ratelimit.AggregatorRateLimiter,
     ): re.muwmix.yuma.flaccore.community.CommunityLosslessSource {
         val client = baseOkHttpClient.newBuilder()
-            .connectTimeout(12, java.util.concurrent.TimeUnit.SECONDS)
-            .readTimeout(25, java.util.concurrent.TimeUnit.SECONDS)
+            .connectTimeout(6, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(12, java.util.concurrent.TimeUnit.SECONDS)
+            .callTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
             .build()
         return re.muwmix.yuma.flaccore.community.CommunityLosslessSource(
             httpClient = client,

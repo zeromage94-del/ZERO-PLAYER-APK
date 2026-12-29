@@ -315,12 +315,12 @@ class YtmSync
                     firstPage.playlist.songCountText
                         ?.filter { it.isDigit() }
                         ?.toIntOrNull()
-                // O número anunciado conta vídeos indisponíveis/removidos que a lista não devolve (ex.: 113
-                // anunciados, 102 reais). Com a paginação até o fim, aceita até 10% de diferença.
+                // O número anunciado conta vídeos indisponíveis/removidos que a lista não devolve (ex.: 103
+                // anunciados, 92 reais). Com a paginação concluída até o fim, aceita até 20% ou 15 faixas removidas.
                 val matchesAdvertisedCount =
                     advertisedCount == null ||
                         remoteSongs.size >= advertisedCount ||
-                        (paginationComplete && remoteSongs.size * 10 >= advertisedCount * 9)
+                        (paginationComplete && (advertisedCount - remoteSongs.size) <= maxOf(15, advertisedCount / 5))
                 val isComplete = paginationComplete && matchesAdvertisedCount
                 if (!isComplete) {
                     Timber.tag(TAG).w(

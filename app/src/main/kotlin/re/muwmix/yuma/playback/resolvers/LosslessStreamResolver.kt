@@ -14,6 +14,7 @@ data class StreamUrl(
     val coverArtUrl: String? = null,
     val origin: String,
     val trackInfo: FlacTrackInfo? = null,
+    val contentLengthBytes: Long? = null,
 )
 
 interface LosslessStreamResolver {

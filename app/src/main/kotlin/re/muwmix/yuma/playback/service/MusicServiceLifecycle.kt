@@ -112,6 +112,7 @@ class MusicServiceLifecycle(
         val currentMediaMetadata: MutableStateFlow<MediaMetadata?>
         val currentFormat: Flow<FormatEntity?>
         fun updateNotification()
+        fun updateWidgetImmediate() {}
         fun updateCurrentMediaMetadata(metadata: MediaMetadata?)
         fun isAppInForeground(): Boolean
         fun handleMediaNotificationDismissedWhilePausedInBackground()
@@ -772,6 +773,7 @@ class MusicServiceLifecycle(
                 }
             }
         }
+        delegate.updateWidgetImmediate()
         if (!hasResumablePlaybackNotification()) {
             // Nada para tocar: tira o aviso provisório em vez de deixá-lo preso na barra.
             delegate.stopForegroundService()

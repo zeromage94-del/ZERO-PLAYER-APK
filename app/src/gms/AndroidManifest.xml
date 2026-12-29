@@ -2,8 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- REQUEST_INSTALL_PACKAGES removida para reduzir alertas heurísticos do Google Play Protect:
-         atualizações abrem o link oficial do GitHub Releases no navegador ou gerenciador (ex.: Obtainium). -->
+    <!-- Atualização direta dentro do app via PackageInstaller (REQUEST_INSTALL_PACKAGES no manifest principal). -->
     <uses-permission
         android:name="android.permission.BLUETOOTH_SCAN"
         android:usesPermissionFlags="neverForLocation"
