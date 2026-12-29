@@ -1,12 +1,12 @@
 # Zero Player Privacy Notice
 
-Last updated: 2026-12-28 (v2.0.83)
+Last updated: 2026-12-28 (v2.0.84)
 
 ## Scope
 
 This notice covers the Android **Zero Player** app in this repository (`zeromage94-del/ZERO-PLAYER-APK`). It explains what the app stores on your device, what it can send to external services when you use specific features, and what Android permissions it requests.
 
-This notice is based on the current source code and build configuration (`v2.0.83`, `versionCode 112`). It does not replace the privacy terms of YouTube or YouTube Music, Spotify, Qobuz, Google Gemini, OpenRouter, GitHub, or the active lyrics providers (LRCLIB, Unison, YouLyPlus).
+This notice is based on the current source code and build configuration (`v2.0.84`, `versionCode 113`). It does not replace the privacy terms of YouTube or YouTube Music, Spotify, Qobuz, Google Gemini, OpenRouter, GitHub, or the active lyrics providers (LRCLIB, Unison, YouLyPlus).
 
 ## Privacy Summary
 
@@ -55,6 +55,7 @@ The app declares the following Android permissions in `app/src/main/AndroidManif
 | Permission | Why the app requests it |
 | --- | --- |
 | `INTERNET` | Connect to YouTube Music, Qobuz / Community Lossless, Spotify, lyrics providers, Gemini / OpenRouter Free (optional), and GitHub Releases update endpoints |
+| `REQUEST_INSTALL_PACKAGES` | Install user-confirmed Zero Player APK updates downloaded directly from GitHub Releases inside the app via `PackageInstaller` |
 | `POST_NOTIFICATIONS` | Show playback controls and download progress notifications |
 | `ACCESS_NETWORK_STATE` | Detect connectivity and adapt offline fallback/caching behavior |
 | `ACCESS_LOCAL_NETWORK` | Support user-configured local-network proxy on Android 17+ |
@@ -98,7 +99,7 @@ For questions or corrections, use the project repository and issue tracker:
 
 | Topic | What the code shows | Main files |
 | --- | --- | --- |
-| Permissions, network security, and backup exclusions | Manifest declares playback, storage, Bluetooth, foreground service, local-network proxy (`ACCESS_LOCAL_NETWORK`), and optional Car Mode voice (`RECORD_AUDIO`) permissions (updates open externally via browser / GitHub Releases without `REQUEST_INSTALL_PACKAGES`). Network security enforces HTTPS globally (loopback-only cleartext); backup rules exclude DataStore preferences, SharedPreferences, queue files, and caches. | `app/src/main/AndroidManifest.xml`, `app/src/main/res/xml/network_security_config.xml`, `app/src/main/res/xml/backup_rules.xml`, `app/src/main/res/xml/data_extraction_rules.xml` |
+| Permissions, network security, and backup exclusions | Manifest declares playback, storage, Bluetooth, foreground service, in-app update (`REQUEST_INSTALL_PACKAGES`), local-network proxy (`ACCESS_LOCAL_NETWORK`), and optional Car Mode voice (`RECORD_AUDIO`) permissions. Network security enforces HTTPS globally (loopback-only cleartext); backup rules exclude DataStore preferences, SharedPreferences, queue files, and caches. | `app/src/main/AndroidManifest.xml`, `app/src/main/res/xml/network_security_config.xml`, `app/src/main/res/xml/backup_rules.xml`, `app/src/main/res/xml/data_extraction_rules.xml` |
 | Local database contents | Current Room schema (version 42) stores songs, artists, albums, playlists, search history, lyrics, cached translations, Spotify matches, format metadata, and playback history. | `database/schemas/re.muwmix.yuma.db.InternalDatabase/42.json` |
 | Settings and credentials stored locally | DataStore preferences and Android Keystore-backed credentials for optional Gemini, OpenRouter Free, Qobuz, Spotify, and YouTube Music sessions. | `app/src/main/kotlin/re/muwmix/yuma/constants/PreferenceKeys.kt`, `app/src/main/kotlin/re/muwmix/yuma/ai/OpenRouterCredentialStore.kt` |
 | Streaming and FLAC downloads | Media3 ExoPlayer with FFmpeg 24-bit software FLAC decoding, `PrecisionSink`, multi-source resolving (Qobuz / Community Lossless FLAC + YouTube Music Opus/AAC), and Scoped Storage / MediaStore downloads. | `app/src/main/kotlin/re/muwmix/yuma/playback/`, `app/src/main/kotlin/re/muwmix/yuma/download/`, `flaccore/` |

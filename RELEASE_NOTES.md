@@ -3,6 +3,19 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.84
+- **Motor de downloads FLAC e YouTube muito mais rápido (com YouTube sempre como última opção):**
+  - **Monochrome migrado para a API oficial atual (`api.jukebox.work`):** busca em `/catalog/search` com suporte aos novos IDs `x:...`, liberação de streams via `/v2/play/{trackId}?q=lossless&s=...` com rotação automática entre até 3 fontes (`failed={rid}`) e renovação automática de sessão em 401, eliminando os loops de redirecionamento `308`/`502` dos hosts aposentados (`monochrome.st`) e recuperando faixas que antes falhavam.
+  - **Fim dos travamentos e gargalos de velocidade:** todas as chamadas HTTP do motor comunitário agora respeitam cancelamento imediato de coroutines (timeouts reduzidos para `6s/12s/15s`), adicionada política dedicada no `AggregatorRateLimiter` para Monochrome/Custom (removendo o limite oculto de 1 faixa a cada 8 segundos e circuit breaker de 30 min), aumento da concorrência dos downloads FLAC (3–4 faixas simultâneas, `FLAC_DOWNLOAD_THREADS = 10`, `WORK_MANAGER_CONCURRENCY = 6`), espaçamento reduzido no `QobuzRequestGate` (`150–300 ms`), início sem bloqueio pela fila de notificação e skip do `HEAD` extra quando o probe `206` já confirma o tamanho total.
+  - **YouTube sempre como último recurso e mais ágil:** falhas transitórias das fontes lossless (`UNANSWERED`/`RETRY_LATER`) agora reagendam tentativas lossless antes de recorrer ao YouTube Music; no motor do YouTube, removida a repetição 6× da escada de 17 clientes e ajustados os timeouts de download (`12s/20s`).
+- **Widget da tela inicial rápido e sincronizado com a música:**
+  - Debounce reduzido de `750 ms` para `40 ms` (e atualização imediata `0 ms` ao tocar nos botões do widget), remoção do bloqueio de até `4 s` esperando capa com atualização em duas fases (título, artista, estado e barra vão primeiro; capa entra em paralelo com pré-aquecimento da faixa seguinte/anterior e extração de cor em memória em passo único), envio paralelo aos widgets Glance e reação instantânea ao `playWhenReady`.
+  - Barra de progresso sincronizada a cada `3 s` (antes `15 s`) e sempre visível desde o início da faixa sem salto de layout.
+- **Atualização direta pelo app restaurada:**
+  - O Zero Player volta a baixar e instalar atualizações diretamente dentro do app via `PackageInstaller` (`AppUpdateInstaller`, `AppUpdateInstallReceiver`, `REQUEST_INSTALL_PACKAGES` e diálogo de progresso com cancelamento imediato da conexão), sem precisar abrir link externo no navegador.
+- **Correções gerais nos logs:**
+  - `YouTubeLyricsProvider` ignora IDs do Spotify/locais sem bater na API do YouTube; `LyricsHelper` coalesçe buscas por faixa independentemente de `duration == 0` inicial (eliminando chamadas duplicadas em sequência); `YtmSync` tolera vídeos removidos/privados na paginação completa de curtidas; `AvatarBackdropGlow` padronizado em AGSL puro (`float2`/`float3`/`float4`) para evitar erros de compilação no driver Adreno Vulkan.
+
 ## 2.0.83
 - **Player em tela cheia — indicação clara de faixa baixada/offline:**
   - O botão de download na barra inferior do player (`PlayerBottomBar`) agora identifica em tempo real quando a música atual já está tocando offline ou já consta no catálogo baixado (FLAC, MP3 ou YouTube por ID), trocando para o ícone de offline com destaque na cor do tema e rótulo `"Baixada"` / `"Downloaded"`. O toque continua abrindo o menu para gerenciar, fazer upgrade para FLAC ou apagar o download.
