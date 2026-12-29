@@ -27,6 +27,7 @@ class CommunityBackendHealthChecker(
         val backend: CommunityBackend,
         val endpoint: String,
         val tokenCountry: String? = null,
+        val apiKey: String? = null,
     )
 
     data class Result(
@@ -47,9 +48,10 @@ class CommunityBackendHealthChecker(
     fun buildTargets(
         customServerUrl: String? = null,
         monochromeSessionToken: String? = null,
+        customServerApiKey: String? = null,
     ): List<Target> = buildList {
-        CommunityLosslessSource.parseCustomServerUrls(customServerUrl).forEach { custom ->
-            add(Target(CommunityBackend.CUSTOM, custom))
+        CommunityLosslessSource.parseCustomServerSpecs(customServerUrl, customServerApiKey).forEach { custom ->
+            add(Target(CommunityBackend.CUSTOM, custom.baseUrl, apiKey = custom.apiKey))
         }
         val monoUrl = monochromeHealthProbeUrl(CommunityBackend.MONOCHROME.defaultBaseUrl, monochromeSessionToken)
         add(Target(CommunityBackend.MONOCHROME, monoUrl))
@@ -70,11 +72,16 @@ class CommunityBackendHealthChecker(
         customServerUrl: String? = null,
         monochromeSessionToken: String? = null,
         monochromeSessionExpiresSec: Long = 0L,
+        customServerApiKey: String? = null,
     ): List<Result> = coroutineScope {
         val nowSec = System.currentTimeMillis() / 1000L
         val hasFreshMonoSession = !monochromeSessionToken.isNullOrBlank() &&
             (monochromeSessionExpiresSec == 0L || monochromeSessionExpiresSec > nowSec + 60L)
-        buildTargets(customServerUrl, monochromeSessionToken.takeIf { hasFreshMonoSession }).map { target ->
+        buildTargets(
+            customServerUrl = customServerUrl,
+            monochromeSessionToken = monochromeSessionToken.takeIf { hasFreshMonoSession },
+            customServerApiKey = customServerApiKey,
+        ).map { target ->
             async(Dispatchers.IO) { check(target, hasFreshMonoSession) }
         }.awaitAll()
     }
@@ -84,40 +91,39 @@ class CommunityBackendHealthChecker(
             return@withContext checkCustomServer(target)
         }
         if (target.backend == CommunityBackend.MONOCHROME) {
-            return@withContext checkMonochromeMirrors(target, hasFreshMonoSession)
+            return@withContext checkMonochromePrimary(target, hasFreshMonoSession)
         }
         checkEndpoint(target, target.endpoint, hasFreshMonoSession)
     }
 
-    private suspend fun checkMonochromeMirrors(
+    private suspend fun checkMonochromePrimary(
         target: Target,
         hasFreshMonoSession: Boolean,
-    ): Result = coroutineScope {
-        val results = CommunityLosslessSource.MONOCHROME_MIRROR_URLS.map { base ->
-            async(Dispatchers.IO) {
-                checkEndpoint(target, monochromeHealthProbeUrl(base), hasFreshMonoSession)
+    ): Result {
+        val primary = checkEndpoint(
+            target = target,
+            endpoint = monochromeHealthProbeUrl(CommunityLosslessSource.MONOCHROME_API_ROOT),
+            hasFreshMonoSession = hasFreshMonoSession,
+        )
+        if (primary.status == Status.ONLINE || primary.status == Status.NEEDS_SESSION) {
+            val sourcesLabel = "api.jukebox.work · 3 fontes"
+            return if (!hasFreshMonoSession) {
+                Result(target, Status.NEEDS_SESSION, primary.latencyMs, "ative a sessão acima · $sourcesLabel")
+            } else {
+                Result(target, Status.ONLINE, primary.latencyMs, "${primary.latencyMs ?: 0}ms · $sourcesLabel")
             }
-        }.awaitAll()
-        val reachable = results.filter { it.status == Status.ONLINE || it.status == Status.NEEDS_SESSION }
-        val total = results.size
-        if (reachable.isEmpty()) {
-            return@coroutineScope results.firstOrNull() ?: Result(target, Status.OFFLINE, null, "0/$total nós")
         }
-        val fastest = reachable.minByOrNull { it.latencyMs ?: Long.MAX_VALUE } ?: reachable.first()
-        val nodesLabel = "${reachable.size}/$total nós"
-        if (!hasFreshMonoSession) {
-            Result(target, Status.NEEDS_SESSION, fastest.latencyMs, "ative a sessão acima · $nodesLabel")
-        } else {
-            Result(target, Status.ONLINE, fastest.latencyMs, "${fastest.latencyMs ?: 0}ms · $nodesLabel")
-        }
+        return primary
     }
 
     private fun checkCustomServer(target: Target): Result {
         val base = target.endpoint.trimEnd('/')
+        val keyHeader = target.apiKey?.takeIf(String::isNotBlank)?.let { mapOf("X-API-Key" to it) }.orEmpty()
         val probes = listOf(
-            "$base/search?q=Creep&n=1" to mapOf("X-Relay-Client" to "relay/2"),
-            "$base/api/get-music?q=Creep&offset=0" to emptyMap(),
-            "$base/search?q=Creep" to emptyMap(),
+            "$base/search?q=Creep&type=tracks&limit=1" to (keyHeader + ("X-Relay-Client" to "relay/2")),
+            "$base/search?q=Creep&n=1" to (keyHeader + ("X-Relay-Client" to "relay/2")),
+            "$base/api/get-music?q=Creep&offset=0" to keyHeader,
+            "$base/search?q=Creep" to keyHeader,
         )
         var lastResult: Result? = null
         for ((url, extraHeaders) in probes) {

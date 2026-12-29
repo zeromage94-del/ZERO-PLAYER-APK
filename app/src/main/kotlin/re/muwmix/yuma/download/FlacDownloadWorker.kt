@@ -42,6 +42,7 @@ import re.muwmix.yuma.db.entities.ArtistEntity
 import re.muwmix.yuma.db.entities.Song
 import re.muwmix.yuma.db.entities.SongEntity
 import re.muwmix.yuma.extensions.toEnum
+import re.muwmix.yuma.flaccore.community.CommunityLosslessSource
 import re.muwmix.yuma.flaccore.streaming.FlacTrackInfo
 import re.muwmix.yuma.flaccore.streaming.LosslessLookupException
 import re.muwmix.yuma.playback.ExoDownloadService
@@ -133,6 +134,7 @@ class FlacDownloadWorker(
             val entryPoint: FlacDownloaderEntryPoint,
             val supersededFlacUri: Uri? = null,
             val requestedQuality: FlacQuality = FlacQuality.HI_RES,
+            val markLosslessUnavailableOnSave: Boolean = false,
         ) : NetworkOutcome
     }
 
@@ -322,6 +324,7 @@ class FlacDownloadWorker(
                                     startedAtMs = startedAtMs,
                                     queuedOthers = queuedOthers,
                                     allowFallback = allowFallback,
+                                    markLosslessUnavailableOnSave = netOutcome.markLosslessUnavailableOnSave,
                                 ),
                             )
                         when (finalizeOutcome) {
@@ -449,11 +452,12 @@ class FlacDownloadWorker(
 
         val folderAlbum = FlacDownloader.folderAlbumName(album, song.song.albumName)
         val requestedFormatId = inputData.getInt(FlacDownloader.KEY_FORMAT_ID, -1).takeIf { it > 0 }
+        val wants320 = requestedFormatId == CommunityLosslessSource.MP3_320_QUALITY
         val quality =
             requestedFormatId?.let { fid -> FlacQuality.entries.firstOrNull { it.streamQuality == fid } }
                 ?: context.dataStore.getAsync(FlacDownloadQualityKey, FlacQuality.HI_RES.name).toEnum(FlacQuality.HI_RES)
         val keepExisting16Bit = context.dataStore.getAsync(KeepExisting16BitFlacKey, true)
-        val requestedBits = if (quality == FlacQuality.CD || keepExisting16Bit) 16 else 24
+        val requestedBits = if (wants320 || quality == FlacQuality.CD || keepExisting16Bit) 16 else 24
 
         LocalAudioIndex.known(context, songId)?.let { indexed ->
             val indexedInfo =
@@ -468,10 +472,13 @@ class FlacDownloadWorker(
                     null
                 }
             val adequate =
-                indexedInfo != null && (
+                (indexedInfo != null && (
                     LibraryCheck.existingIsAdequate(indexedInfo, requestedBits, 44100) ||
                         ExistingDownloadLookup.sourceKnownNoBetter(context, songId, indexedInfo, title, artist)
-                )
+                    )) ||
+                    (wants320 &&
+                        indexed.codec.lowercase() in setOf("mp3", "m4a", "ogg") &&
+                        indexed.sizeBytes >= LibraryCheck.MIN_AUDIO_BYTES)
             if (adequate) {
                 FlacDownloader.markDownloaded(entryPoint.database(), song.song, null)
                 val codec = indexed.codec.lowercase()
@@ -514,6 +521,20 @@ class FlacDownloadWorker(
                     )
                 }
                 if (lowerQuality == null && info != null) lowerQuality = ExistingFlac(flac.first.length, info, flac.first.uri)
+            }
+            if (wants320) {
+                val lossy = DownloadStorage.findHealthyLossy(entries, title)
+                if (lossy != null) {
+                    val ext = lossy.name.substringAfterLast('.', "mp3").lowercase()
+                    registerDownloaded(entryPoint, song, title, artist, album)
+                    return Preparation.Done(
+                        DownloadOutcome.Succeeded(
+                            data = workDataOf(FlacDownloader.OUT_BYTES to lossy.length, FlacDownloader.OUT_EXT to ext),
+                            bytes = lossy.length,
+                            ext = ext,
+                        ),
+                    )
+                }
             }
         }
 
@@ -581,7 +602,10 @@ class FlacDownloadWorker(
     private suspend fun requestStream(prepared: Preparation.Ready): StreamUrl? {
         val resolver = prepared.entryPoint.losslessStreamResolver()
         val transferFailures = attemptLedger.failuresOf(id.toString()).transfer
-        if (prepared.quality != FlacQuality.CD && transferFailures >= CD_FALLBACK_FROM_FAILURES) {
+        if (prepared.requestedFormatId == null &&
+            prepared.quality != FlacQuality.CD &&
+            transferFailures >= CD_FALLBACK_FROM_FAILURES
+        ) {
             resolver.resolveForDownload(prepared.song, FlacQuality.CD)?.let {
                 cdQualityFallback = true
                 Timber.tag("FlacDownloadWorker").i(
@@ -630,8 +654,9 @@ class FlacDownloadWorker(
             } else {
                 PreResolvedStream(qobuzGate.run { resolveStream(prepared) }, SystemClock.elapsedRealtime())
             }
-        val streamUrl = fresh.url
+        var streamUrl = fresh.url
         val trouble = fresh.trouble
+        var highQuality320Fallback = false
         if (streamUrl == null && trouble != null && canRetryAfterFailure(inTransfer = false)) {
             Timber.tag("FlacDownloadWorker").w("Fonte de FLAC com problema para '%s' (%s): reagendando", title, trouble)
             downloadLimiter.report(success = false)
@@ -640,6 +665,30 @@ class FlacDownloadWorker(
         if (streamUrl == null && trouble != null) {
             return failOrFallback(FlacDownloader.FlacFailureReason.NETWORK_ERROR, trouble).also {
                 if (it is NetworkOutcome.Done) showDownloadError()
+            }
+        }
+        // Antes de recorrer ao YouTube Music, tenta 320 kbps / AAC High (Qobuz formato 5 / Monochrome q=high / Custom)
+        // quando nenhuma fonte lossless teve a faixa em FLAC e não há FLAC 16-bit já salvo no aparelho.
+        if (streamUrl == null && !sourceUnanswered && allowFallback &&
+            prepared.requestedFormatId == null && prepared.lowerQuality == null
+        ) {
+            val hqOutcome =
+                qobuzGate.run {
+                    runCatching {
+                        prepared.entryPoint.losslessStreamResolver()
+                            .resolveFormatForDownload(prepared.song, CommunityLosslessSource.MP3_320_QUALITY)
+                    }.getOrNull()
+                }
+            val hqUrl = (hqOutcome as? QobuzRequestGate.Outcome.Served)?.value
+            if (hqUrl != null) {
+                Timber.tag("FlacDownloadWorker").i(
+                    "Sem FLAC para '%s': usando fallback 320 kbps/AAC High (%s, %s) antes do YouTube",
+                    title,
+                    hqUrl.codec,
+                    hqUrl.origin,
+                )
+                streamUrl = hqUrl
+                highQuality320Fallback = true
             }
         }
         if (streamUrl == null) {
@@ -758,7 +807,11 @@ class FlacDownloadWorker(
                 }
 
             lastHttpError = transfer.lastHttpError
-            if (transfer.outcome == FlacRangeDownloader.Outcome.OK && !cdQualityFallback && prepared.quality != FlacQuality.CD) {
+            if (transfer.outcome == FlacRangeDownloader.Outcome.OK &&
+                streamUrl.codec.equals("flac", ignoreCase = true) &&
+                !cdQualityFallback &&
+                prepared.quality != FlacQuality.CD
+            ) {
                 ExistingDownloadLookup.rememberSourceQuality(
                     context,
                     song.song.id,
@@ -785,6 +838,7 @@ class FlacDownloadWorker(
                         entryPoint = entryPoint,
                         supersededFlacUri = prepared.lowerQuality?.uri,
                         requestedQuality = prepared.quality,
+                        markLosslessUnavailableOnSave = highQuality320Fallback,
                     )
                 FlacRangeDownloader.Outcome.RETRY -> {
                     if (canRetryAfterFailure(inTransfer = true)) {
@@ -808,6 +862,9 @@ class FlacDownloadWorker(
                     }
                     // O link da fonte comunitária vale por pouco tempo e para poucos pedidos: recusado, pede-se outro.
                     val refusedLink = lastHttpError == 401 || lastHttpError == 403
+                    if (refusedLink && streamUrl.origin.startsWith("community:monochrome")) {
+                        runCatching { entryPoint.communityStreamResolver().invalidateMonochromeGrant() }
+                    }
                     if (refusedLink && streamUrl.origin.startsWith("community:") && canRetryAfterFailure(inTransfer = true)) {
                         Timber.tag("FlacDownloadWorker").w("Link recusado (HTTP %d) para '%s': pedindo outro", lastHttpError, title)
                         return NetworkOutcome.Done(DownloadOutcome.Retry)

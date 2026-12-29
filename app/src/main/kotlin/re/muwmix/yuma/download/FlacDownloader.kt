@@ -121,7 +121,7 @@ object FlacDownloader {
                 title = title,
                 artist = artist,
                 album = album,
-                formatLabel = "FLAC",
+                formatLabel = if (formatId == 5) "320 kbps" else "FLAC",
             )
         }
         val data =
@@ -258,6 +258,7 @@ object FlacDownloader {
         safDirectoryManager: SafDirectoryManager? = null,
         songId: String? = null,
         durationSec: Int? = null,
+        acceptLossy320: Boolean = false,
     ): Boolean {
         val appContext = context.applicationContext
         val quality = appContext.dataStore.getAsync(FlacDownloadQualityKey, FlacQuality.HI_RES.name)
@@ -265,7 +266,7 @@ object FlacDownloader {
         // Por padrão, um FLAC 16-bit íntegro já conta como baixado na playlist (evita re-download infinito
         // de faixas cuja fonte só existe em 16-bit ou que vieram de servidores comunitários sem bitsPerSample).
         val keepExisting16Bit = appContext.dataStore.getAsync(KeepExisting16BitFlacKey, true)
-        val requestedBits = if (quality == FlacQuality.CD || keepExisting16Bit) 16 else 24
+        val requestedBits = if (acceptLossy320 || quality == FlacQuality.CD || keepExisting16Bit) 16 else 24
         fun adequate(info: LibraryCheck.FlacInfo?): Boolean =
             LibraryCheck.existingIsAdequate(info, requestedBits, 44100) ||
                 ExistingDownloadLookup.sourceKnownNoBetter(appContext, songId, info, title, artist)
@@ -275,15 +276,22 @@ object FlacDownloader {
             return true
         }
         val indexed = songId?.takeIf(String::isNotBlank)?.let { re.muwmix.yuma.playback.resolvers.LocalAudioIndex.known(appContext, it) }
-        if (indexed != null && indexed.codec.equals("flac", ignoreCase = true)) {
-            val indexedInfo =
-                LibraryCheck.FlacInfo(
-                    sampleRate = indexed.sampleRateHz ?: 44100,
-                    bitsPerSample = indexed.bitsPerSample ?: 16,
-                    channels = 2,
-                    totalSamples = 1L,
-                )
-            if (adequate(indexedInfo)) return true
+        if (indexed != null) {
+            if (indexed.codec.equals("flac", ignoreCase = true)) {
+                val indexedInfo =
+                    LibraryCheck.FlacInfo(
+                        sampleRate = indexed.sampleRateHz ?: 44100,
+                        bitsPerSample = indexed.bitsPerSample ?: 16,
+                        channels = 2,
+                        totalSamples = 1L,
+                    )
+                if (adequate(indexedInfo)) return true
+            } else if (acceptLossy320 &&
+                indexed.codec.lowercase() in setOf("mp3", "m4a", "ogg") &&
+                indexed.sizeBytes >= LibraryCheck.MIN_AUDIO_BYTES
+            ) {
+                return true
+            }
         }
 
         val saf = safDirectoryManager ?: safManager(appContext)
@@ -292,6 +300,7 @@ object FlacDownloader {
             val entries = folder.entries()
             val flac = DownloadStorage.findHealthyFlac(entries, title)
             if (flac != null && adequate(LibraryCheck.parseStreamInfo(flac.second))) return true
+            if (acceptLossy320 && DownloadStorage.findHealthyLossy(entries, title) != null) return true
         }
         // Mesma música em outro álbum, em outra raiz ou gravada por uma versão anterior do app.
         val found = ExistingDownloadLookup.findFlac(appContext, title, artist, durationSec, album)
@@ -346,7 +355,10 @@ object FlacDownloader {
                 return LocalAudioMatch(entry.uri, "flac", info.bitsPerSample, info.sampleRate, entry.length)
             }
         }
-        return DownloadStorage.findHealthyMp3(entries, title)?.let { LocalAudioMatch(it.uri, "mp3", null, 44100, it.length) }
+        return DownloadStorage.findHealthyLossy(entries, title)?.let { entry ->
+            val ext = entry.name.substringAfterLast('.', "mp3").lowercase()
+            LocalAudioMatch(entry.uri, ext, null, 44100, entry.length)
+        }
     }
 
     sealed interface DeleteFlacOutcome {
@@ -447,10 +459,12 @@ object FlacDownloader {
                     val matches = buildList {
                         entries.firstOrNull { it.name == "$safeTitle.flac" }?.let(::add)
                         entries.firstOrNull { it.name == "$safeTitle.mp3" }?.let(::add)
+                        entries.firstOrNull { it.name == "$safeTitle.m4a" }?.let(::add)
+                        entries.firstOrNull { it.name == "$safeTitle.ogg" }?.let(::add)
                         LibraryCheck.findExisting(title, names)
                             ?.let { n -> entries.firstOrNull { it.name == n } }
                             ?.let(::add)
-                        entries.firstOrNull { LibraryCheck.isMp3Of(title, it.name) }?.let(::add)
+                        entries.filter { LibraryCheck.isLossyAudioOf(title, it.name) }.forEach(::add)
                     }.distinctBy { it.uri.toString() }
 
                     for (match in matches) {

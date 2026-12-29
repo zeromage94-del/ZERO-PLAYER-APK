@@ -52,6 +52,7 @@ internal data class FlacFinalizeRequest(
     val startedAtMs: Long,
     val queuedOthers: Int,
     val allowFallback: Boolean,
+    val markLosslessUnavailableOnSave: Boolean = false,
 )
 
 internal sealed interface FlacFinalizeOutcome {
@@ -110,8 +111,8 @@ internal class FlacFinalizer(
             if (container == "flac" && !LibraryCheck.isHealthy(tmp.length(), header)) {
                 return failOrFallback(FlacDownloader.FlacFailureReason.CORRUPT_FILE, "flac header/size invalid", req.allowFallback)
             }
-            if (container == "mp3" && tmp.length() < LibraryCheck.MIN_AUDIO_BYTES) {
-                return failOrFallback(FlacDownloader.FlacFailureReason.CORRUPT_FILE, "mp3 truncated", req.allowFallback)
+            if ((container == "mp3" || container == "m4a" || container == "ogg") && tmp.length() < LibraryCheck.MIN_AUDIO_BYTES) {
+                return failOrFallback(FlacDownloader.FlacFailureReason.CORRUPT_FILE, "$container truncated", req.allowFallback)
             }
             if (container == "desconhecido") {
                 return failOrFallback(FlacDownloader.FlacFailureReason.INVALID_FORMAT, "non-audio container", req.allowFallback)
@@ -149,9 +150,11 @@ internal class FlacFinalizer(
                     lyrics = embeddedLyrics,
                 ).completedWith(req.trackInfo)
 
-            val existing = if (container == "flac" || container == "mp3") target.entries() else emptyList()
+            val existing = if (container == "flac" || container == "mp3" || container == "m4a" || container == "ogg") target.entries() else emptyList()
             val sameTitle =
-                existing.filter { if (container == "flac") LibraryCheck.isFlacOf(title, it.name) else LibraryCheck.isMp3Of(title, it.name) }
+                existing.filter {
+                    if (container == "flac") LibraryCheck.isFlacOf(title, it.name) else LibraryCheck.isLossyAudioOf(title, it.name)
+                }
             val newDurationSec =
                 when {
                     sameTitle.isEmpty() -> null
@@ -243,6 +246,10 @@ internal class FlacFinalizer(
                 }.onFailure { err ->
                     if (err is CancellationException) throw err
                     Timber.tag(LOG_TAG).w(err, "Falha pós-salvamento ao gravar .lrc de '%s'", title)
+                }
+            } else if (req.markLosslessUnavailableOnSave) {
+                runCatching {
+                    DownloadFallbackGuard.markLosslessUnavailable(song.song.id, title, artist, context)
                 }
             }
 
@@ -375,7 +382,7 @@ internal class FlacFinalizer(
         for (folder in readFolders) {
             val candidates =
                 folder.entries().filter { entry ->
-                    LibraryCheck.isMp3Of(title, entry.name) ||
+                    LibraryCheck.isLossyAudioOf(title, entry.name) ||
                         (supersededKey != null && LibraryCheck.canonicalMediaKey(entry.uri.toString()) == supersededKey)
                 }
             for (old in candidates) {

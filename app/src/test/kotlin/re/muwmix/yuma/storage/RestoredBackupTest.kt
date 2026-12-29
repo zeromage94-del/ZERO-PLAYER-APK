@@ -16,6 +16,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import re.muwmix.yuma.constants.CommunityCustomServerApiKeyKey
 import re.muwmix.yuma.constants.MonochromeSessionTokenKey
 
 class RestoredBackupTest {
@@ -31,6 +32,7 @@ class RestoredBackupTest {
             assertTrue(it, isAccountPreference("flac_kv_$it"))
         }
         assertTrue(isAccountPreference(MonochromeSessionTokenKey.name))
+        assertTrue(isAccountPreference(CommunityCustomServerApiKeyKey.name))
         assertFalse(isAccountPreference(theme.name))
     }
 

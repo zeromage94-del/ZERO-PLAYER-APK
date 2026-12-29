@@ -34,11 +34,11 @@ import java.io.File
 
 /** Formato escolhido em "Baixar playlist completa". Só o que a fonte entrega de verdade. */
 enum class PlaylistDownloadFormat(val qobuzFormatId: Int?) {
-    /** FLAC do Qobuz, na qualidade FLAC das configurações (CD / Hi-Res / máxima). */
+    /** FLAC do Qobuz / Monochrome / Servidor próprio, na qualidade FLAC das configurações (CD / Hi-Res / máxima). */
     FLAC(null),
 
-    /** Legado da v2.0.66 e anteriores: mantido apenas para migração de preferências/jobs salvos para FLAC. */
-    MP3_320(null),
+    /** Alta qualidade 320 kbps: MP3 320 (Qobuz / Custom) ou AAC High / MP3 320 via Monochrome (`q=high`). */
+    MP3_320(5),
 
     /** Áudio do YouTube Music como ele vem (Opus/AAC), sem conversão. */
     YOUTUBE(null),

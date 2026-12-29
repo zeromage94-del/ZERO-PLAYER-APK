@@ -6,21 +6,23 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlaylistDownloadFormatOptionsTest {
-    private val allTwo =
-        listOf(PlaylistDownloadFormat.FLAC, PlaylistDownloadFormat.YOUTUBE)
+    private val allThree =
+        listOf(PlaylistDownloadFormat.FLAC, PlaylistDownloadFormat.MP3_320, PlaylistDownloadFormat.YOUTUBE)
 
     @Test
-    fun `two options are always listed with Qobuz configured`() {
+    fun `three options are always listed with Qobuz or Monochrome configured`() {
         val options = PlaylistDownloadFormatOptions.options(canDownloadQobuz = true)
-        assertEquals(allTwo, options.map { it.format })
+        assertEquals(allThree, options.map { it.format })
         assertTrue(options.all { it.enabled })
+        assertEquals(5, PlaylistDownloadFormat.MP3_320.qobuzFormatId)
     }
 
     @Test
-    fun `two options are always listed without Qobuz and YouTube stays enabled`() {
+    fun `three options are always listed without Qobuz and YouTube stays enabled`() {
         val options = PlaylistDownloadFormatOptions.options(canDownloadQobuz = false)
-        assertEquals(allTwo, options.map { it.format })
+        assertEquals(allThree, options.map { it.format })
         assertFalse(options.first { it.format == PlaylistDownloadFormat.FLAC }.enabled)
+        assertFalse(options.first { it.format == PlaylistDownloadFormat.MP3_320 }.enabled)
         assertTrue(options.first { it.format == PlaylistDownloadFormat.YOUTUBE }.enabled)
     }
 
@@ -31,13 +33,13 @@ class PlaylistDownloadFormatOptionsTest {
     }
 
     @Test
-    fun `initial selection keeps YouTube and migrates legacy MP3_320 to FLAC when Qobuz is available`() {
+    fun `initial selection keeps YouTube and MP3_320 when lossless source is available`() {
         assertEquals(
             PlaylistDownloadFormat.YOUTUBE,
             PlaylistDownloadFormatOptions.initialSelection(PlaylistDownloadFormat.YOUTUBE, canDownloadQobuz = true),
         )
         assertEquals(
-            PlaylistDownloadFormat.FLAC,
+            PlaylistDownloadFormat.MP3_320,
             PlaylistDownloadFormatOptions.initialSelection(PlaylistDownloadFormat.MP3_320, canDownloadQobuz = true),
         )
     }
@@ -49,6 +51,10 @@ class PlaylistDownloadFormatOptionsTest {
             PlaylistDownloadFormatOptions.initialSelection(PlaylistDownloadFormat.FLAC, canDownloadQobuz = false),
         )
         assertEquals(
+            PlaylistDownloadFormat.YOUTUBE,
+            PlaylistDownloadFormatOptions.initialSelection(PlaylistDownloadFormat.MP3_320, canDownloadQobuz = false),
+        )
+        assertEquals(
             PlaylistDownloadFormat.FLAC,
             PlaylistDownloadFormatOptions.initialSelection(PlaylistDownloadFormat.FLAC, canDownloadQobuz = true),
         )
@@ -57,6 +63,8 @@ class PlaylistDownloadFormatOptionsTest {
     @Test
     fun `saved format name is restored and invalid names use the default`() {
         assertEquals(PlaylistDownloadFormat.YOUTUBE, PlaylistDownloadFormatOptions.fromSavedName("YOUTUBE", true))
+        assertEquals(PlaylistDownloadFormat.MP3_320, PlaylistDownloadFormatOptions.fromSavedName("MP3_320", true))
+        assertEquals(PlaylistDownloadFormat.YOUTUBE, PlaylistDownloadFormatOptions.fromSavedName("MP3_320", false))
         assertEquals(PlaylistDownloadFormat.FLAC, PlaylistDownloadFormatOptions.fromSavedName("lixo", true))
         assertEquals(PlaylistDownloadFormat.YOUTUBE, PlaylistDownloadFormatOptions.fromSavedName(null, false))
     }

@@ -21,6 +21,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import re.muwmix.yuma.R
+import re.muwmix.yuma.constants.CommunityCustomServerApiKeyKey
 import re.muwmix.yuma.constants.CommunityCustomServerUrlKey
 import re.muwmix.yuma.constants.CommunityUnreachableAtKey
 import re.muwmix.yuma.constants.EnableCommunityLosslessKey
@@ -94,6 +95,7 @@ internal class CommunityLosslessActions(
                     customServerUrl = prefs[CommunityCustomServerUrlKey].orEmpty(),
                     monochromeSessionToken = prefs[MonochromeSessionTokenKey].orEmpty(),
                     monochromeSessionExpiresSec = prefs[MonochromeSessionExpiresKey] ?: 0L,
+                    customServerApiKey = prefs[CommunityCustomServerApiKeyKey].orEmpty(),
                 )
                 testResults = results
                 val noneAnswered = results.isNotEmpty() &&

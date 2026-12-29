@@ -2,8 +2,8 @@ package re.muwmix.yuma.flaccore.community
 
 /**
  * Backends comunitários lossless ativos sem necessidade de conta própria:
- * - Monochrome (API oficial api.jukebox.work + failover legado com sessão via verificação web)
- * - Servidores Custom (Relay v2, Echo lossless-extension ou Qobuz-DL próprio)
+ * - Monochrome (API oficial api.jukebox.work com 3 fontes internas e sessão via verificação web)
+ * - Servidores Custom (qobuz-rest-api, Relay v2, Echo lossless-extension ou Qobuz-DL próprio)
  */
 enum class CommunityBackend(
     val id: String,
@@ -13,7 +13,7 @@ enum class CommunityBackend(
 ) {
     AUTO("auto", "Automático (Failover)", "Monochrome + Custom", ""),
     MONOCHROME("monochrome", "Monochrome", "YumaPlayer / Echo", "https://api.jukebox.work"),
-    CUSTOM("custom", "Servidores Custom (Relay/Echo/Qobuz-DL)", "Multi-URL", ""),
+    CUSTOM("custom", "Servidores Custom (qobuz-rest-api/Relay/Echo/Qobuz-DL)", "Multi-URL", ""),
     ;
 
     companion object {
@@ -37,6 +37,7 @@ interface CommunityLosslessConfig {
     suspend fun selectedBackend(): CommunityBackend
     suspend fun region(): String
     suspend fun customServerUrl(): String
+    suspend fun customServerApiKey(): String = ""
     suspend fun monochromeSessionToken(): String = ""
     suspend fun monochromeSessionExpiresSec(): Long = 0L
     suspend fun saveMonochromeSession(session: String, expiresSec: Long) {}

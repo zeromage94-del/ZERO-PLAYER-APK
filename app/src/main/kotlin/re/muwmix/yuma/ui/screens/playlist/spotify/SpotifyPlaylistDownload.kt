@@ -317,6 +317,7 @@ object SpotifyPlaylistDownload {
                 safDirectoryManager = safManager,
                 songId = metadata.id,
                 durationSec = metadata.duration.takeIf { it > 0 },
+                acceptLossy320 = format == PlaylistDownloadFormat.MP3_320,
             ) -> {
                 // Insert + dateDownload na mesma transação, já concluída quando seguimos adiante.
                 database.withTransaction {
@@ -482,7 +483,7 @@ object SpotifyPlaylistDownload {
             val token = appContext.dataStore.getAsync(MonochromeSessionTokenKey, "")
             val expires = appContext.dataStore.getAsync(MonochromeSessionExpiresKey, 0L)
             val nowSec = System.currentTimeMillis() / 1000L
-            if (token.isNotBlank() && (expires == 0L || expires > nowSec + 180L)) return
+            if (token.isNotBlank() && (expires == 0L || expires > nowSec + CommunityLosslessSource.MONOCHROME_SESSION_RENEW_MARGIN_SEC)) return
             val cfToken = MonochromeWebCheckImpl(appContext).run(
                 CommunityLosslessSource.MONOCHROME_CHALLENGE_URL,
                 CommunityLosslessSource.TURNSTILE_FIELD,

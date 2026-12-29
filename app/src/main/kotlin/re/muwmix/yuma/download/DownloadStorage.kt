@@ -536,7 +536,7 @@ object DownloadStorage {
         if (!folder.writable) return entries
         fun belongsToTrack(entry: AudioEntry): Boolean {
             val name = FlacReplacement.finalName(entry.name)
-            return LibraryCheck.isFlacOf(title, name) || LibraryCheck.isMp3Of(title, name)
+            return LibraryCheck.isFlacOf(title, name) || LibraryCheck.isLossyAudioOf(title, name)
         }
         val unfinished = entries.filter { FlacReplacement.isUnfinished(it.name) && belongsToTrack(it) }
         val setAside = entries.filter { FlacReplacement.isSetAside(it.name) && belongsToTrack(it) }
@@ -589,4 +589,10 @@ object DownloadStorage {
     /** MP3 completo da faixa pedida, ou null. */
     fun findHealthyMp3(entries: List<AudioEntry>, title: String): AudioEntry? =
         entries.firstOrNull { LibraryCheck.isMp3Of(title, it.name) && it.length >= LibraryCheck.MIN_AUDIO_BYTES }
+
+    /** Melhor cópia lossy íntegra (MP3 > M4A > OGG) da faixa pedida, ou null. */
+    fun findHealthyLossy(entries: List<AudioEntry>, title: String): AudioEntry? =
+        entries
+            .filter { LibraryCheck.isLossyAudioOf(title, it.name) && it.length >= LibraryCheck.MIN_AUDIO_BYTES }
+            .maxByOrNull { LibraryCheck.qualityRank(it.name.substringAfterLast('.', ""), null) }
 }

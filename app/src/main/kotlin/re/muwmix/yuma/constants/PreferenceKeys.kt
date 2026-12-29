@@ -516,6 +516,7 @@ const val DefaultCommunityLossless = true
 val CommunityLosslessBackendKey = stringPreferencesKey("community_lossless_backend")
 val CommunityLosslessRegionKey = stringPreferencesKey("community_lossless_region")
 val CommunityCustomServerUrlKey = stringPreferencesKey("community_custom_server_url")
+val CommunityCustomServerApiKeyKey = stringPreferencesKey("community_custom_server_api_key")
 val MonochromeSessionTokenKey = stringPreferencesKey("monochrome_session_token")
 val MonochromeSessionExpiresKey = longPreferencesKey("monochrome_session_expires")
 

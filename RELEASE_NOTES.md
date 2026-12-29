@@ -3,6 +3,17 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.86
+- **Motor Monochrome v2 (`api.jukebox.work`) muito mais resiliente e fiel ao cliente oficial:**
+  - Retries curtos com backoff em `429`/`502–504` na busca (`/catalog/search`) e no `/v2/play`, eliminando o cooldown punitivo de 3 minutos em oscilações momentâneas durante filas grandes.
+  - Fallback automático em até 3 faixas equivalentes (mesmo ISRC ou mesma duração ±3 s) quando o primeiro ID retorna `404` ou não possui stream lossless.
+  - Rotação explícita entre as 3 fontes internas (`only=newapi`, `fallback`, `fallback2`) + espera `LOSSLESS_RETRY` (3 s) quando o servidor responde lossy transitório, telemetria assíncrona `/v2/report/{rid}`, cache de grants válidos (`exp`/20 min com invalidação imediata em 401/403), renovação proativa de sessão com margem de 30 min e teste de saúde focado diretamente no `api.jukebox.work`.
+- **Alta qualidade 320 kbps (`q=high` no Monochrome + MP3 320 no Qobuz) e fallback inteligente antes do YouTube:**
+  - Reativada a opção **Alta qualidade (320 kbps)** no seletor de download de faixas, álbuns e playlists (entregando MP3 320 kbps pelo Qobuz/Custom ou MP3 320 / AAC High via `api.jukebox.work/v2/play?q=high` no Monochrome).
+  - Quando uma música pedida em FLAC não existe em lossless em nenhuma fonte, o motor agora tenta automaticamente **320 kbps / AAC High** antes de recorrer ao YouTube Music, com suporte completo a `.mp3`, `.m4a` e `.ogg` na deduplicação, finalização e reprodução offline Local-First.
+- **Servidores Custom compatíveis com `qobuz-rest-api` (padrão self-hosted do SpotiFLAC / Mornye):**
+  - Detecção automática de `/search?type=tracks` + `/download-url/{id}?quality=hi96|hi24|flac|mp3` com aproveitamento de `file_size`, além do campo opcional de chave `X-API-Key` nas configurações do Monochrome/Servidor próprio (e suporte inline `url|apiKey`), protegido contra exportação em backups sem criptografia e testado no verificador de servidores.
+
 ## 2.0.85
 - **Player em tela cheia e LTPO/120 Hz mais estáveis (`AmbientBackdrop`):**
   - Removido `.preferredFrameRate(FrameRateCategory.Normal)` redundante sobre o relógio de 33 ms do fundo ambiente, eliminando a alternância contínua de votos de taxa de quadros (`-3.0` ↔ `NaN` ~60×/s) no `ViewRootImpl`/`SurfaceFlinger` enquanto o player ou as letras ficam abertos.

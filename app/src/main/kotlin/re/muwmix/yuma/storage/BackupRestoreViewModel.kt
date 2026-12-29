@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import re.muwmix.yuma.R
+import re.muwmix.yuma.constants.CommunityCustomServerApiKeyKey
 import re.muwmix.yuma.constants.CommunityCustomServerUrlKey
 import re.muwmix.yuma.constants.GeminiApiKeyEncryptedKey
 import re.muwmix.yuma.constants.MonochromeSessionTokenKey
@@ -922,8 +923,9 @@ class BackupRestoreViewModel
                     QobuzAppSecretKey.name,
                     QobuzUserAuthTokenKey.name,
                     MonochromeSessionTokenKey.name,
-                    // O endereço de um servidor próprio pode levar a chave de acesso dentro dele.
+                    // O endereço e a chave de um servidor próprio nunca vão para backup sem criptografia.
                     CommunityCustomServerUrlKey.name,
+                    CommunityCustomServerApiKeyKey.name,
                     OpenRouterApiKeyEncryptedKey.name,
                     GeminiApiKeyEncryptedKey.name,
                 )

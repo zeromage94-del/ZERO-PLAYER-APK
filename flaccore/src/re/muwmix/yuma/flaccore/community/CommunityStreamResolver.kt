@@ -37,12 +37,17 @@ class CommunityStreamResolver(
             codec = resolved.codec,
             bitsPerSample = if (isLossy320) null else resolved.bitDepth.takeIf { it > 0 },
             sampleRateHz = resolved.sampleRateHz.takeIf { it > 0 },
-            bitrateKbps = if (isLossy320) 320 else null,
+            bitrateKbps = if (isLossy320) (resolved.bitrateKbps ?: 320) else null,
             coverArtUrl = resolved.coverArtUrl?.takeIf(String::isNotBlank),
             origin = "$ORIGIN_PREFIX:${resolved.backend.id}",
             trackInfo = resolved.trackInfo,
             contentLengthBytes = resolved.contentLengthBytes,
         )
+    }
+
+    /** Invalida grant em cache do Monochrome (ex.: quando o CDN recusou um link com HTTP 401/403). */
+    fun invalidateMonochromeGrant(sourceTrackId: String? = null) {
+        source.invalidateMonochromeGrant(sourceTrackId)
     }
 
     companion object {

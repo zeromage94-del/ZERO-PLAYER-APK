@@ -115,11 +115,13 @@ object LibraryCheck {
         return "media:" + match.groupValues[3]
     }
 
-    /** Qualidade do arquivo para escolher a cópia que fica: FLAC 24-bit > FLAC 16-bit > MP3 320 > resto. */
+    /** Qualidade do arquivo para escolher a cópia que fica: FLAC 24-bit > FLAC 16-bit > MP3/M4A 320 > resto. */
     fun qualityRank(codec: String, bitsPerSample: Int?): Int =
         when {
             codec.equals("flac", ignoreCase = true) -> 2_000 + (bitsPerSample ?: 16).coerceIn(0, 64)
             codec.equals("mp3", ignoreCase = true) -> 1_000
+            codec.equals("m4a", ignoreCase = true) || codec.equals("aac", ignoreCase = true) -> 950
+            codec.equals("ogg", ignoreCase = true) -> 900
             else -> 0
         }
 
@@ -158,6 +160,13 @@ object LibraryCheck {
     /** [fileName] é o MP3 desta faixa (mesmo título e mesma versão)? */
     fun isMp3Of(title: String, fileName: String): Boolean =
         fileName.endsWith(".mp3", ignoreCase = true) && sameTrack(title, fileName.substringBeforeLast('.'))
+
+    /** [fileName] é um arquivo de alta qualidade lossy (MP3/M4A/OGG) desta faixa? */
+    fun isLossyAudioOf(title: String, fileName: String): Boolean =
+        (fileName.endsWith(".mp3", ignoreCase = true) ||
+            fileName.endsWith(".m4a", ignoreCase = true) ||
+            fileName.endsWith(".ogg", ignoreCase = true)) &&
+            sameTrack(title, fileName.substringBeforeLast('.'))
 
     /** Procura entre os nomes de arquivo já existentes um que seja a mesma faixa. */
     fun findExisting(title: String, fileNames: Collection<String>): String? =

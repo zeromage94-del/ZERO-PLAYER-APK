@@ -36,6 +36,7 @@ class CommunityLosslessSourceTest {
         backend: CommunityBackend = CommunityBackend.CUSTOM,
         region: String = "US",
         customUrl: String = "",
+        customApiKey: String = "",
         monochromeSessionToken: String = "",
         monochromeSessionExpiresSec: Long = 0L,
     ) = object : CommunityLosslessConfig {
@@ -44,6 +45,7 @@ class CommunityLosslessSourceTest {
         override suspend fun selectedBackend(): CommunityBackend = backend
         override suspend fun region(): String = region
         override suspend fun customServerUrl(): String = customUrl
+        override suspend fun customServerApiKey(): String = customApiKey
         override suspend fun monochromeSessionToken(): String = monochromeSessionToken
         override suspend fun monochromeSessionExpiresSec(): Long = monochromeSessionExpiresSec
     }
@@ -763,5 +765,255 @@ class CommunityLosslessSourceTest {
         assertTrue(paths[1]!!.startsWith("/v2/play/x:iWbwIM9Wf5XAhEfC6tqChTCv0j31bzl61I7ZVZfahLE?q=lossless"))
         assertEquals("/session", paths[2])
         assertTrue(paths[4]!!.contains("failed=r1"))
+    }
+
+    @Test
+    fun `monochrome v2 retries transient 503 on catalog search and falls back to equivalent track id`() = runTest {
+        val searchBody = """
+            {
+              "tracks": [
+                {
+                  "id": "x:primary_404",
+                  "title": "Afterglow",
+                  "artistNames": ["Bob Moses"],
+                  "duration": 269000,
+                  "isrc": "US1234567890"
+                },
+                {
+                  "id": "x:equiv_flac",
+                  "title": "Afterglow",
+                  "artistNames": ["Bob Moses"],
+                  "duration": 269000,
+                  "isrc": "US1234567890"
+                }
+              ]
+            }
+        """.trimIndent()
+        // 1st catalog search returns 503 -> retried automatically without 3-min cooldown
+        server.enqueue(MockResponse().setResponseCode(503))
+        server.enqueue(MockResponse().setResponseCode(200).setBody(searchBody))
+        // Primary track id returns 404 NOT_AVAILABLE
+        server.enqueue(MockResponse().setResponseCode(404).setBody("""{"error":"NOT_AVAILABLE"}"""))
+        // Equivalent track id returns valid FLAC grant + header
+        server.enqueue(playGrant("r_eq", "flac", "/v2/equiv.flac"))
+        server.enqueue(
+            flacHeaderResponse(sampleRateHz = 96_000, bitsPerSample = 24)
+                .addHeader("Content-Range", "bytes 0-41/45000000"),
+        )
+
+        val baseUrl = server.url("").toString().trimEnd('/')
+        val source = CommunityLosslessSource(
+            httpClient = client,
+            config = config(
+                backend = CommunityBackend.MONOCHROME,
+                monochromeSessionToken = "sess_ok",
+                monochromeSessionExpiresSec = (System.currentTimeMillis() / 1000L) + 7200L,
+            ),
+            rateLimiter = AggregatorRateLimiter(),
+            baseUrlOverrides = mapOf(CommunityBackend.MONOCHROME to baseUrl),
+            useMonochromeV2 = true,
+        ).apply {
+            monochromeRetryDelayMs = 0L
+            monochromeLosslessRetryMs = 0L
+        }
+        val result = source.resolveForDownload(
+            TrackQuery(artist = "Bob Moses", title = "Afterglow", isrc = "US1234567890", durationMs = 269_000L),
+            requestedQuality = 27,
+        )
+
+        assertNotNull(result)
+        assertEquals("x:equiv_flac", result!!.sourceTrackId)
+        assertEquals(server.url("/v2/equiv.flac").toString(), result.url)
+        assertEquals(24, result.bitDepth)
+        assertEquals(96_000, result.sampleRateHz)
+        assertEquals(45_000_000L, result.contentLengthBytes)
+    }
+
+    @Test
+    fun `monochrome v2 rotates explicit only sources when auto returns lossy and caches valid grant`() = runTest {
+        val searchBody = """
+            {"tracks":[{"id":"x:rot_track","title":"Afterglow","artistNames":["Bob Moses"],"duration":269000}]}
+        """.trimIndent()
+        server.enqueue(MockResponse().setResponseCode(200).setBody(searchBody))
+        // Auto mode returns lossy from newapi without rid (stops Phase A and enters Phase B explicit rotation)
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """{"url":"${server.url("/lossy.m4a")}","quality":"high","lossless":false,"format":"aac","source":"newapi"}""",
+            ),
+        )
+        // Explicit only=fallback returns genuine FLAC
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """{"url":"${server.url("/fallback.flac")}","rid":"r_fb","exp":${(System.currentTimeMillis() / 1000L) + 7200L},"quality":"lossless","lossless":true,"format":"flac","source":"fallback"}""",
+            ),
+        )
+        server.enqueue(flacHeaderResponse(sampleRateHz = 44_100, bitsPerSample = 16))
+
+        val baseUrl = server.url("").toString().trimEnd('/')
+        val source = CommunityLosslessSource(
+            httpClient = client,
+            config = config(
+                backend = CommunityBackend.MONOCHROME,
+                monochromeSessionToken = "sess_rot",
+                monochromeSessionExpiresSec = (System.currentTimeMillis() / 1000L) + 7200L,
+            ),
+            rateLimiter = AggregatorRateLimiter(),
+            baseUrlOverrides = mapOf(CommunityBackend.MONOCHROME to baseUrl),
+            useMonochromeV2 = true,
+        ).apply {
+            monochromeLosslessRetryMs = 0L
+        }
+        val query = TrackQuery(artist = "Bob Moses", title = "Afterglow", durationMs = 269_000L)
+        val first = source.resolveForDownload(query, requestedQuality = 27)
+        assertNotNull(first)
+        assertEquals(server.url("/fallback.flac").toString(), first!!.url)
+        val reqCountAfterFirst = server.requestCount
+
+        // Second lookup hits grant cache without extra /v2/play calls
+        val second = source.resolveForDownload(query, requestedQuality = 27)
+        assertNotNull(second)
+        assertEquals(first.url, second!!.url)
+        assertEquals(reqCountAfterFirst, server.requestCount)
+
+        val paths = List(reqCountAfterFirst) { server.takeRequest().path!! }
+        assertTrue(paths.any { it.contains("only=fallback") })
+        assertTrue("already tried newapi in auto mode", paths.none { it.contains("only=newapi") })
+    }
+
+    @Test
+    fun `monochrome v2 serves q=high 320kbps MP3 or AAC High when requestedQuality is 5`() = runTest {
+        val searchBody = """
+            {"tracks":[{"id":"x:hq_320","title":"Afterglow","artistNames":["Bob Moses"],"duration":269000}]}
+        """.trimIndent()
+        server.enqueue(MockResponse().setResponseCode(200).setBody(searchBody))
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """{"url":"${server.url("/hq/afterglow.mp3")}","rid":"r_hq","quality":"high","lossless":false,"format":"mp3","bitrate":320000}""",
+            ),
+        )
+        val mp3Head = byteArrayOf('I'.code.toByte(), 'D'.code.toByte(), '3'.code.toByte(), 0x03, 0x00) + ByteArray(37)
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(206)
+                .addHeader("Content-Range", "bytes 0-41/10485760")
+                .setBody(Buffer().write(mp3Head)),
+        )
+
+        val baseUrl = server.url("").toString().trimEnd('/')
+        val source = CommunityLosslessSource(
+            httpClient = client,
+            config = config(
+                backend = CommunityBackend.MONOCHROME,
+                monochromeSessionToken = "sess_hq",
+                monochromeSessionExpiresSec = (System.currentTimeMillis() / 1000L) + 7200L,
+            ),
+            rateLimiter = AggregatorRateLimiter(),
+            baseUrlOverrides = mapOf(CommunityBackend.MONOCHROME to baseUrl),
+            useMonochromeV2 = true,
+        )
+        val result = source.resolveForDownload(
+            TrackQuery(artist = "Bob Moses", title = "Afterglow", durationMs = 269_000L),
+            requestedQuality = CommunityLosslessSource.MP3_320_QUALITY,
+        )
+
+        assertNotNull(result)
+        assertEquals("mp3", result!!.codec)
+        assertEquals(320, result.bitrateKbps)
+        assertEquals(10_485_760L, result.contentLengthBytes)
+        server.takeRequest() // search
+        val playReq = server.takeRequest()
+        assertEquals("high", playReq.requestUrl?.queryParameter("q"))
+    }
+
+    @Test
+    fun `custom server supports qobuz-rest-api protocol with X-API-Key for Hi-Res FLAC and MP3 320`() = runTest {
+        val searchBody = """
+            {
+              "query": "Bob Moses Afterglow",
+              "tracks": {
+                "items": [
+                  {
+                    "id": 420232043,
+                    "title": "Afterglow",
+                    "duration": 269,
+                    "isrc": "US1234567890",
+                    "maximum_bit_depth": 24,
+                    "maximum_sampling_rate": 48.0,
+                    "performer": { "name": "Bob Moses" },
+                    "album": { "title": "The Silence in Between" }
+                  }
+                ]
+              }
+            }
+        """.trimIndent()
+        val downloadUrlBody = """
+            {
+              "track_id": "420232043",
+              "quality": "hi96",
+              "format_id": 27,
+              "mime_type": "audio/flac",
+              "bit_depth": 24,
+              "sampling_rate": 48.0,
+              "file_size": 42831737,
+              "url": "https://streaming.qobuz.com/file?sig=ok"
+            }
+        """.trimIndent()
+        server.enqueue(MockResponse().setResponseCode(404)) // /api/get-music (Qobuz-DL miss)
+        server.enqueue(MockResponse().setResponseCode(200).setBody(searchBody)) // /search?q=...&type=tracks
+        server.enqueue(MockResponse().setResponseCode(200).setBody(downloadUrlBody)) // /download-url/420232043?quality=hi96
+
+        val baseUrl = server.url("").toString().trimEnd('/')
+        val source = CommunityLosslessSource(
+            httpClient = client,
+            config = config(
+                backend = CommunityBackend.CUSTOM,
+                customUrl = baseUrl,
+                customApiKey = "secret_qra_key",
+            ),
+            rateLimiter = AggregatorRateLimiter(),
+        )
+        val result = source.resolveForDownload(
+            TrackQuery(artist = "Bob Moses", title = "Afterglow", isrc = "US1234567890", durationMs = 269_000L),
+            requestedQuality = 27,
+        )
+
+        assertNotNull(result)
+        assertEquals(CommunityBackend.CUSTOM, result!!.backend)
+        assertEquals("https://streaming.qobuz.com/file?sig=ok", result.url)
+        assertEquals("flac", result.codec)
+        assertEquals(24, result.bitDepth)
+        assertEquals(48_000, result.sampleRateHz)
+        assertEquals(42_831_737L, result.contentLengthBytes)
+
+        server.takeRequest() // /api/get-music
+        val searchReq = server.takeRequest()
+        assertEquals("secret_qra_key", searchReq.getHeader("X-API-Key"))
+        assertEquals("tracks", searchReq.requestUrl?.queryParameter("type"))
+        val dlReq = server.takeRequest()
+        assertEquals("/download-url/420232043", dlReq.requestUrl?.encodedPath)
+        assertEquals("hi96", dlReq.requestUrl?.queryParameter("quality"))
+        assertEquals("secret_qra_key", dlReq.getHeader("X-API-Key"))
+    }
+
+    @Test
+    fun `custom server parses inline url pipe apiKey and probes qobuz-rest-api in health checker`() = runTest {
+        val baseUrl = server.url("").toString().trimEnd('/')
+        val specs = CommunityLosslessSource.parseCustomServerSpecs("$baseUrl|inline_key_99", defaultApiKey = "fallback_key")
+        assertEquals(1, specs.size)
+        assertEquals(baseUrl, specs[0].baseUrl)
+        assertEquals("inline_key_99", specs[0].apiKey)
+
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"query":"Creep","tracks":{"items":[]}}"""))
+        val checker = CommunityBackendHealthChecker(client)
+        val res = checker.check(
+            CommunityBackendHealthChecker.Target(
+                backend = CommunityBackend.CUSTOM,
+                endpoint = baseUrl,
+                apiKey = "inline_key_99",
+            ),
+        )
+        assertEquals(CommunityBackendHealthChecker.Status.ONLINE, res.status)
+        val probeReq = server.takeRequest()
+        assertEquals("inline_key_99", probeReq.getHeader("X-API-Key"))
     }
 }

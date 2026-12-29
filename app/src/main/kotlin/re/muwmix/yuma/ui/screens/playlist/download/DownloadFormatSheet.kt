@@ -154,20 +154,35 @@ internal fun DownloadFormatSheet(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.selectableGroup(),
             ) {
-                // FLAC e YouTube Music aparecem SEMPRE; sem fonte de FLAC, a opção explica o que falta.
+                // FLAC, 320 kbps e YouTube Music aparecem SEMPRE; sem fonte lossless, explica o que falta.
                 for (option in PlaylistDownloadFormatOptions.options(canDownloadFlac)) {
                     val size = PlaylistDownloadProgressCalculator.formatBytes(estimatedBytes(option.format))
-                    val isFlac = option.format == PlaylistDownloadFormat.FLAC
+                    val titleRes = when (option.format) {
+                        PlaylistDownloadFormat.FLAC -> R.string.playlist_format_flac_title
+                        PlaylistDownloadFormat.MP3_320 -> R.string.playlist_format_mp3_320_title
+                        PlaylistDownloadFormat.YOUTUBE -> R.string.playlist_format_youtube_title
+                    }
+                    val detailText = when (option.format) {
+                        PlaylistDownloadFormat.YOUTUBE -> stringResource(R.string.playlist_format_youtube_desc, size)
+                        PlaylistDownloadFormat.FLAC ->
+                            if (option.enabled) {
+                                stringResource(R.string.playlist_format_flac_desc, size)
+                            } else {
+                                stringResource(R.string.playlist_format_flac_needs_source)
+                            }
+                        PlaylistDownloadFormat.MP3_320 ->
+                            if (option.enabled) {
+                                stringResource(R.string.playlist_format_mp3_320_desc, size)
+                            } else {
+                                stringResource(R.string.playlist_format_mp3_320_needs_source)
+                            }
+                    }
                     FormatOption(
-                        title = stringResource(if (isFlac) R.string.playlist_format_flac_title else R.string.playlist_format_youtube_title),
-                        detail =
-                            when {
-                                !isFlac -> stringResource(R.string.playlist_format_youtube_desc, size)
-                                option.enabled -> stringResource(R.string.playlist_format_flac_desc, size)
-                                else -> stringResource(R.string.playlist_format_flac_needs_source)
-                            },
+                        title = stringResource(titleRes),
+                        detail = detailText,
                         isSelected = selected == option.format,
                         isEnabled = option.enabled,
+                        showSetUpButton = !option.enabled && option.format == PlaylistDownloadFormat.FLAC,
                         onClick = { selected = option.format },
                         onSetUp = {
                             onDismiss()
@@ -217,7 +232,11 @@ internal fun DownloadFormatSheet(
         ) {
             Text(
                 stringResource(
-                    if (selected == PlaylistDownloadFormat.FLAC) R.string.download_in_flac else R.string.download_from_youtube_music,
+                    when (selected) {
+                        PlaylistDownloadFormat.FLAC -> R.string.download_in_flac
+                        PlaylistDownloadFormat.MP3_320 -> R.string.download_in_mp3_320
+                        PlaylistDownloadFormat.YOUTUBE -> R.string.download_from_youtube_music
+                    },
                 ),
             )
         }
@@ -240,6 +259,7 @@ private fun FormatOption(
     detail: String,
     isSelected: Boolean,
     isEnabled: Boolean,
+    showSetUpButton: Boolean = !isEnabled,
     onClick: () -> Unit,
     onSetUp: () -> Unit,
 ) {
@@ -276,7 +296,7 @@ private fun FormatOption(
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant,
             )
-            if (!isEnabled) {
+            if (showSetUpButton) {
                 FilledTonalButton(
                     onClick = onSetUp,
                     colors =

@@ -2,6 +2,7 @@ package re.muwmix.yuma.lossless
 
 import android.content.Context
 import androidx.datastore.preferences.core.edit
+import re.muwmix.yuma.constants.CommunityCustomServerApiKeyKey
 import re.muwmix.yuma.constants.CommunityCustomServerUrlKey
 import re.muwmix.yuma.constants.CommunityLosslessBackendKey
 import re.muwmix.yuma.constants.CommunityLosslessRegionKey
@@ -39,6 +40,9 @@ class CommunityLosslessConfigImpl(private val context: Context) : CommunityLossl
 
     override suspend fun customServerUrl(): String =
         context.dataStore.getAsync(CommunityCustomServerUrlKey, "")
+
+    override suspend fun customServerApiKey(): String =
+        context.dataStore.getAsync(CommunityCustomServerApiKeyKey, "")
 
     override suspend fun monochromeSessionToken(): String =
         context.dataStore.getAsync(MonochromeSessionTokenKey, "")

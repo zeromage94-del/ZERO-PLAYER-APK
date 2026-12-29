@@ -18,6 +18,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import re.muwmix.yuma.R
+import re.muwmix.yuma.constants.CommunityCustomServerApiKeyKey
 import re.muwmix.yuma.constants.CommunityCustomServerUrlKey
 import re.muwmix.yuma.constants.CommunityLosslessBackendKey
 import re.muwmix.yuma.constants.CommunityLosslessRegionKey
@@ -47,6 +48,7 @@ internal fun CommunityLosslessConfigSheet(
     val (selectedBackendId, onSelectedBackendChange) = rememberPreference(CommunityLosslessBackendKey, CommunityBackend.AUTO.id)
     val (region, onRegionChange) = rememberPreference(CommunityLosslessRegionKey, "US")
     val (customServerUrl, onCustomServerUrlChange) = rememberPreference(CommunityCustomServerUrlKey, "")
+    val (customServerApiKey, onCustomServerApiKeyChange) = rememberPreference(CommunityCustomServerApiKeyKey, "")
     val selectedBackend = remember(selectedBackendId) { CommunityBackend.fromId(selectedBackendId) }
 
     QualityConfigSheetShell(
@@ -106,6 +108,16 @@ internal fun CommunityLosslessConfigSheet(
                     value = customServerUrl,
                     onValueChange = { onCustomServerUrlChange(it.trim()) },
                 )
+            }
+            if (selectedBackend == CommunityBackend.CUSTOM || customServerUrl.isNotBlank()) {
+                item {
+                    EditTextPreference(
+                        title = { Text(stringResource(R.string.community_custom_server_api_key_title)) },
+                        icon = { Icon(painterResource(R.drawable.lock), null) },
+                        value = customServerApiKey,
+                        onValueChange = { onCustomServerApiKeyChange(it.trim()) },
+                    )
+                }
             }
         }
         Spacer(Modifier.height(SettingsDimensions.SegmentGap))
