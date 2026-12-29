@@ -93,4 +93,127 @@ class DownloadBatchProgressTest {
         assertEquals(1, queue.fallbackCount)
         assertEquals(2, queue.batchItems.size)
     }
+
+    @Test
+    fun qobuzQueueIgnoresHistoricalFallbacksAndUpgradingTracks() {
+        val oldFallback1 =
+            WorkInfo(
+                id = UUID.randomUUID(),
+                state = WorkInfo.State.SUCCEEDED,
+                tags = setOf(FlacDownloader.TAG, "${FlacDownloader.SONG_TAG_PREFIX}song1", "${FlacDownloader.QUEUED_TAG_PREFIX}100"),
+                outputData = workDataOf(
+                    FlacDownloader.OUT_FALLBACK_SOURCE to FlacDownloader.FALLBACK_SOURCE_YOUTUBE,
+                    FlacDownloader.OUT_FALLBACK_ID to "song1",
+                    FlacDownloader.OUT_FINISHED_AT to 200L,
+                ),
+                progress = Data.EMPTY,
+                runAttemptCount = 0,
+                generation = 0,
+            )
+        val oldFallback2 =
+            WorkInfo(
+                id = UUID.randomUUID(),
+                state = WorkInfo.State.SUCCEEDED,
+                tags = setOf(FlacDownloader.TAG, "${FlacDownloader.SONG_TAG_PREFIX}song2", "${FlacDownloader.QUEUED_TAG_PREFIX}110"),
+                outputData = workDataOf(
+                    FlacDownloader.OUT_FALLBACK_SOURCE to FlacDownloader.FALLBACK_SOURCE_YOUTUBE,
+                    FlacDownloader.OUT_FALLBACK_ID to "song2",
+                    FlacDownloader.OUT_FINISHED_AT to 210L,
+                ),
+                progress = Data.EMPTY,
+                runAttemptCount = 0,
+                generation = 0,
+            )
+        val currentUpgrade =
+            WorkInfo(
+                id = UUID.randomUUID(),
+                state = WorkInfo.State.RUNNING,
+                tags = setOf(FlacDownloader.TAG, "${FlacDownloader.SONG_TAG_PREFIX}song1", "${FlacDownloader.QUEUED_TAG_PREFIX}1000"),
+                outputData = Data.EMPTY,
+                progress = workDataOf("done" to 50L, "total" to 100L),
+                runAttemptCount = 0,
+                generation = 0,
+            )
+        val currentBatchFallback =
+            WorkInfo(
+                id = UUID.randomUUID(),
+                state = WorkInfo.State.SUCCEEDED,
+                tags = setOf(FlacDownloader.TAG, "${FlacDownloader.SONG_TAG_PREFIX}song3", "${FlacDownloader.QUEUED_TAG_PREFIX}1010"),
+                outputData = workDataOf(
+                    FlacDownloader.OUT_FALLBACK_SOURCE to FlacDownloader.FALLBACK_SOURCE_YOUTUBE,
+                    FlacDownloader.OUT_FALLBACK_ID to "song3",
+                    FlacDownloader.OUT_FINISHED_AT to 1050L,
+                ),
+                progress = Data.EMPTY,
+                runAttemptCount = 0,
+                generation = 0,
+            )
+
+        // Upgrading song1 after earlier batch fallbacks: only song3 from the current batch counts.
+        val activeQueue = qobuzQueueOf(listOf(oldFallback1, oldFallback2, currentUpgrade, currentBatchFallback))
+        assertEquals(1, activeQueue.count)
+        assertEquals(1, activeQueue.fallbackCount)
+
+        // When no current-batch fallbacks exist, historical fallbacks must report 0.
+        val cleanUpgradeQueue = qobuzQueueOf(listOf(oldFallback1, oldFallback2, currentUpgrade))
+        assertEquals(0, cleanUpgradeQueue.fallbackCount)
+
+        // Once the batch finishes with no failures, fallbackCount is 0.
+        val doneUpgrade =
+            WorkInfo(
+                id = UUID.randomUUID(),
+                state = WorkInfo.State.SUCCEEDED,
+                tags = setOf(FlacDownloader.TAG, "${FlacDownloader.SONG_TAG_PREFIX}song1", "${FlacDownloader.QUEUED_TAG_PREFIX}1000"),
+                outputData = workDataOf(FlacDownloader.OUT_FINISHED_AT to 1100L),
+                progress = Data.EMPTY,
+                runAttemptCount = 0,
+                generation = 0,
+            )
+        assertEquals(0, qobuzQueueOf(listOf(oldFallback1, oldFallback2, doneUpgrade)).fallbackCount)
+    }
+
+    @Test
+    fun qobuzQueueDropsFailedWorkOnceSupersededByRetryOrSuccess() {
+        val oldFailure =
+            WorkInfo(
+                id = UUID.randomUUID(),
+                state = WorkInfo.State.FAILED,
+                tags = setOf(FlacDownloader.TAG, "${FlacDownloader.SONG_TAG_PREFIX}songX", "${FlacDownloader.QUEUED_TAG_PREFIX}100"),
+                outputData = workDataOf(
+                    "songId" to "songX",
+                    "title" to "Song X",
+                    "artist" to "Artist",
+                    FlacDownloader.OUT_FINISHED_AT to 200L,
+                    FlacDownloader.OUT_FAILURE_REASON to FlacDownloader.FlacFailureReason.NETWORK_ERROR.name,
+                ),
+                progress = Data.EMPTY,
+                runAttemptCount = 0,
+                generation = 0,
+            )
+        val runningRetry =
+            WorkInfo(
+                id = UUID.randomUUID(),
+                state = WorkInfo.State.RUNNING,
+                tags = setOf(FlacDownloader.TAG, "${FlacDownloader.SONG_TAG_PREFIX}songX", "${FlacDownloader.QUEUED_TAG_PREFIX}500"),
+                outputData = Data.EMPTY,
+                progress = Data.EMPTY,
+                runAttemptCount = 0,
+                generation = 0,
+            )
+        val succeededLater =
+            WorkInfo(
+                id = UUID.randomUUID(),
+                state = WorkInfo.State.SUCCEEDED,
+                tags = setOf(FlacDownloader.TAG, "${FlacDownloader.SONG_TAG_PREFIX}songX", "${FlacDownloader.QUEUED_TAG_PREFIX}500"),
+                outputData = workDataOf(FlacDownloader.OUT_FINISHED_AT to 600L),
+                progress = Data.EMPTY,
+                runAttemptCount = 0,
+                generation = 0,
+            )
+
+        assertEquals(0, qobuzQueueOf(listOf(oldFailure, runningRetry)).failedCount)
+        assertEquals(0, qobuzQueueOf(listOf(oldFailure, runningRetry)).failedItems.size)
+        assertEquals(0, qobuzQueueOf(listOf(oldFailure, succeededLater)).failedCount)
+        assertEquals(0, qobuzQueueOf(listOf(oldFailure, succeededLater)).failedItems.size)
+    }
 }

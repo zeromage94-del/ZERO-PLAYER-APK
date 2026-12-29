@@ -166,7 +166,8 @@ float2 warpedNoise(float2 uv, float t) {
 // MAIN SHADER
 // ==========================================
 half4 main(float2 fragCoord) {
-    float2 uv = fragCoord / resolution;
+    float2 safeRes = max(resolution, float2(1.0));
+    float2 uv = fragCoord / safeRes;
 
     // Distortion vector
     float2 warp = warpedNoise(uv, time);
@@ -190,7 +191,7 @@ half4 main(float2 fragCoord) {
     float3 color;
     if (hasAvatar > 0.5) {
         float2 sampleUv = clamp((domeUv * 0.85) + 0.5, 0.0, 1.0);
-        color = float3(avatarTex.eval(sampleUv * resolution).rgb) + dither;
+        color = float3(avatarTex.eval(sampleUv * safeRes).rgb) + dither;
     } else {
         color = float3(baseColor.rgb);
     }

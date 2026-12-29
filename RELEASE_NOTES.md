@@ -3,6 +3,18 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.85
+- **Player em tela cheia e LTPO/120 Hz mais estáveis (`AmbientBackdrop`):**
+  - Removido `.preferredFrameRate(FrameRateCategory.Normal)` redundante sobre o relógio de 33 ms do fundo ambiente, eliminando a alternância contínua de votos de taxa de quadros (`-3.0` ↔ `NaN` ~60×/s) no `ViewRootImpl`/`SurfaceFlinger` enquanto o player ou as letras ficam abertos.
+- **Fila de downloads e upgrade para FLAC mais precisos (`QobuzQueueUiModel`):**
+  - O contador `"X pelo YouTube"` na barra de `"Baixando agora"` agora considera apenas fallbacks do lote atual (ignorando histórico antigo do WorkManager e faixas em upgrade/já promovidas para FLAC).
+  - Falhas antigas no WorkManager deixam de aparecer em `failedCount`/`failedItems` assim que a faixa volta para a fila ou conclui com sucesso.
+- **Logs de depuração muito mais úteis (`DebugSettings` / `LogcatLineParser`):**
+  - Filtragem de ruído contínuo do framework Android/OEM (`setRequestedFrameRate`, `setFrameRateCategory`, `AidlBufferPool`, `CCodecConfig`, `ImeTracker`) na leitura do logcat (janela ampliada para 1500 linhas), impedindo que logs reais do app sejam expulsos do visualizador.
+  - Filtros **Downloads** e **Provedores** atualizados para incluir `CommunityLossless`, `Monochrome`, `Flac*`, `Qobuz`, `AggregatorRateLimiter`, `WM-*`, `Unison` e `YouLyPlus`.
+- **Higiene AGSL no cabeçalho da Conta (`AvatarBackdropGlow`):**
+  - Proteção explícita `safeRes = max(resolution, float2(1.0))` antes das divisões e amostragens de textura no shader da tela de Conta.
+
 ## 2.0.84
 - **Motor de downloads FLAC e YouTube muito mais rápido (com YouTube sempre como última opção):**
   - **Monochrome migrado para a API oficial atual (`api.jukebox.work`):** busca em `/catalog/search` com suporte aos novos IDs `x:...`, liberação de streams via `/v2/play/{trackId}?q=lossless&s=...` com rotação automática entre até 3 fontes (`failed={rid}`) e renovação automática de sessão em 401, eliminando os loops de redirecionamento `308`/`502` dos hosts aposentados (`monochrome.st`) e recuperando faixas que antes falhavam.

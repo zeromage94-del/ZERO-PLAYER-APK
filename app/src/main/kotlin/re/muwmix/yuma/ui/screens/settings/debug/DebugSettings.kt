@@ -261,9 +261,15 @@ private fun LogViewerPanel() {
                         2 -> {
                             val t = entry.tag.orEmpty()
                             val m = entry.message
-                            t.contains("Download", true) || t.contains("FlacDownload", true) ||
-                                t.contains("WorkManager", true) || t.contains("ExoDownload", true) ||
-                                m.contains("download", true) || m.contains("flac_failure", true)
+                            t.contains("Download", true) || t.contains("Flac", true) ||
+                                t.contains("CommunityLossless", true) || t.contains("Monochrome", true) ||
+                                t.contains("Qobuz", true) || t.contains("AggregatorRateLimiter", true) ||
+                                t.contains("WorkManager", true) || t.startsWith("WM-", true) ||
+                                t.contains("ExoDownload", true) ||
+                                m.contains("download", true) || m.contains("flac", true) ||
+                                m.contains("lossless", true) || m.contains("monochrome", true) ||
+                                m.contains("jukebox", true) || m.contains("WorkSpec", true) ||
+                                m.contains("Worker result", true)
                         }
 
                         3 -> {
@@ -286,9 +292,13 @@ private fun LogViewerPanel() {
                             val t = entry.tag.orEmpty()
                             val m = entry.message
                             t.contains("Qobuz", true) || t.contains("Qbdlx", true) ||
-                                t.contains("FlacCore", true) || t.contains("InnerTube", true) ||
-                                t.contains("YouTube", true) || t.contains("Lyrics", true) ||
-                                m.contains("qobuz", true) || m.contains("innertube", true)
+                                t.contains("FlacCore", true) || t.contains("CommunityLossless", true) ||
+                                t.contains("Monochrome", true) || t.contains("AggregatorRateLimiter", true) ||
+                                t.contains("InnerTube", true) || t.contains("YouTube", true) ||
+                                t.contains("Lyrics", true) || t.contains("Unison", true) ||
+                                t.contains("YouLyPlus", true) ||
+                                m.contains("qobuz", true) || m.contains("innertube", true) ||
+                                m.contains("monochrome", true) || m.contains("jukebox", true)
                         }
 
                         6 -> {
@@ -1268,12 +1278,15 @@ private suspend fun readLogcatEntries(): List<LogEntry> =
             val pid = Process.myPid()
             val currentYear = Calendar.getInstance().get(Calendar.YEAR)
             val process =
-                ProcessBuilder("logcat", "--pid=$pid", "-v", "time", "-t", "500")
+                ProcessBuilder("logcat", "--pid=$pid", "-v", "time", "-t", "1500")
                     .redirectErrorStream(true)
                     .start()
             BufferedReader(InputStreamReader(process.inputStream)).use { reader ->
                 reader.forEachLine { line ->
-                    LogcatLineParser.parse(line, currentYear)?.let(result::add)
+                    val entry = LogcatLineParser.parse(line, currentYear) ?: return@forEachLine
+                    if (!LogcatLineParser.isFrameworkNoise(entry)) {
+                        result.add(entry)
+                    }
                 }
             }
             process.waitFor()

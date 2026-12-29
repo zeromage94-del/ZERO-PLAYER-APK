@@ -119,4 +119,19 @@ class PerformanceTelemetryTest {
         assertEquals(listOf(5_000L, 6_000L), merged.map { it.time })
         assertTrue(mergeLogEntries(listOf(other), emptyList(), listOf(sample), sinceMs = 7_000L).isEmpty())
     }
+
+    @Test
+    fun `framework noise filter strips repetitive frame-rate chatter but preserves warnings and app logs`() {
+        val frameRateInfo = LogEntry(1L, Log.INFO, "View", "setRequestedFrameRate frameRate=-3.0, this=android.view.View")
+        val vriTouchHint = LogEntry(2L, Log.INFO, "VRI[MainActivity]@2c20b4", "call setFrameRateCategory for touch hint")
+        val bufferPool = LogEntry(3L, Log.DEBUG, "AidlBufferPool", "bufferpool2 recycle/alloc")
+        val warningSameTag = LogEntry(4L, Log.WARN, "View", "setRequestedFrameRate failed")
+        val downloadLog = LogEntry(5L, Log.INFO, "CommunityLossless", "resolved FLAC 24-bit in 210ms")
+
+        assertTrue(LogcatLineParser.isFrameworkNoise(frameRateInfo))
+        assertTrue(LogcatLineParser.isFrameworkNoise(vriTouchHint))
+        assertTrue(LogcatLineParser.isFrameworkNoise(bufferPool))
+        assertEquals(false, LogcatLineParser.isFrameworkNoise(warningSameTag))
+        assertEquals(false, LogcatLineParser.isFrameworkNoise(downloadLog))
+    }
 }

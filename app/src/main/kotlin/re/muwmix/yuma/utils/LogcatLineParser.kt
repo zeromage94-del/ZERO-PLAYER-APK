@@ -48,6 +48,26 @@ internal object LogcatLineParser {
             }
         return LogEntry(time = time, level = level, tag = values[9].trim(), message = values[10])
     }
+
+    /**
+     * Ruído contínuo do framework Android/OEM (votos de taxa de quadros, bufferpool de codec,
+     * IME/InputTransport) que só enche o visualizador de logs sem ajudar no diagnóstico do app.
+     */
+    fun isFrameworkNoise(entry: LogEntry): Boolean {
+        if (entry.level >= Log.WARN) return false
+        val tag = entry.tag.orEmpty()
+        val msg = entry.message
+        return when {
+            tag == "View" && msg.startsWith("setRequestedFrameRate") -> true
+            tag.startsWith("VRI[") &&
+                (msg.startsWith("call setFrameRateCategory") || msg.startsWith("ViewPostIme")) -> true
+            tag == "AidlBufferPool" || tag == "AidlBufferPoolAcc" -> true
+            tag == "CCodecConfig" || tag == "ReflectedParamUpdater" -> true
+            tag == "ImeTracker" || tag == "InputTransport" || tag == "InsetsSourceConsumer" -> true
+            tag == "Kumiho-Kumiho" -> true
+            else -> false
+        }
+    }
 }
 
 /**

@@ -94,21 +94,11 @@ internal fun qobuzQueueOf(
             .filter { it.getLong("total", -1L) > 0L }
     val retryingCount = unfinished.count { it.state == WorkInfo.State.ENQUEUED && it.runAttemptCount > 0 }
     val waitingCount = unfinished.count { it.state == WorkInfo.State.ENQUEUED && it.runAttemptCount == 0 }
-    val fallbackCount =
-        infos.count {
-            it.state == WorkInfo.State.SUCCEEDED &&
-                it.outputData.getString(FlacDownloader.OUT_FALLBACK_SOURCE) != null
-        }
 
     val activeTracks =
         unfinished
             .mapNotNull { info ->
-                val songId =
-                    info.tags
-                        .firstOrNull { it.startsWith(FlacDownloader.SONG_TAG_PREFIX) }
-                        ?.removePrefix(FlacDownloader.SONG_TAG_PREFIX)
-                        ?: info.progress.getString("songId")
-                        ?: return@mapNotNull null
+                val songId = info.songIdOrNull() ?: return@mapNotNull null
                 val spec = FlacQueueState.specFor(songId)
                 val title = info.progress.getString("title")?.takeIf(String::isNotBlank) ?: spec?.title ?: songId
                 val artist = info.progress.getString("artist")?.takeIf(String::isNotBlank) ?: spec?.artist.orEmpty()
@@ -154,11 +144,62 @@ internal fun qobuzQueueOf(
             null
         }
 
-    val failedItems = failedItemsOf(infos).filterNot { it.songId in dismissedFailedIds }
-    val failedCount =
-        infos.count { info ->
-            info.state == WorkInfo.State.FAILED &&
-                info.outputData.getString("songId")?.let { it !in dismissedFailedIds } != false
+    // Último sucesso FLAC (não fallback) e último sucesso qualquer por faixa, para descartar
+    // falhas/fallbacks históricos já superados por um download ou upgrade mais recente.
+    val latestFlacSuccessAt = HashMap<String, Long>()
+    val latestAnySuccessAt = HashMap<String, Long>()
+    for (info in infos) {
+        if (info.state != WorkInfo.State.SUCCEEDED) continue
+        val songId = info.songIdOrNull() ?: continue
+        val finishedAt = info.finishedAtMsOrNull() ?: Long.MAX_VALUE
+        latestAnySuccessAt[songId] = maxOf(latestAnySuccessAt[songId] ?: Long.MIN_VALUE, finishedAt)
+        if (!info.isFallbackSuccess()) {
+            latestFlacSuccessAt[songId] = maxOf(latestFlacSuccessAt[songId] ?: Long.MIN_VALUE, finishedAt)
+        }
+    }
+
+    val unresolvedFailedInfos =
+        infos.filter { info ->
+            if (info.state != WorkInfo.State.FAILED) return@filter false
+            val songId = info.songIdOrNull()
+            if (songId != null) {
+                if (songId in dismissedFailedIds || songId in activeIds) return@filter false
+                val failedAt = info.finishedAtMsOrNull() ?: 0L
+                val succeededAt = latestAnySuccessAt[songId]
+                if (succeededAt != null && succeededAt > failedAt) return@filter false
+            }
+            true
+        }
+    val failedItems = failedItemsOf(unresolvedFailedInfos)
+    val failedCount = unresolvedFailedInfos.map { it.songIdOrNull() ?: it.id.toString() }.toSet().size
+
+    val batchStartedAt = currentBatchStartedAtMs(infos, unfinished, unresolvedFailedInfos)
+    val fallbackCount =
+        if (unfinished.isEmpty() && unresolvedFailedInfos.isEmpty()) {
+            0
+        } else {
+            infos
+                .asSequence()
+                .filter { it.isFallbackSuccess() }
+                .filter { info ->
+                    val songId = info.songIdOrNull() ?: info.outputData.getString(FlacDownloader.OUT_FALLBACK_ID)
+                    if (songId != null && songId in activeIds) return@filter false
+                    val finishedAt = info.finishedAtMsOrNull()
+                    if (songId != null) {
+                        val flacSuccessAt = latestFlacSuccessAt[songId]
+                        if (flacSuccessAt != null && (finishedAt == null || flacSuccessAt >= finishedAt)) {
+                            return@filter false
+                        }
+                    }
+                    if (batchStartedAt != null) {
+                        finishedAt != null && finishedAt >= batchStartedAt
+                    } else {
+                        true
+                    }
+                }
+                .map { it.songIdOrNull() ?: it.outputData.getString(FlacDownloader.OUT_FALLBACK_ID) ?: it.id.toString() }
+                .toSet()
+                .size
         }
 
     return QobuzQueueUiModel(
@@ -181,6 +222,59 @@ internal fun qobuzQueueOf(
         estimatedRemainingSeconds = etaSec,
     )
 }
+
+/**
+ * Início do lote ativo (ou do lote da última falha não resolvida), usando a mesma lógica de intervalos
+ * sobrepostos de [currentDownloadBatch]. Retorna null quando os trabalhos ativos não trazem tag `queued:`.
+ */
+private fun currentBatchStartedAtMs(
+    infos: List<WorkInfo>,
+    unfinished: List<WorkInfo>,
+    unresolvedFailed: List<WorkInfo>,
+): Long? {
+    var startedAt =
+        unfinished.mapNotNull { it.queuedAtMsOrNull() }.minOrNull()
+            ?: unresolvedFailed.mapNotNull { it.finishedAtMsOrNull() }.maxOrNull()
+            ?: return null
+    val finishedSpans =
+        infos
+            .asSequence()
+            .filter { it.state.isFinished && it.state != WorkInfo.State.CANCELLED }
+            .mapNotNull { info ->
+                val queuedAt = info.queuedAtMsOrNull() ?: return@mapNotNull null
+                val finishedAt = info.finishedAtMsOrNull() ?: return@mapNotNull null
+                queuedAt to finishedAt
+            }
+            .sortedByDescending { it.second }
+    for ((queuedAt, finishedAt) in finishedSpans) {
+        if (finishedAt < startedAt) break
+        startedAt = minOf(startedAt, queuedAt)
+    }
+    return startedAt
+}
+
+private fun WorkInfo.songIdOrNull(): String? =
+    tags
+        .firstOrNull { it.startsWith(FlacDownloader.SONG_TAG_PREFIX) }
+        ?.removePrefix(FlacDownloader.SONG_TAG_PREFIX)
+        ?: progress.getString("songId")
+        ?: outputData.getString("songId")
+
+private fun WorkInfo.queuedAtMsOrNull(): Long? =
+    tags.firstNotNullOfOrNull { tag ->
+        if (tag.startsWith(FlacDownloader.QUEUED_TAG_PREFIX)) {
+            tag.removePrefix(FlacDownloader.QUEUED_TAG_PREFIX).toLongOrNull()
+        } else {
+            null
+        }
+    }
+
+private fun WorkInfo.finishedAtMsOrNull(): Long? =
+    outputData.getLong(FlacDownloader.OUT_FINISHED_AT, 0L).takeIf { it > 0L }
+
+private fun WorkInfo.isFallbackSuccess(): Boolean =
+    state == WorkInfo.State.SUCCEEDED &&
+        outputData.getString(FlacDownloader.OUT_FALLBACK_SOURCE) != null
 
 /** A falha mais recente primeiro. */
 private fun failedItemsOf(infos: List<WorkInfo>): List<QobuzFailedItem> =

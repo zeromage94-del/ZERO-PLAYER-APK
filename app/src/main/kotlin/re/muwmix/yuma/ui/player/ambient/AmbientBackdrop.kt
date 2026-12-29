@@ -13,10 +13,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.FrameRateCategory
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.preferredFrameRate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -78,9 +76,10 @@ fun AmbientBackdrop(
     // Shader por instância (sem estado global compartilhado entre telas); null se o driver rejeitar o AGSL.
     val shader = remember { if (Build.VERSION.SDK_INT >= 33) createAgslShaderOrNull(AmbientShaderSource) else null }
 
+    // Sem preferredFrameRate(Normal): o clock já limita os redesenhos a ~30 fps via delay(33ms),
+    // evitando que o Compose alterne o voto ARR entre -3.0 e NaN a cada frame VSync (~60x/s).
     Spacer(
         modifier = modifier
-            .preferredFrameRate(FrameRateCategory.Normal)
             .downscaledLayer()
             .then(
                 if (shader != null && Build.VERSION.SDK_INT >= 33) {
