@@ -24,7 +24,7 @@ jobs:
       - name: Set Up Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
-          cache-read-only: true
+          cache-read-only: false
           cache-cleanup: on-success
 
       - name: Grant execute permission for gradlew
