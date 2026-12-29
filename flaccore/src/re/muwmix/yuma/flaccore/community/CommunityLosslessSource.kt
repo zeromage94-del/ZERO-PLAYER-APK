@@ -474,11 +474,18 @@ class CommunityLosslessSource(
                 executeCancellable(client, probeReq) { resp, call ->
                     if (!resp.isSuccessful) return@executeCancellable null
                     val streamLink = resp.header("X-Relay-Stream")?.takeIf { it.startsWith("$origin/") } ?: return@executeCancellable null
-                    val totalBytes = parseContentLengthFromProbe(resp.code, resp.header("Content-Range"))
+                    val totalBytes = parseContentLengthFromProbe(resp.code, resp.header("Content-Range"), resp.header("Content-Length"))
                     val head = readPrefixBytes(resp.body, 42)
                     if (resp.code == 200) call.cancel()
                     if (wants320) {
                         val lossyCodec = sniffLossyAudioCodec(head) ?: return@executeCancellable null
+                        val durationSec = track.durationSec.takeIf { it > 0 }
+                            ?: query.durationMs?.div(1000L)?.toInt()?.takeIf { it > 0 }
+                        val acceptedBitrate = validateHighQualityLossy(
+                            codec = lossyCodec,
+                            contentLengthBytes = totalBytes,
+                            durationSec = durationSec,
+                        ) ?: return@executeCancellable null
                         CommunityResolvedStream(
                             backend = CommunityBackend.CUSTOM,
                             url = streamLink,
@@ -490,7 +497,7 @@ class CommunityLosslessSource(
                             sourceTrackId = track.id,
                             trackInfo = track.trackInfo,
                             contentLengthBytes = totalBytes,
-                            bitrateKbps = 320,
+                            bitrateKbps = acceptedBitrate,
                         )
                     } else {
                         val flacInfo = FlacStreamHeaderInfo.parse(head) ?: return@executeCancellable null
@@ -1035,6 +1042,7 @@ class CommunityLosslessSource(
         var failedGrant: String? = null
         var sourceIndex = 0
         var sawLossyGrant = false
+        var sawRejectedLowQuality = false
         val triedSources = linkedSetOf<String>()
 
         suspend fun evaluateGrant(
@@ -1079,6 +1087,19 @@ class CommunityLosslessSource(
                 if (rid != null) sendMonochromeReport(client, v2Root, rid, ok = false, elapsedMs = elapsed, lossless = false)
                 return null
             } else {
+                val fmtLower = format.lowercase(Locale.US)
+                val grantIsRejectedLossy =
+                    fmtLower.contains("ogg") || fmtLower.contains("opus") ||
+                        fmtLower.contains("vorbis") || fmtLower.contains("webm") ||
+                        (grantBitrateKbps != null && grantBitrateKbps < MIN_DECLARED_HIGH_BITRATE_KBPS)
+                if (grantIsRejectedLossy) {
+                    sawRejectedLowQuality = true
+                    logger.i(
+                        "monochrome v2 rejected low-quality grant for '${query.title}' ($sourceLabel: " +
+                            "format=${format.ifBlank { "?" }}, bitrate=${grantBitrateKbps ?: "?"}k)",
+                    )
+                    return null
+                }
                 val probe = probeAudioHeader(client, streamUrl, expectFlac = false)
                 val elapsed = (clockMs() - startedAtMs).coerceAtLeast(0L)
                 if (probe == null) {
@@ -1086,8 +1107,40 @@ class CommunityLosslessSource(
                     return null
                 }
                 val isFlac = probe.flacHeader != null
-                val codec = if (isFlac) "flac" else probe.lossyCodec ?: return null
-                val detectedBitrate = if (isFlac) null else (probe.headerBitrateKbps ?: grantBitrateKbps ?: if (codec == "mp3") 320 else 256)
+                val codec: String
+                val detectedBitrate: Int?
+                if (isFlac) {
+                    codec = "flac"
+                    detectedBitrate = null
+                } else {
+                    val durationSec = track.durationSec.takeIf { it > 0 }
+                        ?: query.durationMs?.div(1000L)?.toInt()?.takeIf { it > 0 }
+                    val acceptedBitrate = validateHighQualityLossy(
+                        codec = probe.lossyCodec,
+                        declaredFormat = format,
+                        declaredBitrateKbps = grantBitrateKbps,
+                        headerBitrateKbps = probe.headerBitrateKbps,
+                        contentLengthBytes = probe.contentLengthBytes,
+                        durationSec = durationSec,
+                    )
+                    if (acceptedBitrate == null) {
+                        sawRejectedLowQuality = true
+                        val estKbps =
+                            if (probe.contentLengthBytes != null && durationSec != null && durationSec > 0) {
+                                ((probe.contentLengthBytes * 8L) / (durationSec * 1000L)).toInt()
+                            } else {
+                                null
+                            }
+                        logger.i(
+                            "monochrome v2 rejected non-HQ stream for '${query.title}' ($sourceLabel: " +
+                                "codec=${probe.lossyCodec ?: "?"}, declared=${grantBitrateKbps ?: probe.headerBitrateKbps ?: "?"}k, " +
+                                "measured=${estKbps ?: "?"}k)",
+                        )
+                        return null
+                    }
+                    codec = probe.lossyCodec!!
+                    detectedBitrate = acceptedBitrate
+                }
                 if (rid != null) sendMonochromeReport(client, v2Root, rid, ok = true, elapsedMs = elapsed, lossless = isFlac)
                 monochromeV2ConsecutiveErrors.set(0)
                 monochromeMirrorCooldownUntilMs.remove(v2Root)
@@ -1138,6 +1191,13 @@ class CommunityLosslessSource(
                     return MonochromeV2Result.Unanswered("monochrome session rejected (401)", shouldTryLegacy = false)
                 }
                 is MonochromePlayReply.NotAvailable -> {
+                    if (sawLossyGrant || sawRejectedLowQuality) {
+                        logger.i(
+                            "monochrome v2 auto chain exhausted for '${query.title}' (${track.id}); " +
+                                "checking remaining explicit sources",
+                        )
+                        break
+                    }
                     logger.i("monochrome v2 has no $qualityParam stream for '${query.title}' (${track.id})")
                     return MonochromeV2Result.NotAvailable
                 }
@@ -1167,58 +1227,59 @@ class CommunityLosslessSource(
             }
         }
 
-        // Fase B (somente FLAC quando o modo automático devolveu lossy):
-        // 1) Tenta fontes explícitas (&only=newapi/fallback/fallback2) ainda não testadas;
-        // 2) Em downloads, aguarda LOSSLESS_RETRY (3s) e tenta mais uma vez no modo automático.
-        if (!wants320 && sawLossyGrant) {
-            if (enableMonochromeExplicitSourceRotation) {
-                for (explicitSource in MONOCHROME_V2_SOURCES) {
-                    if (explicitSource in triedSources) continue
-                    val startedAt = clockMs()
-                    val reply = requestMonochromePlayGrant(
-                        client = client,
-                        v2Root = v2Root,
-                        trackId = track.id,
-                        qualityParam = "lossless",
-                        onlySource = explicitSource,
-                        failedGrant = null,
-                        sessionToken = sessionToken,
-                        bypassRateLimit = bypassRateLimit,
-                        titleForLog = query.title,
-                    )
-                    when (reply) {
-                        is MonochromePlayReply.Ok -> {
-                            evaluateGrant(reply.grant, "only=$explicitSource", startedAt)?.let { return MonochromeV2Result.Found(it) }
-                        }
-                        is MonochromePlayReply.RateLimited -> {
-                            rateLimiter.reportRateLimited(rateLimitKey(CommunityBackend.MONOCHROME), reply.backoffSec * 1000L)
-                            return MonochromeV2Result.Unanswered("monochrome v2 rate limited", shouldTryLegacy = false)
-                        }
-                        is MonochromePlayReply.SessionRequired,
-                        is MonochromePlayReply.NotAvailable,
-                        is MonochromePlayReply.TransportError,
-                        -> Unit
-                    }
-                }
-            }
-            if (!bypassRateLimit && monochromeLosslessRetryMs > 0L) {
-                logger.i("monochrome v2 waiting ${monochromeLosslessRetryMs}ms (LOSSLESS_RETRY) for '${query.title}'")
-                delay(monochromeLosslessRetryMs)
+        // Fase B:
+        // - Em FLAC quando o modo automático devolveu lossy: tenta fontes explícitas não testadas
+        //   (&only=newapi/fallback/fallback2) e, em downloads, aguarda LOSSLESS_RETRY (3s);
+        // - Em 320 kbps (q=high) quando o modo automático devolveu OGG/Opus ou bitrate baixo:
+        //   tenta fontes explícitas não testadas buscando MP3 320 ou AAC ≥ 256 kbps.
+        val shouldRotateExplicit = (!wants320 && sawLossyGrant) || (wants320 && sawRejectedLowQuality)
+        if (shouldRotateExplicit && enableMonochromeExplicitSourceRotation) {
+            for (explicitSource in MONOCHROME_V2_SOURCES) {
+                if (explicitSource in triedSources) continue
                 val startedAt = clockMs()
                 val reply = requestMonochromePlayGrant(
                     client = client,
                     v2Root = v2Root,
                     trackId = track.id,
-                    qualityParam = "lossless",
-                    onlySource = null,
+                    qualityParam = qualityParam,
+                    onlySource = explicitSource,
                     failedGrant = null,
                     sessionToken = sessionToken,
-                    bypassRateLimit = false,
+                    bypassRateLimit = bypassRateLimit,
                     titleForLog = query.title,
                 )
-                if (reply is MonochromePlayReply.Ok) {
-                    evaluateGrant(reply.grant, "lossless-retry", startedAt)?.let { return MonochromeV2Result.Found(it) }
+                when (reply) {
+                    is MonochromePlayReply.Ok -> {
+                        evaluateGrant(reply.grant, "only=$explicitSource", startedAt)?.let { return MonochromeV2Result.Found(it) }
+                    }
+                    is MonochromePlayReply.RateLimited -> {
+                        rateLimiter.reportRateLimited(rateLimitKey(CommunityBackend.MONOCHROME), reply.backoffSec * 1000L)
+                        return MonochromeV2Result.Unanswered("monochrome v2 rate limited", shouldTryLegacy = false)
+                    }
+                    is MonochromePlayReply.SessionRequired,
+                    is MonochromePlayReply.NotAvailable,
+                    is MonochromePlayReply.TransportError,
+                    -> Unit
                 }
+            }
+        }
+        if (!wants320 && sawLossyGrant && !bypassRateLimit && monochromeLosslessRetryMs > 0L) {
+            logger.i("monochrome v2 waiting ${monochromeLosslessRetryMs}ms (LOSSLESS_RETRY) for '${query.title}'")
+            delay(monochromeLosslessRetryMs)
+            val startedAt = clockMs()
+            val reply = requestMonochromePlayGrant(
+                client = client,
+                v2Root = v2Root,
+                trackId = track.id,
+                qualityParam = "lossless",
+                onlySource = null,
+                failedGrant = null,
+                sessionToken = sessionToken,
+                bypassRateLimit = false,
+                titleForLog = query.title,
+            )
+            if (reply is MonochromePlayReply.Ok) {
+                evaluateGrant(reply.grant, "lossless-retry", startedAt)?.let { return MonochromeV2Result.Found(it) }
             }
         }
         return MonochromeV2Result.NotAvailable
@@ -1602,7 +1663,7 @@ class CommunityLosslessSource(
         return try {
             executeCancellable(client, request) { resp, call ->
                 if (!resp.isSuccessful) return@executeCancellable null
-                val totalBytes = parseContentLengthFromProbe(resp.code, resp.header("Content-Range"))
+                val totalBytes = parseContentLengthFromProbe(resp.code, resp.header("Content-Range"), resp.header("Content-Length"))
                 val headerBitrate = resp.header("X-Bitrate")?.trim()?.toIntOrNull()?.takeIf { it > 0 }
                     ?.let { if (it >= 10_000) it / 1000 else it }
                 val head = readPrefixBytes(resp.body, 42).also { if (resp.code == 200) call.cancel() }
@@ -1956,10 +2017,20 @@ class CommunityLosslessSource(
             }
         }
 
-        internal fun parseContentLengthFromProbe(code: Int, contentRange: String?): Long? {
-            if (code != 206) return null
-            val fromRange = contentRange?.substringAfterLast('/', "")?.trim()?.toLongOrNull()
-            return fromRange?.takeIf { it > 0L }
+        internal fun parseContentLengthFromProbe(
+            code: Int,
+            contentRange: String?,
+            contentLength: String? = null,
+        ): Long? {
+            if (code == 206) {
+                val fromRange = contentRange?.substringAfterLast('/', "")?.trim()?.toLongOrNull()
+                return fromRange?.takeIf { it > 0L }
+            }
+            if (code == 200) {
+                val fromLength = contentLength?.trim()?.toLongOrNull()
+                return fromLength?.takeIf { it > 42L }
+            }
+            return null
         }
         private val RELAY_ARTIST_JOIN = Regex("""(?<! )&(?! )""")
         private val CUSTOM_URL_SPLIT = Regex("""[,;\n]+""")
@@ -1968,6 +2039,44 @@ class CommunityLosslessSource(
         private const val DEFAULT_ERROR_COOLDOWN_MS = 2 * 60_000L
         private const val CAPTCHA_COOLDOWN_MS = 5 * 60_000L
         const val MP3_320_QUALITY = 5
+        const val MIN_DECLARED_HIGH_BITRATE_KBPS = 256
+        const val MIN_MEASURED_HIGH_BITRATE_KBPS = 240
+        private const val MIN_DURATION_FOR_BITRATE_CHECK_SEC = 15
+        internal val HIGH_QUALITY_LOSSY_CODECS = setOf("mp3", "m4a")
+
+        /**
+         * Valida se um stream lossy atende à faixa de Alta Qualidade (MP3 320 kbps ou AAC/M4A ≥ 256 kbps).
+         * Rejeita OGG/Opus (exclusivo do fallback final do YouTube Music), bitrate declarado < 256 kbps
+         * e bitrate real estimado (`tamanho / duração`) < 240 kbps.
+         * Retorna o bitrate efetivo em kbps se aprovado, ou `null` se rejeitado.
+         */
+        internal fun validateHighQualityLossy(
+            codec: String?,
+            declaredFormat: String? = null,
+            declaredBitrateKbps: Int? = null,
+            headerBitrateKbps: Int? = null,
+            contentLengthBytes: Long? = null,
+            durationSec: Int? = null,
+        ): Int? {
+            val normalizedCodec = codec?.lowercase(Locale.US) ?: return null
+            if (normalizedCodec !in HIGH_QUALITY_LOSSY_CODECS) return null
+            val fmt = declaredFormat.orEmpty().lowercase(Locale.US)
+            if (fmt.contains("ogg") || fmt.contains("opus") || fmt.contains("vorbis") || fmt.contains("webm")) {
+                return null
+            }
+            if (declaredBitrateKbps != null && declaredBitrateKbps < MIN_DECLARED_HIGH_BITRATE_KBPS) return null
+            if (headerBitrateKbps != null && headerBitrateKbps < MIN_DECLARED_HIGH_BITRATE_KBPS) return null
+            val measuredKbps =
+                if (contentLengthBytes != null && contentLengthBytes > 0L &&
+                    durationSec != null && durationSec >= MIN_DURATION_FOR_BITRATE_CHECK_SEC
+                ) {
+                    ((contentLengthBytes * 8L) / (durationSec * 1000L)).toInt()
+                } else {
+                    null
+                }
+            if (measuredKbps != null && measuredKbps < MIN_MEASURED_HIGH_BITRATE_KBPS) return null
+            return headerBitrateKbps ?: declaredBitrateKbps ?: measuredKbps ?: if (normalizedCodec == "mp3") 320 else 256
+        }
 
         /** Valida cabeçalho real de áudio lossy (MP3/M4A/OGG) para evitar aceitar HTML ou FLAC em pedidos 320 kbps. */
         internal fun sniffLossyAudioCodec(head: ByteArray): String? =

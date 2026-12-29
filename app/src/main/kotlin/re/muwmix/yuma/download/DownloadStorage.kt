@@ -213,7 +213,7 @@ sealed class AlbumFolder {
             return SavedAudio(Uri.fromFile(file), file.absolutePath, file.length())
         }
 
-        /** MP3/M4A/OGG na mesma partição: rename atômico sem cópia dupla. */
+        /** MP3/M4A na mesma partição: rename atômico sem cópia dupla. */
         fun moveInto(tmp: File, baseName: String, ext: String, mime: String): SavedAudio? {
             val file = File(dir, "$baseName.$ext")
             if (!tmp.renameTo(file)) return null
@@ -590,7 +590,7 @@ object DownloadStorage {
     fun findHealthyMp3(entries: List<AudioEntry>, title: String): AudioEntry? =
         entries.firstOrNull { LibraryCheck.isMp3Of(title, it.name) && it.length >= LibraryCheck.MIN_AUDIO_BYTES }
 
-    /** Melhor cópia lossy íntegra (MP3 > M4A > OGG) da faixa pedida, ou null. */
+    /** Melhor cópia lossy íntegra de alta qualidade (MP3 > M4A) da faixa pedida, ou null. */
     fun findHealthyLossy(entries: List<AudioEntry>, title: String): AudioEntry? =
         entries
             .filter { LibraryCheck.isLossyAudioOf(title, it.name) && it.length >= LibraryCheck.MIN_AUDIO_BYTES }

@@ -135,4 +135,24 @@ class LibraryCheckTest {
         )
         assertFalse(LibraryCheck.sameTrack("Work - Main Mix", "Work"))
     }
+
+    @Test
+    fun `lossy de alta qualidade aceita apenas mp3 e m4a com bitrate real minimo de 240 kbps`() {
+        assertTrue(LibraryCheck.isLossyAudioOf("Smooth Sailing", "Smooth Sailing.mp3"))
+        assertTrue(LibraryCheck.isLossyAudioOf("Smooth Sailing", "Smooth Sailing.m4a"))
+        assertFalse(LibraryCheck.isLossyAudioOf("Smooth Sailing", "Smooth Sailing.ogg"))
+
+        // 292s @ ~320 kbps = 11.68 MB -> aceito
+        assertTrue(LibraryCheck.isHighQualityLossyBitrate(11_680_000L, 292))
+        // 292s @ ~256 kbps = 9.34 MB -> aceito
+        assertTrue(LibraryCheck.isHighQualityLossyBitrate(9_344_000L, 292))
+        // 292s @ ~192 kbps = 7.00 MB -> rejeitado
+        assertFalse(LibraryCheck.isHighQualityLossyBitrate(7_008_000L, 292))
+        // 292s @ ~119 kbps (Ogg Opus) = 4.33 MB -> rejeitado
+        assertFalse(LibraryCheck.isHighQualityLossyBitrate(4_331_873L, 292))
+        // Abaixo de MIN_AUDIO_BYTES -> rejeitado mesmo sem duração
+        assertFalse(LibraryCheck.isHighQualityLossyBitrate(100_000L, null))
+        // Faixa curta (< 15s) acima de MIN_AUDIO_BYTES -> aceito
+        assertTrue(LibraryCheck.isHighQualityLossyBitrate(350_000L, 10))
+    }
 }

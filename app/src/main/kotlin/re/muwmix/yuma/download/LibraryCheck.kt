@@ -121,7 +121,6 @@ object LibraryCheck {
             codec.equals("flac", ignoreCase = true) -> 2_000 + (bitsPerSample ?: 16).coerceIn(0, 64)
             codec.equals("mp3", ignoreCase = true) -> 1_000
             codec.equals("m4a", ignoreCase = true) || codec.equals("aac", ignoreCase = true) -> 950
-            codec.equals("ogg", ignoreCase = true) -> 900
             else -> 0
         }
 
@@ -157,15 +156,29 @@ object LibraryCheck {
     /** Abaixo disso um "MP3" é cabeçalho ou prévia, não a faixa. */
     const val MIN_AUDIO_BYTES = 200_000L
 
+    /** Bitrate médio real mínimo (kbps) para aceitar MP3/M4A em alta qualidade (exclui 128/192 kbps). */
+    const val MIN_HIGH_QUALITY_LOSSY_KBPS = 240
+    private const val MIN_DURATION_FOR_LOSSY_BITRATE_CHECK_SEC = 15
+
+    /**
+     * Valida se o arquivo lossy (MP3/M4A) tem bitrate real compatível com alta qualidade (≥ 240 kbps).
+     * Durações ausentes ou muito curtas (< 15s) validam apenas por [MIN_AUDIO_BYTES].
+     */
+    fun isHighQualityLossyBitrate(sizeBytes: Long, durationSec: Int?): Boolean {
+        if (sizeBytes < MIN_AUDIO_BYTES) return false
+        if (durationSec == null || durationSec < MIN_DURATION_FOR_LOSSY_BITRATE_CHECK_SEC) return true
+        val avgKbps = (sizeBytes * 8L) / (durationSec * 1000L)
+        return avgKbps >= MIN_HIGH_QUALITY_LOSSY_KBPS
+    }
+
     /** [fileName] é o MP3 desta faixa (mesmo título e mesma versão)? */
     fun isMp3Of(title: String, fileName: String): Boolean =
         fileName.endsWith(".mp3", ignoreCase = true) && sameTrack(title, fileName.substringBeforeLast('.'))
 
-    /** [fileName] é um arquivo de alta qualidade lossy (MP3/M4A/OGG) desta faixa? */
+    /** [fileName] é um arquivo de alta qualidade lossy (MP3/M4A) desta faixa? */
     fun isLossyAudioOf(title: String, fileName: String): Boolean =
         (fileName.endsWith(".mp3", ignoreCase = true) ||
-            fileName.endsWith(".m4a", ignoreCase = true) ||
-            fileName.endsWith(".ogg", ignoreCase = true)) &&
+            fileName.endsWith(".m4a", ignoreCase = true)) &&
             sameTrack(title, fileName.substringBeforeLast('.'))
 
     /** Procura entre os nomes de arquivo já existentes um que seja a mesma faixa. */

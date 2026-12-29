@@ -3,6 +3,12 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.87
+- **Filtro estrito de alta qualidade (256–320 kbps reais) no Monochrome e no fallback antes do YouTube:**
+  - Bloqueado o aceite de streams **Ogg/Opus** e de qualquer áudio abaixo de **256 kbps declarados / 240 kbps reais** (`tamanho / duração`) tanto na resolução do Monochrome (`q=high`) quanto na validação final de disco (`FlacFinalizer`). Áudio Opus/baixa taxa volta a ser exclusivo do fallback final do YouTube Music.
+  - Quando a primeira fonte interna do Monochrome devolve Ogg Opus ou bitrate baixo em `q=high`, o motor agora rejeita o grant e rotaciona automaticamente entre as fontes restantes (`&failed={rid}` e `&only=newapi|fallback|fallback2`) buscando **MP3 320 kbps** ou **AAC/M4A ≥ 256 kbps** reais antes de cair para o YouTube Music.
+  - Pedidos explícitos em **320 kbps** que caem para o YouTube Music não marcam mais a faixa como indisponível em FLAC (preservando futuros downloads lossless), e arquivos `.ogg` antigos da v2.0.86 continuam podendo ser apagados ou substituídos automaticamente ao promover a faixa para FLAC.
+
 ## 2.0.86
 - **Motor Monochrome v2 (`api.jukebox.work`) muito mais resiliente e fiel ao cliente oficial:**
   - Retries curtos com backoff em `429`/`502–504` na busca (`/catalog/search`) e no `/v2/play`, eliminando o cooldown punitivo de 3 minutos em oscilações momentâneas durante filas grandes.

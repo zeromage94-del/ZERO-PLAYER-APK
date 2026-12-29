@@ -54,6 +54,6 @@ class CommunityStreamResolver(
         const val PROVIDER_ID = "community"
         private const val ORIGIN_PREFIX = "community"
         private const val TAG = "CommunityStreamResolver"
-        private val LOSSY_320_CODECS = setOf("mp3", "m4a", "aac", "ogg", "opus")
+        private val LOSSY_320_CODECS = setOf("mp3", "m4a", "aac")
     }
 }

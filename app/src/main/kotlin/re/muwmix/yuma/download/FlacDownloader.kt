@@ -287,7 +287,7 @@ object FlacDownloader {
                     )
                 if (adequate(indexedInfo)) return true
             } else if (acceptLossy320 &&
-                indexed.codec.lowercase() in setOf("mp3", "m4a", "ogg") &&
+                indexed.codec.lowercase() in setOf("mp3", "m4a") &&
                 indexed.sizeBytes >= LibraryCheck.MIN_AUDIO_BYTES
             ) {
                 return true

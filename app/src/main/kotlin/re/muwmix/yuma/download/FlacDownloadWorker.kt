@@ -477,7 +477,7 @@ class FlacDownloadWorker(
                         ExistingDownloadLookup.sourceKnownNoBetter(context, songId, indexedInfo, title, artist)
                     )) ||
                     (wants320 &&
-                        indexed.codec.lowercase() in setOf("mp3", "m4a", "ogg") &&
+                        indexed.codec.lowercase() in setOf("mp3", "m4a") &&
                         indexed.sizeBytes >= LibraryCheck.MIN_AUDIO_BYTES)
             if (adequate) {
                 FlacDownloader.markDownloaded(entryPoint.database(), song.song, null)
@@ -693,7 +693,8 @@ class FlacDownloadWorker(
         }
         if (streamUrl == null) {
             val detail = if (sourceUnanswered) "no lossless source answered" else "not found in any lossless source"
-            return failOrFallback(FlacDownloader.FlacFailureReason.SOURCE_UNAVAILABLE, detail, notInCatalog = !sourceUnanswered).also {
+            val markNotInLosslessCatalog = !sourceUnanswered && prepared.requestedFormatId == null
+            return failOrFallback(FlacDownloader.FlacFailureReason.SOURCE_UNAVAILABLE, detail, notInCatalog = markNotInLosslessCatalog).also {
                 if (it is NetworkOutcome.Done) showDownloadError()
             }
         }

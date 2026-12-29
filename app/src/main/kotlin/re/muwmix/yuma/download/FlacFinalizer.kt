@@ -111,11 +111,35 @@ internal class FlacFinalizer(
             if (container == "flac" && !LibraryCheck.isHealthy(tmp.length(), header)) {
                 return failOrFallback(FlacDownloader.FlacFailureReason.CORRUPT_FILE, "flac header/size invalid", req.allowFallback)
             }
-            if ((container == "mp3" || container == "m4a" || container == "ogg") && tmp.length() < LibraryCheck.MIN_AUDIO_BYTES) {
+            if (container == "ogg") {
+                return failOrFallback(
+                    FlacDownloader.FlacFailureReason.INVALID_FORMAT,
+                    "ogg/opus rejected (reserved for YouTube fallback)",
+                    req.allowFallback,
+                )
+            }
+            if ((container == "mp3" || container == "m4a") && tmp.length() < LibraryCheck.MIN_AUDIO_BYTES) {
                 return failOrFallback(FlacDownloader.FlacFailureReason.CORRUPT_FILE, "$container truncated", req.allowFallback)
             }
             if (container == "desconhecido") {
                 return failOrFallback(FlacDownloader.FlacFailureReason.INVALID_FORMAT, "non-audio container", req.allowFallback)
+            }
+            val measuredLossyDurationSec =
+                if (container == "mp3" || container == "m4a") {
+                    ExistingDownloadLookup.measuredDurationSec(context, Uri.fromFile(tmp))
+                        ?: song.song.duration.takeIf { it > 0 }
+                } else {
+                    null
+                }
+            if ((container == "mp3" || container == "m4a") &&
+                !LibraryCheck.isHighQualityLossyBitrate(tmp.length(), measuredLossyDurationSec)
+            ) {
+                val avgKbps = measuredLossyDurationSec?.takeIf { it > 0 }?.let { ((tmp.length() * 8L) / (it * 1000L)).toInt() }
+                return failOrFallback(
+                    FlacDownloader.FlacFailureReason.INVALID_FORMAT,
+                    "$container bitrate too low (${avgKbps ?: "?"} kbps < ${LibraryCheck.MIN_HIGH_QUALITY_LOSSY_KBPS} kbps)",
+                    req.allowFallback,
+                )
             }
 
             val ext = if (container == "flac") "flac" else container
@@ -130,7 +154,6 @@ internal class FlacFinalizer(
                 when (ext) {
                     "flac" -> "audio/flac"
                     "m4a" -> "audio/mp4"
-                    "ogg" -> "audio/ogg"
                     else -> "audio/mpeg"
                 }
             val taggable = container == "flac"
@@ -150,7 +173,7 @@ internal class FlacFinalizer(
                     lyrics = embeddedLyrics,
                 ).completedWith(req.trackInfo)
 
-            val existing = if (container == "flac" || container == "mp3" || container == "m4a" || container == "ogg") target.entries() else emptyList()
+            val existing = if (container == "flac" || container == "mp3" || container == "m4a") target.entries() else emptyList()
             val sameTitle =
                 existing.filter {
                     if (container == "flac") LibraryCheck.isFlacOf(title, it.name) else LibraryCheck.isLossyAudioOf(title, it.name)
@@ -159,7 +182,7 @@ internal class FlacFinalizer(
                 when {
                     sameTitle.isEmpty() -> null
                     container == "flac" -> SupersededCopyRules.durationSec(LibraryCheck.parseStreamInfo(header))
-                    else -> ExistingDownloadLookup.measuredDurationSec(context, Uri.fromFile(tmp))
+                    else -> measuredLossyDurationSec
                 }
             val replaced = sameTitle.firstOrNull { SupersededCopyRules.canReplace(it, title, artist, newDurationSec, ::durationOf) }
             // Outra gravação com o mesmo título fica intacta, e o arquivo novo recebe um nome livre.
@@ -383,6 +406,7 @@ internal class FlacFinalizer(
             val candidates =
                 folder.entries().filter { entry ->
                     LibraryCheck.isLossyAudioOf(title, entry.name) ||
+                        (entry.name.endsWith(".ogg", ignoreCase = true) && LibraryCheck.sameTrack(title, entry.name.substringBeforeLast('.'))) ||
                         (supersededKey != null && LibraryCheck.canonicalMediaKey(entry.uri.toString()) == supersededKey)
                 }
             for (old in candidates) {

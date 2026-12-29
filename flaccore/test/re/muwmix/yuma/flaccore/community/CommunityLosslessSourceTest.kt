@@ -1016,4 +1016,177 @@ class CommunityLosslessSourceTest {
         val probeReq = server.takeRequest()
         assertEquals("inline_key_99", probeReq.getHeader("X-API-Key"))
     }
+
+    @Test
+    fun `monochrome v2 q=high rejects Ogg Opus and low-bitrate M4A, rotates sources and accepts AAC 256+`() = runTest {
+        val searchBody = """
+            {"tracks":[{"id":"x:smooth_sailing","title":"Smooth Sailing","artistNames":["Queens of the Stone Age"],"duration":292000}]}
+        """.trimIndent()
+        server.enqueue(MockResponse().setResponseCode(200).setBody(searchBody))
+        // Source 1 (newapi): returns Ogg Opus (~119 kbps) -> must be rejected
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """{"url":"${server.url("/hq/smooth.ogg")}","rid":"r_ogg","quality":"high","lossless":false,"format":"high","source":"newapi"}""",
+            ),
+        )
+        val oggHead = byteArrayOf('O'.code.toByte(), 'g'.code.toByte(), 'g'.code.toByte(), 'S'.code.toByte()) + ByteArray(38)
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(206)
+                .addHeader("Content-Range", "bytes 0-41/4331873")
+                .setBody(Buffer().write(oggHead)),
+        )
+        // Source 2 (fallback via failed=r_ogg): returns M4A but real bitrate is only ~128 kbps -> must be rejected
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """{"url":"${server.url("/hq/smooth_128.m4a")}","rid":"r_128","quality":"high","lossless":false,"format":"aac","source":"fallback"}""",
+            ),
+        )
+        val m4aHead = byteArrayOf(0x00, 0x00, 0x00, 0x20, 'f'.code.toByte(), 't'.code.toByte(), 'y'.code.toByte(), 'p'.code.toByte()) + ByteArray(34)
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(206)
+                .addHeader("Content-Range", "bytes 0-41/4672000")
+                .setBody(Buffer().write(m4aHead)),
+        )
+        // Phase A auto chain ends with 404 after failed=r_128 -> Phase B explicitly probes only=fallback2
+        server.enqueue(MockResponse().setResponseCode(404).setBody("""{"error":"NOT_AVAILABLE"}"""))
+        // Source 3 (only=fallback2): returns genuine AAC 256 kbps (~257 kbps real) -> ACCEPTED
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """{"url":"${server.url("/hq/smooth_256.m4a")}","rid":"r_256","quality":"high","lossless":false,"format":"aac","bitrate":256000,"source":"fallback2"}""",
+            ),
+        )
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(206)
+                .addHeader("Content-Range", "bytes 0-41/9400000")
+                .setBody(Buffer().write(m4aHead)),
+        )
+
+        val baseUrl = server.url("").toString().trimEnd('/')
+        val source = CommunityLosslessSource(
+            httpClient = client,
+            config = config(
+                backend = CommunityBackend.MONOCHROME,
+                monochromeSessionToken = "sess_hq_rot",
+                monochromeSessionExpiresSec = (System.currentTimeMillis() / 1000L) + 7200L,
+            ),
+            rateLimiter = AggregatorRateLimiter(),
+            baseUrlOverrides = mapOf(CommunityBackend.MONOCHROME to baseUrl),
+            useMonochromeV2 = true,
+        )
+        val result = source.resolveForDownload(
+            TrackQuery(artist = "Queens of the Stone Age", title = "Smooth Sailing", durationMs = 292_000L),
+            requestedQuality = CommunityLosslessSource.MP3_320_QUALITY,
+        )
+
+        assertNotNull(result)
+        assertEquals("m4a", result!!.codec)
+        assertEquals(256, result.bitrateKbps)
+        assertEquals(server.url("/hq/smooth_256.m4a").toString(), result.url)
+        val paths = List(server.requestCount) { server.takeRequest().path!! }
+        assertTrue(paths.any { it.contains("failed=r_ogg") })
+        assertTrue(paths.any { it.contains("failed=r_128") })
+        assertTrue(paths.any { it.contains("only=fallback2") && it.contains("q=high") })
+    }
+
+    @Test
+    fun `monochrome v2 q=high returns null when all sources only serve Ogg Opus`() = runTest {
+        val searchBody = """
+            {"tracks":[{"id":"x:opus_only","title":"Smooth Sailing","artistNames":["Queens of the Stone Age"],"duration":292000}]}
+        """.trimIndent()
+        server.enqueue(MockResponse().setResponseCode(200).setBody(searchBody))
+        // All 3 sources return Ogg Opus (explicit format or OggS magic bytes)
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """{"url":"${server.url("/s1.ogg")}","rid":"r1","quality":"high","lossless":false,"format":"opus","source":"newapi"}""",
+            ),
+        )
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """{"url":"${server.url("/s2.ogg")}","rid":"r2","quality":"high","lossless":false,"format":"ogg","source":"fallback"}""",
+            ),
+        )
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """{"url":"${server.url("/s3.ogg")}","rid":"r3","quality":"high","lossless":false,"format":"high","source":"fallback2"}""",
+            ),
+        )
+        val oggHead = byteArrayOf('O'.code.toByte(), 'g'.code.toByte(), 'g'.code.toByte(), 'S'.code.toByte()) + ByteArray(38)
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(206)
+                .addHeader("Content-Range", "bytes 0-41/4331873")
+                .setBody(Buffer().write(oggHead)),
+        )
+
+        val baseUrl = server.url("").toString().trimEnd('/')
+        val source = CommunityLosslessSource(
+            httpClient = client,
+            config = config(
+                backend = CommunityBackend.MONOCHROME,
+                monochromeSessionToken = "sess_opus_only",
+                monochromeSessionExpiresSec = (System.currentTimeMillis() / 1000L) + 7200L,
+            ),
+            rateLimiter = AggregatorRateLimiter(),
+            baseUrlOverrides = mapOf(CommunityBackend.MONOCHROME to baseUrl),
+            useMonochromeV2 = true,
+        )
+        val result = source.resolveForDownload(
+            TrackQuery(artist = "Queens of the Stone Age", title = "Smooth Sailing", durationMs = 292_000L),
+            requestedQuality = CommunityLosslessSource.MP3_320_QUALITY,
+        )
+
+        assertNull("Ogg Opus must never be accepted for 320 kbps (belongs to YouTube fallback)", result)
+    }
+
+    @Test
+    fun `validateHighQualityLossy rejects OGG and low bitrates while accepting MP3 320 and AAC 256+`() {
+        assertEquals(
+            320,
+            CommunityLosslessSource.validateHighQualityLossy(
+                codec = "mp3",
+                declaredBitrateKbps = 320,
+                contentLengthBytes = 11_680_000L,
+                durationSec = 292,
+            ),
+        )
+        assertEquals(
+            256,
+            CommunityLosslessSource.validateHighQualityLossy(
+                codec = "m4a",
+                declaredBitrateKbps = 256,
+                contentLengthBytes = 9_100_000L, // ~249 kbps VBR
+                durationSec = 292,
+            ),
+        )
+        assertNull(
+            "OGG/Opus is always rejected",
+            CommunityLosslessSource.validateHighQualityLossy(
+                codec = "ogg",
+                declaredBitrateKbps = 320,
+                contentLengthBytes = 11_680_000L,
+                durationSec = 292,
+            ),
+        )
+        assertNull(
+            "Declared bitrate below 256 kbps is rejected",
+            CommunityLosslessSource.validateHighQualityLossy(
+                codec = "m4a",
+                declaredBitrateKbps = 192,
+                contentLengthBytes = 9_400_000L,
+                durationSec = 292,
+            ),
+        )
+        assertNull(
+            "Measured bitrate below 240 kbps is rejected even if declared 320",
+            CommunityLosslessSource.validateHighQualityLossy(
+                codec = "mp3",
+                declaredBitrateKbps = 320,
+                contentLengthBytes = 4_331_873L, // ~119 kbps
+                durationSec = 292,
+            ),
+        )
+    }
 }
