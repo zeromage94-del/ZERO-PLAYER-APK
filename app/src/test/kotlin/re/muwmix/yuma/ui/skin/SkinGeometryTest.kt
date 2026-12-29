@@ -15,6 +15,15 @@ class SkinGeometryTest {
     }
 
     @Test
+    fun `the Z fades on the left, where the section titles are`() {
+        val byX = ZLogoStars.sortedBy { it.x }.map(::zVisibility)
+
+        assertEquals(byX.sorted(), byX)
+        assertTrue(byX.first() < 0.2f)
+        assertEquals(1f, byX.last(), 0.001f)
+    }
+
+    @Test
     fun `the glow goes once around the Z and comes back to the start`() {
         val count = ZLogoStars.size
         repeat(count) { index ->

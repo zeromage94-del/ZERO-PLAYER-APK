@@ -55,7 +55,23 @@ val AppFontFamily =
 
 /** As letras são sempre em negrito, qualquer que seja o peso pedido. */
 val LyricsFontFamily = FontFamily(Font(R.font.google_sans_bold))
+
+/** Títulos do Overclock. Só tem escrita latina, vietnamita e tailandesa; o resto cai na fonte do sistema. */
+val OverclockTitleFontFamily = FontFamily(Font(R.font.chakra_petch_bold, FontWeight.Bold))
 val AppTypography = buildTypography(AppFontFamily)
+val OverclockTypography = AppTypography.withTitleFamily(OverclockTitleFontFamily)
 val SystemTypography = buildTypography(FontFamily.Default)
 
 fun typographyFor(fontFamily: FontFamily) = buildTypography(fontFamily)
+
+/** Troca a fonte só dos títulos de tela, de seção e de janela. Listas e textos continuam na fonte do app. */
+private fun Typography.withTitleFamily(fontFamily: FontFamily) =
+    copy(
+        displayLarge = displayLarge.copy(fontFamily = fontFamily),
+        displayMedium = displayMedium.copy(fontFamily = fontFamily),
+        displaySmall = displaySmall.copy(fontFamily = fontFamily),
+        headlineLarge = headlineLarge.copy(fontFamily = fontFamily),
+        headlineMedium = headlineMedium.copy(fontFamily = fontFamily),
+        headlineSmall = headlineSmall.copy(fontFamily = fontFamily),
+        titleLarge = titleLarge.copy(fontFamily = fontFamily),
+    )

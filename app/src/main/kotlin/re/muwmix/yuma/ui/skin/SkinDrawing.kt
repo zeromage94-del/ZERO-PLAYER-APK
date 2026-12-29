@@ -136,24 +136,35 @@ internal fun DrawScope.drawZConstellation(
         val from = center + ZLogoStars[index] * span
         val to = center + ZLogoStars[(index + 1) % count] * span
         val wave = if (lap > 0f) waveStrength(index, count, lap) * envelope else 0f
-        drawLine(color, from, to, line * (1f + wave), StrokeCap.Round, alpha = (alpha * (1f + wave * 1.4f)).coerceAtMost(1f))
+        val shown = alpha * zVisibility(ZLogoStars[index])
+        drawLine(color, from, to, line * (1f + wave), StrokeCap.Round, alpha = (shown * (1f + wave * 1.4f)).coerceAtMost(1f))
         val radius = (if (index % 5 == 0) 2.3f else 1.4f).dp.toPx()
-        drawCircle(color, radius, from, alpha = (alpha * (1.9f + wave)).coerceAtMost(1f))
+        drawCircle(color, radius, from, alpha = (shown * (1.9f + wave)).coerceAtMost(1f))
     }
 }
 
-/** Contorno do Z para o traço gravado do tema Zero. */
-internal fun zOutlinePath(
+/** Um lado do Z gravado do tema Zero, com a luz mudando de uma ponta à outra. */
+internal class ZEdge(
+    val from: Offset,
+    val to: Offset,
+    val brush: Brush,
+)
+
+/** O Z gravado. Ele perde força para baixo e para a esquerda, conforme [zVisibility]. */
+internal fun zEngraving(
     center: Offset,
     span: Float,
-): Path =
-    Path().apply {
-        ZLogoOutline.forEachIndexed { index, vertex ->
-            val point = center + vertex * span
-            if (index == 0) moveTo(point.x, point.y) else lineTo(point.x, point.y)
-        }
-        close()
+    color: Color,
+): List<ZEdge> {
+    fun shade(vertex: Offset) = color.copy(alpha = color.alpha * zVisibility(vertex) * ((0.5f - vertex.y) / 0.95f).coerceIn(0f, 1f))
+    return ZLogoOutline.mapIndexed { index, vertex ->
+        val next = ZLogoOutline[(index + 1) % ZLogoOutline.size]
+        val from = center + vertex * span
+        val to = center + next * span
+        val middle = (vertex + next) / 2f
+        ZEdge(from, to, Brush.linearGradient(0f to shade(vertex), 0.5f to shade(middle), 1f to shade(next), start = from, end = to))
     }
+}
 
 /** Faixa inclinada que atravessa a tela inteira, com [left] medido no topo. */
 internal fun DrawScope.drawSlash(

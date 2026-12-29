@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -109,7 +110,7 @@ fun PlayerMetadata(
                         fontSize = 22.sp,
                         lineHeight = 28.sp,
                         fontWeight = FontWeight.Bold,
-                        fontFamily = LocalArchiveTuneFontFamily.current,
+                        fontFamily = MaterialTheme.typography.titleLarge.fontFamily,
                         shadow = SoftTextShadow
                     ),
                     maxLines = 1,

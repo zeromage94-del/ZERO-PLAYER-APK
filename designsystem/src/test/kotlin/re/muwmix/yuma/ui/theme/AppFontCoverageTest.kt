@@ -18,17 +18,36 @@ class AppFontCoverageTest {
             "-pl", "-pt-rBR", "-ro", "-ru", "-sk", "-ta", "-th", "-tr", "-uk", "-vi",
         )
 
+    /** The Overclock title font has no Cyrillic, Hebrew or Indic letters: those titles use the system font. */
+    private val titleFontTranslations = translations - setOf("-hi", "-iw", "-ml", "-ru", "-ta", "-uk")
+
     @Test
     fun `both weights have every character of the translations`() {
-        val fonts = listOf("google_sans_regular", "google_sans_bold").associateWith { characterMap(File("src/main/res/font/$it.ttf")) }
+        assertEquals(emptyList<String>(), missingCharacters(listOf("google_sans_regular", "google_sans_bold"), translations))
+    }
 
+    @Test
+    fun `the Overclock title font has every letter of the translations it covers`() {
         val missing =
-            translations.flatMap { language ->
-                val used = charactersOf(File("../app/src/main/res/values$language"))
-                fonts.mapNotNull { (font, covered) -> (used - covered).takeIf { it.isNotEmpty() }?.let { "$font values$language: ${it.map(::name)}" } }
+            missingCharacters(listOf("chakra_petch_bold"), titleFontTranslations) {
+                // Some of these files also hold a few words in Cyrillic, which the system font draws.
+                Character.isLetterOrDigit(it) && Character.UnicodeScript.of(it) != Character.UnicodeScript.CYRILLIC
             }
 
         assertEquals(emptyList<String>(), missing)
+    }
+
+    private fun missingCharacters(
+        fontNames: List<String>,
+        languages: List<String>,
+        isRequired: (Int) -> Boolean = { true },
+    ): List<String> {
+        val fonts = fontNames.associateWith { characterMap(File("src/main/res/font/$it.ttf")) }
+
+        return languages.flatMap { language ->
+            val used = charactersOf(File("../app/src/main/res/values$language")).filterTo(HashSet(), isRequired)
+            fonts.mapNotNull { (font, covered) -> (used - covered).takeIf { it.isNotEmpty() }?.let { "$font values$language: ${it.map(::name)}" } }
+        }
     }
 
     private fun name(codePoint: Int) = "U+%04X".format(codePoint)

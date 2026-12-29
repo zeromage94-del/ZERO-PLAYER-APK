@@ -6,6 +6,7 @@ import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.pow
 import kotlin.random.Random
+import re.muwmix.yuma.ui.scaffold.smoothstep
 
 /** Vértices do Z do app (`about_splash`), com o centro em 0 e a largura do desenho valendo cerca de 1. */
 internal val ZLogoOutline: List<Offset> =
@@ -35,6 +36,9 @@ internal fun samplePolygon(
         from + (to - from) * (remaining / lengths[side]).coerceIn(0f, 1f)
     }
 }
+
+/** Quanto o Z aparece em cada ponto. Do lado esquerdo ele quase some, porque ali passam os títulos das seções. */
+internal fun zVisibility(vertex: Offset): Float = Z_FADED + (1f - Z_FADED) * smoothstep(-0.2f, 0.25f, vertex.x)
 
 /** Força do brilho que percorre o Z: 1 na estrela por onde ele passa e 0 longe dela. [lap] vai de 0 a 1. */
 internal fun waveStrength(
@@ -103,6 +107,7 @@ private fun distance(
     b: Offset,
 ): Float = hypot(b.x - a.x, b.y - a.y)
 
+private const val Z_FADED = 0.18f
 private const val LOGO_CENTER = 512f
 private const val LOGO_SPAN = 672f
 private const val WAVE_WIDTH = 0.12f

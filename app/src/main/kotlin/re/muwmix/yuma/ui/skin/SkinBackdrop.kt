@@ -24,7 +24,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -58,6 +57,8 @@ internal fun SkinBackdrop(
                 ConstellationBackdrop(
                     surface = surface,
                     isHome = isHome,
+                    // Atrás de textos o céu é mais fraco: uma estrela acesa ao lado de uma letra parece pontuação.
+                    starAlpha = if (isSplash) 0.9f else 0.5f,
                     isAnimated = !isObscured && !isSplash && !LocalAnimationsDisabled.current,
                     scrollPause = scrollPause,
                 )
@@ -88,19 +89,12 @@ private fun ZeroBackdrop(
                 )
             val span = unit * if (size.height > size.width) 0.92f else 0.74f
             val center = homeZCenter(size, span)
-            val outline = zOutlinePath(center = center, span = span)
             val strength = if (surface.luminance() > 0.5f) 0.32f else 0.6f
-            val engraving =
-                Brush.verticalGradient(
-                    0f to palette.outline.copy(alpha = strength),
-                    1f to palette.outline.copy(alpha = 0f),
-                    startY = center.y - span * 0.45f,
-                    endY = center.y + span * 0.5f,
-                )
-            val stroke = Stroke(width = 1.5.dp.toPx())
+            val engraving = zEngraving(center = center, span = span, color = palette.outline.copy(alpha = strength))
+            val line = 1.5.dp.toPx()
             onDrawBehind {
                 drawRect(light)
-                if (isHome) drawPath(outline, engraving, style = stroke)
+                if (isHome) engraving.forEach { edge -> drawLine(edge.brush, edge.from, edge.to, line) }
             }
         },
     )
@@ -110,6 +104,7 @@ private fun ZeroBackdrop(
 private fun ConstellationBackdrop(
     surface: Color,
     isHome: Boolean,
+    starAlpha: Float,
     isAnimated: Boolean,
     scrollPause: ScrollPause,
 ) {
@@ -120,14 +115,14 @@ private fun ConstellationBackdrop(
             val stars = starBatches(size, density)
             onDrawBehind {
                 if (surface != Color.Black) drawRect(sky)
-                drawStars(stars, alpha = 0.9f)
+                drawStars(stars, alpha = starAlpha)
             }
         },
     )
     // Camada própria: a cada quadro só ela é gravada de novo, e o céu acima continua pronto.
     Spacer(
         Modifier.fillMaxSize().graphicsLayer().drawBehind {
-            drawTwinkles(lap = lap.floatValue, alpha = 0.9f)
+            drawTwinkles(lap = lap.floatValue, alpha = starAlpha)
             if (isHome) {
                 val span = minOf(size.width, size.height) * if (size.height > size.width) 0.86f else 0.74f
                 drawZConstellation(
@@ -232,6 +227,7 @@ internal fun SkinPreview(
                 ConstellationBackdrop(
                     surface = palette.base,
                     isHome = true,
+                    starAlpha = 0.9f,
                     isAnimated = false,
                     scrollPause = remember { ScrollPause() },
                 )
