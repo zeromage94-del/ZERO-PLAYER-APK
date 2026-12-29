@@ -3,6 +3,11 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.89
+- **Verificação de atualizações corrigida:** o app podia dizer "Você está na versão mais recente" e mostrar uma versão antiga, mesmo com uma nova publicada. Isso acontecia quando o GitHub recusava a consulta por excesso de pedidos na mesma rede.
+  - Nesse caso, o app agora confere a última versão por outro endereço do GitHub, que não tem esse limite, e o botão "Atualizar" funciona normalmente. As notas da versão podem não aparecer nessa hora.
+  - Sem conexão, a tela avisa que não conseguiu verificar, em vez de dizer que está tudo atualizado.
+
 ## 2.0.88
 - **Quatro temas novos, em Configurações > Aparência > Temas e cores:**
   - **Constelação:** céu estrelado no app inteiro, com o Z da abertura desenhado em estrelas e a barra de tempo em forma de constelação.
