@@ -61,7 +61,7 @@ internal fun UpdateScreenDialogsHost(
         )
     }
     if (upToDateDialog.value) {
-        UpdateUpToDateDialog(version = downloadVersion, onDismiss = { upToDateDialog.value = false })
+        UpdateUpToDateDialog(onDismiss = { upToDateDialog.value = false })
     }
     if (errorDialog.value) {
         UpdateErrorDialog(errorMessage = errorMessage, onDismiss = { errorDialog.value = false })

@@ -45,7 +45,7 @@ internal fun UpdateScreenContent(
     navController: NavController, updateChannel: UpdateChannel, isNightlyChannel: Boolean,
     enableUpdateNotification: Boolean, onEnableNotificationCheckedChange: (Boolean) -> Unit,
     onStableSelected: () -> Unit, onCanarySelected: () -> Unit,
-    latestVersion: String?, latestImageUrl: String?, isUpdateAvailable: Boolean, isCheckingForUpdate: Boolean,
+    latestVersion: String?, hasCheckFailed: Boolean, latestImageUrl: String?, isUpdateAvailable: Boolean, isCheckingForUpdate: Boolean,
     downloadUrl: String, onDownloadApk: () -> Unit, onCheckForUpdate: () -> Unit,
     onOpenChangelog: () -> Unit, onOpenAllReleases: () -> Unit,
     latestCommit: GitCommit?, onInstallNightly: () -> Unit,
@@ -93,7 +93,7 @@ internal fun UpdateScreenContent(
                 item {
                     val isDownloadReady = !isCheckingForUpdate && downloadUrl.isNotBlank() && (isUpdateAvailable || latestVersion != null)
                     UpdateSummaryCard(
-                        currentVersion = BuildConfig.VERSION_NAME, latestVersion = latestVersion, updateChannel = updateChannel,
+                        currentVersion = BuildConfig.VERSION_NAME, latestVersion = latestVersion, hasCheckFailed = hasCheckFailed, updateChannel = updateChannel,
                         isUpdateAvailable = isUpdateAvailable, isCheckingForUpdate = isCheckingForUpdate, imageUrl = latestImageUrl,
                         isDownloadReady = isDownloadReady, onDownloadApk = onDownloadApk, onCheckForUpdate = onCheckForUpdate,
                         onOpenChangelog = onOpenChangelog, onOpenAllReleases = onOpenAllReleases,
@@ -137,7 +137,7 @@ internal fun UpdateScreenContent(
 }
 
 internal suspend fun fetchLatestVersionInfo(
-    updateChannel: UpdateChannel, onSuccess: (version: String, imageUrl: String?) -> Unit,
+    updateChannel: UpdateChannel, onSuccess: (version: String, imageUrl: String?) -> Unit, onFailure: () -> Unit,
 ) {
     if (!BuildConfig.UPDATER_AVAILABLE) return
     // Sem consultar agora, a tela dizia "versão mais recente" com a resposta guardada de até 6 h atrás.
@@ -150,21 +150,18 @@ internal suspend fun fetchLatestVersionInfo(
     result.onSuccess { release ->
         val v = if (updateChannel == UpdateChannel.DAILY_NIGHTLY) Updater.getCanaryReleaseVersionName(release) else Updater.getReleaseVersionName(release)
         onSuccess(v, release.imageUrl)
-    }.onFailure {
-        val vResult = if (updateChannel == UpdateChannel.DAILY_NIGHTLY) Updater.getLatestCanaryVersionName() else Updater.getLatestVersionName()
-        vResult.onSuccess { v -> onSuccess(v, null) }
-    }
+    }.onFailure { onFailure() }
 }
 
 internal suspend fun checkReleaseUpdate(
     updateChannel: UpdateChannel,
     onAvailable: (version: String, notes: String?) -> Unit,
-    onUpToDate: () -> Unit,
-    onError: (String) -> Unit,
+    onUpToDate: (version: String) -> Unit,
+    onError: () -> Unit,
 ) {
     val result = if (updateChannel == UpdateChannel.DAILY_NIGHTLY) Updater.getLatestCanaryReleaseInfo(forceRefresh = true) else Updater.getLatestReleaseInfo(forceRefresh = true)
     result.onSuccess { release ->
         val v = if (updateChannel == UpdateChannel.DAILY_NIGHTLY) Updater.getCanaryReleaseVersionName(release) else Updater.getReleaseVersionName(release)
-        if (Updater.isUpdateAvailable(v, BuildConfig.VERSION_NAME)) onAvailable(v, release.body) else onUpToDate()
-    }.onFailure { onError(it.message ?: "") }
+        if (Updater.isUpdateAvailable(v, BuildConfig.VERSION_NAME)) onAvailable(v, release.body) else onUpToDate(v)
+    }.onFailure { onError() }
 }

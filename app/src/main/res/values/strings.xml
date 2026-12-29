@@ -1201,6 +1201,7 @@
     <string name="about_license_notice">Based on ArchiveTune by Rukamori.\nSource code available under GPL-3.0.</string>
     <string name="update_download_url_unavailable">Update download URL unavailable</string>
     <string name="update_error_title">Update error</string>
+    <string name="update_check_failed">Could not check for updates. Check your connection and try again.</string>
     <string name="update_allow_install">Allow this app to install updates in the Android settings, then tap Download APK again</string>
     <string name="update_install_failed">Could not install the update: %1$s</string>
     <string name="import_preparing">Preparing import…</string>

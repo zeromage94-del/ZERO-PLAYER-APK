@@ -3,6 +3,7 @@ package re.muwmix.yuma.utils
 import re.muwmix.yuma.ui.screens.settings.UpdateContract
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -34,4 +35,42 @@ class UpdaterRepoConfigTest {
     fun canaryChannelOffersTheReleaseFileWhenThereIsNoCanaryRelease() {
         assertFalse(Updater.getLatestCanaryDownloadUrl().endsWith("canary.apk"))
     }
+
+    /** GitHub's API answers 403 after 60 requests an hour from one network; its site still names the latest version. */
+    @Test
+    fun withoutTheApiTheSiteDecidesTheLatestVersion() {
+        val cached = release("v2.0.85", notes = "old notes")
+
+        val latest = Updater.latestWithoutApi("v2.0.88", known = listOf(cached), fallback = null)
+
+        assertEquals("2.0.88", latest?.let(Updater::getReleaseVersionName))
+        assertTrue(Updater.isUpdateAvailable("2.0.88", "2.0.87"))
+    }
+
+    @Test
+    fun withoutTheApiAVersionAlreadySavedKeepsItsNotes() {
+        val saved = release("v2.0.88", notes = "themes")
+
+        assertEquals(saved, Updater.latestWithoutApi("v2.0.88", known = listOf(release("v2.0.85"), saved), fallback = null))
+    }
+
+    /** The saved list said "you are on the latest version, 2.0.85" to someone on 2.0.87, with 2.0.88 published. */
+    @Test
+    fun aSavedListIsNotAnAnswerWhenNothingConfirmsIt() {
+        val cached = release("v2.0.85")
+
+        assertNull(Updater.latestWithoutApi(siteTag = null, known = listOf(cached), fallback = null))
+        assertEquals(cached, Updater.latestWithoutApi(siteTag = null, known = listOf(cached), fallback = cached))
+    }
+
+    @Test
+    fun theTagComesFromTheAddressOfTheLatestRelease() {
+        assertEquals("v2.0.88", Updater.tagFromReleaseUrl("${Updater.StableReleaseBaseUrl}/tag/v2.0.88"))
+        assertNull(Updater.tagFromReleaseUrl(Updater.StableReleaseBaseUrl))
+    }
+
+    private fun release(
+        tag: String,
+        notes: String? = null,
+    ) = ReleaseInfo(tagName = tag, name = tag, body = notes, publishedAt = "", htmlUrl = "")
 }

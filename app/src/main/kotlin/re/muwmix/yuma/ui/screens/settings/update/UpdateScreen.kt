@@ -52,6 +52,7 @@ fun UpdateScreen(
     var commits by remember { mutableStateOf<List<GitCommit>>(emptyList()) }
     var isLoadingCommits by remember { mutableStateOf(true) }
     var latestVersion by remember { mutableStateOf<String?>(null) }
+    var hasCheckFailed by remember { mutableStateOf(false) }
     var latestImageUrl by remember { mutableStateOf<String?>(null) }
     var isExpanded by rememberSaveable { mutableStateOf(true) }
     var isCheckingForUpdate by remember { mutableStateOf(false) }
@@ -128,9 +129,9 @@ fun UpdateScreen(
                 runCatchingCancellable {
                     checkReleaseUpdate(
                         updateChannel = updateChannel,
-                        onAvailable = { v, notes -> updateSheetVersion = v; latestVersion = v; updateSheetNotes = notes; updateSheetLoading = false; updateSheetState.show(updateSheetContent) },
-                        onUpToDate = { updateSheetLoading = false; showUpToDateDialog.value = true },
-                        onError = { updateSheetLoading = false; updateSheetError = it.ifBlank { resources.getString(R.string.error_unknown) }; showErrorDialog.value = true },
+                        onAvailable = { v, notes -> updateSheetVersion = v; latestVersion = v; hasCheckFailed = false; updateSheetNotes = notes; updateSheetLoading = false; updateSheetState.show(updateSheetContent) },
+                        onUpToDate = { v -> latestVersion = v; hasCheckFailed = false; updateSheetLoading = false; showUpToDateDialog.value = true },
+                        onError = { updateSheetLoading = false; updateSheetError = resources.getString(R.string.update_check_failed); showErrorDialog.value = true },
                     )
                 }.onFailure { updateSheetLoading = false; updateSheetError = resources.getString(R.string.error_unknown); showErrorDialog.value = true }
                 isCheckingForUpdate = false
@@ -145,10 +146,15 @@ fun UpdateScreen(
 
     LaunchedEffect(updateChannel) {
         isLoadingCommits = true
-        fetchLatestVersionInfo(updateChannel) { v, img ->
-            latestVersion = v; latestImageUrl = img
-            if (!Updater.isUpdateAvailable(v, BuildConfig.VERSION_NAME)) onUpToDate()
-        }
+        hasCheckFailed = false
+        fetchLatestVersionInfo(
+            updateChannel,
+            onSuccess = { v, img ->
+                latestVersion = v; latestImageUrl = img
+                if (!Updater.isUpdateAvailable(v, BuildConfig.VERSION_NAME)) onUpToDate()
+            },
+            onFailure = { hasCheckFailed = true },
+        )
         Updater.getCommitHistory(30).onSuccess { commits = it }.onFailure { commits = emptyList() }
         isLoadingCommits = false
     }
@@ -165,7 +171,7 @@ fun UpdateScreen(
         },
         onStableSelected = { onUpdateChannelChange(UpdateChannel.STABLE) },
         onCanarySelected = { if (updateChannel != UpdateChannel.DAILY_NIGHTLY) showDailyNightlyDialog.value = true },
-        latestVersion = latestVersion, latestImageUrl = latestImageUrl, isUpdateAvailable = isUpdateAvailable,
+        latestVersion = latestVersion, hasCheckFailed = hasCheckFailed, latestImageUrl = latestImageUrl, isUpdateAvailable = isUpdateAvailable,
         isCheckingForUpdate = isCheckingForUpdate, downloadUrl = downloadUrl,
         onDownloadApk = { if (!useInAppUpdateInstaller) openUpdateUrl(downloadUrl) else installUpdate(downloadUrl) },
         onCheckForUpdate = handleCheckForUpdate,

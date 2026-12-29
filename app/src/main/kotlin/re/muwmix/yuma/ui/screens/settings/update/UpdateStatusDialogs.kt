@@ -148,7 +148,6 @@ internal fun UpdateDownloadDialog(
 
 @Composable
 internal fun UpdateUpToDateDialog(
-    version: String?,
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
@@ -179,7 +178,7 @@ internal fun UpdateUpToDateDialog(
         },
         text = {
             Text(
-                text = version ?: BuildConfig.VERSION_NAME,
+                text = BuildConfig.VERSION_NAME,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.fillMaxWidth(),

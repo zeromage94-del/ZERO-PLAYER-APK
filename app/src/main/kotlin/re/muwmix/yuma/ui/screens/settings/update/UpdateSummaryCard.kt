@@ -40,6 +40,7 @@ import re.muwmix.yuma.ui.theme.zeroShape
 internal fun UpdateSummaryCard(
     currentVersion: String,
     latestVersion: String?,
+    hasCheckFailed: Boolean,
     updateChannel: UpdateChannel,
     isUpdateAvailable: Boolean,
     isCheckingForUpdate: Boolean,
@@ -52,6 +53,7 @@ internal fun UpdateSummaryCard(
 ) {
     val channelLabel = if (updateChannel == UpdateChannel.STABLE) stringResource(R.string.channel_stable) else stringResource(R.string.channel_canary)
     val supportingText = when {
+        latestVersion == null && hasCheckFailed -> stringResource(R.string.update_check_failed)
         latestVersion == null -> stringResource(R.string.updates_status_checking)
         isUpdateAvailable -> stringResource(R.string.latest_version_format, latestVersion)
         else -> stringResource(R.string.updates_status_current)
@@ -106,7 +108,12 @@ internal fun UpdateSummaryCard(
                 StatusBadgeChip(text = channelLabel, iconRes = R.drawable.tune, containerColor = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer)
                 StatusBadgeChip(
                     text = supportingText,
-                    iconRes = if (isUpdateAvailable) R.drawable.download else R.drawable.check,
+                    iconRes =
+                        when {
+                            isUpdateAvailable -> R.drawable.download
+                            latestVersion == null -> if (hasCheckFailed) R.drawable.error else R.drawable.sync
+                            else -> R.drawable.check
+                        },
                     containerColor = if (isUpdateAvailable) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.tertiaryContainer,
                     contentColor = if (isUpdateAvailable) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onTertiaryContainer,
                 )

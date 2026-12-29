@@ -11,9 +11,11 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
+import io.ktor.client.request.head
 import io.ktor.client.request.headers
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import re.muwmix.yuma.App
 import re.muwmix.yuma.BuildConfig
@@ -48,9 +50,18 @@ private data class ReleasesNetworkResult(
     val etag: String?,
 )
 
+/** A lista de versões e se ela vale como resposta ([isCurrent]) ou é só a guardada, porque o GitHub não respondeu. */
+private data class ReleasesLookup(
+    val releases: List<ReleaseInfo>,
+    val isCurrent: Boolean,
+)
+
 object Updater {
     // Criado no primeiro uso (rede, fora da thread principal), não ao carregar a classe.
     private val client by lazy { HttpClient() }
+
+    // O endereço da última versão vem no redirecionamento; segui-lo baixaria a página inteira.
+    private val siteClient by lazy { client.config { followRedirects = false } }
     private const val ReleaseCacheCheckIntervalMs: Long = 6 * 60 * 60 * 1000L
     internal const val GITHUB_REPO = "zeromage94-del/ZERO-PLAYER-APK"
     internal const val StableReleaseBaseUrl = "https://github.com/$GITHUB_REPO/releases"
@@ -412,6 +423,42 @@ object Updater {
         }
     }
 
+    /**
+     * A API do GitHub aceita 60 consultas por hora de toda a rede e, passado isso, responde 403. O site não tem esse
+     * limite: `releases/latest` redireciona para a última versão.
+     */
+    private suspend fun fetchLatestTagFromSite(): String? =
+        runCatchingCancellable {
+            siteClient
+                .head("$StableReleaseBaseUrl/latest") {
+                    headers { append("User-Agent", "ZeroPlayerApp") }
+                }.headers[HttpHeaders.Location]
+        }.getOrNull()?.let(::tagFromReleaseUrl)
+
+    internal fun tagFromReleaseUrl(url: String): String? =
+        url.substringAfter("/releases/tag/", "").substringBefore('?').takeIf { it.isNotBlank() }
+
+    /**
+     * A última versão quando a API não respondeu: a que o site informou, com as notas se já estavam guardadas, ou
+     * [fallback]. Quem pediu uma consulta agora não passa [fallback]: a lista guardada, tratada como resposta, dizia
+     * "versão mais recente" com uma versão antiga.
+     */
+    internal fun latestWithoutApi(
+        siteTag: String?,
+        known: List<ReleaseInfo>,
+        fallback: ReleaseInfo?,
+    ): ReleaseInfo? {
+        if (siteTag == null) return fallback
+        return known.firstOrNull { it.tagName == siteTag }
+            ?: ReleaseInfo(
+                tagName = siteTag,
+                name = siteTag,
+                body = null,
+                publishedAt = "",
+                htmlUrl = "$StableReleaseBaseUrl/tag/$siteTag",
+            )
+    }
+
     suspend fun getCachedReleases(): List<ReleaseInfo> {
         if (!isUpdaterDistribution) {
             return emptyList()
@@ -458,9 +505,10 @@ object Updater {
                 throw IllegalStateException("Updater is not available for this distribution")
             }
 
-            val releases = getAllReleases(forceRefresh = forceRefresh).getOrThrow()
+            val lookup = lookUpReleases(perPage = 30, forceRefresh = forceRefresh).getOrThrow()
+            val known = findLatestRelease(lookup.releases)
             val latest =
-                findLatestRelease(releases)
+                (if (lookup.isCurrent) known else latestWithoutApi(fetchLatestTagFromSite(), lookup.releases, known.takeUnless { forceRefresh }))
                     ?: throw IllegalStateException("No releases found")
             lastCheckTime = System.currentTimeMillis()
             latestReleaseTag = latest.tagName
@@ -479,10 +527,15 @@ object Updater {
     suspend fun getAllCanaryReleases(
         perPage: Int = 10,
         forceRefresh: Boolean = false,
-    ): Result<List<ReleaseInfo>> =
+    ): Result<List<ReleaseInfo>> = lookUpCanaryReleases(perPage, forceRefresh).map { it.releases }
+
+    private suspend fun lookUpCanaryReleases(
+        perPage: Int,
+        forceRefresh: Boolean,
+    ): Result<ReleasesLookup> =
         runCatchingCancellable {
             if (!isUpdaterDistribution) {
-                return Result.success(emptyList())
+                return Result.success(ReleasesLookup(emptyList(), isCurrent = true))
             }
 
             val now = System.currentTimeMillis()
@@ -504,7 +557,7 @@ object Updater {
 
             if (!shouldCheckNetwork) {
                 lastCheckTime = now
-                return@runCatchingCancellable cachedReleases
+                return@runCatchingCancellable ReleasesLookup(cachedReleases, isCurrent = true)
             }
 
             val networkResult =
@@ -519,7 +572,7 @@ object Updater {
 
             if (networkResult == null) {
                 lastCheckTime = now
-                return@runCatchingCancellable cachedReleases ?: emptyList()
+                return@runCatchingCancellable ReleasesLookup(cachedReleases.orEmpty(), isCurrent = false)
             }
 
             when {
@@ -531,9 +584,9 @@ object Updater {
                             networkResult.etag?.let { settings[GitHubCanaryReleasesEtagKey] = it }
                         }
                         lastCheckTime = now
-                        return@runCatchingCancellable fallback
+                        return@runCatchingCancellable ReleasesLookup(fallback, isCurrent = true)
                     }
-                    return@runCatchingCancellable emptyList()
+                    return@runCatchingCancellable ReleasesLookup(emptyList(), isCurrent = false)
                 }
 
                 networkResult.status.value in 200..299 && !networkResult.body.isNullOrBlank() -> {
@@ -550,14 +603,14 @@ object Updater {
                             networkResult.etag?.let { settings[GitHubCanaryReleasesEtagKey] = it }
                         }
                         lastCheckTime = now
-                        releases
+                        ReleasesLookup(releases, isCurrent = true)
                     } else {
-                        cachedReleases ?: emptyList()
+                        ReleasesLookup(cachedReleases.orEmpty(), isCurrent = false)
                     }
                 }
 
                 else -> {
-                    cachedReleases ?: emptyList()
+                    ReleasesLookup(cachedReleases.orEmpty(), isCurrent = false)
                 }
             }
         }
@@ -567,9 +620,10 @@ object Updater {
             if (!isUpdaterDistribution) {
                 throw IllegalStateException("Updater is not available for this distribution")
             }
-            val releases = getAllCanaryReleases(forceRefresh = forceRefresh).getOrThrow()
+            val lookup = lookUpCanaryReleases(perPage = 10, forceRefresh = forceRefresh).getOrThrow()
+            val known = findLatestCanaryRelease(lookup.releases)
             val latest =
-                findLatestCanaryRelease(releases)
+                (if (lookup.isCurrent) known else latestWithoutApi(fetchLatestTagFromSite(), lookup.releases, known.takeUnless { forceRefresh }))
                     ?: throw IllegalStateException("No canary releases found")
             lastCheckTime = System.currentTimeMillis()
             latestCanaryReleaseTag = latest.tagName
@@ -658,9 +712,14 @@ object Updater {
     suspend fun getAllReleases(
         perPage: Int = 30,
         forceRefresh: Boolean = false,
-    ): Result<List<ReleaseInfo>> {
+    ): Result<List<ReleaseInfo>> = lookUpReleases(perPage, forceRefresh).map { it.releases }
+
+    private suspend fun lookUpReleases(
+        perPage: Int,
+        forceRefresh: Boolean,
+    ): Result<ReleasesLookup> {
         if (!isUpdaterDistribution) {
-            return Result.success(emptyList())
+            return Result.success(ReleasesLookup(emptyList(), isCurrent = true))
         }
 
         return runCatchingCancellable {
@@ -679,7 +738,7 @@ object Updater {
 
             if (!shouldCheckNetwork) {
                 lastCheckTime = now
-                return@runCatchingCancellable cachedReleases
+                return@runCatchingCancellable ReleasesLookup(cachedReleases, isCurrent = true)
             }
 
             val networkResult =
@@ -694,7 +753,7 @@ object Updater {
             if (networkResult == null) {
                 // no-cache-on-failure: preserve previous cache without overwriting stored state
                 lastCheckTime = now
-                return@runCatchingCancellable cachedReleases ?: emptyList()
+                return@runCatchingCancellable ReleasesLookup(cachedReleases.orEmpty(), isCurrent = false)
             }
 
             when {
@@ -706,9 +765,9 @@ object Updater {
                             networkResult.etag?.let { settings[GitHubReleasesEtagKey] = it }
                         }
                         lastCheckTime = now
-                        return@runCatchingCancellable fallback
+                        return@runCatchingCancellable ReleasesLookup(fallback, isCurrent = true)
                     }
-                    return@runCatchingCancellable emptyList()
+                    return@runCatchingCancellable ReleasesLookup(emptyList(), isCurrent = false)
                 }
 
                 networkResult.status.value in 200..299 && !networkResult.body.isNullOrBlank() -> {
@@ -721,14 +780,14 @@ object Updater {
                             networkResult.etag?.let { settings[GitHubReleasesEtagKey] = it }
                         }
                         lastCheckTime = now
-                        releases
+                        ReleasesLookup(releases, isCurrent = true)
                     } else {
-                        cachedReleases ?: emptyList()
+                        ReleasesLookup(cachedReleases.orEmpty(), isCurrent = false)
                     }
                 }
 
                 else -> {
-                    cachedReleases ?: emptyList()
+                    ReleasesLookup(cachedReleases.orEmpty(), isCurrent = false)
                 }
             }
         }
