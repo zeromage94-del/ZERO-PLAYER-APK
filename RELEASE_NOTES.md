@@ -3,6 +3,11 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.90
+- **Títulos fáceis de distinguir das músicas, em todos os temas:** o título de cada seção, como "Músicas mais ouvidas", agora é maior, em negrito e com mais espaço acima. Os nomes de músicas, álbuns, artistas e playlists têm peso normal, e só o que está tocando fica em negrito.
+- **Configurações:** o nome de cada grupo agora se destaca das opções que vêm abaixo dele.
+- **Histórico:** ao rolar a lista, as músicas não passam mais por trás do título do dia.
+
 ## 2.0.89
 - **Verificação de atualizações corrigida:** o app podia dizer "Você está na versão mais recente" e mostrar uma versão antiga, mesmo com uma nova publicada. Isso acontecia quando o GitHub recusava a consulta por excesso de pedidos na mesma rede.
   - Nesse caso, o app agora confere a última versão por outro endereço do GitHub, que não tem esse limite, e o botão "Atualizar" funciona normalmente. As notas da versão podem não aparecer nessa hora.
