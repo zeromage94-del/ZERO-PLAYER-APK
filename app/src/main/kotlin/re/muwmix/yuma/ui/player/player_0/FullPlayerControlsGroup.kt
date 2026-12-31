@@ -186,13 +186,13 @@ internal fun FullPlayerControlsGroup(
         }
     }
 
-    val isMainControlsInteractive by remember {
+    val isMainControlsInteractive by remember(queueFractionProvider) {
         derivedStateOf { queueFractionProvider() < 0.57f }
     }
-    val isLikeInteractive by remember {
+    val isLikeInteractive by remember(queueFractionProvider) {
         derivedStateOf { queueFractionProvider() < 0.4275f }
     }
-    val isBottomBarInteractive by remember {
+    val isBottomBarInteractive by remember(queueFractionProvider) {
         derivedStateOf { queueFractionProvider() < 0.15f }
     }
 

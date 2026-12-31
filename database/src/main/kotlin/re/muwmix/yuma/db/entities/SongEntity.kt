@@ -24,6 +24,10 @@ import java.time.LocalDateTime
         Index(value = ["isrc"]),
         Index(value = ["liked"]),
         Index(value = ["inLibrary"]),
+        Index(value = ["dateDownload"]),
+        Index(value = ["isLocal"]),
+        Index(value = ["likedYtm"]),
+        Index(value = ["likedSpotify"]),
     ],
 )
 data class SongEntity(

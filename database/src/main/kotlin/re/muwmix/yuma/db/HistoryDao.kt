@@ -161,16 +161,12 @@ interface HistoryDao {
     )
 
     /**
-     * Increment by one the play count with today's year and month.
+     * Increment by one the play count with today's year and month atomically without opening a Flow.
      */
+    @Transaction
     suspend fun incrementPlayCount(songId: String) {
         val time = LocalDateTime.now().atOffset(ZoneOffset.UTC)
-        val oldCount = getPlayCountByMonth(songId, time.year, time.monthValue).first()
-
-        // add new
-        if (oldCount <= 0) {
-            insert(PlayCountEntity(songId, time.year, time.monthValue, 0))
-        }
+        insert(PlayCountEntity(songId, time.year, time.monthValue, 0))
         incrementPlayCount(songId, time.year, time.monthValue)
     }
 

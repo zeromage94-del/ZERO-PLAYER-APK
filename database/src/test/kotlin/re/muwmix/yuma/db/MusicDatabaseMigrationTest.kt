@@ -53,17 +53,18 @@ class MusicDatabaseMigrationTest {
 
     @Test
     fun everyVersionFrom1ToCurrentHasContinuousMigrationChain() {
+        val currentVersion = InternalDatabase.SCHEMA_VERSION
         val migrationsByStart = InternalDatabase.allMigrations(context).groupBy { it.startVersion }
-        for (start in 1 until 42) {
+        for (start in 1 until currentVersion) {
             var current = start
             var steps = 0
-            while (current < 42 && steps < 50) {
+            while (current < currentVersion && steps < 50) {
                 val next = migrationsByStart[current]?.maxByOrNull { it.endVersion }
                 assertNotNull("Missing migration path from version $current (starting from $start)", next)
                 current = next!!.endVersion
                 steps++
             }
-            assertEquals("Migration chain from $start did not reach 42", 42, current)
+            assertEquals("Migration chain from $start did not reach $currentVersion", currentVersion, current)
         }
     }
 
@@ -99,11 +100,19 @@ class MusicDatabaseMigrationTest {
             assertMigratedLibrary(openMigratedDatabase())
         }
 
+    @Test
+    fun version42UpgradesToCurrentAddingHotQueryIndices() =
+        runBlocking(Dispatchers.IO) {
+            createDatabaseFromSchema(42) { seedLibrary() }
+
+            assertMigratedLibrary(openMigratedDatabase())
+        }
+
     /** Every real installation has this index: DatabaseCallback.onOpen creates it outside the Room schema. */
     @Test
     fun upgradeWithRuntimePlaylistIndexDoesNotNeedSchemaRepair() =
         runBlocking(Dispatchers.IO) {
-            listOf(38, 39, 40, 41).forEach { version ->
+            listOf(38, 39, 40, 41, 42).forEach { version ->
                 ShadowLog.clear()
                 createDatabaseFromSchema(version) {
                     seedLibrary()
@@ -268,7 +277,7 @@ class MusicDatabaseMigrationTest {
 
     private suspend fun assertMigratedLibrary(db: MusicDatabase) {
         val sqlite = db.openHelper.writableDatabase
-        assertEquals(42, sqlite.version)
+        assertEquals(InternalDatabase.SCHEMA_VERSION, sqlite.version)
 
         // No destructive fallback: everything seeded before the upgrade is still there.
         assertEquals(4L, sqlite.longFor("SELECT COUNT(*) FROM song"))
@@ -292,7 +301,22 @@ class MusicDatabaseMigrationTest {
             sqlite.query("SELECT name FROM sqlite_master WHERE type = 'index'").use { cursor ->
                 buildSet { while (cursor.moveToNext()) add(cursor.getString(0)) }
             }
-        listOf("index_song_isrc", "index_song_liked", "index_song_inLibrary", "index_event_timestamp").forEach {
+        listOf(
+            "index_song_isrc",
+            "index_song_liked",
+            "index_song_inLibrary",
+            "index_song_dateDownload",
+            "index_song_isLocal",
+            "index_song_likedYtm",
+            "index_song_likedSpotify",
+            "index_artist_name",
+            "index_artist_blockedAt",
+            "index_artist_bookmarkedAt",
+            "index_album_bookmarkedAt",
+            "index_playlist_bookmarkedAt",
+            "index_playlist_song_map_playlistId_position",
+            "index_event_timestamp",
+        ).forEach {
             assertTrue("missing $it in $indices", it in indices)
         }
         assertNoCorruptedForeignKeys(sqlite)

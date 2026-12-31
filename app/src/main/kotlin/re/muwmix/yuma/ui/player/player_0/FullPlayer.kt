@@ -81,7 +81,7 @@ fun FullPlayer(
     val isPlayerExpanded by remember(slideOffset) {
         derivedStateOf { slideOffset() > 0.005f }
     }
-    val isInlineLyricsInteractive by remember {
+    val isInlineLyricsInteractive by remember(queueFractionProvider) {
         derivedStateOf { queueFractionProvider() < 0.30f }
     }
     // Com a fila ou a letra cheia por cima, a faixa fica transparente: a posição não precisa correr.

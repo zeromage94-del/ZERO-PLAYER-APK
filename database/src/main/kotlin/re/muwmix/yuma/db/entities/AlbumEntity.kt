@@ -9,12 +9,18 @@ package re.muwmix.yuma.db.entities
 import androidx.compose.runtime.Immutable
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import re.muwmix.yuma.innertube.YouTube
 import java.time.LocalDateTime
 
 @Immutable
-@Entity(tableName = "album")
+@Entity(
+    tableName = "album",
+    indices = [
+        Index(value = ["bookmarkedAt"]),
+    ],
+)
 data class AlbumEntity(
     @PrimaryKey val id: String,
     val playlistId: String? = null,

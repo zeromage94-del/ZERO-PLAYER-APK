@@ -23,8 +23,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import re.muwmix.yuma.db.MusicDatabase
-import re.muwmix.yuma.db.entities.Song
-import re.muwmix.yuma.db.entities.SongEntity
+import re.muwmix.yuma.db.OfflineSongProjection
 import re.muwmix.yuma.localmedia.FileState
 import re.muwmix.yuma.localmedia.LocalFileEvidence
 
@@ -75,12 +74,10 @@ class DeletedLocalSongsAuditTest {
             mockk(relaxed = true) { every { this@mockk.toString() } returns value }
         }
         every { LocalFileEvidence.collect(any(), any()) } returns evidence
-        every { database.allSongs() } returns
-            flowOf(
-                listOf(present, gone, onMissingCard).map { id ->
-                    Song(song = SongEntity(id = id, title = id, isLocal = true), artists = emptyList())
-                },
-            )
+        coEvery { database.allSongsOfflineProjection() } returns
+            listOf(present, gone, onMissingCard).map { id ->
+                OfflineSongProjection(id = id, title = id, isLocal = true, dateDownload = null)
+            }
         coEvery { database.withTransaction<Unit>(any()) } coAnswers {
             val block = firstArg<suspend MusicDatabase.() -> Unit>()
             database.block()

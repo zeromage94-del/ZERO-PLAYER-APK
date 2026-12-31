@@ -36,6 +36,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import re.muwmix.yuma.LocalAnimationsDisabled
 import re.muwmix.yuma.constants.AppFontPreference
 
 val DefaultThemeColor = Color(0xFFED5564)
@@ -184,6 +185,7 @@ fun ArchiveTuneTheme(
         LocalArchiveTuneFontPreference provides fontPreference,
         LocalArchiveTuneFontFamily provides resolvedFontFamily,
         LocalDisableAnimations provides disableAnimations,
+        LocalAnimationsDisabled provides disableAnimations,
         LocalZeroSkin provides skin,
         LocalZeroPalette provides skinPalette,
     ) {

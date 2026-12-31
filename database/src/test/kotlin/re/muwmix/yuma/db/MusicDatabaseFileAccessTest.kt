@@ -126,6 +126,6 @@ class MusicDatabaseFileAccessTest {
     }
 
     private companion object {
-        const val CURRENT = 42
+        const val CURRENT = InternalDatabase.SCHEMA_VERSION
     }
 }

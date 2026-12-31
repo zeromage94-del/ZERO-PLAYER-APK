@@ -35,6 +35,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -77,6 +82,7 @@ fun AudioLabSpectrumHero(
     modifier: Modifier = Modifier,
 ) {
     val animationsDisabled = LocalAnimationsDisabled.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val primary = MaterialTheme.colorScheme.primary
     val onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
     val analyzer = remember { SpectrumAnalyzer(bands = HeroSpectrumBands) }
@@ -84,16 +90,19 @@ fun AudioLabSpectrumHero(
     val lastTick = remember { floatArrayOf(-1f) }
 
     val shouldAnimate = isPlaying && !animationsDisabled
-    LaunchedEffect(shouldAnimate) {
+    LaunchedEffect(lifecycleOwner, shouldAnimate) {
         if (!shouldAnimate) {
             frameTick.floatValue = 0f
             lastTick[0] = -1f
             return@LaunchedEffect
         }
-        val startNanos = withFrameNanos { it }
-        while (true) {
-            withFrameNanos { now ->
-                frameTick.floatValue = (now - startNanos) / 1_000_000_000f
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            val startNanos = withFrameNanos { it }
+            while (isActive) {
+                withFrameNanos { now ->
+                    frameTick.floatValue = (now - startNanos) / 1_000_000_000f
+                }
+                delay(32L)
             }
         }
     }

@@ -2173,4 +2173,5 @@
     <string name="car_profile_open_ear">Open-ear / clip headphones (generic)</string>
     <string name="car_profile_phone_speaker">Phone speaker · Stereo</string>
     <string name="car_profile_custom">%1$s (custom)</string>
+    <string name="player_seek_bar_description">Seek bar</string>
 </resources>

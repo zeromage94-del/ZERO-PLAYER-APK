@@ -48,16 +48,16 @@ interface ArtistDao {
                                       FROM event
                                       GROUP BY songId) AS e
                                      ON song_artist_map.songId = e.songId
-                      GROUP BY artistId
-                      ORDER BY totalPlayTime DESC) AS artistTotalPlayTime
-                     ON artist.id = artistId
-                     OR artist.bookmarkedAt IS NOT NULL
-                     ORDER BY 
-                      CASE 
-                        WHEN artistTotalPlayTime.artistId IS NULL THEN 1 
-                        ELSE 0 
-                      END, 
-                      artistTotalPlayTime.totalPlayTime DESC
+                      GROUP BY artistId) AS artistTotalPlayTime
+                     ON artist.id = artistTotalPlayTime.artistId
+                     ORDER BY
+                      CASE
+                        WHEN artistTotalPlayTime.artistId IS NOT NULL THEN 0
+                        WHEN artist.bookmarkedAt IS NOT NULL THEN 1
+                        ELSE 2
+                      END,
+                      artistTotalPlayTime.totalPlayTime DESC,
+                      artist.bookmarkedAt DESC
     """,
     )
     fun allArtistsByPlayTime(): Flow<List<Artist>>

@@ -50,6 +50,7 @@ dependencies {
     implementation(libs.shimmer)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.activity)
+    implementation(libs.lifecycle.runtime.compose)
     implementation(libs.datastore)
     implementation(project(":core"))
 

@@ -23,7 +23,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,6 +56,8 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -81,7 +82,7 @@ internal fun AboutIdentityCard(
 ) {
     val colors = LocalYumaColors.current
     val cardShape = MaterialTheme.shapes.extraLarge
-    val isDark = isSystemInDarkTheme()
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
 
     val primaryColor = MaterialTheme.colorScheme.primary
     val tertiaryColor = MaterialTheme.colorScheme.tertiary
@@ -94,7 +95,7 @@ internal fun AboutIdentityCard(
     val spot2Alpha = if (isDark) 0.55f else 0.40f
     val spot2AlphaMid = if (isDark) 0.22f else 0.15f
 
-    val time by if (LocalAnimationsDisabled.current) {
+    val timeState = if (LocalAnimationsDisabled.current) {
         remember { mutableFloatStateOf(0f) }
     } else {
         rememberInfiniteTransition(label = "meshGlow").animateFloat(
@@ -113,20 +114,16 @@ internal fun AboutIdentityCard(
             .fillMaxWidth()
             .clip(cardShape)
             .drawWithCache {
-                val spot1X = size.width * (0.5f + 0.35f * kotlin.math.cos(time))
-                val spot1Y = size.height * (0.5f + 0.30f * kotlin.math.sin(time))
-
-                val spot2X = size.width * (0.5f + 0.40f * kotlin.math.sin(time + 1.8f))
-                val spot2Y = size.height * (0.5f + 0.35f * kotlin.math.cos(time + 1.8f))
-
+                val radius1 = (size.width * 0.85f).coerceAtLeast(1f)
+                val radius2 = (size.width * 0.90f).coerceAtLeast(1f)
                 val spot1Gradient = Brush.radialGradient(
                     colors = listOf(
                         primaryColor.copy(alpha = spot1Alpha),
                         primaryColor.copy(alpha = spot1AlphaMid),
                         Color.Transparent
                     ),
-                    center = Offset(spot1X, spot1Y),
-                    radius = size.width * 0.85f
+                    center = Offset.Zero,
+                    radius = radius1
                 )
 
                 val spot2Gradient = Brush.radialGradient(
@@ -135,14 +132,34 @@ internal fun AboutIdentityCard(
                         tertiaryColor.copy(alpha = spot2AlphaMid),
                         Color.Transparent
                     ),
-                    center = Offset(spot2X, spot2Y),
-                    radius = size.width * 0.90f
+                    center = Offset.Zero,
+                    radius = radius2
                 )
 
                 onDrawBehind {
+                    val t = timeState.value
+                    val spot1X = size.width * (0.5f + 0.35f * kotlin.math.cos(t))
+                    val spot1Y = size.height * (0.5f + 0.30f * kotlin.math.sin(t))
+                    val spot2X = size.width * (0.5f + 0.40f * kotlin.math.sin(t + 1.8f))
+                    val spot2Y = size.height * (0.5f + 0.35f * kotlin.math.cos(t + 1.8f))
+
                     drawRect(color = colors.glassBackground)
-                    drawRect(brush = spot1Gradient, blendMode = blendMode)
-                    drawRect(brush = spot2Gradient, blendMode = blendMode)
+                    translate(left = spot1X, top = spot1Y) {
+                        drawCircle(
+                            brush = spot1Gradient,
+                            radius = radius1,
+                            center = Offset.Zero,
+                            blendMode = blendMode,
+                        )
+                    }
+                    translate(left = spot2X, top = spot2Y) {
+                        drawCircle(
+                            brush = spot2Gradient,
+                            radius = radius2,
+                            center = Offset.Zero,
+                            blendMode = blendMode,
+                        )
+                    }
                 }
             }
             .border(1.dp, colors.glassBorder, cardShape),

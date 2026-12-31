@@ -9,13 +9,21 @@ package re.muwmix.yuma.db.entities
 import androidx.compose.runtime.Immutable
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import re.muwmix.yuma.innertube.YouTube
 import org.apache.commons.lang3.RandomStringUtils
 import java.time.LocalDateTime
 
 @Immutable
-@Entity(tableName = "artist")
+@Entity(
+    tableName = "artist",
+    indices = [
+        Index(value = ["name"]),
+        Index(value = ["blockedAt"]),
+        Index(value = ["bookmarkedAt"]),
+    ],
+)
 data class ArtistEntity(
     @PrimaryKey val id: String,
     val name: String,

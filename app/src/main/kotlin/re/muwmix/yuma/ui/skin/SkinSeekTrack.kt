@@ -84,13 +84,12 @@ private fun DrawScope.drawLineSeek(
     }
     val filled = size.width * frame.fraction
     if (filled > 0f) {
-        val fill =
-            if (hasHalo) {
-                Brush.horizontalGradient(listOf(lerp(frame.accent, Color.Black, 0.28f), frame.accent), endX = filled)
-            } else {
-                Brush.horizontalGradient(listOf(frame.accent, frame.accent), endX = filled)
-            }
-        drawRoundRect(fill, Offset(0f, top), Size(filled, height), corner)
+        if (hasHalo) {
+            val fill = Brush.horizontalGradient(listOf(lerp(frame.accent, Color.Black, 0.28f), frame.accent), endX = filled)
+            drawRoundRect(fill, Offset(0f, top), Size(filled, height), corner)
+        } else {
+            drawRoundRect(frame.accent, Offset(0f, top), Size(filled, height), corner)
+        }
     }
     val radius = frame.thumbRadius * thumbScale
     val thumb = thumbCenter(filled, radius)

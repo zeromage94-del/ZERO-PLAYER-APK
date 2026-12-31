@@ -21,6 +21,7 @@ import java.time.LocalDateTime
     indices = [
         Index(value = ["spotifyId"]),
         Index(value = ["spotifySourceId"]),
+        Index(value = ["bookmarkedAt"]),
     ],
 )
 data class PlaylistEntity(

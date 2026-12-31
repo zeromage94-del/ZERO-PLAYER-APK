@@ -39,17 +39,20 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import re.muwmix.yuma.LocalAnimationsDisabled
 import re.muwmix.yuma.R
 import re.muwmix.yuma.constants.DownloadLocationUriKey
 import re.muwmix.yuma.download.PlaylistDownloadFormat
@@ -359,20 +362,27 @@ internal fun SpotifyPlaylistDownloadPanel(
 /** Linha skeleton animada (shimmer leve) exibida enquanto a playlist carrega do Spotify. */
 @Composable
 internal fun PlaylistTrackSkeletonRow(modifier: Modifier = Modifier) {
-    val transition = rememberInfiniteTransition(label = "skeleton_shimmer")
-    val alpha by transition.animateFloat(
-        initialValue = 0.25f,
-        targetValue = 0.55f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 700),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "skeleton_alpha",
-    )
-    val placeholderColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = alpha)
+    val animationsDisabled = LocalAnimationsDisabled.current
+    val alphaState =
+        if (animationsDisabled) {
+            remember { mutableFloatStateOf(0.4f) }
+        } else {
+            val transition = rememberInfiniteTransition(label = "skeleton_shimmer")
+            transition.animateFloat(
+                initialValue = 0.25f,
+                targetValue = 0.55f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 700),
+                    repeatMode = RepeatMode.Reverse,
+                ),
+                label = "skeleton_alpha",
+            )
+        }
+    val placeholderColor = MaterialTheme.colorScheme.surfaceVariant
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .graphicsLayer { alpha = alphaState.value }
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

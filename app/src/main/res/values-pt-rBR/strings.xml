@@ -2170,4 +2170,5 @@
     <string name="car_profile_open_ear">Fone Open-Ear / Clip Genérico</string>
     <string name="car_profile_phone_speaker">Alto-falante do Celular · Estéreo</string>
     <string name="car_profile_custom">%1$s (Personalizado)</string>
+    <string name="player_seek_bar_description">Barra de progresso</string>
 </resources>

@@ -75,6 +75,8 @@ internal class MusicServiceWidgetUpdater(
     private val covers = WidgetCoverCache { uri -> loadCover(Uri.parse(uri)) }
     private val lastPushed = ConcurrentHashMap<Class<out GlanceAppWidget>, Pair<List<GlanceId>, WidgetSnapshot>>()
     private val inFlightCoverUris = ConcurrentHashMap.newKeySet<String>()
+    @Volatile
+    private var hasInstalledProgressWidgets: Boolean? = null
     private var shownProgress = 0f
     private var progressJob: Job? = null
 
@@ -88,7 +90,7 @@ internal class MusicServiceWidgetUpdater(
         progressJob?.cancel()
         progressJob = null
         val activePlayback = player.isPlaying || (player.playWhenReady && player.playbackState == Player.STATE_BUFFERING)
-        if (!activePlayback) return
+        if (!activePlayback || hasInstalledProgressWidgets == false) return
         progressJob =
             scope.launch(SilentHandler) {
                 while (isActive && (player.isPlaying || (player.playWhenReady && player.playbackState == Player.STATE_BUFFERING))) {
@@ -96,10 +98,12 @@ internal class MusicServiceWidgetUpdater(
                     if (!player.isPlaying || player.duration <= 0) continue
                     // Perguntar pelos widgets instalados vai ao sistema: com a tela apagada nem precisa.
                     if (CarMode.isOpen.value || !isScreenOn()) continue
+                    val installed = hasInstalledProgressWidgets ?: hasProgressWidget().also { hasInstalledProgressWidgets = it }
+                    if (!installed) break
                     val progress = player.playbackProgress()
                     val worthIt =
                         shouldPushWidgetProgress(
-                            installed = hasProgressWidget(),
+                            installed = installed,
                             interactive = true,
                             shown = shownProgress,
                             current = progress,
@@ -143,6 +147,14 @@ internal class MusicServiceWidgetUpdater(
                 }.awaitAll().filterNotNull()
             }
         lastPushed.keys.retainAll(installed.mapTo(HashSet()) { (target, _) -> target.widgetClass })
+        val nowHasProgress = installed.any { (target, _) -> target.showsProgress }
+        hasInstalledProgressWidgets = nowHasProgress
+        if (nowHasProgress && isActivelyPlaying && progressJob?.isActive != true) {
+            updateProgressTracking()
+        } else if (!nowHasProgress) {
+            progressJob?.cancel()
+            progressJob = null
+        }
         if (installed.isEmpty()) return
 
         val cover = artUri?.let { coverFastOrAsync(it) }
@@ -201,24 +213,34 @@ internal class MusicServiceWidgetUpdater(
     private suspend fun updateProgress(progress: Float) {
         shownProgress = progress
         val manager = GlanceAppWidgetManager(service)
-        coroutineScope {
-            playbackWidgets.filter { it.showsProgress }.forEach { target ->
-                launch(Dispatchers.IO) {
-                    val ids = manager.getGlanceIds(target.widgetClass)
-                    if (ids.isEmpty()) return@launch
-                    ids.forEach { id ->
-                        updateAppWidgetState(service, PreferencesGlanceStateDefinition, id) { prefs ->
-                            prefs.toMutableWidgetPreferences().apply {
-                                this[MusicWidgetKeys.PLAYBACK_POSITION] = progress
+        val anyUpdated =
+            coroutineScope {
+                playbackWidgets
+                    .filter { it.showsProgress }
+                    .map { target ->
+                        async(Dispatchers.IO) {
+                            val ids = manager.getGlanceIds(target.widgetClass)
+                            if (ids.isEmpty()) return@async false
+                            ids.forEach { id ->
+                                updateAppWidgetState(service, PreferencesGlanceStateDefinition, id) { prefs ->
+                                    prefs.toMutableWidgetPreferences().apply {
+                                        this[MusicWidgetKeys.PLAYBACK_POSITION] = progress
+                                    }
+                                }
+                                target.widget.update(service, id)
                             }
+                            lastPushed.computeIfPresent(target.widgetClass) { _, (prevIds, shown) ->
+                                prevIds to shown.copy(playbackPosition = progress)
+                            }
+                            true
                         }
-                        target.widget.update(service, id)
-                    }
-                    lastPushed.computeIfPresent(target.widgetClass) { _, (prevIds, shown) ->
-                        prevIds to shown.copy(playbackPosition = progress)
-                    }
-                }
+                    }.awaitAll()
+                    .any { it }
             }
+        hasInstalledProgressWidgets = anyUpdated
+        if (!anyUpdated) {
+            progressJob?.cancel()
+            progressJob = null
         }
     }
 
@@ -424,12 +446,20 @@ internal class MusicServiceWidgetUpdater(
             }
         }
 
-    /** Writes to a temporary file first, so that an interrupted write never leaves half a cover behind. */
+    /** Writes to a unique temporary file first, so concurrent writes never collide or leave half a cover behind. */
     private fun File.replaceWith(write: (OutputStream) -> Unit) {
-        val part = File(parentFile, "$name.part")
-        part.outputStream().use(write)
-        if (!part.renameTo(this)) part.delete()
-        parentFile?.let(::pruneWidgetArt)
+        val dir = parentFile
+        val part = File.createTempFile("$name.", ".part", dir)
+        try {
+            part.outputStream().use(write)
+            if (!part.renameTo(this)) {
+                part.delete()
+            }
+        } catch (t: Throwable) {
+            part.delete()
+            throw t
+        }
+        dir?.let(::pruneWidgetArt)
     }
 
     private suspend fun extractDominantColorFromBitmap(source: Bitmap): Int? =

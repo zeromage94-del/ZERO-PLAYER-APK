@@ -18,13 +18,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import kotlinx.coroutines.launch
@@ -67,7 +67,7 @@ internal fun YouTubeSongDownloadSection(
     val albumStr = song.album?.name.orEmpty()
     val flacWorks by remember(song.id) {
         WorkManager.getInstance(context).getWorkInfosByTagFlow(FlacDownloader.SONG_TAG_PREFIX + song.id)
-    }.collectAsState(initial = emptyList())
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
     val flacActive = flacWorks.any { it.state == WorkInfo.State.ENQUEUED || it.state == WorkInfo.State.RUNNING }
     val localAudio by produceState<DownloadedTrack?>(initialValue = null, song.id, song.title, artistStr, flacWorks) {
         value = ExistingDownloadLookup.findLocalAudioForUi(

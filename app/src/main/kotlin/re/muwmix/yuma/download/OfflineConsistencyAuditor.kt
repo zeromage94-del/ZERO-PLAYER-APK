@@ -131,14 +131,14 @@ object OfflineConsistencyAuditor {
         completedYoutubeIds: Set<String>?,
     ): OfflineAuditReport = withContext(Dispatchers.IO) {
         val appContext = context.applicationContext
-        val allSongs = database.allSongs().first()
+        val allSongs = database.allSongsOfflineProjection()
         val stalePartRemoved = cleanStalePartFiles(appContext)
         // Uma única consulta em lote ao MediaStore substitui milhares de openFileDescriptor() IPCs.
         val evidence = LocalFileEvidence.collect(appContext)
         // Registros da varredura local cujo arquivo foi apagado no gerenciador de arquivos.
         val missingLocal =
             OfflineConsistencyPlanner.findMissingLocalSongs(
-                localSongs = allSongs.filter { it.song.isLocal }.map { OfflineCandidateSong(it.song.id, it.song.title, isLocal = true) },
+                localSongs = allSongs.filter { it.isLocal }.map { OfflineCandidateSong(it.id, it.title, isLocal = true) },
                 mayExist = { id -> evidence.stateOf(id) != FileState.GONE },
             )
         val missingLocalIds = missingLocal.mapTo(HashSet()) { m -> m.id }
@@ -150,7 +150,7 @@ object OfflineConsistencyAuditor {
         }
         LocalAudioIndex.purgeMissing(appContext, evidence::stateOf)
         evidence.rememberVolumes(dropMissing = true)
-        val downloadedSongs = allSongs.filter { it.song.dateDownload != null && it.song.id !in missingLocalIds }
+        val downloadedSongs = allSongs.filter { it.dateDownload != null && it.id !in missingLocalIds }
         if (downloadedSongs.isEmpty()) {
             return@withContext OfflineAuditReport(
                 checked = 0,
@@ -163,7 +163,7 @@ object OfflineConsistencyAuditor {
 
         // Só varre pastas/cabeçalhos se houver faixas baixadas não-locais fora do cache do YouTube.
         val nonLocalNonYoutube =
-            if (completedYoutubeIds == null) emptyList() else downloadedSongs.filter { !it.song.isLocal && it.song.id !in completedYoutubeIds }
+            if (completedYoutubeIds == null) emptyList() else downloadedSongs.filter { !it.isLocal && it.id !in completedYoutubeIds }
         // As pastas padrão ficam no armazenamento principal: sem a leitura dele, elas parecem vazias. O resultado
         // é null quando alguma pasta não respondeu.
         val defaultFoldersAnswer =
@@ -171,14 +171,14 @@ object OfflineConsistencyAuditor {
         val healthyFileNames =
             when {
                 nonLocalNonYoutube.isEmpty() -> emptyList()
-                defaultFoldersAnswer -> collectHealthyAudioFileNames(appContext, nonLocalNonYoutube.map { it.song.title })
+                defaultFoldersAnswer -> collectHealthyAudioFileNames(appContext, nonLocalNonYoutube.map { it.title })
                 else -> null
             }
         val candidates = downloadedSongs.map { s ->
             OfflineCandidateSong(
-                id = s.song.id,
-                title = s.song.title,
-                isLocal = s.song.isLocal,
+                id = s.id,
+                title = s.title,
+                isLocal = s.isLocal,
             )
         }
         val orphaned = OfflineConsistencyPlanner.findOrphanedDownloads(
@@ -188,14 +188,10 @@ object OfflineConsistencyAuditor {
             everyFolderRead = healthyFileNames != null,
             registeredFile = { id -> LocalAudioIndex.peekStored(appContext, id)?.let { evidence.stateOf(it.uri.toString()) } },
         )
-        val orphanedIds = orphaned.map { it.id }.toSet()
+        val orphanedIds = orphaned.map { it.id }
         if (orphanedIds.isNotEmpty()) {
-            database.transaction {
-                for (song in downloadedSongs) {
-                    if (song.song.id in orphanedIds) {
-                        update(song.song.copy(dateDownload = null))
-                    }
-                }
+            database.withTransaction {
+                orphanedIds.chunked(SQL_BATCH).forEach(::clearDateDownloadByIds)
             }
         }
         OfflineAuditReport(

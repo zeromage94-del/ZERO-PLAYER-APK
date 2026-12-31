@@ -137,10 +137,10 @@ fun YumaKaraokeView(
         userScrollUntilMs = 0L
     }
 
-    val activeLineIndex by remember(lines) {
+    val activeLineIndex by remember(lines, positionMsProvider) {
         derivedStateOf { findActiveLineIndex(lines, positionMsProvider()) }
     }
-    val creditsFocused by remember(lines, timing) {
+    val creditsFocused by remember(lines, timing, positionMsProvider) {
         derivedStateOf {
             val lastSung = lines.indexOfLast { !it.isInstrumental }
             lastSung >= 0 && positionMsProvider() + timing.scrollOffsetMs >= lines[lastSung].endTimeMs

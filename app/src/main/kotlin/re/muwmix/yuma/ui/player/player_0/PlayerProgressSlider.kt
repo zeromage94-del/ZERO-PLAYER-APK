@@ -21,9 +21,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import re.muwmix.yuma.R
 import androidx.compose.ui.unit.dp
 import re.muwmix.yuma.ui.skin.SeekFrame
 import re.muwmix.yuma.ui.skin.SeekPathCache
@@ -92,13 +96,27 @@ internal fun PlayerProgressSlider(
     val skin = LocalZeroSkin.current
     val palette = PlayerColors.Palette
     val seekPaths = remember { SeekPathCache() }
+    val seekBarLabel = stringResource(R.string.player_seek_bar_description)
 
     Canvas(
         modifier = modifier
             .fillMaxWidth()
             .height(PlayerSeekBarDefaults.TouchTargetHeight)
             .semantics {
+                contentDescription = seekBarLabel
                 progressBarRangeInfo = ProgressBarRangeInfo(currentFraction, 0f..1f)
+                if (enabled) {
+                    setProgress { targetFraction ->
+                        val clamped = targetFraction.coerceIn(0f, 1f)
+                        val range = currentValueRange
+                        val span = range.endInclusive - range.start
+                        val newValue = if (span > 0f) (range.start + clamped * span).coerceIn(range) else range.start
+                        currentOnValueChangeStarted()
+                        currentOnValueChange(newValue)
+                        currentOnValueChangeFinished()
+                        true
+                    }
+                }
             }
             .then(
                 if (enabled) {
@@ -107,11 +125,8 @@ internal fun PlayerProgressSlider(
                             detectTapGestures(
                                 onPress = {
                                     isPressed = true
-                                    val released = tryAwaitRelease()
+                                    tryAwaitRelease()
                                     isPressed = false
-                                    if (released) {
-                                        currentOnValueChangeFinished()
-                                    }
                                 },
                                 onTap = { offset ->
                                     currentOnValueChangeStarted()

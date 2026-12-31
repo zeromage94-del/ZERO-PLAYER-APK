@@ -83,11 +83,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import re.muwmix.yuma.LocalAnimationsDisabled
 import re.muwmix.yuma.R
@@ -601,14 +605,22 @@ private fun CarTrackInfo(
 /** Só mostra o andamento: arrastar uma barra fina não é coisa para fazer dirigindo. */
 @Composable
 private fun CarProgress(playerConnection: PlayerConnection) {
+    val isPlaying by playerConnection.isPlaying.collectAsStateWithLifecycle()
+    val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
+    val lifecycleOwner = LocalLifecycleOwner.current
     var positionMs by remember { mutableLongStateOf(0L) }
     var durationMs by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(playerConnection) {
-        while (true) {
+    LaunchedEffect(playerConnection, isPlaying, mediaMetadata?.id, lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             val player = playerConnection.player
             durationMs = player.duration.coerceAtLeast(0L)
             positionMs = player.currentPosition.coerceAtLeast(0L)
-            delay(1_000)
+            if (!isPlaying) return@repeatOnLifecycle
+            while (isActive) {
+                delay(1_000)
+                durationMs = player.duration.coerceAtLeast(0L)
+                positionMs = player.currentPosition.coerceAtLeast(0L)
+            }
         }
     }
     val fraction = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f

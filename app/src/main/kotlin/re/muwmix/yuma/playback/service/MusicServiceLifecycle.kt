@@ -36,10 +36,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -589,10 +592,24 @@ class MusicServiceLifecycle(
         }
 
         scope.launch {
-            while (isActive) {
-                delay(if (delegate.player.isPlaying) 10.seconds else 30.seconds)
-                if (persistentQueueEnabled && delegate.player.mediaItemCount > 0) {
-                    delegate.saveQueueToStorage()
+            delegate.playerInitialized.first { it }
+            callbackFlow {
+                val listener =
+                    object : Player.Listener {
+                        override fun onIsPlayingChanged(isPlaying: Boolean) {
+                            trySend(isPlaying)
+                        }
+                    }
+                trySend(delegate.player.isPlaying)
+                delegate.player.addListener(listener)
+                awaitClose { delegate.player.removeListener(listener) }
+            }.distinctUntilChanged().collectLatest { playing ->
+                if (!playing) return@collectLatest
+                while (isActive) {
+                    delay(10.seconds)
+                    if (persistentQueueEnabled && delegate.player.isPlaying && delegate.player.mediaItemCount > 0) {
+                        delegate.saveQueueToStorage()
+                    }
                 }
             }
         }

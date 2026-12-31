@@ -534,30 +534,30 @@ interface SongDao {
     @Query(
         """
         SELECT song.*
-        FROM (SELECT *, COUNT(1) AS referredCount
+        FROM (SELECT relatedSongId, COUNT(1) AS referredCount
               FROM related_song_map
+              WHERE songId IN (SELECT songId
+                               FROM (SELECT songId
+                                     FROM event
+                                     ORDER BY ROWID DESC
+                                     LIMIT 5)
+                               UNION
+                               SELECT songId
+                               FROM (SELECT songId
+                                     FROM event
+                                     WHERE timestamp > :now - 86400000 * 7
+                                     GROUP BY songId
+                                     ORDER BY SUM(playTime) DESC
+                                     LIMIT 5)
+                               UNION
+                               SELECT id
+                               FROM (SELECT id
+                                     FROM song
+                                     ORDER BY totalPlayTime DESC
+                                     LIMIT 10))
               GROUP BY relatedSongId) map
                  JOIN song ON song.id = map.relatedSongId
-        WHERE songId IN (SELECT songId
-                         FROM (SELECT songId
-                               FROM event
-                               ORDER BY ROWID DESC
-                               LIMIT 5)
-                         UNION
-                         SELECT songId
-                         FROM (SELECT songId
-                               FROM event
-                               WHERE timestamp > :now - 86400000 * 7
-                               GROUP BY songId
-                               ORDER BY SUM(playTime) DESC
-                               LIMIT 5)
-                         UNION
-                         SELECT id
-                         FROM (SELECT id
-                               FROM song
-                               ORDER BY totalPlayTime DESC
-                               LIMIT 10))
-        ORDER BY referredCount DESC
+        ORDER BY map.referredCount DESC
         LIMIT 100
     """,
     )
@@ -594,24 +594,16 @@ interface SongDao {
     @Transaction
     @Query(
         """
-             SELECT song.id, song.title, song.thumbnailUrl,
-               (SELECT COUNT(1)
-                FROM event
-                WHERE songId = song.id
-                  AND timestamp > :fromTimeStamp AND timestamp <= :toTimeStamp) AS songCountListened,
-               (SELECT COALESCE(SUM(event.playTime), 0)
-                FROM event
-                WHERE songId = song.id
-                  AND timestamp > :fromTimeStamp AND timestamp <= :toTimeStamp) AS timeListened
+        SELECT song.id, song.title, song.thumbnailUrl,
+               stats.songCountListened,
+               stats.timeListened
         FROM song
-        JOIN (SELECT songId
+        JOIN (SELECT songId, COUNT(1) AS songCountListened, COALESCE(SUM(playTime), 0) AS timeListened
                      FROM event
                      WHERE timestamp > :fromTimeStamp
                      AND timestamp <= :toTimeStamp
-                     GROUP BY songId
-                     ORDER BY SUM(playTime) DESC
-                     LIMIT :limit)
-        ON song.id = songId
+                     GROUP BY songId) AS stats
+        ON song.id = stats.songId
         WHERE NOT EXISTS (
             SELECT 1
             FROM song_artist_map
@@ -619,7 +611,7 @@ interface SongDao {
             WHERE song_artist_map.songId = song.id
               AND artist.blockedAt IS NOT NULL
         )
-        ORDER BY timeListened DESC
+        ORDER BY stats.timeListened DESC
         LIMIT :limit
         OFFSET :offset
     """,
@@ -636,23 +628,15 @@ interface SongDao {
     @Query(
         """
         SELECT song.*,
-               (SELECT COUNT(1)
-                FROM event
-                WHERE songId = song.id
-                  AND timestamp > :fromTimeStamp AND timestamp <= :toTimeStamp) AS songCountListened,
-               (SELECT SUM(event.playTime)
-                FROM event
-                WHERE songId = song.id
-                  AND timestamp > :fromTimeStamp AND timestamp <= :toTimeStamp) AS timeListened
+               stats.songCountListened,
+               stats.timeListened
         FROM song
-        JOIN (SELECT songId
+        JOIN (SELECT songId, COUNT(1) AS songCountListened, SUM(playTime) AS timeListened
                      FROM event
                      WHERE timestamp > :fromTimeStamp
                      AND timestamp <= :toTimeStamp
-                     GROUP BY songId
-                     ORDER BY SUM(playTime) DESC
-                     LIMIT :limit)
-        ON song.id = songId
+                     GROUP BY songId) AS stats
+        ON song.id = stats.songId
         WHERE NOT EXISTS (
             SELECT 1
             FROM song_artist_map
@@ -660,7 +644,7 @@ interface SongDao {
             WHERE song_artist_map.songId = song.id
               AND artist.blockedAt IS NOT NULL
         )
-        ORDER BY timeListened DESC
+        ORDER BY stats.timeListened DESC
         LIMIT :limit
         OFFSET :offset
     """,
@@ -696,12 +680,12 @@ interface SongDao {
                                         AND timestamp <= :toTimeStamp
                                       GROUP BY songId) AS e
                                      ON song_artist_map.songId = e.songId
-                      GROUP BY artistId
-                      ORDER BY totalPlayTime DESC
-                      LIMIT :limit
-                      OFFSET :offset)
-                     ON artist.id = artistId
+                      GROUP BY artistId) AS artistStats
+                     ON artist.id = artistStats.artistId
         WHERE artist.blockedAt IS NULL
+        ORDER BY artistStats.totalPlayTime DESC
+        LIMIT :limit
+        OFFSET :offset
     """,
     )
     fun mostPlayedArtists(
@@ -896,6 +880,12 @@ interface SongDao {
     @Query("SELECT * FROM song")
     fun allSongs(): Flow<List<Song>>
 
+    @Query("SELECT id, title, isLocal, dateDownload FROM song")
+    suspend fun allSongsOfflineProjection(): List<OfflineSongProjection>
+
+    @Query("UPDATE song SET dateDownload = NULL WHERE id IN (:songIds)")
+    fun clearDateDownloadByIds(songIds: List<String>)
+
     @Transaction
     @Query("SELECT * FROM song WHERE isLocal = 1 ORDER BY title COLLATE NOCASE, id")
     fun localSongs(): Flow<List<Song>>
@@ -949,21 +939,17 @@ interface SongDao {
 
     @Transaction
     @Query(
-        "SELECT song.* FROM (SELECT * from related_song_map GROUP BY relatedSongId) map JOIN song ON song.id = map.relatedSongId where songId = :songId",
+        "SELECT DISTINCT song.* FROM related_song_map map JOIN song ON song.id = map.relatedSongId WHERE map.songId = :songId",
     )
     fun getRelatedSongs(songId: String): Flow<List<Song>>
 
     @Transaction
     @Query(
         """
-        SELECT song.*
-        FROM (SELECT *
-              FROM related_song_map
-              GROUP BY relatedSongId) map
-                 JOIN
-             song
-             ON song.id = map.relatedSongId
-        WHERE songId = :songId
+        SELECT DISTINCT song.*
+        FROM related_song_map map
+                 JOIN song ON song.id = map.relatedSongId
+        WHERE map.songId = :songId
         """,
     )
     fun relatedSongs(songId: String): List<Song>
@@ -1016,3 +1002,10 @@ interface SongDao {
     @Delete
     fun delete(song: SongEntity)
 }
+
+data class OfflineSongProjection(
+    val id: String,
+    val title: String,
+    val isLocal: Boolean,
+    val dateDownload: LocalDateTime?,
+)

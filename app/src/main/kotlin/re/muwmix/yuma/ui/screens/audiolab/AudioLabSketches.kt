@@ -18,6 +18,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -58,6 +63,7 @@ fun EqualizerSketch(
     modifier: Modifier = Modifier,
 ) {
     val animationsDisabled = LocalAnimationsDisabled.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val primary = MaterialTheme.colorScheme.primary
     val onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
     val thumbFill = LocalYumaColors.current.cardBackgroundOpaque
@@ -66,17 +72,20 @@ fun EqualizerSketch(
     val punchState = remember { floatArrayOf(0f, -1f) }
 
     val shouldAnimate = eq.enabled && isPlaying && !animationsDisabled
-    LaunchedEffect(shouldAnimate) {
+    LaunchedEffect(lifecycleOwner, shouldAnimate) {
         if (!shouldAnimate) {
             pulseTick.floatValue = 0f
             punchState[0] = 0f
             punchState[1] = -1f
             return@LaunchedEffect
         }
-        val startNanos = withFrameNanos { it }
-        while (true) {
-            withFrameNanos { now ->
-                pulseTick.floatValue = (now - startNanos) / 1_000_000_000f
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            val startNanos = withFrameNanos { it }
+            while (isActive) {
+                withFrameNanos { now ->
+                    pulseTick.floatValue = (now - startNanos) / 1_000_000_000f
+                }
+                delay(32L)
             }
         }
     }
@@ -137,6 +146,7 @@ fun FxSketch(
     modifier: Modifier = Modifier,
 ) {
     val animationsDisabled = LocalAnimationsDisabled.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val primary = MaterialTheme.colorScheme.primary
     val onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
     val sweepState = remember { mutableFloatStateOf(0f) }
@@ -149,15 +159,18 @@ fun FxSketch(
     )
 
     val shouldAnimate = isActive && isPlaying && !animationsDisabled
-    LaunchedEffect(shouldAnimate) {
+    LaunchedEffect(lifecycleOwner, shouldAnimate) {
         if (!shouldAnimate) {
             sweepState.floatValue = 0f
             return@LaunchedEffect
         }
-        val startNanos = withFrameNanos { it }
-        while (true) {
-            withFrameNanos { now ->
-                sweepState.floatValue = ((now - startNanos) / 1_800_000_000f) % 1f
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            val startNanos = withFrameNanos { it }
+            while (isActive) {
+                withFrameNanos { now ->
+                    sweepState.floatValue = ((now - startNanos) / 1_800_000_000f) % 1f
+                }
+                delay(32L)
             }
         }
     }

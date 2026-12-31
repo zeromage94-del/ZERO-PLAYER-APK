@@ -7,11 +7,13 @@
 package re.muwmix.yuma.playback.host
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import re.muwmix.yuma.extensions.SilentHandler
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
@@ -104,14 +106,21 @@ internal class WidgetCoverCache(
     private val lock = Any()
     private val covers = LinkedHashMap<String, WidgetCover>(maxEntries, 0.75f, true)
 
-    /** Instant RAM lookup without suspending; returns null if missing or evicted from disk cache. */
+    /** Instant RAM lookup without disk I/O (safe to call from Main thread). */
     fun peek(uri: String): WidgetCover? =
         synchronized(lock) {
-            covers[uri]?.let { if (it.file.exists()) it else null.also { covers.remove(uri) } }
+            covers[uri]
         }
 
     suspend fun get(uri: String): WidgetCover? {
-        peek(uri)?.let { return it }
+        val cached = peek(uri)
+        if (cached != null) {
+            val stillExists = withContext(Dispatchers.IO) { cached.file.exists() }
+            if (stillExists) return cached
+            synchronized(lock) {
+                if (covers[uri] == cached) covers.remove(uri)
+            }
+        }
         // A cover that could not be loaded is tried again on the next update.
         val cover = load(uri) ?: return null
         synchronized(lock) {

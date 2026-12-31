@@ -41,7 +41,9 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -54,9 +56,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
@@ -188,9 +194,9 @@ private fun SignalPathSheetCard(
     val cardShape = zeroShape(SettingsDimensions.SegmentedCornerLarge)
     var cumulativeDrag by remember { mutableFloatStateOf(0f) }
 
-    val flowProgress =
+    val flowProgressState =
         if (animationsDisabled) {
-            0.5f
+            remember { mutableFloatStateOf(0.5f) }
         } else {
             val flowTransition = rememberInfiniteTransition(label = "SignalFlow")
             flowTransition.animateFloat(
@@ -201,8 +207,9 @@ private fun SignalPathSheetCard(
                     repeatMode = RepeatMode.Restart,
                 ),
                 label = "SignalFlowProgress",
-            ).value
+            )
         }
+    val flowProgressProvider = remember(flowProgressState) { { flowProgressState.value } }
 
     Column(
         modifier = Modifier
@@ -236,6 +243,7 @@ private fun SignalPathSheetCard(
                     },
                 )
             }
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 18.dp, vertical = 14.dp),
     ) {
         Row(
@@ -369,7 +377,7 @@ private fun SignalPathSheetCard(
             showConnector = true,
             stageIndex = 0,
             totalStages = 5,
-            flowProgress = flowProgress,
+            flowProgressProvider = flowProgressProvider,
             accentColor = resolvedAccent,
         )
         SignalStageRow(
@@ -380,7 +388,7 @@ private fun SignalPathSheetCard(
             showConnector = true,
             stageIndex = 1,
             totalStages = 5,
-            flowProgress = flowProgress,
+            flowProgressProvider = flowProgressProvider,
             accentColor = resolvedAccent,
         )
         SignalStageRow(
@@ -391,7 +399,7 @@ private fun SignalPathSheetCard(
             showConnector = true,
             stageIndex = 2,
             totalStages = 5,
-            flowProgress = flowProgress,
+            flowProgressProvider = flowProgressProvider,
             accentColor = resolvedAccent,
         )
         SignalStageRow(
@@ -402,7 +410,7 @@ private fun SignalPathSheetCard(
             showConnector = true,
             stageIndex = 3,
             totalStages = 5,
-            flowProgress = flowProgress,
+            flowProgressProvider = flowProgressProvider,
             accentColor = resolvedAccent,
         )
         SignalStageRow(
@@ -413,8 +421,17 @@ private fun SignalPathSheetCard(
             showConnector = false,
             stageIndex = 4,
             totalStages = 5,
-            flowProgress = flowProgress,
+            flowProgressProvider = flowProgressProvider,
             accentColor = resolvedAccent,
+        )
+
+        Spacer(Modifier.height(10.dp))
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .size(width = 36.dp, height = 4.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)),
         )
     }
 }
@@ -429,17 +446,15 @@ private fun SignalStageRow(
     showConnector: Boolean,
     stageIndex: Int,
     totalStages: Int,
-    flowProgress: Float,
+    flowProgressProvider: () -> Float,
     accentColor: Color,
 ) {
     val stagePos = stageIndex.toFloat() / (totalStages - 1).coerceAtLeast(1)
-    val dotPulse = (1f - abs(flowProgress - stagePos) / 0.2f).coerceIn(0f, 1f)
     val baseDotColor = if (highlighted) {
         accentColor
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
     }
-    val dotColor = lerp(baseDotColor, accentColor, dotPulse * 0.9f)
     val lineColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
 
     Row(
@@ -458,12 +473,15 @@ private fun SignalStageRow(
                 modifier = Modifier
                     .size(8.dp)
                     .graphicsLayer {
+                        val dotPulse = (1f - abs(flowProgressProvider() - stagePos) / 0.2f).coerceIn(0f, 1f)
                         val scale = 1f + 0.25f * dotPulse
                         scaleX = scale
                         scaleY = scale
                     }
-                    .clip(CircleShape)
-                    .background(dotColor),
+                    .drawBehind {
+                        val dotPulse = (1f - abs(flowProgressProvider() - stagePos) / 0.2f).coerceIn(0f, 1f)
+                        drawCircle(color = lerp(baseDotColor, accentColor, dotPulse * 0.9f))
+                    },
             )
             if (showConnector) {
                 val segStart = stagePos
@@ -473,23 +491,32 @@ private fun SignalStageRow(
                         .width(1.5.dp)
                         .weight(1f)
                         .padding(vertical = 3.dp)
-                        .drawBehind {
-                            drawRect(color = lineColor)
-                            val localT = (flowProgress - segStart) / (segEnd - segStart)
-                            if (localT in -0.35f..1.35f) {
-                                val centerY = localT * size.height
-                                val halfSpan = size.height * 0.45f
-                                drawRect(
-                                    brush = Brush.verticalGradient(
-                                        colors = listOf(
-                                            Color.Transparent,
-                                            accentColor.copy(alpha = 0.9f),
-                                            Color.Transparent,
-                                        ),
-                                        startY = centerY - halfSpan,
-                                        endY = centerY + halfSpan,
-                                    ),
-                                )
+                        .drawWithCache {
+                            val halfSpan = (size.height * 0.45f).coerceAtLeast(1f)
+                            val pulseHeight = halfSpan * 2f
+                            val pulseBrush = Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    accentColor.copy(alpha = 0.9f),
+                                    Color.Transparent,
+                                ),
+                                startY = 0f,
+                                endY = pulseHeight,
+                            )
+                            onDrawBehind {
+                                drawRect(color = lineColor)
+                                val localT = (flowProgressProvider() - segStart) / (segEnd - segStart)
+                                if (localT in -0.35f..1.35f) {
+                                    val topY = localT * size.height - halfSpan
+                                    clipRect {
+                                        translate(top = topY) {
+                                            drawRect(
+                                                brush = pulseBrush,
+                                                size = Size(size.width, pulseHeight),
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         },
                 )

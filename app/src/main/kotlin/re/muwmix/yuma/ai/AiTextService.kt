@@ -28,6 +28,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+import re.muwmix.yuma.innertube.network.SharedHttpClient
 import java.net.SocketTimeoutException
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
@@ -127,17 +128,20 @@ object AiTextService {
 
     internal const val TimeoutMessage = "A IA gratuita demorou demais para responder. Tente de novo em instantes."
 
-    private val client =
+    private val client by lazy {
         HttpClient(OkHttp) {
             engine {
-                config {
-                    connectTimeout(20, TimeUnit.SECONDS)
-                    readTimeout(60, TimeUnit.SECONDS)
-                    writeTimeout(60, TimeUnit.SECONDS)
-                    retryOnConnectionFailure(true)
-                }
+                preconfigured =
+                    SharedHttpClient.newBuilder()
+                        .connectTimeout(20, TimeUnit.SECONDS)
+                        .readTimeout(60, TimeUnit.SECONDS)
+                        .writeTimeout(60, TimeUnit.SECONDS)
+                        .callTimeout(0, TimeUnit.MILLISECONDS)
+                        .retryOnConnectionFailure(true)
+                        .build()
             }
         }
+    }
 
     /** Chamada real à API: falha com [AiServiceException] se a chave/modelo não responderem. */
     suspend fun test(config: AiServiceConfig) {

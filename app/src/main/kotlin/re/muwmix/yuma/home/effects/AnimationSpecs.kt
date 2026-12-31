@@ -12,13 +12,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
 import re.muwmix.yuma.LocalAnimationsDisabled
 
 private const val TILT_TARGET_THRESHOLD = 0.02f
@@ -84,7 +80,9 @@ data class ParallaxState(
 )
 
 /**
- * Morphe-based parallax effect using device accelerometer + Compose physics springs.
+ * Parallax sensor target state holder.
+ * Consumers smooth [tiltX]/[tiltY] inside their own frame tick (e.g. 30fps background draw)
+ * so accelerometer updates do not drive a 120Hz Choreographer spring loop.
  */
 @Composable
 fun rememberParallaxState(
@@ -93,45 +91,18 @@ fun rememberParallaxState(
     context: Context,
     isVisible: Boolean = true,
 ): ParallaxState {
-    val smoothTiltX = remember { Animatable(0f) }
-    val smoothTiltY = remember { Animatable(0f) }
-    val tiltTarget = remember { MutableStateFlow(Offset.Zero) }
+    val tiltX = remember { mutableFloatStateOf(0f) }
+    val tiltY = remember { mutableFloatStateOf(0f) }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     val animationsDisabled = LocalAnimationsDisabled.current
     val currentSensitivity by rememberUpdatedState(sensitivity)
     val effectiveEnabled = enableParallax && !animationsDisabled
 
-    LaunchedEffect(effectiveEnabled, isVisible) {
+    LaunchedEffect(effectiveEnabled) {
         if (!effectiveEnabled) {
-            tiltTarget.value = Offset.Zero
-            smoothTiltX.snapTo(0f)
-            smoothTiltY.snapTo(0f)
-            return@LaunchedEffect
-        }
-        if (!isVisible) return@LaunchedEffect
-
-        tiltTarget.collectLatest { target ->
-            coroutineScope {
-                launch {
-                    smoothTiltX.animateTo(
-                        targetValue = target.x,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessLow
-                        )
-                    )
-                }
-                launch {
-                    smoothTiltY.animateTo(
-                        targetValue = target.y,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessLow
-                        )
-                    )
-                }
-            }
+            tiltX.floatValue = 0f
+            tiltY.floatValue = 0f
         }
     }
 
@@ -159,10 +130,13 @@ fun rememberParallaxState(
 
                 val rawTiltX = event.values[0] - baselineX
                 val rawTiltY = -(event.values[1] - baselineY)
-                val target = Offset(rawTiltX * currentSensitivity, rawTiltY * currentSensitivity)
-
-                if ((target - tiltTarget.value).getDistance() > TILT_TARGET_THRESHOLD) {
-                    tiltTarget.value = target
+                val targetX = rawTiltX * currentSensitivity
+                val targetY = rawTiltY * currentSensitivity
+                val dx = targetX - tiltX.floatValue
+                val dy = targetY - tiltY.floatValue
+                if (dx * dx + dy * dy > TILT_TARGET_THRESHOLD * TILT_TARGET_THRESHOLD) {
+                    tiltX.floatValue = targetX
+                    tiltY.floatValue = targetY
                 }
             }
 
@@ -190,7 +164,7 @@ fun rememberParallaxState(
     }
 
     return ParallaxState(
-        tiltX = smoothTiltX.asState(),
-        tiltY = smoothTiltY.asState()
+        tiltX = tiltX,
+        tiltY = tiltY,
     )
 }

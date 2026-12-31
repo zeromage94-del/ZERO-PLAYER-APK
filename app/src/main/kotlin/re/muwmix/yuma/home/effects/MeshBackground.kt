@@ -77,6 +77,8 @@ fun MeshBackground(
     val cellPaths = remember { List(MESH_COLORS) { Path() } }
     // The two triangles of a cell share this edge, so it is blended twice.
     val diagonalPaths = remember { List(MESH_COLORS) { Path() } }
+    // Smoothed tilt integrated at the 30fps background draw tick (no 120Hz Animatable spring).
+    val smoothedTilt = remember { FloatArray(2) }
 
     Spacer(
         modifier = modifier.fillMaxSize().drawWithCache {
@@ -90,11 +92,13 @@ fun MeshBackground(
                     if (raw < 20000f) raw * PI.toFloat() / 20000f          // forward
                     else (40000f - raw) * PI.toFloat() / 20000f            // reverse
                 }
-                // The clock alone asks for frames; the tilt spring would redraw at the display rate.
-                val (tiltX, tiltY) = Snapshot.withoutReadObservation {
+                // The clock alone asks for frames; tilt is smoothed here without driving 120Hz redraws.
+                val (targetX, targetY) = Snapshot.withoutReadObservation {
                     parallaxState.tiltX.value to parallaxState.tiltY.value
                 }
-                projectMesh(meshNodes, t, size, tiltX, tiltY, projected)
+                smoothedTilt[0] += (targetX - smoothedTilt[0]) * 0.18f
+                smoothedTilt[1] += (targetY - smoothedTilt[1]) * 0.18f
+                projectMesh(meshNodes, t, size, smoothedTilt[0], smoothedTilt[1], projected)
                 buildMeshPaths(projected, cellPaths, diagonalPaths)
 
                 for (color in 0 until MESH_COLORS) {

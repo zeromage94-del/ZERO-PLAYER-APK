@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
@@ -43,6 +44,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import re.muwmix.yuma.LocalAnimationsDisabled
 import re.muwmix.yuma.ui.scaffold.smoothstep
 import re.muwmix.yuma.ui.theme.ZeroPalette
 import re.muwmix.yuma.ui.theme.ZeroRadius
@@ -71,19 +73,31 @@ internal fun EclipseCorona(
     palette: ZeroPalette,
     modifier: Modifier = Modifier,
 ) {
-    Canvas(modifier.fillMaxSize()) {
-        val radius = size.minDimension / 2f - 9.dp.toPx()
-        val topLeft = center - Offset(radius, radius)
-        val arc = Size(radius * 2f, radius * 2f)
-        drawCircle(palette.line, radius, style = Stroke(1.5.dp.toPx()))
-        val sweep = 360f * progress().coerceIn(0f, 1f)
-        if (sweep <= 0f) return@Canvas
-        CoronaStrokes.forEach { (width, alpha) ->
-            drawArc(palette.gold, -90f, sweep, false, topLeft, arc, alpha, Stroke(width.toPx(), cap = StrokeCap.Round))
-        }
-        val angle = (sweep - 90f) * PI.toFloat() / 180f
-        drawCircle(palette.text, 5.dp.toPx(), center + Offset(cos(angle), sin(angle)) * radius)
-    }
+    Spacer(
+        modifier
+            .fillMaxSize()
+            .drawWithCache {
+                val radius = size.minDimension / 2f - 9.dp.toPx()
+                val centerOffset = Offset(size.width / 2f, size.height / 2f)
+                val topLeft = centerOffset - Offset(radius, radius)
+                val arc = Size(radius * 2f, radius * 2f)
+                val bgStroke = Stroke(1.5.dp.toPx())
+                val strokes = CoronaStrokes.map { (width, alpha) ->
+                    Stroke(width.toPx(), cap = StrokeCap.Round) to alpha
+                }
+                val dotRadius = 5.dp.toPx()
+                onDrawBehind {
+                    drawCircle(palette.line, radius, style = bgStroke)
+                    val sweep = 360f * progress().coerceIn(0f, 1f)
+                    if (sweep <= 0f) return@onDrawBehind
+                    strokes.forEach { (stroke, alpha) ->
+                        drawArc(palette.gold, -90f, sweep, false, topLeft, arc, alpha, stroke)
+                    }
+                    val angle = (sweep - 90f) * PI.toFloat() / 180f
+                    drawCircle(palette.text, dotRadius, center + Offset(cos(angle), sin(angle)) * radius)
+                }
+            },
+    )
 }
 
 /**
@@ -118,9 +132,13 @@ internal fun LedCoverOverlay(
             }
     }
     // A capa que voa do mini-player não tem os pontos: eles acendem quando ela chega.
+    val animationsDisabled = LocalAnimationsDisabled.current
     val reveal = remember { Animatable(0f) }
-    LaunchedEffect(isShown, matrix == null) {
-        if (isShown && matrix != null) reveal.animateTo(1f, tween(420)) else reveal.snapTo(0f)
+    LaunchedEffect(isShown, matrix == null, animationsDisabled) {
+        when {
+            isShown && matrix != null -> if (animationsDisabled) reveal.snapTo(1f) else reveal.animateTo(1f, tween(420))
+            else -> reveal.snapTo(0f)
+        }
     }
     val lap = rememberSkinLap(running = running, lapMs = 3_600, restMs = 2_400)
     val image = matrix ?: return

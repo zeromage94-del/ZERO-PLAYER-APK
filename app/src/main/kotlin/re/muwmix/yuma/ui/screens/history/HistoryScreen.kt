@@ -406,7 +406,7 @@ fun HistoryScreen(
             repeat(3) { attempt ->
                 delay(3000L * (attempt + 1)) // 3s, 6s, 9s
                 viewModel.fetchRemoteHistorySilent()
-                if (remoteHistoryState is RemoteHistoryUiState.Success) return@collect
+                if (viewModel.remoteHistoryState.value is RemoteHistoryUiState.Success) return@collect
             }
         }
     }

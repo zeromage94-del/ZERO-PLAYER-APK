@@ -308,11 +308,11 @@ fun PlayerCoverCard(
                             modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Crop,
                         )
-                        if (skin == ZeroSkin.OVERCLOCK) {
+                        if (skin == ZeroSkin.OVERCLOCK && isCurrent) {
                             LedCoverOverlay(
                                 coverUrl = slotUrl,
                                 palette = PlayerColors.Palette,
-                                running = isCurrent && isPlaying && isCoverSettled && !animationsDisabled,
+                                running = isPlaying && isCoverSettled && !animationsDisabled,
                                 isShown = isCoverSettled,
                             )
                         }

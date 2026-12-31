@@ -49,9 +49,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
-import androidx.navigation.compose.currentBackStackEntryAsState
 import re.muwmix.yuma.LocalPlayerAwareWindowInsets
 import re.muwmix.yuma.R
 import re.muwmix.yuma.innertube.models.YTItem
@@ -71,6 +72,7 @@ import re.muwmix.yuma.ui.screens.Screens
 import re.muwmix.yuma.ui.screens.home.HomeLayoutConfig
 import re.muwmix.yuma.ui.screens.home.HomeSectionHeader
 import re.muwmix.yuma.ui.screens.home.YouTubeGridItemWrapper
+import re.muwmix.yuma.ui.screens.library.LibraryNowPlaying
 import re.muwmix.yuma.ui.screens.library.rememberLibraryNowPlaying
 import re.muwmix.yuma.ui.theme.ZeroRadius
 import re.muwmix.yuma.ui.theme.yumaClickable
@@ -98,19 +100,19 @@ internal fun SearchScreen(
         standardThreshold = 48.dp,
     )
 
-    val backStackEntry by navController.currentBackStackEntryAsState()
-    val scrollToTop =
-        backStackEntry
-            ?.savedStateHandle
-            ?.getStateFlow("scrollToTop", false)
-            ?.collectAsStateWithLifecycle()
-
-    LaunchedEffect(scrollToTop?.value) {
-        if (scrollToTop?.value == true) {
-            lazyListState.animateScrollToItem(0)
-            backStackEntry?.savedStateHandle?.set("scrollToTop", false)
+    val backStackEntry = LocalLifecycleOwner.current as? NavBackStackEntry
+    LaunchedEffect(backStackEntry) {
+        val savedStateHandle = backStackEntry?.savedStateHandle ?: return@LaunchedEffect
+        savedStateHandle.getStateFlow("scrollToTop", false).collect { shouldScroll ->
+            if (shouldScroll) {
+                lazyListState.animateScrollToItem(0)
+                savedStateHandle["scrollToTop"] = false
+            }
         }
     }
+
+    val nowPlaying = rememberLibraryNowPlaying()
+    val searchActions = rememberSearchActions(navController)
 
     LazyColumn(
         state = lazyListState,
@@ -143,12 +145,17 @@ internal fun SearchScreen(
                     DiscoveryFailed(stringResource(current.messageResId), viewModel::retry)
                 }
 
-            is SearchDiscoveryScreenState.Success -> discovery(current.data, navController)
+            is SearchDiscoveryScreenState.Success -> discovery(current.data, navController, nowPlaying, searchActions)
         }
     }
 }
 
-private fun LazyListScope.discovery(data: SearchDiscoveryUiModel, navController: NavController) {
+private fun LazyListScope.discovery(
+    data: SearchDiscoveryUiModel,
+    navController: NavController,
+    nowPlaying: LibraryNowPlaying,
+    searchActions: SearchActions,
+) {
     if (data.moodAndGenres.isNotEmpty()) {
         item(key = "moods_title", contentType = "section_title") {
             HomeSectionHeader(
@@ -163,7 +170,7 @@ private fun LazyListScope.discovery(data: SearchDiscoveryUiModel, navController:
             HomeSectionHeader(stringResource(R.string.search_suggested_songs), Modifier.padding(top = 16.dp))
         }
         items(data.suggestedSongs.take(SONG_LIMIT), key = { "song:${it.id}" }, contentType = { "song" }) { song ->
-            YouTubeResultRow(song, 16.dp, rememberLibraryNowPlaying(), rememberSearchActions(navController))
+            YouTubeResultRow(song, 16.dp, nowPlaying, searchActions)
         }
     }
     shelf("artists", R.string.search_suggested_artists, data.suggestedArtists, navController)

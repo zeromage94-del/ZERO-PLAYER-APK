@@ -7,9 +7,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
@@ -200,11 +202,13 @@ fun ScaffoldShell(
             LocalShimmerTheme provides ShimmerTheme,
             LocalSyncUtils provides syncUtils,
             LocalSnackbarHostState provides snackbarHostState,
-            LocalOpenRoute provides { route ->
-                menuState.dismiss()
-                appState.playerBottomSheetState.collapseSoft()
-                playerViewModel.requestSheetCollapse()
-                navController.openRoute(route)
+            LocalOpenRoute provides remember(menuState, appState, playerViewModel, navController) {
+                { route ->
+                    menuState.dismiss()
+                    appState.playerBottomSheetState.collapseSoft()
+                    playerViewModel.requestSheetCollapse()
+                    navController.openRoute(route)
+                }
             },
             LocalBottomSheetPageState provides bottomSheetPageState,
             LocalMenuState provides menuState,
@@ -327,7 +331,7 @@ fun ScaffoldShell(
                             hostState = snackbarHostState,
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
-                                .navigationBarsPadding()
+                                .windowInsetsPadding(LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Bottom))
                                 .padding(bottom = 16.dp),
                         )
                     }

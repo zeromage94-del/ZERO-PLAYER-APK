@@ -60,6 +60,13 @@ object SpotifyGqlExecutor {
 
     val restClient by lazy {
         HttpClient(OkHttp) {
+            engine {
+                config {
+                    connectTimeout(15, TimeUnit.SECONDS)
+                    readTimeout(30, TimeUnit.SECONDS)
+                    writeTimeout(15, TimeUnit.SECONDS)
+                }
+            }
             install(ContentNegotiation) { json(json) }
             defaultRequest {
                 url("https://api.spotify.com/v1/")

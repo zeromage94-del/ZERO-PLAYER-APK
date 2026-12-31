@@ -14,6 +14,7 @@ import androidx.core.content.ContextCompat
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.preferencesOf
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkObject
@@ -29,8 +30,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import re.muwmix.yuma.constants.DownloadLocationUriKey
 import re.muwmix.yuma.db.MusicDatabase
-import re.muwmix.yuma.db.entities.Song
-import re.muwmix.yuma.db.entities.SongEntity
+import re.muwmix.yuma.db.OfflineSongProjection
 import re.muwmix.yuma.utils.dataStore
 import java.time.LocalDateTime
 
@@ -87,9 +87,12 @@ class DownloadedMarkAuditTest {
         mediaStoreHas()
         chosenFolderHas()
 
-        val song = SongEntity(id = songId, title = "Song", dateDownload = LocalDateTime.now())
-        every { database.allSongs() } returns flowOf(listOf(Song(song = song, artists = emptyList())))
-        every { database.transaction(any()) } answers { firstArg<MusicDatabase.() -> Unit>().invoke(database) }
+        coEvery { database.allSongsOfflineProjection() } returns
+            listOf(OfflineSongProjection(id = songId, title = "Song", isLocal = false, dateDownload = LocalDateTime.now()))
+        coEvery { database.withTransaction<Unit>(any()) } coAnswers {
+            val block = firstArg<suspend MusicDatabase.() -> Unit>()
+            database.block()
+        }
     }
 
     @After
@@ -133,7 +136,7 @@ class DownloadedMarkAuditTest {
     }
 
     private fun assertMarkRemoved(removed: Boolean) =
-        verify(exactly = if (removed) 1 else 0) { database.update(any<SongEntity>()) }
+        verify(exactly = if (removed) 1 else 0) { database.clearDateDownloadByIds(listOf(songId)) }
 
     @Test
     fun `the mark leaves when every folder was read and the file is not there`() {

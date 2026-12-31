@@ -10,6 +10,9 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 
 /** Avisa o fundo do tema que uma lista está rolando: a tela já redesenha por ela, e o céu espera. */
@@ -43,23 +46,26 @@ internal fun rememberSkinLap(
     isPaused: () -> Boolean = { false },
 ): FloatState {
     val lap = remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(running, lapMs, restMs) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(running, lapMs, restMs, lifecycleOwner) {
         lap.floatValue = 0f
         if (!running) return@LaunchedEffect
-        while (true) {
-            var elapsedMs = 0f
-            var last = withFrameNanos { it }
-            while (elapsedMs < lapMs) {
-                delay(FRAME_MS)
-                val now = withFrameNanos { it }
-                if (!isPaused()) {
-                    elapsedMs += ((now - last) / 1_000_000f).coerceAtMost(MAX_STEP_MS)
-                    lap.floatValue = (elapsedMs / lapMs).coerceAtMost(1f)
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                var elapsedMs = 0f
+                var last = withFrameNanos { it }
+                while (elapsedMs < lapMs) {
+                    delay(FRAME_MS)
+                    val now = withFrameNanos { it }
+                    if (!isPaused()) {
+                        elapsedMs += ((now - last) / 1_000_000f).coerceAtMost(MAX_STEP_MS)
+                        lap.floatValue = (elapsedMs / lapMs).coerceAtMost(1f)
+                    }
+                    last = now
                 }
-                last = now
+                lap.floatValue = 0f
+                if (restMs > 0) delay(restMs.toLong())
             }
-            lap.floatValue = 0f
-            if (restMs > 0) delay(restMs.toLong())
         }
     }
     return lap

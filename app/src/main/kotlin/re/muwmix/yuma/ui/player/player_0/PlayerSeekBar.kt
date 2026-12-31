@@ -29,7 +29,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 
 internal object PlayerSeekBarDefaults {
-    val TouchTargetHeight = 24.dp
+    val TouchTargetHeight = 48.dp
     val ProgressToTimeGap = 0.dp
     val CompactProgressToTimeGap = 0.dp
     val HorizontalPadding = 8.dp
@@ -131,6 +131,7 @@ fun PlayerSeekBar(
 
         var sliderWidthPx by remember { mutableIntStateOf(0) }
         var tooltipWidthPx by remember { mutableIntStateOf(0) }
+        var tooltipHeightPx by remember { mutableIntStateOf(0) }
 
         Box(
             modifier = Modifier
@@ -176,13 +177,16 @@ fun PlayerSeekBar(
                 exit = fadeOut(if (animationsDisabled) snap() else tween(140)),
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .onSizeChanged { tooltipWidthPx = it.width }
+                    .onSizeChanged {
+                        tooltipWidthPx = it.width
+                        tooltipHeightPx = it.height
+                    }
                     .graphicsLayer {
                         val fraction = (sliderPosition / maxRange).coerceIn(0f, 1f)
                         val maxX = (sliderWidthPx - tooltipWidthPx).coerceAtLeast(0).toFloat()
                         val rawX = fraction * sliderWidthPx - tooltipWidthPx / 2f
                         translationX = rawX.coerceIn(0f, maxX)
-                        translationY = -30.dp.toPx()
+                        translationY = -(tooltipHeightPx.toFloat().coerceAtLeast(24.dp.toPx()) + 6.dp.toPx())
                     },
             ) {
                 Box(

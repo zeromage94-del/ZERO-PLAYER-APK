@@ -15,6 +15,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
 import re.muwmix.yuma.LocalAnimationsDisabled
 import re.muwmix.yuma.audiodsp.AudioTap
 
@@ -52,18 +56,23 @@ internal fun FxPictureCanvas(
     onDraw: DrawScope.(t: Float, level: Float, punch: Float, dt: Float) -> Unit,
 ) {
     val animationsDisabled = LocalAnimationsDisabled.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val time = remember { mutableFloatStateOf(0f) }
     val follower = remember { LevelFollower() }
+    val shouldAnimate = isPlaying && !animationsDisabled
 
-    LaunchedEffect(animationsDisabled) {
-        if (animationsDisabled) {
+    LaunchedEffect(shouldAnimate, lifecycleOwner) {
+        if (!shouldAnimate) {
             time.floatValue = 0f
             return@LaunchedEffect
         }
-        val startNanos = withFrameNanos { it }
-        while (true) {
-            withFrameNanos { now ->
-                time.floatValue = (now - startNanos) / 1_000_000_000f
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            val startNanos = withFrameNanos { it }
+            while (true) {
+                delay(32L)
+                withFrameNanos { now ->
+                    time.floatValue = (now - startNanos) / 1_000_000_000f
+                }
             }
         }
     }

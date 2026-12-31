@@ -76,7 +76,7 @@ import java.util.concurrent.Executor
 import kotlin.coroutines.resume
 
 private const val TAG = "MusicDatabase"
-private const val CURRENT_VERSION = 42
+private const val CURRENT_VERSION = 43
 
 /** `spotify:<id>` is a track still waiting for a YouTube match, so it can never be the match itself. */
 private fun isSpotifyPlaceholderId(songId: String): Boolean = songId.startsWith("spotify:")
@@ -257,11 +257,12 @@ class MusicDatabase(
             }
             albumPage.songs
                 .map(SongItem::toMediaMetadata)
-                .onEach { this.insert(it) }
-                .onEach {
-                    val existingSong = this.getSongByIdBlocking(it.id)
+                .onEach { meta ->
+                    val existingSong = this.getSongByIdBlocking(meta.id)
                     if (existingSong != null) {
-                        this.update(existingSong, it)
+                        this.update(existingSong, meta)
+                    } else {
+                        this.insert(meta)
                     }
                 }.mapIndexed { index, song ->
                     SongAlbumMap(
@@ -357,11 +358,12 @@ class MusicDatabase(
             )
             albumPage.songs
                 .map(SongItem::toMediaMetadata)
-                .onEach { this.insert(it) }
-                .onEach {
-                    val existingSong = this.getSongByIdBlocking(it.id)
+                .onEach { meta ->
+                    val existingSong = this.getSongByIdBlocking(meta.id)
                     if (existingSong != null) {
-                        this.update(existingSong, it)
+                        this.update(existingSong, meta)
+                    } else {
+                        this.insert(meta)
                     }
                 }.mapIndexed { index, song ->
                     SongAlbumMap(
@@ -482,7 +484,7 @@ abstract class InternalDatabase : RoomDatabase() {
             // UniversalMigration(39, 42) would silently replace MIGRATION_39_40 -> ... -> MIGRATION_41_42.
             val universalMigrations =
                 (2 until CURRENT_VERSION)
-                    .filter { it !in 33..35 && it !in 38..41 }
+                    .filter { it !in 33..35 && it !in 38..42 }
                     .map { from -> UniversalMigration(context, from, CURRENT_VERSION) }
                     .toTypedArray()
 
@@ -495,6 +497,7 @@ abstract class InternalDatabase : RoomDatabase() {
                 MIGRATION_39_40,
                 MIGRATION_40_41,
                 MIGRATION_41_42,
+                MIGRATION_42_43,
                 *universalMigrations,
             )
         }
@@ -502,6 +505,10 @@ abstract class InternalDatabase : RoomDatabase() {
         fun newInstance(context: Context): MusicDatabase {
             val migrations = allMigrations(context)
             backupBeforeUpgrade(context)
+            // SQLite WAL aceita apenas 1 escritor por vez: reutiliza os mesmos executors entre
+            // eventuais retries de reparo/reset para nunca vazar threads órfãs.
+            val transactionExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
+            val queryExecutor = java.util.concurrent.Executors.newFixedThreadPool(2)
 
             fun build(): InternalDatabase =
                 Room
@@ -509,15 +516,9 @@ abstract class InternalDatabase : RoomDatabase() {
                     .addMigrations(*migrations)
                     .addCallback(DatabaseCallback())
                     .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
-                    // SQLite WAL aceita apenas 1 escritor por vez: 1 thread de transação + 2 de leitura
-                    // evita contenção de lock e corta 5 threads permanentes + conexões extras.
-                    .setTransactionExecutor(
-                        java.util.concurrent.Executors
-                            .newSingleThreadExecutor(),
-                    ).setQueryExecutor(
-                        java.util.concurrent.Executors
-                            .newFixedThreadPool(2),
-                    ).build()
+                    .setTransactionExecutor(transactionExecutor)
+                    .setQueryExecutor(queryExecutor)
+                    .build()
 
             fun shouldResetDb(t: Throwable): Boolean {
                 val msg = (t.message ?: "").lowercase()
@@ -762,6 +763,24 @@ private class UniversalMigration(
         try {
             val expected = expectedDb.openHelper.writableDatabase
             SchemaTools.reconcileDatabase(db = db, expectedDb = expected)
+            if (from < 36) {
+                db.execSQL(
+                    """
+                    UPDATE song
+                    SET likedSpotify = 1
+                    WHERE liked != 0 AND likedSpotify = 0
+                      AND EXISTS (SELECT 1 FROM spotify_match WHERE spotify_match.youtubeId = song.id)
+                    """.trimIndent(),
+                )
+                db.execSQL(
+                    """
+                    UPDATE song
+                    SET likedYtm = 1
+                    WHERE liked != 0 AND likedYtm = 0 AND likedSpotify = 0
+                      AND NOT EXISTS (SELECT 1 FROM spotify_match WHERE spotify_match.youtubeId = song.id)
+                    """.trimIndent(),
+                )
+            }
             Log.i(TAG, "Migration completed successfully")
         } catch (e: Exception) {
             Log.e(TAG, "Migration failed", e)
@@ -1396,7 +1415,7 @@ class Migration11To12 : AutoMigrationSpec {
                 )
             }
         }
-        db.query("CREATE INDEX IF NOT EXISTS `index_song_albumId` ON `song` (`albumId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_song_albumId` ON `song` (`albumId`)")
     }
 }
 
@@ -1544,5 +1563,24 @@ private val MIGRATION_41_42 =
                 "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_song_fts_AFTER_INSERT AFTER INSERT ON `song` BEGIN INSERT INTO `song_fts`(`docid`, `title`, `albumName`) VALUES (NEW.`rowid`, NEW.`title`, NEW.`albumName`); END",
             )
             db.execSQL("INSERT INTO `song_fts`(`song_fts`) VALUES('rebuild')")
+        }
+    }
+
+/** Adiciona índices nas colunas quentes de filtro/ordenação (biblioteca, downloads, playlists e sync). */
+private val MIGRATION_42_43 =
+    object : Migration(42, 43) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            // Criado fora do schema pelo DatabaseCallback.onOpen; recriado automaticamente na próxima abertura.
+            db.execSQL("DROP INDEX IF EXISTS `index_playlist_browseId`")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_song_dateDownload` ON `song` (`dateDownload`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_song_isLocal` ON `song` (`isLocal`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_song_likedYtm` ON `song` (`likedYtm`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_song_likedSpotify` ON `song` (`likedSpotify`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_artist_name` ON `artist` (`name`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_artist_blockedAt` ON `artist` (`blockedAt`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_artist_bookmarkedAt` ON `artist` (`bookmarkedAt`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_album_bookmarkedAt` ON `album` (`bookmarkedAt`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_playlist_bookmarkedAt` ON `playlist` (`bookmarkedAt`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_playlist_song_map_playlistId_position` ON `playlist_song_map` (`playlistId`, `position`)")
         }
     }
