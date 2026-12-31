@@ -64,13 +64,17 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -351,10 +355,27 @@ private fun CarCover(
     val latestSwipePrevious by rememberUpdatedState(onSwipePrevious)
     val latestLongPress by rememberUpdatedState(onLongPress)
     val latestVoice by rememberUpdatedState(onVoice)
+    val nextLabel = stringResource(R.string.car_voice_feedback_next)
+    val previousLabel = stringResource(R.string.car_voice_feedback_previous)
+    val likeLabel = stringResource(if (currentSong?.song?.liked == true) R.string.action_remove_like else R.string.action_like)
 
     Box(
         modifier =
             modifier
+                // Os gestos da capa não existem para quem usa o leitor de tela: aqui viram ações com nome.
+                .semantics(mergeDescendants = true) {
+                    role = Role.Button
+                    onClick {
+                        latestVoice()
+                        true
+                    }
+                    customActions =
+                        listOf(
+                            CustomAccessibilityAction(nextLabel) { latestSwipeNext(); true },
+                            CustomAccessibilityAction(previousLabel) { latestSwipePrevious(); true },
+                            CustomAccessibilityAction(likeLabel) { latestLongPress(); true },
+                        )
+                }
                 .graphicsLayer { translationX = dragOffset.value }
                 .clip(CardShape)
                 .background(PlayerColors.Palette.surface3)
@@ -496,6 +517,8 @@ private fun CarTrackInfo(
     val latestSwipeNext by rememberUpdatedState(onSwipeNext)
     val latestSwipePrevious by rememberUpdatedState(onSwipePrevious)
     val isLiked = currentSong?.song?.liked == true
+    val nextLabel = stringResource(R.string.car_voice_feedback_next)
+    val previousLabel = stringResource(R.string.car_voice_feedback_previous)
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -506,6 +529,13 @@ private fun CarTrackInfo(
             modifier =
                 Modifier
                     .weight(1f)
+                    .semantics(mergeDescendants = true) {
+                        customActions =
+                            listOf(
+                                CustomAccessibilityAction(nextLabel) { latestSwipeNext(); true },
+                                CustomAccessibilityAction(previousLabel) { latestSwipePrevious(); true },
+                            )
+                    }
                     .pointerInput(swipeThresholdPx, touchSlop) {
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
@@ -672,7 +702,7 @@ private fun CarTiles(
         }
         CarTile(
             icon = R.drawable.equalizer,
-            label = activeCarProfile?.shortName ?: stringResource(R.string.car_eq_chip_off),
+            label = activeCarProfile?.localizedShortName(LocalResources.current) ?: stringResource(R.string.car_eq_chip_off),
             sizes = sizes,
             modifier = tile,
             active = activeCarProfile != null,

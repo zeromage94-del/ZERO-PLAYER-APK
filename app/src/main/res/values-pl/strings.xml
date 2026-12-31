@@ -211,8 +211,6 @@
     <string name="font_preference_custom">Własne</string>
     <string name="custom_font">Własna czcionka</string>
     <string name="custom_font_desc">Wybierz czcionkę .ttf</string>
-    <string name="color_palette">Paleta barw</string>
-    <string name="customize_theme_colors">Wybierz kolory motywu aplikacji</string>
     <string name="dark_theme_on">Włącz</string>
     <string name="dark_theme">Ciemny motyw</string>
     <string name="dark_theme_off">Wyłącz</string>

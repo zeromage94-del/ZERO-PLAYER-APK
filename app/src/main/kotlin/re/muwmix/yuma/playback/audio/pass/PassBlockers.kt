@@ -74,8 +74,7 @@ data class PassBlockersBefore(
     val transitionMode: String? = null,
 ) {
     companion object {
-        fun of(prefs: Preferences, store: AudioLabStore, playerVolume: Float, speed: Float = 1f, pitch: Float = 1f): PassBlockersBefore {
-            val state = store.state.value
+        fun of(prefs: Preferences, state: AudioLabState, playerVolume: Float, speed: Float = 1f, pitch: Float = 1f): PassBlockersBefore {
             return PassBlockersBefore(
                 normalization = prefs[AudioNormalizationKey],
                 crossfade = prefs[CrossfadeEnabledKey],
@@ -122,6 +121,8 @@ fun MutablePreferences.clearPassBlockers() {
 }
 
 fun AudioLabStore.clearPassBlockers() {
+    // Sem encerrar a curva do fone ou carro, desconectar traria de volta o EQ de antes dela.
+    applyCarProfile(null, connectedCarName.value)
     setEqEnabled(false)
     updateReverb { it.copy(enabled = false) }
     updateLoudness { it.copy(enabled = false) }

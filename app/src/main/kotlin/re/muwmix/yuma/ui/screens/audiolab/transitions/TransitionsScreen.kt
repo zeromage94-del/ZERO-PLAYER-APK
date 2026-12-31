@@ -698,7 +698,7 @@ private fun StyleGridTile(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .fillMaxWidth()
-            .height(44.dp)
+            .heightIn(min = 48.dp)
             .yumaClickable(onClick = onClick)
             .yumaGlassCard(
                 shape = tileShape,

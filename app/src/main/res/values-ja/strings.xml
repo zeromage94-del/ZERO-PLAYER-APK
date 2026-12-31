@@ -205,8 +205,6 @@
     <string name="font_preference_custom">カスタム</string>
     <string name="custom_font">カスタムフォント</string>
     <string name="custom_font_desc">.ttfフォントを選ぶ</string>
-    <string name="color_palette">カラーパレット</string>
-    <string name="customize_theme_colors">アプリテーマの色を選ぶ</string>
     <string name="dark_theme">ダークテーマ</string>
     <string name="dark_theme_on">オン</string>
     <string name="dark_theme_off">オフ</string>
@@ -680,10 +678,6 @@
     <string name="debug_share_logs">ログを共有する</string>
     <string name="debug_restart">再起動</string>
     <string name="debug_close">閉じる</string>
-    <string name="good_morning">おはようございます</string>
-    <string name="good_afternoon">こんにちは</string>
-    <string name="good_evening">こんばんは</string>
-    <string name="good_night">おやすみ</string>
     <string name="suggestions">おすすめ</string>
     <string name="local_history">ローカル</string>
     <string name="history_local_summary">この端末で再生</string>
@@ -1000,5 +994,5 @@
     <string name="about_content_desc_github">GitHub</string>
     <string name="about_content_desc_telegram">Telegram</string>
     <string name="low_data_mode_description">従量制ネットワークで低品質ストリームを使い、再生キャッシュ、Canvas、バックグラウンド歌詞プリロードを無効化してモバイルデータ使用量を減らす</string>
-    <string name="backup_category_account_desc">YouTube、Spotify、Last.fm、Libre.fm、Discord、プロキシ認証情報</string>
+    <string name="backup_category_account_desc">YouTube、Spotify、Qobuz、AI、プロキシ認証情報</string>
 </resources>

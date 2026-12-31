@@ -5,6 +5,8 @@ import androidx.media3.common.Player
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -20,11 +22,19 @@ class ProgressTicker(
     var tickerJob: Job? = null
         private set
 
+    /** Fora da tela ninguém vê a posição, e quem precisa dela lê o próprio player. */
+    private val isScreenVisible = MutableStateFlow(true)
+
+    fun onScreenVisible(isVisible: Boolean) {
+        isScreenVisible.value = isVisible
+    }
+
     fun manageTicker(isPlaying: Boolean) {
         tickerJob?.cancel()
         if (isPlaying) {
             tickerJob = coroutineScope.launch {
                 while (isActive) {
+                    isScreenVisible.first { it }
                     syncPosition()
                     delay(250)
                 }

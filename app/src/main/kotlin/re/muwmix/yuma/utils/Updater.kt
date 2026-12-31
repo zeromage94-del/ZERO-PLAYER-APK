@@ -6,6 +6,7 @@
 
 package re.muwmix.yuma.utils
 
+import android.os.Build
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -78,6 +79,8 @@ object Updater {
 
     // Sem versão Canary publicada, o canal oferece a estável, que tem outro nome de arquivo.
     private var latestCanaryReleaseIsPreview = false
+
+    private const val UNIVERSAL_ARCHITECTURE = "universal"
 
     private val isUpdaterDistribution: Boolean
         get() =
@@ -304,27 +307,43 @@ object Updater {
         return null
     }
 
-    private fun findMatchingAssetDownloadUrl(
+    /**
+     * Arquiteturas do APK a baixar, da preferida para a reserva. O universal leva as bibliotecas de quatro
+     * arquiteturas: quem o instalou passa a receber só a do próprio aparelho, quando ela estiver publicada.
+     */
+    internal fun updateArchitectures(
+        installed: String,
+        supportedAbis: List<String>,
+    ): List<String> {
+        val device =
+            when (supportedAbis.firstOrNull()) {
+                "arm64-v8a" -> "arm64"
+                "armeabi-v7a" -> "armeabi"
+                "x86" -> "x86"
+                "x86_64" -> "x86_64"
+                else -> null
+            }
+        val preferred = if (installed == UNIVERSAL_ARCHITECTURE) device else installed
+        return listOfNotNull(preferred, UNIVERSAL_ARCHITECTURE).distinct()
+    }
+
+    internal fun findMatchingAssetDownloadUrl(
         assets: JSONArray?,
         isCanary: Boolean = false,
+        architectures: List<String> = updateArchitectures(BuildConfig.ARCHITECTURE, Build.SUPPORTED_ABIS.orEmpty().toList()),
     ): String? {
         if (assets == null || assets.length() == 0) return null
         val targetType = if (isCanary) "canary" else "release"
-        val archPrefix = "app-$artifactPrefix${BuildConfig.DEVICE}-${BuildConfig.ARCHITECTURE}"
-        val universalPrefix = "app-$artifactPrefix${BuildConfig.DEVICE}-universal"
-
         val assetList = (0 until assets.length()).mapNotNull(assets::optJSONObject)
 
-        val preferred = assetList.firstOrNull { asset ->
-            val name = asset.optString("name", "")
-            name.startsWith(archPrefix) &&
-                name.contains(targetType, ignoreCase = true) &&
-                name.endsWith(".apk", ignoreCase = true)
-        } ?: assetList.firstOrNull { asset ->
-            val name = asset.optString("name", "")
-            name.startsWith(universalPrefix) &&
-                name.contains(targetType, ignoreCase = true) &&
-                name.endsWith(".apk", ignoreCase = true)
+        val preferred = architectures.firstNotNullOfOrNull { architecture ->
+            val prefix = "app-$artifactPrefix${BuildConfig.DEVICE}-$architecture-"
+            assetList.firstOrNull { asset ->
+                val name = asset.optString("name", "")
+                name.startsWith(prefix) &&
+                    name.contains(targetType, ignoreCase = true) &&
+                    name.endsWith(".apk", ignoreCase = true)
+            }
         }
 
         return preferred?.optString("browser_download_url")?.takeIf { it.isNotBlank() }

@@ -90,7 +90,7 @@ fun HiddenPlaylistsScreen(navController: NavController) {
                 Text(
                     text = stringResource(R.string.no_hidden_playlists),
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         } else {
@@ -162,7 +162,7 @@ private fun HiddenPlaylistCard(
             Text(
                 text = pluralStringResource(R.plurals.n_track, playlist.songCount, playlist.songCount),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
 

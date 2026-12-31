@@ -575,6 +575,7 @@ private fun processorLabel(processor: AudioSignalPathState.DspProcessor): String
     AudioSignalPathState.DspProcessor.EIGHT_D -> stringResource(R.string.signal_path_dsp_eight_d)
     AudioSignalPathState.DspProcessor.CROSSMIX -> stringResource(R.string.signal_path_dsp_crossmix)
     AudioSignalPathState.DspProcessor.NORMALIZATION -> stringResource(R.string.signal_path_dsp_normalization)
+    AudioSignalPathState.DspProcessor.SYSTEM_EFFECTS -> stringResource(R.string.signal_path_dsp_system_effects)
 }
 
 private fun formatKhz(sampleRateHz: Int): String {

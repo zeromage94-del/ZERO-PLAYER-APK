@@ -154,8 +154,6 @@
     <string name="enable_dynamic_theme">Включить динамическую тему</string>
     <string name="random_theme_on_startup">Случайная тема при запуске</string>
     <string name="random_theme_on_startup_desc">Применять случайную цветовую схему при каждом запуске приложения</string>
-    <string name="color_palette">Цветовая схема</string>
-    <string name="customize_theme_colors">Выберите свои цвета для темы</string>
     <string name="dark_theme">Тёмная тема</string>
     <string name="dark_theme_on">Вкл</string>
     <string name="dark_theme_off">Выкл</string>
@@ -454,7 +452,6 @@
     <string name="qobuz_user_auth_token">Qobuz User Auth Token</string>
     <string name="onboarding_customization_title">Сделай плеер своим</string>
     <string name="onboarding_customization_subtitle">Выбери тему, фон и основной источник музыки.</string>
-    <string name="spotify_recently_played">Недавно прослушано</string>
     <string name="spotify_frequently_listened">Часто слушаете</string>
     <string name="spotify_sync_likes">Синхронизация лайков Spotify</string>
     <string name="spotify_sync_likes_desc">Сохранять лайки в медиатеку Spotify</string>
@@ -493,8 +490,6 @@
     <string name="check_for_update">Проверить обновления</string>
     <string name="onboarding_permission_bluetooth_connect_desc">Подключаться к ближайшим Bluetooth-аудиоустройствам для воспроизведения.</string>
     <string name="home_switch_to_yt">Открыть YouTube Music</string>
-    <string name="good_evening">Добрый вечер</string>
-    <string name="good_afternoon">Добрый день</string>
     <string name="home_background_none">Нет</string>
     <string name="spotify_discover">Обзор</string>
     <string name="home_background">Фон главного экрана</string>
@@ -609,7 +604,6 @@
     <string name="partially_cached">Частично</string>
     <string name="updates_channel_warning_acknowledgement">Обратите внимание: загрузка напрямую с GitHub обходит дополнительную проверку магазина, из которого вы, возможно, изначально устанавливали приложение.\nПродолжая, вы признаёте, что ночные сборки могут быть нестабильными, и используете их на свой риск.</string>
     <string name="proxy_connection_invalid_configuration">Неверный хост или порт прокси</string>
-    <string name="good_night">Доброй ночи</string>
     <string name="sleep_timer_title">Таймер сна</string>
     <string name="library_top_mixes_no_recent_history_title">Микса по недавней истории пока нет</string>
     <string name="customization">Настройка</string>
@@ -659,7 +653,6 @@
     <string name="memory_cache_toggle">Кеш в памяти</string>
     <string name="widget_tap_to_open">Нажмите, чтобы открыть Zero Player</string>
     <string name="widget_listening_time_hours_minutes">%1$d ч %2$d мин</string>
-    <string name="good_morning">Доброе утро</string>
     <string name="playback_error_http">HTTP</string>
     <string name="youtube_channels">Каналы YouTube</string>
     <string name="channel_daily_nightly">Ежедневные</string>

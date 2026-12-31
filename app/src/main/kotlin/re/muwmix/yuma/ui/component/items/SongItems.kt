@@ -207,7 +207,7 @@ fun YouTubeListItem(
                 if (onToggleLike != null) {
                     IconButton(
                         onClick = onToggleLike,
-                        modifier = Modifier.size(40.dp),
+                        modifier = Modifier.size(48.dp),
                     ) {
                         Icon(
                             painter = painterResource(if (isFavorite) R.drawable.favorite else R.drawable.favorite_border),

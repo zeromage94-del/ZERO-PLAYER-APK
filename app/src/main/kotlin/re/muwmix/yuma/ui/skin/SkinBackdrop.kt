@@ -44,6 +44,7 @@ internal fun SkinBackdrop(
     isHome: Boolean,
     isSplash: Boolean,
     isObscured: Boolean,
+    isPlaying: Boolean,
     scrollPause: ScrollPause,
     modifier: Modifier = Modifier,
 ) {
@@ -59,7 +60,7 @@ internal fun SkinBackdrop(
                     isHome = isHome,
                     // Atrás de textos o céu é mais fraco: uma estrela acesa ao lado de uma letra parece pontuação.
                     starAlpha = if (isSplash) 0.9f else 0.5f,
-                    isAnimated = !isObscured && !isSplash && !LocalAnimationsDisabled.current,
+                    isAnimated = isPlaying && !isObscured && !isSplash && !LocalAnimationsDisabled.current,
                     scrollPause = scrollPause,
                 )
             ZeroSkin.OVERCLOCK -> OverclockBackdrop(palette = palette, surface = surface, isHome = isHome)

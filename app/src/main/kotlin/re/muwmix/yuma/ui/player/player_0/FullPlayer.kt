@@ -89,6 +89,12 @@ fun FullPlayer(
         derivedStateOf { queueFractionProvider() < 0.30f && lyricsFractionProvider() < 1f }
     }
 
+    var isControlsOverflow by remember { mutableStateOf(false) }
+    // A rolagem recorta o que sai da própria área, e com a fila aberta os controles sobem para fora dela.
+    val isQueueClosed by remember(queueFractionProvider) {
+        derivedStateOf { queueFractionProvider() <= 0f }
+    }
+
     var rootCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var rootHeightPx by remember { mutableFloatStateOf(0f) }
     var safeWidthPx by remember { mutableFloatStateOf(0f) }
@@ -108,6 +114,7 @@ fun FullPlayer(
         ) {
             PlayerLayout(
                 isWide = isWide,
+                onControlsOverflow = { isControlsOverflow = it },
                 modifier = Modifier
                     .fillMaxSize()
                     .onSizeChanged { safeWidthPx = it.width.toFloat() }
@@ -156,6 +163,7 @@ fun FullPlayer(
                         controlsOffsetY = { motionState.controlsOffsetY },
                         queueFractionProvider = controlsQueueFraction,
                         isWide = isWide,
+                        isScrollable = isWide || (isControlsOverflow && isQueueClosed),
                         onAction = onAction,
                         onSeek = onSeek,
                         onSeekStarted = onSeekStarted,
@@ -188,6 +196,7 @@ fun FullPlayer(
                             playbackProgress = playbackProgress,
                             isPlaying = state.isPlaying,
                             lyricsSyncOffset = state.effectiveLyricsOffset,
+                            // Deitado não sobra altura entre a barra e os controles: a letra abre no lugar da capa.
                             visible = showInlineLyrics && isPlayerExpanded && !isWide,
                             enabled = isInlineLyricsInteractive,
                             running = isInlineLyricsUncovered,

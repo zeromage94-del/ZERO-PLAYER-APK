@@ -9,6 +9,7 @@ package re.muwmix.yuma.playback.audio
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -31,6 +32,7 @@ import re.muwmix.yuma.audiodsp.ReverbParams
 import re.muwmix.yuma.audiodsp.SpatialParams
 import re.muwmix.yuma.car.CarAudioProfile
 import re.muwmix.yuma.constants.AudioLabStateJsonKey
+import re.muwmix.yuma.playback.audio.pass.SilencedByOutput
 import re.muwmix.yuma.utils.reportException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -69,6 +71,18 @@ class AudioLabStore @Inject constructor(
     @Volatile
     private var stateLoaded = false
 
+    private val loaded = CompletableDeferred<Unit>()
+
+    /** Espera o estado salvo. Quem altera o som sozinho espera antes, ou trabalharia sobre os valores padrão. */
+    suspend fun awaitState() = loaded.await()
+
+    /** O estado sem a curva temporária do fone ou carro: só o que a pessoa escolheu. */
+    val ownState: AudioLabState
+        get() = _state.value.withOwnEq()
+
+    private fun AudioLabState.withOwnEq(): AudioLabState =
+        eqBeforeCar?.takeIf { _activeCarProfile.value != null }?.let { copy(eq = it) } ?: this
+
     init {
         scope.launch {
             val initialJson = dataStore.data.firstOrNull()?.get(AudioLabStateJsonKey)
@@ -76,6 +90,7 @@ class AudioLabStore @Inject constructor(
             _state.value = initialState
             stateLoaded = true
             pushToDsp(initialState)
+            loaded.complete(Unit)
 
             _state
                 .drop(1)
@@ -83,13 +98,7 @@ class AudioLabStore @Inject constructor(
                 .collect { currentState ->
                     try {
                         // Nunca sobrescreve o EQ salvo do fone com o EQ temporário aplicado ao conectar no carro.
-                        val stateToPersist =
-                            if (_activeCarProfile.value != null && eqBeforeCar != null) {
-                                currentState.copy(eq = eqBeforeCar!!)
-                            } else {
-                                currentState
-                            }
-                        val encoded = AudioLabStateCodec.encode(stateToPersist)
+                        val encoded = AudioLabStateCodec.encode(currentState.withOwnEq())
                         dataStore.edit { prefs ->
                             prefs[AudioLabStateJsonKey] = encoded
                         }
@@ -262,6 +271,13 @@ class AudioLabStore @Inject constructor(
         _state.update { current ->
             current.copy(eightD = transform(current.eightD))
         }
+        pushToDsp(_state.value)
+    }
+
+    /** Devolve efeitos desligados por uma saída, também no EQ que volta quando o fone ou carro desconectar. */
+    internal fun giveBack(silenced: SilencedByOutput) {
+        eqBeforeCar = eqBeforeCar?.let { silenced.giveBackTo(_state.value.copy(eq = it)).eq }
+        _state.update(silenced::giveBackTo)
         pushToDsp(_state.value)
     }
 

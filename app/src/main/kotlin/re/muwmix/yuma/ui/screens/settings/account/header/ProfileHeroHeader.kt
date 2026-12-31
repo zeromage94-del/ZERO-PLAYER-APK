@@ -20,6 +20,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -141,7 +142,8 @@ fun ProfileHeroHeader(
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 contentColor = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier
-                    .padding(top = 12.dp)
+                    .padding(top = 6.dp)
+                    .minimumInteractiveComponentSize()
                     .height(36.dp)
                     .yumaClickable(pressedScale = 0.95f, onClick = onAccountActionClick)
                     .border(

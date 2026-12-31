@@ -58,10 +58,10 @@ internal data class QueueSaveSnapshot(
     val playbackState: Int,
 ) {
     /**
-     * Assinatura do que vai para o disco: igual à última gravada = nada mudou (player parado), e o loop
-     * periódico não regrava a fila. A fila em si entra por identidade: trocar de fila muda a assinatura.
+     * Assinatura do arquivo da fila, sem a posição: tocando, só ela muda, e a posição vai no arquivo pequeno do
+     * estado. A fila e os dados de cada faixa entram por identidade: trocar qualquer um muda a assinatura.
      */
-    fun persistFingerprint(): Long {
+    fun queueFingerprint(): Long {
         var hash = 1125899906842597L
         fun mix(value: Long) {
             hash = 31 * hash + value
@@ -69,8 +69,20 @@ internal data class QueueSaveSnapshot(
         mix(System.identityHashCode(currentQueue).toLong())
         mix(queueTitle.hashCode().toLong())
         mix(mediaItems.size.toLong())
-        mediaItems.forEach { mix(it.mediaId.hashCode().toLong()) }
+        mediaItems.forEach {
+            mix(it.mediaId.hashCode().toLong())
+            mix(System.identityHashCode(it.localConfiguration?.tag).toLong())
+        }
         mix(currentMediaItemIndex.toLong())
+        return hash
+    }
+
+    /** Assinatura de tudo o que vai para o disco: igual à última gravada = nada mudou (player parado). */
+    fun persistFingerprint(): Long {
+        var hash = queueFingerprint()
+        fun mix(value: Long) {
+            hash = 31 * hash + value
+        }
         mix(currentPosition)
         mix(if (playWhenReady) 1L else 0L)
         mix(repeatMode.toLong())
@@ -132,6 +144,9 @@ internal class QueuePersistenceStore(
     /** [QueueSaveSnapshot.persistFingerprint] do último estado gravado; null = gravar na próxima vez. */
     @Volatile
     private var lastSavedFingerprint: Long? = null
+    /** [QueueSaveSnapshot.queueFingerprint] do arquivo da fila que está no disco; null = gravar na próxima vez. */
+    @Volatile
+    private var lastSavedQueueFingerprint: Long? = null
     @Volatile
     internal var isRestoringPersistentState = false
 
@@ -141,20 +156,8 @@ internal class QueuePersistenceStore(
         return payload
     }
 
-    fun readPersistentObjectInternal(fileName: String): Any? {
-        val persistentFile = filesDir.resolve(fileName)
-        if (!persistentFile.exists() || !persistentFile.isFile) return null
-
-        return synchronized(persistentStateLock) {
-            runCatching {
-                persistentFile.inputStream().use { fis ->
-                    ObjectInputStream(fis).use { input -> input.readObject() }
-                }
-            }.onFailure {
-                Timber.tag(TAG).w(it, "Failed to read persistent file: $fileName")
-            }.getOrNull()
-        }
-    }
+    fun readPersistentObjectInternal(fileName: String): Any? =
+        synchronized(persistentStateLock) { readObject(filesDir.resolve(fileName)) }
 
     /** Reads `queue_v2.json`, migrating or discarding a legacy `queue.bin` when needed. */
     fun readPersistedQueue(): PersistQueue? = queueFile.read()
@@ -187,6 +190,7 @@ internal class QueuePersistenceStore(
         saveJob = null
         persistentSaveGeneration.incrementAndGet()
         lastSavedFingerprint = null
+        lastSavedQueueFingerprint = null
         queueFile.delete()
         synchronized(persistentStateLock) {
             listOf(PERSISTENT_PLAYER_STATE_FILE, PERSISTENT_AUTOMIX_FILE).forEach { fileName ->
@@ -230,9 +234,11 @@ internal class QueuePersistenceStore(
 
     private class CapturedQueue(
         val generation: Long,
-        val queue: PersistQueue,
+        /** null = a fila no disco já é esta; só o estado do player é gravado. */
+        val queue: PersistQueue?,
         val playerState: PersistPlayerState,
         val fingerprint: Long,
+        val queueFingerprint: Long,
     )
 
     private suspend fun performSaveQueueToDisk() {
@@ -255,15 +261,19 @@ internal class QueuePersistenceStore(
         val queueSnapshot = delegate.getSaveSnapshot() ?: return null
         val fingerprint = queueSnapshot.persistFingerprint()
         if (fingerprint == lastSavedFingerprint) return null
-        val mediaItemsSnapshot = queueSnapshot.mediaItems.mapNotNull { toPersistableMetadata(it) }
-        if (mediaItemsSnapshot.isEmpty()) return null
-
-        val persistQueue = queueSnapshot.currentQueue.toPersistQueue(
-            title = queueSnapshot.queueTitle,
-            items = mediaItemsSnapshot,
-            mediaItemIndex = queueSnapshot.currentMediaItemIndex,
-            position = queueSnapshot.currentPosition,
-        )
+        val queueFingerprint = queueSnapshot.queueFingerprint()
+        val persistQueue = if (queueFingerprint == lastSavedQueueFingerprint) {
+            null
+        } else {
+            val mediaItemsSnapshot = queueSnapshot.mediaItems.mapNotNull { toPersistableMetadata(it) }
+            if (mediaItemsSnapshot.isEmpty()) return null
+            queueSnapshot.currentQueue.toPersistQueue(
+                title = queueSnapshot.queueTitle,
+                items = mediaItemsSnapshot,
+                mediaItemIndex = queueSnapshot.currentMediaItemIndex,
+                position = queueSnapshot.currentPosition,
+            )
+        }
         val persistPlayerState = PersistPlayerState(
             playWhenReady = queueSnapshot.playWhenReady,
             repeatMode = queueSnapshot.repeatMode,
@@ -274,15 +284,20 @@ internal class QueuePersistenceStore(
             playbackState = queueSnapshot.playbackState,
         )
 
-        return CapturedQueue(saveGeneration, persistQueue, persistPlayerState, fingerprint)
+        return CapturedQueue(saveGeneration, persistQueue, persistPlayerState, fingerprint, queueFingerprint)
     }
 
     private fun writeCaptured(captured: CapturedQueue) {
         if (captured.generation != persistentSaveGeneration.get()) return
-        val queueWritten = queueFile.write(captured.queue).onFailure { reportException(it) }.isSuccess
+        val queueWritten = captured.queue?.let { queue ->
+            queueFile.write(queue).onFailure { reportException(it) }.isSuccess
+        } ?: true
         if (captured.generation != persistentSaveGeneration.get()) return
         writePersistentObject(PERSISTENT_PLAYER_STATE_FILE, captured.playerState)
-        if (queueWritten) lastSavedFingerprint = captured.fingerprint
+        if (queueWritten) {
+            lastSavedQueueFingerprint = captured.queueFingerprint
+            lastSavedFingerprint = captured.fingerprint
+        }
     }
 
     /**
@@ -383,6 +398,24 @@ internal class QueuePersistenceStore(
         const val PERSISTENT_QUEUE_FILE = PersistedQueueFile.QUEUE_JSON_FILE
         const val PERSISTENT_PLAYER_STATE_FILE = "player_state.bin"
         const val PERSISTENT_AUTOMIX_FILE = "automix.bin"
+
+        private fun readObject(file: File): Any? {
+            if (!file.isFile) return null
+            return runCatching {
+                file.inputStream().use { fis ->
+                    ObjectInputStream(fis).use { input -> input.readObject() }
+                }
+            }.onFailure {
+                Timber.tag(TAG).w(it, "Failed to read persistent file: ${file.name}")
+            }.getOrNull()
+        }
+
+        /** A fila com a posição mais recente, que fica no arquivo do estado do player. */
+        fun readQueueWithPosition(filesDir: File): PersistQueue? {
+            val queue = PersistedQueueFile(filesDir).read() ?: return null
+            val state = readObject(filesDir.resolve(PERSISTENT_PLAYER_STATE_FILE)) as? PersistPlayerState
+            return if (state?.currentMediaItemIndex == queue.mediaItemIndex) queue.copy(position = state.currentPosition) else queue
+        }
 
         fun toPersistableMetadata(mediaItem: MediaItem): MediaMetadata? {
             val tagged = mediaItem.metadata

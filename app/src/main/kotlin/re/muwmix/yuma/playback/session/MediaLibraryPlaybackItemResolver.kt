@@ -27,7 +27,7 @@ import re.muwmix.yuma.download.DownloadUtil
 import re.muwmix.yuma.extensions.toMediaItem
 import re.muwmix.yuma.models.PersistQueue
 import re.muwmix.yuma.playback.queue.PlaybackResumptionPlanner
-import re.muwmix.yuma.playback.queue.PersistedQueueFile
+import re.muwmix.yuma.playback.queue.QueuePersistenceStore
 import re.muwmix.yuma.playback.session.browse.MediaLibraryHomeBrowseResolver
 import re.muwmix.yuma.playback.session.browse.MediaLibraryPlaylistBrowseResolver
 import re.muwmix.yuma.playback.session.browse.MediaLibraryPlaylistSortHelper
@@ -95,7 +95,7 @@ internal class MediaLibraryPlaybackItemResolver
             }
 
         private fun readPersistentQueue(): PersistQueue? =
-            runCatching { PersistedQueueFile(context.filesDir).read() }.getOrNull()
+            runCatching { QueuePersistenceStore.readQueueWithPosition(context.filesDir) }.getOrNull()
 
         fun onSetMediaItems(
             mediaSession: MediaSession,

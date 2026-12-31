@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import re.muwmix.yuma.db.MusicDatabase
+import re.muwmix.yuma.db.entities.AlbumWithSongs
 import re.muwmix.yuma.extensions.filterBlockedArtists
 import re.muwmix.yuma.innertube.YouTube
 import re.muwmix.yuma.innertube.models.AlbumItem
@@ -38,7 +39,7 @@ sealed interface AlbumUiState {
     ) : AlbumUiState
 }
 
-private sealed interface FetchState {
+internal sealed interface FetchState {
     data object Pending : FetchState
 
     data object Success : FetchState
@@ -47,6 +48,18 @@ private sealed interface FetchState {
         val isNotFound: Boolean = false,
     ) : FetchState
 }
+
+/** Sem músicas, a tela só carrega enquanto a busca está em andamento: falha e resposta vazia têm estado próprio. */
+internal fun albumUiStateOf(
+    album: AlbumWithSongs?,
+    fetch: FetchState,
+): AlbumUiState =
+    when {
+        !album?.songs.isNullOrEmpty() -> AlbumUiState.Content
+        fetch is FetchState.Failed -> AlbumUiState.Error(fetch.isNotFound)
+        fetch is FetchState.Success && album != null -> AlbumUiState.Empty
+        else -> AlbumUiState.Loading
+    }
 
 @HiltViewModel
 class AlbumViewModel
@@ -75,16 +88,8 @@ class AlbumViewModel
         private val _fetchState = MutableStateFlow<FetchState>(FetchState.Pending)
 
         val uiState: StateFlow<AlbumUiState> =
-            combine(albumWithSongs, _fetchState) { data, fetch ->
-                when {
-                    data != null && data.songs.isNotEmpty() -> AlbumUiState.Content
-                    fetch is FetchState.Pending -> AlbumUiState.Loading
-                    fetch is FetchState.Failed && data == null -> AlbumUiState.Error(fetch.isNotFound)
-                    fetch is FetchState.Success && data != null && data.songs.isEmpty() -> AlbumUiState.Empty
-                    fetch is FetchState.Failed && data != null && data.songs.isNotEmpty() -> AlbumUiState.Content
-                    else -> AlbumUiState.Loading
-                }
-            }.stateIn(viewModelScope, SharingStarted.Eagerly, AlbumUiState.Loading)
+            combine(albumWithSongs, _fetchState, ::albumUiStateOf)
+                .stateIn(viewModelScope, SharingStarted.Eagerly, AlbumUiState.Loading)
 
         init {
             retry()

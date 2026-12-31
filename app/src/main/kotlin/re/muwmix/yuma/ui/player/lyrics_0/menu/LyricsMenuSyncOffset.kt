@@ -73,7 +73,7 @@ internal fun LyricsMenuSyncOffset(
         )
         Text(
             text = stringResource(R.string.lyrics_offset_output_hint),
-            color = Color.White.copy(alpha = 0.6f),
+            color = Color.White.copy(alpha = 0.7f),
             fontSize = 12.sp,
             fontFamily = font,
             modifier = Modifier.padding(start = 4.dp, top = 8.dp)
@@ -148,8 +148,8 @@ private fun OffsetSlider(
         )
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("-1s", color = Color.White.copy(alpha = 0.5f), fontSize = 12.sp, fontFamily = font)
-            Text("+1s", color = Color.White.copy(alpha = 0.5f), fontSize = 12.sp, fontFamily = font)
+            Text("-1s", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, fontFamily = font)
+            Text("+1s", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, fontFamily = font)
         }
     }
 }

@@ -157,8 +157,6 @@
     <string name="enable_dynamic_theme">Bật giao diện động</string>
     <string name="random_theme_on_startup">Chủ đề ngẫu nhiên khi khởi động</string>
     <string name="random_theme_on_startup_desc">Áp dụng bảng màu ngẫu nhiên mỗi khi app khởi động</string>
-    <string name="color_palette">Bảng màu</string>
-    <string name="customize_theme_colors">Chọn màu giao diện ứng dụng của bạn</string>
     <string name="dark_theme">Giao diện tối</string>
     <string name="dark_theme_on">Bật</string>
     <string name="dark_theme_off">Tắt</string>
@@ -840,5 +838,5 @@
     <string name="about_license_unknown">Giấy phép không xác định</string>
     <string name="about_position_developers">Nhà phát triển | Nhóm</string>
     <string name="low_data_mode_description">Giảm sử dụng dữ liệu di động bằng cách sử dụng luồng chất lượng thấp và tắt bộ nhớ đệm phát lại, canvas và tải trước lời bài hát nền trên mạng có đồng hồ</string>
-    <string name="backup_category_account_desc">Thông tin đăng nhập YouTube, Spotify, Last.fm, Discord và proxy</string>
+    <string name="backup_category_account_desc">Thông tin đăng nhập YouTube, Spotify, Qobuz, AI và proxy</string>
 </resources>

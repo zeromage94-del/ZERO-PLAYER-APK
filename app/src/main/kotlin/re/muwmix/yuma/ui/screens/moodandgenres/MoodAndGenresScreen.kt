@@ -26,6 +26,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import re.muwmix.yuma.LocalPlayerAwareWindowInsets
 import re.muwmix.yuma.R
 import re.muwmix.yuma.ui.component.NavigationTitle
+import re.muwmix.yuma.ui.component.ZeroStateAction
+import re.muwmix.yuma.ui.component.ZeroStateKind
+import re.muwmix.yuma.ui.component.ZeroStatePanel
 import re.muwmix.yuma.ui.navigation.buildYouTubeBrowseRoute
 import re.muwmix.yuma.ui.screens.moodandgenres.MOOD_GENRES_HEADER_KEY
 import re.muwmix.yuma.ui.screens.moodandgenres.moodAndGenresSection
@@ -38,6 +41,7 @@ fun MoodAndGenresScreen(
     viewModel: MoodAndGenresViewModel = hiltViewModel(),
 ) {
     val moodAndGenres by viewModel.moodAndGenres.collectAsStateWithLifecycle()
+    val hasFailed by viewModel.hasFailed.collectAsStateWithLifecycle()
     val gridState = rememberLazyGridState()
     val density = LocalDensity.current
     val windowInsets = LocalPlayerAwareWindowInsets.current
@@ -73,6 +77,22 @@ fun MoodAndGenresScreen(
                 title = stringResource(R.string.mood_and_genres),
                 modifier = Modifier.animateItem(),
             )
+        }
+
+        if (hasFailed && moodAndGenres == null) {
+            item(
+                key = MOOD_GENRES_ERROR_KEY,
+                span = { GridItemSpan(maxLineSpan) },
+            ) {
+                ZeroStatePanel(
+                    title = stringResource(R.string.mood_and_genres_unavailable_title),
+                    iconRes = R.drawable.error,
+                    message = stringResource(R.string.new_releases_unavailable_desc),
+                    kind = ZeroStateKind.Error,
+                    action = ZeroStateAction(stringResource(R.string.retry), onClick = viewModel::retry),
+                )
+            }
+            return@LazyVerticalGrid
         }
 
         moodAndGenresSection(

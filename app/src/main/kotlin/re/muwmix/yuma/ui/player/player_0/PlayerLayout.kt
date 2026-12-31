@@ -29,6 +29,8 @@ fun PlayerLayout(
     controls: @Composable () -> Unit,
     inlineLyrics: @Composable () -> Unit = {},
     isWide: Boolean = false,
+    /** Em pé: os controles chegaram ao limite de altura e precisam rolar. */
+    onControlsOverflow: (Boolean) -> Unit = {},
 ) {
     Layout(
         content = {
@@ -84,15 +86,17 @@ fun PlayerLayout(
             val toolbarH = toolbarPlaceable.height
 
             // ── 2. Measure controls (allow widthIn inside child to work) ───────
+            val controlsMaxH = uprightControlsMaxHeight(maxH, toolbarH, MinCoverSide.roundToPx())
             val controlsPlaceable = controlsMeasurable.measure(
                 Constraints(
                     minWidth  = 0,
                     maxWidth  = minOf(maxW, maxControlsW),
                     minHeight = 0,
-                    maxHeight = (maxH - toolbarH).coerceAtLeast(0)
+                    maxHeight = controlsMaxH
                 )
             )
             val controlsH = controlsPlaceable.height
+            onControlsOverflow(controlsH >= controlsMaxH)
 
             // ── 3. Space left for the cover ───────────────────────────────────
             val availableCoverH = (maxH - toolbarH - controlsH).coerceAtLeast(0)
@@ -134,6 +138,18 @@ fun PlayerLayout(
         }
     )
 }
+
+/**
+ * Altura máxima dos controles com o celular em pé. Com letra muito grande ou na tela dividida eles tomavam a
+ * tela inteira e a capa sumia: agora sobra [minCover] para ela, ou um quarto da tela quando ela é bem baixa.
+ */
+internal fun uprightControlsMaxHeight(
+    maxHeight: Int,
+    toolbarHeight: Int,
+    minCover: Int,
+): Int = (maxHeight - toolbarHeight - minOf(minCover, maxHeight / 4)).coerceAtLeast(0)
+
+private val MinCoverSide = 120.dp
 
 /** Em tablet os controles não se esticam pela tela inteira. */
 private val MaxControlsWidth = 520.dp

@@ -330,10 +330,10 @@ fun AudioLabScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 val deviceTargets = listOf(
-                    AudioSignalPathState.OutputDeviceKind.USB_DAC to "USB DAC",
-                    AudioSignalPathState.OutputDeviceKind.BLUETOOTH to "Bluetooth",
-                    AudioSignalPathState.OutputDeviceKind.WIRED to "Com fio",
-                    AudioSignalPathState.OutputDeviceKind.SPEAKER to "Alto-falante",
+                    AudioSignalPathState.OutputDeviceKind.USB_DAC to stringResource(R.string.signal_path_device_usb),
+                    AudioSignalPathState.OutputDeviceKind.BLUETOOTH to stringResource(R.string.signal_path_device_bluetooth),
+                    AudioSignalPathState.OutputDeviceKind.WIRED to stringResource(R.string.signal_path_device_wired),
+                    AudioSignalPathState.OutputDeviceKind.SPEAKER to stringResource(R.string.signal_path_device_speaker),
                 )
                 deviceTargets.forEach { (kind, label) ->
                     val currentMode = deviceProfiles.modeFor(kind)

@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
@@ -143,6 +144,7 @@ internal fun FullPlayerControlsGroup(
     rootCoordinates: LayoutCoordinates? = null,
     onBadgeClick: () -> Unit = {},
     isWide: Boolean = false,
+    isScrollable: Boolean = isWide,
 ) {
     val isCompact = isWide && isShortPlayer()
     val density = LocalDensity.current
@@ -197,9 +199,14 @@ internal fun FullPlayerControlsGroup(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .wrapContentHeight()
-            // Com letra muito grande os controles podem não caber na altura do celular deitado.
-            .then(if (isWide) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+            // Com letra muito grande os controles podem não caber na altura da tela.
+            .then(
+                if (isScrollable) {
+                    Modifier.verticalScroll(rememberScrollState())
+                } else {
+                    Modifier.wrapContentHeight(align = Alignment.Top, unbounded = true)
+                },
+            )
             .padding(horizontal = SettingsDimensions.PlayerControlsHorizontalPadding)
             .widthIn(max = 420.dp)
             .offset { IntOffset(x = 0, y = controlsOffsetY().roundToPx()) }

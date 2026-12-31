@@ -7,6 +7,7 @@
 package re.muwmix.yuma.playback.queue
 
 import androidx.annotation.OptIn
+import androidx.annotation.StringRes
 import kotlin.coroutines.cancellation.CancellationException
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -21,6 +22,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import re.muwmix.yuma.R
 import re.muwmix.yuma.car.CarVoiceCommand
 import re.muwmix.yuma.car.CarVoiceCommandParser
 import re.muwmix.yuma.constants.AutoDownloadOnLikeKey
@@ -90,6 +92,7 @@ internal class QueueLibraryToggles(
         fun isShuffleModeEnabled(): Boolean
         fun seekToDefaultPosition(index: Int)
         fun setPlayWhenReady(playWhenReady: Boolean)
+        fun getText(@StringRes id: Int, vararg args: Any): String
     }
 
     private val toggleLikeMutex = Mutex()
@@ -109,27 +112,27 @@ internal class QueueLibraryToggles(
             when (parsed) {
                 CarVoiceCommand.Pause -> {
                     delegate.setPlayWhenReady(false)
-                    onFeedback?.invoke("Pausado")
+                    onFeedback?.invoke(delegate.getText(R.string.car_voice_feedback_paused))
                     return
                 }
                 CarVoiceCommand.Resume -> {
                     delegate.setPlayWhenReady(true)
-                    onFeedback?.invoke("Continuando reprodução")
+                    onFeedback?.invoke(delegate.getText(R.string.car_voice_feedback_resumed))
                     return
                 }
                 CarVoiceCommand.Like -> {
                     toggleLike()
-                    onFeedback?.invoke("Curtida alternada")
+                    onFeedback?.invoke(delegate.getText(R.string.car_voice_feedback_liked))
                     return
                 }
                 CarVoiceCommand.StartRadio -> {
                     delegate.startRadioFromVoice()
-                    onFeedback?.invoke("Iniciando rádio…")
+                    onFeedback?.invoke(delegate.getText(R.string.car_voice_feedback_radio))
                     return
                 }
                 CarVoiceCommand.DownloadCurrent -> {
                     val status = delegate.downloadCurrentSongInFlac()
-                    onFeedback?.invoke(status ?: "Nenhuma música tocando para baixar")
+                    onFeedback?.invoke(status ?: delegate.getText(R.string.car_voice_feedback_nothing_to_download))
                     return
                 }
                 CarVoiceCommand.Next,
@@ -154,7 +157,7 @@ internal class QueueLibraryToggles(
                     delegate.resolveVoiceMediaItems(trimmed)
                 }
             if (mediaItems.isEmpty()) {
-                onFeedback?.invoke("Nada encontrado para \"$displayQuery\"")
+                onFeedback?.invoke(delegate.getText(R.string.car_voice_feedback_not_found, displayQuery))
                 return@launch
             }
             val first = mediaItems.first()
@@ -164,13 +167,13 @@ internal class QueueLibraryToggles(
             val isLocal = first.mediaId.isLocalMediaId()
             if (playCmd?.playNext == true) {
                 delegate.playNextVoiceItems(listOf(first))
-                onFeedback?.invoke("Na fila: $label")
+                onFeedback?.invoke(delegate.getText(R.string.car_voice_feedback_queued, label))
             } else if (playlistCmd != null) {
                 delegate.playQueue(ListQueue(title = playlistCmd.query, items = mediaItems))
-                onFeedback?.invoke("Playlist · ${playlistCmd.query} (${mediaItems.size} faixas)")
+                onFeedback?.invoke(delegate.getText(R.string.car_voice_feedback_playlist, playlistCmd.query, mediaItems.size))
             } else if (albumCmd != null) {
                 delegate.playQueue(ListQueue(title = albumCmd.query, items = mediaItems))
-                onFeedback?.invoke("Álbum · ${albumCmd.query} (${mediaItems.size} faixas)")
+                onFeedback?.invoke(delegate.getText(R.string.car_voice_feedback_album, albumCmd.query, mediaItems.size))
             } else {
                 delegate.playQueue(ListQueue(items = mediaItems))
                 val sourceTag = if (isLocal) "Download FLAC" else "YouTube"

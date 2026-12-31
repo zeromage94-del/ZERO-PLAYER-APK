@@ -76,6 +76,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        playerViewModel.progressTicker.onScreenVisible(true)
         musicServiceBinding.onStart()
         downloadUtil.resumeWaitingDownloads()
     }
@@ -86,6 +87,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        playerViewModel.progressTicker.onScreenVisible(false)
         musicServiceBinding.onStop()
         super.onStop()
     }

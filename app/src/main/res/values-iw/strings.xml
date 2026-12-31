@@ -65,7 +65,6 @@
     <string name="storage">אחסון</string>
     <string name="eq_output_gain">הגבר פלט</string>
     <string name="device_volume_zero_playback_paused">ההפעלה מושהית מכיוון שעוצמת הקול של המכשיר היא 0. הגבירו את עוצמת הקול כדי לחדש.</string>
-    <string name="color_palette">פלטת צבעים</string>
     <string name="save">שמירה</string>
     <string name="downloaded_songs">שירים שהורדו</string>
     <string name="ip_rotation_loading">טוען רשימת פרוקסים</string>
@@ -183,7 +182,6 @@
     <string name="test_proxy_connection">בדיקת חיבור הפרוקסי</string>
     <string name="action_download">הורדה</string>
     <string name="add_to_queue">הוסף לתור</string>
-    <string name="customize_theme_colors">בחר את צבעי ערכת הנושא של האפליקציה</string>
     <string name="eq_save_profile">שמירת פרופיל</string>
     <string name="undo">בטל</string>
     <string name="remove_from_history">הסר מההיסטוריה</string>

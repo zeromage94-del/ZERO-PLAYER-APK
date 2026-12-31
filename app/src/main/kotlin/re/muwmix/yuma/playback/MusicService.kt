@@ -99,6 +99,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -129,7 +130,6 @@ import re.muwmix.yuma.constants.CarEqAutoEnabledKey
 import re.muwmix.yuma.constants.CarEqDefaultProfileKey
 import re.muwmix.yuma.constants.CarEqDeviceMapJsonKey
 import re.muwmix.yuma.constants.HiFiResamplerKey
-import re.muwmix.yuma.constants.HiResOutputKey
 import re.muwmix.yuma.constants.SleepTimerFadeKey
 import re.muwmix.yuma.constants.PlaybackSource
 import re.muwmix.yuma.constants.PlayerStreamClient
@@ -140,7 +140,6 @@ import re.muwmix.yuma.constants.PureSoundAppliedKey
 import re.muwmix.yuma.constants.PureSoundKey
 import re.muwmix.yuma.playback.audio.PureSound
 import re.muwmix.yuma.playback.audio.applyPureSound
-import re.muwmix.yuma.constants.TransitionModeKey
 import re.muwmix.yuma.constants.ScreenOffVolumeSkipKey
 import re.muwmix.yuma.constants.UsbPassthroughKey
 import re.muwmix.yuma.playback.session.ScreenOffVolumeKeys
@@ -173,7 +172,10 @@ import re.muwmix.yuma.playback.audio.pass.AudioPass
 import re.muwmix.yuma.playback.audio.pass.LabSound
 import re.muwmix.yuma.playback.audio.pass.PassBlocker
 import re.muwmix.yuma.playback.audio.pass.PassBlockersBefore
+import re.muwmix.yuma.playback.audio.pass.SilencedByOutput
 import re.muwmix.yuma.playback.audio.pass.clearPassBlockers
+import re.muwmix.yuma.playback.audio.pass.enterPureOutput
+import re.muwmix.yuma.playback.audio.pass.leavePureOutput
 import re.muwmix.yuma.playback.audio.pass.passBlockersOf
 import re.muwmix.yuma.playback.audio.pass.restorePassBlockers
 import re.muwmix.yuma.playback.crossfade.isFullyCached
@@ -282,7 +284,8 @@ class MusicService :
     }
 
     fun clearPassBlockers() {
-        val lab = audioLabStore
+        // Lido antes de limpar: a gravação roda depois, e guardaria o equalizador já desligado.
+        val lab = audioLabStore.ownState
         val volume = playerVolume.value
         scope.launch {
             dataStore.edit { prefs ->
@@ -330,6 +333,7 @@ class MusicService :
     /** Aplica o som puro uma vez nas instalações que já existiam e mantém o interruptor honesto. */
     private fun observePureSound() {
         scope.launch {
+            audioLabStore.awaitState()
             val prefs = dataStore.data.first()
             if (prefs[PureSoundAppliedKey] != true && (prefs[PureSoundKey] ?: DefaultPureSound)) {
                 setPureSound(true)
@@ -1010,29 +1014,30 @@ class MusicService :
 
     /**
      * Perfil por dispositivo (Áudio Lab): ao entrar numa saída marcada como PURE_AUDIO (padrão: USB DAC),
-     * desliga efeitos, normalização e transições — com a tela do Áudio Lab aberta ou não.
+     * desliga efeitos, normalização e transições — com a tela do Áudio Lab aberta ou não — e devolve tudo ao sair.
      * Só reage à troca de saída/perfil; o que o usuário religar depois naquela saída é respeitado.
      */
     private fun observeDeviceAudioProfiles() {
         combine(
-            audioSignalPath.map { it.output.deviceKind }.distinctUntilChanged(),
+            // Lista vazia: as saídas ainda não foram lidas, e tratá-la como alto-falante devolveria os efeitos cedo demais.
+            audioOutputs.devices.filter { it.isNotEmpty() }
+                .map { devices -> outputDeviceKindOf(devices.firstOrNull { it.isActive }?.kind) }
+                .distinctUntilChanged(),
             dataStore.data.map { it[re.muwmix.yuma.constants.DeviceAudioProfilesKey].orEmpty() }.distinctUntilChanged(),
         ) { kind, raw ->
             re.muwmix.yuma.playback.audio.DeviceAudioProfileMap.parse(raw).modeFor(kind) ==
                 re.muwmix.yuma.playback.audio.DeviceAudioProfileMode.PURE_AUDIO
         }.distinctUntilChanged()
             .collect(scope) { pure ->
-                if (!pure) return@collect
-                val lab = audioLabStore.state.value
-                if (lab.eq.enabled || lab.reverb.enabled || lab.loudness.enabled || lab.spatial.enabled || lab.spatial.mono || lab.eightD.enabled) {
-                    audioLabStore.resetAllFx()
-                }
-                dataStore.edit { prefs ->
-                    prefs[HiResOutputKey] = true
-                    prefs[AudioNormalizationKey] = false
-                    prefs[re.muwmix.yuma.constants.CrossfadeEnabledKey] = false
-                    prefs[re.muwmix.yuma.constants.AutomixEnabledKey] = false
-                    prefs[TransitionModeKey] = TransitionMode.OFF.name
+                audioLabStore.awaitState()
+                if (pure) {
+                    val lab = audioLabStore.ownState
+                    dataStore.edit { it.enterPureOutput(lab) }
+                    audioLabStore.clearPassBlockers()
+                } else {
+                    var silenced: SilencedByOutput? = null
+                    dataStore.edit { silenced = it.leavePureOutput() }
+                    silenced?.let(audioLabStore::giveBack)
                 }
             }
     }
@@ -1114,11 +1119,12 @@ class MusicService :
         val dspFlow = combine(
             audioLabStore.state,
             audioLabStore.bypassed,
-            dataStore.data.map { it[AudioNormalizationKey] ?: false }.distinctUntilChanged(),
+            dataStore.data.map { (it[AudioNormalizationKey] ?: false) to it.activeSystemEffects().isNotEmpty() }
+                .distinctUntilChanged(),
             isMixing,
             playerVolume,
-        ) { labState, bypassed, normalizeAudio, mixing, volume ->
-            SignalDspTelemetry(labState, bypassed, normalizeAudio, mixing, volume)
+        ) { labState, bypassed, (normalizeAudio, systemEffects), mixing, volume ->
+            SignalDspTelemetry(labState, bypassed, normalizeAudio, systemEffects, mixing, volume)
         }
 
         combine(streamFlow, routeFlow, dspFlow) { stream, route, dsp ->
@@ -1238,6 +1244,11 @@ class MusicService :
             if (dsp.normalizeAudio && passStatus !is AudioPass.Status.Playing) {
                 add(AudioSignalPathState.DspProcessor.NORMALIZATION)
             }
+            // O equalizador do Áudio Lab e a saída exclusiva soltam os efeitos do Android.
+            val labEqActive = dsp.labState.eq.enabled && !dsp.bypassed
+            if (dsp.systemEffects && !labEqActive && passStatus !is AudioPass.Status.Playing) {
+                add(AudioSignalPathState.DspProcessor.SYSTEM_EFFECTS)
+            }
         }
         val dspStage = AudioSignalPathState.DspStage(
             activeProcessors = activeProcessors,
@@ -1245,13 +1256,7 @@ class MusicService :
         )
 
         val activeDevice = route.devices.firstOrNull { it.isActive }
-        val deviceKind = when (activeDevice?.kind) {
-            AudioOutputs.Kind.USB -> AudioSignalPathState.OutputDeviceKind.USB_DAC
-            AudioOutputs.Kind.WIRED -> AudioSignalPathState.OutputDeviceKind.WIRED
-            AudioOutputs.Kind.BLUETOOTH -> AudioSignalPathState.OutputDeviceKind.BLUETOOTH
-            AudioOutputs.Kind.HDMI -> AudioSignalPathState.OutputDeviceKind.HDMI
-            AudioOutputs.Kind.PHONE, null -> AudioSignalPathState.OutputDeviceKind.SPEAKER
-        }
+        val deviceKind = outputDeviceKindOf(activeDevice?.kind)
         val deviceName = when (passStatus) {
             is AudioPass.Status.Playing -> passStatus.device
             else -> activeDevice?.name?.takeIf { it.isNotBlank() } ?: mixer?.deviceName.orEmpty()
@@ -1322,6 +1327,7 @@ class MusicService :
         val labState: re.muwmix.yuma.audiodsp.AudioLabState,
         val bypassed: Boolean,
         val normalizeAudio: Boolean,
+        val systemEffects: Boolean,
         val mixing: Boolean,
         val playerVolume: Float,
     )

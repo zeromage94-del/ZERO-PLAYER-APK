@@ -102,7 +102,7 @@ internal fun YouTubePlaylistDownloadSection(
                             name = playlist.title,
                             loadSeeds = { loadFullYoutubePlaylistSeeds(playlist.id, songs) },
                             onLoadFailed = {
-                                Toast.makeText(context, "Não foi possível carregar a playlist", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, R.string.download_load_playlist_failed, Toast.LENGTH_SHORT).show()
                             },
                         )
                     },

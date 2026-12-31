@@ -20,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import re.muwmix.yuma.BuildConfig
 import re.muwmix.yuma.R
+import re.muwmix.yuma.ui.theme.zeroPalette
 
 @Composable
 internal fun VersionStamp(modifier: Modifier = Modifier) {
@@ -35,12 +36,12 @@ internal fun VersionStamp(modifier: Modifier = Modifier) {
             text = stringResource(R.string.app_name),
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.60f),
+            color = zeroPalette().text3,
         )
         Text(
             text = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.40f),
+            color = zeroPalette().text3,
         )
     }
 }

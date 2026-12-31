@@ -187,6 +187,7 @@ private fun MusicService.createPlaybackQueueManager(): PlaybackQueueManager {
                     false,
                 )
             }
+            override fun getText(id: Int, vararg args: Any): String = service.getString(id, *args)
             override fun downloadCurrentSongInFlac(): String? {
                 val meta = service.currentMediaMetadata.value ?: service.player.currentMetadata ?: return null
                 val song = service.currentSong.value

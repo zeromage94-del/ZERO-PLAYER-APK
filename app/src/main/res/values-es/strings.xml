@@ -139,8 +139,6 @@
     <string name="enable_dynamic_theme">Activar el tema dinámico</string>
     <string name="random_theme_on_startup">Tema aleatorio al inicio</string>
     <string name="random_theme_on_startup_desc">Aplicar paletas de colores aleatorias cada vez que la aplicación se inicie</string>
-    <string name="color_palette">Paleta de color</string>
-    <string name="customize_theme_colors">Elige los colores del tema de tu aplicación</string>
     <string name="pitch_mode_semitones_short">Semitono</string>
     <string name="pitch_mode_multiplier_short">Multiplicador</string>
     <string name="dark_theme">Tema oscuro</string>
@@ -688,10 +686,6 @@
     <string name="use_ai_translation">Usar traducción con IA</string>
     <string name="action_translate">Traducir</string>
     <string name="action_reset">Restablecer</string>
-    <string name="good_morning">Buenos días</string>
-    <string name="good_afternoon">Buenas tardes</string>
-    <string name="good_evening">Buenas noches</string>
-    <string name="good_night">Que tengas buena noche</string>
     <string name="release_open_failed">No se ha podido abrir la página de la versión</string>
     <string name="release_state_collapsed">Compactado</string>
     <string name="release_notes_section_other">Otros cambios</string>
@@ -1030,5 +1024,5 @@
     <string name="copy_reading">Leyendo lista de reproducción…</string>
     <string name="copy_writing">Guardando lista de reproducción…</string>
     <string name="low_data_mode_description">Reduce el consumo de datos móviles utilizando transmisiones de baja calidad y desactivando la caché de reproducción, el elemento «canvas» y la precarga de letras en segundo plano en redes con tarifa de datos limitada</string>
-    <string name="backup_category_account_desc">YouTube, Spotify, Last.fm, Libre.fm, Discord y credenciales de proxy</string>
+    <string name="backup_category_account_desc">Credenciales de YouTube, Spotify, Qobuz, IA y proxy</string>
 </resources>

@@ -103,6 +103,7 @@ import re.muwmix.yuma.ui.theme.groupTitle
 import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.ui.theme.yumaGlassCard
 import re.muwmix.yuma.ui.theme.yumaSegmentPosition
+import re.muwmix.yuma.ui.theme.zeroPalette
 import re.muwmix.yuma.utils.rememberEnumPreference
 import re.muwmix.yuma.utils.rememberPreference
 import java.util.Locale
@@ -1322,7 +1323,7 @@ private fun BlockersCard(
                     text = stringResource(blocker.label),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                    color = if (on) MaterialTheme.colorScheme.onSurface else zeroPalette().text3,
                 )
             }
         }

@@ -209,8 +209,6 @@
     <string name="font_preference_custom">حسب ضرورت</string>
     <string name="custom_font">حسب ضرورت فونٹ</string>
     <string name="custom_font_desc">.ttf فونٹ کا چناؤ کریں</string>
-    <string name="color_palette">تختہٴ مصور</string>
-    <string name="customize_theme_colors">اپنے ایپ کی رنگ بناوٹ کا چناؤ کریں</string>
     <string name="dark_theme">اندھیری بناوٹ</string>
     <string name="dark_theme_on">کھلی ہوئ</string>
     <string name="dark_theme_off">بند</string>

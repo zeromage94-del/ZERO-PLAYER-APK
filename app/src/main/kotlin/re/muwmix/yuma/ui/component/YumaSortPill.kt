@@ -26,7 +26,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -63,69 +62,80 @@ fun YumaSortPill(
         label = "yumaSortPillDirection",
     )
 
-    Row(
-        modifier = modifier
-            .height(40.dp)
-            .yumaGlassCard(shape = zeroPillShape())
-            .padding(start = 14.dp, end = if (showSortDirection) 4.dp else 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(
+    // A pílula continua com 40 dp; os 48 dp são só a área de toque.
+    Box(modifier = modifier.height(48.dp)) {
+        Box(
             modifier = Modifier
-                .fillMaxHeight()
-                .yumaClickable(
-                    pressedScale = 0.975f,
-                    onClick = onSortTypeClick,
-                )
-                .clip(zeroPillShape())
-                .padding(vertical = 4.dp),
+                .matchParentSize()
+                .padding(vertical = 4.dp)
+                .yumaGlassCard(shape = zeroPillShape()),
+        )
+        Row(
+            modifier = Modifier.fillMaxHeight(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(
-                text = sortTypeLabel,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-
-            Icon(
-                painter = painterResource(R.drawable.expand_more),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(14.dp),
-            )
-        }
-
-        if (showSortDirection) {
-            Box(
+            Row(
                 modifier = Modifier
-                    .size(32.dp)
-                    .yumaClickable(onClick = onSortDescendingToggle)
-                    .clip(zeroPillShape())
-                    .background(
-                        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f),
-                        shape = zeroPillShape(),
-                    ),
-                contentAlignment = Alignment.Center,
+                    .weight(1f, fill = false)
+                    .fillMaxHeight()
+                    .yumaClickable(
+                        pressedScale = 0.975f,
+                        onClick = onSortTypeClick,
+                    )
+                    .padding(start = 14.dp, end = if (showSortDirection) 0.dp else 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Icon(
-                    painter = painterResource(R.drawable.arrow_downward),
-                    contentDescription = stringResource(
-                        if (sortDescending) {
-                            R.string.sort_order_descending
-                        } else {
-                            R.string.sort_order_ascending
-                        },
-                    ),
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier
-                        .size(16.dp)
-                        .graphicsLayer { rotationZ = rotationState.value },
+                Text(
+                    text = sortTypeLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
+
+                Icon(
+                    painter = painterResource(R.drawable.expand_more),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(14.dp),
+                )
+            }
+
+            if (showSortDirection) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .yumaClickable(onClick = onSortDescendingToggle),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .background(
+                                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f),
+                                shape = zeroPillShape(),
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.arrow_downward),
+                            contentDescription = stringResource(
+                                if (sortDescending) {
+                                    R.string.sort_order_descending
+                                } else {
+                                    R.string.sort_order_ascending
+                                },
+                            ),
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier
+                                .size(16.dp)
+                                .graphicsLayer { rotationZ = rotationState.value },
+                        )
+                    }
+                }
             }
         }
     }
@@ -149,7 +159,7 @@ inline fun <reified T : Enum<T>> YumaSortHeader(
     }
     val showSortDirection = showDescending == true && allowDescending
 
-    Box(modifier = modifier.padding(vertical = 8.dp)) {
+    Box(modifier = modifier.padding(vertical = 4.dp)) {
         YumaSortPill(
             sortTypeLabel = stringResource(sortTypeText(sortType)),
             sortDescending = sortDescending,

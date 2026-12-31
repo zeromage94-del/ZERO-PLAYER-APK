@@ -131,8 +131,6 @@
     <string name="appearance">Görünüm</string>
     <string name="theme">Tema</string>
     <string name="enable_dynamic_theme">Dinamik temayı etkinleştir</string>
-    <string name="color_palette">Renk Paleti</string>
-    <string name="customize_theme_colors">Uygulamanızın tema renklerini seçin</string>
     <string name="dark_theme">Koyu tema</string>
     <string name="dark_theme_on">Açık</string>
     <string name="dark_theme_off">Kapalı</string>

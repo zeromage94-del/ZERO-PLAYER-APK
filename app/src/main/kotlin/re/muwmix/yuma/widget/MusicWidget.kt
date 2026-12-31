@@ -137,7 +137,7 @@ private fun MusicWidgetBar(
                         context = context,
                         showPreviousNext = showFullControls,
                         modifier = GlanceModifier,
-                        buttonModifier = GlanceModifier.size(44.dp),
+                        buttonModifier = GlanceModifier.size(48.dp),
                     )
                 }
             }

@@ -59,6 +59,8 @@ object DailyMixBuilder {
         artistsPerMix: Int = 6,
         day: LocalDate = LocalDate.now(),
         variation: Long = 0L,
+        mixTitle: (Int) -> String = { "Mix diário $it" },
+        favoritesTitle: (Int) -> String = { "Seus favoritos $it" },
     ): List<Mix<T>> {
         // artistas na ordem de preferência (quantas faixas do usuário aparecem)
         val trackCount = tracks.flatMap { it.artists.take(1) }
@@ -83,7 +85,7 @@ object DailyMixBuilder {
             } else {
                 // sem gêneros, junta artistas que costumam aparecer juntos: blocos por preferência
                 artistRank.groupsWithEnoughTracks(trackCount, artistsPerMix, minSize)
-                    .mapIndexed { i, chunk -> "Seus favoritos ${i + 1}" to chunk }
+                    .mapIndexed { i, chunk -> favoritesTitle(i + 1) to chunk }
             }
 
         val used = HashSet<String>()
@@ -114,7 +116,7 @@ object DailyMixBuilder {
             }
             val names = artists.take(3).filter { it.isNotBlank() }
             mixes += Mix(
-                title = "Mix diário ${mixes.size + 1}",
+                title = mixTitle(mixes.size + 1),
                 description = "$family • ${names.joinToString(", ")}",
                 family = family,
                 tracks = picked.shuffled(rng).map { it.payload },

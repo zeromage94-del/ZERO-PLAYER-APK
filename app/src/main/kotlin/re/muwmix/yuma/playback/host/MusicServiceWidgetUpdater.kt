@@ -94,15 +94,16 @@ internal class MusicServiceWidgetUpdater(
                 while (isActive && (player.isPlaying || (player.playWhenReady && player.playbackState == Player.STATE_BUFFERING))) {
                     delay(WIDGET_PROGRESS_INTERVAL_MS)
                     if (!player.isPlaying || player.duration <= 0) continue
+                    // Perguntar pelos widgets instalados vai ao sistema: com a tela apagada nem precisa.
+                    if (CarMode.isOpen.value || !isScreenOn()) continue
                     val progress = player.playbackProgress()
                     val worthIt =
-                        !CarMode.isOpen.value &&
-                            shouldPushWidgetProgress(
-                                installed = hasProgressWidget(),
-                                interactive = isScreenOn(),
-                                shown = shownProgress,
-                                current = progress,
-                            )
+                        shouldPushWidgetProgress(
+                            installed = hasProgressWidget(),
+                            interactive = true,
+                            shown = shownProgress,
+                            current = progress,
+                        )
                     // Outside this job: a pause cancels it, and must not stop an update half way.
                     if (worthIt) scope.launch(SilentHandler) { updates.exclusive { updateProgress(progress) } }
                 }
@@ -386,7 +387,7 @@ internal class MusicServiceWidgetUpdater(
      */
     private suspend fun loadCover(uri: Uri): WidgetCover? =
         withContext(Dispatchers.IO) {
-            val dest = File(service.cacheDir, "widget_art_${Integer.toHexString(uri.toString().hashCode())}.jpg")
+            val dest = File(service.cacheDir, "$WIDGET_ART_PREFIX${Integer.toHexString(uri.toString().hashCode())}.jpg")
             try {
                 when (uri.scheme) {
                     "content", "file" -> {
@@ -397,6 +398,7 @@ internal class MusicServiceWidgetUpdater(
 
                     "https", "http" -> {
                         if (dest.length() > 0L) {
+                            dest.setLastModified(System.currentTimeMillis())
                             return@withContext WidgetCover(dest, extractDominantColor(dest))
                         }
                         val request =
@@ -427,6 +429,7 @@ internal class MusicServiceWidgetUpdater(
         val part = File(parentFile, "$name.part")
         part.outputStream().use(write)
         if (!part.renameTo(this)) part.delete()
+        parentFile?.let(::pruneWidgetArt)
     }
 
     private suspend fun extractDominantColorFromBitmap(source: Bitmap): Int? =

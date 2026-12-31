@@ -16,6 +16,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import re.muwmix.yuma.R
 import re.muwmix.yuma.ai.AiServiceConfig
 import re.muwmix.yuma.ai.AiTask
 import re.muwmix.yuma.ai.AiTextService
@@ -131,6 +132,8 @@ class RefreshLibraryTopMixesUseCase
                     mixSize = TopMixSongsPerMix,
                     minSize = TopMixMinSongs,
                     variation = stamp,
+                    mixTitle = { context.getString(R.string.daily_mix_title, it) },
+                    favoritesTitle = { context.getString(R.string.daily_mix_favorites, it) },
                 ).mapIndexed { index, mix ->
                     GeneratedLibraryTopMix(
                         id = "daily_mix_${stamp}_$index",

@@ -14,12 +14,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import re.muwmix.yuma.constants.HistorySource
 import re.muwmix.yuma.db.MusicDatabase
+import re.muwmix.yuma.db.entities.EventWithSong
 import re.muwmix.yuma.innertube.YouTube
 import re.muwmix.yuma.innertube.pages.HistoryPage
 import re.muwmix.yuma.utils.reportException
@@ -39,39 +41,13 @@ class HistoryViewModel
         private val _remoteHistoryState = MutableStateFlow<RemoteHistoryUiState>(RemoteHistoryUiState.Loading)
         val remoteHistoryState: StateFlow<RemoteHistoryUiState> = _remoteHistoryState
 
-        private val today = LocalDate.now()
-        private val thisMonday = today.with(DayOfWeek.MONDAY)
-        private val lastMonday = thisMonday.minusDays(7)
-
         val events =
             database
                 .events()
-                .map { events ->
-                    events
-                        .groupBy {
-                            val date = it.event.timestamp.toLocalDate()
-                            val daysAgo = ChronoUnit.DAYS.between(date, today).toInt()
-                            when {
-                                daysAgo == 0 -> DateAgo.Today
-                                daysAgo == 1 -> DateAgo.Yesterday
-                                date >= thisMonday -> DateAgo.ThisWeek
-                                date >= lastMonday -> DateAgo.LastWeek
-                                else -> DateAgo.Other(date.withDayOfMonth(1))
-                            }
-                        }.toSortedMap(
-                            compareBy { dateAgo ->
-                                when (dateAgo) {
-                                    DateAgo.Today -> 0L
-                                    DateAgo.Yesterday -> 1L
-                                    DateAgo.ThisWeek -> 2L
-                                    DateAgo.LastWeek -> 3L
-                                    is DateAgo.Other -> ChronoUnit.DAYS.between(dateAgo.date, today)
-                                }
-                            },
-                        ).mapValues { entry ->
-                            entry.value.distinctBy { it.song.id }
-                        }
-                }.stateIn(viewModelScope, SharingStarted.Lazily, emptyMap())
+                // O histórico inteiro passa por aqui: agrupar na thread da tela travava a abertura.
+                .map { events -> groupHistoryByDate(events, LocalDate.now()) }
+                .flowOn(Dispatchers.Default)
+                .stateIn(viewModelScope, SharingStarted.Lazily, emptyMap())
 
         init {
             viewModelScope.launch {
@@ -166,6 +142,38 @@ class HistoryViewModel
             }
         }
     }
+
+internal fun groupHistoryByDate(
+    events: List<EventWithSong>,
+    today: LocalDate,
+): Map<DateAgo, List<EventWithSong>> {
+    val thisMonday = today.with(DayOfWeek.MONDAY)
+    val lastMonday = thisMonday.minusDays(7)
+    return events
+        .groupBy {
+            val date = it.event.timestamp.toLocalDate()
+            val daysAgo = ChronoUnit.DAYS.between(date, today).toInt()
+            when {
+                daysAgo == 0 -> DateAgo.Today
+                daysAgo == 1 -> DateAgo.Yesterday
+                date >= thisMonday -> DateAgo.ThisWeek
+                date >= lastMonday -> DateAgo.LastWeek
+                else -> DateAgo.Other(date.withDayOfMonth(1))
+            }
+        }.toSortedMap(
+            compareBy { dateAgo ->
+                when (dateAgo) {
+                    DateAgo.Today -> 0L
+                    DateAgo.Yesterday -> 1L
+                    DateAgo.ThisWeek -> 2L
+                    DateAgo.LastWeek -> 3L
+                    is DateAgo.Other -> ChronoUnit.DAYS.between(dateAgo.date, today)
+                }
+            },
+        ).mapValues { entry ->
+            entry.value.distinctBy { it.song.id }
+        }
+}
 
 sealed interface RemoteHistoryUiState {
     data object Loading : RemoteHistoryUiState

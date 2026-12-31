@@ -59,6 +59,9 @@ data class AudioSignalPathState(
         EIGHT_D,
         CROSSMIX,
         NORMALIZATION,
+
+        /** Equalizador do menu do player: efeitos do Android sobre a sessão de áudio. */
+        SYSTEM_EFFECTS,
     }
 
     @Immutable
@@ -85,6 +88,14 @@ data class AudioSignalPathState(
         val isFloat: Boolean = false,
         val isBitPerfect: Boolean = false,
     )
+}
+
+internal fun outputDeviceKindOf(kind: AudioOutputs.Kind?): AudioSignalPathState.OutputDeviceKind = when (kind) {
+    AudioOutputs.Kind.USB -> AudioSignalPathState.OutputDeviceKind.USB_DAC
+    AudioOutputs.Kind.WIRED -> AudioSignalPathState.OutputDeviceKind.WIRED
+    AudioOutputs.Kind.BLUETOOTH -> AudioSignalPathState.OutputDeviceKind.BLUETOOTH
+    AudioOutputs.Kind.HDMI -> AudioSignalPathState.OutputDeviceKind.HDMI
+    AudioOutputs.Kind.PHONE, null -> AudioSignalPathState.OutputDeviceKind.SPEAKER
 }
 
 /**

@@ -212,7 +212,8 @@ android {
     }
 
     androidResources {
-        generateLocaleConfig = true
+        // A lista de idiomas oferecidos é escrita à mão em res/xml/locales_config.xml.
+        generateLocaleConfig = false
     }
 
     packaging {

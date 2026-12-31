@@ -16,7 +16,9 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import re.muwmix.yuma.constants.HomeBackgroundStyle
+import re.muwmix.yuma.ui.main.LocalPlayerConnection
 import re.muwmix.yuma.ui.skin.ScrollPause
 import re.muwmix.yuma.ui.skin.SkinBackdrop
 import re.muwmix.yuma.ui.theme.LocalZeroSkin
@@ -48,8 +50,10 @@ fun ScreenBackground(
     // Os outros temas trazem o próprio fundo. No Zero, quem escolheu um fundo do Início fica com ele.
     val skin = LocalZeroSkin.current
     if (skin != null && (skin != ZeroSkin.ZERO || homeBackground.style == HomeBackgroundStyle.OFF)) {
+        val isPlaying = LocalPlayerConnection.current?.isPlaying?.collectAsStateWithLifecycle()?.value == true
         SkinBackdrop(
             skin = skin,
+            isPlaying = isPlaying,
             isHome = isHome && !isSplash,
             isSplash = isSplash,
             isObscured = isObscured,

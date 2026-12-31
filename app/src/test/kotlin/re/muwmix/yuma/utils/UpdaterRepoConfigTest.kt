@@ -1,6 +1,7 @@
 package re.muwmix.yuma.utils
 
-import re.muwmix.yuma.ui.screens.settings.UpdateContract
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -16,10 +17,33 @@ class UpdaterRepoConfigTest {
             "https://github.com/zeromage94-del/ZERO-PLAYER-APK/releases",
             Updater.StableReleaseBaseUrl,
         )
+    }
+
+    private fun assets(vararg names: String) =
+        JSONArray(names.map { JSONObject().put("name", it).put("browser_download_url", "https://example.test/$it") })
+
+    @Test
+    fun universalInstallPrefersTheApkOfTheDevice() {
+        assertEquals(listOf("arm64", "universal"), Updater.updateArchitectures("universal", listOf("arm64-v8a", "armeabi-v7a")))
+        assertEquals(listOf("universal"), Updater.updateArchitectures("universal", emptyList()))
+        assertEquals(listOf("armeabi", "universal"), Updater.updateArchitectures("armeabi", listOf("arm64-v8a")))
+    }
+
+    @Test
+    fun updateFallsBackToTheUniversalApk() {
+        val universal = "app-gms-mobile-universal-release.apk"
+        val arm64 = "app-gms-mobile-arm64-release.apk"
+        val order = listOf("arm64", "universal")
         assertEquals(
-            "https://github.com/zeromage94-del/ZERO-PLAYER-APK/releases",
-            UpdateContract.GITHUB_RELEASES_URL,
+            "https://example.test/$arm64",
+            Updater.findMatchingAssetDownloadUrl(assets("app-foss-mobile-arm64-release.apk", universal, arm64), architectures = order),
         )
+        assertEquals(
+            "https://example.test/$universal",
+            Updater.findMatchingAssetDownloadUrl(assets(universal), architectures = order),
+        )
+        // O APK de x86 não pode ser confundido com o de x86_64.
+        assertNull(Updater.findMatchingAssetDownloadUrl(assets("app-gms-mobile-x86_64-release.apk"), architectures = listOf("x86")))
     }
 
     @Test

@@ -23,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
@@ -229,7 +230,7 @@ fun CarSettings(navController: NavController) {
                         when (id) {
                             CarAudioProfiles.AUTO_DETECT_ID -> autoDetectLabel
                             CarAudioProfiles.OFF_ID -> offLabel
-                            else -> CarAudioProfiles.byId(id)?.displayName ?: autoDetectLabel
+                            else -> CarAudioProfiles.byId(id)?.localizedName(LocalResources.current) ?: autoDetectLabel
                         }
                     },
                     onValueSelected = onCarEqProfileChange,
@@ -299,15 +300,15 @@ fun CarSettings(navController: NavController) {
                             values = perDeviceOptions,
                             valueText = { id ->
                                 when (id) {
-                                    CarAudioProfiles.CUSTOM_SAVED_ID -> "${device.name} (Personalizado)"
+                                    CarAudioProfiles.CUSTOM_SAVED_ID -> stringResource(R.string.car_profile_custom, device.name)
                                     CarAudioProfiles.AUTO_DETECT_ID ->
                                         if (autoDetected != null) {
-                                            "$autoDetectLabel (${autoDetected.shortName})"
+                                            "$autoDetectLabel (${autoDetected.localizedShortName(LocalResources.current)})"
                                         } else {
                                             autoDetectLabel
                                         }
                                     CarAudioProfiles.OFF_ID -> offLabel
-                                    else -> CarAudioProfiles.byId(id)?.displayName ?: autoDetectLabel
+                                    else -> CarAudioProfiles.byId(id)?.localizedName(LocalResources.current) ?: autoDetectLabel
                                 }
                             },
                             onValueSelected = { picked ->

@@ -16,6 +16,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import re.muwmix.yuma.R
 import re.muwmix.yuma.constants.LikeSource
 import re.muwmix.yuma.db.MusicDatabase
 import re.muwmix.yuma.db.entities.Playlist
@@ -262,7 +263,14 @@ fun rememberOnlinePlaylistActions(
                     downloads = downloadUtil.downloads.value,
                     onConfirmRemove = onRequestRemoveDownloads,
                     onChooseFormat = {
-                        openPlaylistDownload(playlist, songs, downloadLauncher, coroutineScope, snackbarHostState)
+                        openPlaylistDownload(
+                            playlist = playlist,
+                            loadedSongs = songs,
+                            launcher = downloadLauncher,
+                            scope = coroutineScope,
+                            snackbarHostState = snackbarHostState,
+                            loadFailedMessage = context.getString(R.string.download_load_playlist_failed),
+                        )
                     },
                 )
             },
@@ -304,6 +312,7 @@ internal fun openPlaylistDownload(
     launcher: PlaylistDownloadLauncherState,
     scope: CoroutineScope,
     snackbarHostState: SnackbarHostState,
+    loadFailedMessage: String,
 ) {
     val current = playlist ?: return
     launcher.open(
@@ -312,7 +321,7 @@ internal fun openPlaylistDownload(
         name = current.title,
         loadSeeds = { loadFullYoutubePlaylistSeeds(current.id, loadedSongs) },
         onLoadFailed = {
-            scope.launch { snackbarHostState.showSnackbar("Não foi possível carregar a playlist") }
+            scope.launch { snackbarHostState.showSnackbar(loadFailedMessage) }
         },
     )
 }

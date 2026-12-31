@@ -155,7 +155,7 @@ internal fun LyricsMenuTranslate(
 
             Text(
                 text = stringResource(R.string.target_language_label),
-                color = Color.White.copy(alpha = 0.5f),
+                color = Color.White.copy(alpha = 0.7f),
                 fontSize = 12.sp,
                 modifier = Modifier.padding(bottom = 4.dp)
             )

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Idiomas oferecidos no seletor do Android: só os que têm pelo menos um terço dos textos traduzidos. Os outros abriam
+  o app quase todo em inglês. Hebraico, árabe e urdu ficam fora também porque o app não tem layout da direita para a
+  esquerda. As traduções continuam no app: para voltar a oferecer um idioma, basta acrescentar a linha.
+-->
+<locale-config xmlns:android="http://schemas.android.com/apk/res/android">
+    <locale android:name="en" />
+    <locale android:name="pt-BR" />
+    <locale android:name="it" />
+    <locale android:name="id-ID" />
+    <locale android:name="ru" />
+    <locale android:name="es" />
+    <locale android:name="ja" />
+    <locale android:name="fr" />
+    <locale android:name="vi" />
+    <locale android:name="ko" />
+    <locale android:name="de-DE" />
+</locale-config>

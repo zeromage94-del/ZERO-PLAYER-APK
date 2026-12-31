@@ -7,8 +7,6 @@ package re.muwmix.yuma.playback.audio.pass
 
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import io.mockk.every
-import io.mockk.mockk
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -19,11 +17,8 @@ import re.muwmix.yuma.constants.AutomixEnabledKey
 import re.muwmix.yuma.constants.CrossfadeEnabledKey
 import re.muwmix.yuma.constants.TransitionMode
 import re.muwmix.yuma.constants.TransitionModeKey
-import re.muwmix.yuma.playback.audio.AudioLabStore
 
 class PassBlockersTest {
-    private val store = mockk<AudioLabStore> { every { state } returns MutableStateFlow(AudioLabState()) }
-
     @Test
     fun `every transition mode blocks the pass, and only while it is on`() {
         TransitionMode.entries.forEach { mode ->
@@ -40,11 +35,28 @@ class PassBlockersTest {
     @Test
     fun `clearing turns the transition off and restoring brings the same one back`() {
         val prefs = mutablePreferencesOf(TransitionModeKey to TransitionMode.CROSSMIX.name)
-        val saved = Json.encodeToString(PassBlockersBefore.of(prefs, store, 1f))
+        val saved = Json.encodeToString(PassBlockersBefore.of(prefs, AudioLabState(), 1f))
         prefs.clearPassBlockers()
         assertEquals(emptySet<PassBlocker>(), passBlockersOf(prefs, LabSound(), 1f))
         prefs.restorePassBlockers(Json.decodeFromString<PassBlockersBefore>(saved))
         assertEquals(TransitionMode.CROSSMIX.name, prefs[TransitionModeKey])
+    }
+
+    @Test
+    fun `the record keeps the effects that were on before clearing`() {
+        val lab = AudioLabState().let {
+            it.copy(
+                eq = it.eq.copy(enabled = true),
+                reverb = it.reverb.copy(enabled = true),
+                spatial = it.spatial.copy(enabled = true, mono = true),
+            )
+        }
+        val before = PassBlockersBefore.of(mutablePreferencesOf(), lab, 0.5f)
+        assertEquals(
+            listOf(true, true, true, true, false, false),
+            listOf(before.eq, before.reverb, before.spatial, before.mono, before.loudness, before.eightD),
+        )
+        assertEquals(0.5f, before.playerVolume)
     }
 
     @Test

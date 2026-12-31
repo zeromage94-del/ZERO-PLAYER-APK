@@ -143,8 +143,6 @@
     <string name="enable_dynamic_theme">Aktifkan tema dinamis</string>
     <string name="random_theme_on_startup">Tema acak saat aplikasi dibuka</string>
     <string name="random_theme_on_startup_desc">Terapkan palet warna acak setiap kali aplikasi dibuka</string>
-    <string name="color_palette">Palet Warna</string>
-    <string name="customize_theme_colors">Pilih warna tema aplikasi Anda</string>
     <string name="dark_theme">Tema gelap</string>
     <string name="dark_theme_on">Aktif</string>
     <string name="dark_theme_off">Nonaktif</string>
@@ -678,10 +676,6 @@
     <string name="debug_share_logs">Bagikan Log</string>
     <string name="debug_restart">Mulai ulang</string>
     <string name="debug_close">Tutup</string>
-    <string name="good_morning">Selamat pagi</string>
-    <string name="good_afternoon">Selamat siang</string>
-    <string name="good_evening">Selamat malam</string>
-    <string name="good_night">Selamat beristirahat</string>
     <string name="marquee_enabled">Teks bergulir</string>
     <string name="marquee_enabled_desc">Aktifkan pengguliran otomatis untuk judul panjang</string>
     <string name="release_badge_latest">Terbaru</string>
@@ -1065,7 +1059,6 @@
     <string name="about_position_zion_huang">Pembuat InnerTune · Fondasi untuk Metrolist, Yuma, dan fork lainnya</string>
     <string name="about_content_desc_github">GitHub</string>
     <string name="about_content_desc_telegram">Telegram</string>
-    <string name="spotify_recently_played">Baru saja diputar</string>
     <string name="spotify_frequently_listened">Sering didengarkan</string>
     <string name="network_banner_offline">Tidak ada koneksi internet</string>
     <string name="network_banner_online">Kembali online</string>
@@ -1381,7 +1374,7 @@
     <string name="download_batch_failed_only">%1$d gagal</string>
     <string name="download_batch_mixed_counts">%1$d diunduh · %2$d gagal</string>
     <string name="low_data_mode_description">Mengurangi penggunaan data seluler dengan menggunakan streaming berkualitas rendah dan menonaktifkan cache pemutaran, kanvas, serta pramuat lirik latar belakang pada jaringan terukur</string>
-    <string name="backup_category_account_desc">Kredensial YouTube, Spotify, Last.fm, Libre.fm, Discord &amp; proksi</string>
+    <string name="backup_category_account_desc">Kredensial YouTube, Spotify, Qobuz, AI &amp; proksi</string>
     <string name="screen_orientation">Orientasi layar</string>
     <string name="screen_orientation_auto">Otomatis</string>
     <string name="screen_orientation_portrait">Potret</string>

@@ -133,8 +133,6 @@
     <string name="appearance">Aspetto</string>
     <string name="theme">Tema</string>
     <string name="enable_dynamic_theme">Abilita tema dinamico</string>
-    <string name="color_palette">Palette dei colori</string>
-    <string name="customize_theme_colors">Scegli i colori del tema dell\'app</string>
     <string name="dark_theme">Tema Scuro</string>
     <string name="dark_theme_on">Attivo</string>
     <string name="dark_theme_off">Spento</string>
@@ -686,10 +684,6 @@
     <string name="debug_share_logs">Condividi log</string>
     <string name="debug_restart">Riavvia</string>
     <string name="debug_close">Chiudi</string>
-    <string name="good_morning">Buongiorno</string>
-    <string name="good_afternoon">Buon pomeriggio</string>
-    <string name="good_evening">Buonasera</string>
-    <string name="good_night">Buonanotte</string>
     <string name="marquee_enabled">Testo scorrevole</string>
     <string name="marquee_enabled_desc">Abilita testo scorrevole per titoli lunghi</string>
     <string name="release_open_failed">Impossibile aprire la pagina</string>
@@ -1102,7 +1096,6 @@
     <string name="about_position_zion_huang">Creatore di InnerTune · Base per Metrolist, Yuma e altri fork</string>
     <string name="about_content_desc_github">GitHub</string>
     <string name="about_content_desc_telegram">Telegram</string>
-    <string name="spotify_recently_played">Ascoltati recentemente</string>
     <string name="spotify_frequently_listened">Ascoltati di frequente</string>
     <string name="content_desc_search">Cerca</string>
     <string name="content_desc_suggestions_available">Consigli disponibili</string>
@@ -1264,7 +1257,7 @@
     <string name="lyrics_show_translation">Traduzione</string>
     <string name="lyrics_show_translation_desc">Mostra traduzione sotto al testo.</string>
     <string name="low_data_mode_description">Riduce il consumo di dati mobili abbassando la qualità e disattivando la cache, i canvas e il precaricamento dei testi</string>
-    <string name="backup_category_account_desc">YouTube, Spotify, Last.fm, Discord e credenziali proxy</string>
+    <string name="backup_category_account_desc">Credenziali YouTube, Spotify, Qobuz, IA e proxy</string>
     <string name="show_inline_lyrics">Testo Inline</string>
     <string name="show_inline_lyrics_desc">Mostra il testo corrente sopra alla barra dei controlli</string>
     <string name="audiopass_bt_ldac_low">LDAC è impostato a %1$s. 990 kbps suonano meglio quando il telefono è vicino.</string>

@@ -128,7 +128,7 @@ internal fun WidgetQualityBadge(
             style =
                 TextStyle(
                     color = content,
-                    fontSize = 10.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                 ),
             maxLines = 1,

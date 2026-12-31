@@ -121,3 +121,17 @@ internal class WidgetCoverCache(
         return cover
     }
 }
+
+internal const val WIDGET_ART_PREFIX = "widget_art_"
+
+/** Uma capa por música tocada enchia o cache sem limite: ficam só as [keep] usadas por último. */
+internal fun pruneWidgetArt(
+    directory: File,
+    keep: Int = 48,
+) {
+    directory
+        .listFiles { file -> file.name.startsWith(WIDGET_ART_PREFIX) }
+        ?.sortedByDescending(File::lastModified)
+        ?.drop(keep)
+        ?.forEach { it.delete() }
+}

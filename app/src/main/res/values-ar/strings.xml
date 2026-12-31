@@ -143,8 +143,6 @@
     <string name="appearance">المظهر</string>
     <string name="theme">السمة</string>
     <string name="enable_dynamic_theme">تفعيل السمة الديناميكية</string>
-    <string name="color_palette">لوحة الألوان</string>
-    <string name="customize_theme_colors">اختر ألوان سمة التطبيق</string>
     <string name="dark_theme">السمة الداكنة</string>
     <string name="dark_theme_on">مفعل</string>
     <string name="dark_theme_off">معطل</string>

@@ -6,6 +6,7 @@
 
 package re.muwmix.yuma.playback.queue
 
+import androidx.annotation.StringRes
 import re.muwmix.yuma.playback.MusicService
 
 import androidx.annotation.OptIn
@@ -70,6 +71,7 @@ internal class PlaybackQueueManager(
         fun isCurrentSongLocal(): Boolean; fun isCurrentPlaybackItemLocal(metadata: MediaMetadata): Boolean
         fun getCurrentSong(): Song?; fun getCurrentMediaMetadata(): MediaMetadata?; fun downloadSong(song: SongEntity)
         fun downloadCurrentSongInFlac(): String? = null
+        fun getText(@StringRes id: Int, vararg args: Any): String
         suspend fun resolveVoiceMediaItems(query: String): List<MediaItem>
         fun triggerPagination(isPlaybackEnded: Boolean)
         fun isSuppressAutoPlayback(): Boolean
@@ -138,6 +140,7 @@ internal class PlaybackQueueManager(
         override fun getCurrentMediaMetadata() = delegate.getCurrentMediaMetadata()
         override fun downloadSong(song: SongEntity) = delegate.downloadSong(song)
         override fun downloadCurrentSongInFlac(): String? = delegate.downloadCurrentSongInFlac()
+        override fun getText(id: Int, vararg args: Any): String = delegate.getText(id, *args)
         override fun startRadioFromVoice() = this@PlaybackQueueManager.startRadioSeamlessly()
         override suspend fun resolveVoiceMediaItems(query: String) = delegate.resolveVoiceMediaItems(query)
         override fun isPlayWhenReady(): Boolean = delegate.isPlayWhenReady()

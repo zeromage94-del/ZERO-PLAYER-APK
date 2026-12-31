@@ -10,6 +10,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import re.muwmix.yuma.innertube.YouTube
 import re.muwmix.yuma.innertube.pages.MoodAndGenres
@@ -22,7 +24,15 @@ class MoodAndGenresViewModel
     constructor() : ViewModel() {
         val moodAndGenres = MutableStateFlow<List<MoodAndGenres.Item>?>(null)
 
+        private val _hasFailed = MutableStateFlow(false)
+        val hasFailed: StateFlow<Boolean> = _hasFailed.asStateFlow()
+
         init {
+            retry()
+        }
+
+        fun retry() {
+            _hasFailed.value = false
             viewModelScope.launch {
                 YouTube
                     .explore()
@@ -30,6 +40,7 @@ class MoodAndGenresViewModel
                         moodAndGenres.value = it.moodAndGenres
                     }.onFailure {
                         reportException(it)
+                        _hasFailed.value = true
                     }
             }
         }

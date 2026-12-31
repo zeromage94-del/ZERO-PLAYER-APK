@@ -45,6 +45,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -59,6 +61,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.semantics.Role
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -77,7 +80,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.flow.flowOf
 import re.muwmix.yuma.R
@@ -95,7 +97,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.unit.IntOffset
 import re.muwmix.yuma.ui.main.LocalDatabase
 import re.muwmix.yuma.ui.main.LocalPlayerConnection
-import re.muwmix.yuma.ui.theme.LocalArchiveTuneFontFamily
 import re.muwmix.yuma.ui.trackLink
 import re.muwmix.yuma.utils.makeTimeString
 import re.muwmix.yuma.utils.reportException
@@ -599,9 +600,8 @@ private fun MediaInfoCompactHeader(
             Text(
                 text = title,
                 color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 16.sp,
+                style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                fontFamily = LocalArchiveTuneFontFamily.current,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -612,8 +612,7 @@ private fun MediaInfoCompactHeader(
                 Text(
                     text = subtitle,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 13.sp,
-                    fontFamily = LocalArchiveTuneFontFamily.current,
+                    style = MaterialTheme.typography.bodyMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
@@ -665,9 +664,8 @@ private fun MediaInfoTonalChip(
             Text(
                 text = text,
                 color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.Medium,
-                fontFamily = LocalArchiveTuneFontFamily.current,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -712,11 +710,11 @@ private fun MediaInfoTabSelector(
                 shape = zeroShape(10.dp),
                 color = MaterialTheme.colorScheme.primaryContainer,
                 modifier = Modifier
-                    .size(width = tabWidth, height = 36.dp)
+                    .size(width = tabWidth, height = 48.dp)
                     .offset { IntOffset((tabWidth * indicatorOffset).roundToPx(), 0) },
             ) {}
 
-            Row(modifier = Modifier.fillMaxWidth()) {
+            Row(modifier = Modifier.fillMaxWidth().selectableGroup()) {
                 tabs.forEach { tab ->
                     val isSelected = selectedTab == tab
                     val tabInteraction = remember { MutableInteractionSource() }
@@ -724,11 +722,13 @@ private fun MediaInfoTabSelector(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height(36.dp)
+                            .height(48.dp)
                             .clip(zeroShape(10.dp))
-                            .clickable(
+                            .selectable(
+                                selected = isSelected,
                                 interactionSource = tabInteraction,
                                 indication = null,
+                                role = Role.Tab,
                             ) { onTabSelected(tab) },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -739,9 +739,8 @@ private fun MediaInfoTabSelector(
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             },
-                            fontSize = 13.sp,
+                            style = MaterialTheme.typography.bodyMedium,
                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                            fontFamily = LocalArchiveTuneFontFamily.current,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -780,15 +779,13 @@ private fun MediaInfoDetailList(
                         Text(
                             text = item.label,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 11.sp,
-                            fontFamily = LocalArchiveTuneFontFamily.current,
+                            style = MaterialTheme.typography.bodySmall,
                         )
                         Text(
                             text = item.value,
                             color = MaterialTheme.colorScheme.onSurface,
-                            fontSize = 14.sp,
+                            style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Medium,
-                            fontFamily = LocalArchiveTuneFontFamily.current,
                             maxLines = if (item.multiline) Int.MAX_VALUE else 2,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -838,13 +835,12 @@ private fun MediaInfoNarrativeCard(
                 Text(
                     text = title,
                     color = MaterialTheme.colorScheme.onSurface,
-                    fontSize = 14.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
-                    fontFamily = LocalArchiveTuneFontFamily.current,
                 )
                 IconButton(
                     onClick = onCopy,
-                    modifier = Modifier.size(32.dp),
+                    modifier = Modifier.size(48.dp),
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.copy),
@@ -858,9 +854,7 @@ private fun MediaInfoNarrativeCard(
             Text(
                 text = body,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 13.sp,
-                fontFamily = LocalArchiveTuneFontFamily.current,
-                lineHeight = 19.sp,
+                style = MaterialTheme.typography.bodyMedium,
             )
         }
     }
@@ -892,15 +886,13 @@ private fun MediaInfoMetricsGrid(metrics: List<MediaInfoMetric>) {
                             Text(
                                 text = stringResource(metric.labelRes),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontSize = 11.sp,
-                                fontFamily = LocalArchiveTuneFontFamily.current,
+                                style = MaterialTheme.typography.bodySmall,
                             )
                             Text(
                                 text = metric.value,
                                 color = MaterialTheme.colorScheme.onSurface,
-                                fontSize = 18.sp,
+                                style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
-                                fontFamily = LocalArchiveTuneFontFamily.current,
                             )
                         }
                     }
@@ -938,15 +930,13 @@ private fun MediaInfoPendingCard(
             Text(
                 text = title,
                 color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 14.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
-                fontFamily = LocalArchiveTuneFontFamily.current,
             )
             Text(
                 text = message,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 12.sp,
-                fontFamily = LocalArchiveTuneFontFamily.current,
+                style = MaterialTheme.typography.bodySmall,
             )
         }
     }
@@ -980,15 +970,13 @@ private fun MediaInfoErrorCard(
             Text(
                 text = title,
                 color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 14.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
-                fontFamily = LocalArchiveTuneFontFamily.current,
             )
             Text(
                 text = message,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 12.sp,
-                fontFamily = LocalArchiveTuneFontFamily.current,
+                style = MaterialTheme.typography.bodySmall,
             )
             if (retryText != null && onRetry != null) {
                 TextButton(onClick = onRetry) {
@@ -1000,7 +988,6 @@ private fun MediaInfoErrorCard(
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = retryText,
-                        fontFamily = LocalArchiveTuneFontFamily.current,
                     )
                 }
             }

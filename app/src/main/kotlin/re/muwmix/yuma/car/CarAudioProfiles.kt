@@ -1,5 +1,7 @@
 package re.muwmix.yuma.car
 
+import android.content.res.Resources
+import androidx.annotation.StringRes
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -7,6 +9,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
+import re.muwmix.yuma.R
 import re.muwmix.yuma.audiodsp.AudioLabEqPreset
 
 enum class AudioProfileCategory {
@@ -29,7 +32,14 @@ data class CarAudioProfile(
     val gainsDb: List<Float>,
     val autoMatchKeywords: List<String> = emptyList(),
     val category: AudioProfileCategory = AudioProfileCategory.CAR,
+    /** Nome traduzido, para os que não são só marca e modelo. */
+    @StringRes val nameRes: Int? = null,
+    @StringRes val shortNameRes: Int? = null,
 ) {
+    fun localizedName(resources: Resources): String = nameRes?.let(resources::getString) ?: displayName
+
+    fun localizedShortName(resources: Resources): String = shortNameRes?.let(resources::getString) ?: shortName
+
     fun toEqPreset(): AudioLabEqPreset =
         AudioLabEqPreset(
             id = "bt_$id",
@@ -61,6 +71,7 @@ object CarAudioProfiles {
 
     val BoseAuto = CarAudioProfile(
         id = "bose_auto",
+        nameRes = R.string.car_profile_bose,
         displayName = "Bose Automotivo",
         shortName = "Bose Auto",
         description = "Assinatura equilibrada para sistemas Bose automotivos: grave limpo, médios claros e agudos estendidos.",
@@ -72,6 +83,7 @@ object CarAudioProfiles {
 
     val JblAuto = CarAudioProfile(
         id = "jbl_auto",
+        nameRes = R.string.car_profile_jbl,
         displayName = "JBL Automotivo",
         shortName = "JBL Auto",
         description = "Suaviza pico em 4 kHz típico de tweeters JBL e mantém sub-grave encorpado na cabine.",
@@ -105,6 +117,8 @@ object CarAudioProfiles {
 
     val OemCabin = CarAudioProfile(
         id = "oem_cabin",
+        nameRes = R.string.car_profile_oem,
+        shortNameRes = R.string.car_profile_oem_short,
         displayName = "Som Original de Fábrica (Cabine)",
         shortName = "Cabine OEM",
         description = "Compensa ruído de rodagem, limpa o grave abafado das portas e dá definição a falantes originais.",
@@ -117,6 +131,7 @@ object CarAudioProfiles {
     // ── Perfis para Fones Bluetooth ─────────────────────────────────────
     val HuaweiFreeClip2 = CarAudioProfile(
         id = "huawei_freeclip_2",
+        nameRes = R.string.car_profile_freeclip_balanced,
         displayName = "Huawei FreeClip 2 · Punchy Equilibrado",
         shortName = "FreeClip 2",
         description = "Compensa a perda natural de sub-grave do design open-ear C-bridge (31–125 Hz) com pré-amp seguro (-4,5 dB) contra distorção, vocais nítidos e agudos suaves.",
@@ -129,6 +144,8 @@ object CarAudioProfiles {
 
     val HuaweiFreeClip2Vocal = CarAudioProfile(
         id = "huawei_freeclip_2_vocal",
+        nameRes = R.string.car_profile_freeclip_voice,
+        shortNameRes = R.string.car_profile_freeclip_voice_short,
         displayName = "Huawei FreeClip 2 · Voz & Podcast",
         shortName = "FreeClip Voz",
         description = "Reduz vento/estrondo externo no open-ear e projeta clareza de voz em podcasts, chamadas e acústicos.",
@@ -184,6 +201,8 @@ object CarAudioProfiles {
 
     val JblHeadphones = CarAudioProfile(
         id = "jbl_headphones",
+        nameRes = R.string.car_profile_jbl_headphones,
+        shortNameRes = R.string.car_profile_jbl_headphones_short,
         displayName = "JBL Tune / Live / Tour (Fones)",
         shortName = "JBL Fone",
         description = "Equilibra o JBL Pure Bass em 62–125 Hz para entregar graves firmes sem abafar os médios.",
@@ -206,6 +225,7 @@ object CarAudioProfiles {
 
     val OpenEarGeneric = CarAudioProfile(
         id = "open_ear_generic",
+        nameRes = R.string.car_profile_open_ear,
         displayName = "Fone Open-Ear / Clip Genérico",
         shortName = "Open-Ear",
         description = "Compensa perda acústica de graves em fones abertos (clip/condução aérea) com pré-amp seguro.",
@@ -217,6 +237,8 @@ object CarAudioProfiles {
 
     val PhoneSpeaker = CarAudioProfile(
         id = "phone_speaker",
+        nameRes = R.string.car_profile_phone_speaker,
+        shortNameRes = R.string.signal_path_device_speaker,
         displayName = "Alto-falante do Celular · Estéreo",
         shortName = "Alto-falante",
         description = "Encorpa médio-graves sem distorcer os micro-falantes do celular e abre clareza de voz.",

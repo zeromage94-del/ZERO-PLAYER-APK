@@ -146,8 +146,6 @@
     <string name="enable_dynamic_theme">Увімкнути динамічну тему</string>
     <string name="random_theme_on_startup">Випадкова тема при запуску</string>
     <string name="random_theme_on_startup_desc">Застосовувати випадкову палітру кольорів при кожному запуску програми</string>
-    <string name="color_palette">Палітра кольорів</string>
-    <string name="customize_theme_colors">Вибрати власну колірну тему застосунку</string>
     <string name="dark_theme">Темна тема</string>
     <string name="dark_theme_on">Увімкнено</string>
     <string name="dark_theme_off">Вимкнено</string>

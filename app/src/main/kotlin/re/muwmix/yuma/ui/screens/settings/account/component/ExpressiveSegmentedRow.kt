@@ -12,7 +12,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -23,6 +22,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -34,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -150,17 +152,17 @@ fun ExpressiveSegmentedRow(
                         shape = zeroShape(12.dp),
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
-                            .size(width = tabWidth, height = 36.dp)
+                            .size(width = tabWidth, height = 48.dp)
                             .offset { IntOffset((tabWidth * indicatorOffset).roundToPx(), 0) }
                     ) {}
 
-                    Row(modifier = Modifier.fillMaxWidth()) {
+                    Row(modifier = Modifier.fillMaxWidth().selectableGroup()) {
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(36.dp)
+                                .height(48.dp)
                                 .clip(zeroShape(12.dp))
-                                .clickable { onValueSelected(false) },
+                                .selectable(selected = !selectedValue, role = Role.RadioButton) { onValueSelected(false) },
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -178,9 +180,9 @@ fun ExpressiveSegmentedRow(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(36.dp)
+                                .height(48.dp)
                                 .clip(zeroShape(12.dp))
-                                .clickable { onValueSelected(true) },
+                                .selectable(selected = selectedValue, role = Role.RadioButton) { onValueSelected(true) },
                             contentAlignment = Alignment.Center
                         ) {
                             Text(

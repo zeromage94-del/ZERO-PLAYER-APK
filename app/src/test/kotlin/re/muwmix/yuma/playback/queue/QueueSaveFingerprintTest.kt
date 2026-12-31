@@ -40,4 +40,12 @@ class QueueSaveFingerprintTest {
         assertNotEquals(base, snapshot(ids = listOf("a", "b")).persistFingerprint())
         assertNotEquals(base, snapshot(playWhenReady = true).persistFingerprint())
     }
+
+    @Test
+    fun queueFingerprintIgnoresWhatGoesInThePlayerStateFile() {
+        val base = snapshot().queueFingerprint()
+        assertEquals(base, snapshot(position = 43_000L, playWhenReady = true).queueFingerprint())
+        assertNotEquals(base, snapshot(index = 2).queueFingerprint())
+        assertNotEquals(base, snapshot(ids = listOf("a", "c", "b")).queueFingerprint())
+    }
 }

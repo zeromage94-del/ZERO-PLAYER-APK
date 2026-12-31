@@ -217,7 +217,6 @@
     <string name="font_preference_custom">Personalizado</string>
     <string name="custom_font">Fonte personalizada</string>
     <string name="custom_font_desc">Escolha uma fonte .ttf</string>
-    <string name="color_palette">Paleta de cores</string>
     <string name="zero_palette_title">ZERO</string>
     <string name="zero_palette_subtitle">Preto profundo, grafite e dourado — a identidade do Zero Player</string>
     <string name="themes_and_colors">Temas e cores</string>
@@ -231,7 +230,6 @@
     <string name="theme_receiver_desc">Vidro preto e um mostrador que aponta a qualidade</string>
     <string name="theme_eclipse">Eclipse</string>
     <string name="theme_eclipse_desc">Preto total com luz na cor da capa</string>
-    <string name="customize_theme_colors">Escolha as cores do tema do app</string>
     <string name="dark_theme">Tema escuro</string>
     <string name="dark_theme_on">Ativado</string>
     <string name="dark_theme_off">Desativado</string>
@@ -577,7 +575,7 @@
     <string name="home_background_mesh">Tela</string>
     <string name="home_background_parallax_strength">Força do parallax</string>
     <string name="home_background_brightness">Brilho</string>
-    <string name="force_high_refresh_rate">Forças altas taxas de atualização</string>
+    <string name="force_high_refresh_rate">Forçar altas taxas de atualização</string>
     <string name="max_supported_refresh_rate">Máximo suportado %1$d Hz</string>
     <string name="settings_player_subtitle">Qualidade do áudio, mescla e equalizador</string>
     <string name="settings_section_account">Conta e integrações</string>
@@ -626,6 +624,7 @@
     <string name="local_songs_scan_included_folders_title">Pastas incluídas</string>
     <string name="local_songs_scan_included_folders_desc">Escanear apenas músicas armazenadas em pastas que correspondam a qualquer um destes caminhos.</string>
     <string name="local_songs_scan_included_folders_empty">Todas as pastas estão incluídas.</string>
+    <string name="remove_folder">Remover pasta</string>
     <string name="local_songs_scan_included_folders_add">Incluir pasta</string>
     <string name="local_songs_scan_folders_title">Pastas excluídas</string>
     <string name="local_songs_scan_folders_desc">Ignorar músicas armazenadas em pastas que correspondam a qualquer um destes caminhos.</string>
@@ -1170,10 +1169,6 @@
     <string name="action_reset">Redefinir</string>
     <string name="action_apply">Aplicar</string>
     <string name="voice_search">Busca por voz</string>
-    <string name="good_morning">Bom dia</string>
-    <string name="good_afternoon">Boa tarde</string>
-    <string name="good_evening">Boa noite</string>
-    <string name="good_night">Boa noite</string>
     <string name="settings_graphics_title">Gráficos e desempenho</string>
     <string name="settings_graphics_summary">Desfoque, fundos procedurais e taxa de atualização</string>
     <string name="settings_graphics_hud_title">Carga do aparelho e GPU</string>
@@ -1223,7 +1218,6 @@
     <string name="media_info_source">Fonte do arquivo</string>
     <string name="media_info_local_path">Caminho local</string>
     <string name="spotify_liked_songs">Músicas curtidas</string>
-    <string name="spotify_recently_played">Tocadas recentemente</string>
     <string name="spotify_frequently_listened">Ouvidas com frequência</string>
     <string name="content_desc_search">Buscar</string>
     <string name="content_desc_suggestions_available">Sugestões disponíveis</string>
@@ -1231,6 +1225,7 @@
     <string name="spoiler_revealed">Revelado</string>
     <string name="network_banner_offline">Sem conexão com a internet</string>
     <string name="network_banner_online">Conectado de novo</string>
+    <string name="mood_and_genres_unavailable_title">Humor e gêneros indisponíveis no momento</string>
     <string name="new_releases_unavailable_title">Lançamentos indisponíveis no momento</string>
     <string name="new_releases_unavailable_desc">O Zero Player não conseguiu carregar esta seção do YouTube Music. Tente mais tarde.</string>
     <string name="palette_picker_description">Escolha a cor base do app (usada quando a faixa não tem capa):</string>
@@ -1518,6 +1513,7 @@
     <string name="signal_path_dsp_eight_d">Áudio 8D</string>
     <string name="signal_path_dsp_crossmix">Crossmix / filtro DJ</string>
     <string name="signal_path_dsp_normalization">Normalização de volume</string>
+    <string name="signal_path_dsp_system_effects">Equalizador do player</string>
     <string name="signal_path_channels_mono">Mono</string>
     <string name="signal_path_channels_stereo">Estéreo</string>
     <string name="signal_path_channels_multi">%1$d canais</string>
@@ -1896,7 +1892,7 @@
     <string name="car_gesture_hint">Toque: voz · Deslize: trocar · Segure: curtir</string>
     <string name="car_bt_eq_section">Assinaturas Bluetooth (Carro e Fones)</string>
     <string name="car_bt_eq_auto_title">Equalizar automaticamente por Bluetooth</string>
-    <string name="car_bt_eq_auto_desc">Reconhece o carro (ex.: Sentra Bose) e fones Bluetooth (ex.: Huawei FreeClip 2, Galaxy Buds, Sony XM5), aplica a curva de 10 bandas e restaura seu EQ ao desconectar</string>
+    <string name="car_bt_eq_auto_desc">Reconhece o carro (ex.: Sentra Bose) e fones Bluetooth (ex.: Huawei FreeClip 2, Galaxy Buds, Sony XM5), aplica a curva de 10 bandas e restaura seu EQ ao desconectar. Não age com o Som puro ligado</string>
     <string name="car_bt_bind_device_title">Assinatura por dispositivo pareado</string>
     <string name="car_bt_bind_device_desc">Toque em um aparelho Bluetooth para fixar um perfil acústico (ou deixar em automático)</string>
     <string name="car_bt_speaker_device">Alto-falante do celular</string>
@@ -2033,7 +2029,6 @@
     <string name="content_desc_lock_playlist">Travar ordem da playlist</string>
     <string name="content_desc_unlock_playlist">Destravar ordem da playlist</string>
     <string name="content_desc_reorder_track">Reordenar faixa</string>
-    <string name="content_desc_back">Voltar</string>
     <string name="content_desc_open_signal_path">Detalhes do caminho de áudio</string>
     <string name="player_timer">Timer</string>
     <string name="player_downloaded">Baixada</string>
@@ -2153,4 +2148,26 @@
     <string name="service_action_turn_on">Ligar</string>
     <string name="service_action_activate">Ativar</string>
     <string name="service_action_renew">Renovar</string>
+    <string name="download_load_album_failed">Não foi possível carregar o álbum</string>
+    <string name="download_load_playlist_failed">Não foi possível carregar a playlist</string>
+    <string name="download_load_artist_failed">Não foi possível carregar as músicas do artista</string>
+    <string name="car_voice_feedback_nothing_to_download">Nenhuma música tocando para baixar</string>
+    <string name="car_voice_feedback_not_found">Nada encontrado para \"%1$s\"</string>
+    <string name="car_voice_feedback_queued">Na fila: %1$s</string>
+    <string name="car_voice_feedback_playlist">Playlist · %1$s (%2$d)</string>
+    <string name="car_voice_feedback_album">Álbum · %1$s (%2$d)</string>
+    <string name="daily_mix_title">Mix diário %1$d</string>
+    <string name="daily_mix_favorites">Seus favoritos %1$d</string>
+    <string name="car_profile_bose">Bose Automotivo</string>
+    <string name="car_profile_jbl">JBL Automotivo</string>
+    <string name="car_profile_oem">Som Original de Fábrica (Cabine)</string>
+    <string name="car_profile_oem_short">Cabine OEM</string>
+    <string name="car_profile_freeclip_balanced">Huawei FreeClip 2 · Punchy Equilibrado</string>
+    <string name="car_profile_freeclip_voice">Huawei FreeClip 2 · Voz &amp; Podcast</string>
+    <string name="car_profile_freeclip_voice_short">FreeClip Voz</string>
+    <string name="car_profile_jbl_headphones">JBL Tune / Live / Tour (Fones)</string>
+    <string name="car_profile_jbl_headphones_short">JBL Fone</string>
+    <string name="car_profile_open_ear">Fone Open-Ear / Clip Genérico</string>
+    <string name="car_profile_phone_speaker">Alto-falante do Celular · Estéreo</string>
+    <string name="car_profile_custom">%1$s (Personalizado)</string>
 </resources>

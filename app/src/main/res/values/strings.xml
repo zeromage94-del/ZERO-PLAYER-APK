@@ -269,7 +269,6 @@
     <string name="font_preference_custom">Custom</string>
     <string name="custom_font">Custom font</string>
     <string name="custom_font_desc">Pick a .ttf font</string>
-    <string name="color_palette">Color Palette</string>
     <string name="zero_palette_title">ZERO</string>
     <string name="zero_palette_subtitle">Deep black, graphite and gold — the Zero Player identity</string>
     <string name="themes_and_colors">Themes and colors</string>
@@ -283,7 +282,6 @@
     <string name="theme_receiver_desc">Black glass and a dial that points to the quality</string>
     <string name="theme_eclipse">Eclipse</string>
     <string name="theme_eclipse_desc">Pure black lit by the color of the cover</string>
-    <string name="customize_theme_colors">Choose your app theme colors</string>
     <string name="dark_theme">Dark theme</string>
     <string name="dark_theme_on">On</string>
     <string name="dark_theme_off">Off</string>
@@ -795,10 +793,6 @@
     <string name="action_reset">Reset</string>
     <string name="action_apply">Apply</string>
     <string name="voice_search">Voice search</string>
-    <string name="good_morning">Good morning</string>
-    <string name="good_afternoon">Good afternoon</string>
-    <string name="good_evening">Good evening</string>
-    <string name="good_night">Good night</string>
     <string name="settings_graphics_title">Graphics &amp; Performance</string>
     <string name="settings_graphics_summary">Blur, procedural backgrounds, refresh rate</string>
     <string name="settings_graphics_hud_title">Device Load &amp; GPU</string>
@@ -862,6 +856,7 @@
     <string name="local_songs_scan_included_folders_title">Included folders</string>
     <string name="local_songs_scan_included_folders_desc">Scan only songs stored in folders that match any of these paths.</string>
     <string name="local_songs_scan_included_folders_empty">All folders are included.</string>
+    <string name="remove_folder">Remove folder</string>
     <string name="local_songs_scan_included_folders_add">Include folder</string>
     <string name="local_songs_scan_folders_title">Excluded folders</string>
     <string name="local_songs_scan_folders_desc">Skip songs stored in folders that match any of these paths.</string>
@@ -1186,7 +1181,6 @@
     <string name="about_position_zion_huang">Creator of InnerTune · Foundation for Metrolist, Yuma, and other forks</string>
     <string name="about_content_desc_github">GitHub</string>
     <string name="about_content_desc_telegram">Telegram</string>
-    <string name="spotify_recently_played">Recently played</string>
     <string name="spotify_frequently_listened">Frequently listened</string>
     <string name="content_desc_search">Search</string>
     <string name="content_desc_suggestions_available">Suggestions available</string>
@@ -1194,6 +1188,7 @@
     <string name="spoiler_revealed">Revealed</string>
     <string name="network_banner_offline">No internet connection</string>
     <string name="network_banner_online">Back online</string>
+    <string name="mood_and_genres_unavailable_title">Moods and genres are temporarily unavailable</string>
     <string name="new_releases_unavailable_title">New releases are temporarily unavailable</string>
     <string name="new_releases_unavailable_desc">Zero Player could not load this YouTube Music section. Try again later.</string>
     <string name="palette_picker_description">Choose the app base color (used when there is no track artwork):</string>
@@ -1493,6 +1488,7 @@
     <string name="signal_path_dsp_eight_d">8D Audio</string>
     <string name="signal_path_dsp_crossmix">Crossmix / DJ Filter</string>
     <string name="signal_path_dsp_normalization">Volume Normalization</string>
+    <string name="signal_path_dsp_system_effects">Player equalizer</string>
     <string name="signal_path_channels_mono">Mono</string>
     <string name="signal_path_channels_stereo">Stereo</string>
     <string name="signal_path_channels_multi">%1$d ch</string>
@@ -1902,7 +1898,7 @@
     <string name="car_gesture_hint">Tap: voice · Swipe: skip · Hold: like</string>
     <string name="car_bt_eq_section">Bluetooth Signatures (Car &amp; Earbuds)</string>
     <string name="car_bt_eq_auto_title">Auto-equalize by Bluetooth device</string>
-    <string name="car_bt_eq_auto_desc">Recognizes cars (e.g., Sentra Bose) and Bluetooth earbuds (e.g., Huawei FreeClip 2, Galaxy Buds, Sony XM5), applies a 10-band curve, and restores your EQ on disconnect</string>
+    <string name="car_bt_eq_auto_desc">Recognizes cars (e.g., Sentra Bose) and Bluetooth earbuds (e.g., Huawei FreeClip 2, Galaxy Buds, Sony XM5), applies a 10-band curve, and restores your EQ on disconnect. Does nothing while Pure sound is on</string>
     <string name="car_bt_bind_device_title">Per-device Bluetooth signature</string>
     <string name="car_bt_bind_device_desc">Tap a paired Bluetooth device to bind a sound profile (or keep auto-detect)</string>
     <string name="car_bt_speaker_device">Phone speaker</string>
@@ -2037,7 +2033,6 @@
     <string name="content_desc_lock_playlist">Lock playlist order</string>
     <string name="content_desc_unlock_playlist">Unlock playlist order</string>
     <string name="content_desc_reorder_track">Reorder track</string>
-    <string name="content_desc_back">Back</string>
     <string name="content_desc_open_signal_path">Audio signal path details</string>
     <string name="player_timer">Timer</string>
     <string name="player_downloaded">Downloaded</string>
@@ -2156,4 +2151,26 @@
     <string name="service_action_turn_on">Turn on</string>
     <string name="service_action_activate">Activate</string>
     <string name="service_action_renew">Renew</string>
+    <string name="download_load_album_failed">Couldn\'t load the album</string>
+    <string name="download_load_playlist_failed">Couldn\'t load the playlist</string>
+    <string name="download_load_artist_failed">Couldn\'t load the artist\'s songs</string>
+    <string name="car_voice_feedback_nothing_to_download">No song playing to download</string>
+    <string name="car_voice_feedback_not_found">Nothing found for \"%1$s\"</string>
+    <string name="car_voice_feedback_queued">Up next: %1$s</string>
+    <string name="car_voice_feedback_playlist">Playlist · %1$s (%2$d)</string>
+    <string name="car_voice_feedback_album">Album · %1$s (%2$d)</string>
+    <string name="daily_mix_title">Daily mix %1$d</string>
+    <string name="daily_mix_favorites">Your favorites %1$d</string>
+    <string name="car_profile_bose">Bose car system</string>
+    <string name="car_profile_jbl">JBL car system</string>
+    <string name="car_profile_oem">Factory car audio (cabin)</string>
+    <string name="car_profile_oem_short">OEM cabin</string>
+    <string name="car_profile_freeclip_balanced">Huawei FreeClip 2 · Balanced punch</string>
+    <string name="car_profile_freeclip_voice">Huawei FreeClip 2 · Voice &amp; podcast</string>
+    <string name="car_profile_freeclip_voice_short">FreeClip Voice</string>
+    <string name="car_profile_jbl_headphones">JBL Tune / Live / Tour (headphones)</string>
+    <string name="car_profile_jbl_headphones_short">JBL phones</string>
+    <string name="car_profile_open_ear">Open-ear / clip headphones (generic)</string>
+    <string name="car_profile_phone_speaker">Phone speaker · Stereo</string>
+    <string name="car_profile_custom">%1$s (custom)</string>
 </resources>

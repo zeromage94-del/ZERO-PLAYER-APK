@@ -12,7 +12,6 @@ import re.muwmix.yuma.car.isAndroidAutoConnected
 import re.muwmix.yuma.car.isCarDevice
 import re.muwmix.yuma.constants.CarAutoplayKey
 import re.muwmix.yuma.constants.CarBluetoothAddressesKey
-import re.muwmix.yuma.constants.CarEqAutoEnabledKey
 import re.muwmix.yuma.constants.CarEqCustomCurvesJsonKey
 import re.muwmix.yuma.constants.CarEqDefaultProfileKey
 import re.muwmix.yuma.constants.CarEqDeviceMapJsonKey
@@ -33,6 +32,7 @@ import android.os.Handler
 import androidx.core.content.ContextCompat
 import androidx.media3.common.Player
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import re.muwmix.yuma.utils.reportException
@@ -263,9 +263,11 @@ internal fun MusicService.onAudioOutputDeviceChanged() {
 /**
  * Reconhece automaticamente o carro conectado (Bluetooth / Android Auto) e aplica a assinatura
  * acústica configurada (ex.: Nissan Sentra Bose), restaurando o EQ anterior ao desconectar.
+ * Com o "Som puro" ligado o aparelho é reconhecido, mas nenhuma curva é aplicada.
  */
-internal fun MusicService.syncCarAudioProfileForActiveOutput() {
-    val autoEnabled = dataStore.get(CarEqAutoEnabledKey, true)
+internal suspend fun MusicService.syncCarAudioProfileForActiveOutput() {
+    audioLabStore.awaitState()
+    val autoEnabled = PureSound.autoEqAllowed(dataStore.data.first())
     val defaultProfileId = dataStore.get(CarEqDefaultProfileKey, CarAudioProfiles.AUTO_DETECT_ID)
     val deviceOverrides = CarAudioProfiles.decodeDeviceMap(dataStore.get(CarEqDeviceMapJsonKey, ""))
     val customCurves = CarAudioProfiles.decodeCustomCurves(dataStore.get(CarEqCustomCurvesJsonKey, ""))

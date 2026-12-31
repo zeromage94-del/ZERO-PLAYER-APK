@@ -21,10 +21,6 @@
     <string name="dark_theme_off">Off</string>
     <string name="cancel_button">Cancel</string>
     <string name="custom">Custom</string>
-    <string name="weeks">Weeks</string>
-    <string name="months">Months</string>
-    <string name="years">Years</string>
-    <string name="continuous">Continuous</string>
     <string name="lyrics_share_layout_square">Square</string>
     <string name="lyrics_share_layout_portrait">Portrait</string>
     <string name="lyrics_share_layout_story">Story</string>

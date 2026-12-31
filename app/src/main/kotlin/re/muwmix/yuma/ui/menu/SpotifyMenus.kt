@@ -646,7 +646,7 @@ fun SpotifyAlbumMenu(
                                         name = album.name,
                                         loadSeeds = { loadFullSpotifyAlbumSeeds(album.id) },
                                         onLoadFailed = {
-                                            Toast.makeText(context, "Não foi possível carregar o álbum", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, R.string.download_load_album_failed, Toast.LENGTH_SHORT).show()
                                         },
                                     )
                                 },
@@ -784,7 +784,7 @@ fun SpotifyPlaylistMenu(
                                         name = playlist.name,
                                         loadSeeds = { loadFullSpotifyPlaylistSeeds(playlist.id) },
                                         onLoadFailed = {
-                                            Toast.makeText(context, "Não foi possível carregar a playlist", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, R.string.download_load_playlist_failed, Toast.LENGTH_SHORT).show()
                                         },
                                     )
                                 },
@@ -886,7 +886,7 @@ fun SpotifyArtistMenu(
                                         name = artist.name,
                                         loadSeeds = { loadSpotifyArtistTopSeeds(artist.id) },
                                         onLoadFailed = {
-                                            Toast.makeText(context, "Não foi possível carregar as faixas do artista", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, R.string.download_load_artist_failed, Toast.LENGTH_SHORT).show()
                                         },
                                     )
                                 },

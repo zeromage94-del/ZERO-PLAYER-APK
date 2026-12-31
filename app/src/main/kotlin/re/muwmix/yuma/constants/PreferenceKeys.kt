@@ -653,6 +653,9 @@ enum class UpdateChannel {
 }
 
 val DeviceAudioProfilesKey = stringPreferencesKey("deviceAudioProfiles")
+
+/** O que a saída em "Áudio puro" desligou, à espera de voltar quando ela sair. */
+val DeviceAudioRestoreKey = stringPreferencesKey("deviceAudioRestore")
 val DislikedSongIdsKey = stringSetPreferencesKey("dislikedSongIds")
 val SleepTimerFadeKey = booleanPreferencesKey("sleepTimerFade")
 val QobuzPinnedTracksKey = stringPreferencesKey("qobuzPinnedTracks")

@@ -283,7 +283,7 @@ internal fun rememberDownloadedCodec(
 /** Selo visual compacto "FLAC Offline" exibido nas listas (Downloads, Pasta Offline, Busca e Playlists). */
 @Composable
 fun ItemFlacBadge(
-    label: String = "FLAC Offline",
+    label: String = "FLAC",
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -299,9 +299,9 @@ fun ItemFlacBadge(
             text = label,
             style =
                 MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 9.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    lineHeight = 10.sp,
+                    lineHeight = 14.sp,
                 ),
             color = MaterialTheme.colorScheme.onPrimaryContainer,
             maxLines = 1,

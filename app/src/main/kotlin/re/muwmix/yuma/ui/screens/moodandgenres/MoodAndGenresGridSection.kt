@@ -14,6 +14,7 @@ import re.muwmix.yuma.ui.component.shimmer.ShimmerHost
 import re.muwmix.yuma.ui.component.shimmer.TextPlaceholder
 
 internal const val MOOD_GENRES_HEADER_KEY = "mood_genres_header"
+internal const val MOOD_GENRES_ERROR_KEY = "mood_genres_error"
 
 internal data class MoodAndGenreTuple(
     val browseId: String,

@@ -470,7 +470,7 @@ fun CarModeHost() {
                 playerConnection.applyManualCarAudioProfile(next)
                 voiceStatus =
                     if (next != null) {
-                        resources.getString(R.string.car_eq_active_banner, next.displayName)
+                        resources.getString(R.string.car_eq_active_banner, next.localizedName(resources))
                     } else {
                         resources.getString(R.string.car_eq_off_banner)
                     }

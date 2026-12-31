@@ -5,6 +5,11 @@ import androidx.datastore.preferences.core.mutablePreferencesOf
 import re.muwmix.yuma.constants.AudioNormalizationKey
 import re.muwmix.yuma.constants.AudioQuality
 import re.muwmix.yuma.constants.AudioQualityKey
+import re.muwmix.yuma.constants.CarEqAutoEnabledKey
+import re.muwmix.yuma.constants.EqualizerBassBoostEnabledKey
+import re.muwmix.yuma.constants.EqualizerEnabledKey
+import re.muwmix.yuma.constants.EqualizerOutputGainEnabledKey
+import re.muwmix.yuma.constants.EqualizerVirtualizerEnabledKey
 import re.muwmix.yuma.constants.HiResOutputKey
 import re.muwmix.yuma.constants.LowDataModeKey
 import re.muwmix.yuma.constants.PureSoundKey
@@ -83,5 +88,32 @@ class PureSoundTest {
         // EQ em bypass não processa; normalização é ganho do AudioTrack e funciona em float
         assertTrue(allowed(LabSound(eq = true), bypassed = true))
         assertTrue(allowed(prefs = arrayOf(AudioNormalizationKey to true)))
+    }
+
+    @Test
+    fun `o equalizador do menu do player quebra o som puro e o som puro o desliga`() {
+        listOf(
+            EqualizerEnabledKey,
+            EqualizerBassBoostEnabledKey,
+            EqualizerVirtualizerEnabledKey,
+            EqualizerOutputGainEnabledKey,
+        ).forEach { key ->
+            val prefs = mutablePreferencesOf().apply { applyPureSound() }
+            assertFalse(key.name, PureSound.brokenBy(prefs, LabSound()))
+            prefs[key] = true
+            assertTrue(key.name, PureSound.brokenBy(prefs, LabSound()))
+            // efeito do Android age sobre a sessão, não nos processadores: a saída segue em 24-bit
+            assertTrue(key.name, PureSound.hiResAllowed(prefs, LabSound(), labBypassed = false))
+            prefs.applyPureSound()
+            assertEquals(key.name, false, prefs[key])
+        }
+    }
+
+    @Test
+    fun `conectar fone ou carro so aplica curva com o som puro desligado`() {
+        assertFalse(PureSound.autoEqAllowed(mutablePreferencesOf()))
+        assertFalse(PureSound.autoEqAllowed(mutablePreferencesOf(PureSoundKey to true, CarEqAutoEnabledKey to true)))
+        assertTrue(PureSound.autoEqAllowed(mutablePreferencesOf(PureSoundKey to false)))
+        assertFalse(PureSound.autoEqAllowed(mutablePreferencesOf(PureSoundKey to false, CarEqAutoEnabledKey to false)))
     }
 }

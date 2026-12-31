@@ -148,8 +148,6 @@
     <string name="font_preference_custom">Vlastné</string>
     <string name="custom_font">Vlastný Font</string>
     <string name="custom_font_desc">Vyberte .ttf Font</string>
-    <string name="color_palette">Paleta farieb</string>
-    <string name="customize_theme_colors">Vyberte si farby motívu aplikácie</string>
     <string name="library_top_mixes_no_valid_mixes">AI nevrátila žiadne prehrávateľné mixy z vašej nedávnej histórie.</string>
     <string name="library_top_mixes_failed">Nepodarilo sa zostaviť najlepšie mixy</string>
     <string name="see_all">Zobraziť všetko</string>
