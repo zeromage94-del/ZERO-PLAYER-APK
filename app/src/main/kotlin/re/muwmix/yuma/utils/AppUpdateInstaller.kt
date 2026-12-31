@@ -170,11 +170,11 @@ object AppUpdateInstaller {
             if (url.lowercase(Locale.US).substringBefore('?').endsWith(".apk")) {
                 downloadedFile.renameAsApk()
             } else {
-                extractGmsApk(downloadedFile, File(updateDir, ApkFileName))
+                extractApkForCurrentDistribution(downloadedFile, File(updateDir, ApkFileName))
                     ?: if (downloadedFile.containsApkManifest()) {
                         downloadedFile.renameAsApk()
                     } else {
-                        throw IOException("No GMS APK found in update artifact")
+                        throw IOException("No matching ${BuildConfig.DISTRIBUTION} APK found in update artifact")
                     }
             }
         try {
@@ -196,23 +196,29 @@ object AppUpdateInstaller {
         }
     }
 
-    private fun extractGmsApk(
+    private fun extractApkForCurrentDistribution(
         sourceFile: File,
         targetFile: File,
     ): File? =
         runCatching {
+            val isFoss = BuildConfig.DISTRIBUTION == "foss"
+            val distPrefix = if (isFoss) "foss" else "gms"
             ZipFile(sourceFile).use { zip ->
                 val entries =
                     zip.entries().asSequence().filter { entry ->
                         val fileName = entry.name.substringAfterLast('/')
                         !entry.isDirectory &&
                             entry.name.endsWith(".apk", ignoreCase = true) &&
-                            !fileName.contains("foss-", ignoreCase = true) &&
-                            !fileName.contains("izzy-", ignoreCase = true)
+                            !fileName.contains("izzy-", ignoreCase = true) &&
+                            if (isFoss) {
+                                !fileName.contains("gms-", ignoreCase = true)
+                            } else {
+                                !fileName.contains("foss-", ignoreCase = true)
+                            }
                     }
                 val preferredArtifactNames =
                     listOf(
-                        "app-gms-${BuildConfig.DEVICE}-${BuildConfig.ARCHITECTURE}-",
+                        "app-$distPrefix-${BuildConfig.DEVICE}-${BuildConfig.ARCHITECTURE}-",
                         "app-${BuildConfig.DEVICE}-${BuildConfig.ARCHITECTURE}-",
                     )
                 val selectedEntry =

@@ -30,8 +30,10 @@ object ProxyUtils {
         password: String?,
     ) {
         val proxy = if (enabled) createProxyOrNull(type, host, port) else null
-        YouTube.proxy = proxy
-        YouTube.proxyUsername = username?.takeIf { proxy != null && it.isNotBlank() }
-        YouTube.proxyPassword = password?.takeIf { proxy != null && it.isNotBlank() }
+        YouTube.configureProxy(
+            proxy = proxy,
+            username = username?.takeIf { proxy != null && it.isNotBlank() },
+            password = password?.takeIf { proxy != null && it.isNotBlank() },
+        )
     }
 }

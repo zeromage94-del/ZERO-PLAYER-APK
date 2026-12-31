@@ -224,13 +224,17 @@ object Unison {
         album: String? = null,
         durationSeconds: Int = -1,
     ): Result<String> =
-        runCatching {
+        try {
             require(title.isNotBlank() && artist.isNotBlank()) { "Song title and artist are required" }
             val entry =
                 fetchEntry(videoId, title, artist, album, durationSeconds)
                     ?: throw IllegalStateException("Lyrics unavailable")
             logger?.invoke("Unison got lyrics: format=${entry.format}, syncType=${entry.syncType}, length=${entry.lyrics.length}")
-            entry.lyrics
+            Result.success(entry.lyrics)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (t: Throwable) {
+            Result.failure(t)
         }
 
     suspend fun getAllLyrics(

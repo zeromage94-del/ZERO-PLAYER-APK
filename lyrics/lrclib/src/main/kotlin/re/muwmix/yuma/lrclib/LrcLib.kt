@@ -86,17 +86,22 @@ object LrcLib {
         artist: String,
         duration: Int,
         album: String? = null,
-    ) = runCatching {
-        val tracks = queryLyrics(artist, title, album)
+    ): Result<String> =
+        try {
+            val tracks = queryLyrics(artist, title, album)
 
-        val lyrics =
-            when {
-                duration <= 0 -> tracks.bestMatchingFor(-1, searchableTitle(title), artist)?.preferredLyrics()
-                else -> tracks.bestMatchingFor(duration)?.preferredLyrics()
-            } ?: throw IllegalStateException("Lyrics unavailable")
+            val lyrics =
+                when {
+                    duration <= 0 -> tracks.bestMatchingFor(-1, searchableTitle(title), artist)?.preferredLyrics()
+                    else -> tracks.bestMatchingFor(duration)?.preferredLyrics()
+                } ?: throw IllegalStateException("Lyrics unavailable")
 
-        lyrics
-    }
+            Result.success(lyrics)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
 
     suspend fun getAllLyrics(
         title: String,
@@ -188,7 +193,12 @@ object LrcLib {
     suspend fun lyrics(
         artist: String,
         title: String,
-    ) = runCatching {
-        queryLyrics(artist = artist, title = title, album = null)
-    }
+    ): Result<List<Track>> =
+        try {
+            Result.success(queryLyrics(artist = artist, title = title, album = null))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
 }

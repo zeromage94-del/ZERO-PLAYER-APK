@@ -686,7 +686,9 @@ class DownloadUtil
                 }
                 indexMerged = true
                 removedBeforeMerge.clear()
-                updateNextDownloadPreload(downloadManager)
+                withContext(Dispatchers.Main) {
+                    updateNextDownloadPreload(downloadManager)
+                }
             }.invokeOnCompletion { indexRead.complete(indexMerged) }
             // Cada download que começa ou termina reinicia a leitura; sem nenhum baixando, ela para.
             downloadScope.launch(Dispatchers.Default) { runningDownloads.collectLatest(::pollProgress) }

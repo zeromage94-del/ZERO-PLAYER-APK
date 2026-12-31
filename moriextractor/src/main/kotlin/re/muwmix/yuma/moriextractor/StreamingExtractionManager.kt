@@ -67,7 +67,9 @@ class StreamingExtractionManager(
             }
             val normalizedUserPoToken = userPoToken?.trim()?.takeIf { it.isNotBlank() }
             val normalizedUserGvsToken = userGvsToken?.trim()?.takeIf { it.isNotBlank() }
-            val normalizedCookies = cookies?.trim()?.takeIf { it.isNotBlank() }
+            // Never transmit user session cookies to a third-party extractor or in HTTP GET query parameters.
+            @Suppress("UNUSED_VARIABLE")
+            val ignoredCookies = cookies
 
             val token = bearerToken.trim()
             if (token.isBlank()) {
@@ -83,7 +85,6 @@ class StreamingExtractionManager(
                             parameter("url", normalizedVideoUrl)
                             normalizedUserPoToken?.let { parameter("po_token", it) }
                             normalizedUserGvsToken?.let { parameter("gvs_token", it) }
-                            normalizedCookies?.let { parameter("cookies", it) }
                         }.bodyAsText()
 
                 val response =

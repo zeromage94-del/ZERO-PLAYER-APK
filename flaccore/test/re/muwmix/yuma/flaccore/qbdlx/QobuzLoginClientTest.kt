@@ -98,7 +98,7 @@ class QobuzLoginClientTest {
     }
 
     @Test
-    fun `login sends md5 password and X-App-Id header`() = runTest {
+    fun `login sends md5 password via POST form body and X-App-Id header`() = runTest {
         server.enqueue(
             MockResponse().setBody(
                 """{"user_auth_token":"tok_live","user":{"email":"a@b.com","subscription":{"offer":"studio"}}}""",
@@ -107,8 +107,12 @@ class QobuzLoginClientTest {
         val res = client.login("a@b.com", "secret")
         assertTrue(res is QobuzLoginResult.Success)
         val req = server.takeRequest()
+        assertEquals("POST", req.method)
+        assertEquals("/api.json/0.2/user/login", req.path)
         assertEquals(testCreds.appId, req.getHeader("X-App-Id"))
-        assertTrue(req.path!!.contains("password=5ebe2294ecd0e0f08eab7690d2a6ee69"))
-        assertTrue(req.path!!.contains("app_id=${testCreds.appId}"))
+        val body = req.body.readUtf8()
+        assertTrue(body.contains("password=5ebe2294ecd0e0f08eab7690d2a6ee69"))
+        assertTrue(body.contains("app_id=${testCreds.appId}"))
+        assertTrue(body.contains("email=a%40b.com"))
     }
 }

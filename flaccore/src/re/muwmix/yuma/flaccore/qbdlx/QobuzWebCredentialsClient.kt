@@ -1,5 +1,6 @@
 package re.muwmix.yuma.flaccore.qbdlx
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import re.muwmix.yuma.flaccore.FlacLogger
@@ -39,9 +40,11 @@ class QobuzWebCredentialsClient(
 
     override suspend fun fetch(): QobuzWebCreds? =
         withContext(Dispatchers.IO) {
-            runCatching {
+            try {
                 fetchFromPlayQobuz() ?: fetchFromOpenQobuz()
-            }.getOrElse { e ->
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
                 logger.w("fetch error: ${e::class.simpleName}")
                 null
             }
@@ -54,8 +57,18 @@ class QobuzWebCredentialsClient(
     suspend fun fetchCandidates(): List<QobuzWebCreds> =
         withContext(Dispatchers.IO) {
             val out = LinkedHashMap<String, QobuzWebCreds>()
-            runCatching { fetchFromPlayQobuz() }.getOrNull()?.let { out[it.appId] = it }
-            runCatching { fetchFromOpenQobuz() }.getOrNull()?.let { out.putIfAbsent(it.appId, it) }
+            try {
+                fetchFromPlayQobuz()?.let { out[it.appId] = it }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+            }
+            try {
+                fetchFromOpenQobuz()?.let { out.putIfAbsent(it.appId, it) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+            }
             out.values.toList()
         }
 

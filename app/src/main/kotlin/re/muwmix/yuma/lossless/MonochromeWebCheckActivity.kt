@@ -26,6 +26,7 @@ import android.view.WindowManager
 import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
@@ -111,6 +112,9 @@ class MonochromeWebCheckActivity : ComponentActivity() {
         val view = WebView(this).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             setBackgroundColor(Color.TRANSPARENT)
             val webView = this
             CookieManager.getInstance().apply {
@@ -122,7 +126,13 @@ class MonochromeWebCheckActivity : ComponentActivity() {
                 override fun shouldOverrideUrlLoading(
                     view: WebView,
                     request: WebResourceRequest,
-                ): Boolean = request.isForMainFrame
+                ): Boolean {
+                    val nextUrl = request.url?.toString()
+                    if (!re.muwmix.yuma.utils.AppSecurityPolicies.isSafeHttpsWebViewUrl(nextUrl)) {
+                        return true
+                    }
+                    return request.isForMainFrame
+                }
 
                 // Sem isto, a queda do renderizador do WebView fecha o app inteiro (e a música).
                 override fun onRenderProcessGone(

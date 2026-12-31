@@ -194,10 +194,11 @@ object BotGuardTokenGenerator {
             return cachedResult
         }
 
-        val requiresColdStart =
+        val engineBefore =
             mutex.withLock {
-                !isEngineReadyForSession(sessionId)
+                if (isEngineReadyForSession(sessionId)) engine else null
             }
+        val requiresColdStart = engineBefore == null
         val timeout = if (requiresColdStart) COLD_START_TIMEOUT_MS else WARM_TIMEOUT_MS
 
         return try {
@@ -212,7 +213,11 @@ object BotGuardTokenGenerator {
             }
         } catch (e: TimeoutCancellationException) {
             Timber.tag(TAG).w("Timed out after ${timeout}ms — proceeding without PoToken")
-            mutex.withLock { destroyEngine() }
+            mutex.withLock {
+                if (engineBefore == null || engine === engineBefore) {
+                    destroyEngine()
+                }
+            }
             null
         } catch (cancellation: CancellationException) {
             throw cancellation
@@ -291,6 +296,8 @@ object BotGuardTokenGenerator {
         val playerTok =
             try {
                 eng.mint(videoId)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Throwable) {
                 if (wasNew) throw e
                 Timber.tag(TAG).w(e, "mint failed, retrying with fresh engine")

@@ -75,6 +75,12 @@ object YouTube : YouTubeSearchFacade by SearchClient, YouTubePlayerFacade by Pla
         get() = AuthSessionStore.proxyPassword; set(value) { AuthSessionStore.proxyPassword = value }
     var dns: Dns
         get() = AuthSessionStore.dns; set(value) { AuthSessionStore.dns = value }
+
+    fun configureProxy(
+        proxy: Proxy?,
+        username: String?,
+        password: String?,
+    ) = AuthSessionStore.configureProxy(proxy, username, password)
     var streamBypassProxy: Boolean
         get() = AuthSessionStore.streamBypassProxy; set(value) { AuthSessionStore.streamBypassProxy = value }
 

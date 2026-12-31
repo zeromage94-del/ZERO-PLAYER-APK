@@ -3,13 +3,18 @@
 package re.muwmix.yuma.flaccore.qbdlx
 
 import java.security.MessageDigest
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
+import okhttp3.FormBody
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -73,16 +78,23 @@ class QobuzLoginClient(
             logger.w("user/login outcome=InvalidCredentials (empty input)")
             return@withContext QobuzLoginResult.InvalidCredentials
         }
-        val creds = runCatching { webCredentials.fetch() }.getOrNull()
-            ?: run {
+        val creds =
+            try {
+                webCredentials.fetch()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                null
+            } ?: run {
                 logger.w("user/login outcome=Error (webCredentials unavailable)")
                 return@withContext QobuzLoginResult.Error
             }
 
-        val url = "$baseUrl/api.json/0.2/user/login".toHttpUrl().newBuilder()
-            .addQueryParameter("email", trimmedEmail)
-            .addQueryParameter("password", md5(password))
-            .addQueryParameter("app_id", creds.appId)
+        val url = "$baseUrl/api.json/0.2/user/login".toHttpUrl()
+        val formBody = FormBody.Builder()
+            .add("email", trimmedEmail)
+            .add("password", md5(password))
+            .add("app_id", creds.appId)
             .build()
 
         val req = Request.Builder()
@@ -90,17 +102,19 @@ class QobuzLoginClient(
             .header("X-App-Id", creds.appId)
             .header("Accept", "application/json")
             .header("User-Agent", UA)
-            .get()
+            .post(formBody)
             .build()
 
-        runCatching {
-            httpClient.newCall(req).execute().use { resp ->
+        try {
+            executeCancellable(req) { resp ->
                 val body = resp.body.string()
                 val result = classify(resp.code, body, creds)
                 logOutcome("user/login", resp.code, result)
                 result
             }
-        }.getOrElse { e ->
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
             logger.w("user/login error: ${e::class.simpleName} outcome=Error")
             QobuzLoginResult.Error
         }
@@ -111,8 +125,14 @@ class QobuzLoginClient(
             logger.w("user/get outcome=InvalidCredentials (invalid token format)")
             return@withContext QobuzLoginResult.InvalidCredentials
         }
-        val creds = runCatching { webCredentials.fetch() }.getOrNull()
-            ?: run {
+        val creds =
+            try {
+                webCredentials.fetch()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                null
+            } ?: run {
                 logger.w("user/get outcome=Error (webCredentials unavailable)")
                 return@withContext QobuzLoginResult.Error
             }
@@ -130,16 +150,34 @@ class QobuzLoginClient(
             .get()
             .build()
 
-        runCatching {
-            httpClient.newCall(req).execute().use { resp ->
+        try {
+            executeCancellable(req) { resp ->
                 val body = resp.body.string()
                 val result = classifyToken(resp.code, body, cleaned, creds)
                 logOutcome("user/get", resp.code, result)
                 result
             }
-        }.getOrElse { e ->
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
             logger.w("user/get error: ${e::class.simpleName} outcome=Error")
             QobuzLoginResult.Error
+        }
+    }
+
+    private suspend inline fun <T> executeCancellable(
+        request: Request,
+        crossinline block: (okhttp3.Response) -> T,
+    ): T {
+        val call = httpClient.newCall(request)
+        val handle = currentCoroutineContext()[Job]?.invokeOnCompletion { cause ->
+            if (cause is CancellationException) call.cancel()
+        }
+        return try {
+            currentCoroutineContext().ensureActive()
+            call.execute().use(block)
+        } finally {
+            handle?.dispose()
         }
     }
 

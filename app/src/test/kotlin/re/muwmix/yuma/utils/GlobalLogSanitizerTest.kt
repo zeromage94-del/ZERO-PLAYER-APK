@@ -45,6 +45,23 @@ class GlobalLogSanitizerTest {
     }
 
     @Test
+    fun redactsApiKeyHeaderAndSensitiveQueryParams() {
+        val raw =
+            "X-API-Key: mySecretKey99 GET https://api.jukebox.work/v2/play/1?q=lossless&s=monoTok123 " +
+                "https://www.qobuz.com/track/getFileUrl?request_sig=deadbeef&cookies=SAPISID=abc&po_token=pt1&gvs_token=gt2"
+        val sanitized = LogSanitizer.sanitize(raw)
+        assertFalse(sanitized.contains("mySecretKey99"))
+        assertFalse(sanitized.contains("monoTok123"))
+        assertFalse(sanitized.contains("deadbeef"))
+        assertFalse(sanitized.contains("SAPISID=abc"))
+        assertFalse(sanitized.contains("pt1"))
+        assertFalse(sanitized.contains("gt2"))
+        assertTrue(sanitized.contains("X-API-Key: [REDACTED]"))
+        assertTrue(sanitized.contains("&s=[REDACTED]"))
+        assertTrue(sanitized.contains("request_sig=[REDACTED]"))
+    }
+
+    @Test
     fun truncatesOversizedMessagesAndCapsRetention() {
         val huge = "A".repeat(6000)
         val sanitized = LogSanitizer.sanitize(huge, maxLength = 4000)

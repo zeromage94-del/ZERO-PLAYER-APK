@@ -469,8 +469,11 @@ internal class FlacRangeDownloader(
                             .build()
                     httpClient.executeCancellable(req) { resp ->
                         if (!resp.isSuccessful) return@executeCancellable null
-                        val raw = resp.body.bytes()
-                        if (raw.isEmpty() || raw.size > MAX_COVER_BYTES) return@executeCancellable null
+                        val body = resp.body
+                        val contentLen = body.contentLength()
+                        if (contentLen > MAX_COVER_BYTES) return@executeCancellable null
+                        val raw = readBoundedBytes(body.byteStream(), MAX_COVER_BYTES) ?: return@executeCancellable null
+                        if (raw.isEmpty()) return@executeCancellable null
                         val normalized = normalizeCoverBytes(raw) ?: return@executeCancellable null
                         normalized.takeIf { it.size in 1..MAX_COVER_BYTES && FlacMetadataWriter.imageMime(it) != null }
                     }
@@ -487,6 +490,25 @@ internal class FlacRangeDownloader(
         return null
     }
 
+    private fun readBoundedBytes(
+        input: InputStream,
+        maxBytes: Int,
+    ): ByteArray? {
+        val out = ByteArrayOutputStream()
+        val buf = ByteArray(16 * 1024)
+        var total = 0
+        input.use { stream ->
+            while (true) {
+                val read = stream.read(buf)
+                if (read < 0) break
+                total += read
+                if (total > maxBytes) return null
+                out.write(buf, 0, read)
+            }
+        }
+        return out.toByteArray()
+    }
+
     internal fun normalizeCoverUrl(url: String): String =
         when {
             COVER_WH_PARAM_REGEX.containsMatchIn(url) -> url.replace(COVER_WH_PARAM_REGEX, "=w1200-h1200")
@@ -498,7 +520,16 @@ internal class FlacRangeDownloader(
         if (FlacMetadataWriter.imageMime(raw) != null) return raw
         if (!isWebpBytes(raw)) return null
         return runCatching {
-            val bitmap = BitmapFactory.decodeByteArray(raw, 0, raw.size) ?: return@runCatching null
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(raw, 0, raw.size, bounds)
+            val maxDim = maxOf(bounds.outWidth, bounds.outHeight)
+            if (maxDim <= 0) return@runCatching null
+            var sampleSize = 1
+            while (maxDim / sampleSize > MAX_COVER_DIMENSION_PX) {
+                sampleSize *= 2
+            }
+            val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+            val bitmap = BitmapFactory.decodeByteArray(raw, 0, raw.size, decodeOpts) ?: return@runCatching null
             try {
                 ByteArrayOutputStream().use { out ->
                     if (bitmap.compress(Bitmap.CompressFormat.JPEG, 92, out)) out.toByteArray() else null
@@ -558,6 +589,7 @@ internal class FlacRangeDownloader(
     companion object {
         private const val LOG_TAG = "FlacDownloadWorker"
         private const val MAX_COVER_BYTES = 8 * 1024 * 1024
+        private const val MAX_COVER_DIMENSION_PX = 2048
         private val COVER_WH_PARAM_REGEX = Regex("=w\\d+-h\\d+[^/]*$")
         private val COVER_S_PARAM_REGEX = Regex("=s\\d+[^/]*$")
         const val MAX_INTERNAL_RETRIES = 4

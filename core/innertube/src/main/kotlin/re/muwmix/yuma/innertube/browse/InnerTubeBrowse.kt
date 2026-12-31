@@ -37,11 +37,13 @@ internal class InnerTubeBrowse(private val http: InnerTubeHttp) {
         locale: YouTubeLocale,
         useLoginForBrowse: Boolean,
     ): HttpResponse = http.withRetry {
-        http.client.post("search") {
+        val sendLogin = useAccountContext && useLoginForBrowse
+        val authenticated = sendLogin && client.loginSupported && authState.hasLoginCookie
+        http.clientFor(authenticated).post("search") {
             with(http) {
                 ytClient(
                     client = client,
-                    setLogin = useAccountContext && useLoginForBrowse,
+                    setLogin = sendLogin,
                     authState = authState,
                     includeVisitorData = useAccountContext,
                 )
@@ -73,11 +75,13 @@ internal class InnerTubeBrowse(private val http: InnerTubeHttp) {
         locale: YouTubeLocale,
         useLoginForBrowse: Boolean,
     ): HttpResponse = http.withRetry {
-        http.client.post("browse") {
+        val sendLogin = setLogin || useLoginForBrowse
+        val authenticated = sendLogin && client.loginSupported && authState.hasLoginCookie
+        http.clientFor(authenticated).post("browse") {
             with(http) {
                 ytClient(
                     client = client,
-                    setLogin = setLogin || useLoginForBrowse,
+                    setLogin = sendLogin,
                     authState = authState,
                 )
             }
@@ -132,7 +136,7 @@ internal class InnerTubeBrowse(private val http: InnerTubeHttp) {
         authState: PlaybackAuthState,
         locale: YouTubeLocale,
     ): HttpResponse = http.withRetry {
-        http.client.post("music/get_search_suggestions") {
+        http.clientFor(authenticated = false).post("music/get_search_suggestions") {
             with(http) {
                 ytClient(client, authState = authState)
             }
@@ -152,7 +156,7 @@ internal class InnerTubeBrowse(private val http: InnerTubeHttp) {
         authState: PlaybackAuthState,
         locale: YouTubeLocale,
     ): HttpResponse = http.withRetry {
-        http.client.post("music/get_queue") {
+        http.clientFor(authenticated = false).post("music/get_queue") {
             with(http) {
                 ytClient(client, authState = authState)
             }
@@ -172,7 +176,7 @@ internal class InnerTubeBrowse(private val http: InnerTubeHttp) {
         authState: PlaybackAuthState,
         locale: YouTubeLocale,
     ): HttpResponse = http.withRetry {
-        http.client.post("https://music.youtube.com/youtubei/v1/get_transcript") {
+        http.clientFor(authenticated = false).post("https://music.youtube.com/youtubei/v1/get_transcript") {
             parameter("key", "AIzaSyC9XL3ZjWddXya6X74dJoCTL-WEYFDNX3")
             headers {
                 append("Content-Type", "application/json")
@@ -190,6 +194,6 @@ internal class InnerTubeBrowse(private val http: InnerTubeHttp) {
     }
 
     suspend fun getSwJsData(): HttpResponse = http.withRetry {
-        http.client.get("https://music.youtube.com/sw.js_data")
+        http.clientFor(authenticated = false).get("https://music.youtube.com/sw.js_data")
     }
 }

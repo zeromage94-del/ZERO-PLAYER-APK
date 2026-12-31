@@ -121,6 +121,18 @@ class AppSecurityPoliciesTest {
                 repo,
             ),
         )
+        assertFalse(
+            AppSecurityPolicies.isTrustedGitHubUpdateUrl(
+                "https://github.com/$repo/releases/../../../attacker/evil/releases/download/v1/app.apk",
+                repo,
+            ),
+        )
+        assertFalse(
+            AppSecurityPolicies.isTrustedGitHubUpdateUrl(
+                "https://github.com/$repo/releases/%2e%2e/%2e%2e/attacker/evil.apk",
+                repo,
+            ),
+        )
     }
 
     @Test

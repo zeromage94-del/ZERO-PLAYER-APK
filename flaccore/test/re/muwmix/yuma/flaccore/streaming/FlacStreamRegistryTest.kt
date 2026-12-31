@@ -181,7 +181,7 @@ class FlacStreamRegistryTest {
         assertEquals(later, registryAnswering(fail(later), miss).downloadFailure())
         assertEquals(later, registryAnswering(fail(later), fail(unanswered)).downloadFailure())
         assertEquals(unanswered, registryAnswering(miss, fail(unanswered)).downloadFailure())
-        assertEquals("nobody looked for it", unanswered, registryAnswering(fail(disabled), fail(disabled)).downloadFailure())
+        assertEquals("all sources disabled", disabled, registryAnswering(fail(disabled), fail(disabled)).downloadFailure())
     }
 
     @Test

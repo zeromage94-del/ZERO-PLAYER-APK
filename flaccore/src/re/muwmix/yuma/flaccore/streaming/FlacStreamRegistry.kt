@@ -123,7 +123,7 @@ class FlacStreamRegistry(
             when {
                 LosslessLookupException.Kind.RETRY_LATER in kinds -> LosslessLookupException.Kind.RETRY_LATER
                 LosslessLookupException.Kind.UNANSWERED in kinds -> LosslessLookupException.Kind.UNANSWERED
-                names.all { unanswered[it] == LosslessLookupException.Kind.DISABLED } -> LosslessLookupException.Kind.UNANSWERED
+                names.all { unanswered[it] == LosslessLookupException.Kind.DISABLED } -> LosslessLookupException.Kind.DISABLED
                 else -> return null
             }
         val detail = unanswered.entries.joinToString { (name, value) -> "$name=$value" }

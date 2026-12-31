@@ -75,8 +75,9 @@ internal class InnerTubePlayback(private val http: InnerTubeHttp) {
         authState: PlaybackAuthState,
         includeDataSyncId: Boolean,
         locale: YouTubeLocale,
-    ): HttpResponse =
-        http.client.post(client.requestApiUrl("player")) {
+    ): HttpResponse {
+        val authenticated = setLogin && client.loginSupported && authState.hasLoginCookie
+        return http.clientFor(authenticated).post(client.requestApiUrl("player")) {
             with(http) {
                 ytClient(client, setLogin = setLogin, authState = authState)
             }
@@ -119,6 +120,7 @@ internal class InnerTubePlayback(private val http: InnerTubeHttp) {
                 ),
             )
         }
+    }
 
     private fun shouldRetryPlayerRequestWithoutDataSyncId(
         failure: Throwable,

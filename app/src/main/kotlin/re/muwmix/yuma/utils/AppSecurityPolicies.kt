@@ -143,10 +143,17 @@ object AppSecurityPolicies {
     ): Boolean {
         val uri = parseHttpsUri(rawUrl) ?: return false
         val host = uri.host?.lowercase(Locale.US) ?: return false
-        val path = uri.rawPath.orEmpty()
+        val rawPath = uri.rawPath.orEmpty()
+        val lowerRawPath = rawPath.lowercase(Locale.US)
+        // Rejeita path traversal bruto ou percent-encoded (.., %2e, %5c) antes e depois da normalização.
+        if (lowerRawPath.contains("..") || lowerRawPath.contains("%2e") || lowerRawPath.contains("%5c")) {
+            return false
+        }
+        val normalizedPath = uri.normalize().rawPath.orEmpty().lowercase(Locale.US)
+        if (normalizedPath.contains("..")) return false
         if (host == "github.com") {
             val normalizedRepo = repoPath.trim('/').lowercase(Locale.US)
-            return path.lowercase(Locale.US).startsWith("/$normalizedRepo/releases/")
+            return normalizedPath.startsWith("/$normalizedRepo/releases/")
         }
         return host in TRUSTED_GITHUB_RELEASE_CDN_HOSTS
     }

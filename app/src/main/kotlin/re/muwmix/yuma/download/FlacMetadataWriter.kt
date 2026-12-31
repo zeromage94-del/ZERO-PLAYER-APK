@@ -201,13 +201,18 @@ object FlacMetadataWriter {
         if (d.size <= 32) return null
         var p = 4 // picture type (4 bytes)
         if (p + 4 > d.size) return null
-        val mimeLen = readBe32(d, p); p += 4 + mimeLen
-        if (mimeLen < 0 || p + 4 > d.size) return null
-        val descLen = readBe32(d, p); p += 4 + descLen
-        if (descLen < 0 || p + 20 > d.size) return null
+        val mimeLen = readBe32(d, p)
+        p += 4
+        if (mimeLen < 0 || mimeLen > d.size - p - 4) return null
+        p += mimeLen
+        val descLen = readBe32(d, p)
+        p += 4
+        if (descLen < 0 || descLen > d.size - p - 20) return null
+        p += descLen
         p += 16 // width, height, depth, colors
-        val dataLen = readBe32(d, p); p += 4
-        if (dataLen <= 0 || dataLen > MAX_PICTURE_BYTES || p + dataLen > d.size) return null
+        val dataLen = readBe32(d, p)
+        p += 4
+        if (dataLen <= 0 || dataLen > MAX_PICTURE_BYTES || dataLen > d.size - p) return null
         return d.copyOfRange(p, p + dataLen)
     }
 

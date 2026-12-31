@@ -178,12 +178,14 @@ object SpotifyTotpGenerator {
         urlString: String,
         extraHeaders: Map<String, String>,
     ): String {
+        val sendsCookie = extraHeaders.keys.any { it.equals("Cookie", ignoreCase = true) }
         for (attempt in 0..1) {
             val connection = URL(urlString).openConnection() as HttpURLConnection
             val retryDelayMs: Long
             try {
                 connection.requestMethod = "GET"
-                connection.instanceFollowRedirects = true
+                // Nunca seguir redirecionamentos ao enviar cookie de sessão sp_dc.
+                connection.instanceFollowRedirects = !sendsCookie
                 connection.connectTimeout = 15_000
                 connection.readTimeout = 15_000
                 connection.setRequestProperty("User-Agent", USER_AGENT)

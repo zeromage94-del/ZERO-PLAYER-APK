@@ -74,6 +74,12 @@ class InnerTube {
         get() = http.dns
         set(value) { http.dns = value }
 
+    fun configureProxy(
+        proxy: Proxy?,
+        username: String?,
+        password: String?,
+    ) = http.configureProxy(proxy, username, password)
+
     var useLoginForBrowse: Boolean = false
 
     fun currentAuthState(): PlaybackAuthState = authState

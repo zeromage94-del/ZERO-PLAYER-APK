@@ -788,16 +788,26 @@ class FlacDownloadWorker(
                         )
                     val cover =
                         if (res.outcome == FlacRangeDownloader.Outcome.OK) {
-                            runCatching { coverDeferred.await() }.getOrNull()
+                            try {
+                                coverDeferred.await()
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (_: Throwable) {
+                                null
+                            }
                         } else {
                             coverDeferred.cancel()
                             null
                         }
                     val lyrics =
                         if (res.outcome == FlacRangeDownloader.Outcome.OK) {
-                            runCatching {
+                            try {
                                 withTimeoutOrNull(LYRICS_AWAIT_GRACE_MS) { lyricsDeferred.await() }
-                            }.getOrNull().also {
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (_: Throwable) {
+                                null
+                            }.also {
                                 if (lyricsDeferred.isActive) lyricsDeferred.cancel()
                             }
                         } else {

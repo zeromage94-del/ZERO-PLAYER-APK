@@ -36,10 +36,10 @@ class UpdateRepositoryImpl @Inject constructor() : UpdateRepository {
                 }
             val currentVersion = BuildConfig.VERSION_NAME
             if (Updater.isUpdateAvailable(versionName, currentVersion)) {
-                val downloadUrl = when (channel) {
-                    UpdateChannel.DAILY_NIGHTLY -> Updater.getLatestCanaryDownloadUrl()
-                    else -> Updater.getLatestDownloadUrl()
-                }
+                val downloadUrl = Updater.getDownloadUrlFor(
+                    release = release,
+                    isCanary = channel == UpdateChannel.DAILY_NIGHTLY,
+                )
 
                 val isCritical = release.body?.contains("[CRITICAL]", ignoreCase = true) == true
 
@@ -68,13 +68,13 @@ class UpdateRepositoryImpl @Inject constructor() : UpdateRepository {
         }
 
         val result = when (channel) {
-            UpdateChannel.DAILY_NIGHTLY -> Updater.getAllCanaryReleases()
+            UpdateChannel.DAILY_NIGHTLY -> Updater.getAllCanaryReleases(forceRefresh = true)
             else -> Updater.getAllReleases(forceRefresh = true)
         }
 
         result.onSuccess { releases ->
             val latest = when (channel) {
-                UpdateChannel.DAILY_NIGHTLY -> releases.firstOrNull()
+                UpdateChannel.DAILY_NIGHTLY -> Updater.findLatestCanaryRelease(releases)
                 else -> Updater.findLatestRelease(releases)
             }
 
@@ -87,10 +87,10 @@ class UpdateRepositoryImpl @Inject constructor() : UpdateRepository {
                     }
                 val currentVersion = BuildConfig.VERSION_NAME
                 if (Updater.isUpdateAvailable(versionName, currentVersion)) {
-                    val downloadUrl = when (channel) {
-                        UpdateChannel.DAILY_NIGHTLY -> Updater.getLatestCanaryDownloadUrl()
-                        else -> Updater.getLatestDownloadUrl()
-                    }
+                    val downloadUrl = Updater.getDownloadUrlFor(
+                        release = latest,
+                        isCanary = channel == UpdateChannel.DAILY_NIGHTLY,
+                    )
 
                     val isCritical = latest.body?.contains("[CRITICAL]", ignoreCase = true) == true
 

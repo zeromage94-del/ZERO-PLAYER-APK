@@ -23,14 +23,15 @@ import java.util.concurrent.TimeUnit
 class RotatingProxyClient {
     private val selector = RotatingProxySelector()
 
-    private val client: OkHttpClient =
-        OkHttpClient
-            .Builder()
+    private val client: OkHttpClient by lazy {
+        SharedHttpClient
+            .newBuilder()
             .proxySelector(selector)
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(15, TimeUnit.SECONDS)
             .retryOnConnectionFailure(false)
             .build()
+    }
 
     internal fun selector(): RotatingProxySelector = selector
 

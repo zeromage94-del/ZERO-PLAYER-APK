@@ -8,7 +8,11 @@
 
 package re.muwmix.yuma.obfuscator
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -102,7 +106,7 @@ internal class PlayerScriptClient(
         }
     }
 
-    private fun OkHttpClient.fetchText(
+    private suspend fun OkHttpClient.fetchText(
         url: String,
         maximumBytes: Int,
     ): String {
@@ -113,37 +117,48 @@ internal class PlayerScriptClient(
                 .header("User-Agent", USER_AGENT)
                 .header("Accept", "text/javascript,text/html;q=0.9,*/*;q=0.1")
                 .build()
-        return newCall(request).execute().use { response ->
-            if (!response.isSuccessful) {
-                throw MoriCipherException("YouTube player request failed with HTTP ${response.code}")
+        val call = newCall(request)
+        val cancelHandle =
+            currentCoroutineContext()[Job]?.invokeOnCompletion { cause ->
+                if (cause is CancellationException) call.cancel()
             }
-            val body = response.body
-            val contentLength = body.contentLength()
-            if (contentLength > maximumBytes) {
-                throw MoriCipherException("YouTube player response exceeded the size limit")
-            }
-            val initialCapacity =
-                contentLength
-                    .takeIf { it in 1..maximumBytes.toLong() }
-                    ?.toInt()
-                    ?: DEFAULT_BUFFER_SIZE
-            val output = ByteArrayOutputStream(initialCapacity)
-            body.byteStream().use { input ->
-                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                var totalBytes = 0
-                while (true) {
-                    val read = input.read(buffer)
-                    if (read < 0) break
-                    totalBytes += read
-                    if (totalBytes > maximumBytes) {
-                        throw MoriCipherException("YouTube player response exceeded the size limit")
-                    }
-                    output.write(buffer, 0, read)
+        return try {
+            currentCoroutineContext().ensureActive()
+            call.execute().use { response ->
+                if (!response.isSuccessful) {
+                    throw MoriCipherException("YouTube player request failed with HTTP ${response.code}")
                 }
+                val body = response.body
+                val contentLength = body.contentLength()
+                if (contentLength > maximumBytes) {
+                    throw MoriCipherException("YouTube player response exceeded the size limit")
+                }
+                val initialCapacity =
+                    contentLength
+                        .takeIf { it in 1..maximumBytes.toLong() }
+                        ?.toInt()
+                        ?: DEFAULT_BUFFER_SIZE
+                val output = ByteArrayOutputStream(initialCapacity)
+                body.byteStream().use { input ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    var totalBytes = 0
+                    while (true) {
+                        currentCoroutineContext().ensureActive()
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        totalBytes += read
+                        if (totalBytes > maximumBytes) {
+                            throw MoriCipherException("YouTube player response exceeded the size limit")
+                        }
+                        output.write(buffer, 0, read)
+                    }
+                }
+                val bytes = output.toByteArray()
+                if (bytes.isEmpty()) throw MoriCipherException("YouTube player response was empty")
+                bytes.toString(body.contentType()?.charset(Charsets.UTF_8) ?: Charsets.UTF_8)
             }
-            val bytes = output.toByteArray()
-            if (bytes.isEmpty()) throw MoriCipherException("YouTube player response was empty")
-            bytes.toString(body.contentType()?.charset(Charsets.UTF_8) ?: Charsets.UTF_8)
+        } finally {
+            cancelHandle?.dispose()
         }
     }
 

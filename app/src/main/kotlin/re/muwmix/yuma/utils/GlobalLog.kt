@@ -32,10 +32,13 @@ object LogSanitizer {
         // Authorization / Bearer tokens
         Regex("""(?i)(Authorization\s*[:=]\s*)(Bearer\s+|Basic\s+)?[^\s,;'"}\]]+""") to "$1$REDACTED",
         Regex("""(?i)\b(Bearer\s+)[A-Za-z0-9\-._~+/]+=*""") to "$1$REDACTED",
-        // Custom auth headers (Qobuz, Spotify)
+        // Custom auth headers (Qobuz, Spotify, Custom Relay)
         Regex("""(?i)(x-user-auth-token\s*[:=]\s*)[^\s,;'"}\]]+""") to "$1$REDACTED",
+        Regex("""(?i)(x-api-key\s*[:=]\s*)[^\s,;'"}\]]+""") to "$1$REDACTED",
         Regex("""(?i)(Cookie\s*[:=]\s*)[^\r\n]+""") to "$1$REDACTED",
         Regex("""(?i)(Set-Cookie\s*[:=]\s*)[^\r\n]+""") to "$1$REDACTED",
+        // Sensitive URL query parameters (Google/YouTube, Monochrome session, Qobuz signature)
+        Regex("""(?i)([?&](?:cookies|po_token|gvs_token|request_sig|s)=)[^&\s"'<>)\]}]+""") to "$1$REDACTED",
         // OpenRouter keys (sk-or-v1-...) at any length, and Google API keys in URLs or alone
         Regex("""\bsk-or-v1-[A-Za-z0-9_-]+""") to REDACTED,
         Regex("""(?i)([?&]key=)[^&\s"'<>)\]}]+""") to "$1$REDACTED",

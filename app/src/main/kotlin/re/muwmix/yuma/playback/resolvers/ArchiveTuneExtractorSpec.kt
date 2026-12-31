@@ -27,7 +27,6 @@ internal fun MusicService.resolveArchiveTuneExtractorDataSpec(
     val authFingerprint = ArchiveTuneExtractorCacheFingerprintPrefix + authState.fingerprint
     val userPoToken = authState.resolveExtractorPoToken()
     val userGvsToken = authState.resolveExtractorGvsToken()
-    val userCookies = authState.resolveExtractorCookies()
 
     extractorPlaybackUrlCache[mediaId]
         ?.takeIf {
@@ -44,7 +43,7 @@ internal fun MusicService.resolveArchiveTuneExtractorDataSpec(
         extractAudioUrl(
             mediaId = mediaId,
             userPoToken = userPoToken,
-            cookies = userCookies,
+            cookies = null,
             userGvsToken = userGvsToken,
         )
 

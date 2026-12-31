@@ -59,24 +59,29 @@ class KeystoreSecretCipher(
         return cipher.doFinal(cipherText)
     }
 
-    private fun getOrCreateKey(): SecretKey {
-        val keyStore = KeyStore.getInstance(AndroidKeyStore).apply { load(null) }
-        (keyStore.getEntry(alias, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }
-        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, AndroidKeyStore)
-        generator.init(
-            KeyGenParameterSpec
-                .Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setKeySize(256)
-                .build(),
-        )
-        return generator.generateKey()
-    }
+    private fun getOrCreateKey(): SecretKey =
+        synchronized(keyLock) {
+            val keyStore = KeyStore.getInstance(AndroidKeyStore).apply { load(null) }
+            (keyStore.getEntry(alias, null) as? KeyStore.SecretKeyEntry)?.let { return@synchronized it.secretKey }
+            val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, AndroidKeyStore)
+            generator.init(
+                KeyGenParameterSpec
+                    .Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                    .setKeySize(256)
+                    .build(),
+            )
+            generator.generateKey()
+        }
 
     companion object {
+        private val keyLock = Any()
+
         fun deleteKey(alias: String) {
-            KeyStore.getInstance(AndroidKeyStore).apply { load(null) }.deleteEntry(alias)
+            synchronized(keyLock) {
+                KeyStore.getInstance(AndroidKeyStore).apply { load(null) }.deleteEntry(alias)
+            }
         }
 
         const val KeyAlias = "zero_openrouter_key"

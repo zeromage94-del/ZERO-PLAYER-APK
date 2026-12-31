@@ -335,10 +335,17 @@ class CommunityLosslessSource(
                 val specs = customSpecs.ifEmpty { listOf(CustomServerSpec(baseUrl, config.customServerApiKey().takeIf(String::isNotBlank))) }
                 var failure: Throwable? = null
                 for (spec in specs) {
-                    runCatching {
-                        resolveQobuzDlStyle(client, backend, spec.baseUrl, spec.apiKey, query, requestedQuality, region)
-                            ?: resolveRelayQobuzRestOrEchoCustom(client, spec.baseUrl, spec.apiKey, query, requestedQuality)
-                    }.onFailure { failure = it }.getOrNull()?.let { return@withContext it }
+                    val resolved =
+                        try {
+                            resolveQobuzDlStyle(client, backend, spec.baseUrl, spec.apiKey, query, requestedQuality, region)
+                                ?: resolveRelayQobuzRestOrEchoCustom(client, spec.baseUrl, spec.apiKey, query, requestedQuality)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (t: Throwable) {
+                            failure = t
+                            null
+                        }
+                    if (resolved != null) return@withContext resolved
                 }
                 failure?.let { throw BackendUnansweredException("custom server failed: ${it.message}") }
                 null

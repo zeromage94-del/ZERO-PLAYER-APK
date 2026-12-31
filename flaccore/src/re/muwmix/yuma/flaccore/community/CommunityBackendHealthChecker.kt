@@ -1,9 +1,13 @@
 package re.muwmix.yuma.flaccore.community
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -116,7 +120,7 @@ class CommunityBackendHealthChecker(
         return primary
     }
 
-    private fun checkCustomServer(target: Target): Result {
+    private suspend fun checkCustomServer(target: Target): Result {
         val base = target.endpoint.trimEnd('/')
         val keyHeader = target.apiKey?.takeIf(String::isNotBlank)?.let { mapOf("X-API-Key" to it) }.orEmpty()
         val probes = listOf(
@@ -134,7 +138,7 @@ class CommunityBackendHealthChecker(
         return lastResult ?: Result(target, Status.OFFLINE, null, "inacessível")
     }
 
-    private fun checkEndpoint(
+    private suspend fun checkEndpoint(
         target: Target,
         endpoint: String,
         hasFreshMonoSession: Boolean,
@@ -151,10 +155,15 @@ class CommunityBackendHealthChecker(
                 extraHeaders.forEach { (k, v) -> header(k, v) }
             }
             .build()
-        return runCatching {
-            client.newCall(request).execute().use { response ->
+        val call = client.newCall(request)
+        val cancelHandle = currentCoroutineContext()[Job]?.invokeOnCompletion { cause ->
+            if (cause is CancellationException) call.cancel()
+        }
+        return try {
+            currentCoroutineContext().ensureActive()
+            call.execute().use { response ->
                 val elapsed = (System.nanoTime() - started) / 1_000_000L
-                val body = response.body.string()
+                val body = response.peekBody(MAX_HEALTH_BODY_BYTES).string()
                 val contentType = response.header("Content-Type").orEmpty()
                 if (!response.isSuccessful) {
                     val msg = when (response.code) {
@@ -177,13 +186,21 @@ class CommunityBackendHealthChecker(
                 }
                 Result(target, Status.ONLINE, elapsed, "${elapsed}ms")
             }
-        }.getOrElse { error ->
+        } catch (e: CancellationException) {
+            throw e
+        } catch (error: Throwable) {
             Result(
                 target = target,
                 status = Status.OFFLINE,
                 latencyMs = null,
                 message = error.message?.take(60) ?: error.javaClass.simpleName,
             )
+        } finally {
+            cancelHandle?.dispose()
         }
+    }
+
+    private companion object {
+        const val MAX_HEALTH_BODY_BYTES = 256L * 1024L
     }
 }

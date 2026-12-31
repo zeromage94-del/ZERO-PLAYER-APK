@@ -29,11 +29,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import re.muwmix.yuma.innertube.models.YouTubeClient
 import re.muwmix.yuma.innertube.proxy.RotatingProxySelector
 import re.muwmix.yuma.innertube.utils.sha1
 import re.muwmix.yuma.innertube.utils.youtubeLoginCookieValue
-import okhttp3.Dispatcher
 import okhttp3.Dns
 import java.io.IOException
 import java.net.Proxy
@@ -51,56 +51,101 @@ internal class InnerTubeHttp {
         var onRetry: ((attempt: Int, delayMs: Long) -> Unit)? = null
     }
 
-    var proxy: Proxy? = null
+    private var _proxy: Proxy? = null
+    var proxy: Proxy?
+        get() = _proxy
         set(value) {
-            if (field == value) return
-            field = value
-            rebuildClient()
+            synchronized(this) {
+                if (_proxy == value) return
+                _proxy = value
+                rebuildClient()
+            }
         }
 
-    var proxyUsername: String? = null
+    private var _proxyUsername: String? = null
+    var proxyUsername: String?
+        get() = _proxyUsername
         set(value) {
-            if (field == value) return
-            field = value
-            rebuildClient()
+            synchronized(this) {
+                if (_proxyUsername == value) return
+                _proxyUsername = value
+                rebuildClient()
+            }
         }
 
-    var proxyPassword: String? = null
+    private var _proxyPassword: String? = null
+    var proxyPassword: String?
+        get() = _proxyPassword
         set(value) {
-            if (field == value) return
-            field = value
-            rebuildClient()
+            synchronized(this) {
+                if (_proxyPassword == value) return
+                _proxyPassword = value
+                rebuildClient()
+            }
         }
 
-    var proxySelector: RotatingProxySelector? = null
+    private var _proxySelector: RotatingProxySelector? = null
+    var proxySelector: RotatingProxySelector?
+        get() = _proxySelector
         set(value) {
-            if (field == value) return
-            field = value
-            rebuildClient()
+            synchronized(this) {
+                if (_proxySelector == value) return
+                _proxySelector = value
+                rebuildClient()
+            }
         }
 
-    var dns: Dns = Dns.SYSTEM
+    private var _dns: Dns = Dns.SYSTEM
+    var dns: Dns
+        get() = _dns
         set(value) {
-            if (field == value) return
-            field = value
-            rebuildClient()
+            synchronized(this) {
+                if (_dns == value) return
+                _dns = value
+                rebuildClient()
+            }
         }
 
     @Volatile
-    private var httpClient: HttpClient = createClient()
+    private var directClient: HttpClient = createClient(useRotatingSelector = false)
 
+    @Volatile
+    private var rotatingClient: HttpClient? = null
+
+    /** Default client: never routes through public rotating proxies (safe for authenticated calls). */
     val client: HttpClient
-        get() = httpClient
+        get() = directClient
+
+    /**
+     * Selects the rotating proxy client only for unauthenticated calls; authenticated Google/YouTube
+     * sessions always stay on [directClient] (direct or user-configured proxy).
+     */
+    fun clientFor(authenticated: Boolean): HttpClient =
+        if (authenticated) directClient else (rotatingClient ?: directClient)
+
+    @Synchronized
+    fun configureProxy(
+        proxy: Proxy?,
+        username: String?,
+        password: String?,
+    ) {
+        if (_proxy == proxy && _proxyUsername == username && _proxyPassword == password) return
+        _proxy = proxy
+        _proxyUsername = username
+        _proxyPassword = password
+        rebuildClient()
+    }
 
     @Synchronized
     private fun rebuildClient() {
-        val previous = httpClient
-        httpClient = createClient()
-        runCatching { previous.close() }
+        // Swap atomically without closing the old client mid-flight: all OkHttp engines share
+        // SharedHttpClient's connection pool and dispatcher, so in-flight requests drain cleanly.
+        directClient = createClient(useRotatingSelector = false)
+        rotatingClient = if (proxySelector != null) createClient(useRotatingSelector = true) else null
     }
 
     @OptIn(ExperimentalSerializationApi::class)
-    private fun createClient() =
+    private fun createClient(useRotatingSelector: Boolean) =
         HttpClient(OkHttp) {
             expectSuccess = true
 
@@ -126,23 +171,21 @@ internal class InnerTubeHttp {
             }
 
             engine {
-                config {
-                    dns(this@InnerTubeHttp.dns)
-                    dispatcher(
-                        Dispatcher().apply {
-                            maxRequests = 64
-                            maxRequestsPerHost = 16
-                        },
-                    )
-                    val sel = this@InnerTubeHttp.proxySelector
-                    if (sel != null) {
-                        proxySelector(sel)
-                    } else if (this@InnerTubeHttp.proxy == null) {
-                        proxy(Proxy.NO_PROXY)
-                    } else if (this@InnerTubeHttp.proxy != null && !proxyUsername.isNullOrBlank() && !proxyPassword.isNullOrBlank()) {
+                val okHttpBuilder =
+                    SharedHttpClient
+                        .newBuilder()
+                        .dns(this@InnerTubeHttp.dns)
+                val sel = if (useRotatingSelector) this@InnerTubeHttp.proxySelector else null
+                if (sel != null) {
+                    okHttpBuilder.proxySelector(sel)
+                } else if (this@InnerTubeHttp.proxy == null) {
+                    okHttpBuilder.proxy(Proxy.NO_PROXY)
+                } else {
+                    okHttpBuilder.proxy(this@InnerTubeHttp.proxy)
+                    if (!proxyUsername.isNullOrBlank() && !proxyPassword.isNullOrBlank()) {
                         val authUsername = proxyUsername.orEmpty()
                         val authPassword = proxyPassword.orEmpty()
-                        proxyAuthenticator { _, response ->
+                        okHttpBuilder.proxyAuthenticator { _, response ->
                             if (response.request.header("Proxy-Authorization") != null) {
                                 return@proxyAuthenticator null
                             }
@@ -154,9 +197,7 @@ internal class InnerTubeHttp {
                         }
                     }
                 }
-                if (this@InnerTubeHttp.proxySelector == null && this@InnerTubeHttp.proxy != null) {
-                    proxy = this@InnerTubeHttp.proxy
-                }
+                preconfigured = okHttpBuilder.build()
             }
 
             defaultRequest {
@@ -262,7 +303,8 @@ internal class InnerTubeHttp {
 
     suspend fun HttpResponse.ensureNoInnertubeError(action: String): HttpResponse {
         val rawBody = bodyAsText()
-        if (rawBody.contains("\"error\"")) {
+        val parsed = runCatching { Json.parseToJsonElement(rawBody) as? JsonObject }.getOrNull()
+        if (parsed?.containsKey("error") == true) {
             throw IOException("InnerTube $action refused by server: ${rawBody.take(300)}")
         }
         return this

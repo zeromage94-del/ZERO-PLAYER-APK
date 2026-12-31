@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import io.ktor.client.HttpClient
+import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.request.get
 import io.ktor.client.request.head
 import io.ktor.client.request.headers
@@ -22,8 +23,10 @@ import re.muwmix.yuma.App
 import re.muwmix.yuma.BuildConfig
 import re.muwmix.yuma.constants.GitHubReleasesEtagKey
 import re.muwmix.yuma.constants.GitHubReleasesLastCheckedAtKey
+import re.muwmix.yuma.innertube.network.SharedHttpClient
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.TimeUnit
 
 data class GitCommit(
     val sha: String,
@@ -58,8 +61,20 @@ private data class ReleasesLookup(
 )
 
 object Updater {
-    // Criado no primeiro uso (rede, fora da thread principal), não ao carregar a classe.
-    private val client by lazy { HttpClient() }
+    // Criado no primeiro uso (rede, fora da thread principal), reutilizando o pool compartilhado com timeouts explícitos.
+    private val client by lazy {
+        HttpClient(OkHttp) {
+            engine {
+                preconfigured =
+                    SharedHttpClient
+                        .newBuilder()
+                        .connectTimeout(15, TimeUnit.SECONDS)
+                        .readTimeout(20, TimeUnit.SECONDS)
+                        .callTimeout(30, TimeUnit.SECONDS)
+                        .build()
+            }
+        }
+    }
 
     // O endereço da última versão vem no redirecionamento; segui-lo baixaria a página inteira.
     private val siteClient by lazy { client.config { followRedirects = false } }
@@ -70,14 +85,25 @@ object Updater {
     private val GitHubCanaryReleasesEtagKey = stringPreferencesKey("github_canary_releases_etag")
     private val GitHubCanaryReleasesLastCheckedAtKey = longPreferencesKey("github_canary_releases_last_checked_at")
     private val releasesCache by lazy { ReleasesCache(App.instance) }
+
+    @Volatile
     var lastCheckTime = -1L
         private set
+
+    @Volatile
     private var latestReleaseTag: String? = null
+
+    @Volatile
     private var latestReleaseDownloadUrl: String? = null
+
+    @Volatile
     private var latestCanaryReleaseTag: String? = null
+
+    @Volatile
     private var latestCanaryReleaseDownloadUrl: String? = null
 
     // Sem versão Canary publicada, o canal oferece a estável, que tem outro nome de arquivo.
+    @Volatile
     private var latestCanaryReleaseIsPreview = false
 
     private const val UNIVERSAL_ARCHITECTURE = "universal"
@@ -209,8 +235,9 @@ object Updater {
                 ?.split('.')
                 ?.filter { it.isNotBlank() }
                 ?.map { identifier ->
-                    if (identifier.all { it.isDigit() }) {
-                        NumericIdentifier(raw = identifier, value = identifier.toLong())
+                    val numeric = if (identifier.all { it.isDigit() }) identifier.toLongOrNull() else null
+                    if (numeric != null) {
+                        NumericIdentifier(raw = identifier, value = numeric)
                     } else {
                         AlphaIdentifier(raw = identifier)
                     }
@@ -691,6 +718,26 @@ object Updater {
                 emptyList()
             }
         }
+
+    fun getDownloadUrlFor(
+        release: ReleaseInfo,
+        isCanary: Boolean = false,
+    ): String {
+        if (!isUpdaterDistribution) return ""
+        if (!canDownloadUpdatesDirectly) {
+            return if (isCanary) "$CanaryReleaseBaseUrl/latest" else "$StableReleaseBaseUrl/latest"
+        }
+        release.downloadUrl?.takeIf { it.isNotBlank() }?.let { return it }
+        val isPreview = isCanary && (release.prerelease || parseReleaseSemVerOrNull(release)?.canaryDate != null)
+        val artifactName = releaseArtifactName(isCanary = isPreview)
+        val tag = release.tagName.takeIf { it.isNotBlank() }
+        val base = if (isCanary) CanaryReleaseBaseUrl else StableReleaseBaseUrl
+        return if (tag != null) {
+            "$base/download/$tag/$artifactName"
+        } else {
+            "$base/latest/download/$artifactName"
+        }
+    }
 
     fun getLatestDownloadUrl(): String {
         if (!isUpdaterDistribution) {

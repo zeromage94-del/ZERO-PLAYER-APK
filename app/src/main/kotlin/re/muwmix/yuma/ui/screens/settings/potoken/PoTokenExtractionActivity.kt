@@ -62,6 +62,7 @@ import kotlinx.coroutines.launch
 import re.muwmix.yuma.R
 import re.muwmix.yuma.ui.component.IconButton
 import re.muwmix.yuma.utils.AppSecurityPolicies
+import java.util.concurrent.atomic.AtomicReference
 import re.muwmix.yuma.utils.potoken.BotGuardTokenGenerator
 import re.muwmix.yuma.utils.resetAuthWebViewSession
 
@@ -77,8 +78,11 @@ class PoTokenExtractionActivity : ComponentActivity() {
     }
 
     private var activeWebView: WebView? = null
+    @Volatile
     private var extractedVisitorData: String? = null
+    @Volatile
     private var extractedGvsToken: String? = null
+    private val currentTrustedUrl = AtomicReference("")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -307,7 +311,7 @@ class PoTokenExtractionActivity : ComponentActivity() {
                             object {
                                 @JavascriptInterface
                                 fun onRetrieveVisitorData(newVisitorData: String?) {
-                                    if (!AppSecurityPolicies.isTrustedYouTubeOrigin(currentUrl)) return
+                                    if (!AppSecurityPolicies.isTrustedYouTubeOrigin(currentTrustedUrl.get())) return
                                     if (!newVisitorData.isNullOrBlank()) {
                                         extractedVisitorData = newVisitorData
                                         runOnUiThread { completeIfReady() }
@@ -316,7 +320,7 @@ class PoTokenExtractionActivity : ComponentActivity() {
 
                                 @JavascriptInterface
                                 fun onRetrievePoToken(newPoToken: String?) {
-                                    if (!AppSecurityPolicies.isTrustedYouTubeOrigin(currentUrl)) return
+                                    if (!AppSecurityPolicies.isTrustedYouTubeOrigin(currentTrustedUrl.get())) return
                                     if (!newPoToken.isNullOrBlank()) {
                                         extractedGvsToken = newPoToken
                                         runOnUiThread { completeIfReady() }
@@ -351,14 +355,18 @@ class PoTokenExtractionActivity : ComponentActivity() {
                                     favicon: android.graphics.Bitmap?,
                                 ) {
                                     super.onPageStarted(view, url, favicon)
-                                    currentUrl = url.orEmpty()
+                                    val safeUrl = url.orEmpty()
+                                    currentTrustedUrl.set(safeUrl)
+                                    currentUrl = safeUrl
                                 }
 
                                 override fun onPageFinished(
                                     view: WebView,
                                     url: String?,
                                 ) {
-                                    currentUrl = url.orEmpty()
+                                    val safeUrl = url.orEmpty()
+                                    currentTrustedUrl.set(safeUrl)
+                                    currentUrl = safeUrl
                                 }
                             }
 

@@ -8,6 +8,7 @@ package re.muwmix.yuma.innertube.network
 
 import io.ktor.client.call.body
 import io.ktor.client.statement.bodyAsText
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -115,6 +116,12 @@ object AuthSessionStore {
         set(value) {
             innerTube.dns = value
         }
+
+    fun configureProxy(
+        proxy: Proxy?,
+        username: String?,
+        password: String?,
+    ) = innerTube.configureProxy(proxy, username, password)
     var streamBypassProxy: Boolean = false
     val streamProxy: Proxy?
         get() = if (streamBypassProxy) null else proxy
@@ -197,7 +204,7 @@ object AuthSessionStore {
         PlayerClient.visitorData()
 
     suspend fun accountInfo(): Result<AccountInfo> =
-        runCatching {
+        try {
             val response = innerTube.accountMenu(WEB_REMIX).body<AccountMenuResponse>()
             val accountInfo =
                 response.actions
@@ -208,45 +215,63 @@ object AuthSessionStore {
                     ?.header
                     ?.activeAccountHeaderRenderer
                     ?.toAccountInfo()
-            accountInfo ?: throw IllegalStateException("Failed to get account info - user may not be logged in")
+            Result.success(
+                accountInfo ?: throw IllegalStateException("Failed to get account info - user may not be logged in"),
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (t: Throwable) {
+            Result.failure(t)
         }
 
     suspend fun accountChannels(): Result<List<AccountChannel>> =
-        runCatching {
+        try {
             val response =
                 Json.parseToJsonElement(
                     innerTube.accountChannels(accountSwitcherClient).bodyAsText(),
                 )
 
-            response
-                .objectsNamed("accountItemRenderer")
-                .mapNotNull(::parseAccountChannel)
-                .sortedByDescending(AccountChannel::isSelected)
-                .distinctBy(AccountChannel::dataSyncId)
-                .toList()
+            Result.success(
+                response
+                    .objectsNamed("accountItemRenderer")
+                    .mapNotNull(::parseAccountChannel)
+                    .sortedByDescending(AccountChannel::isSelected)
+                    .distinctBy(AccountChannel::dataSyncId)
+                    .toList(),
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (t: Throwable) {
+            Result.failure(t)
         }
 
     suspend fun accountDataSyncId(): Result<String> =
-        runCatching {
+        try {
             val response =
                 Json.parseToJsonElement(
                     innerTube.accountChannels(accountSwitcherClient).bodyAsText(),
                 )
 
-            response.findMainAppWebDataSyncId()
-                ?: response
-                    .objectsNamed("accountItemRenderer")
-                    .mapNotNull { renderer ->
-                        val isDisabled = renderer.booleanValue("isDisabled") ?: false
-                        val hasChannel = renderer.booleanValue("hasChannel") ?: true
-                        if (isDisabled || !hasChannel) return@mapNotNull null
+            val syncId =
+                response.findMainAppWebDataSyncId()
+                    ?: response
+                        .objectsNamed("accountItemRenderer")
+                        .mapNotNull { renderer ->
+                            val isDisabled = renderer.booleanValue("isDisabled") ?: false
+                            val hasChannel = renderer.booleanValue("hasChannel") ?: true
+                            if (isDisabled || !hasChannel) return@mapNotNull null
 
-                        renderer.parseAccountChannelDataSyncId()?.let { dataSyncId ->
-                            dataSyncId to (renderer.booleanValue("isSelected") ?: false)
-                        }
-                    }.sortedByDescending { (_, isSelected) -> isSelected }
-                    .firstOrNull()
-                    ?.first
-                ?: throw IllegalStateException("Failed to get YouTube DataSyncId")
+                            renderer.parseAccountChannelDataSyncId()?.let { dataSyncId ->
+                                dataSyncId to (renderer.booleanValue("isSelected") ?: false)
+                            }
+                        }.sortedByDescending { (_, isSelected) -> isSelected }
+                        .firstOrNull()
+                        ?.first
+                    ?: throw IllegalStateException("Failed to get YouTube DataSyncId")
+            Result.success(syncId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (t: Throwable) {
+            Result.failure(t)
         }
 }

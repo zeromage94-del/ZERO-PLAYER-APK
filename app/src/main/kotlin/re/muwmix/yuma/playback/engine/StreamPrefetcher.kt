@@ -232,7 +232,7 @@ internal class StreamPrefetcher(
 
                 if (streamClient == PlayerStreamClient.ARCHIVETUNE_EXTRACTOR && re.muwmix.yuma.BuildConfig.EXTRACTOR_BEARER.isNotBlank()) {
                     val authState = YouTube.currentPlaybackAuthState()
-                    val streamUrl = delegate.streamingExtractionManager.extractAudioUrl(mediaId.toYouTubeWatchUrl(), authState.resolveExtractorPoToken(), authState.resolveExtractorCookies(), authState.resolveExtractorGvsToken())
+                    val streamUrl = delegate.streamingExtractionManager.extractAudioUrl(mediaId.toYouTubeWatchUrl(), authState.resolveExtractorPoToken(), null, authState.resolveExtractorGvsToken())
                     if (targetGeneration != prefetchTimelineGeneration.get() || !isActive) return@launch
                     val cacheValue = AuthScopedCacheValue(streamUrl, System.currentTimeMillis() + EXTRACTOR_CACHE_TTL_MS, EXTRACTOR_CACHE_FINGERPRINT_PREFIX + authState.fingerprint)
                     cacheSpec.extractorPlaybackUrlCache[mediaId] = cacheValue
