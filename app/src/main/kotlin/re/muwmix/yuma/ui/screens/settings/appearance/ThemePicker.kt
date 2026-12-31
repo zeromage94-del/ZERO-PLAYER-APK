@@ -21,9 +21,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import re.muwmix.yuma.R
 import re.muwmix.yuma.ui.skin.SkinPreview
@@ -38,6 +40,7 @@ internal fun ThemePicker(
     onSelect: (ZeroSkin) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val isLargeFont = LocalDensity.current.fontScale > 1.3f
     Column(modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ThemeCard(
             skin = ZeroSkin.ZERO,
@@ -45,16 +48,28 @@ internal fun ThemePicker(
             onClick = { onSelect(ZeroSkin.ZERO) },
             modifier = Modifier.fillMaxWidth(),
         )
-        ZeroSkin.entries.filter { it != ZeroSkin.ZERO }.chunked(2).forEach { row ->
-            // Mesma altura para o par, mesmo quando só uma das descrições quebra linha.
-            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                row.forEach { skin ->
-                    ThemeCard(
-                        skin = skin,
-                        isSelected = selected == skin,
-                        onClick = { onSelect(skin) },
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                    )
+        val otherSkins = ZeroSkin.entries.filter { it != ZeroSkin.ZERO }
+        if (isLargeFont) {
+            otherSkins.forEach { skin ->
+                ThemeCard(
+                    skin = skin,
+                    isSelected = selected == skin,
+                    onClick = { onSelect(skin) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        } else {
+            otherSkins.chunked(2).forEach { row ->
+                // Mesma altura para o par, mesmo quando só uma das descrições quebra linha.
+                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    row.forEach { skin ->
+                        ThemeCard(
+                            skin = skin,
+                            isSelected = selected == skin,
+                            onClick = { onSelect(skin) },
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                        )
+                    }
                 }
             }
         }
@@ -92,6 +107,9 @@ private fun ThemeCard(
                     text = stringResource(skin.title),
                     style = MaterialTheme.typography.titleMedium,
                     color = palette.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
                 if (isSelected) {
                     Icon(
@@ -107,6 +125,15 @@ private fun ThemeCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.text2,
             )
+            if (skin.isDarkOnly) {
+                Text(
+                    text = stringResource(R.string.dark_theme_only_badge),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = palette.text2.copy(alpha = 0.78f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

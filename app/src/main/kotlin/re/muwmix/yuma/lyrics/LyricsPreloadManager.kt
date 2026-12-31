@@ -6,8 +6,8 @@
 
 package re.muwmix.yuma.lyrics
 
-import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
+import timber.log.Timber
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -71,7 +71,7 @@ class LyricsPreloadManager
                         val isEnabled = preferences[PreloadQueueLyricsEnabledKey] ?: true
 
                         if (!isEnabled) {
-                            Log.d(TAG, "Queue lyrics pre-load is disabled")
+                            Timber.tag(TAG).d("Queue lyrics pre-load is disabled")
                             return@launch
                         }
 
@@ -84,12 +84,12 @@ class LyricsPreloadManager
                             }
 
                         if (!isNetworkAvailable) {
-                            Log.w(TAG, "Network unavailable, skipping lyrics pre-load")
+                            Timber.tag(TAG).w("Network unavailable, skipping lyrics pre-load")
                             return@launch
                         }
 
                         if (context.isLowDataModeActive(preferences[LowDataModeKey] ?: false)) {
-                            Log.d(TAG, "Low Data Mode active, skipping lyrics pre-load")
+                            Timber.tag(TAG).d("Low Data Mode active, skipping lyrics pre-load")
                             return@launch
                         }
 
@@ -99,11 +99,11 @@ class LyricsPreloadManager
                         val nextSongs = getNextSongs(queue, currentIndex, preloadCount)
 
                         if (nextSongs.isEmpty()) {
-                            Log.d(TAG, "No songs to pre-load")
+                            Timber.tag(TAG).d("No songs to pre-load")
                             return@launch
                         }
 
-                        Log.d(TAG, "Starting pre-load for ${nextSongs.size} songs")
+                        Timber.tag(TAG).d("Starting pre-load for %d songs", nextSongs.size)
                         preloadLyrics(nextSongs)
 
                         if (preferences[PreTranslateNextLyricsKey] == true && preferences.hasAiKey()) {
@@ -149,7 +149,7 @@ class LyricsPreloadManager
             songs.forEach { song ->
                 val existingLyrics = database.lyrics(song.id).first()
                 if (existingLyrics != null && existingLyrics.lyrics != LyricsEntity.LYRICS_NOT_FOUND) {
-                    Log.d(TAG, "Lyrics already cached for: ${song.title}")
+                    Timber.tag(TAG).d("Lyrics already cached for: %s", song.title)
                     return@forEach
                 }
 
@@ -162,12 +162,12 @@ class LyricsPreloadManager
                                 lyrics = lyrics,
                             )
                         }
-                        Log.d(TAG, "Pre-loaded lyrics for: ${song.title}")
+                        Timber.tag(TAG).d("Pre-loaded lyrics for: %s", song.title)
                     }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    Log.w(TAG, "Failed to pre-load lyrics for ${song.title}: ${e.message}")
+                    Timber.tag(TAG).w(e, "Failed to pre-load lyrics for %s", song.title)
                 }
             }
         }
@@ -186,7 +186,7 @@ class LyricsPreloadManager
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w(TAG, "Failed to translate the next lyrics ahead: ${e.message}")
+                Timber.tag(TAG).w(e, "Failed to translate the next lyrics ahead")
             }
         }
 
@@ -200,7 +200,7 @@ class LyricsPreloadManager
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w(TAG, "Error fetching lyrics for ${song.title}: ${e.message}")
+                Timber.tag(TAG).w(e, "Error fetching lyrics for %s", song.title)
                 null
             }
 

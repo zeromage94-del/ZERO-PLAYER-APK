@@ -43,7 +43,6 @@
     <string name="delete_playlist_confirm">Apakah Anda yakin ingin menghapus playlist \"%s\"?</string>
     <string name="change_playlist_cover">Ubah sampul playlist</string>
     <string name="retry">Coba lagi</string>
-    <string name="radio">Radio</string>
     <string name="shuffle">Acak</string>
     <string name="reset">Setel ulang</string>
     <string name="details">Detail</string>
@@ -588,7 +587,6 @@
     <string name="sync_offset_desc">Geser garis waktu lirik ke belakang atau ke depan</string>
     <string name="lossless_integration">Lossless / FLAC</string>
     <string name="update_available_format">Pembaruan Tersedia (%1$s)</string>
-    <string name="update_download_telegram">Ketuk untuk mengunduh dari Telegram</string>
     <string name="mini_album_art">Sampul Album Mini</string>
     <string name="memory_cache_toggle">Cache Memori</string>
     <string name="collapse">Ciutkan</string>
@@ -780,23 +778,6 @@
     <string name="remote_history">Jarak jauh</string>
     <string name="charts">Tangga Lagu</string>
     <string name="back_button_desc">Kembali</string>
-    <string name="news">Berita dari developer</string>
-    <string name="news_loading">Memuat berita…</string>
-    <string name="news_empty_title">Belum ada apa pun di sini</string>
-    <string name="news_empty_desc">Belum ada pengumuman saat ini. Periksa lagi nanti.</string>
-    <string name="news_error_title">Tidak dapat memuat berita</string>
-    <string name="news_error_desc">Periksa koneksi internet Anda dan coba lagi.</string>
-    <string name="news_retry">Coba lagi</string>
-    <string name="news_search_placeholder">Telusuri berita…</string>
-    <string name="news_search_results_title">Hasil penelusuran</string>
-    <string name="news_no_results_title">Tidak ada artikel yang cocok</string>
-    <string name="news_no_results_desc">Coba kata kunci penelusuran yang berbeda.</string>
-    <string name="news_important_badge">Penting</string>
-    <string name="news_tooltip_title">Pengumuman Baru</string>
-    <string name="news_author_on_date">%1$s · %2$s</string>
-    <plurals name="news_article_count">
-        <item quantity="other">%d artikel</item>
-    </plurals>
     <string name="unknown_artist">Artis tidak dikenal</string>
     <string name="retry_button">Coba lagi</string>
     <string name="album_cover_desc">Sampul album</string>

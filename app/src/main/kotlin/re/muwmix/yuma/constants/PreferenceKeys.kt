@@ -330,7 +330,6 @@ val LastSpotifySyncKey = longPreferencesKey("lastSpotifySync")
 
 val QuickPicksKey = stringPreferencesKey("discover")
 
-val NewsLastReadTimestampKey = longPreferencesKey("news_last_read_timestamp")
 val PreferredLyricsProviderKey = stringPreferencesKey("lyricsProvider")
 val LyricsProviderOrderKey = stringPreferencesKey("lyricsProviderOrder")
 
@@ -574,19 +573,21 @@ val LanguageCodeToName =
         "et" to "Eesti",
     )
 
-// Languages that ship a values-*/strings.xml in app/src/main/res. The in-app UI language
-// picker is limited to these; LanguageCodeToName stays complete for YouTube content locale.
+// Languages offered in the in-app UI language picker, matching res/xml/locales_config.xml
+// (11 locales with substantial translations; LanguageCodeToName stays complete for YouTube content locale).
 val LanguageCodesWithUiResources =
     setOf(
-        "en", "en-GB", "en-NG",
-        "ja", "ko", "vi",
-        "zh", "zh-CN", "zh-TW",
-        "fr", "de", "es",
-        "pt", "pt-BR", "ru",
-        "it", "nl", "pl",
-        "tr", "ar", "hi", "th",
-        "id", "ms", "uk",
-        "he", "ro", "sk", "et",
+        "en",
+        "pt-BR",
+        "it",
+        "id",
+        "ru",
+        "es",
+        "ja",
+        "fr",
+        "vi",
+        "ko",
+        "de",
     )
 
 val CountryCodeToName =

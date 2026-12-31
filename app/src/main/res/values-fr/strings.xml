@@ -44,7 +44,6 @@
     <string name="remove_download_playlist_confirm">Voulez-vous vraiment supprimer tous les titres de la playlist « %s » du stockage des titres téléchargés ?</string>
     <string name="delete_playlist_confirm">Voulez-vous vraiment supprimer la playlist « %s » ?</string>
     <string name="retry">Réessayer</string>
-    <string name="radio">Radio</string>
     <string name="shuffle">Lecture Aléatoire</string>
     <string name="reset">Réinitialiser</string>
     <string name="details">Détails</string>
@@ -720,7 +719,6 @@
     <string name="backup_category_settings">Paramètres de l\'application</string>
     <string name="backup_category_settings_desc">Apparence, lecture &amp; préférences</string>
     <string name="backup_category_account">Détails du compte</string>
-    <string name="news_empty_title">Rien ici pour l\'instant</string>
     <string name="ai_model">Modèle</string>
     <string name="storage_location_apply">Utiliser cet espace de stockage</string>
     <string name="ai_model_loading">Récupération des modèles disponibles…</string>
@@ -731,11 +729,6 @@
     <string name="about_lead_developer">Développeur principal</string>
     <string name="settings_lyrics_subtitle">Fournisseurs de paroles, préchargement et traduction</string>
     <string name="ai_integration">Intégration de l\'IA</string>
-    <plurals name="news_article_count">
-        <item quantity="one">%d article</item>
-        <item quantity="many">%d articles</item>
-        <item quantity="other">%d articles</item>
-    </plurals>
     <string name="lyrics_share_style_frosted_dark">Noir givré</string>
     <string name="local_songs_scan_included_folders_desc">Analyser uniquement les morceaux stockés dans des dossiers dont le chemin d\'accès correspond à l\'un de ces chemins.</string>
     <string name="android_auto_sort_option_format">%1$s - %2$s</string>
@@ -744,19 +737,13 @@
     <string name="ai_api_key_configured">Configuré</string>
     <string name="ai_api_connected">Connecté via l\'API</string>
     <string name="lyrics_share_style_deep_blur">Flou profond</string>
-    <string name="news_no_results_title">Aucun article correspondant</string>
     <string name="storage_migration_cache_progress">Transfert du cache... %1$d%%</string>
     <string name="ai_api_testing">Test de connexion…</string>
     <string name="local_songs_scan_included_folders_empty">Tous les dossiers sont inclus.</string>
-    <string name="news">Actualités des développeurs</string>
-    <string name="news_search_results_title">Résultats de la recherche</string>
-    <string name="news_retry">Réessayer</string>
     <string name="spotify_connect">Se connecter à Spotify</string>
-    <string name="news_important_badge">Important</string>
     <string name="settings_appearance_subtitle">Thèmes, mise en page et styles visuels</string>
     <string name="lyrics_share_style_clear_glass">Verre transparent</string>
     <string name="spotify_connected_as">Connecté en tant que %1$s</string>
-    <string name="news_search_placeholder">Rechercher des actualités…</string>
     <string name="storage_folder_invalid">Sélectionnez un dossier valide.</string>
     <string name="storage_location_removable_named">Carte SD %s</string>
     <string name="storage_folder_selected_restart">Le dossier de stockage a été enregistré. L\'application redémarrera dans 3 secondes.</string>
@@ -769,10 +756,8 @@
     <string name="settings_po_token_subtitle">Vérification de la lecture et données relatives aux visiteurs</string>
     <string name="total_releases">Nombre total de publications</string>
     <string name="about_content_desc_telegram">Telegram</string>
-    <string name="news_error_title">Impossible de charger les actualités</string>
     <string name="android_auto_suggested_songs">Suggestions de titres</string>
     <string name="ai_model_api_key_required">Une clé API est requise pour charger les modèles</string>
-    <string name="news_error_desc">Vérifiez votre connexion Internet et réessayez.</string>
     <string name="spotify_not_connected">Spotify n\'est pas connecté</string>
     <string name="about_position_lead_dev">Hein ?</string>
     <string name="storage_cache_cleared">Le cache a été vidé.</string>
@@ -793,8 +778,6 @@
     <string name="storage_location_sheet_title">Lieu de stockage</string>
     <string name="ai_api_status_unknown">Non testé</string>
     <string name="new_releases">Nouveautés</string>
-    <string name="news_author_on_date">%1$s · %2$s</string>
-    <string name="news_loading">Chargement des actualités…</string>
     <string name="about_content_desc_github">GitHub</string>
     <string name="ep">EP</string>
     <string name="lyrics_share_style_frosted_light">Lumière tamisée</string>
@@ -810,7 +793,6 @@
     <string name="settings_behavior_subtitle">Historique, paramètres par défaut et paramètres de confidentialité</string>
     <string name="ai_api_test_failed">Échec du test de l\'API</string>
     <string name="lyrics_share_style_album_tint">Teinte de l\'album</string>
-    <string name="news_empty_desc">Il n\'y a aucune annonce pour le moment. Revenez bientôt.</string>
     <string name="playlist_sync_progress_step">%1$d/%2$d titres</string>
     <string name="settings_internet_subtitle">Comportement de la lecture en réseau, du proxy et du DNS</string>
     <string name="ai_model_no_results">Aucun modèle ne correspond à votre recherche</string>
@@ -831,10 +813,8 @@
     <string name="spotify_no_sources">Aucune playlist Spotify trouvée</string>
     <string name="storage_location_removable">Carte SD</string>
     <string name="android_auto_mixes_and_radios">Mix et Radios</string>
-    <string name="news_no_results_desc">Essayez un autre terme de recherche.</string>
     <string name="settings_behavior_title">Comportement</string>
     <string name="storage_cache_clear_failed">Impossible de vider le cache. Vérifiez l\'accès à la carte SD.</string>
-    <string name="news_tooltip_title">Nouvelles annonces</string>
     <string name="settings_backup_restore_subtitle">Exporter et récupérer les données personnelles de vos applications</string>
     <string name="storage_migration_downloads_progress">Transfert des téléchargements... %1$d%%</string>
     <string name="suggestions">Suggestions</string>

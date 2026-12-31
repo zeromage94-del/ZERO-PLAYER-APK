@@ -20,11 +20,8 @@ import re.muwmix.yuma.flaccore.community.CommunityBackend
 import re.muwmix.yuma.lossless.CommunitySourceState
 import re.muwmix.yuma.lossless.QobuzAccount
 
-internal fun normalizeProviderOrder(
-    raw: String,
-    addonIds: List<String> = emptyList(),
-): List<String> {
-    val allowed = listOf("qbdlx", re.muwmix.yuma.flaccore.community.CommunityStreamResolver.PROVIDER_ID) + addonIds
+internal fun normalizeProviderOrder(raw: String): List<String> {
+    val allowed = listOf("qbdlx", re.muwmix.yuma.flaccore.community.CommunityStreamResolver.PROVIDER_ID)
     val allowedSet = allowed.toSet()
     val saved = raw.split(",").map { it.trim() }.filter { it in allowedSet }.distinct()
     return saved + allowed.filterNot { it in saved }

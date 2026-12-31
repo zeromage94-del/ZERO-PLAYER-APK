@@ -14,7 +14,7 @@
     <string name="albums">Albums</string>
     <string name="playlists">Playlists</string>
     <plurals name="n_selected">
-
+        <item quantity="one">%d selected</item>
         <item quantity="other">%d selected</item>
     </plurals>
     <string name="history">History</string>
@@ -95,7 +95,6 @@
     <string name="delete_playlist_confirm">Do you really want to delete the playlist \"%s\"?</string>
     <string name="change_playlist_cover">Change playlist cover</string>
     <string name="retry">Retry</string>
-    <string name="radio">Radio</string>
     <string name="shuffle">Shuffle</string>
     <string name="reset">Reset</string>
     <string name="details">Details</string>
@@ -732,7 +731,7 @@
     <string name="mini_album_art">Mini Album Art</string>
     <string name="action_go">Go</string>
     <string name="update_available_format">Update Available (%1$s)</string>
-    <string name="update_download_telegram">Tap to download from Telegram</string>
+    <string name="update_tap_to_update">Tap to download and install</string>
     <string name="interface_and_visuals">Interface &amp; Visuals</string>
     <string name="interface_and_visuals_desc">Blur, Glow, and background styles</string>
     <string name="start_radio_title">Start Radio</string>
@@ -762,11 +761,11 @@
     <string name="ambient_glow_desc">Soft neon light around the player card</string>
     <string name="live_background">Live Background</string>
     <string name="live_background_desc">Fluid animated gradient backdrop</string>
-    <string name="more_visual_effects_coming_soon">More visual effects coming soon...</string>
+    <string name="more_visual_effects_coming_soon">More visual effects coming soon…</string>
     <string name="tap_to_delete_offline_cache">Tap to delete offline cache</string>
-    <string name="downloading_ellipsis">Downloading...</string>
+    <string name="downloading_ellipsis">Downloading…</string>
     <string name="tap_to_cancel">Tap to cancel</string>
-    <string name="downloading_flac_ellipsis">Downloading FLAC...</string>
+    <string name="downloading_flac_ellipsis">Downloading FLAC…</string>
     <string name="flac_downloaded">FLAC Downloaded</string>
     <string name="flac_downloaded_desc">Tap to delete .flac file</string>
     <string name="lyrics_options">Lyrics Options</string>
@@ -868,24 +867,6 @@
     <string name="remote_history">Remote</string>
     <string name="charts">Charts</string>
     <string name="back_button_desc">Back</string>
-    <string name="news">News From Developers</string>
-    <string name="news_loading">Loading news…</string>
-    <string name="news_empty_title">Nothing here yet</string>
-    <string name="news_empty_desc">No announcements at the moment. Check back soon.</string>
-    <string name="news_error_title">Couldn\'t load news</string>
-    <string name="news_error_desc">Check your internet connection and try again.</string>
-    <string name="news_retry">Retry</string>
-    <string name="news_search_placeholder">Search news…</string>
-    <string name="news_search_results_title">Search results</string>
-    <string name="news_no_results_title">No matching articles</string>
-    <string name="news_no_results_desc">Try a different search term.</string>
-    <string name="news_important_badge">Important</string>
-    <string name="news_tooltip_title">New Announcements</string>
-    <string name="news_author_on_date">%1$s · %2$s</string>
-    <plurals name="news_article_count">
-        <item quantity="one">%d article</item>
-        <item quantity="other">%d articles</item>
-    </plurals>
     <string name="unknown_artist">Unknown artist</string>
     <string name="retry_button">Retry</string>
     <string name="album_cover_desc">Album cover</string>
@@ -995,7 +976,7 @@
     <string name="default_lib_chips">Change default library chip</string>
     <string name="set_quick_picks">Set quick picks</string>
     <string name="last_song_listened">Based on last song listened</string>
-    <string name="dont_show">Dont Show</string>
+    <string name="dont_show">Don\'t show</string>
     <string name="app_language">App language</string>
     <string name="open_supported_links">Open supported link by default</string>
     <string name="set_first_lyrics_provider">Preferred lyrics provider</string>
@@ -1011,22 +992,22 @@
     <string name="storage_location_removable_named">SD card %s</string>
     <string name="storage_location_free">%s free</string>
     <string name="storage_location_apply">Use this storage</string>
-    <string name="storage_migration_cache_progress">Moving Cache...%1$d%%</string>
-    <string name="storage_migration_downloads_progress">Moving Downloads...%1$d%%</string>
-    <string name="storage_migration_warning">Warning: Dont close the app or turn off your device during this process. Doing so may cause data loss.</string>
+    <string name="storage_migration_cache_progress">Moving Cache… %1$d%%</string>
+    <string name="storage_migration_downloads_progress">Moving Downloads… %1$d%%</string>
+    <string name="storage_migration_warning">Warning: Don\'t close the app or turn off your device during this process. Doing so may cause data loss.</string>
     <string name="storage_folder_selected_restart">Storage folder saved. App will restart in 3 seconds.</string>
     <string name="storage_folder_invalid">Select a valid folder.</string>
     <string name="storage_folder_unsupported">This folder cannot be used by the file-backed media cache.</string>
     <string name="storage_folder_not_writable">Zero Player cannot write cache files in this folder.</string>
     <string name="storage_cache_cleared">Cache cleared.</string>
     <string name="storage_cache_clear_failed">Cache could not be cleared. Check SD card access.</string>
-    <string name="storage_clear_song_cache_progress">Clearing song cache...%1$d%%</string>
-    <string name="storage_clear_downloads_progress">Clearing downloads...%1$d%%</string>
-    <string name="storage_clear_image_cache_progress">Clearing image cache...%1$d%%</string>
+    <string name="storage_clear_song_cache_progress">Clearing song cache… %1$d%%</string>
+    <string name="storage_clear_downloads_progress">Clearing downloads… %1$d%%</string>
+    <string name="storage_clear_image_cache_progress">Clearing image cache… %1$d%%</string>
     <string name="storage_cache_clear_warning">Keep Zero Player open while cache files are being removed.</string>
     <string name="storage_size_ratio">%1$s / %2$s</string>
-    <string name="clear_song_cache_dialog">  Are you sure you want to clear all cached songs?</string>
-    <string name="clear_image_cache_dialog">  Are you sure you want to clear all cached image?</string>
+    <string name="clear_song_cache_dialog">Are you sure you want to clear all cached songs?</string>
+    <string name="clear_image_cache_dialog">Are you sure you want to clear all cached images?</string>
     <string name="clear_downloads_dialog">Songs downloaded from YouTube Music will be deleted from this device. FLAC and MP3 downloads are kept.</string>
     <string name="disable">Disable</string>
     <string name="not_logged_in_youtube">Not logged in to YouTube</string>
@@ -1213,7 +1194,7 @@
     <string name="audio_lab_subtitle">Equalizer, spatial audio &amp; DSP effects</string>
     <string name="audio_lab_fx_title">Audio FX</string>
     <string name="audio_lab_reset_all">Reset all effects</string>
-    <string name="audio_lab_reset_all_confirm">Reset all Audio Lab effects and Stage settings to defaults?</string>
+    <string name="audio_lab_reset_all_confirm">Reset all Audio Lab effects to defaults?</string>
     <string name="audio_lab_dsp_engine">DSP Engine</string>
     <string name="audio_lab_bypass">A/B Bypass</string>
     <string name="audio_lab_bypass_active">Bypassed</string>
@@ -1612,7 +1593,7 @@
     <string name="copied_link_dismiss">Dismiss</string>
     <string name="detect_copied_links">Detect copied links</string>
     <string name="detect_copied_links_desc">When you come back to the app with a YouTube or YouTube Music link copied, offer to open it</string>
-    <string name="pure_sound">Pure sound</string>
+    <string name="pure_sound">Pure Audio</string>
     <string name="pure_sound_desc">Plays the music exactly as the source sends it, at the highest quality: no equalizer, effects, normalization, skip silence, transitions, speed changes or data saver.</string>
     <string name="download_playlist_queued">%1$d songs added to downloads</string>
     <string name="download_playlist_queued_partial">%1$d songs added to downloads; %2$d not found on YouTube Music</string>
@@ -1642,7 +1623,7 @@
     <string name="service_qobuz_quality_lossy">MP3 only: this plan does not allow FLAC</string>
     <string name="service_qobuz_permissions">Only your own Qobuz account is used. The quality shown comes from the Qobuz response; tracks your plan or region does not allow are reported as unavailable.</string>
     <string name="settings_services_subtitle">YouTube Music, Spotify, Qobuz and Monochrome</string>
-    <string name="pure_audio_card_title">Audio Diagnostics &amp; Pure Mode</string>
+    <string name="pure_audio_card_title">Audio Diagnostics &amp; Pure Audio</string>
     <string name="pure_audio_button">Pure Audio (1 tap)</string>
     <string name="pure_audio_active_badge">Pure Audio Active</string>
     <string name="pure_audio_applied_toast">Pure Audio active: EQ, DSP, normalization and crossfade disabled</string>
@@ -1844,14 +1825,14 @@
     <string name="screen_off_volume_skip_desc">With the screen off, hold volume up for the next song or volume down for the previous one. Not used over Bluetooth.</string>
     <string name="spotify_from_listening_releases">New from artists you play</string>
     <string name="spotify_because_you_listen">Because you listen to %1$s</string>
-    <string name="car_mode">Car mode</string>
-    <string name="car_mode_open">Open car mode</string>
-    <string name="car_mode_close">Exit car mode</string>
+    <string name="car_mode">Car Mode</string>
+    <string name="car_mode_open">Open Car Mode</string>
+    <string name="car_mode_close">Exit Car Mode</string>
     <string name="car_mode_desc">Large buttons and a screen that stays on</string>
     <string name="car_settings_subtitle">Large buttons and playback when the car connects</string>
     <string name="car_autoplay">Play when the car connects</string>
     <string name="car_autoplay_desc">Resumes your last queue as soon as the car takes over the sound, even with the app closed</string>
-    <string name="car_open_screen">Open car mode with the car</string>
+    <string name="car_open_screen">Open Car Mode with the car</string>
     <string name="car_open_screen_desc">When you open the app connected to the car, it is already in this mode</string>
     <string name="car_my_car">My car</string>
     <string name="car_detected_automatically">The app recognizes the car by itself</string>
@@ -1898,7 +1879,7 @@
     <string name="car_gesture_hint">Tap: voice · Swipe: skip · Hold: like</string>
     <string name="car_bt_eq_section">Bluetooth Signatures (Car &amp; Earbuds)</string>
     <string name="car_bt_eq_auto_title">Auto-equalize by Bluetooth device</string>
-    <string name="car_bt_eq_auto_desc">Recognizes cars (e.g., Sentra Bose) and Bluetooth earbuds (e.g., Huawei FreeClip 2, Galaxy Buds, Sony XM5), applies a 10-band curve, and restores your EQ on disconnect. Does nothing while Pure sound is on</string>
+    <string name="car_bt_eq_auto_desc">Recognizes cars (e.g., Sentra Bose) and Bluetooth earbuds (e.g., Huawei FreeClip 2, Galaxy Buds, Sony XM5), applies a 10-band curve, and restores your EQ on disconnect. Does nothing while Pure Audio is on</string>
     <string name="car_bt_bind_device_title">Per-device Bluetooth signature</string>
     <string name="car_bt_bind_device_desc">Tap a paired Bluetooth device to bind a sound profile (or keep auto-detect)</string>
     <string name="car_bt_speaker_device">Phone speaker</string>
@@ -1953,7 +1934,7 @@
     <string name="car_mode_tap_to_play_action">Play in Car Mode</string>
 
     <string name="settings_auto_lyrics_flac_title">Download synced lyrics (.lrc) together</string>
-    <string name="settings_auto_lyrics_flac_desc">Automatically fetches and saves lyrics alongside each FLAC for 100%% offline use.</string>
+    <string name="settings_auto_lyrics_flac_desc">Automatically fetches and saves lyrics alongside each FLAC for 100% offline use.</string>
     <string name="settings_remove_yt_after_flac_title">Remove YouTube copy after FLAC upgrade</string>
     <string name="settings_remove_yt_after_flac_desc">When downloading in FLAC, automatically deletes older YouTube, MP3, and 16-bit FLAC copies replaced by 24-bit.</string>
     <string name="settings_keep_16bit_flac_title">Keep existing 16-bit FLAC</string>
@@ -1972,7 +1953,7 @@
     <string name="settings_offline_audit_repaired">• Orphan records repaired: %1$d</string>
     <string name="settings_offline_audit_parts_removed">• Stale temporary (.part) files removed: %1$d</string>
     <string name="settings_offline_audit_repaired_header">Repaired (no valid file on disk):</string>
-    <string name="settings_offline_audit_all_good">Database is 100%% consistent with downloaded files.</string>
+    <string name="settings_offline_audit_all_good">Database is 100% consistent with downloaded files.</string>
     <string name="settings_library_check_result_title">Verification result</string>
     <string name="settings_library_check_tracks_checked">%1$d FLAC track(s) checked</string>
     <string name="settings_library_check_duplicates_count">Duplicates: %1$d group(s)</string>
@@ -1995,7 +1976,7 @@
     <string name="library_problem_not_flac">not a real FLAC file</string>
     <string name="library_problem_bad_streaminfo">invalid FLAC header</string>
     <string name="library_problem_truncated">truncated / incomplete (file smaller than duration)</string>
-    <string name="library_problem_ok">ok</string>
+    <string name="library_problem_ok">OK</string>
 
     <string name="media_info_edit_metadata">Edit metadata</string>
     <string name="media_info_metadata_updated">Metadata updated</string>
@@ -2174,4 +2155,27 @@
     <string name="car_profile_phone_speaker">Phone speaker · Stereo</string>
     <string name="car_profile_custom">%1$s (custom)</string>
     <string name="player_seek_bar_description">Seek bar</string>
+    <string name="dark_theme_only_badge">Dark mode only</string>
+    <string name="custom_font_invalid_format">Select a valid .ttf or .otf font file</string>
+    <string name="action_unlike">Unlike</string>
+    <string name="shuffle_state_smart">Smart shuffle</string>
+    <string name="state_on">On</string>
+    <string name="state_off">Off</string>
+    <string name="pause">Pause</string>
+    <string name="audio_route_waiting">Waiting for track</string>
+    <string name="audio_route_dsp_active">DSP / Equalizer active</string>
+    <string name="audio_route_pure_bypass">Pure Audio (DSP Bypass)</string>
+    <string name="audio_route_device_speaker">Device speaker</string>
+    <string name="audio_route_kind_wired">Wired</string>
+    <string name="audio_route_kind_internal">Internal</string>
+    <string name="audio_route_resample_warning">Android mixer resampling from %1$s to %2$s</string>
+    <string name="playback_source_audio_label">Audio</string>
+    <string name="playback_source_youtube_flac_unavailable">YouTube · FLAC unavailable</string>
+    <string name="debug_filter_performance">Performance</string>
+    <string name="debug_filter_downloads">Downloads</string>
+    <string name="debug_filter_playback">Playback</string>
+    <string name="debug_filter_auth">Authentication</string>
+    <string name="debug_filter_providers">Providers</string>
+    <string name="debug_filter_errors">Errors</string>
+    <string name="debug_buffer_ahead_format">%1$d%% (%2$d sec ahead)</string>
 </resources>

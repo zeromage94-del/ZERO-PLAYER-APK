@@ -25,8 +25,6 @@ import re.muwmix.yuma.ui.screens.library.LibraryScreen
 import re.muwmix.yuma.ui.screens.library.LocalSongScreen
 import re.muwmix.yuma.ui.screens.moodandgenres.MoodAndGenresScreen
 import re.muwmix.yuma.ui.screens.newrelease.NewReleaseScreen
-import re.muwmix.yuma.ui.screens.news.NewsScreen
-import re.muwmix.yuma.ui.screens.news.ViewNewsScreen
 import re.muwmix.yuma.ui.screens.search.OnlineSearchResultArgument
 import re.muwmix.yuma.ui.screens.search.OnlineSearchResultRoute
 import re.muwmix.yuma.ui.screens.search.SearchResultsScreen
@@ -68,18 +66,6 @@ fun NavGraphBuilder.navigationBuilder(
     }
     yumaComposable("history") {
         HistoryScreen(navController)
-    }
-    yumaComposable("news") {
-        NewsScreen(navController)
-    }
-    yumaComposable(
-        route = "view_news/{newsId}",
-        arguments =
-            listOf(
-                navArgument("newsId") { type = NavType.StringType },
-            ),
-    ) {
-        ViewNewsScreen(navController)
     }
     yumaComposable(Screens.MoodAndGenres.route) {
         MoodAndGenresScreen(navController)

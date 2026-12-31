@@ -78,7 +78,6 @@
     <string name="delete_playlist_confirm">プレイリスト「%s」を本当に削除する？</string>
     <string name="change_playlist_cover">プレイリストのカバーを変更</string>
     <string name="retry">再試行</string>
-    <string name="radio">ラジオ</string>
     <string name="shuffle">シャッフル</string>
     <string name="reset">リセット</string>
     <string name="details">詳細</string>
@@ -616,7 +615,6 @@
     <string name="spotify_new_releases">ニューリリース</string>
     <string name="action_go">進む</string>
     <string name="update_available_format">更新可能(%1$s)</string>
-    <string name="update_download_telegram">Telegramからダウンロードするにはタップしてください</string>
     <string name="interface_and_visuals">インターフェースとビジュアル</string>
     <string name="interface_and_visuals_desc">ぼかし、グロー、背景スタイル</string>
     <string name="start_radio_title">ラジオの開始</string>
@@ -721,23 +719,6 @@
     <string name="remote_history">リモート</string>
     <string name="charts">チャート</string>
     <string name="back_button_desc">戻る</string>
-    <string name="news">開発者からのお知らせ</string>
-    <string name="news_loading">お知らせを読み込み中…</string>
-    <string name="news_empty_title">まだ何もない</string>
-    <string name="news_empty_desc">現在お知らせはない。あとで確認してね。</string>
-    <string name="news_error_title">お知らせを読み込めなかった</string>
-    <string name="news_error_desc">インターネット接続を確認してもう一度試してね。</string>
-    <string name="news_retry">再試行</string>
-    <string name="news_search_placeholder">お知らせを検索…</string>
-    <string name="news_search_results_title">検索結果</string>
-    <string name="news_no_results_title">一致する記事がない</string>
-    <string name="news_no_results_desc">別の検索語を試してね。</string>
-    <string name="news_important_badge">重要</string>
-    <string name="news_tooltip_title">新しいお知らせ</string>
-    <string name="news_author_on_date">%1$s · %2$s</string>
-    <plurals name="news_article_count">
-        <item quantity="other">%d件の記事</item>
-    </plurals>
     <string name="unknown_artist">不明なアーティスト</string>
     <string name="retry_button">再試行</string>
     <string name="album_cover_desc">アルバムカバー</string>

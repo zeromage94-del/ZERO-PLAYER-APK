@@ -203,7 +203,7 @@ private fun ImportPlaylistDialog(
                 value = link,
                 onValueChange = { link = it },
                 singleLine = true,
-                placeholder = { Text("https://open.spotify.com/playlist/…") },
+                placeholder = { Text(stringResource(R.string.spotify_transfer_link_placeholder)) },
             )
         },
         confirmButton = {

@@ -8,7 +8,7 @@
 
   <p>
     <strong>A hybrid audiophile music client for Android focused on real 24-bit Hi-Res FLAC playback, lossless downloads, and dual YouTube Music + Spotify catalog integration.</strong><br>
-    <em>Current release: <strong>v2.0.69</strong> (<code>versionCode 98</code>) • Qobuz &amp; Community FLAC Downloads + YouTube Music (Opus/AAC) + Spotify Playlist Conversion + 24-bit Pure Audio + Car Mode + Gemini / OpenRouter Free AI.</em>
+    <em>Current release: <strong>v2.0.92</strong> (<code>versionCode 121</code>) • Qobuz &amp; Community FLAC Downloads + YouTube Music (Opus/AAC) + Spotify Playlist Conversion + 24-bit Pure Audio + Car Mode + Gemini / OpenRouter Free AI.</em>
   </p>
 
   <p>
@@ -116,7 +116,7 @@ All credentials stay on your device, sensitive keys (such as optional Gemini and
 ### 🔄 Dual Catalog (YouTube Music + Spotify)
 - **YouTube Music:** Full catalog search, charts, mood & genre exploration, radio stations, and optional account sync.
 - **Spotify Catalog:** Browse Spotify albums, Daily Mixes, Discover Weekly, and playlists with automatic matching to lossless FLAC or YouTube Music playback.
-- **Offline Resilience:** Local Room database (`v42`), cached search discovery, and Jetpack Glance home screen widgets.
+- **Offline Resilience:** Local Room database (`v43`), cached search discovery, and Jetpack Glance home screen widgets.
 
 ### 🎤 Synchronized Lyrics & Gemini / OpenRouter Free AI
 - **3 Active Lyrics Providers:** Synchronized lyrics (LRC/TTML) pulled from **LRCLIB**, **Unison**, and **YouLyPlus**, cached locally in Room for offline use.

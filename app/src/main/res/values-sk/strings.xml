@@ -54,7 +54,6 @@
     <string name="delete_playlist_confirm">Naozaj chcete odstrániť zoznam skladieb „%s“?</string>
     <string name="change_playlist_cover">Zmena obalu zoznamu skladieb</string>
     <string name="retry">Skúsiť znova</string>
-    <string name="radio">Radio</string>
     <string name="shuffle">Zamiešať</string>
     <string name="reset">Resetovať</string>
     <string name="details">Detaily</string>
@@ -310,7 +309,6 @@
     <string name="refresh">Obnoviť</string>
     <string name="experiment_settings">Experimentálne nastavenia</string>
     <string name="sort_by_custom">Vlastné poradie</string>
-    <string name="news">Novinky od vývojárov</string>
     <string name="sort_by_last_updated">Dátum aktualizácie</string>
     <string name="player_and_audio">Prehrávač a zvuk</string>
     <string name="settings_player_subtitle">Kvalita zvuku, prelínanie a ekvalizér</string>

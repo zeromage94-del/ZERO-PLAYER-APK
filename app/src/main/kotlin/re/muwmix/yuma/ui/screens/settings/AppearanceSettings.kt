@@ -143,6 +143,10 @@ fun AppearanceSettings(navController: NavController) {
             contract = ActivityResultContracts.OpenDocument(),
         ) { uri: Uri? ->
             if (uri != null) {
+                if (!CustomFontLoader.isSupportedFont(context, uri)) {
+                    android.widget.Toast.makeText(context, R.string.custom_font_invalid_format, android.widget.Toast.LENGTH_SHORT).show()
+                    return@rememberLauncherForActivityResult
+                }
                 try {
                     val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION
                     context.contentResolver.takePersistableUriPermission(uri, flags)
@@ -158,17 +162,7 @@ fun AppearanceSettings(navController: NavController) {
 
     val pickCustomFont = {
         try {
-            fontPickerLauncher.launch(
-                arrayOf(
-                    "font/ttf",
-                    "font/otf",
-                    "font/opentype",
-                    "application/x-font-ttf",
-                    "application/x-font-otf",
-                    "application/font-sfnt",
-                    "application/octet-stream",
-                ),
-            )
+            fontPickerLauncher.launch(CustomFontLoader.supportedMimeTypes)
         } catch (_: Exception) {
         }
     }

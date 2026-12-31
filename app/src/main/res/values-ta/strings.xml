@@ -87,7 +87,6 @@
     <string name="delete_playlist_confirm">நீங்கள் \"%s\" பிளேலிஸ்ட்டை நீக்க விரும்புகிறீர்களா?</string>
     <string name="change_playlist_cover">பிளேலிஸ்ட் அட்டையை மாற்றவும்</string>
     <string name="retry">மீண்டும் முயற்சிக்கவும்</string>
-    <string name="radio">வானொலி</string>
     <string name="shuffle">ஷஃபிள்</string>
     <string name="reset">மீட்டமை</string>
     <string name="details">விவரங்கள்</string>

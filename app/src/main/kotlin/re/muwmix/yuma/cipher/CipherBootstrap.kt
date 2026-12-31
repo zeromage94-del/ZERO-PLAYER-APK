@@ -7,7 +7,7 @@
 package re.muwmix.yuma.cipher
 
 import android.content.Context
-import android.util.Log
+import timber.log.Timber
 import re.muwmix.yuma.BuildConfig
 import re.muwmix.yuma.innertube.YouTube
 import re.muwmix.yuma.obfuscator.MoriCipherConfig
@@ -33,7 +33,7 @@ object CipherBootstrap {
         }
 
         CipherTrace.sink = if (BuildConfig.DEBUG) {
-            { message -> Log.d("CipherTrace", message) }
+            { message -> Timber.tag("CipherTrace").d("%s", message) }
         } else {
             null
         }

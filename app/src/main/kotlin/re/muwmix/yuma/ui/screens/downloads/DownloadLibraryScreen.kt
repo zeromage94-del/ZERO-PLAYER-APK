@@ -10,7 +10,6 @@ import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,7 +53,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import re.muwmix.yuma.LocalPlayerAwareWindowInsets
 import re.muwmix.yuma.R
-import re.muwmix.yuma.constants.PureBlackKey
 import re.muwmix.yuma.constants.RemoveYoutubeCopyAfterFlacUpgradeKey
 import re.muwmix.yuma.download.QobuzDownloadedItem
 import re.muwmix.yuma.extensions.toMediaItem
@@ -185,7 +183,6 @@ private fun DownloadLibraryContent(
     val youtubeUpgradeIds by viewModel.youtubeUpgradeIds.collectAsStateWithLifecycle()
     val upgradeCandidateIds = fallbackUpgradeIds.ifEmpty { youtubeUpgradeIds }
     val canDownloadFlac = rememberCanDownloadFlac()
-    val (pureBlack) = rememberPreference(PureBlackKey, false)
     val actions =
         remember(context, shareLabel) {
             DownloadItemActions(
@@ -195,11 +192,7 @@ private fun DownloadLibraryContent(
             )
         }
 
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface),
-    ) {
+    Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             DownloadsTopBar(state, viewModel, onBack, onBackToMain)
             if (state.isSearchActive) {

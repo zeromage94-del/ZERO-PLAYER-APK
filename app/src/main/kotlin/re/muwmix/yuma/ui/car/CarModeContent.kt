@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -593,7 +594,7 @@ private fun CarTrackInfo(
         }
         CarIconButton(
             icon = if (isLiked) R.drawable.favorite else R.drawable.favorite_border,
-            label = stringResource(R.string.action_like),
+            label = stringResource(if (isLiked) R.string.action_unlike else R.string.action_like),
             size = 64.dp,
             iconSize = 34.dp,
             tint = if (isLiked) PlayerColors.accent else PlayerColors.TextSecondary,
@@ -736,10 +737,10 @@ private fun CarTile(
         modifier =
             modifier
                 .bounceClick(pressedScale = PRESSED_SCALE, onClick = onClick)
-                .height(sizes.tile)
+                .heightIn(min = sizes.tile)
                 .clip(CardShape)
                 .background(carCardColor(active))
-                .padding(horizontal = 4.dp)
+                .padding(horizontal = 4.dp, vertical = 6.dp)
                 .semantics {
                     role = Role.Button
                     selected = active

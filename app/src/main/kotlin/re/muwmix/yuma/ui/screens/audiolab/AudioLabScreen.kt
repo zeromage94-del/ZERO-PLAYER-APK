@@ -217,6 +217,7 @@ fun AudioLabScreen(
                     mixer = realMixer,
                     bluetoothState = bluetoothState,
                     systemMixerRateHz = outRate ?: 48_000,
+                    labels = re.muwmix.yuma.playback.audio.AudioRouteLabels.from(context),
                 )
             } else {
                 null

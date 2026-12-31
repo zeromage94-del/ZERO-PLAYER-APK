@@ -45,7 +45,6 @@
     <string name="delete_playlist_confirm">¿Realmente quieres eliminar la lista de reproducción \"%s\"?</string>
     <string name="change_playlist_cover">Cambiar caratula de lista de reproducción</string>
     <string name="retry">Re-intentar</string>
-    <string name="radio">Radio</string>
     <string name="shuffle">Aleatorio</string>
     <string name="reset">Reiniciar</string>
     <string name="details">Detalles</string>
@@ -302,7 +301,7 @@
     <string name="allow">Permitir</string>
     <string name="you_might_like">Tal vez te guste</string>
     <string name="refresh_suggestions">Actualizar sugerencias</string>
-    <string name="artist_filter_online">En linea</string>
+    <string name="artist_filter_online">En línea</string>
     <string name="add_current_song">Añadir canción actual</string>
     <string name="dismiss">Rechazar</string>
     <string name="enabled">Habilitado</string>
@@ -657,7 +656,6 @@
     <string name="save_track_offline">Guardar canción para escuchar sin conexión</string>
     <string name="translate_lyrics_desc">Traducir las letras guardadas en caché mediante IA o un traductor</string>
     <string name="update_available_format">Actualización disponible (%1$s)</string>
-    <string name="update_download_telegram">Toca para descargar desde Telegram</string>
     <string name="interface_and_visuals">Interfaz y aspecto visual</string>
     <string name="interface_and_visuals_desc">Desenfoque, resplandor y estilos de fondo</string>
     <string name="start_radio_title">Iniciar radio</string>
@@ -769,7 +767,7 @@
     <string name="advanced_login">Iniciar sesión con token</string>
     <string name="token_hidden">Pulsa para mostrar el token</string>
     <string name="token_shown">Pulsar de nuevo para copiar o editar</string>
-    <string name="token_adv_login_description">Este es un método de inicio de sesión AVANZADO. Como alternativa a la pagina web, puedes entrar directamente o actualizar tu token de sesión aquí. Por ejemplo, esto puede acelerar el inicio de sesión en múltiples equipos. Por favor toma en cuenta que cualquier formato de token invalido que la aplicación no pueda analizar no sera aceptado</string>
+    <string name="token_adv_login_description">Este es un método de inicio de sesión AVANZADO. Como alternativa a la página web, puedes entrar directamente o actualizar tu token de sesión aquí. Por ejemplo, esto puede acelerar el inicio de sesión en múltiples equipos. Por favor toma en cuenta que cualquier formato de token inválido que la aplicación no pueda analizar no será aceptado</string>
     <string name="yt_sync">Auto sincronizar con la cuenta</string>
     <string name="more_content">Más contenido</string>
     <string name="general">General</string>
@@ -896,29 +894,10 @@
     <string name="backup_category_settings">Configuración de la aplicación</string>
     <string name="backup_category_settings_desc">Apariencia, reproducción y preferencias</string>
     <string name="backup_category_account">Detalles de la cuenta</string>
-    <string name="news">Noticias de los desarrolladores</string>
-    <string name="news_loading">Cargando noticias…</string>
-    <string name="news_empty_title">Aquí aún no hay nada</string>
-    <string name="news_empty_desc">Por el momento no hay anuncios. Vuelve a visitar la página pronto.</string>
-    <string name="news_error_title">No se han podido cargar las noticias</string>
-    <string name="news_error_desc">Comprueba tu conexión a Internet e inténtalo de nuevo.</string>
-    <string name="news_retry">Reintentar</string>
-    <string name="news_search_placeholder">Buscar noticias…</string>
-    <string name="news_search_results_title">Resultados de la búsqueda</string>
-    <string name="news_no_results_title">No hay artículos coincidentes</string>
-    <string name="news_no_results_desc">Prueba con otro término de búsqueda.</string>
-    <string name="news_important_badge">Importante</string>
-    <string name="news_tooltip_title">Novedades</string>
     <string name="ai_api_test_failed">La prueba de la API falló.</string>
     <string name="ai_api_connected">Conectado a la API</string>
     <string name="ai_model_no_results">No hay modelos que coincidan con tu búsqueda</string>
     <string name="ai_model_search">Modelos de búsqueda</string>
-    <string name="news_author_on_date">%1$s · %2$s</string>
-    <plurals name="news_article_count">
-        <item quantity="one">%d artículo</item>
-        <item quantity="many">%d artículos</item>
-        <item quantity="other">%d artículos</item>
-    </plurals>
     <string name="force_sync_on_switch_account">Sincronización forzada desde la cuenta de Switch</string>
     <string name="force_sync_on_switch_account_desc">Volver a sincronizar las listas de reproducción, las canciones marcadas como favoritas, los artistas y los álbumes de la cuenta seleccionada tras el cambio</string>
     <string name="new_releases">Nuevas publicaciones</string>

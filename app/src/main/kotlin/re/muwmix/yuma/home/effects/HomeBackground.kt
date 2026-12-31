@@ -1,20 +1,16 @@
 package re.muwmix.yuma.home.effects
 
-import android.util.Log
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import re.muwmix.yuma.constants.HomeBackgroundStyle
@@ -66,11 +62,7 @@ fun ScreenBackground(
     if (homeBackground.style == HomeBackgroundStyle.OFF || isSplash) return
 
     Box(
-        modifier = modifier
-            .clipToBounds()
-            .drawWithContent {
-                    drawContent()
-            }
+        modifier = modifier.clipToBounds(),
     ) {
         when (homeBackground.style) {
             HomeBackgroundStyle.MESH -> {

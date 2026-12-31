@@ -46,6 +46,10 @@ android {
         versionCode = 120
         versionName = "2.0.91"
 
+        androidResources {
+            localeFilters += listOf("en", "pt-rBR", "it", "in-rID", "ru", "es", "ja", "fr", "vi", "ko", "de-rDE")
+        }
+
         manifestPlaceholders["appName"] = "@string/app_name"
 
         val nightlyVersionName = findProperty("nightlyVersionName")?.toString()?.trim()?.takeIf { it.isNotEmpty() }

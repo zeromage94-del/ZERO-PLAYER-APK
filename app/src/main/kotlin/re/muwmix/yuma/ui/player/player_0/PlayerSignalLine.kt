@@ -33,6 +33,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import re.muwmix.yuma.LocalAnimationsDisabled
@@ -47,7 +48,7 @@ import re.muwmix.yuma.ui.state.SignalOrigin
 import re.muwmix.yuma.ui.theme.LocalArchiveTuneFontFamily
 import re.muwmix.yuma.utils.rememberPreference
 
-/** Formato real, "Som puro" e saída de áudio. Tocar em qualquer ponto abre o caminho do sinal. */
+/** Formato real, "Áudio Puro" e saída de áudio. Tocar em qualquer ponto abre o caminho do sinal. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PlayerSignalLine(
@@ -60,8 +61,6 @@ internal fun PlayerSignalLine(
     val (pureSound) = rememberPreference(PureSoundKey, defaultValue = DefaultPureSound)
     val signal = state.signal
     val haptics = rememberYumaHaptics()
-    // Com fonte grande o que não cabe desce para outra linha; no tamanho normal a linha é uma só.
-    val isLargeFont = LocalDensity.current.fontScale >= LARGE_FONT_SCALE
 
     FlowRow(
         modifier = modifier
@@ -80,7 +79,7 @@ internal fun PlayerSignalLine(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
         itemVerticalAlignment = Alignment.CenterVertically,
-        maxLines = if (isLargeFont) Int.MAX_VALUE else 1,
+        maxLines = 2,
     ) {
         signal.quality?.let {
             ZeroQualityBadge(quality = it, palette = PlayerColors.Palette, full = true)
@@ -167,7 +166,6 @@ private fun SignalText(
             fontWeight = FontWeight.Normal,
         ),
         maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
     )
 }
-
-private const val LARGE_FONT_SCALE = 1.5f

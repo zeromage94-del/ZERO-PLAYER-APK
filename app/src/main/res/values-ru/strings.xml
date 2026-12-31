@@ -53,7 +53,6 @@
     <string name="remove_download_playlist_confirm">Вы действительно хотите удалить \"%s\" песен из хранилища скачанных песен?</string>
     <string name="delete_playlist_confirm">Вы действительно хотите удалить плейлист \"%s\"?</string>
     <string name="retry">Повтор</string>
-    <string name="radio">Радио</string>
     <string name="shuffle">Перемешать</string>
     <string name="reset">Сбросить</string>
     <string name="details">Детали</string>
@@ -505,7 +504,6 @@
     <string name="lossless_integration">Lossless / FLAC</string>
     <string name="library_top_mixes_failed">Не удалось создать топ-миксы</string>
     <string name="onboarding_permission_app_installation_desc">Устанавливать скачанные APK-обновления из Zero Player.</string>
-    <string name="update_download_telegram">Нажмите, чтобы скачать из Telegram</string>
     <string name="edit_lyrics_desc">Вручную изменить строки текста этого трека</string>
     <string name="home_background_brightness">Яркость</string>
     <string name="add_to_playlist_title">Добавить в плейлист</string>
@@ -923,26 +921,6 @@
     <string name="local_songs_scan_included_folders_desc">Сканировать только те песни, которые хранятся в папках, соответствующих любому из этих путей.</string>
     <string name="local_songs_scan_included_folders_empty">Все папки включены.</string>
     <string name="local_songs_scan_included_folders_add">Включить папку</string>
-    <string name="news">Новости от разработчиков</string>
-    <string name="news_loading">Загрузка новостей…</string>
-    <string name="news_empty_title">Пока здесь ничего нет</string>
-    <string name="news_empty_desc">На данный момент объявлений нет. Загляните позже.</string>
-    <string name="news_error_title">Не удалось загрузить новости</string>
-    <string name="news_error_desc">Проверьте подключение к Интернету и попробуйте ещё раз.</string>
-    <string name="news_retry">Повторить попытку</string>
-    <string name="news_search_placeholder">Поиск новостей…</string>
-    <string name="news_search_results_title">Результаты поиска</string>
-    <string name="news_no_results_title">Статей по этому запросу не найдено</string>
-    <string name="news_no_results_desc">Попробуйте ввести другой поисковый запрос.</string>
-    <string name="news_important_badge">Важно</string>
-    <string name="news_tooltip_title">Новые объявления</string>
-    <string name="news_author_on_date">%1$s · %2$s</string>
-    <plurals name="news_article_count">
-        <item quantity="one">%d статья</item>
-        <item quantity="few">%d статьи</item>
-        <item quantity="many">%d статей</item>
-        <item quantity="other">%d статей</item>
-    </plurals>
     <string name="quick_picks_display_mode_hero">Карусель</string>
     <string name="quick_picks_hero_roll_title">Выбрать трек</string>
     <string name="quick_picks_hero_roll_action">Крутить</string>

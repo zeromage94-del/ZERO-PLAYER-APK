@@ -26,6 +26,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -89,9 +94,34 @@ fun PlayerTransportControls(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val shuffleStateDesc =
+                stringResource(
+                    when (state.shuffleState) {
+                        "smart" -> R.string.shuffle_state_smart
+                        "on" -> R.string.state_on
+                        else -> R.string.state_off
+                    },
+                )
+            val repeatStateDesc =
+                stringResource(
+                    when (state.repeatState) {
+                        "one" -> R.string.repeat_mode_one
+                        "all", "on" -> R.string.repeat_mode_all
+                        else -> R.string.state_off
+                    },
+                )
+            val playPauseDesc =
+                stringResource(
+                    when {
+                        state.isLoading -> R.string.loading
+                        isPlaying -> R.string.pause
+                        else -> R.string.play
+                    },
+                )
             TransportButton(
                 painter = painterResource(shuffleIcon),
                 contentDescription = stringResource(R.string.shuffle),
+                stateDescription = shuffleStateDesc,
                 tint = if (state.shuffleState != "off") accent else PlayerColors.TextSecondary,
                 buttonSize = SideButtonSize,
                 iconSize = SideIconSize,
@@ -123,7 +153,11 @@ fun PlayerTransportControls(
                     }
                     .size(CenterButtonSize)
                     .clip(playStyle.shape)
-                    .background(playStyle.container),
+                    .background(playStyle.container)
+                    .semantics(mergeDescendants = true) {
+                        role = Role.Button
+                        contentDescription = playPauseDesc
+                    },
                 contentAlignment = Alignment.Center,
             ) {
                 if (state.isLoading) {
@@ -136,7 +170,7 @@ fun PlayerTransportControls(
                     PlayPauseMorphIcon(
                         isPlaying = isPlaying,
                         color = playStyle.content,
-                        contentDescription = stringResource(R.string.play_pause),
+                        contentDescription = null,
                         modifier = Modifier.size(CenterIconSize),
                     )
                 }
@@ -156,6 +190,7 @@ fun PlayerTransportControls(
             TransportButton(
                 painter = painterResource(repeatIcon),
                 contentDescription = stringResource(R.string.repeat),
+                stateDescription = repeatStateDesc,
                 tint = if (state.repeatState != "off") accent else PlayerColors.TextSecondary,
                 buttonSize = SideButtonSize,
                 iconSize = SideIconSize,
@@ -195,18 +230,26 @@ private fun TransportButton(
     iconSize: Dp,
     enabled: Boolean,
     onClick: () -> Unit,
+    stateDescription: String? = null,
 ) {
     val animatedTint by animateColorAsState(targetValue = tint, animationSpec = tween(250), label = "TransportTint")
     Box(
         modifier = Modifier
             .bounceClick(pressedScale = 0.90f, enabled = enabled, onClick = onClick)
             .size(buttonSize)
-            .clip(CircleShape),
+            .clip(CircleShape)
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                this.contentDescription = contentDescription
+                if (stateDescription != null) {
+                    this.stateDescription = stateDescription
+                }
+            },
         contentAlignment = Alignment.Center,
     ) {
         Image(
             painter = painter,
-            contentDescription = contentDescription,
+            contentDescription = null,
             modifier = Modifier.size(iconSize),
             colorFilter = ColorFilter.tint(animatedTint),
         )

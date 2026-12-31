@@ -43,7 +43,6 @@
     <string name="delete_playlist_confirm">Yakin ingin menghapus playlist \"%s\"?</string>
     <string name="change_playlist_cover">Ubah sampul playlist</string>
     <string name="retry">Jajal maneh</string>
-    <string name="radio">Radio</string>
     <string name="shuffle">Acak</string>
     <string name="reset">Setel ulang</string>
     <string name="details">Detail</string>
@@ -443,23 +442,6 @@
     <string name="remote_history">Online</string>
     <string name="charts">Grafik</string>
     <string name="back_button_desc">Kembali</string>
-    <string name="news">Berita Dari Pengembang</string>
-    <string name="news_loading">Ngisi berita…</string>
-    <string name="news_empty_title">Durung ana apa pun di sini</string>
-    <string name="news_empty_desc">Ora ana pengumuman saat ini. Segera periksa kembali.</string>
-    <string name="news_error_title">Ora bisa memuat berita</string>
-    <string name="news_error_desc">Periksa koneksi internet Kowe dan coba lagi.</string>
-    <string name="news_retry">Jajal maneh</string>
-    <string name="news_search_placeholder">Golek berita…</string>
-    <string name="news_search_results_title">Hasil pencarian</string>
-    <string name="news_no_results_title">Ora ana artikel yang cocok</string>
-    <string name="news_no_results_desc">Coba istilah pencarian lain.</string>
-    <string name="news_important_badge">Penting</string>
-    <string name="news_tooltip_title">Pengumuman Anyar</string>
-    <string name="news_author_on_date">%1$s · %2$s</string>
-    <plurals name="news_article_count">
-        <item quantity="other">%d artikel</item>
-    </plurals>
     <string name="unknown_artist">Artis tidak dikenal</string>
     <string name="retry_button">Jajal maneh</string>
     <string name="album_cover_desc">Sampul album</string>

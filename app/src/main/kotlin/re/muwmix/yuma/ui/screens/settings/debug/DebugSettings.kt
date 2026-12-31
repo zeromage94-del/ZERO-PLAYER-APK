@@ -225,7 +225,7 @@ private fun LogViewerPanel() {
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w("DebugSettings", "Unable to measure performance", e)
+                timber.log.Timber.tag("DebugSettings").w(e, "Unable to measure performance")
             }
         }
     }
@@ -510,7 +510,7 @@ private fun LogViewerPanel() {
                     onClick = { filterMode = 1 },
                 )
                 YumaChip(
-                    label = "Desempenho",
+                    label = stringResource(R.string.debug_filter_performance),
                     selected = filterMode == 0,
                     onClick = {
                         filterMode = 0
@@ -518,27 +518,27 @@ private fun LogViewerPanel() {
                     },
                 )
                 YumaChip(
-                    label = "Downloads",
+                    label = stringResource(R.string.debug_filter_downloads),
                     selected = filterMode == 2,
                     onClick = { filterMode = 2 },
                 )
                 YumaChip(
-                    label = "Reprodução",
+                    label = stringResource(R.string.debug_filter_playback),
                     selected = filterMode == 3,
                     onClick = { filterMode = 3 },
                 )
                 YumaChip(
-                    label = "Autenticação",
+                    label = stringResource(R.string.debug_filter_auth),
                     selected = filterMode == 4,
                     onClick = { filterMode = 4 },
                 )
                 YumaChip(
-                    label = "Provedores",
+                    label = stringResource(R.string.debug_filter_providers),
                     selected = filterMode == 5,
                     onClick = { filterMode = 5 },
                 )
                 YumaChip(
-                    label = "Erros",
+                    label = stringResource(R.string.debug_filter_errors),
                     selected = filterMode == 6,
                     onClick = { filterMode = 6 },
                 )
@@ -640,7 +640,7 @@ private fun LogViewerPanel() {
                                 exportAndShareLogs(context, sharedEntries)
                             } catch (exception: Exception) {
                                 if (exception is kotlinx.coroutines.CancellationException) throw exception
-                                Log.e("DebugSettings", "Unable to export logs", exception)
+                                timber.log.Timber.tag("DebugSettings").e(exception, "Unable to export logs")
                                 GlobalLog.append(
                                     Log.ERROR,
                                     "DebugSettings",
@@ -1044,7 +1044,7 @@ private fun NerdStatsSection(playerConnection: re.muwmix.yuma.playback.PlayerCon
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
-                            text = "$bufferPercentage% ($bufferDuration sec ahead)",
+                            text = stringResource(R.string.debug_buffer_ahead_format, bufferPercentage, bufferDuration),
                             style = MaterialTheme.typography.bodySmall,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Medium,

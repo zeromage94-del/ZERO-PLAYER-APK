@@ -21,8 +21,12 @@ object CustomFontLoader {
     val supportedMimeTypes =
         arrayOf(
             "font/ttf",
+            "font/otf",
+            "font/opentype",
             "application/x-font-ttf",
+            "application/x-font-otf",
             "application/x-font-truetype",
+            "application/font-sfnt",
             "application/octet-stream",
         )
 
@@ -51,10 +55,18 @@ object CustomFontLoader {
             ?: uri.toString()
     }
 
+    fun isSupportedFont(
+        context: Context,
+        uri: Uri,
+    ): Boolean {
+        val name = displayName(context, uri)
+        return name.endsWith(".ttf", ignoreCase = true) || name.endsWith(".otf", ignoreCase = true)
+    }
+
     fun isSupportedTtf(
         context: Context,
         uri: Uri,
-    ): Boolean = displayName(context, uri).endsWith(".ttf", ignoreCase = true)
+    ): Boolean = isSupportedFont(context, uri)
 
     suspend fun loadFontFamily(
         context: Context,
@@ -65,7 +77,7 @@ object CustomFontLoader {
 
             try {
                 val uri = Uri.parse(uriString)
-                if (!isSupportedTtf(context, uri)) return@withContext null
+                if (!isSupportedFont(context, uri)) return@withContext null
 
                 val fontFile = copyToPrivateFontFile(context, uri, uriString)
                 val androidTypeface = AndroidTypeface.createFromFile(fontFile)
@@ -85,7 +97,8 @@ object CustomFontLoader {
         val fontDirectory = File(context.filesDir, "custom_fonts")
         if (!fontDirectory.exists()) fontDirectory.mkdirs()
 
-        val fontFile = File(fontDirectory, "${Integer.toHexString(uriString.hashCode())}.ttf")
+        val ext = if (displayName(context, uri).endsWith(".otf", ignoreCase = true)) "otf" else "ttf"
+        val fontFile = File(fontDirectory, "${Integer.toHexString(uriString.hashCode())}.$ext")
         context.contentResolver.openInputStream(uri).use { inputStream ->
             requireNotNull(inputStream)
             fontFile.outputStream().use { outputStream ->

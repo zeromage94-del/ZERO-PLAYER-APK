@@ -7,6 +7,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -52,6 +53,7 @@ fun MarqueeText(
     isVisible: Boolean = true
 ) {
     var hasOverflow by remember(text) { mutableStateOf(false) }
+    var lastLayoutWidth by remember(text) { mutableIntStateOf(-1) }
     val marqueeEnabled = LocalMarqueeEnabled.current
 
     val marqueeModifier = if (hasOverflow && isVisible && marqueeEnabled) {
@@ -106,15 +108,19 @@ fun MarqueeText(
         textDecoration = textDecoration,
         textAlign = textAlign,
         lineHeight = lineHeight,
-        overflow = if (marqueeEnabled) overflow else TextOverflow.Ellipsis,
+        overflow = if (hasOverflow && isVisible && marqueeEnabled) overflow else TextOverflow.Ellipsis,
         softWrap = softWrap,
         maxLines = maxLines,
         minLines = minLines,
-        onTextLayout = {
-            if (!hasOverflow && it.hasVisualOverflow) {
+        onTextLayout = { result ->
+            val width = result.size.width
+            if (width != lastLayoutWidth) {
+                lastLayoutWidth = width
+                hasOverflow = result.hasVisualOverflow
+            } else if (!hasOverflow && result.hasVisualOverflow) {
                 hasOverflow = true
             }
-            onTextLayout?.invoke(it)
+            onTextLayout?.invoke(result)
         },
         style = style
     )

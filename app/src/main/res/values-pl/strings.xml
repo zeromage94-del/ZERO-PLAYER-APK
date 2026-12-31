@@ -88,7 +88,6 @@
     <string name="delete_playlist_confirm">Czy na pewno chcesz usunąć playlistę \"%s\"?</string>
     <string name="change_playlist_cover">Zmień okładkę playlisty</string>
     <string name="retry">Spróbuj ponownie</string>
-    <string name="radio">Radio</string>
     <string name="shuffle">Losuj</string>
     <string name="reset">Reset</string>
     <string name="details">Szczegóły</string>

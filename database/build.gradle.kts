@@ -46,6 +46,7 @@ dependencies {
     implementation(libs.apache.lang3)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.compose.runtime)
+    // Required on compile classpath for :core:innertube calls returning Result<io.ktor.client.statement.HttpResponse>.
     implementation(libs.ktor.client.core)
     implementation("androidx.core:core-ktx:1.15.0")
 

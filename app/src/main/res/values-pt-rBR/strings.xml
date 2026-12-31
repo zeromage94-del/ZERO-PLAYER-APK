@@ -80,7 +80,6 @@
     <string name="delete_playlist_confirm">Deseja realmente excluir a playlist \"%s\"?</string>
     <string name="change_playlist_cover">Alterar capa da playlist</string>
     <string name="retry">Tentar novamente</string>
-    <string name="radio">Rádio</string>
     <string name="shuffle">Aleatório</string>
     <string name="reset">Redefinir</string>
     <string name="details">Detalhes</string>
@@ -636,25 +635,6 @@
     <string name="remote_history">Remoto</string>
     <string name="charts">Paradas</string>
     <string name="back_button_desc">Voltar</string>
-    <string name="news">Notícias dos desenvolvedores</string>
-    <string name="news_loading">Carregando notícias…</string>
-    <string name="news_empty_title">Nada aqui ainda</string>
-    <string name="news_empty_desc">Nenhum anúncio no momento. Verifique novamente em breve.</string>
-    <string name="news_error_title">Não foi possível carregar notícias</string>
-    <string name="news_error_desc">Verifique sua conexão com a internet e tente novamente.</string>
-    <string name="news_retry">Tentar novamente</string>
-    <string name="news_search_placeholder">Pesquisar notícias…</string>
-    <string name="news_search_results_title">Resultados da pesquisa</string>
-    <string name="news_no_results_title">Nenhum artigo correspondente</string>
-    <string name="news_no_results_desc">Tente um termo de pesquisa diferente.</string>
-    <string name="news_important_badge">Importante</string>
-    <string name="news_tooltip_title">Novos anúncios</string>
-    <string name="news_author_on_date">%1$s · %2$s</string>
-    <plurals name="news_article_count">
-        <item quantity="one">%d artigo</item>
-        <item quantity="many">%d artigos</item>
-        <item quantity="other">%d artigos</item>
-    </plurals>
     <string name="unknown_artist">Artista desconhecido</string>
     <string name="retry_button">Tentar novamente</string>
     <string name="album_cover_desc">Capa do álbum</string>
@@ -771,8 +751,8 @@
     <string name="storage_location_removable_named">Cartão SD %s</string>
     <string name="storage_location_free">%s livre</string>
     <string name="storage_location_apply">Usar este armazenamento</string>
-    <string name="storage_migration_cache_progress">Movendo cache...%1$d%%</string>
-    <string name="storage_migration_downloads_progress">Movendo downloads...%1$d%%</string>
+    <string name="storage_migration_cache_progress">Movendo cache… %1$d%%</string>
+    <string name="storage_migration_downloads_progress">Movendo downloads… %1$d%%</string>
     <string name="storage_migration_warning">Aviso: não feche o app nem desligue o dispositivo durante este processo. Fazer isso pode causar perda de dados.</string>
     <string name="storage_folder_selected_restart">Pasta de armazenamento salva. O app será reiniciado em 3 segundos.</string>
     <string name="storage_folder_invalid">Selecione uma pasta válida.</string>
@@ -780,9 +760,9 @@
     <string name="storage_folder_not_writable">O Zero Player não pode gravar arquivos de cache nesta pasta.</string>
     <string name="storage_cache_cleared">Cache limpo.</string>
     <string name="storage_cache_clear_failed">Não foi possível limpar o cache. Verifique o acesso ao cartão SD.</string>
-    <string name="storage_clear_song_cache_progress">Limpando cache de músicas...%1$d%%</string>
-    <string name="storage_clear_downloads_progress">Limpando downloads...%1$d%%</string>
-    <string name="storage_clear_image_cache_progress">Limpando cache de imagens...%1$d%%</string>
+    <string name="storage_clear_song_cache_progress">Limpando cache de músicas… %1$d%%</string>
+    <string name="storage_clear_downloads_progress">Limpando downloads… %1$d%%</string>
+    <string name="storage_clear_image_cache_progress">Limpando cache de imagens… %1$d%%</string>
     <string name="storage_cache_clear_warning">Mantenha o Zero Player aberto enquanto os arquivos de cache são removidos.</string>
     <string name="storage_size_ratio">%1$s / %2$s</string>
     <string name="clear_song_cache_dialog">  Tem certeza de que deseja limpar todas as músicas em cache?</string>
@@ -975,7 +955,7 @@
     <string name="copied_link_dismiss">Ignorar</string>
     <string name="detect_copied_links">Detectar link copiado</string>
     <string name="detect_copied_links_desc">Ao voltar para o app com um link do YouTube ou YouTube Music copiado, oferece abri-lo</string>
-    <string name="pure_sound">Som puro</string>
+    <string name="pure_sound">Áudio Puro</string>
     <string name="pure_sound_desc">Toca a música exatamente como a fonte envia, na qualidade máxima: sem equalizador, efeitos, normalização, pular silêncio, transições, mudança de velocidade ou economia de dados.</string>
     <string name="download_playlist_queued">%1$d músicas na fila de download</string>
     <string name="download_playlist_queued_partial">%1$d músicas na fila de download; %2$d não encontradas no YouTube Music</string>
@@ -1108,7 +1088,7 @@
     <string name="mini_album_art">Capa pequena</string>
     <string name="action_go">Ir</string>
     <string name="update_available_format">Atualização disponível (%1$s)</string>
-    <string name="update_download_telegram">Toque para baixar pelo Telegram</string>
+    <string name="update_tap_to_update">Toque para baixar e atualizar</string>
     <string name="interface_and_visuals">Interface e visual</string>
     <string name="interface_and_visuals_desc">Desfoque, brilho e estilos de fundo</string>
     <string name="start_radio_title">Iniciar rádio</string>
@@ -1138,11 +1118,11 @@
     <string name="ambient_glow_desc">Luz neon suave em volta do cartão do player</string>
     <string name="live_background">Fundo vivo</string>
     <string name="live_background_desc">Fundo em gradiente animado</string>
-    <string name="more_visual_effects_coming_soon">Mais efeitos visuais em breve...</string>
+    <string name="more_visual_effects_coming_soon">Mais efeitos visuais em breve…</string>
     <string name="tap_to_delete_offline_cache">Toque para apagar o cache offline</string>
-    <string name="downloading_ellipsis">Baixando...</string>
+    <string name="downloading_ellipsis">Baixando…</string>
     <string name="tap_to_cancel">Toque para cancelar</string>
-    <string name="downloading_flac_ellipsis">Baixando FLAC...</string>
+    <string name="downloading_flac_ellipsis">Baixando FLAC…</string>
     <string name="flac_downloaded">FLAC baixado</string>
     <string name="flac_downloaded_desc">Toque para apagar o arquivo .flac</string>
     <string name="lyrics_options">Opções da letra</string>
@@ -1248,7 +1228,7 @@
     <string name="audio_lab_subtitle">Equalizador, áudio espacial e efeitos DSP</string>
     <string name="audio_lab_fx_title">Efeitos de áudio</string>
     <string name="audio_lab_reset_all">Redefinir todos os efeitos</string>
-    <string name="audio_lab_reset_all_confirm">Redefinir todos os efeitos do Audio Lab e o Palco para o padrão?</string>
+    <string name="audio_lab_reset_all_confirm">Redefinir todos os efeitos do Audio Lab para o padrão?</string>
     <string name="audio_lab_dsp_engine">Motor DSP</string>
     <string name="audio_lab_bypass">Comparar A/B (desviar)</string>
     <string name="audio_lab_bypass_active">Desviado</string>
@@ -1838,14 +1818,14 @@
     <string name="screen_off_volume_skip_desc">Com a tela apagada, segure volume + para a próxima ou volume − para a anterior. Não age com som por Bluetooth.</string>
     <string name="spotify_from_listening_releases">Novidades de quem você ouve</string>
     <string name="spotify_because_you_listen">Porque você ouve %1$s</string>
-    <string name="car_mode">Modo carro</string>
-    <string name="car_mode_open">Abrir modo carro</string>
-    <string name="car_mode_close">Sair do modo carro</string>
+    <string name="car_mode">Modo Carro</string>
+    <string name="car_mode_open">Abrir Modo Carro</string>
+    <string name="car_mode_close">Sair do Modo Carro</string>
     <string name="car_mode_desc">Botões grandes e tela sempre ligada</string>
     <string name="car_settings_subtitle">Botões grandes e música ao conectar no carro</string>
     <string name="car_autoplay">Tocar ao conectar no carro</string>
     <string name="car_autoplay_desc">Continua a última fila assim que o som passa para o carro, mesmo com o app fechado</string>
-    <string name="car_open_screen">Abrir o modo carro junto</string>
+    <string name="car_open_screen">Abrir o Modo Carro junto</string>
     <string name="car_open_screen_desc">Ao abrir o app conectado ao carro, ele já aparece neste modo</string>
     <string name="car_my_car">Meu carro</string>
     <string name="car_detected_automatically">O app reconhece o carro sozinho</string>
@@ -1856,13 +1836,13 @@
     <string name="car_voice_unavailable">Este aparelho não tem reconhecimento de voz</string>
     <string name="car_nothing_playing">Nada tocando</string>
     <string name="car_voice_prompt_hint">Diga \"%1$s, tocar…\" ou o nome da música</string>
-    <string name="car_voice_mic_permission">Permita o microfone para usar comandos de voz mãos livres no Modo Carro</string>
-    <string name="car_voice_section">Comando de voz (Modo carro)</string>
+    <string name="car_voice_mic_permission">Permita o microfone para usar comandos de voz mãos-livres no Modo Carro</string>
+    <string name="car_voice_section">Comando de voz (Modo Carro)</string>
     <string name="car_voice_wake_word_title">Palavra de ativação</string>
-    <string name="car_voice_hands_free_title">Escuta mãos livres no Modo Carro</string>
+    <string name="car_voice_hands_free_title">Escuta mãos-livres no Modo Carro</string>
     <string name="car_voice_hands_free_desc">Fica atento a \"%1$s, tocar…\" enquanto a tela do Modo Carro está aberta</string>
     <string name="car_voice_chip_on">Ouvindo: \"%1$s\"</string>
-    <string name="car_voice_chip_off">Mãos livres: \"%1$s\"</string>
+    <string name="car_voice_chip_off">Mãos-livres: \"%1$s\"</string>
     <string name="car_voice_searching">Buscando: %1$s…</string>
     <string name="car_voice_feedback_next">Próxima faixa</string>
     <string name="car_voice_feedback_previous">Faixa anterior</string>
@@ -1892,7 +1872,7 @@
     <string name="car_gesture_hint">Toque: voz · Deslize: trocar · Segure: curtir</string>
     <string name="car_bt_eq_section">Assinaturas Bluetooth (Carro e Fones)</string>
     <string name="car_bt_eq_auto_title">Equalizar automaticamente por Bluetooth</string>
-    <string name="car_bt_eq_auto_desc">Reconhece o carro (ex.: Sentra Bose) e fones Bluetooth (ex.: Huawei FreeClip 2, Galaxy Buds, Sony XM5), aplica a curva de 10 bandas e restaura seu EQ ao desconectar. Não age com o Som puro ligado</string>
+    <string name="car_bt_eq_auto_desc">Reconhece o carro (ex.: Sentra Bose) e fones Bluetooth (ex.: Huawei FreeClip 2, Galaxy Buds, Sony XM5), aplica a curva de 10 bandas e restaura seu EQ ao desconectar. Não age com o Áudio Puro ligado</string>
     <string name="car_bt_bind_device_title">Assinatura por dispositivo pareado</string>
     <string name="car_bt_bind_device_desc">Toque em um aparelho Bluetooth para fixar um perfil acústico (ou deixar em automático)</string>
     <string name="car_bt_speaker_device">Alto-falante do celular</string>
@@ -1941,7 +1921,7 @@
     <string name="downloads_go_to_album">Ir para álbum</string>
     <string name="downloads_go_to_artist">Ir para artista</string>
 
-    <string name="signal_path_pure_audio_24bit">Pure Audio 24-bit</string>
+    <string name="signal_path_pure_audio_24bit">Áudio Puro 24-bit</string>
 
     <string name="car_mode_channel_name">Modo Carro</string>
     <string name="car_mode_tap_to_play_title">Carro conectado</string>
@@ -1949,7 +1929,7 @@
     <string name="car_mode_tap_to_play_action">Tocar no Modo Carro</string>
 
     <string name="settings_auto_lyrics_flac_title">Baixar letra sincronizada (.lrc) junto</string>
-    <string name="settings_auto_lyrics_flac_desc">Busca e salva a letra automaticamente com cada FLAC para uso 100%% offline.</string>
+    <string name="settings_auto_lyrics_flac_desc">Busca e salva a letra automaticamente com cada FLAC para uso 100% offline.</string>
     <string name="settings_remove_yt_after_flac_title">Remover cópia YouTube após upgrade FLAC</string>
     <string name="settings_remove_yt_after_flac_desc">Ao baixar em FLAC, apaga automaticamente cópias antigas do YouTube, MP3 e FLAC 16-bit substituídas por 24-bit.</string>
     <string name="settings_keep_16bit_flac_title">Manter FLAC 16-bit já baixado</string>
@@ -1968,7 +1948,7 @@
     <string name="settings_offline_audit_repaired">• Registros órfãos corrigidos: %1$d</string>
     <string name="settings_offline_audit_parts_removed">• Temporários (.part) antigos removidos: %1$d</string>
     <string name="settings_offline_audit_repaired_header">Corrigidas (sem arquivo válido no disco):</string>
-    <string name="settings_offline_audit_all_good">Banco 100%% consistente com os arquivos baixados.</string>
+    <string name="settings_offline_audit_all_good">Banco 100% consistente com os arquivos baixados.</string>
     <string name="settings_library_check_result_title">Resultado da verificação</string>
     <string name="settings_library_check_tracks_checked">%1$d faixa(s) FLAC verificada(s)</string>
     <string name="settings_library_check_duplicates_count">Repetidas: %1$d grupo(s)</string>
@@ -2171,4 +2151,27 @@
     <string name="car_profile_phone_speaker">Alto-falante do Celular · Estéreo</string>
     <string name="car_profile_custom">%1$s (Personalizado)</string>
     <string name="player_seek_bar_description">Barra de progresso</string>
+    <string name="dark_theme_only_badge">Somente modo escuro</string>
+    <string name="custom_font_invalid_format">Selecione um arquivo de fonte .ttf ou .otf válido</string>
+    <string name="action_unlike">Descurtir</string>
+    <string name="shuffle_state_smart">Aleatório inteligente</string>
+    <string name="state_on">Ligado</string>
+    <string name="state_off">Desligado</string>
+    <string name="pause">Pausar</string>
+    <string name="audio_route_waiting">Aguardando faixa</string>
+    <string name="audio_route_dsp_active">DSP / Equalizador ativo</string>
+    <string name="audio_route_pure_bypass">Áudio Puro (Bypass DSP)</string>
+    <string name="audio_route_device_speaker">Alto-falante do aparelho</string>
+    <string name="audio_route_kind_wired">Cabo P2</string>
+    <string name="audio_route_kind_internal">Interno</string>
+    <string name="audio_route_resample_warning">Mixer Android reamostrando de %1$s para %2$s</string>
+    <string name="playback_source_audio_label">Áudio</string>
+    <string name="playback_source_youtube_flac_unavailable">YouTube · FLAC indisponível</string>
+    <string name="debug_filter_performance">Desempenho</string>
+    <string name="debug_filter_downloads">Downloads</string>
+    <string name="debug_filter_playback">Reprodução</string>
+    <string name="debug_filter_auth">Autenticação</string>
+    <string name="debug_filter_providers">Provedores</string>
+    <string name="debug_filter_errors">Erros</string>
+    <string name="debug_buffer_ahead_format">%1$d%% (%2$d s à frente)</string>
 </resources>

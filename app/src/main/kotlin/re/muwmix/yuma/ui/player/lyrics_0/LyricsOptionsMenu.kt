@@ -1,7 +1,7 @@
 package re.muwmix.yuma.ui.player.lyrics_0
 
-import android.util.Log
 import androidx.activity.compose.BackHandler
+import timber.log.Timber
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.fadeIn
@@ -40,7 +40,7 @@ fun LyricsOptionsMenu(
     var currentScreen by remember { mutableStateOf(LyricsMenuScreen.MAIN) }
 
     LaunchedEffect(isVisible) {
-        Log.d("SpotLyrics", "LyricsOptionsMenu: isVisible = $isVisible")
+        Timber.tag("SpotLyrics").d("LyricsOptionsMenu: isVisible = %s", isVisible)
     }
 
     val context = LocalContext.current

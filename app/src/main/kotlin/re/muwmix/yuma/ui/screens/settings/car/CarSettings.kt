@@ -351,7 +351,7 @@ fun CarSettings(navController: NavController) {
                     item {
                         SwitchPreference(
                             title = { Text(device.name) },
-                            description = detectedEq?.let { stringResource(R.string.car_eq_detected_device, it.displayName) },
+                            description = detectedEq?.let { stringResource(R.string.car_eq_detected_device, it.localizedName(resources)) },
                             icon = { Icon(painterResource(R.drawable.bluetooth), null) },
                             checked = device.address in chosen,
                             onCheckedChange = { isCar ->

@@ -326,10 +326,11 @@ private fun FallbackBackdropGlow(
         }
     }
 
+    val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     Canvas(
         modifier = modifier
             .fillMaxWidth()
-            .height(260.dp)
+            .height(260.dp + statusBarHeight)
     ) {
         drawRect(
             brush = Brush.radialGradient(

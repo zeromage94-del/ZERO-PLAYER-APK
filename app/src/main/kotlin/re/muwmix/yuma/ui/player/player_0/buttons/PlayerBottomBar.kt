@@ -106,7 +106,9 @@ fun PlayerBottomBar(
             showLabel = showLabels || timerSeconds != null,
             enabled = enabled,
             isActive = timerSeconds != null,
-            contentDescription = stringResource(R.string.player_timer),
+            // Só define contentDescription distinto quando o rótulo mostra a contagem regressiva ou está oculto,
+            // evitando anúncio duplicado ("Timer, Timer") pelo TalkBack.
+            contentDescription = stringResource(R.string.player_timer).takeIf { timerSeconds != null || !showLabels },
             onClick = onOpenSleepTimer,
         )
     }

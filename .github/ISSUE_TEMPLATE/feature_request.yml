@@ -1,5 +1,5 @@
 name: Feature Request
-description: Share an idea to improve YumaPlayer
+description: Share an idea to improve Zero Player
 labels: [ENHANCEMENT]
 body:
   - type: checkboxes
@@ -45,7 +45,7 @@ body:
     id: proposed-solution
     attributes:
       label: Proposed Solution
-      description: Describe what you want to happen. How should this feature work in YumaPlayer?
+      description: Describe what you want to happen. How should this feature work in Zero Player?
       placeholder: Provide a detailed breakdown of the desired behavior or UI changes.
     validations:
       required: true

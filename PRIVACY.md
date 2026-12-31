@@ -1,12 +1,12 @@
 # Zero Player Privacy Notice
 
-Last updated: 2026-12-28 (v2.0.84)
+Last updated: 2026-12-31 (v2.0.92)
 
 ## Scope
 
 This notice covers the Android **Zero Player** app in this repository (`zeromage94-del/ZERO-PLAYER-APK`). It explains what the app stores on your device, what it can send to external services when you use specific features, and what Android permissions it requests.
 
-This notice is based on the current source code and build configuration (`v2.0.84`, `versionCode 113`). It does not replace the privacy terms of YouTube or YouTube Music, Spotify, Qobuz, Google Gemini, OpenRouter, GitHub, or the active lyrics providers (LRCLIB, Unison, YouLyPlus).
+This notice is based on the current source code and build configuration (`v2.0.92`, `versionCode 121`). It does not replace the privacy terms of YouTube or YouTube Music, Spotify, Qobuz, Monochrome, Google Translate, Google Gemini, OpenRouter, GitHub, or the active lyrics providers (LRCLIB, Unison, YouLyPlus).
 
 ## Privacy Summary
 
@@ -41,10 +41,12 @@ Zero Player does not silently forward your data to unrelated services. It only c
 | Service or feature | Data that may be sent | When it happens |
 | --- | --- | --- |
 | YouTube or YouTube Music | Search terms, media playback requests, library or playlist requests, and signed-in session values such as visitor data, sync identifiers, cookies, or token values | When you browse, stream, download Opus/AAC, sync, or sign in |
-| Qobuz / Community Lossless | Track metadata search queries, playback/download stream requests, and user-provided Qobuz credentials/tokens or configured relay URLs | When lossless FLAC streaming or downloading is active |
+| Qobuz / Community Lossless (Monochrome) | Track metadata search queries, playback/download stream requests, optional Monochrome session verification (`api.jukebox.work` / `/v2/report` stream-issue reports), and user-provided Qobuz credentials/tokens or configured relay URLs | When lossless FLAC streaming or downloading is active |
 | Spotify | Library sync requests, playlist/track matching queries, and OAuth/session tokens | When Spotify catalog browsing or playlist sync/conversion is used |
 | Lyrics providers (LRCLIB, Unison, YouLyPlus) | Song title, artist name, duration, and album metadata | When lyrics lookup or synchronization is requested |
+| Google Translate (standard lyrics translation) | Lyrics text and target language code | When standard (non-AI) lyrics translation is requested |
 | Google Gemini / OpenRouter Free (optional AI) | Lyrics lines or track metadata and your user-provided API key over HTTPS | Only when you configure a Gemini or OpenRouter Free key and trigger AI lyrics translation or playlist/mix features |
+| AutoEQ (bundled offline catalog) | No network requests required for built-in profiles (8,850+ headphone measurements bundled locally; optional user `.txt` import stays on device) | Only when you explicitly apply or import an AutoEQ profile |
 | Android Speech Recognition (optional Car Mode) | Voice command audio processed by Android's `SpeechRecognizer` (on-device when available, or your configured system speech service) | Only while Car Mode hands-free voice listening or Google Voice is explicitly active |
 | GitHub releases | Update-check requests and cached release metadata | When the app checks for new versions |
 
@@ -100,7 +102,7 @@ For questions or corrections, use the project repository and issue tracker:
 | Topic | What the code shows | Main files |
 | --- | --- | --- |
 | Permissions, network security, and backup exclusions | Manifest declares playback, storage, Bluetooth, foreground service, in-app update (`REQUEST_INSTALL_PACKAGES`), local-network proxy (`ACCESS_LOCAL_NETWORK`), and optional Car Mode voice (`RECORD_AUDIO`) permissions. Network security enforces HTTPS globally (loopback-only cleartext); backup rules exclude DataStore preferences, SharedPreferences, queue files, and caches. | `app/src/main/AndroidManifest.xml`, `app/src/main/res/xml/network_security_config.xml`, `app/src/main/res/xml/backup_rules.xml`, `app/src/main/res/xml/data_extraction_rules.xml` |
-| Local database contents | Current Room schema (version 42) stores songs, artists, albums, playlists, search history, lyrics, cached translations, Spotify matches, format metadata, and playback history. | `database/schemas/re.muwmix.yuma.db.InternalDatabase/42.json` |
+| Local database contents | Current Room schema (version 43) stores songs, artists, albums, playlists, search history, lyrics, cached translations, Spotify matches, format metadata, and playback history. | `database/schemas/re.muwmix.yuma.db.InternalDatabase/43.json` |
 | Settings and credentials stored locally | DataStore preferences and Android Keystore-backed credentials for optional Gemini, OpenRouter Free, Qobuz, Spotify, and YouTube Music sessions. | `app/src/main/kotlin/re/muwmix/yuma/constants/PreferenceKeys.kt`, `app/src/main/kotlin/re/muwmix/yuma/ai/OpenRouterCredentialStore.kt` |
 | Streaming and FLAC downloads | Media3 ExoPlayer with FFmpeg 24-bit software FLAC decoding, `PrecisionSink`, multi-source resolving (Qobuz / Community Lossless FLAC + YouTube Music Opus/AAC), and Scoped Storage / MediaStore downloads. | `app/src/main/kotlin/re/muwmix/yuma/playback/`, `app/src/main/kotlin/re/muwmix/yuma/download/`, `flaccore/` |
 | Spotify Integration | Catalog browsing, library synchronization, and playlist conversion to FLAC or YouTube Music. | `spotifycore/`, `app/src/main/kotlin/re/muwmix/yuma/spotify/` |

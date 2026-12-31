@@ -348,7 +348,6 @@ public:
                 {
                     std::lock_guard<std::mutex> guard(lock);
                     if (slot->generation == generation) played += slot->musicFrames;
-                    changed.notify_all();
                     if (closing) { done = nullptr; continue; }
                 }
                 fill(slot);
@@ -380,7 +379,6 @@ public:
         {
             std::lock_guard<std::mutex> guard(lock);
             closing = true;
-            changed.notify_all();
         }
         if (worker.joinable()) worker.join();
         if (plan.alt > 0) setAlt(plan.streaming, 0);

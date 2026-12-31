@@ -69,7 +69,6 @@
     <string name="delete_playlist_confirm">Bạn có muốn xóa danh sách phát \"%s\" không?</string>
     <string name="change_playlist_cover">Thay đổi ảnh bìa danh sách phát</string>
     <string name="retry">Thử lại</string>
-    <string name="radio">Radio</string>
     <string name="shuffle">Xáo trộn</string>
     <string name="reset">Đặt lại</string>
     <string name="details">Chi tiết</string>
@@ -713,23 +712,6 @@
     <string name="backup_category_settings_desc">Giao diện, phát lại &amp; tùy chọn</string>
     <string name="backup_category_account">Chi tiết tài khoản</string>
     <string name="login_success">Đăng nhập thành công</string>
-    <string name="news">Tin tức từ Nhà phát triển</string>
-    <string name="news_loading">Đang tải tin tức…</string>
-    <string name="news_empty_title">Chưa có gì ở đây</string>
-    <string name="news_empty_desc">Hiện không có thông báo nào. Hãy quay lại sau.</string>
-    <string name="news_error_title">Không thể tải tin tức</string>
-    <string name="news_error_desc">Kiểm tra kết nối internet của bạn và thử lại.</string>
-    <string name="news_retry">Thử lại</string>
-    <string name="news_search_placeholder">Tìm kiếm tin tức…</string>
-    <string name="news_search_results_title">Kết quả tìm kiếm</string>
-    <string name="news_no_results_title">Không có bài viết phù hợp</string>
-    <string name="news_no_results_desc">Hãy thử một cụm từ tìm kiếm khác.</string>
-    <string name="news_important_badge">Quan trọng</string>
-    <string name="news_tooltip_title">Thông báo mới</string>
-    <string name="news_author_on_date">%1$s · %2$s</string>
-    <plurals name="news_article_count">
-        <item quantity="other">%d bài viết</item>
-    </plurals>
     <string name="playlist_sync_progress_step">%1$d/%2$d Bài hát</string>
     <string name="playlist_sync_failed">Đồng bộ danh sách phát thất bại: %1$s</string>
     <string name="force_sync_on_switch_account">Buộc đồng bộ khi chuyển tài khoản</string>

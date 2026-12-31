@@ -78,7 +78,6 @@
     <string name="dark_theme_on">פעיל</string>
     <string name="smart_trimmer_description">גוזם חכם מנהל באופן דינמי את מטמון התמונות ומטמון השירים, וגוזם ערכים ישנים כדי לחסוך מקום בדיסק.</string>
     <string name="pitch_mode_semitones_short">חצי טון</string>
-    <string name="radio">רדיו</string>
     <string name="reset">איפוס</string>
     <string name="tap_to_activate_equalizer">הקש כדי להפעיל את האקולייזר</string>
     <string name="song_cache">מטמון שירים</string>
@@ -573,25 +572,6 @@
     <string name="remote_history">מרוחק</string>
     <string name="charts">טבלאות</string>
     <string name="back_button_desc">אחורה</string>
-    <string name="news">חדשות ממפתחים</string>
-    <string name="news_loading">טוען חדשות…</string>
-    <string name="news_empty_title">עדיין אין כאן כלום</string>
-    <string name="news_empty_desc">אין כרגע הודעות. אנא בדקו שוב בקרוב.</string>
-    <string name="news_error_title">לא ניתן היה לטעון את החדשות</string>
-    <string name="news_error_desc">בדוק את חיבור האינטרנט שלך ונסה שוב.</string>
-    <string name="news_retry">נסה שוב</string>
-    <string name="news_search_placeholder">חיפוש חדשות…</string>
-    <string name="news_search_results_title">תוצאות חיפוש</string>
-    <string name="news_no_results_title">אין מאמרים תואמים</string>
-    <string name="news_no_results_desc">נסה מונח חיפוש אחר.</string>
-    <string name="news_important_badge">חשוב</string>
-    <string name="news_tooltip_title">הכרזות חדשות</string>
-    <string name="news_author_on_date">%1$s · %2$s</string>
-    <plurals name="news_article_count">
-        <item quantity="one">כתבה אחת</item>
-        <item quantity="two">שתי כתבות</item>
-        <item quantity="other">%d כתבות</item>
-    </plurals>
     <string name="unknown_artist">אמן לא ידוע</string>
     <string name="retry_button">נסה שוב</string>
     <string name="album_cover_desc">עטיפת אלבום</string>

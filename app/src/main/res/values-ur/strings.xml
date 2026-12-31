@@ -79,7 +79,6 @@
     <string name="delete_playlist_confirm">کیا آپ سہی میں مجموعہ گیت \"%s\" کو ختم کرنا چاہتے ہیں؟</string>
     <string name="change_playlist_cover">مجموعہ گیت کی تصویر تبدیل کریں</string>
     <string name="retry">دوبارہ کوشش کریں</string>
-    <string name="radio">ریڈیو</string>
     <string name="shuffle">‍‍گڈمڈ</string>
     <string name="reset">پہلے جیسا</string>
     <string name="details">تفصیلات</string>

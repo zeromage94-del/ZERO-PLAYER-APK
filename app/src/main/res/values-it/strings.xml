@@ -44,7 +44,6 @@
     <string name="remove_download_playlist_confirm">Vuoi davvero rimuovere tutti i brani della playlist \"%s\" dai tuoi Brani Scaricati?</string>
     <string name="delete_playlist_confirm">Vuoi davvero eliminare la playlist \"%s\"?</string>
     <string name="retry">Riprova</string>
-    <string name="radio">Radio</string>
     <string name="shuffle">Shuffle</string>
     <string name="reset">Ripristina</string>
     <string name="details">Dettagli</string>
@@ -609,7 +608,6 @@
     <string name="mini_album_art">Album Art Mini</string>
     <string name="action_go">Vai</string>
     <string name="update_available_format">Aggiornamento Disponibile (%1$s)</string>
-    <string name="update_download_telegram">Premi per scaricare da Telegram</string>
     <string name="interface_and_visuals">Grafica e interfaccia</string>
     <string name="interface_and_visuals_desc">Sfocatura, luminosità e stili di sfondo</string>
     <string name="start_radio_title">Avvia Radio</string>
@@ -952,25 +950,6 @@
     <string name="local_songs_scan_included_folders_desc">Scansiona solo i brani salvati nelle cartelle che corrispondono a uno qualsiasi di questi percorsi.</string>
     <string name="local_songs_scan_included_folders_empty">Tutte le cartelle sono incluse.</string>
     <string name="local_songs_scan_included_folders_add">Includi cartella</string>
-    <string name="news">Novità Dagli Sviluppatori</string>
-    <string name="news_loading">Caricamento…</string>
-    <string name="news_empty_title">Ehi, qui non c\'è nulla</string>
-    <string name="news_empty_desc">Nessun annuncio presente. Controlla più tardi.</string>
-    <string name="news_error_title">Impossibile caricare le novità</string>
-    <string name="news_error_desc">Controlla la tua connessione internet e riprova.</string>
-    <string name="news_retry">Riprova</string>
-    <string name="news_search_placeholder">Cerca news…</string>
-    <string name="news_search_results_title">Cerca risultati</string>
-    <string name="news_no_results_title">Nessun articolo trovato</string>
-    <string name="news_no_results_desc">Prova un diverso termine di ricerca.</string>
-    <string name="news_important_badge">Importante</string>
-    <string name="news_tooltip_title">Nuovi Annunci</string>
-    <string name="news_author_on_date">%1$s · %2$s</string>
-    <plurals name="news_article_count">
-        <item quantity="one">%d articolo</item>
-        <item quantity="many">%d articoli</item>
-        <item quantity="other">%d articoli</item>
-    </plurals>
     <string name="playlist_sync_progress_step">%1$d/%2$d Brani</string>
     <string name="playlist_sync_failed">Sync playlist fallite: %1$s</string>
     <string name="lyrics_share_resolution_value">%1$d x %2$d</string>

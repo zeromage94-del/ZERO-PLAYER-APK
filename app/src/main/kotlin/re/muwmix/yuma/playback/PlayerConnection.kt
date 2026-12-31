@@ -138,6 +138,8 @@ class PlayerConnection(
                 actualSource = metadata?.id?.let { id -> actualSources[id] ?: actualSources[SpotifyPlaceholders.streamIdFor(id)] },
                 format = format,
                 liveAudioFormat = liveAudioFormat,
+                audioLabel = service.getString(re.muwmix.yuma.R.string.playback_source_audio_label),
+                flacUnavailableLabel = service.getString(re.muwmix.yuma.R.string.playback_source_youtube_flac_unavailable),
             )
         }.distinctUntilChanged()
 
@@ -652,6 +654,8 @@ internal fun resolvePlaybackSourceLabel(
     actualSource: PlaybackSource?,
     format: re.muwmix.yuma.db.entities.FormatEntity?,
     liveAudioFormat: String?,
+    audioLabel: String = "Áudio",
+    flacUnavailableLabel: String = "YouTube · FLAC indisponível",
 ): String {
     val id = mediaId ?: return ""
     val isOfflineLocal =
@@ -672,9 +676,9 @@ internal fun resolvePlaybackSourceLabel(
                 codec.equals("mp3", ignoreCase = true) ||
                 live.contains("MP3", ignoreCase = true) ->
                 "${localMp3Label(live)} Offline"
-            mime.startsWith("audio/", ignoreCase = true) -> "${format?.codecs?.ifBlank { null }?.uppercase() ?: "Áudio"} Offline"
+            mime.startsWith("audio/", ignoreCase = true) -> "${format?.codecs?.ifBlank { null }?.uppercase() ?: audioLabel} Offline"
             format?.playbackUrl == LOCAL_FILE_PLAYBACK_URL -> "FLAC Offline"
-            else -> "Áudio Offline"
+            else -> "$audioLabel Offline"
         }
     }
     val actual = actualSource ?: return ""
@@ -699,7 +703,7 @@ internal fun resolvePlaybackSourceLabel(
                 else -> "FLAC"
             }
         }
-        selectedSource == PlaybackSource.FLAC -> "YouTube · FLAC indisponível"
+        selectedSource == PlaybackSource.FLAC -> flacUnavailableLabel
         else -> "YouTube"
     }
 }

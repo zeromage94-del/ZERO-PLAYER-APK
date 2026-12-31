@@ -96,7 +96,6 @@
     <string name="delete_playlist_confirm">Chiar dorești să ștergi playlistul „%s”?</string>
     <string name="change_playlist_cover">Schimbă copertina playlistului</string>
     <string name="retry">Reîncearcă</string>
-    <string name="radio">Radiou</string>
     <string name="shuffle">Shuffle</string>
     <string name="reset">Reset</string>
     <string name="details">Detalii</string>

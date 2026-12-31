@@ -43,7 +43,6 @@
     <string name="remove_download_playlist_confirm">\"%s\" çalma listesindeki tüm şarkıları İndirilen Şarkılar depolamasından gerçekten kaldırmak istiyor musunuz?</string>
     <string name="delete_playlist_confirm">Gerçekten \"%s\" çalma listesini silmek istiyor musunuz?</string>
     <string name="retry">Yeniden dene</string>
-    <string name="radio">Radyo</string>
     <string name="shuffle">Karıştır</string>
     <string name="reset">Sıfırla</string>
     <string name="details">Ayrıntılar</string>

@@ -70,7 +70,7 @@ internal fun MusicWidgetContent(context: Context) {
                     palette = palette,
                     context = context,
                     showFullControls = true,
-                    showProgress = state.isAvailable && size.height >= 74.dp,
+                    showProgress = state.isAvailable && size.height >= 78.dp,
                 )
             }
 

@@ -43,7 +43,6 @@
     <string name="remove_download_playlist_confirm">Möchten Sie wirklich alle \"%s\" Playlist-Lieder aus dem Speicher für heruntergeladene Songs entfernen?</string>
     <string name="delete_playlist_confirm">Möchten Sie die Playlist \"%s\" wirklich löschen?</string>
     <string name="retry">Wiederholen</string>
-    <string name="radio">Radio</string>
     <string name="shuffle">Shuffle</string>
     <string name="reset">Zurücksetzen</string>
     <string name="details">Details</string>
@@ -463,12 +462,12 @@
     <string name="copy_reading">Playlist lesen…</string>
     <string name="copy_writing">Wird beschrieben…</string>
     <plurals name="copy_complete">
-        <item quantity="one">Ein track kopiert</item>
+        <item quantity="one">%1$d Titel kopiert</item>
         <item quantity="other">%1$d tracks kopiert</item>
     </plurals>
     <string name="copy_failed">Die Wiedergabeliste konnte nicht kopiert werden</string>
     <plurals name="copy_missing">
-        <item quantity="one">Ein track wurde nicht kopiert</item>
+        <item quantity="one">%1$d Titel wurde nicht kopiert</item>
         <item quantity="other">%1$d Tracks wurden nicht kopiert</item>
     </plurals>
     <string name="copy_failure_item">%1$s - %2$s: %3$s</string>
@@ -629,24 +628,6 @@
     <string name="local_songs_scan_failed">Scannen des Gerätes konnte nicht abgeschlossen werden.</string>
     <string name="local_songs_scan_subtitle">Lade auf diesem Gerät gespeicherte Songs neu und aktualisiere die Metadaten der lokalen Bibliothek.</string>
     <string name="local_songs_scan_filters_note">Änderungen werden beim erneuten Scannen des Gerätes übernommen.</string>
-    <string name="news">Neuigkeiten von den Entwickelern</string>
-    <string name="news_loading">Lade Neuigkeiten…</string>
-    <string name="news_empty_title">Noch nichts hier</string>
-    <string name="news_empty_desc">Derzeit gibt es keine Ankündigungen. Schaue bald wieder vorbei.</string>
-    <string name="news_error_title">Neuigkeiten konnten nicht geladen werden</string>
-    <string name="news_error_desc">Prüfen deine Internetverbindung und versuche es erneut.</string>
-    <string name="news_retry">Erneut versuchen</string>
-    <string name="news_search_placeholder">Neuigkeiten suchen…</string>
-    <string name="news_search_results_title">Suchergebnisse</string>
-    <string name="news_no_results_title">Keine passenden Artikel</string>
-    <string name="news_no_results_desc">Versuch einen anderen Suchbegriff.</string>
-    <string name="news_important_badge">Wichtig</string>
-    <string name="news_tooltip_title">Neue Ankündigungen</string>
-    <string name="news_author_on_date">%1$s · %2$s</string>
-    <plurals name="news_article_count">
-        <item quantity="one">%d Artikel</item>
-        <item quantity="other">%d Artikel</item>
-    </plurals>
     <string name="lyrics_share_background_dim_value">%1$d%%</string>
     <string name="lyrics_share_show_cover">Album-Cover anzeigen</string>
     <string name="lyrics_share_export_failed">Fehler bei Bildgenerierung: %1$s</string>

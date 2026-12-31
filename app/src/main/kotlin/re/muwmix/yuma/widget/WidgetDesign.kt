@@ -154,28 +154,54 @@ internal fun rememberWidgetPalette(
     }
 
     return remember(dominantColor, skin) {
-        val theme = skin.widgetPalette(Color(dominantColor))
-        val colors = widgetColorsFrom(Color(dominantColor), theme)
-        WidgetPalette(
-            surface = ColorProvider(colors.surface),
-            border = ColorProvider(colors.border),
-            onSurface = ColorProvider(colors.onSurface),
-            onSurfaceVariant = ColorProvider(colors.onSurfaceVariant),
-            playActiveContainer = ColorProvider(colors.onSurface),
-            onPlayActiveContainer = ColorProvider(colors.surface),
-            accent = ColorProvider(colors.accent),
-            onAccent = ColorProvider(theme.onGold),
-            goldTint = ColorProvider(theme.goldTint),
-            goldStrong = ColorProvider(theme.goldStrong),
-            primaryContainer = ColorProvider(colors.strongContainer),
-            onPrimaryContainer = ColorProvider(colors.onSurface),
-            secondaryContainer = ColorProvider(colors.container),
-            onSecondaryContainer = ColorProvider(colors.onSurface),
-            overlaySurface = ColorProvider(colors.overlaySurface),
-            progress = ColorProvider(colors.accent),
-            progressTrack = ColorProvider(colors.track),
-            artworkFallback = ColorProvider(colors.container),
-        )
+        val dominant = Color(dominantColor)
+        val nightTheme = skin.widgetPalette(dominant)
+        val nightColors = widgetColorsFrom(dominant, nightTheme)
+        if (skin.isDarkOnly) {
+            WidgetPalette(
+                surface = ColorProvider(nightColors.surface),
+                border = ColorProvider(nightColors.border),
+                onSurface = ColorProvider(nightColors.onSurface),
+                onSurfaceVariant = ColorProvider(nightColors.onSurfaceVariant),
+                playActiveContainer = ColorProvider(nightColors.onSurface),
+                onPlayActiveContainer = ColorProvider(nightColors.surface),
+                accent = ColorProvider(nightColors.accent),
+                onAccent = ColorProvider(nightTheme.onGold),
+                goldTint = ColorProvider(nightTheme.goldTint),
+                goldStrong = ColorProvider(nightTheme.goldStrong),
+                primaryContainer = ColorProvider(nightColors.strongContainer),
+                onPrimaryContainer = ColorProvider(nightColors.onSurface),
+                secondaryContainer = ColorProvider(nightColors.container),
+                onSecondaryContainer = ColorProvider(nightColors.onSurface),
+                overlaySurface = ColorProvider(nightColors.overlaySurface),
+                progress = ColorProvider(nightColors.accent),
+                progressTrack = ColorProvider(nightColors.track),
+                artworkFallback = ColorProvider(nightColors.container),
+            )
+        } else {
+            val dayTheme = ZeroPalette.Light
+            val dayColors = widgetColorsFrom(dominant, dayTheme)
+            WidgetPalette(
+                surface = DayNightColorProvider(day = dayColors.surface, night = nightColors.surface),
+                border = DayNightColorProvider(day = dayColors.border, night = nightColors.border),
+                onSurface = DayNightColorProvider(day = dayColors.onSurface, night = nightColors.onSurface),
+                onSurfaceVariant = DayNightColorProvider(day = dayColors.onSurfaceVariant, night = nightColors.onSurfaceVariant),
+                playActiveContainer = DayNightColorProvider(day = dayColors.onSurface, night = nightColors.onSurface),
+                onPlayActiveContainer = DayNightColorProvider(day = dayColors.surface, night = nightColors.surface),
+                accent = DayNightColorProvider(day = dayColors.accent, night = nightColors.accent),
+                onAccent = DayNightColorProvider(day = dayTheme.onGold, night = nightTheme.onGold),
+                goldTint = DayNightColorProvider(day = dayTheme.goldTint, night = nightTheme.goldTint),
+                goldStrong = DayNightColorProvider(day = dayTheme.goldStrong, night = nightTheme.goldStrong),
+                primaryContainer = DayNightColorProvider(day = dayColors.strongContainer, night = nightColors.strongContainer),
+                onPrimaryContainer = DayNightColorProvider(day = dayColors.onSurface, night = nightColors.onSurface),
+                secondaryContainer = DayNightColorProvider(day = dayColors.container, night = nightColors.container),
+                onSecondaryContainer = DayNightColorProvider(day = dayColors.onSurface, night = nightColors.onSurface),
+                overlaySurface = DayNightColorProvider(day = dayColors.overlaySurface, night = nightColors.overlaySurface),
+                progress = DayNightColorProvider(day = dayColors.accent, night = nightColors.accent),
+                progressTrack = DayNightColorProvider(day = dayColors.track, night = nightColors.track),
+                artworkFallback = DayNightColorProvider(day = dayColors.container, night = nightColors.container),
+            )
+        }
     }
 }
 
