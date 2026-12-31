@@ -3,6 +3,17 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.91
+- **"Som puro" só muda quando você muda:** conectar um fone ou carro Bluetooth conhecido não liga mais o equalizador nem desliga o "Som puro".
+  - O equalizador do menu do player agora conta como efeito: ligar um desliga o outro.
+  - Plugar um DAC USB não apaga mais os ajustes do Áudio Lab, e "Restaurar" devolve o equalizador e os efeitos.
+  - O "Caminho do sinal" também mostra os efeitos do Android que estiverem ativos.
+- **Sem internet, nada de carregar para sempre:** "Humor e gêneros" e os álbuns salvos sem músicas mostram um aviso com "Tentar novamente".
+- **Menos trabalho em segundo plano:** a fila não é mais regravada inteira a cada 10 segundos, o Histórico é organizado fora da tela principal, as capas dos widgets não se acumulam mais no aparelho, e o tema Constelação para de se mover sem música tocando.
+- **Mais fácil de ler e de usar:** botões maiores, textos com mais contraste, nomes para o leitor de tela e capa do player sempre visível, mesmo com fonte grande.
+- **Idiomas:** o Android passa a oferecer só os 11 idiomas com boa parte dos textos traduzida.
+- **Atualização menor:** quem usa o APK universal passa a receber o da arquitetura do próprio celular.
+
 ## 2.0.90
 - **Títulos fáceis de distinguir das músicas, em todos os temas:** o título de cada seção, como "Músicas mais ouvidas", agora é maior, em negrito e com mais espaço acima. Os nomes de músicas, álbuns, artistas e playlists têm peso normal, e só o que está tocando fica em negrito.
 - **Configurações:** o nome de cada grupo agora se destaca das opções que vêm abaixo dele.
