@@ -157,4 +157,42 @@ class PrecisionSinkHiResTransitionTest {
         val withNormOnly = mutablePreferencesOf(HiResOutputKey to true, AudioNormalizationKey to true)
         assertTrue(PureSound.hiResAllowed(withNormOnly, LabSound(), labBypassed = false))
     }
+
+    @Test
+    fun `16-bit Bluetooth A2DP receives TPDF-dithered 16-bit PCM instead of raw float and restores hi-res on disconnect`() {
+        val delegate = mockk<AudioSink>(relaxed = true)
+        val configuredEncodings = mutableListOf<Int>()
+        every { delegate.configure(any(), any(), any()) } answers {
+            configuredEncodings += firstArg<Format>().pcmEncoding
+        }
+        every { delegate.handleBuffer(any(), any(), any()) } answers {
+            firstArg<ByteBuffer>().let { it.position(it.limit()) }
+            true
+        }
+        val outputs = mockk<AudioOutputs>(relaxed = true)
+        var bt16Bit = true
+        every { outputs.floatAllowed } returns true
+        every { outputs.activeOutputIs16BitBluetooth } answers { bt16Bit }
+        every { outputs.fixedOutputRate } returns null
+        every { outputs.effectRateCap } returns null
+
+        var lastDithered = false
+        val inspector = object : StreamInspector {
+            override fun onProcessing(resampler: re.muwmix.yuma.playback.audio.SincResampler?, dithered: Boolean) {
+                lastDithered = dithered
+            }
+        }
+
+        val sink = PrecisionSink(delegate, outputs, inspector)
+        sink.configure(pcmFormat(C.ENCODING_PCM_FLOAT, sampleRate = 96_000), 0, null)
+        sink.handleBuffer(ByteBuffer.allocateDirect(128).order(ByteOrder.LITTLE_ENDIAN), 0L, 1)
+        assertEquals(C.ENCODING_PCM_16BIT, configuredEncodings.last())
+        assertTrue(lastDithered)
+
+        // Switching to a 24-bit LDAC headset or USB DAC restores float/24-bit seamlessly
+        bt16Bit = false
+        sink.handleBuffer(ByteBuffer.allocateDirect(128).order(ByteOrder.LITTLE_ENDIAN), 1_000L, 1)
+        assertEquals(C.ENCODING_PCM_FLOAT, configuredEncodings.last())
+        assertFalse(lastDithered)
+    }
 }

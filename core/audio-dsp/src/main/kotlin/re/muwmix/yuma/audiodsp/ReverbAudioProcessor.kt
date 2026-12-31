@@ -60,6 +60,7 @@ class ReverbAudioProcessor(private val config: AudioFxConfigProvider) : AudioPro
             inputBuffer.position(inputBuffer.limit())
             return
         }
+        inputBuffer.order(ByteOrder.nativeOrder())
         val params = config.reverb
         val target = if (params.enabled) 1f else 0f
         val out = replaceOutputBuffer(bytes)

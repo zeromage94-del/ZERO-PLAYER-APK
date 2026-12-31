@@ -8,14 +8,16 @@ Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seçã
   - Cookies de conta do YouTube/Google não são mais enviados para extratores externos; segredos de logs (`X-API-Key`, assinaturas, cookies e PO tokens) agora são mascarados automaticamente.
   - Proxy rotativo isolado exclusivamente para chamadas sem autenticação; login por e-mail/senha no Qobuz migrado para `POST` com corpo de formulário.
   - Atualizador in-app corrigido para respeitar o canal Canary (`forceRefresh`), usar o link direto da release, aceitar ZIPs `gms` e `foss` e rejeitar caminhos inválidos.
-- **Áudio Puro, DSP, C++ e Modo Carro:**
-  - Equalizador permanece conectado entre trocas de faixa e reconfigurações; estatísticas e histórico de reprodução são preservados nas transições Crossfade e Automix.
+- **Áudio Puro, Bluetooth A2DP, DSP, C++ e Modo Carro:**
+  - Pipeline Bluetooth A2DP otimizado: FLACs 16-bit agora decodificam nativamente em 16-bit (sem promoção desnecessária para float), conexões A2DP 16-bit (AAC/SBC) recebem PCM 16-bit com dither TPDF limpo em vez de truncamento do AudioFlinger, o reamostrador hi-fi alinha-se à taxa real negociada pelo codec Bluetooth (evitando dupla reamostragem 44,1 → 48 → 44,1 kHz) e o diagnóstico do Audio Lab exibe a taxa real negociada do Bluetooth.
+  - Desligar ou ligar **Áudio Puro** e atualizar curvas personalizadas agora reaplica imediatamente o perfil EQ do fone/carro Bluetooth conectado sem precisar reconectar; o botão **Áudio Puro** do Audio Lab chama o mesmo fluxo unificado de `MusicService.setPureSound(true)`.
+  - Equalizador permanece conectado entre trocas de faixa e reconfigurações; estatísticas e histórico de reprodução são preservados nas transições Crossfade e Automix; `ByteOrder.nativeOrder()` garantido defensivamente nos processadores DSP 16-bit.
   - Análise harmônica em C++ corrigida para sustenidos ASCII (`C#`, `D#`, `F#`, `G#`, `A#`), smoothing seguro em buffers curtos do Crossmix, `PrecisionSink` com timestamp real ao finalizar faixa e `SincResampler` dimensionado pelos taps.
   - **Áudio Puro** protege e restaura corretamente velocidade, tom, Automix e Pular Silêncio; fones Bluetooth não são mais confundidos com carros no Modo Carro e a wake-word respeita frases normais.
 - **Desempenho 120 Hz/LTPO, Banco de Dados Room v43 e Widgets:**
   - Migração Room `v42 → v43` com 10 novos índices em colunas quentes, correção de produto cartesiano em artistas por tempo ouvido, paginação corrigida com artistas bloqueados, `incrementPlayCount` atômico e auditoria offline com projeção leve.
   - Loops de animação em letras, Audio Lab, Modo Carro, skins e fundo parallax alinhados ao ciclo de vida (`repeatOnLifecycle`) e ~30 fps, sem travar telas LTPO em 120 Hz nem regravar a fila pausada a cada 30 s.
-  - Cache de widgets instalados evita chamadas IPC periódicas quando não há widgets ativos na tela inicial; seekbar corrigida contra duplo-seek no toque simples.
+  - Cache de widgets instalados e consultas Glance sequenciais em IO evitam estouro do buffer Binder (`BadParcelableException` / `DeadObjectException` em aparelhos Samsung One UI) e eliminam StrictMode na inicialização (`CarModeScreen`) e no Modo Carro (`CarSettings`); seekbar corrigida contra duplo-seek no toque simples.
 - **Padronização de textos, temas e acessibilidade:**
   - Terminologia unificada para **"Áudio Puro"** (PT-BR) / **"Pure Audio"** (EN) e **"Modo Carro"** / **"Car Mode"** em todo o app; corrigidos textos com `100%%` literal, referências obsoletas a Telegram/Palco e suporte real a fontes `.otf` personalizadas.
   - Tela de Downloads integrada aos fundos de todos os temas e Modo Claro; widget ZERO com variante clara/escura; descrições de TalkBack aprimoradas nos controles de transporte, timer e Modo Carro; remoção de código morto (`News`) e limpeza do repositório.

@@ -76,4 +76,38 @@ class AudioRouteDiagnosticsTest {
         assertFalse(snap.isPureBypass)
         assertTrue(snap.processingLabel.contains("DSP"))
     }
+
+    @Test
+    fun `bluetooth uses negotiated A2DP codec rate instead of inflated AudioDeviceInfo maxSampleRate`() {
+        val snap = AudioRouteDiagnostics.buildSnapshot(
+            sourceMime = "audio/flac",
+            sourceSampleRateHz = 96_000,
+            sourceBitDepth = 24,
+            dspActive = false,
+            activeDevice = AudioOutputs.Device(
+                id = 5,
+                type = 8,
+                name = "HUAWEI FreeClip 2",
+                kind = AudioOutputs.Kind.BLUETOOTH,
+                isActive = true,
+                isChosen = false,
+                maxSampleRate = 96_000,
+            ),
+            mixer = null,
+            bluetoothState = BluetoothCodecWatcher.State.Known(
+                device = "HUAWEI FreeClip 2",
+                codec = BluetoothCodec(
+                    name = "AAC",
+                    sampleRate = 44_100,
+                    bits = 16,
+                    ldac = null,
+                    alternatives = listOf("SBC"),
+                ),
+            ),
+        )
+        assertTrue(snap.outputLabel.contains("Bluetooth (AAC)"))
+        assertTrue(snap.outputLabel.contains("44.1 kHz"))
+        assertNotNull(snap.resampleWarning)
+        assertTrue(snap.resampleWarning!!.contains("44.1 kHz"))
+    }
 }

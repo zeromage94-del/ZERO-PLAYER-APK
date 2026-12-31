@@ -31,10 +31,12 @@ import android.os.Build
 import android.os.Handler
 import androidx.core.content.ContextCompat
 import androidx.media3.common.Player
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import re.muwmix.yuma.utils.reportException
 import timber.log.Timber
 import kotlin.time.Duration.Companion.milliseconds
@@ -309,13 +311,15 @@ internal suspend fun MusicService.syncCarAudioProfileForActiveOutput() {
             ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
     val matchedBonded =
         if (canReadBt && deviceName != null) {
-            runCatching {
-                getSystemService(BluetoothManager::class.java)
-                    ?.adapter
-                    ?.bondedDevices
-                    .orEmpty()
-                    .firstOrNull { it.name?.trim().equals(deviceName, ignoreCase = true) }
-            }.getOrNull()
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    getSystemService(BluetoothManager::class.java)
+                        ?.adapter
+                        ?.bondedDevices
+                        .orEmpty()
+                        .firstOrNull { it.name?.trim().equals(deviceName, ignoreCase = true) }
+                }.getOrNull()
+            }
         } else {
             null
         }

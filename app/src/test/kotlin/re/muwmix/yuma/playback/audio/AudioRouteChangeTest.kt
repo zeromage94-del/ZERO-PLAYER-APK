@@ -65,6 +65,22 @@ class AudioRouteChangeTest {
     }
 
     @Test
+    fun bluetoothUsesNegotiatedA2dpCodecRateWhenKnown() {
+        // HUAWEI FreeClip 2 (AAC 44.1 kHz) não deve herdar 48 kHz do alto-falante (evita dupla reamostragem 44.1->48->44.1).
+        assertEquals(
+            44_100,
+            fixedRateFor(Kind.BLUETOOTH, resampler = true, systemRate = 48_000, current = 48_000, bluetoothCodecRate = 44_100),
+        )
+        assertEquals(
+            96_000,
+            fixedRateFor(Kind.BLUETOOTH, resampler = true, systemRate = 48_000, current = 48_000, bluetoothCodecRate = 96_000),
+        )
+        assertNull(
+            fixedRateFor(Kind.BLUETOOTH, resampler = false, systemRate = 48_000, current = 48_000, bluetoothCodecRate = 44_100),
+        )
+    }
+
+    @Test
     fun usbDacNeverGetsAFixedRate() {
         assertNull(fixedRateFor(Kind.USB, resampler = true, systemRate = 48_000, current = 48_000))
         assertNull(fixedRateFor(Kind.HDMI, resampler = true, systemRate = 48_000, current = 48_000))

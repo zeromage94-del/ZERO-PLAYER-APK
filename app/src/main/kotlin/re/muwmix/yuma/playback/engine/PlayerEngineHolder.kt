@@ -502,7 +502,10 @@ class PlayerEngineHolder {
                     // começou com efeito 16-bit e o efeito for desligado no meio da faixa, PrecisionSink +
                     // MusicService disparam reconfiguração limpa preservando a posição atual.
                     val softwareSink = SoftwareDecoderSink(audioSink) {
-                        audioOutputs?.floatAllowed == true || audioPass?.wantsFloat(songs?.sourceFormat, softwareDecoded = true) == true
+                        val wantsHiRes =
+                            audioOutputs?.floatAllowed == true &&
+                                AudioDecoderPolicy.shouldRequestFloat(songs?.sourceFormat)
+                        wantsHiRes || audioPass?.wantsFloat(songs?.sourceFormat, softwareDecoded = true) == true
                     }
                     out.add(
                         SourceFormatTrackingRenderer(

@@ -56,6 +56,7 @@ class LoudnessAudioProcessor(private val config: AudioFxConfigProvider) : AudioP
             inputBuffer.position(inputBuffer.limit())
             return
         }
+        inputBuffer.order(ByteOrder.nativeOrder())
         val params = config.loudness
         val target = if (params.enabled) 1f else 0f
         val out = replaceOutputBuffer(bytes)

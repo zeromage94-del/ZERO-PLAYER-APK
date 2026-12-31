@@ -55,4 +55,6 @@ class SincResamplerPurityTest {
     @Test fun `48000 para 44100`() = check(48000, 44100)
 
     @Test fun `96000 para 48000`() = check(96000, 48000)
+
+    @Test fun `96000 para 44100`() = check(96000, 44100)
 }

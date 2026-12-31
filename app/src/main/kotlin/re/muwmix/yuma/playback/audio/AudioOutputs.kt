@@ -89,7 +89,29 @@ class AudioOutputs(private val context: Context) {
         private set
 
     @Volatile
+    var bluetoothCodecRate: Int? = null
+        private set
+
+    @Volatile
+    var bluetoothCodecBits: Int? = null
+        private set
+
+    /** true quando a saída ativa é Bluetooth A2DP limitado a 16 bits (ex.: AAC/SBC). */
+    @Volatile
+    var activeOutputIs16BitBluetooth: Boolean = false
+        private set
+
+    @Volatile
     var effectRateCap: Int? = null
+
+    fun updateBluetoothCodec(sampleRate: Int?, bits: Int?) {
+        val cleanRate = sampleRate?.takeIf { it > 0 }
+        val cleanBits = bits?.takeIf { it > 0 }
+        if (bluetoothCodecRate == cleanRate && bluetoothCodecBits == cleanBits) return
+        bluetoothCodecRate = cleanRate
+        bluetoothCodecBits = cleanBits
+        routeChanged()
+    }
 
     val systemMixerRate: Int? by lazy {
         runCatching { audioManager.getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE)?.toIntOrNull() }.getOrNull()?.takeIf { it > 0 }
@@ -189,7 +211,8 @@ class AudioOutputs(private val context: Context) {
         val preferred = preferredDevice()
         val active = activeDevice()
         val activeKind = active?.let { kindOf(it.type) }
-        fixedOutputRate = fixedRateFor(activeKind, resampler, systemMixerRate, fixedOutputRate)
+        activeOutputIs16BitBluetooth = activeKind == Kind.BLUETOOTH && bluetoothCodecBits == 16
+        fixedOutputRate = fixedRateFor(activeKind, resampler, systemMixerRate, fixedOutputRate, bluetoothCodecRate)
         _devices.value = outputs()
             .mapNotNull { info -> kindOf(info.type)?.let { info to it } }
             .map { (info, kind) ->

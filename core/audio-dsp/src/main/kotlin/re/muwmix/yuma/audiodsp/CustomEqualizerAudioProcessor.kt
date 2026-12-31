@@ -85,6 +85,7 @@ class CustomEqualizerAudioProcessor : AudioProcessor {
         val count = frames * channels
         ensureWork(count)
         val scale = 1.0 / 32768.0
+        inputBuffer.order(ByteOrder.nativeOrder())
         inputBuffer.asShortBuffer().get(pcm, 0, count)
         inputBuffer.position(inputBuffer.position() + count * 2)
         for (i in 0 until count) work[i] = pcm[i] * scale

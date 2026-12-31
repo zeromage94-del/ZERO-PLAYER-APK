@@ -277,12 +277,17 @@ fun AudioLabScreen(
                 }
                 Button(
                     onClick = {
-                        viewModel.resetAllFx()
-                        onHiResOutputChange(true)
-                        onAudioNormalizationChange(false)
-                        onCrossfadeEnabledChange(false)
-                        onAutomixEnabledChange(false)
-                        onTransitionModeChange(TransitionMode.OFF)
+                        val service = playerConnection?.service
+                        if (service != null) {
+                            service.setPureSound(true)
+                        } else {
+                            viewModel.resetAllFx()
+                            onHiResOutputChange(true)
+                            onAudioNormalizationChange(false)
+                            onCrossfadeEnabledChange(false)
+                            onAutomixEnabledChange(false)
+                            onTransitionModeChange(TransitionMode.OFF)
+                        }
                         Toast.makeText(
                             context,
                             resources.getString(R.string.pure_audio_applied_toast),

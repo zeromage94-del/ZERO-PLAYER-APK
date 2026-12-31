@@ -127,6 +127,7 @@ import re.muwmix.yuma.constants.AudioPassRestoreKey
 import re.muwmix.yuma.constants.AudioQuality
 import re.muwmix.yuma.constants.CarBluetoothAddressesKey
 import re.muwmix.yuma.constants.CarEqAutoEnabledKey
+import re.muwmix.yuma.constants.CarEqCustomCurvesJsonKey
 import re.muwmix.yuma.constants.CarEqDefaultProfileKey
 import re.muwmix.yuma.constants.CarEqDeviceMapJsonKey
 import re.muwmix.yuma.constants.HiFiResamplerKey
@@ -165,6 +166,7 @@ import re.muwmix.yuma.constants.AudioNormalizationKey
 import re.muwmix.yuma.db.entities.codecLabel
 import re.muwmix.yuma.playback.audio.AudioOutputs
 import re.muwmix.yuma.playback.audio.AudioSignalPathState
+import re.muwmix.yuma.playback.audio.BluetoothCodecWatcher
 import re.muwmix.yuma.playback.audio.ServiceAudioPolicyHolder
 import re.muwmix.yuma.playback.audio.SincResampler
 import re.muwmix.yuma.playback.audio.StreamInspector
@@ -263,6 +265,7 @@ class MusicService :
     internal var ioScope = CoroutineScope(Dispatchers.IO + scopeJob)
 
     val audioOutputs by lazy { AudioOutputs(this) }
+    val bluetoothCodecWatcher by lazy { BluetoothCodecWatcher(this) }
     val audioPass by lazy { AudioPass(this, audioOutputs) }
 
     private val _passBlockers = MutableStateFlow<Set<PassBlocker>>(emptySet())
@@ -850,14 +853,23 @@ class MusicService :
         audioOutputs.passthrough = dataStore.get(UsbPassthroughKey, false)
         audioOutputs.resampler = dataStore.get(HiFiResamplerKey, false)
         audioOutputs.start()
+        bluetoothCodecWatcher.start()
+        scope.launch {
+            bluetoothCodecWatcher.state.collect { btState ->
+                val codec = (btState as? BluetoothCodecWatcher.State.Known)?.codec
+                audioOutputs.updateBluetoothCodec(codec?.sampleRate, codec?.bits)
+            }
+        }
         audioPass.start()
         scope.launch {
             dataStore.data
                 .map { prefs ->
                     listOf(
+                        prefs[PureSoundKey] ?: DefaultPureSound,
                         prefs[CarEqAutoEnabledKey] ?: true,
                         prefs[CarEqDefaultProfileKey] ?: re.muwmix.yuma.car.CarAudioProfiles.AUTO_DETECT_ID,
                         prefs[CarEqDeviceMapJsonKey].orEmpty(),
+                        prefs[CarEqCustomCurvesJsonKey].orEmpty(),
                         prefs[CarBluetoothAddressesKey].orEmpty(),
                     )
                 }.distinctUntilChanged()
@@ -1660,6 +1672,7 @@ class MusicService :
             crossmixDirector.release(immediate = true)
         }
         audioOutputs.release()
+        bluetoothCodecWatcher.stop()
         audioPass.release()
         if (isBecomingNoisyRegistered) {
             runCatching { unregisterReceiver(becomingNoisyReceiver) }

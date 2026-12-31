@@ -74,6 +74,7 @@ class SpatialAudioProcessor(private val config: AudioFxConfigProvider) : AudioPr
             inputBuffer.position(inputBuffer.limit())
             return
         }
+        inputBuffer.order(ByteOrder.nativeOrder())
         val frames = bytes / (2 * inChannels)
         val params = config.spatial
         val scale = 1f / 32768f

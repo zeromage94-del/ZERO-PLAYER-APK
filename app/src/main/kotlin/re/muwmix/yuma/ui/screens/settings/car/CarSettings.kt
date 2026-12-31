@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -29,6 +30,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.navigation.NavController
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import re.muwmix.yuma.R
 import re.muwmix.yuma.car.CarAudioProfiles
 import re.muwmix.yuma.car.CarMode
@@ -79,17 +83,22 @@ fun CarSettings(navController: NavController) {
     val (lightweightStreaming, onLightweightStreamingChange) = rememberPreference(CarLightweightStreamingKey, true)
 
     var devices by remember { mutableStateOf(emptyList<PairedAudioDevice>()) }
+    val scope = rememberCoroutineScope()
     LifecycleResumeEffect(Unit) {
         // Volta aqui depois de parear o carro nos ajustes do Android.
-        devices = context.pairedAudioDevices()
-        onPauseOrDispose { }
+        val job = scope.launch {
+            devices = withContext(Dispatchers.IO) { context.pairedAudioDevices() }
+        }
+        onPauseOrDispose { job.cancel() }
     }
 
     val permissionDenied = stringResource(R.string.car_bluetooth_permission)
     val permissionLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
             if (isGranted) {
-                devices = context.pairedAudioDevices()
+                scope.launch {
+                    devices = withContext(Dispatchers.IO) { context.pairedAudioDevices() }
+                }
                 onAutoplayChange(true)
             } else {
                 Toast.makeText(context, permissionDenied, Toast.LENGTH_LONG).show()

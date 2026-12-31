@@ -80,8 +80,13 @@ object AudioRouteDiagnostics {
             else -> null
         }
 
+        val btCodecRate = (bluetoothState as? BluetoothCodecWatcher.State.Known)?.codec?.sampleRate?.takeIf { it > 0 }
         val effectiveOutputRate = mixer?.sampleRate?.takeIf { it > 0 }
-            ?: activeDevice?.maxSampleRate?.takeIf { it > 0 }
+            ?: if (activeDevice?.kind == AudioOutputs.Kind.BLUETOOTH) {
+                btCodecRate ?: activeDevice.maxSampleRate?.takeIf { it > 0 }
+            } else {
+                activeDevice?.maxSampleRate?.takeIf { it > 0 }
+            }
             ?: systemMixerRateHz
 
         val outputDeviceName = activeDevice?.name?.takeIf { it.isNotBlank() } ?: labels.deviceSpeaker

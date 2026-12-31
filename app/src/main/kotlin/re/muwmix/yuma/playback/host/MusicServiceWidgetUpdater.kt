@@ -116,15 +116,34 @@ internal class MusicServiceWidgetUpdater(
 
     private fun isScreenOn(): Boolean = service.getSystemService(PowerManager::class.java)?.isInteractive != false
 
-    private suspend fun hasProgressWidget(): Boolean =
-        coroutineScope {
-            val manager = GlanceAppWidgetManager(service)
-            playbackWidgets
-                .filter { it.showsProgress }
-                .map { target -> async(Dispatchers.IO) { manager.getGlanceIds(target.widgetClass).isNotEmpty() } }
-                .awaitAll()
-                .any { it }
+    /**
+     * Consulta os Glance IDs de forma sequencial em IO: disparar 8 `getGlanceIds()` em paralelo
+     * chama `AppWidgetManager.getInstalledProviders()` 8 vezes simultaneamente e estoura o buffer
+     * de transação Binder em aparelhos com muitos provedores (Samsung One UI -> BadParcelableException).
+     */
+    private suspend fun queryInstalledWidgets(
+        manager: GlanceAppWidgetManager,
+        targets: List<WidgetTarget>,
+    ): List<Pair<WidgetTarget, List<GlanceId>>> =
+        withContext(Dispatchers.IO) {
+            targets.mapNotNull { target ->
+                val ids =
+                    try {
+                        manager.getGlanceIds(target.widgetClass)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        reportException(e)
+                        emptyList()
+                    }
+                ids.takeIf { it.isNotEmpty() }?.let { target to it }
+            }
         }
+
+    private suspend fun hasProgressWidget(): Boolean {
+        val manager = GlanceAppWidgetManager(service)
+        return queryInstalledWidgets(manager, playbackWidgets.filter { it.showsProgress }).isNotEmpty()
+    }
 
     private suspend fun pushState() {
         // Capture player state on the Main thread right away so metadata never races or lags behind playback.
@@ -138,14 +157,7 @@ internal class MusicServiceWidgetUpdater(
         val prevArtUri = neighborArtworkUri(player.previousMediaItemIndex)
 
         val manager = GlanceAppWidgetManager(service)
-        val installed =
-            coroutineScope {
-                playbackWidgets.map { target ->
-                    async(Dispatchers.IO) {
-                        manager.getGlanceIds(target.widgetClass).takeIf { it.isNotEmpty() }?.let { target to it }
-                    }
-                }.awaitAll().filterNotNull()
-            }
+        val installed = queryInstalledWidgets(manager, playbackWidgets)
         lastPushed.keys.retainAll(installed.mapTo(HashSet()) { (target, _) -> target.widgetClass })
         val nowHasProgress = installed.any { (target, _) -> target.showsProgress }
         hasInstalledProgressWidgets = nowHasProgress
@@ -213,30 +225,27 @@ internal class MusicServiceWidgetUpdater(
     private suspend fun updateProgress(progress: Float) {
         shownProgress = progress
         val manager = GlanceAppWidgetManager(service)
-        val anyUpdated =
+        val installed = queryInstalledWidgets(manager, playbackWidgets.filter { it.showsProgress })
+        val anyUpdated = installed.isNotEmpty()
+        if (anyUpdated) {
             coroutineScope {
-                playbackWidgets
-                    .filter { it.showsProgress }
-                    .map { target ->
-                        async(Dispatchers.IO) {
-                            val ids = manager.getGlanceIds(target.widgetClass)
-                            if (ids.isEmpty()) return@async false
-                            ids.forEach { id ->
-                                updateAppWidgetState(service, PreferencesGlanceStateDefinition, id) { prefs ->
-                                    prefs.toMutableWidgetPreferences().apply {
-                                        this[MusicWidgetKeys.PLAYBACK_POSITION] = progress
-                                    }
+                installed.forEach { (target, ids) ->
+                    launch(Dispatchers.IO) {
+                        ids.forEach { id ->
+                            updateAppWidgetState(service, PreferencesGlanceStateDefinition, id) { prefs ->
+                                prefs.toMutableWidgetPreferences().apply {
+                                    this[MusicWidgetKeys.PLAYBACK_POSITION] = progress
                                 }
-                                target.widget.update(service, id)
                             }
-                            lastPushed.computeIfPresent(target.widgetClass) { _, (prevIds, shown) ->
-                                prevIds to shown.copy(playbackPosition = progress)
-                            }
-                            true
+                            target.widget.update(service, id)
                         }
-                    }.awaitAll()
-                    .any { it }
+                        lastPushed.computeIfPresent(target.widgetClass) { _, (prevIds, shown) ->
+                            prevIds to shown.copy(playbackPosition = progress)
+                        }
+                    }
+                }
             }
+        }
         hasInstalledProgressWidgets = anyUpdated
         if (!anyUpdated) {
             progressJob?.cancel()

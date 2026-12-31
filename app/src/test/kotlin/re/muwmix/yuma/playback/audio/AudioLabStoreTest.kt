@@ -90,4 +90,22 @@ class AudioLabStoreTest {
         store.applyCarProfile(null)
         assertEquals(ownEq, store.state.value.eq)
     }
+
+    @Test
+    fun `updating a custom headphone curve with the same profile id applies the new gains immediately`() = runBlocking {
+        val store = store()
+        store.awaitState()
+        val first = CarAudioProfiles.SavedDeviceEqCurve("FreeClip 2", -4.5f, listOf(4f, 3f, 2f, 1f, 0f, 0f, 1f, 1f, 0f, 0f))
+            .toProfile("AA:BB:CC:DD:EE:FF", "FreeClip 2")
+        val updated = CarAudioProfiles.SavedDeviceEqCurve("FreeClip 2", -3.0f, listOf(2f, 2f, 1f, 0f, 0f, 0f, 2f, 2f, 1f, 0f))
+            .toProfile("AA:BB:CC:DD:EE:FF", "FreeClip 2")
+        assertEquals(first.id, updated.id)
+
+        store.applyCarProfile(first, null)
+        assertEquals(first.gainsDb, store.state.value.eq.bandGainsDb)
+
+        store.applyCarProfile(updated, null)
+        assertEquals(updated.gainsDb, store.state.value.eq.bandGainsDb)
+        assertEquals(updated.preampDb, store.state.value.eq.preampDb, 0.001f)
+    }
 }

@@ -42,8 +42,9 @@ internal fun shouldRebindEffectsAfterRouteChange(
 ): Boolean = sessionOpened && !pureSound && !internalEqualizerActive && settings.hasActiveEffect()
 
 /**
- * Taxa fixa pedida ao [PrecisionSink] pelo reamostrador. Ao passar para o Bluetooth a taxa em uso é mantida:
- * o mixer do Bluetooth a aceita, e trocá-la obrigaria a fechar e reabrir o AudioTrack no meio da música.
+ * Taxa fixa pedida ao [PrecisionSink] pelo reamostrador. No Bluetooth, quando a taxa negociada pelo
+ * codec A2DP é conhecida (ex.: 44,1 kHz em AAC/SBC), alinha diretamente a ela para evitar dupla
+ * reamostragem (44,1 → 48 → 44,1); sem essa informação, mantém a taxa em uso.
  * USB e HDMI nunca recebem taxa fixa (caminho bit-perfect).
  */
 internal fun fixedRateFor(
@@ -51,10 +52,11 @@ internal fun fixedRateFor(
     resampler: Boolean,
     systemRate: Int?,
     current: Int?,
+    bluetoothCodecRate: Int? = null,
 ): Int? =
     when {
         !resampler -> null
         kind == AudioOutputs.Kind.PHONE || kind == AudioOutputs.Kind.WIRED -> systemRate
-        kind == AudioOutputs.Kind.BLUETOOTH -> current
+        kind == AudioOutputs.Kind.BLUETOOTH -> bluetoothCodecRate?.takeIf { it > 0 } ?: current
         else -> null
     }

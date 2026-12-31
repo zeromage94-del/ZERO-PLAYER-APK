@@ -67,7 +67,11 @@ class PrecisionSink(
     /** O delegate ainda segura o buffer original (não consumido por inteiro): não dá para trocar de formato. */
     private var inFlight = false
 
-    private fun hiResAllowed() = outputs.floatAllowed && tempo == PlaybackParameters.DEFAULT && !skipSilence
+    private fun hiResAllowed() =
+        outputs.floatAllowed &&
+            !outputs.activeOutputIs16BitBluetooth &&
+            tempo == PlaybackParameters.DEFAULT &&
+            !skipSilence
 
     override fun setPlaybackParameters(playbackParameters: PlaybackParameters) {
         tempo = playbackParameters

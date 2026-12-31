@@ -204,7 +204,7 @@ class AudioLabStore @Inject constructor(
                 }
                 _state.value
             } else {
-                if (_activeCarProfile.value?.id == profile.id && _state.value.eq.enabled) return
+                if (_activeCarProfile.value == profile && _state.value.eq.enabled) return
                 if (_activeCarProfile.value == null) {
                     eqBeforeCar = _state.value.eq
                     bypassedBeforeCar = _bypassed.value

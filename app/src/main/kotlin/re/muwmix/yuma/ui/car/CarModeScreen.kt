@@ -84,7 +84,11 @@ fun CarModeHost() {
     val (nightMode, onNightModeChange) = rememberPreference(CarNightModeKey, NIGHT_MODE_AUTO)
     val wakeWord = wakeWordRaw.trim().ifBlank { CarVoiceCommandParser.DEFAULT_WAKE_WORD }
 
-    LaunchedEffect(autoplay) { CarConnectionReceiver.setEnabled(context, autoplay) }
+    LaunchedEffect(autoplay) {
+        withContext(Dispatchers.IO) {
+            CarConnectionReceiver.setEnabled(context, autoplay)
+        }
+    }
 
     val isOpen by CarMode.isOpen.collectAsStateWithLifecycle()
     val isNightActive = remember(nightMode, isOpen) {
