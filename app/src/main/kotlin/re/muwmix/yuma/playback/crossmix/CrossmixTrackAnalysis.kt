@@ -177,8 +177,19 @@ data class Vibe(
 /** key names to pitch classes and the distances djs mix by */
 object Harmony {
     private val Names = listOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
+    private val Enharmonic = mapOf(
+        "Db" to "C#",
+        "Eb" to "D#",
+        "Gb" to "F#",
+        "Ab" to "G#",
+        "Bb" to "A#",
+    )
 
-    fun pitchClass(key: String?): Int? = key?.substringBefore(' ')?.let(Names::indexOf)?.takeIf { it >= 0 }
+    fun pitchClass(key: String?): Int? {
+        val rawRoot = key?.trim()?.substringBefore(' ')?.replace('♯', '#')?.replace('♭', 'b') ?: return null
+        val canonical = Enharmonic[rawRoot] ?: rawRoot
+        return Names.indexOf(canonical).takeIf { it >= 0 }
+    }
 
     /** distance on the camelot wheel: 0 same key, 1 a neighbour or relative major/minor, more means they clash */
     fun camelotDistance(a: String?, b: String?): Int? {

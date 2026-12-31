@@ -81,7 +81,8 @@ internal fun MusicService.releaseAudioEffects() {
     audioEffectsInitializationJob?.cancel()
     audioEffectsInitializationJob = null
     releaseAudioEffectInstances()
-    releaseEqualizerService()
+    // Não chamar releaseEqualizerService() aqui: o CustomEqualizerAudioProcessor continua anexado ao
+    // localPlayer vivo entre filas e o desregistro por deck ocorre em unregisterStreamInspector(player).
 }
 
 internal fun EqSettings.hasActivePlatformEffects(): Boolean =

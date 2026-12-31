@@ -157,13 +157,12 @@ class NetworkStallReviver(
         val mediaItemIndex = playerActions.currentMediaItemIndex
         val resumePosition = playerActions.currentPosition.coerceAtLeast(0L)
         playerActions.stop()
-        playerActions.prepare()
         if (mediaItemIndex != C.INDEX_UNSET && mediaItemIndex >= 0) {
             playerActions.seekTo(mediaItemIndex, resumePosition)
         } else {
             playerActions.seekTo(resumePosition)
         }
-        playerActions.evictMediaConnectionPools()
+        playerActions.prepare()
         playerActions.play()
     }
 

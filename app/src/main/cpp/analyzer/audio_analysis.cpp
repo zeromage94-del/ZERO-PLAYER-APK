@@ -424,6 +424,10 @@ void AnalyzeKeyAndTimbre(
   const size_t final_sample = std::min(samples.size(), static_cast<size_t>(end_time * sample_rate));
   std::array<double, 12> chroma{};
   std::vector<std::complex<double>> spectrum(frame_size);
+  std::vector<double> hann(frame_size);
+  for (size_t index = 0; index < frame_size; ++index) {
+    hann[index] = 0.5 - 0.5 * std::cos(2.0 * kPi * index / (frame_size - 1));
+  }
   double chroma_weight = 0;
   double low_energy = 0;
   double vocal_energy = 0;
@@ -436,8 +440,7 @@ void AnalyzeKeyAndTimbre(
     for (size_t index = 0; index < frame_size; ++index) {
       const double value = samples[start + index];
       square_sum += value * value;
-      const double window = 0.5 - 0.5 * std::cos(2.0 * kPi * index / (frame_size - 1));
-      spectrum[index] = std::complex<double>(value * window, 0);
+      spectrum[index] = std::complex<double>(value * hann[index], 0);
     }
     const double rms = std::sqrt(square_sum / frame_size);
     if (rms < 0.0025) continue;
@@ -494,9 +497,10 @@ void AnalyzeKeyAndTimbre(
 
   constexpr std::array<double, 12> major = {6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88};
   constexpr std::array<double, 12> minor = {6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17};
+  // ASCII sharp names match analysis_jni.cpp AppendString (ASCII-only) and Kotlin Harmony.Names.
   constexpr std::array<const char*, 12> names = {
-    "C", "C\xE2\x99\xAF", "D", "E\xE2\x99\xAD", "E", "F",
-    "F\xE2\x99\xAF", "G", "A\xE2\x99\xAD", "A", "B\xE2\x99\xAD", "B"
+    "C", "C#", "D", "D#", "E", "F",
+    "F#", "G", "G#", "A", "A#", "B"
   };
   std::vector<std::pair<double, std::string>> candidates;
   for (size_t root = 0; root < 12; ++root) {

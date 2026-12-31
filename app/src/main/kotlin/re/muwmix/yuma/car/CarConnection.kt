@@ -27,7 +27,7 @@ internal fun isCarDevice(
     } else {
         deviceClass == BluetoothClass.Device.AUDIO_VIDEO_CAR_AUDIO ||
             deviceClass == BluetoothClass.Device.AUDIO_VIDEO_HANDSFREE ||
-            CarAudioProfiles.detectFromDeviceName(deviceName) != null
+            CarAudioProfiles.detectFromDeviceName(deviceName)?.category == AudioProfileCategory.CAR
     }
 
 /** O som já sai pelo carro. Antes disso, tocar faria a música sair no alto-falante do celular. */

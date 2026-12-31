@@ -7,18 +7,18 @@ import java.util.concurrent.ConcurrentHashMap
 
 internal class ServicePlaybackHistoryCoordinator {
     var nextHistorySessionToken = 0L
-    var currentHistorySessionToken = 0L
-    var currentHistoryMediaId: String? = null
-    var currentHistoryAccumulatedPlayMs = 0L
-    var currentHistoryStartedAtElapsedMs: Long? = null
-    var currentHistoryEventId: Long? = null
-    var currentHistoryRemoteRegistered = false
-    var currentHistoryImmediateAttempted = false
-    var currentHistorySessionQueued = false
-    var currentHistoryCpn: String? = null
-    var currentHistoryTracking: PlayerResponse.PlaybackTracking? = null
+    @Volatile var currentHistorySessionToken = 0L
+    @Volatile var currentHistoryMediaId: String? = null
+    @Volatile var currentHistoryAccumulatedPlayMs = 0L
+    @Volatile var currentHistoryStartedAtElapsedMs: Long? = null
+    @Volatile var currentHistoryEventId: Long? = null
+    @Volatile var currentHistoryRemoteRegistered = false
+    @Volatile var currentHistoryImmediateAttempted = false
+    @Volatile var currentHistorySessionQueued = false
+    @Volatile var currentHistoryCpn: String? = null
+    @Volatile var currentHistoryTracking: PlayerResponse.PlaybackTracking? = null
     var historyThresholdJob: Job? = null
-    var remoteWatchtimeJob: Job? = null
+    @Volatile var remoteWatchtimeJob: Job? = null
     val remoteTrackingCache = ConcurrentHashMap<String, PlayerResponse.PlaybackTracking>()
     val pendingHistoryFinalizations = mutableMapOf<String, MutableList<PendingHistoryFinalization>>()
     val historyRecordingJobs = ConcurrentHashMap<Long, Deferred<ImmediateHistoryResult>>()

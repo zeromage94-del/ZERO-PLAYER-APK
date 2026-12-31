@@ -70,4 +70,23 @@ class PassBlockersTest {
         prefs.restorePassBlockers(old)
         assertEquals(TransitionMode.AUTOMIX.name, prefs[TransitionModeKey])
     }
+
+    @Test
+    fun `speed or pitch change activates SPEED blocker and automix round-trips`() {
+        val prefs = mutablePreferencesOf(
+            TransitionModeKey to TransitionMode.AUTOMIX.name,
+            AutomixEnabledKey to true,
+        )
+        assertEquals(
+            setOf(PassBlocker.TRANSITIONS, PassBlocker.SPEED),
+            passBlockersOf(prefs, LabSound(speed = 1.25f, pitch = 1f), playerVolume = 1f),
+        )
+        val saved = PassBlockersBefore.of(prefs, AudioLabState(), playerVolume = 1f, speed = 1.25f, pitch = 0.9f)
+        prefs.clearPassBlockers()
+        assertEquals(false, prefs[AutomixEnabledKey])
+        prefs.restorePassBlockers(saved)
+        assertEquals(true, prefs[AutomixEnabledKey])
+        assertEquals(1.25f, saved.speed, 0.001f)
+        assertEquals(0.9f, saved.pitch, 0.001f)
+    }
 }

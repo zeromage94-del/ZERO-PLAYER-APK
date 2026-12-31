@@ -186,6 +186,7 @@ class ExoDeckController(
 
         runCatching { incomingPlayer.removeListener(service.secondaryCrossfadeListener) }
         service.transferAudioEffects(incomingPlayer)
+        service.transferPlaybackStatsListener(incomingPlayer, outgoingPlayer)
 
         // Read the current modes at handoff which prevents overwriting user choice
         // Preserves user's latest repeat and shuffle settings 
@@ -213,6 +214,7 @@ class ExoDeckController(
         dualPlayerRoleHolder.reset()
 
         service.localPlayer = incomingPlayer
+        service.playbackParametersFlow.value = incomingPlayer.playbackParameters
         service.reconcileAudioEffectSession()
         service.publishStreamTelemetry(incomingPlayer)
 

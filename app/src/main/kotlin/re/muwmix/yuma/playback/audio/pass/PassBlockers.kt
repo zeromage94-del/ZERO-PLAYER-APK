@@ -72,6 +72,7 @@ data class PassBlockersBefore(
     val pitch: Float = 1f,
     /** Null nos registros antigos, que só guardavam [crossfade]. */
     val transitionMode: String? = null,
+    val automix: Boolean? = null,
 ) {
     companion object {
         fun of(prefs: Preferences, state: AudioLabState, playerVolume: Float, speed: Float = 1f, pitch: Float = 1f): PassBlockersBefore {
@@ -89,6 +90,7 @@ data class PassBlockersBefore(
                 speed = speed,
                 pitch = pitch,
                 transitionMode = prefs.effectiveTransitionMode().name,
+                automix = prefs[AutomixEnabledKey],
             )
         }
     }
@@ -101,6 +103,7 @@ fun MutablePreferences.restorePassBlockers(before: PassBlockersBefore) {
     put(AudioNormalizationKey, before.normalization)
     put(CrossfadeEnabledKey, before.crossfade)
     put(SkipSilenceKey, before.skipSilence)
+    if (before.automix != null) put(AutomixEnabledKey, before.automix)
     before.transitionMode?.let { this[TransitionModeKey] = it }
 }
 

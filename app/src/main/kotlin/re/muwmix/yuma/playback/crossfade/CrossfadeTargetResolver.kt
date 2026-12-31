@@ -102,6 +102,7 @@ internal fun resolveIncomingCueInMs(
 
 internal fun MusicService.resolveCrossfadeTarget(): CrossfadeTarget? {
     if (!crossfadeEnabled || crossfadeDurationMs <= 0L) return null
+    if (isSleepTimerStoppingAtSongEnd()) return null
     if (player.mediaItemCount == 0 || player.currentTimeline.isEmpty) return null
     if (player.playbackState == Player.STATE_IDLE || player.playbackState == Player.STATE_ENDED) return null
 

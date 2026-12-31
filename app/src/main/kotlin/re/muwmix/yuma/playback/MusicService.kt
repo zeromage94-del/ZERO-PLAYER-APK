@@ -283,18 +283,39 @@ class MusicService :
         players.filter { preferredDeviceGate.shouldApply(it, device?.id) }.forEach { it.setPreferredAudioDevice(device) }
     }
 
+    internal val playbackParametersFlow = MutableStateFlow(PlaybackParameters.DEFAULT)
+    internal var activePlaybackStatsListener: PlaybackStatsListener? = null
+
+    internal fun transferPlaybackStatsListener(
+        incoming: ExoPlayer,
+        outgoing: ExoPlayer,
+    ) {
+        activePlaybackStatsListener?.let { old ->
+            runCatching { outgoing.removeAnalyticsListener(old) }
+        }
+        val next = PlaybackStatsListener(false, playerListeners)
+        activePlaybackStatsListener = next
+        incoming.addAnalyticsListener(next)
+    }
+
     fun clearPassBlockers() {
         // Lido antes de limpar: a gravação roda depois, e guardaria o equalizador já desligado.
         val lab = audioLabStore.ownState
         val volume = playerVolume.value
+        val params = playbackParametersFlow.value
         scope.launch {
             dataStore.edit { prefs ->
-                prefs[AudioPassRestoreKey] = passJson.encodeToString(PassBlockersBefore.of(prefs, lab, volume))
+                prefs[AudioPassRestoreKey] =
+                    passJson.encodeToString(PassBlockersBefore.of(prefs, lab, volume, params.speed, params.pitch))
                 prefs.clearPassBlockers()
             }
         }
         audioLabStore.clearPassBlockers()
         playerVolume.value = 1f
+        if (playerEngineHolder.isLocalPlayerInitialized) {
+            localPlayer.playbackParameters = PlaybackParameters.DEFAULT
+            playbackParametersFlow.value = PlaybackParameters.DEFAULT
+        }
     }
 
     fun restorePassBlockers() {
@@ -308,12 +329,17 @@ class MusicService :
             before?.let {
                 audioLabStore.restorePassBlockers(it)
                 playerVolume.value = it.playerVolume
+                if (playerEngineHolder.isLocalPlayerInitialized) {
+                    val restoredParams = PlaybackParameters(it.speed, it.pitch)
+                    localPlayer.playbackParameters = restoredParams
+                    playbackParametersFlow.value = restoredParams
+                }
             }
         }
     }
 
     /**
-     * Liga/desliga o "Som puro". Ligar desliga equalizador, efeitos, normalização, pular silêncio,
+     * Liga/desliga o "Áudio Puro". Ligar desliga equalizador, efeitos, normalização, pular silêncio,
      * transições e economia de dados, volta velocidade/tom a 1x e pede a qualidade máxima.
      */
     fun setPureSound(enabled: Boolean) {
@@ -322,15 +348,17 @@ class MusicService :
             return
         }
         scope.launch {
+            audioLabStore.awaitState()
             dataStore.edit { it.applyPureSound() }
+            audioLabStore.clearPassBlockers()
         }
-        audioLabStore.clearPassBlockers()
         if (playerEngineHolder.isLocalPlayerInitialized) {
             localPlayer.playbackParameters = PlaybackParameters.DEFAULT
+            playbackParametersFlow.value = PlaybackParameters.DEFAULT
         }
     }
 
-    /** Aplica o som puro uma vez nas instalações que já existiam e mantém o interruptor honesto. */
+    /** Aplica o áudio puro uma vez nas instalações que já existiam e mantém o interruptor honesto. */
     private fun observePureSound() {
         scope.launch {
             audioLabStore.awaitState()
@@ -339,7 +367,9 @@ class MusicService :
                 setPureSound(true)
             }
         }
-        val labSound = audioLabStore.state.map { LabSound.of(it) }
+        val labSound = combine(audioLabStore.state, playbackParametersFlow) { state, params ->
+            LabSound.of(state, params.speed, params.pitch)
+        }
         combine(dataStore.data, labSound) { prefs, lab ->
             (prefs[PureSoundKey] ?: DefaultPureSound) && prefs[PureSoundAppliedKey] == true && PureSound.brokenBy(prefs, lab)
         }.distinctUntilChanged()
@@ -705,6 +735,9 @@ class MusicService :
 
     lateinit var sleepTimer: AdvancedSleepTimer
 
+    internal fun isSleepTimerStoppingAtSongEnd(): Boolean =
+        ::sleepTimer.isInitialized && sleepTimer.pauseWhenSongEnd.value
+
     @Inject
     @PlayerCache
     lateinit var playerCache: Cache
@@ -851,7 +884,9 @@ class MusicService :
                 .setSeekForwardIncrementMs(5000)
                 .build()
                 .apply {
-                    addAnalyticsListener(PlaybackStatsListener(false, playerListeners))
+                    val statsListener = PlaybackStatsListener(false, playerListeners)
+                    activePlaybackStatsListener = statsListener
+                    addAnalyticsListener(statsListener)
                     addListener(playerListeners.audioEffectPlayerListener)
                     setOffloadEnabled(false)
                 }
@@ -908,6 +943,7 @@ class MusicService :
                     }
 
                     override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
+                        playbackParametersFlow.value = playbackParameters
                         timber.log.Timber.tag("AudioPipelineDiag").i(
                             "playbackParameters speed=%.3f pitch=%.3f",
                             playbackParameters.speed,
@@ -1044,7 +1080,9 @@ class MusicService :
 
     private fun observeAudioPassSettings() {
         observePureSound()
-        val labSound = audioLabStore.state.map { LabSound.of(it) }
+        val labSound = combine(audioLabStore.state, playbackParametersFlow) { state, params ->
+            LabSound.of(state, params.speed, params.pitch)
+        }
         combine(dataStore.data, labSound, playerVolume) { prefs, lab, volume ->
             passBlockersOf(prefs, lab, volume)
         }.distinctUntilChanged()
@@ -1059,10 +1097,10 @@ class MusicService :
         var previousHiResAllowed: Boolean? = null
         combine(
             dataStore.data,
-            audioLabStore.state,
+            labSound,
             audioLabStore.bypassed,
         ) { prefs, lab, bypassed ->
-            PureSound.hiResAllowed(prefs, LabSound.of(lab), bypassed)
+            PureSound.hiResAllowed(prefs, lab, bypassed)
         }.distinctUntilChanged()
             .collect(scope) { allowed ->
                 val restoredHiRes = previousHiResAllowed == false && allowed
@@ -1801,6 +1839,7 @@ class MusicService :
                         if (previous?.mode == settings.mode && previous.crossmix == settings.crossmix) return@collect
                         updateTransitionMarker(null)
                         cancelPlayerCrossfade(resetVolume = true, resetPauseAtEnd = true)
+                        if (isControllerInitialized) (controller as? ExoDeckController)?.releaseReserveDeck()
                         crossmixDirector.onSettingsChanged()
                     }
                     TransitionMode.CROSSFADE, TransitionMode.AUTOMIX -> {
@@ -1818,6 +1857,7 @@ class MusicService :
                         crossmixDirector.release()
                         _crossmixStatus.value = null
                         cancelPlayerCrossfade(resetVolume = true, resetPauseAtEnd = true)
+                        if (isControllerInitialized) (controller as? ExoDeckController)?.releaseReserveDeck()
                     }
                 }
             }
@@ -1854,6 +1894,8 @@ class MusicService :
                 .build()
                 .apply {
                     setOffloadEnabled(false)
+                    skipSilenceEnabled = localPlayer.skipSilenceEnabled
+                    audioOutputs.preferredDevice()?.let { setPreferredAudioDevice(it) }
                 }
             registerStreamInspector(incoming, incomingInspector)
             djFilterByPlayer[incoming] = incomingDjFilter
@@ -1890,6 +1932,7 @@ class MusicService :
             outgoing.pauseAtEndOfMediaItems = true
 
             transferAudioEffects(incoming)
+            transferPlaybackStatsListener(incoming, outgoing)
             incoming.repeatMode = outgoing.repeatMode
             incoming.shuffleModeEnabled = outgoing.shuffleModeEnabled
             if (outgoing.mediaItemCount == incoming.mediaItemCount) {
@@ -1897,6 +1940,7 @@ class MusicService :
             }
 
             localPlayer = incoming
+            playbackParametersFlow.value = incoming.playbackParameters
             reconcileAudioEffectSession()
             publishStreamTelemetry(incoming)
             playerEngineHolder.dualForwardingPlayer.attachPlayer(incoming)

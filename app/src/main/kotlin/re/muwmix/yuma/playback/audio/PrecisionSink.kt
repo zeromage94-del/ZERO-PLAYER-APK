@@ -183,6 +183,9 @@ class PrecisionSink(
         super.configure(handed, bufferSize, outputChannels)
     }
 
+    // Guarda o timestamp do buffer pendente para drain consistente no handleBuffer e em playToEndOfStream.
+    private var pendingPresentationTimeUs: Long = C.TIME_UNSET
+
     override fun handleBuffer(buffer: ByteBuffer, presentationTimeUs: Long, encodedAccessUnitCount: Int): Boolean {
         if (pending == null && !inFlight && inputFormat != null &&
             (configuredAllowed != hiResAllowed() || configuredTarget != outputs.fixedOutputRate || configuredCap != outputs.effectRateCap)
@@ -198,29 +201,38 @@ class PrecisionSink(
         // primeiro em vez de descartá-la (evita perder amostras e o crash de buffer do PrecisionSink).
         val existingPending = pending
         if (existingPending != null && existingPending.hasRemaining() && pendingSource !== buffer) {
-            if (!super.handleBuffer(existingPending, presentationTimeUs, encodedAccessUnitCount)) return false
+            val existingPts = if (pendingPresentationTimeUs != C.TIME_UNSET) pendingPresentationTimeUs else presentationTimeUs
+            if (!super.handleBuffer(existingPending, existingPts, encodedAccessUnitCount)) return false
             pending = null
             pendingSource = null
+            pendingPresentationTimeUs = C.TIME_UNSET
         }
 
         if (pending == null || pendingSource !== buffer) {
             pending = rework(buffer, inputFormat!!)
             pendingSource = buffer
+            pendingPresentationTimeUs = presentationTimeUs
         }
         val reworked = pending!!
-        val done = !reworked.hasRemaining() || super.handleBuffer(reworked, presentationTimeUs, encodedAccessUnitCount)
+        val done = !reworked.hasRemaining() || super.handleBuffer(reworked, pendingPresentationTimeUs, encodedAccessUnitCount)
         if (done) {
             // Contrato do AudioSink: o buffer de entrada só é consumido quando foi totalmente aceito.
             buffer.position(buffer.limit())
             pending = null
             pendingSource = null
+            pendingPresentationTimeUs = C.TIME_UNSET
         }
         return done
     }
 
     override fun playToEndOfStream() {
         pending?.let { reworked ->
-            if (!reworked.hasRemaining() || super.handleBuffer(reworked, C.TIME_UNSET, 1)) {
+            val drainPts = pendingPresentationTimeUs
+            if (!reworked.hasRemaining() || (drainPts != C.TIME_UNSET && super.handleBuffer(reworked, drainPts, 1))) {
+                pending = null
+                pendingSource = null
+                pendingPresentationTimeUs = C.TIME_UNSET
+            } else if (drainPts == C.TIME_UNSET) {
                 pending = null
                 pendingSource = null
             } else {
@@ -236,6 +248,7 @@ class PrecisionSink(
         inFlight = false
         pending = null
         pendingSource = null
+        pendingPresentationTimeUs = C.TIME_UNSET
         resampler?.reset()
         super.flush()
     }
@@ -243,6 +256,7 @@ class PrecisionSink(
     override fun reset() {
         inFlight = false
         hasConfigured = false
+        pendingPresentationTimeUs = C.TIME_UNSET
         inputFormat = null
         handedFormat = null
         pending = null

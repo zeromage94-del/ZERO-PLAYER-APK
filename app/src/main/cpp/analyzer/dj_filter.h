@@ -12,11 +12,6 @@
 // Created by muwmix on 11/10/26.
 //
 
-#ifndef YUMAPLAYER_DJ_FILTER_H
-#define YUMAPLAYER_DJ_FILTER_H
-
-#endif //YUMAPLAYER_DJ_FILTER_H
-
 #pragma once
 
 #include <cstdint>
@@ -40,21 +35,5 @@ namespace yuma::dsp {
             return out;
         }
     };
-
-    void ProcessPcmBlock(
-            const uint8_t* in_bytes,
-            uint8_t* out_bytes,
-            int frames,
-            int channels,
-            int encoding,
-            double cutoff_hz,
-            double high_pass_hz,
-            double bass_db,
-            double gain,
-            int sample_rate,
-            BiquadState* lp_state,
-            BiquadState* hp_state,
-            BiquadState* shelf_state
-    );
 
 } // namespace yuma::dsp

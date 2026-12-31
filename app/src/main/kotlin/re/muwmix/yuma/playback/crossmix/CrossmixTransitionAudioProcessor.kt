@@ -638,12 +638,13 @@ class CrossmixTransitionAudioProcessor : AudioProcessor {
                 // the track as it is before any tone shaping: what finishing glides back to
                 val plainL = l; val plainR = r
 
-                gain += (gainT - gain) * inv * 4f
-                lowBand += (lowT - lowBand) * inv * 4f; midBand += (midT - midBand) * inv * 4f; highBand += (highT - highBand) * inv * 4f
-                echoSend += (echoT - echoSend) * inv * 4f; reverbSend += (reverbT - reverbSend) * inv * 4f
-                flangerMix += (flangerT - flangerMix) * inv * 4f; crush += (crushT - crush) * inv * 4f
-                width += (widthT - width) * inv * 4f; noiseLevel += (noiseT - noiseLevel) * inv * 4f
-                panAngle += (panT - panAngle) * inv * 4f
+                val step = (4f * inv).coerceAtMost(1f)
+                gain += (gainT - gain) * step
+                lowBand += (lowT - lowBand) * step; midBand += (midT - midBand) * step; highBand += (highT - highBand) * step
+                echoSend += (echoT - echoSend) * step; reverbSend += (reverbT - reverbSend) * step
+                flangerMix += (flangerT - flangerMix) * step; crush += (crushT - crush) * step
+                width += (widthT - width) * step; noiseLevel += (noiseT - noiseLevel) * step
+                panAngle += (panT - panAngle) * step
 
                 // three-band isolator: low, high, and what's between
                 if (isolate) {

@@ -21,6 +21,7 @@ import re.muwmix.yuma.constants.DeviceAudioRestoreKey
 import re.muwmix.yuma.constants.EqualizerEnabledKey
 import re.muwmix.yuma.constants.HiResOutputKey
 import re.muwmix.yuma.constants.PureSoundKey
+import re.muwmix.yuma.constants.SkipSilenceKey
 import re.muwmix.yuma.constants.TransitionMode
 import re.muwmix.yuma.constants.TransitionModeKey
 
@@ -100,5 +101,14 @@ class PureOutputTest {
         val prefs = prefs()
         assertNull(prefs.leavePureOutput())
         assertGivenBack(prefs)
+    }
+
+    @Test
+    fun `pure output silences and restores skip silence`() {
+        val prefs = mutablePreferencesOf(PureSoundKey to false, SkipSilenceKey to true)
+        prefs.enterPureOutput(labOff)
+        assertEquals(false, prefs[SkipSilenceKey])
+        assertNotNull(prefs.leavePureOutput())
+        assertEquals(true, prefs[SkipSilenceKey])
     }
 }

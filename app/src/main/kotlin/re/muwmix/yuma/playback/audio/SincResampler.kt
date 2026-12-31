@@ -22,7 +22,7 @@ class SincResampler private constructor(
     val passbandHz: Double get() = table.passbandHz
     val stopbandHz: Double get() = minOf(inRate, outRate) / 2.0
 
-    private var history = Array(channels) { FloatArray(InitialCapacity) }
+    private var history = Array(channels) { FloatArray(maxOf(InitialCapacity, table.taps)) }
     private var stored = 0
     private var base = 0L
     private var nextInput = 0L

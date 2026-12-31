@@ -352,7 +352,7 @@ object CarVoiceCommandParser {
         if (normFull.isBlank()) return null
 
         val normWake = normalize(wakeWord).ifBlank { normalize(DEFAULT_WAKE_WORD) }
-        val (hadWake, bodyNorm) = stripWakeWord(normFull, normWake)
+        val (hadWake, bodyNorm) = stripWakeWord(normFull, normWake, allowMidSentence = requireWakeWord)
         if (requireWakeWord && !hadWake) return null
         if (bodyNorm.isBlank()) return null
 
@@ -479,7 +479,11 @@ object CarVoiceCommandParser {
         return score
     }
 
-    private fun stripWakeWord(normFull: String, normWake: String): Pair<Boolean, String> {
+    private fun stripWakeWord(
+        normFull: String,
+        normWake: String,
+        allowMidSentence: Boolean = true,
+    ): Pair<Boolean, String> {
         if (normWake.isBlank()) return false to normFull
         val wakeVariants =
             if (normWake == "sentra") {
@@ -504,8 +508,9 @@ object CarVoiceCommandParser {
                 return true to normFull.removePrefix("$cand ").trim()
             }
         }
-        // 2) Checagem no meio da frase: dentro do carro com música tocando, o microfone pode captar
-        // 1-2 palavras da música antes do usuário falar "Sentra tocar ...".
+        // 2) Checagem no meio da frase apenas quando wake-word é exigida (mãos-livres com música tocando).
+        // No botão manual (requireWakeWord = false), evita cortar títulos como "tocar Zero" ou "no centro".
+        if (!allowMidSentence) return false to normFull
         val padded = " $normFull "
         for (cand in candidates) {
             val token = " $cand "

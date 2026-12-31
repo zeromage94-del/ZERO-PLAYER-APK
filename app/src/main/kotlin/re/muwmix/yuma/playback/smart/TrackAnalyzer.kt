@@ -557,6 +557,54 @@ object TrackAnalyzer : AnalysisStore {
                     }
                     headJson.put("mixOutCandidates", mergedCandidates)
                 }
+                // Mescla curvas de energia, grave, voz e batidas da cauda (deslocadas por tailStartSec)
+                // para que o CrossmixPlanner enxergue o outro real em vez de extrapolar dos primeiros 30 s.
+                val headDurationSec = headJson.optDouble("duration", AudioDecoder.DEFAULT_HEAD_DECODE_MS / 1000.0)
+                fun mergeTimedObjects(key: String) {
+                    val tailArr = tailJson.optJSONArray(key) ?: return
+                    val merged = org.json.JSONArray()
+                    headJson.optJSONArray(key)?.let { headArr ->
+                        for (i in 0 until headArr.length()) {
+                            val obj = headArr.optJSONObject(i) ?: continue
+                            val t = obj.optDouble("t", Double.NaN)
+                            if (t.isFinite() && t < tailStartSec) merged.put(obj)
+                        }
+                    }
+                    for (i in 0 until tailArr.length()) {
+                        val obj = tailArr.optJSONObject(i) ?: continue
+                        val shifted = JSONObject(obj.toString())
+                        val t = shifted.optDouble("t", Double.NaN)
+                        if (t.isFinite()) {
+                            shifted.put("t", t + tailStartSec)
+                            merged.put(shifted)
+                        }
+                    }
+                    if (merged.length() > 0) headJson.put(key, merged)
+                }
+                fun mergeTimedNumbers(key: String) {
+                    val tailArr = tailJson.optJSONArray(key) ?: return
+                    val merged = org.json.JSONArray()
+                    headJson.optJSONArray(key)?.let { headArr ->
+                        for (i in 0 until headArr.length()) {
+                            val t = headArr.optDouble(i, Double.NaN)
+                            if (t.isFinite() && t < tailStartSec) merged.put(t)
+                        }
+                    }
+                    for (i in 0 until tailArr.length()) {
+                        val t = tailArr.optDouble(i, Double.NaN)
+                        if (t.isFinite()) merged.put(t + tailStartSec)
+                    }
+                    if (merged.length() > 0) headJson.put(key, merged)
+                }
+                mergeTimedObjects("energyCurve")
+                mergeTimedObjects("lowEnergyCurve")
+                mergeTimedObjects("vocalActivityMask")
+                mergeTimedNumbers("beats")
+                mergeTimedNumbers("downbeats")
+                val totalDurationSec = durationSeconds ?: (durationMs / 1000.0)
+                if (totalDurationSec > headDurationSec) {
+                    headJson.put("duration", totalDurationSec)
+                }
             }
             headJson.toString()
         }.getOrDefault(headResult.rawJson)

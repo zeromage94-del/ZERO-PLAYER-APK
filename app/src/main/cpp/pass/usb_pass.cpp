@@ -93,7 +93,6 @@ public:
 
     // what kotlin wrote and the worker hasn't sent yet, guarded by lock
     std::mutex lock;
-    std::condition_variable changed;
     std::vector<uint8_t> ring;
     size_t ringStart = 0, ringSize = 0;
     uint64_t generation = 0;
@@ -257,7 +256,6 @@ public:
                 ringSize -= music;
             }
             slot->generation = generation;
-            changed.notify_all();
         }
         // a short queue or a pause goes out as silence, so the dac's clock never loses lock
         memset(slot->bytes.data() + music, 0, total - music);
@@ -297,7 +295,6 @@ public:
         std::lock_guard<std::mutex> guard(lock);
         if (error.empty()) error = why;
         playing = false;
-        changed.notify_all();
     }
 
     void run() {
@@ -309,7 +306,12 @@ public:
             fill(s);
             if (!submit(s)) { fail("the dac refused the stream"); break; }
         }
-        if (feedbackSlot) {
+        bool hasStartupError = false;
+        {
+            std::lock_guard<std::mutex> guard(lock);
+            hasStartupError = !error.empty();
+        }
+        if (feedbackSlot && !hasStartupError) {
             fillFeedback();
             submit(feedbackSlot);
         }

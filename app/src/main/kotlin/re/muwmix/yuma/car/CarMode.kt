@@ -15,6 +15,7 @@ object CarMode {
     private val _isOpen = MutableStateFlow(false)
     val isOpen: StateFlow<Boolean> = _isOpen.asStateFlow()
 
+    @Volatile
     private var openedByCar = false
 
     fun open() {

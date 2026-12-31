@@ -85,10 +85,12 @@ class StreamErrorRouter(
                 return RecoveryDecision.WaitForNetwork
             } else if (isConnectionError) {
                 cacheOps.invalidatePlaybackUrlCache(streamMediaId)
+                cacheOps.invalidateLosslessUrlCache(streamMediaId)
                 if (playerActions.registerRetryAttempt(currentMediaId)) {
                     scope.launch(ioDispatcher) {
                         runCatching {
                             cacheOps.playerCache.removeResource(re.muwmix.yuma.playback.engine.ytStreamCacheKey(streamMediaId))
+                            cacheOps.playerCache.removeResource(re.muwmix.yuma.playback.engine.flacStreamCacheKey(streamMediaId))
                         }
                         withContext(mainDispatcher) {
                             if (playerActions.currentMediaItem?.mediaId != currentMediaId) return@withContext

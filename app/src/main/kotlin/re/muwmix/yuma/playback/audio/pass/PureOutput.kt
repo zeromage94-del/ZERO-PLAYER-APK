@@ -19,6 +19,7 @@ import re.muwmix.yuma.constants.DefaultPureSound
 import re.muwmix.yuma.constants.DeviceAudioRestoreKey
 import re.muwmix.yuma.constants.HiResOutputKey
 import re.muwmix.yuma.constants.PureSoundKey
+import re.muwmix.yuma.constants.SkipSilenceKey
 import re.muwmix.yuma.constants.TransitionMode
 import re.muwmix.yuma.constants.TransitionModeKey
 import re.muwmix.yuma.playback.audio.activeSystemEffects
@@ -45,6 +46,7 @@ internal data class SilencedByOutput(
     val transitionMode: String,
     val hiResOff: Boolean,
     val systemEffects: List<String>,
+    val skipSilence: Boolean = false,
 ) {
     fun giveBackTo(lab: AudioLabState): AudioLabState = lab.copy(
         eq = lab.eq.copy(enabled = lab.eq.enabled || eq),
@@ -68,6 +70,7 @@ internal data class SilencedByOutput(
             transitionMode = prefs.effectiveTransitionMode().name,
             hiResOff = prefs[HiResOutputKey] == false,
             systemEffects = prefs.activeSystemEffects().map { it.name },
+            skipSilence = prefs[SkipSilenceKey] ?: false,
         )
     }
 }
@@ -81,6 +84,7 @@ internal fun MutablePreferences.enterPureOutput(lab: AudioLabState) {
     this[AudioNormalizationKey] = false
     this[CrossfadeEnabledKey] = false
     this[AutomixEnabledKey] = false
+    this[SkipSilenceKey] = false
     this[TransitionModeKey] = TransitionMode.OFF.name
     clearSystemEffects()
 }
@@ -90,9 +94,10 @@ internal fun MutablePreferences.leavePureOutput(): SilencedByOutput? {
     val saved = this[DeviceAudioRestoreKey]
         ?.let { runCatching { RestoreJson.decodeFromString<SilencedByOutput>(it) }.getOrNull() }
     remove(DeviceAudioRestoreKey)
-    // Com o "Som puro" ligado nada volta: religar um efeito aqui desligaria o interruptor sem a pessoa pedir.
+    // Com o "Áudio Puro" ligado nada volta: religar um efeito aqui desligaria o interruptor sem a pessoa pedir.
     if (saved == null || (this[PureSoundKey] ?: DefaultPureSound)) return null
     if (saved.normalization) this[AudioNormalizationKey] = true
+    if (saved.skipSilence) this[SkipSilenceKey] = true
     if (saved.transitionMode != TransitionMode.OFF.name && effectiveTransitionMode() == TransitionMode.OFF) {
         this[TransitionModeKey] = saved.transitionMode
         this[CrossfadeEnabledKey] = saved.crossfade

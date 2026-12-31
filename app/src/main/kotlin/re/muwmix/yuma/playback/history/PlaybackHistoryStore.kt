@@ -213,11 +213,13 @@ internal class PlaybackHistoryStore(
 
         if (!registered) return false
 
-        val sessionToken = service.historyCoordinator.currentHistorySessionToken
-        if (service.historyCoordinator.currentHistoryMediaId == mediaId && !service.historyCoordinator.currentHistorySessionQueued) {
-            service.historyCoordinator.currentHistoryCpn = cpn
-            service.historyCoordinator.currentHistoryTracking = tracking
-            startRemoteWatchtimeLoop(mediaId, sessionToken, cpn, tracking)
+        withContext(Dispatchers.Main.immediate) {
+            val sessionToken = service.historyCoordinator.currentHistorySessionToken
+            if (service.historyCoordinator.currentHistoryMediaId == mediaId && !service.historyCoordinator.currentHistorySessionQueued) {
+                service.historyCoordinator.currentHistoryCpn = cpn
+                service.historyCoordinator.currentHistoryTracking = tracking
+                startRemoteWatchtimeLoop(mediaId, sessionToken, cpn, tracking)
+            }
         }
         return true
     }

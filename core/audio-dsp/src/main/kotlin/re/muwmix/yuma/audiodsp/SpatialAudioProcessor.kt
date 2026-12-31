@@ -62,6 +62,9 @@ class SpatialAudioProcessor(private val config: AudioFxConfigProvider) : AudioPr
         return AudioProcessor.AudioFormat.NOT_SET
     }
 
+    private var surroundFrame = FloatArray(0)
+    private val stereoScratch = FloatArray(2)
+
     override fun isActive(): Boolean = pendingFormat != AudioProcessor.AudioFormat.NOT_SET
 
     override fun queueInput(inputBuffer: ByteBuffer) {
@@ -81,7 +84,8 @@ class SpatialAudioProcessor(private val config: AudioFxConfigProvider) : AudioPr
                 headAngle = Float.NaN
             }
             val out = replaceOutputBuffer(frames * 4)
-            val frame = FloatArray(inChannels)
+            if (surroundFrame.size != inChannels) surroundFrame = FloatArray(inChannels)
+            val frame = surroundFrame
             for (f in 0 until frames) {
                 for (c in 0 until inChannels) frame[c] = inputBuffer.getShort() * scale
                 renderer.render(frame)
@@ -129,7 +133,7 @@ class SpatialAudioProcessor(private val config: AudioFxConfigProvider) : AudioPr
                         head = it
                         headAngle = angle
                     }
-                val stereo = FloatArray(2)
+                val stereo = stereoScratch
                 for (f in 0 until frames) {
                     var l = inputBuffer.getShort() * scale
                     var r = inputBuffer.getShort() * scale

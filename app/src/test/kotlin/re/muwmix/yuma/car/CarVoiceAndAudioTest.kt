@@ -389,4 +389,25 @@ class CarVoiceAndAudioTest {
             ),
         )
     }
+
+    @Test
+    fun `isCarDevice rejects bluetooth headphones and only auto-detects car profiles`() {
+        assertFalse(isCarDevice(address = "11:22:33", deviceClass = null, chosenAddresses = emptySet(), deviceName = "AirPods Pro"))
+        assertFalse(isCarDevice(address = "11:22:33", deviceClass = null, chosenAddresses = emptySet(), deviceName = "Galaxy Buds3 Pro"))
+        assertFalse(isCarDevice(address = "11:22:33", deviceClass = null, chosenAddresses = emptySet(), deviceName = "HUAWEI FreeClip 2"))
+        assertFalse(isCarDevice(address = "11:22:33", deviceClass = null, chosenAddresses = emptySet(), deviceName = "Sony WH-1000XM5"))
+        assertTrue(isCarDevice(address = "AA:BB:CC", deviceClass = null, chosenAddresses = emptySet(), deviceName = "Nissan Sentra"))
+        assertTrue(isCarDevice(address = "AA:BB:CC", deviceClass = null, chosenAddresses = emptySet(), deviceName = "MY-CAR"))
+    }
+
+    @Test
+    fun `manual voice button does not strip wake words appearing mid-sentence inside song titles`() {
+        val zeroSong = CarVoiceCommandParser.parse("tocar Zero", wakeWord = "Sentra", requireWakeWord = false)
+        assertTrue(zeroSong is CarVoiceCommand.PlayQuery)
+        assertEquals("zero", (zeroSong as CarVoiceCommand.PlayQuery).query)
+
+        val centroSong = CarVoiceCommandParser.parse("tocar no centro da cidade", wakeWord = "Sentra", requireWakeWord = false)
+        assertTrue(centroSong is CarVoiceCommand.PlayQuery)
+        assertEquals("no centro cidade", (centroSong as CarVoiceCommand.PlayQuery).query)
+    }
 }

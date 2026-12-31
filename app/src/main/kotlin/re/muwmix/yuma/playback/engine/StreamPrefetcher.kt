@@ -326,6 +326,10 @@ internal class StreamPrefetcher(
                         }
                     }
                     if (!resolvedFlac && !SpotifyPlaceholders.isPlaceholder(mediaId)) {
+                        if (delegate.isSourceFullyCached(mediaId, PlaybackSource.YT_MUSIC)) {
+                            delegate.kickOffTrackAnalysis(mediaId, nextMediaItem)
+                            return@launch
+                        }
                         val authFingerprint = YouTube.currentPlaybackAuthState().fingerprint
                         val cached = YouTubeStreamUrlCache.getValidCachedStreamUrl(mediaId, authFingerprint)
                         val storedFormat = if (cached != null) {
@@ -380,8 +384,10 @@ internal class StreamPrefetcher(
                 // nunca para o downloadCache permanente (sem eviction).
                 val cache = cacheSpec.playerCache
 
-                if (downloadUrl.isNullOrBlank() || delegate.isSourceFullyCached(mediaId, effectiveSource)) {
-                    if (delegate.isSourceFullyCached(mediaId, effectiveSource)) delegate.kickOffTrackAnalysis(mediaId, nextMediaItem)
+                val resolvedSource =
+                    if (targetCacheKey == flacStreamCacheKey(mediaId)) PlaybackSource.FLAC else PlaybackSource.YT_MUSIC
+                if (downloadUrl.isNullOrBlank() || delegate.isSourceFullyCached(mediaId, resolvedSource)) {
+                    if (delegate.isSourceFullyCached(mediaId, resolvedSource)) delegate.kickOffTrackAnalysis(mediaId, nextMediaItem)
                     return@launch
                 }
 

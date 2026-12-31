@@ -128,12 +128,12 @@ class CarProximityVoiceTrigger(
         detector.reset()
         var anyRegistered = false
         proximitySensor?.let { sensor ->
-            if (sensorManager?.registerListener(this, sensor, SensorManager.SENSOR_DELAY_GAME) == true) {
+            if (sensorManager?.registerListener(this, sensor, SensorManager.SENSOR_DELAY_UI) == true) {
                 anyRegistered = true
             }
         }
         lightSensor?.let { sensor ->
-            if (sensorManager?.registerListener(this, sensor, SensorManager.SENSOR_DELAY_GAME) == true) {
+            if (sensorManager?.registerListener(this, sensor, SensorManager.SENSOR_DELAY_UI) == true) {
                 anyRegistered = true
             }
         }

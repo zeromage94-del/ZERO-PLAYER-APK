@@ -149,71 +149,57 @@ Java_re_muwmix_yuma_audiodsp_DjFilterAudioProcessor_processDirectBufferNative(
     if (shelving) yuma::dsp::ComputeLowShelf(shelf_coeff, bass_db, sample_rate);
 
     if (encoding == 2) {
-        for (int f = 0; f < frames; ++f) {
-            for (int ch = 0; ch < channels; ++ch) {
+        for (int ch = 0; ch < channels; ++ch) {
+            double* lp_ptr = &state_ptr[ch * 4];
+            double* hp_ptr = &state_ptr[(channels + ch) * 4];
+            double* sh_ptr = &state_ptr[(channels * 2 + ch) * 4];
+            auto lp = yuma::dsp::BiquadState::Load(lp_ptr);
+            auto hp = yuma::dsp::BiquadState::Load(hp_ptr);
+            auto sh = yuma::dsp::BiquadState::Load(sh_ptr);
+            for (int f = 0; f < frames; ++f) {
                 const size_t byte_offset = static_cast<size_t>(f * channels + ch) * sizeof(int16_t);
                 int16_t raw_sample = 0;
                 std::memcpy(&raw_sample, in_bytes + byte_offset, sizeof(int16_t));
                 double sample = static_cast<double>(raw_sample) / 32768.0;
 
-                double* lp_state = &state_ptr[ch * 4];
-                double* hp_state = &state_ptr[(channels + ch) * 4];
-                double* sh_state = &state_ptr[(channels * 2 + ch) * 4];
-
-                if (filtering) {
-                    auto lp = yuma::dsp::BiquadState::Load(lp_state);
-                    sample = lp.Process(lp_coeff, sample);
-                    lp.Store(lp_state);
-                }
-                if (high_passing) {
-                    auto hp = yuma::dsp::BiquadState::Load(hp_state);
-                    sample = hp.Process(hp_coeff, sample);
-                    hp.Store(hp_state);
-                }
-                if (shelving) {
-                    auto sh = yuma::dsp::BiquadState::Load(sh_state);
-                    sample = sh.Process(shelf_coeff, sample);
-                    sh.Store(sh_state);
-                }
+                if (filtering) sample = lp.Process(lp_coeff, sample);
+                if (high_passing) sample = hp.Process(hp_coeff, sample);
+                if (shelving) sample = sh.Process(shelf_coeff, sample);
                 if (apply_gain) sample *= gain;
 
                 sample = std::clamp(sample, -1.0, 1.0);
                 const auto out_sample = static_cast<int16_t>(sample * 32767.0);
                 std::memcpy(out_bytes + byte_offset, &out_sample, sizeof(int16_t));
             }
+            if (filtering) lp.Store(lp_ptr);
+            if (high_passing) hp.Store(hp_ptr);
+            if (shelving) sh.Store(sh_ptr);
         }
     } else if (encoding == 4) {
-        for (int f = 0; f < frames; ++f) {
-            for (int ch = 0; ch < channels; ++ch) {
+        for (int ch = 0; ch < channels; ++ch) {
+            double* lp_ptr = &state_ptr[ch * 4];
+            double* hp_ptr = &state_ptr[(channels + ch) * 4];
+            double* sh_ptr = &state_ptr[(channels * 2 + ch) * 4];
+            auto lp = yuma::dsp::BiquadState::Load(lp_ptr);
+            auto hp = yuma::dsp::BiquadState::Load(hp_ptr);
+            auto sh = yuma::dsp::BiquadState::Load(sh_ptr);
+            for (int f = 0; f < frames; ++f) {
                 const size_t byte_offset = static_cast<size_t>(f * channels + ch) * sizeof(float);
                 float raw_sample = 0.0f;
                 std::memcpy(&raw_sample, in_bytes + byte_offset, sizeof(float));
                 double sample = static_cast<double>(raw_sample);
 
-                double* lp_state = &state_ptr[ch * 4];
-                double* hp_state = &state_ptr[(channels + ch) * 4];
-                double* sh_state = &state_ptr[(channels * 2 + ch) * 4];
-
-                if (filtering) {
-                    auto lp = yuma::dsp::BiquadState::Load(lp_state);
-                    sample = lp.Process(lp_coeff, sample);
-                    lp.Store(lp_state);
-                }
-                if (high_passing) {
-                    auto hp = yuma::dsp::BiquadState::Load(hp_state);
-                    sample = hp.Process(hp_coeff, sample);
-                    hp.Store(hp_state);
-                }
-                if (shelving) {
-                    auto sh = yuma::dsp::BiquadState::Load(sh_state);
-                    sample = sh.Process(shelf_coeff, sample);
-                    sh.Store(sh_state);
-                }
+                if (filtering) sample = lp.Process(lp_coeff, sample);
+                if (high_passing) sample = hp.Process(hp_coeff, sample);
+                if (shelving) sample = sh.Process(shelf_coeff, sample);
                 if (apply_gain) sample *= gain;
 
                 const auto out_sample = static_cast<float>(std::clamp(sample, -1.0, 1.0));
                 std::memcpy(out_bytes + byte_offset, &out_sample, sizeof(float));
             }
+            if (filtering) lp.Store(lp_ptr);
+            if (high_passing) hp.Store(hp_ptr);
+            if (shelving) sh.Store(sh_ptr);
         }
     }
 

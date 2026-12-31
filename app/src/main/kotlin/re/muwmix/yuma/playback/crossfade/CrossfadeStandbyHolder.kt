@@ -73,6 +73,7 @@ internal fun MusicService.createSecondaryCrossfadePlayer(): ExoPlayer {
             addListener(secondaryCrossfadeListener)
             setOffloadEnabled(false)
             skipSilenceEnabled = localPlayer.skipSilenceEnabled
+            audioOutputs.preferredDevice()?.let { setPreferredAudioDevice(it) }
         }
 }
 

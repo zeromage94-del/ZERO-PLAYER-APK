@@ -342,7 +342,7 @@ internal suspend fun MusicService.syncCarAudioProfileForActiveOutput() {
         isKnownCar,
         profile?.id ?: "none",
     )
-    audioLabStore.applyCarProfile(profile, if (isKnownCar) (deviceName ?: "Android Auto") else deviceName)
+    audioLabStore.applyCarProfile(profile, if (isKnownCar) (deviceName ?: "Android Auto") else null)
 
     // Autoplay + abertura automática do Modo Carro quando a saída Bluetooth do carro conecta com o serviço ativo.
     if (isKnownCar && !wasConnectedCar && dataStore.get(CarAutoplayKey, false)) {
