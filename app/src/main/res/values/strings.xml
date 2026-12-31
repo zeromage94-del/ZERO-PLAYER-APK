@@ -1934,7 +1934,7 @@
     <string name="car_mode_tap_to_play_action">Play in Car Mode</string>
 
     <string name="settings_auto_lyrics_flac_title">Download synced lyrics (.lrc) together</string>
-    <string name="settings_auto_lyrics_flac_desc">Automatically fetches and saves lyrics alongside each FLAC for 100% offline use.</string>
+    <string name="settings_auto_lyrics_flac_desc" formatted="false">Automatically fetches and saves lyrics alongside each FLAC for 100% offline use.</string>
     <string name="settings_remove_yt_after_flac_title">Remove YouTube copy after FLAC upgrade</string>
     <string name="settings_remove_yt_after_flac_desc">When downloading in FLAC, automatically deletes older YouTube, MP3, and 16-bit FLAC copies replaced by 24-bit.</string>
     <string name="settings_keep_16bit_flac_title">Keep existing 16-bit FLAC</string>
@@ -1953,7 +1953,7 @@
     <string name="settings_offline_audit_repaired">• Orphan records repaired: %1$d</string>
     <string name="settings_offline_audit_parts_removed">• Stale temporary (.part) files removed: %1$d</string>
     <string name="settings_offline_audit_repaired_header">Repaired (no valid file on disk):</string>
-    <string name="settings_offline_audit_all_good">Database is 100% consistent with downloaded files.</string>
+    <string name="settings_offline_audit_all_good" formatted="false">Database is 100% consistent with downloaded files.</string>
     <string name="settings_library_check_result_title">Verification result</string>
     <string name="settings_library_check_tracks_checked">%1$d FLAC track(s) checked</string>
     <string name="settings_library_check_duplicates_count">Duplicates: %1$d group(s)</string>

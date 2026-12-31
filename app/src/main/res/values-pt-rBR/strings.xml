@@ -1929,7 +1929,7 @@
     <string name="car_mode_tap_to_play_action">Tocar no Modo Carro</string>
 
     <string name="settings_auto_lyrics_flac_title">Baixar letra sincronizada (.lrc) junto</string>
-    <string name="settings_auto_lyrics_flac_desc">Busca e salva a letra automaticamente com cada FLAC para uso 100% offline.</string>
+    <string name="settings_auto_lyrics_flac_desc" formatted="false">Busca e salva a letra automaticamente com cada FLAC para uso 100% offline.</string>
     <string name="settings_remove_yt_after_flac_title">Remover cópia YouTube após upgrade FLAC</string>
     <string name="settings_remove_yt_after_flac_desc">Ao baixar em FLAC, apaga automaticamente cópias antigas do YouTube, MP3 e FLAC 16-bit substituídas por 24-bit.</string>
     <string name="settings_keep_16bit_flac_title">Manter FLAC 16-bit já baixado</string>
@@ -1948,7 +1948,7 @@
     <string name="settings_offline_audit_repaired">• Registros órfãos corrigidos: %1$d</string>
     <string name="settings_offline_audit_parts_removed">• Temporários (.part) antigos removidos: %1$d</string>
     <string name="settings_offline_audit_repaired_header">Corrigidas (sem arquivo válido no disco):</string>
-    <string name="settings_offline_audit_all_good">Banco 100% consistente com os arquivos baixados.</string>
+    <string name="settings_offline_audit_all_good" formatted="false">Banco 100% consistente com os arquivos baixados.</string>
     <string name="settings_library_check_result_title">Resultado da verificação</string>
     <string name="settings_library_check_tracks_checked">%1$d faixa(s) FLAC verificada(s)</string>
     <string name="settings_library_check_duplicates_count">Repetidas: %1$d grupo(s)</string>
