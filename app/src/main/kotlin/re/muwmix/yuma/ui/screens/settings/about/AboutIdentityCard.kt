@@ -59,14 +59,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import re.muwmix.yuma.LocalAnimationsDisabled
 import re.muwmix.yuma.R
 import re.muwmix.yuma.ui.theme.LocalYumaColors
 import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.ui.theme.yumaGlassCard
 import re.muwmix.yuma.about.AboutLinkCollection
 import re.muwmix.yuma.about.AboutUiModel
-import re.muwmix.yuma.ui.skin.rememberSkinLap
+import re.muwmix.yuma.ui.motion.rememberSceneLap
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -90,7 +89,7 @@ internal fun AboutIdentityCard(
     val spot2Alpha = if (isDark) 0.55f else 0.40f
     val spot2AlphaMid = if (isDark) 0.22f else 0.15f
 
-    val lap = rememberSkinLap(running = !LocalAnimationsDisabled.current, lapMs = 12_000, restMs = 0)
+    val lap = rememberSceneLap(running = true, lapMs = 12_000, restMs = 0)
 
     Box(
         modifier = modifier

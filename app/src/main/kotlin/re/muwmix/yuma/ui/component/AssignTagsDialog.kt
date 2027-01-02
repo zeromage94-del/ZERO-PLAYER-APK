@@ -35,7 +35,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
@@ -62,6 +61,7 @@ import re.muwmix.yuma.playlisttags.PlaylistTagPlaylistUiModel
 import re.muwmix.yuma.playlisttags.PlaylistTagUiModel
 import re.muwmix.yuma.playlisttags.PlaylistTagsScreenState
 import re.muwmix.yuma.playlisttags.PlaylistTagsViewModel
+import re.muwmix.yuma.ui.motion.ZeroLoader
 import re.muwmix.yuma.ui.theme.zeroButtonShapes
 
 @Composable
@@ -546,7 +546,7 @@ private fun AssignTagsLoadingContent() {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        LoadingIndicator(modifier = Modifier.size(40.dp))
+        ZeroLoader(modifier = Modifier.size(40.dp))
         Text(
             text = stringResource(R.string.loading),
             style = MaterialTheme.typography.bodyMedium,

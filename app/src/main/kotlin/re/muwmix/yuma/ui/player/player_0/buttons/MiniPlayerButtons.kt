@@ -21,7 +21,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import re.muwmix.yuma.R
+import re.muwmix.yuma.ui.component.IconGesture
 import re.muwmix.yuma.ui.component.PlayPauseMorphIcon
+import re.muwmix.yuma.ui.component.iconGesture
+import re.muwmix.yuma.ui.component.rememberIconGesture
 import re.muwmix.yuma.ui.state.PlayerUiState
 import re.muwmix.yuma.ui.utils.bounceClick
 
@@ -52,6 +55,7 @@ internal fun MiniPlayerButtons(
                 iconRes = R.drawable.skip_previous,
                 contentDescription = stringResource(R.string.prev),
                 tint = contentColor,
+                gesture = IconGesture.BACK,
                 onClick = { onAction(PlayerAction.Previous()) },
             )
         }
@@ -85,6 +89,7 @@ internal fun MiniPlayerButtons(
             iconRes = R.drawable.skip_next,
             contentDescription = stringResource(R.string.next),
             tint = contentColor,
+            gesture = IconGesture.FORWARD,
             onClick = { onAction(PlayerAction.Next) },
         )
     }
@@ -95,19 +100,24 @@ private fun SkipButton(
     @DrawableRes iconRes: Int,
     contentDescription: String,
     tint: Color,
+    gesture: IconGesture,
     onClick: () -> Unit,
 ) {
+    val iconMotion = rememberIconGesture()
     Box(
         modifier = Modifier
             .size(ButtonSize)
             .clip(CircleShape)
-            .bounceClick(pressedScale = PressedScale, onClick = onClick),
+            .bounceClick(pressedScale = PressedScale) {
+                iconMotion.play()
+                onClick()
+            },
         contentAlignment = Alignment.Center,
     ) {
         Image(
             painter = painterResource(iconRes),
             contentDescription = contentDescription,
-            modifier = Modifier.size(SkipIconSize),
+            modifier = Modifier.size(SkipIconSize).iconGesture(iconMotion, gesture),
             colorFilter = ColorFilter.tint(tint),
         )
     }

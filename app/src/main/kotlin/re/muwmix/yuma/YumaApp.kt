@@ -10,7 +10,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -45,6 +44,7 @@ import re.muwmix.yuma.constants.HomeBackgroundParallaxEnabledKey
 import re.muwmix.yuma.constants.HomeBackgroundParallaxStrengthKey
 import re.muwmix.yuma.constants.HomeBackgroundStyle
 import re.muwmix.yuma.constants.HomeBackgroundStyleKey
+import re.muwmix.yuma.constants.LiveScenesKey
 import re.muwmix.yuma.constants.MarqueeEnabledKey
 import re.muwmix.yuma.constants.PureBlackKey
 import re.muwmix.yuma.constants.RandomHomeBackgroundOnStartupKey
@@ -58,6 +58,7 @@ import re.muwmix.yuma.ui.PlayerViewModel
 import re.muwmix.yuma.ui.component.BottomSheetPageState
 import re.muwmix.yuma.ui.component.CopiedLinkPrompt
 import re.muwmix.yuma.ui.component.MenuState
+import re.muwmix.yuma.ui.motion.ZeroLoader
 import re.muwmix.yuma.ui.rememberDynamicThemeColor
 import re.muwmix.yuma.ui.scaffold.ScaffoldShell
 import re.muwmix.yuma.ui.screens.onboarding.OnboardingRoute
@@ -65,11 +66,14 @@ import re.muwmix.yuma.ui.screens.settings.ApplyRefreshRate
 import re.muwmix.yuma.ui.screens.settings.DarkMode
 import re.muwmix.yuma.ui.screens.settings.graphics.GraphicsContract
 import re.muwmix.yuma.ui.screens.settings.rememberSupportedHighestFps
+import re.muwmix.yuma.ui.skin.ThemeRevealOverlay
+import re.muwmix.yuma.ui.skin.rememberThemeReveal
 import re.muwmix.yuma.ui.system.SystemBarController
 import re.muwmix.yuma.ui.theme.ArchiveTuneTheme
 import re.muwmix.yuma.extensions.toEnum
 import re.muwmix.yuma.ui.theme.DefaultThemeColor
 import re.muwmix.yuma.ui.theme.ZeroSkin
+import re.muwmix.yuma.ui.utils.rememberSystemAnimationsOff
 import re.muwmix.yuma.utils.PreferenceStore
 import re.muwmix.yuma.utils.SyncUtils
 import re.muwmix.yuma.utils.dataStore
@@ -82,6 +86,7 @@ private data class YumaRootPreferences(
     val customThemeColorValue: String,
     val darkTheme: DarkMode,
     val disableAnimations: Boolean,
+    val liveScenes: Boolean,
     val forceHighRefreshRate: Boolean,
     val marqueeEnabled: Boolean,
     val homeBackgroundStyle: HomeBackgroundStyle,
@@ -104,6 +109,7 @@ private data class YumaRootPreferences(
                 customThemeColorValue = prefs[CustomThemeColorKey] ?: DefaultCustomThemeColor,
                 darkTheme = prefs[DarkModeKey].toEnum(DarkMode.DEFAULT),
                 disableAnimations = prefs[DisableAnimationsKey] ?: defaultDisableAnimations,
+                liveScenes = prefs[LiveScenesKey] ?: true,
                 forceHighRefreshRate = prefs[ForceHighRefreshRateKey] ?: false,
                 marqueeEnabled = prefs[MarqueeEnabledKey] ?: true,
                 homeBackgroundStyle = prefs[HomeBackgroundStyleKey].toEnum(HomeBackgroundStyle.OFF),
@@ -123,6 +129,7 @@ private data class YumaRootPreferences(
                 customThemeColorValue = PreferenceStore.get(CustomThemeColorKey) ?: DefaultCustomThemeColor,
                 darkTheme = PreferenceStore.get(DarkModeKey).toEnum(DarkMode.DEFAULT),
                 disableAnimations = PreferenceStore.get(DisableAnimationsKey) ?: defaultDisableAnimations,
+                liveScenes = PreferenceStore.get(LiveScenesKey) ?: true,
                 forceHighRefreshRate = PreferenceStore.get(ForceHighRefreshRateKey) ?: false,
                 marqueeEnabled = PreferenceStore.get(MarqueeEnabledKey) ?: true,
                 homeBackgroundStyle = PreferenceStore.get(HomeBackgroundStyleKey).toEnum(HomeBackgroundStyle.OFF),
@@ -183,7 +190,7 @@ fun YumaApp(
     val enableDynamicTheme = rootPrefs.enableDynamicTheme
     val customThemeColorValue = rootPrefs.customThemeColorValue
     val darkTheme = rootPrefs.darkTheme
-    val disableAnimations = rootPrefs.disableAnimations
+    val disableAnimations = rootPrefs.disableAnimations || rememberSystemAnimationsOff()
     val forceHighRefreshRate = rootPrefs.forceHighRefreshRate
     val highestFps = rememberSupportedHighestFps()
     ApplyRefreshRate(
@@ -284,7 +291,7 @@ fun YumaApp(
                         .background(MaterialTheme.colorScheme.surface),
                 contentAlignment = Alignment.Center,
             ) {
-                LoadingIndicator()
+                ZeroLoader()
             }
             return@ArchiveTuneTheme
         }
@@ -294,6 +301,7 @@ fun YumaApp(
             return@ArchiveTuneTheme
         }
 
+        val themeReveal = rememberThemeReveal(activity.window)
         Box(modifier = Modifier.fillMaxSize()) {
             ScaffoldShell(
                 activity = activity,
@@ -311,6 +319,8 @@ fun YumaApp(
                 playerExpansionFraction = { playerExpansionFractionProvider() },
                 onExpansionFraction = { playerExpansionFractionProvider = it },
                 disableAnimations = disableAnimations,
+                liveScenes = rootPrefs.liveScenes,
+                themeReveal = themeReveal,
                 marqueeEnabled = marqueeEnabled,
                 splashEnabled = splashState.splashEnabled,
                 useDarkTheme = useDarkTheme,
@@ -336,6 +346,7 @@ fun YumaApp(
                 onOpen = { url -> onHandleIntent(Intent(Intent.ACTION_VIEW, Uri.parse(url)), navController) },
                 modifier = Modifier.align(Alignment.TopCenter),
             )
+            ThemeRevealOverlay(themeReveal)
         }
     }
 }

@@ -13,15 +13,20 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.painterResource
@@ -35,8 +40,12 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import re.muwmix.yuma.R
+import re.muwmix.yuma.ui.component.IconGesture
 import re.muwmix.yuma.ui.component.PlayPauseMorphIcon
+import re.muwmix.yuma.ui.component.iconGesture
+import re.muwmix.yuma.ui.component.rememberIconGesture
 import re.muwmix.yuma.ui.haptics.rememberYumaHaptics
+import re.muwmix.yuma.ui.motion.rememberSceneBurst
 import re.muwmix.yuma.ui.player.player_0.buttons.PlayerAction
 import re.muwmix.yuma.ui.skin.MetalDark
 import re.muwmix.yuma.ui.skin.MetalLight
@@ -66,6 +75,7 @@ fun PlayerTransportControls(
     val haptics = rememberYumaHaptics()
     val accent = PlayerColors.accent
     val playStyle = playButtonStyle()
+    val ignition = rememberSceneBurst(trigger = isPlaying, durationMs = 700, plays = { it })
 
     val shuffleIcon = when (state.shuffleState) {
         "smart" -> R.drawable.ic_shuffle_mix
@@ -125,6 +135,7 @@ fun PlayerTransportControls(
                 tint = if (state.shuffleState != "off") accent else PlayerColors.TextSecondary,
                 buttonSize = SideButtonSize,
                 iconSize = SideIconSize,
+                gesture = IconGesture.SWAP,
                 enabled = enabled,
                 onClick = {
                     haptics.click()
@@ -137,6 +148,7 @@ fun PlayerTransportControls(
                 tint = PlayerColors.Text,
                 buttonSize = SkipButtonSize,
                 iconSize = SkipIconSize,
+                gesture = IconGesture.BACK,
                 enabled = enabled,
                 onClick = {
                     haptics.click()
@@ -152,6 +164,7 @@ fun PlayerTransportControls(
                         }
                     }
                     .size(CenterButtonSize)
+                    .ignitionRing(ignition, playStyle.shape, accent)
                     .clip(playStyle.shape)
                     .background(playStyle.container)
                     .semantics(mergeDescendants = true) {
@@ -181,6 +194,7 @@ fun PlayerTransportControls(
                 tint = PlayerColors.Text,
                 buttonSize = SkipButtonSize,
                 iconSize = SkipIconSize,
+                gesture = IconGesture.FORWARD,
                 enabled = enabled,
                 onClick = {
                     haptics.click()
@@ -194,6 +208,7 @@ fun PlayerTransportControls(
                 tint = if (state.repeatState != "off") accent else PlayerColors.TextSecondary,
                 buttonSize = SideButtonSize,
                 iconSize = SideIconSize,
+                gesture = IconGesture.TURN,
                 enabled = enabled,
                 onClick = {
                     haptics.click()
@@ -203,6 +218,23 @@ fun PlayerTransportControls(
         }
     }
 }
+
+/** Anel que se solta do botão quando a música começa, com a forma do próprio botão. */
+private fun Modifier.ignitionRing(
+    burst: FloatState,
+    shape: Shape,
+    color: Color,
+): Modifier =
+    drawWithCache {
+        val outline = shape.createOutline(size, layoutDirection, this)
+        val stroke = Stroke(2.dp.toPx())
+        onDrawBehind {
+            val progress = burst.floatValue
+            if (progress <= 0f) return@onDrawBehind
+            val spread = 1f - (1f - progress) * (1f - progress)
+            scale(1f + 0.42f * spread) { drawOutline(outline, color, alpha = 0.8f * (1f - progress), style = stroke) }
+        }
+    }
 
 private class PlayButtonStyle(
     val shape: Shape,
@@ -228,14 +260,19 @@ private fun TransportButton(
     tint: Color,
     buttonSize: Dp,
     iconSize: Dp,
+    gesture: IconGesture,
     enabled: Boolean,
     onClick: () -> Unit,
     stateDescription: String? = null,
 ) {
     val animatedTint by animateColorAsState(targetValue = tint, animationSpec = tween(250), label = "TransportTint")
+    val iconMotion = rememberIconGesture()
     Box(
         modifier = Modifier
-            .bounceClick(pressedScale = 0.90f, enabled = enabled, onClick = onClick)
+            .bounceClick(pressedScale = 0.90f, enabled = enabled) {
+                iconMotion.play()
+                onClick()
+            }
             .size(buttonSize)
             .clip(CircleShape)
             .semantics(mergeDescendants = true) {
@@ -250,7 +287,7 @@ private fun TransportButton(
         Image(
             painter = painter,
             contentDescription = null,
-            modifier = Modifier.size(iconSize),
+            modifier = Modifier.size(iconSize).iconGesture(iconMotion, gesture),
             colorFilter = ColorFilter.tint(animatedTint),
         )
     }

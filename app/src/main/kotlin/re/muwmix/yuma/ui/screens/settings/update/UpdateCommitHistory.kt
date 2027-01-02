@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -36,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import re.muwmix.yuma.R
+import re.muwmix.yuma.ui.motion.ZeroLoader
 import re.muwmix.yuma.ui.settings.SettingsAnimations
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.LocalYumaColors
@@ -133,7 +133,7 @@ internal fun CommitHistorySection(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            LoadingIndicator(modifier = Modifier.size(32.dp))
+                            ZeroLoader(modifier = Modifier.size(32.dp))
                             Text(
                                 text = stringResource(R.string.updates_loading_commits),
                                 style = MaterialTheme.typography.bodyMedium,

@@ -47,7 +47,6 @@ import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
@@ -87,6 +86,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import re.muwmix.yuma.R
 import re.muwmix.yuma.models.MediaMetadata
+import re.muwmix.yuma.ui.motion.ZeroLoader
 import re.muwmix.yuma.ui.trackLink
 import re.muwmix.yuma.utils.ComposeToImage
 
@@ -341,7 +341,7 @@ private fun LyricsShareLoadingDialog() {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                LoadingIndicator(modifier = Modifier.size(40.dp))
+                ZeroLoader(modifier = Modifier.size(40.dp))
                 Text(
                     text = stringResource(R.string.generating_image),
                     style = MaterialTheme.typography.titleLarge,

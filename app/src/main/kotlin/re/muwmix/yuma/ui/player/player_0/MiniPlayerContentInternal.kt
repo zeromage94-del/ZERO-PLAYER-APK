@@ -47,6 +47,7 @@ import re.muwmix.yuma.constants.MiniPlayerHeight
 import re.muwmix.yuma.ui.component.MarqueeText
 import re.muwmix.yuma.ui.component.quality.ZeroQualityBadge
 import re.muwmix.yuma.ui.haptics.rememberYumaHaptics
+import re.muwmix.yuma.ui.motion.enterOnChange
 import re.muwmix.yuma.ui.player.player_0.buttons.MiniPlayerButtons
 import re.muwmix.yuma.ui.player.player_0.buttons.PlayerAction
 import re.muwmix.yuma.ui.state.PlayerUiState
@@ -124,6 +125,7 @@ internal fun MiniPlayerContentInternal(
                     fontWeight = FontWeight.Bold,
                 ),
                 maxLines = 1,
+                modifier = Modifier.enterOnChange(state.title, from = 12.dp),
                 isVisible = isVisible,
             )
             if (LocalDensity.current.fontScale < SINGLE_LINE_FONT_SCALE) {

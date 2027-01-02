@@ -239,6 +239,8 @@
     <string name="pure_black">Preto puro</string>
     <string name="disable_animations">Desativar animações</string>
     <string name="disable_animations_desc">Desativar a maioria das animações do app. Recomendado para dispositivos fracos</string>
+    <string name="live_scenes">Cenas vivas</string>
+    <string name="live_scenes_desc">O fundo do tema, a luz da capa e as telas vazias se mexem sozinhos</string>
     <string name="player">Player</string>
     <string name="misc">Diversos</string>
     <string name="haptics">Vibração</string>

@@ -43,6 +43,7 @@ data class GraphicsSettingsUiState(
     val supportedHighestFps: Float = 60f,
     val disablePlayerCoverAnimations: Boolean = false,
     val disableAnimations: Boolean = false,
+    val liveScenes: Boolean = true,
 )
 
 @Immutable
@@ -59,4 +60,5 @@ data class GraphicsSettingsUiActions(
     val onForceHighRefreshRateChange: (Boolean) -> Unit = {},
     val onDisablePlayerCoverAnimationsChange: (Boolean) -> Unit = {},
     val onDisableAnimationsChange: (Boolean) -> Unit = {},
+    val onLiveScenesChange: (Boolean) -> Unit = {},
 )

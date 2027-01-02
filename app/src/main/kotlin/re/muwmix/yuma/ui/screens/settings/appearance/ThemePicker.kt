@@ -18,9 +18,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -37,7 +41,7 @@ import re.muwmix.yuma.ui.theme.shape
 @Composable
 internal fun ThemePicker(
     selected: ZeroSkin?,
-    onSelect: (ZeroSkin) -> Unit,
+    onSelect: (skin: ZeroSkin, from: Offset) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val isLargeFont = LocalDensity.current.fontScale > 1.3f
@@ -45,7 +49,7 @@ internal fun ThemePicker(
         ThemeCard(
             skin = ZeroSkin.ZERO,
             isSelected = selected == ZeroSkin.ZERO,
-            onClick = { onSelect(ZeroSkin.ZERO) },
+            onClick = { onSelect(ZeroSkin.ZERO, it) },
             modifier = Modifier.fillMaxWidth(),
         )
         val otherSkins = ZeroSkin.entries.filter { it != ZeroSkin.ZERO }
@@ -54,7 +58,7 @@ internal fun ThemePicker(
                 ThemeCard(
                     skin = skin,
                     isSelected = selected == skin,
-                    onClick = { onSelect(skin) },
+                    onClick = { onSelect(skin, it) },
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -66,7 +70,7 @@ internal fun ThemePicker(
                         ThemeCard(
                             skin = skin,
                             isSelected = selected == skin,
-                            onClick = { onSelect(skin) },
+                            onClick = { onSelect(skin, it) },
                             modifier = Modifier.weight(1f).fillMaxHeight(),
                         )
                     }
@@ -85,19 +89,21 @@ internal fun ThemePicker(
 private fun ThemeCard(
     skin: ZeroSkin,
     isSelected: Boolean,
-    onClick: () -> Unit,
+    onClick: (center: Offset) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val palette = skin.palette
+    val place = remember { CenterInRoot() }
     val shape = skin.shape(ZeroRadius.Large)
     Column(
         modifier
+            .trackCenter(place)
             .clip(shape)
             .background(palette.surface2)
             .border(if (isSelected) 2.dp else 1.dp, if (isSelected) palette.gold else palette.line, shape)
-            .selectable(selected = isSelected, role = Role.RadioButton, onClick = onClick),
+            .selectable(selected = isSelected, role = Role.RadioButton) { onClick(place.value) },
     ) {
-        SkinPreview(skin = skin, modifier = Modifier.fillMaxWidth().height(112.dp))
+        SkinPreview(skin = skin, modifier = Modifier.fillMaxWidth().height(112.dp), isAnimated = isSelected)
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -137,6 +143,13 @@ private fun ThemeCard(
         }
     }
 }
+
+/** Centro de um item na tela, lido só no toque: mudar de lugar não recompõe nada. */
+internal class CenterInRoot(
+    var value: Offset = Offset.Zero,
+)
+
+internal fun Modifier.trackCenter(place: CenterInRoot): Modifier = onGloballyPositioned { place.value = it.boundsInRoot().center }
 
 @get:StringRes
 private val ZeroSkin.title: Int

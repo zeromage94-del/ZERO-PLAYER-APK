@@ -17,9 +17,11 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.painterResource
@@ -27,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
+import re.muwmix.yuma.LocalAnimationsDisabled
 import re.muwmix.yuma.LocalPlayerAwareWindowInsets
 import re.muwmix.yuma.R
 import re.muwmix.yuma.constants.CustomThemeColorKey
@@ -35,6 +38,7 @@ import re.muwmix.yuma.constants.DefaultDynamicTheme
 import re.muwmix.yuma.constants.DynamicThemeKey
 import re.muwmix.yuma.ui.component.IconButton
 import re.muwmix.yuma.ui.screens.settings.components.YumaSettingsScaffold
+import re.muwmix.yuma.ui.skin.LocalThemeReveal
 import re.muwmix.yuma.ui.theme.ThemePreviews
 import re.muwmix.yuma.ui.theme.TestThemeWrapper
 import re.muwmix.yuma.ui.theme.ZeroSkin
@@ -65,9 +69,15 @@ fun PalettePickerScreen(navController: NavController) {
         DynamicThemeKey,
         defaultValue = DefaultDynamicTheme,
     )
-    val select: (String) -> Unit = { value ->
-        onCustomThemeColorChange(value)
-        if (dynamicTheme) onDynamicThemeChange(false)
+    val themeReveal = LocalThemeReveal.current
+    val isStill = LocalAnimationsDisabled.current
+    val select: (String, Offset) -> Unit = { value, from ->
+        val apply = {
+            onCustomThemeColorChange(value)
+            if (dynamicTheme) onDynamicThemeChange(false)
+        }
+        val isSame = !dynamicTheme && value == customThemeColor
+        if (themeReveal == null || isStill || isSame) apply() else themeReveal.change(from, apply)
     }
 
     YumaSettingsScaffold(
@@ -82,7 +92,7 @@ fun PalettePickerScreen(navController: NavController) {
         ) {
             ThemePicker(
                 selected = if (dynamicTheme) null else ZeroSkin.fromPreference(customThemeColor),
-                onSelect = { skin -> select(skin.preferenceValue) },
+                onSelect = { skin, from -> select(skin.preferenceValue, from) },
                 modifier = Modifier.padding(top = 16.dp),
             )
 
@@ -106,8 +116,10 @@ fun PalettePickerScreen(navController: NavController) {
                             val hexString = String.format("#%06X", 0xFFFFFF and color.toArgb())
                             val isSelected = !dynamicTheme && (customThemeColor == hexString || (customThemeColor == "default" && hexString == "#ED5564"))
 
+                            val place = remember { CenterInRoot() }
                             Box(
                                 modifier = Modifier
+                                    .trackCenter(place)
                                     .weight(1f)
                                     .aspectRatio(1f)
                                     .clip(CircleShape)
@@ -118,7 +130,7 @@ fun PalettePickerScreen(navController: NavController) {
                                         shape = CircleShape,
                                     )
                                     .clickable(role = Role.Button) {
-                                        select(hexString)
+                                        select(hexString, place.value)
                                     },
                                 contentAlignment = Alignment.Center,
                             ) {

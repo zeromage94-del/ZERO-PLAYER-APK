@@ -6,14 +6,11 @@ import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.pow
 import kotlin.random.Random
+import re.muwmix.yuma.ui.motion.ZeroMark
 import re.muwmix.yuma.ui.scaffold.smoothstep
 
-/** Vértices do Z do app (`about_splash`), com o centro em 0 e a largura do desenho valendo cerca de 1. */
-internal val ZLogoOutline: List<Offset> =
-    listOf(
-        224f to 176f, 832f to 176f, 832f to 280f, 408f to 744f, 800f to 744f,
-        800f to 848f, 192f to 848f, 192f to 744f, 616f to 280f, 256f to 280f,
-    ).map { (x, y) -> Offset((x - LOGO_CENTER) / LOGO_SPAN, (y - LOGO_CENTER) / LOGO_SPAN) }
+/** Vértices do Z do app, com o centro em 0 e a largura do desenho valendo cerca de 1. */
+internal val ZLogoOutline: List<Offset> get() = ZeroMark.outline
 
 /** As mesmas 28 estrelas da abertura, espalhadas a passos iguais pelo contorno do Z. */
 internal val ZLogoStars: List<Offset> = samplePolygon(ZLogoOutline, count = 28)
@@ -108,8 +105,6 @@ private fun distance(
 ): Float = hypot(b.x - a.x, b.y - a.y)
 
 private const val Z_FADED = 0.18f
-private const val LOGO_CENTER = 512f
-private const val LOGO_SPAN = 672f
 private const val WAVE_WIDTH = 0.12f
 private const val STAR_SEED = 77
 private const val STAR_COUNT = 150

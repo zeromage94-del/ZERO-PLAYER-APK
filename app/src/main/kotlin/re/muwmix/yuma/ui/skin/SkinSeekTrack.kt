@@ -12,6 +12,8 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
+import re.muwmix.yuma.ui.motion.drawFourPointStar
+import re.muwmix.yuma.ui.motion.drawSoftGlow
 import re.muwmix.yuma.ui.theme.ZeroPalette
 import re.muwmix.yuma.ui.theme.ZeroSkin
 

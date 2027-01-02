@@ -11,8 +11,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.graphicsLayer
+
 import androidx.compose.ui.semantics.Role
+import re.muwmix.yuma.LocalAnimationsDisabled
 
 /**
  * Applies a snappy spring-based scale down (compression) on press.
@@ -30,8 +32,10 @@ fun Modifier.bounceClick(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
+    val isStill = LocalAnimationsDisabled.current
+
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) pressedScale else 1f,
+        targetValue = if (isPressed && !isStill) pressedScale else 1f,
         animationSpec = spring(
             dampingRatio = 0.5f,
             stiffness = Spring.StiffnessMedium
@@ -43,6 +47,8 @@ fun Modifier.bounceClick(
         .graphicsLayer {
             scaleX = scale
             scaleY = scale
+            // Sem animações o toque ainda responde, só que escurecendo.
+            if (isStill && isPressed) alpha = 0.6f
         }
         .combinedClickable(
             interactionSource = interactionSource,

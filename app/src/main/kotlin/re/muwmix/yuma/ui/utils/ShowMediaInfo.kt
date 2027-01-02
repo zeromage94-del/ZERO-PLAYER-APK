@@ -53,7 +53,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -96,6 +95,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.unit.IntOffset
 import re.muwmix.yuma.ui.main.LocalDatabase
 import re.muwmix.yuma.ui.main.LocalPlayerConnection
+import re.muwmix.yuma.ui.motion.ZeroLoader
 import re.muwmix.yuma.utils.makeTimeString
 import re.muwmix.yuma.utils.reportException
 import re.muwmix.yuma.ui.theme.zeroShape
@@ -900,7 +900,7 @@ private fun MediaInfoPendingCard(
                 .fillMaxWidth()
                 .padding(20.dp),
         ) {
-            LoadingIndicator(
+            ZeroLoader(
                 modifier = Modifier.size(36.dp),
                 color = MaterialTheme.colorScheme.primary,
             )

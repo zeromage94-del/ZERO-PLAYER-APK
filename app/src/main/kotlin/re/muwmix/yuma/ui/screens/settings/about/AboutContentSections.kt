@@ -23,7 +23,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,6 +35,7 @@ import re.muwmix.yuma.R
 import re.muwmix.yuma.ui.component.IconButton
 import re.muwmix.yuma.ui.component.YumaDropdownMenu
 import re.muwmix.yuma.ui.component.YumaDropdownMenuItem
+import re.muwmix.yuma.ui.motion.ZeroLoader
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.about.AboutUiModel
 
@@ -84,7 +84,7 @@ internal fun AboutLoadingContent(modifier: Modifier = Modifier) {
         modifier = modifier,
         contentAlignment = Alignment.Center,
     ) {
-        LoadingIndicator(modifier = Modifier.size(40.dp))
+        ZeroLoader(modifier = Modifier.size(40.dp))
     }
 }
 

@@ -46,10 +46,13 @@ fun ScreenBackground(
     // Os outros temas trazem o próprio fundo. No Zero, quem escolheu um fundo do Início fica com ele.
     val skin = LocalZeroSkin.current
     if (skin != null && (skin != ZeroSkin.ZERO || homeBackground.style == HomeBackgroundStyle.OFF)) {
-        val isPlaying = LocalPlayerConnection.current?.isPlaying?.collectAsStateWithLifecycle()?.value == true
+        val connection = LocalPlayerConnection.current
+        val isPlaying = connection?.isPlaying?.collectAsStateWithLifecycle()?.value == true
+        val track = connection?.mediaMetadata?.collectAsStateWithLifecycle()?.value
         SkinBackdrop(
             skin = skin,
             isPlaying = isPlaying,
+            trackKey = track?.id,
             isHome = isHome && !isSplash,
             isSplash = isSplash,
             isObscured = isObscured,

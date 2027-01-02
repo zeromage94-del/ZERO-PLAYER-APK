@@ -94,6 +94,7 @@ import re.muwmix.yuma.ui.screens.audiolab.ListenToAudioTap
 import re.muwmix.yuma.ui.screens.settings.components.YumaSettingsScaffold
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.LocalYumaColors
+import re.muwmix.yuma.ui.theme.tabular
 import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.ui.theme.yumaGlassCard
 import re.muwmix.yuma.ui.theme.zeroPillShape
@@ -324,7 +325,7 @@ private fun FadeOptions(
         )
         Text(
             text = stringResource(R.string.transition_duration_seconds, selectedInt),
-            style = MaterialTheme.typography.labelLarge,
+            style = MaterialTheme.typography.labelLarge.tabular(),
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.primary,
         )

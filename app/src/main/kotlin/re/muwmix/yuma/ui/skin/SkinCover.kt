@@ -45,6 +45,7 @@ import kotlin.math.sin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import re.muwmix.yuma.LocalAnimationsDisabled
+import re.muwmix.yuma.ui.motion.rememberSceneLap
 import re.muwmix.yuma.ui.scaffold.smoothstep
 import re.muwmix.yuma.ui.theme.ZeroPalette
 import re.muwmix.yuma.ui.theme.ZeroRadius
@@ -140,7 +141,7 @@ internal fun LedCoverOverlay(
             else -> reveal.snapTo(0f)
         }
     }
-    val lap = rememberSkinLap(running = running, lapMs = 3_600, restMs = 2_400)
+    val lap = rememberSceneLap(running = running, lapMs = 3_600, restMs = 2_400)
     val image = matrix ?: return
     Canvas(
         modifier

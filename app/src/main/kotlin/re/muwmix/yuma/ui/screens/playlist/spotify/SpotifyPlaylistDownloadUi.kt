@@ -61,6 +61,7 @@ import re.muwmix.yuma.download.PlaylistDownloadSnapshot
 import re.muwmix.yuma.download.PlaylistOfflineStatus
 import re.muwmix.yuma.download.TrackTransferState
 import re.muwmix.yuma.ui.theme.ZeroRadius
+import re.muwmix.yuma.ui.theme.tabular
 import re.muwmix.yuma.ui.theme.zeroPillShape
 import re.muwmix.yuma.utils.dataStore
 import re.muwmix.yuma.utils.getAsync
@@ -140,7 +141,7 @@ internal fun SpotifyPlaylistDownloadPanel(
                 }
                 Text(
                     text = "$pct%",
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.labelLarge.tabular(),
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
@@ -165,7 +166,7 @@ internal fun SpotifyPlaylistDownloadPanel(
                     if (snapshot.speedBytesPerSec > 0L) {
                         Text(
                             text = PlaylistDownloadProgressCalculator.formatSpeed(snapshot.speedBytesPerSec),
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelMedium.tabular(),
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
@@ -173,7 +174,7 @@ internal fun SpotifyPlaylistDownloadPanel(
                     if (snapshot.averageSpeedBytesPerSec > 0L && snapshot.averageSpeedBytesPerSec != snapshot.speedBytesPerSec) {
                         Text(
                             text = stringResource(R.string.playlist_download_average, PlaylistDownloadProgressCalculator.formatSpeed(snapshot.averageSpeedBytesPerSec)),
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelMedium.tabular(),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -185,14 +186,14 @@ internal fun SpotifyPlaylistDownloadPanel(
                         }
                         Text(
                             text = "${PlaylistDownloadProgressCalculator.formatBytes(snapshot.bytesTransferred)}$estTotal",
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelMedium.tabular(),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     if (etaText != null) {
                         Text(
                             text = stringResource(R.string.playlist_download_remaining, etaText),
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelMedium.tabular(),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }

@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import re.muwmix.yuma.R
 import re.muwmix.yuma.ui.haptics.rememberYumaHaptics
+import re.muwmix.yuma.ui.motion.enterOnChange
 import re.muwmix.yuma.ui.player.player_0.buttons.PlayerAction
 
 import re.muwmix.yuma.ui.component.LikeBurstState
@@ -116,7 +117,7 @@ fun PlayerMetadata(
                         shadow = SoftTextShadow
                     ),
                     maxLines = 1,
-                    modifier = Modifier,
+                    modifier = Modifier.enterOnChange(title),
                     isVisible = isVisible
                 )
             }
@@ -166,7 +167,7 @@ fun PlayerMetadata(
                         shadow = SoftTextShadow
                     ),
                     maxLines = 1,
-                    modifier = Modifier,
+                    modifier = Modifier.enterOnChange(title, from = 28.dp),
                     isVisible = isVisible
                 )
             }

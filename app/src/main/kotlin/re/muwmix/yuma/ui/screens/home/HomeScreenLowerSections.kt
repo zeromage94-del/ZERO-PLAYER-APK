@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,6 +29,7 @@ import re.muwmix.yuma.models.MediaMetadata
 import re.muwmix.yuma.playback.PlayerConnection
 import re.muwmix.yuma.ui.component.MenuState
 import androidx.compose.foundation.gestures.snapping.SnapLayoutInfoProvider
+import re.muwmix.yuma.ui.motion.ZeroLoader
 
 internal val HomeFeedMaxWidth = 1_200.dp
 /** Com os 48 dp do título, dá 24 dp de respiro acima do texto. */
@@ -173,7 +173,7 @@ internal fun LazyListScope.homeLoadingMoreItem(
                         .padding(32.dp)
                         .animateItem(),
             ) {
-                LoadingIndicator()
+                ZeroLoader()
             }
         }
     }

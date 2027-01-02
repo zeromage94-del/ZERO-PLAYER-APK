@@ -29,15 +29,20 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableFloatState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -63,6 +68,7 @@ import re.muwmix.yuma.ui.main.LocalPlayerConnection
 import re.muwmix.yuma.R
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import re.muwmix.yuma.ui.motion.DownloadGlyph
 import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
@@ -301,6 +307,7 @@ fun ItemFlacBadge(
             text = label,
             style =
                 MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = MaterialTheme.typography.labelMedium.fontFamily,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     lineHeight = 14.sp,
@@ -318,8 +325,21 @@ fun ItemDownloadBadge(
     percent: Float = -1f,
     modifier: Modifier = Modifier,
 ) {
+    // Só quem viu o download andar vê o visto ser riscado: numa lista já baixada ele nasce pronto.
+    val pending = remember { mutableStateOf(false) }
+    if (state == STATE_QUEUED || state == STATE_DOWNLOADING) SideEffect { pending.value = true }
     when (state) {
-        STATE_COMPLETED -> {
+        STATE_COMPLETED -> if (pending.value) {
+            var isDrawn by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) { isDrawn = true }
+            DownloadGlyph(
+                isDone = isDrawn,
+                isRunning = false,
+                tint = LocalContentColor.current,
+                modifier = modifier.padding(end = 2.dp),
+                size = 16.dp,
+            )
+        } else {
             Icon(
                 painter = painterResource(R.drawable.offline),
                 contentDescription = null,

@@ -20,7 +20,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -41,6 +40,7 @@ import re.muwmix.yuma.BuildConfig
 import re.muwmix.yuma.R
 import re.muwmix.yuma.constants.UpdateChannel
 import kotlin.math.roundToInt
+import re.muwmix.yuma.ui.motion.ZeroLoader
 import re.muwmix.yuma.ui.theme.zeroPillShape
 
 @Composable
@@ -48,7 +48,7 @@ internal fun UpdateCheckingDialog() {
     AlertDialog(
         onDismissRequest = {},
         icon = {
-            LoadingIndicator(
+            ZeroLoader(
                 modifier = Modifier.size(24.dp),
             )
         },

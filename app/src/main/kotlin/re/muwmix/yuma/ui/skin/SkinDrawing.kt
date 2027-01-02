@@ -13,54 +13,21 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import re.muwmix.yuma.ui.motion.drawFourPointStar
+import re.muwmix.yuma.ui.motion.drawSoftGlow
+import re.muwmix.yuma.ui.motion.envelope
 import re.muwmix.yuma.ui.theme.ZeroPalette
 
 /** Branco quente das estrelas, o mesmo do brilho da abertura. */
 internal val WarmStar = Color(0xFFFFECCB)
 private val ColdStar = Color(0xFFDCE7FF)
-
-/** Estrela de quatro pontas com raio 1. Desenhe com [drawFourPointStar], que escala sem refazer o caminho. */
-private val UnitStar =
-    Path().apply {
-        val waist = 0.1f
-        moveTo(0f, -1f)
-        quadraticTo(waist, -waist, 1f, 0f)
-        quadraticTo(waist, waist, 0f, 1f)
-        quadraticTo(-waist, waist, -1f, 0f)
-        quadraticTo(-waist, -waist, 0f, -1f)
-        close()
-    }
-
-internal fun DrawScope.drawFourPointStar(
-    center: Offset,
-    radius: Float,
-    color: Color,
-    alpha: Float = 1f,
-) {
-    translate(center.x, center.y) {
-        scale(radius, radius, pivot = Offset.Zero) {
-            drawPath(UnitStar, color, alpha = alpha)
-        }
-    }
-}
-
-/** Brilho em três discos. Um gradiente por estrela e por quadro criaria objetos demais durante a música. */
-internal fun DrawScope.drawSoftGlow(
-    center: Offset,
-    radius: Float,
-    color: Color,
-    alpha: Float,
-) {
-    drawCircle(color, radius, center, alpha = alpha * 0.18f)
-    drawCircle(color, radius * 0.66f, center, alpha = alpha * 0.26f)
-    drawCircle(color, radius * 0.38f, center, alpha = alpha * 0.4f)
-}
 
 /** Estrelas que não piscam, agrupadas por brilho e tamanho para sair em poucas chamadas. */
 internal class StarBatch(
@@ -190,32 +157,111 @@ internal fun DrawScope.drawSlash(
     drawPath(path, brush)
 }
 
-/** Sol encoberto: luz em volta, disco preto e a borda fina acesa. */
-internal fun DrawScope.drawCorona(
-    center: Offset,
-    radius: Float,
-    palette: ZeroPalette,
+/** A faixa inclinada pronta para ser recortada, com a medida da tela. */
+internal fun slashPath(
+    size: Size,
+    left: Float,
+    width: Float,
+): Path {
+    val lean = size.height * SLASH_LEAN
+    return Path().apply {
+        moveTo(left, 0f)
+        lineTo(left + width, 0f)
+        lineTo(left + width - lean, size.height)
+        lineTo(left - lean, size.height)
+        close()
+    }
+}
+
+/** Pulso de luz que desce por uma faixa. [pulse] é um degradê de altura [reach] preparado fora do quadro. */
+internal fun DrawScope.drawSlashPulse(
+    slash: Path,
+    pulse: Brush,
+    reach: Float,
+    lap: Float,
     alpha: Float,
 ) {
-    if (alpha <= 0f) return
-    CoronaGlows.forEach { (reach, strength) ->
-        val outer = radius * reach
-        val edge = radius * 0.96f / outer
-        drawCircle(
-            brush =
+    if (lap <= 0f || alpha <= 0f) return
+    clipPath(slash) {
+        translate(top = -reach + (size.height * 0.46f + reach) * lap) {
+            drawRect(pulse, topLeft = Offset.Zero, size = Size(size.width * 1.4f, reach), alpha = alpha * envelope(lap))
+        }
+    }
+}
+
+/** Troca de música no Overclock: duas lâminas atravessam a tela de uma ponta à outra. */
+internal fun DrawScope.drawSlashSweep(
+    sweep: Float,
+    palette: ZeroPalette,
+) {
+    if (sweep <= 0f) return
+    val eased = 1f - (1f - sweep) * (1f - sweep)
+    val lean = size.height * SLASH_LEAN
+    val left = -size.width * 0.5f + (size.width * 1.9f + lean) * eased
+    val alpha = envelope(sweep)
+    drawSlash(left = left, width = size.width * 0.3f, color = palette.surface4.copy(alpha = 0.55f * alpha))
+    drawSlash(left = left + size.width * 0.34f, width = 4.dp.toPx(), color = palette.gold.copy(alpha = alpha))
+}
+
+/** Estrela cadente: entra por cima, à direita, e some antes do meio da tela. */
+internal fun DrawScope.drawShootingStar(
+    lap: Float,
+    seed: Int,
+    alpha: Float,
+) {
+    val flight = (lap - 0.42f) / 0.16f
+    if (flight <= 0f || flight >= 1f) return
+    val from = Offset(size.width * (0.62f + 0.3f * ((seed * 37) % 10) / 10f), size.height * (0.03f + 0.12f * ((seed * 53) % 10) / 10f))
+    val path = Offset(-size.width * 0.52f, size.height * 0.15f)
+    val head = from + path * flight
+    val tail = from + path * (flight - 0.28f).coerceAtLeast(0f)
+    val shown = alpha * envelope(flight)
+    val middle = (head + tail) / 2f
+    drawLine(WarmStar, tail, head, 1.dp.toPx(), StrokeCap.Round, alpha = shown * 0.35f)
+    drawLine(WarmStar, middle, head, 1.8.dp.toPx(), StrokeCap.Round, alpha = shown * 0.7f)
+    drawFourPointStar(head, 5.dp.toPx(), WarmStar, alpha = shown)
+}
+
+/** Sol encoberto: luz em volta, disco preto e a borda fina acesa. Os degradês são feitos uma vez por tamanho. */
+internal class Corona(
+    // Não se chama `center`: dentro do desenho esse nome é o meio da tela.
+    private val sun: Offset,
+    private val radius: Float,
+    private val palette: ZeroPalette,
+) {
+    private val glows =
+        CoronaGlows.map { (reach, strength) ->
+            val outer = radius * reach
+            outer to
                 Brush.radialGradient(
                     0f to Color.Transparent,
-                    edge to palette.gold.copy(alpha = strength * alpha),
+                    radius * 0.96f / outer to palette.gold.copy(alpha = strength),
                     1f to Color.Transparent,
-                    center = center,
+                    center = sun,
                     radius = outer,
-                ),
-            radius = outer,
-            center = center,
-        )
+                )
+        }
+
+    /** [breath] abre a luz de leve, e [diamond], de 0 a 1, é o clarão na borda quando a música começa. */
+    fun draw(
+        scope: DrawScope,
+        alpha: Float,
+        breath: Float = 0f,
+        diamond: Float = 0f,
+    ) = with(scope) {
+        if (alpha <= 0f) return@with
+        val flare = envelope(diamond)
+        scale(1f + 0.05f * breath + 0.08f * flare, pivot = sun) {
+            glows.forEach { (outer, brush) -> drawCircle(brush, outer, sun, alpha = (alpha * (0.82f + 0.18f * breath + 0.3f * flare)).coerceAtMost(1f)) }
+        }
+        drawCircle(Color.Black, radius, sun, alpha = alpha)
+        drawCircle(palette.goldStrong, radius, sun, alpha = 0.9f * alpha, style = Stroke(1.4.dp.toPx()))
+        if (flare > 0f) {
+            val point = sun + Offset(-0.77f, 0.64f) * radius
+            drawSoftGlow(point, radius * 0.5f * flare, palette.goldStrong, alpha = flare * alpha)
+            drawFourPointStar(point, radius * 0.62f * flare, palette.text, alpha = flare * alpha)
+        }
     }
-    drawCircle(Color.Black, radius, center, alpha = alpha)
-    drawCircle(palette.goldStrong, radius, center, alpha = 0.9f * alpha, style = Stroke(1.4.dp.toPx()))
 }
 
 /** Contorno para formas que mudam a cada quadro, como a capa a caminho do player. */

@@ -49,6 +49,7 @@ import re.muwmix.yuma.constants.HomeBackgroundParallaxEnabledKey
 import re.muwmix.yuma.constants.HomeBackgroundParallaxStrengthKey
 import re.muwmix.yuma.constants.HomeBackgroundStyle
 import re.muwmix.yuma.constants.HomeBackgroundStyleKey
+import re.muwmix.yuma.constants.LiveScenesKey
 import re.muwmix.yuma.constants.RandomHomeBackgroundOnStartupKey
 import re.muwmix.yuma.ui.component.PreferenceGroup
 import re.muwmix.yuma.ui.component.SwitchPreference
@@ -85,6 +86,7 @@ fun GraphicsSettings(navController: NavController) {
     val (forceHighRefreshRate, onForceHighRefreshRateChange) = rememberPreference(ForceHighRefreshRateKey, defaultValue = false)
     val (disablePlayerCoverAnimations, onDisablePlayerCoverAnimationsChange) = rememberPreference(DisablePlayerCoverAnimationsKey, defaultValue = false)
     val (disableAnimations, onDisableAnimationsChange) = rememberPreference(DisableAnimationsKey, defaultValue = defaultDisableAnimations)
+    val (liveScenes, onLiveScenesChange) = rememberPreference(LiveScenesKey, defaultValue = true)
 
     val supportedHighestFps = rememberSupportedHighestFps()
     val isHighRefreshRateSupported = supportedHighestFps > GraphicsContract.HIGH_REFRESH_RATE_THRESHOLD_FPS
@@ -102,6 +104,7 @@ fun GraphicsSettings(navController: NavController) {
         supportedHighestFps = supportedHighestFps,
         disablePlayerCoverAnimations = disablePlayerCoverAnimations,
         disableAnimations = disableAnimations,
+        liveScenes = liveScenes,
     )
 
     val actions = remember(navController) {
@@ -118,6 +121,7 @@ fun GraphicsSettings(navController: NavController) {
             onForceHighRefreshRateChange = onForceHighRefreshRateChange,
             onDisablePlayerCoverAnimationsChange = onDisablePlayerCoverAnimationsChange,
             onDisableAnimationsChange = onDisableAnimationsChange,
+            onLiveScenesChange = onLiveScenesChange,
         )
     }
 
@@ -242,6 +246,16 @@ internal fun GraphicsSettingsScreen(
                         icon = { Icon(painterResource(R.drawable.animation), null, modifier = Modifier.size(24.dp)) },
                         checked = state.disableAnimations,
                         onCheckedChange = actions.onDisableAnimationsChange,
+                    )
+                }
+                item {
+                    SwitchPreference(
+                        title = { Text(stringResource(R.string.live_scenes)) },
+                        description = stringResource(R.string.live_scenes_desc),
+                        icon = { Icon(painterResource(R.drawable.animation), null, modifier = Modifier.size(24.dp)) },
+                        checked = state.liveScenes && !state.disableAnimations,
+                        onCheckedChange = actions.onLiveScenesChange,
+                        isEnabled = !state.disableAnimations,
                     )
                 }
                 item {

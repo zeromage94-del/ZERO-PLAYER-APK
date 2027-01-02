@@ -354,6 +354,8 @@
     <string name="sort_order_descending">Descendente</string>
     <string name="disable_animations">Desactivar animaciones</string>
     <string name="disable_animations_desc">Desactiva la mayoría de las animaciones de las aplicaciones. Recomendado para dispositivos de gama baja</string>
+    <string name="live_scenes">Escenas vivas</string>
+    <string name="live_scenes_desc">El fondo del tema, la luz de la portada y las pantallas vacías se mueven solos</string>
     <string name="tap_to_activate_equalizer">Toca para activar el ecualizador</string>
     <string name="updates_subtitle_stable">Versiones estables y notas de la versión</string>
     <string name="updates_subtitle_nightly">Compilaciones Nightly y últimas modificaciones de desarrollo</string>

@@ -32,6 +32,7 @@ val PureBlackKey = booleanPreferencesKey("pureBlack")
 const val DefaultDynamicTheme = false
 const val DefaultCustomThemeColor = "zero"
 val DisableAnimationsKey = booleanPreferencesKey("disableAnimations")
+val LiveScenesKey = booleanPreferencesKey("liveScenes")
 val DetectCopiedLinksKey = booleanPreferencesKey("detectCopiedLinks")
 val DisablePlayerCoverAnimationsKey = booleanPreferencesKey("disablePlayerCoverAnimations")
 val MarqueeEnabledKey = booleanPreferencesKey("marqueeEnabled")

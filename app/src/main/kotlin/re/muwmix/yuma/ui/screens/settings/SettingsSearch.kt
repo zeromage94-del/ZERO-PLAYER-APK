@@ -143,6 +143,7 @@ internal val SettingsSearchIndex: List<SettingsSearchScreen> =
                     R.string.home_background_parallax,
                     R.string.force_high_refresh_rate,
                     R.string.disable_animations,
+                    R.string.live_scenes,
                     R.string.disable_player_cover_animations,
                 ),
         ),

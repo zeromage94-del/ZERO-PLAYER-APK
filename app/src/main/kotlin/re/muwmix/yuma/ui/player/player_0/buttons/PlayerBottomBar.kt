@@ -1,6 +1,7 @@
 package re.muwmix.yuma.ui.player.player_0.buttons
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -15,11 +16,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -30,6 +33,7 @@ import androidx.compose.ui.unit.sp
 import re.muwmix.yuma.R
 import re.muwmix.yuma.download.DownloadedTracks
 import re.muwmix.yuma.ui.main.LocalDownloadedTracks
+import re.muwmix.yuma.ui.motion.DownloadGlyph
 import re.muwmix.yuma.ui.player.player_0.PlayerColors
 import re.muwmix.yuma.ui.state.PlayerUiState
 import re.muwmix.yuma.ui.state.SignalOrigin
@@ -97,6 +101,7 @@ fun PlayerBottomBar(
             showLabel = showLabels,
             enabled = enabled,
             isActive = isDownloaded,
+            icon = { color -> DownloadGlyph(isDone = isDownloaded, isRunning = false, tint = color) },
             onClick = onOpenDownload,
         )
         BottomBarItem(
@@ -149,6 +154,7 @@ private fun RowScope.BottomBarItem(
     onClick: () -> Unit,
     isActive: Boolean = false,
     contentDescription: String? = null,
+    icon: (@Composable (Color) -> Unit)? = null,
 ) {
     val color = if (isActive) PlayerColors.accent else PlayerColors.TextSecondary
     Column(
@@ -160,12 +166,17 @@ private fun RowScope.BottomBarItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
     ) {
-        Icon(
-            painter = painterResource(iconRes),
-            contentDescription = contentDescription ?: label.takeIf { !showLabel },
-            tint = color,
-            modifier = Modifier.size(24.dp),
-        )
+        val spoken = contentDescription ?: label.takeIf { !showLabel }
+        if (icon != null) {
+            Box(if (spoken != null) Modifier.semantics { this.contentDescription = spoken } else Modifier) { icon(color) }
+        } else {
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = spoken,
+                tint = color,
+                modifier = Modifier.size(24.dp),
+            )
+        }
         if (showLabel) {
             Text(
                 text = label,

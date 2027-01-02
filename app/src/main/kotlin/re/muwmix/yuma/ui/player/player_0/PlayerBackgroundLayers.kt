@@ -223,7 +223,7 @@ fun PlayerBackgroundLayers(
                     onDrawBehind { drawRect(brush = veil) }
                 },
         )
-        PlayerSkinLayer(skin = skin, palette = PlayerColors.Palette)
+        PlayerSkinLayer(skin = skin, palette = PlayerColors.Palette, isPlaying = state.isPlaying, trackKey = state.trackUrl)
 
         // Read while drawing: the queue changes it on every frame.
         val queueArtworkFade = remember {

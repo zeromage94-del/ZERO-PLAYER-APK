@@ -20,7 +20,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -47,6 +46,7 @@ import re.muwmix.yuma.onboarding.OnboardingPermissionAction
 import re.muwmix.yuma.onboarding.OnboardingScreenState
 import re.muwmix.yuma.onboarding.OnboardingUiState
 import re.muwmix.yuma.onboarding.OnboardingViewModel
+import re.muwmix.yuma.ui.motion.ZeroLoader
 import re.muwmix.yuma.ui.screens.onboarding.components.GlassBottomNavigation
 import re.muwmix.yuma.ui.screens.onboarding.components.OnboardingContentMaxWidth
 import re.muwmix.yuma.ui.screens.onboarding.pages.CustomizationPage
@@ -168,7 +168,7 @@ private fun LoadingContent(contentPadding: PaddingValues) {
                 .padding(contentPadding),
         contentAlignment = Alignment.Center,
     ) {
-        LoadingIndicator()
+        ZeroLoader()
     }
 }
 

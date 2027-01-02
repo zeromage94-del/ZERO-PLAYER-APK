@@ -44,7 +44,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -76,6 +75,7 @@ import re.muwmix.yuma.playlisttags.PlaylistTagEditorState
 import re.muwmix.yuma.playlisttags.PlaylistTagUiModel
 import re.muwmix.yuma.playlisttags.PlaylistTagsScreenState
 import re.muwmix.yuma.playlisttags.PlaylistTagsViewModel
+import re.muwmix.yuma.ui.motion.ZeroLoader
 import re.muwmix.yuma.ui.theme.zeroButtonShapes
 
 @Composable
@@ -530,7 +530,7 @@ private fun PlaylistTagsLoadingContent(modifier: Modifier = Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
     ) {
-        LoadingIndicator(modifier = Modifier.size(40.dp))
+        ZeroLoader(modifier = Modifier.size(40.dp))
         Text(
             text = stringResource(R.string.loading),
             style = MaterialTheme.typography.bodyMedium,

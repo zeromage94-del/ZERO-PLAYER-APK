@@ -53,6 +53,7 @@ import re.muwmix.yuma.LocalAnimationsDisabled
 import re.muwmix.yuma.R
 import re.muwmix.yuma.ui.haptics.LocalYumaHaptics
 import kotlin.math.abs
+import re.muwmix.yuma.ui.skin.CoverEdgeLight
 import re.muwmix.yuma.ui.skin.LedCoverOverlay
 import re.muwmix.yuma.ui.skin.coverShape
 import re.muwmix.yuma.ui.theme.LocalZeroSkin
@@ -348,6 +349,14 @@ fun PlayerCoverCard(
                     isShown = isCoverSettled,
                 )
             }
+        }
+        if (skin == ZeroSkin.ZERO) {
+            CoverEdgeLight(
+                color = PlayerColors.Palette.goldStrong,
+                running = isPlaying && isCoverSettled,
+                // Durante o arraste a capa sai de baixo da borda.
+                isShown = { carousel?.dragging != true },
+            )
         }
     }
 }

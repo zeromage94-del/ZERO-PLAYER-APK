@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -53,6 +52,7 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import re.muwmix.yuma.R
 import re.muwmix.yuma.constants.AppBarHeight
+import re.muwmix.yuma.ui.motion.ZeroLoader
 import re.muwmix.yuma.ui.scaffold.HeaderHazeBackdrop
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.LocalYumaColors
@@ -185,7 +185,7 @@ internal fun DialogStatusContent(
         verticalArrangement = Arrangement.Center,
     ) {
         if (!showRetry) {
-            LoadingIndicator(modifier = Modifier.size(40.dp))
+            ZeroLoader(modifier = Modifier.size(40.dp))
         }
         Text(
             text = message,

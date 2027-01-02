@@ -82,6 +82,7 @@ import re.muwmix.yuma.ui.settings.SettingsDimensions
 import re.muwmix.yuma.ui.theme.LocalYumaColors
 import re.muwmix.yuma.ui.theme.YumaSegmentPosition
 import re.muwmix.yuma.ui.theme.groupTitle
+import re.muwmix.yuma.ui.theme.tabular
 import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.ui.theme.yumaGlassCard
 import re.muwmix.yuma.ui.theme.yumaSegmentPosition
@@ -1045,7 +1046,7 @@ private fun StatPill(
     ) {
         Text(
             text = count.toString(),
-            style = MaterialTheme.typography.labelLarge,
+            style = MaterialTheme.typography.labelLarge.tabular(),
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary,
         )

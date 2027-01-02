@@ -67,6 +67,7 @@ import re.muwmix.yuma.constants.AppBarHeight
 import re.muwmix.yuma.ui.component.quality.AudioQuality
 import re.muwmix.yuma.ui.component.quality.ZeroQualityBadge
 import re.muwmix.yuma.ui.component.rememberLargeCoverRequest
+import re.muwmix.yuma.ui.motion.DownloadGlyph
 import re.muwmix.yuma.ui.theme.ZeroRadius
 import re.muwmix.yuma.ui.theme.zeroPalette
 import re.muwmix.yuma.ui.theme.zeroPillShape
@@ -400,10 +401,11 @@ private fun CollectionDownloadButton(
                 modifier = Modifier.size(36.dp),
             )
         }
-        Icon(
-            painter = painterResource(if (download is CollectionDownload.Done) R.drawable.offline else R.drawable.download),
-            contentDescription = null,
-            modifier = Modifier.size(if (download is CollectionDownload.Running) 16.dp else 22.dp),
+        DownloadGlyph(
+            isDone = download is CollectionDownload.Done,
+            isRunning = download is CollectionDownload.Running,
+            tint = colors.onSurface,
+            size = if (download is CollectionDownload.Running) 16.dp else 22.dp,
         )
     }
 }

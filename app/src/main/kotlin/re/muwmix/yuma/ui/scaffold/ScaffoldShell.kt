@@ -66,11 +66,14 @@ import re.muwmix.yuma.ui.main.LocalOpenRoute
 import re.muwmix.yuma.ui.main.LocalPlayerConnection
 import re.muwmix.yuma.ui.main.LocalSnackbarHostState
 import re.muwmix.yuma.ui.main.LocalSyncUtils
+import re.muwmix.yuma.ui.motion.LocalLiveScenes
 import re.muwmix.yuma.ui.navigation.openRoute
 import re.muwmix.yuma.ui.player.host.PlayerOverlayHost
 import re.muwmix.yuma.ui.screens.Screens
 import re.muwmix.yuma.ui.settings.SettingsDimensions
+import re.muwmix.yuma.ui.skin.LocalThemeReveal
 import re.muwmix.yuma.ui.skin.ScrollPause
+import re.muwmix.yuma.ui.skin.ThemeReveal
 import re.muwmix.yuma.ui.skin.splashColors
 import re.muwmix.yuma.ui.system.SystemBarController
 import re.muwmix.yuma.ui.system.rememberBarScrollVisibility
@@ -82,7 +85,7 @@ import re.muwmix.yuma.ui.utils.LocalPlayerIsExpanded
 import re.muwmix.yuma.utils.SyncUtils
 
 @Composable
-fun ScaffoldShell(
+internal fun ScaffoldShell(
     activity: ComponentActivity,
     navController: NavHostController,
     database: MusicDatabase,
@@ -98,6 +101,8 @@ fun ScaffoldShell(
     playerExpansionFraction: () -> Float = { 0f },
     onExpansionFraction: (() -> Float) -> Unit,
     disableAnimations: Boolean,
+    liveScenes: Boolean,
+    themeReveal: ThemeReveal,
     marqueeEnabled: Boolean = true,
     splashEnabled: Boolean,
     useDarkTheme: Boolean,
@@ -190,6 +195,8 @@ fun ScaffoldShell(
             LocalYumaHaptics provides appState.yumaHaptics,
             LocalHapticFeedback provides appState.customHaptic,
             LocalAnimationsDisabled provides disableAnimations,
+            LocalLiveScenes provides liveScenes,
+            LocalThemeReveal provides themeReveal,
             LocalBlurDisabled provides (scaffoldHazeState.effectiveHazeState == null),
             LocalMarqueeEnabled provides isMarqueeRunning,
             LocalHomeBackgroundStyle provides HomeBackgroundSettings(homeBackgroundStyle, homeBackgroundParallaxEnabled, homeBackgroundParallaxStrength, homeBackgroundBrightness),

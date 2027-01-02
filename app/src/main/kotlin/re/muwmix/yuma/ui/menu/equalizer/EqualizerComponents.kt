@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import re.muwmix.yuma.R
 import kotlin.math.abs
 import re.muwmix.yuma.ui.component.YumaSwitch
+import re.muwmix.yuma.ui.theme.tabular
 import re.muwmix.yuma.ui.theme.zeroShape
 
 @Composable
@@ -142,7 +143,7 @@ internal fun EqBandSliderRow(
             ) {
                 Text(
                     text = valueLabel,
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.labelLarge.tabular(),
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                 )
@@ -213,7 +214,7 @@ internal fun EqToggleSliderRow(
             ) {
                 Text(
                     text = formatValue(value),
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.labelLarge.tabular(),
                     fontWeight = FontWeight.SemiBold,
                     textAlign = TextAlign.End,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
