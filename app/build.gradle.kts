@@ -43,8 +43,8 @@ android {
     applicationId = "com.zeromage.zeroplayer"
         minSdk = 26
         targetSdk = 37
-        versionCode = 121
-        versionName = "2.0.92"
+        versionCode = 122
+        versionName = "2.0.93"
 
         androidResources {
             localeFilters += listOf("en", "pt-rBR", "it", "in-rID", "ru", "es", "ja", "fr", "vi", "ko", "de-rDE")

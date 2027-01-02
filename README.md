@@ -8,7 +8,7 @@
 
   <p>
     <strong>A hybrid audiophile music client for Android focused on real 24-bit Hi-Res FLAC playback, lossless downloads, and dual YouTube Music + Spotify catalog integration.</strong><br>
-    <em>Current release: <strong>v2.0.92</strong> (<code>versionCode 121</code>) • Qobuz &amp; Community FLAC Downloads + YouTube Music (Opus/AAC) + Spotify Playlist Conversion + 24-bit Pure Audio + Car Mode + Gemini / OpenRouter Free AI.</em>
+    <em>Current release: <strong>v2.0.93</strong> (<code>versionCode 122</code>) • Qobuz &amp; Community FLAC Downloads + YouTube Music (Opus/AAC) + Spotify Playlist Conversion + 24-bit Pure Audio + Car Mode + Gemini / OpenRouter Free AI.</em>
   </p>
 
   <p>

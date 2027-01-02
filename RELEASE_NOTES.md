@@ -3,6 +3,24 @@
 Uma seção `## X.Y.Z` por versão, a mais nova primeiro. A Release usa a seção da versão do
 `app/build.gradle.kts` como "Novidades desta versão" e as seguintes como "Da versão X.Y.Z".
 
+## 2.0.93
+- **Faixas que não ficam mais travadas, e FLAC que volta sozinho depois da verificação:**
+  - Ao abrir o app depois de um tempo parado, a música podia ficar cerca de 30 segundos sem tocar e voltar em Opus com "FLAC indisponível". Agora ela espera poucos segundos pela verificação do Monochrome e começa a tocar.
+  - Se você concluir a verificação depois, a resposta é aproveitada e a música atual volta para FLAC sozinha, no mesmo ponto.
+  - Pular para outro ponto de uma música que já toca em Opus não para mais para procurar o FLAC de novo.
+  - Uma falha passageira do servidor não marca mais a música como "não existe em FLAC".
+- **Novidades:**
+  - **Busca nos ajustes:** digite "wi-fi", "letra" ou "equalizador" e vá direto para a tela certa.
+  - **Backup automático semanal:** escolha uma pasta e o app guarda nela a biblioteca e as configurações toda semana, com as 4 últimas cópias. Vem desligado e não inclui as contas.
+  - **Botão de tocar e pausar nas Configurações rápidas** do Android: adicione o bloco "Zero Player" ao painel.
+- **Mais leve:**
+  - O app baixa 13 MB a menos: o dicionário de letras em japonês saiu da instalação e só é baixado na primeira letra que precisar dele.
+  - As telas Conta e Sobre se redesenham menos da metade das vezes quando paradas, e as capas ocupam menos memória.
+- **Mais fácil de ler e de usar:**
+  - A porcentagem do download aparece ao lado do círculo, em tamanho legível.
+  - Listas vazias dizem "Nenhuma música", e o texto de créditos em Sobre tem mais contraste.
+  - O leitor de tela anuncia botões, chaves ligadas ou desligadas e a opção escolhida nas listas.
+
 ## 2.0.92
 - **Segurança, privacidade e atualizações mais confiáveis:**
   - Cookies de conta do YouTube/Google não são mais enviados para extratores externos; segredos de logs (`X-API-Key`, assinaturas, cookies e PO tokens) agora são mascarados automaticamente.

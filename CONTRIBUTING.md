@@ -8,7 +8,7 @@ Thanks for considering contributing to **Zero Player** (`zeromage94-del/ZERO-PLA
 
 ## 💻 Code Contributions
 1. Fork the repository and create a branch from `main` (e.g., `feat/audio-profile` or `fix/scoped-storage-delete`).
-2. Respect the project's core boundaries and architecture (**15 active Gradle modules** defined in `settings.gradle.kts`, Compose + UDF, Hilt DI, Room `v43`, current release `v2.0.92` / `versionCode 121`):
+2. Respect the project's core boundaries and architecture (**15 active Gradle modules** defined in `settings.gradle.kts`, Compose + UDF, Hilt DI, Room `v43`, current release `v2.0.93` / `versionCode 122`):
    - Preserve real **FLAC** downloads (Qobuz & Community Lossless) and always keep **YouTube Music (Opus/AAC)** visible and functional.
    - Keep **Pure Audio / 24-bit Hi-Res** faithful to the original source when DSP effects are off.
    - Keep AI features strictly on **Google Gemini** and **OpenRouter Free** with the user's own API key (never reintroduce removed integrations/features such as Discord, Last.fm, ListenBrainz, Tidal, Shazam, Canvas, Together, Addons, Stage, AOD, SponsorBlock, Alarm, Karaoke/LiteRT, Recap, Android LAN Sync, or MP3 320).

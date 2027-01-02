@@ -1,12 +1,12 @@
 # Zero Player Privacy Notice
 
-Last updated: 2026-12-31 (v2.0.92)
+Last updated: 2027-01-02 (v2.0.93)
 
 ## Scope
 
 This notice covers the Android **Zero Player** app in this repository (`zeromage94-del/ZERO-PLAYER-APK`). It explains what the app stores on your device, what it can send to external services when you use specific features, and what Android permissions it requests.
 
-This notice is based on the current source code and build configuration (`v2.0.92`, `versionCode 121`). It does not replace the privacy terms of YouTube or YouTube Music, Spotify, Qobuz, Monochrome, Google Translate, Google Gemini, OpenRouter, GitHub, or the active lyrics providers (LRCLIB, Unison, YouLyPlus).
+This notice is based on the current source code and build configuration (`v2.0.93`, `versionCode 122`). It does not replace the privacy terms of YouTube or YouTube Music, Spotify, Qobuz, Monochrome, Google Translate, Google Gemini, OpenRouter, GitHub, or the active lyrics providers (LRCLIB, Unison, YouLyPlus).
 
 ## Privacy Summary
 
@@ -48,6 +48,7 @@ Zero Player does not silently forward your data to unrelated services. It only c
 | Google Gemini / OpenRouter Free (optional AI) | Lyrics lines or track metadata and your user-provided API key over HTTPS | Only when you configure a Gemini or OpenRouter Free key and trigger AI lyrics translation or playlist/mix features |
 | AutoEQ (bundled offline catalog) | No network requests required for built-in profiles (8,850+ headphone measurements bundled locally; optional user `.txt` import stays on device) | Only when you explicitly apply or import an AutoEQ profile |
 | Android Speech Recognition (optional Car Mode) | Voice command audio processed by Android's `SpeechRecognizer` (on-device when available, or your configured system speech service) | Only while Car Mode hands-free voice listening or Google Voice is explicitly active |
+| Japanese dictionary (Maven Central, `repo1.maven.org`) | A plain file download; no account, lyric or track data is sent | The first time Japanese lyrics are romanized (never in low data mode) |
 | GitHub releases | Update-check requests and cached release metadata | When the app checks for new versions |
 
 ## Android Permissions
@@ -77,6 +78,7 @@ Zero Player configures `app/src/main/res/xml/backup_rules.xml` and `app/src/main
 
 - Excluded: `datastore/settings.preferences_pb`, all `sharedpref`, `queue.bin`, `queue_v2.json`, `./exoplayer`, `./download`, and `exoplayer_internal.db`.
 - Manual backup export creates a user-managed archive only upon explicit user action.
+- The optional weekly automatic backup is off by default. When you turn it on and choose a folder, it writes an unencrypted copy of your library and settings there, without accounts or tokens, and keeps the 4 latest copies.
 
 Unless removed, app data remains on your device until:
 - you clear app storage in system settings,
@@ -107,3 +109,4 @@ For questions or corrections, use the project repository and issue tracker:
 | Streaming and FLAC downloads | Media3 ExoPlayer with FFmpeg 24-bit software FLAC decoding, `PrecisionSink`, multi-source resolving (Qobuz / Community Lossless FLAC + YouTube Music Opus/AAC), and Scoped Storage / MediaStore downloads. | `app/src/main/kotlin/re/muwmix/yuma/playback/`, `app/src/main/kotlin/re/muwmix/yuma/download/`, `flaccore/` |
 | Spotify Integration | Catalog browsing, library synchronization, and playlist conversion to FLAC or YouTube Music. | `spotifycore/`, `app/src/main/kotlin/re/muwmix/yuma/spotify/` |
 | Manual backup export | Backs up local Room database and settings into a single user-managed archive on demand. | `app/src/main/kotlin/re/muwmix/yuma/storage/BackupRestoreViewModel.kt` |
+| Weekly automatic backup | Optional copy of the local Room database and settings in a user-chosen folder; account data is never included. | `app/src/main/kotlin/re/muwmix/yuma/storage/AutoBackup.kt` |

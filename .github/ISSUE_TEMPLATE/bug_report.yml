@@ -42,7 +42,7 @@ body:
     attributes:
       label: Zero Player version & build
       description: Found in Settings -> About, or commit hash / APK name.
-      placeholder: "Example: 2.0.92, commit c09ded0, or v2.0.92-Canary"
+      placeholder: "Example: 2.0.93, commit c09ded0, or v2.0.93-Canary"
     validations:
       required: true
 

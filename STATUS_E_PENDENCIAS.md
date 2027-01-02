@@ -1,6 +1,6 @@
 # ZERO PLAYER (Android): status e pendências
 
-Atualizado em 31/12/2026. Branch `code_quality_and_performance`, versão 2.0.92 (versionCode 121).
+Atualizado em 02/01/2027. Branch `main`, versão 2.0.93 (versionCode 122).
 O que mudou em cada versão está em `RELEASE_NOTES.md`. A seção 4 guarda o histórico até a 1.4.8.
 
 ## 0. Evolução recente: versões 2.0.58 a 2.0.68 (versionCode 87–97)
@@ -17,6 +17,24 @@ Resumo consolidado (detalhes completos por versão em `RELEASE_NOTES.md`):
   - `CarVoiceMusicFilter` bloqueia podcasts, episódios com data no artista, programas em alfabetos não-latinos em buscas latinas, comentários/reações e edições `slowed` não solicitadas, priorizando downloads offline FLAC e playlists salvas.
   - Streaming leve do YouTube (~128 kbps) no Modo Carro ativo por padrão (faixas baixadas continuam 100% offline FLAC), pausa de letras em segundo plano no Modo Carro, janelas maiores no wake-word e debounce de 750 ms nos widgets Glance.
   - Verificação local da `v2.0.68`: **1.485 testes unitários passando (0 falhas)**, `:app:lintGmsMobileUniversalDebug` limpo e `:app:assembleGmsMobileUniversalRelease` (53,94 MB) compilado; Release `v2.0.68` publicada no GitHub Releases com os 4 APKs assinados.
+
+## 0.17 Versão 2.0.93 (versionCode 122): faixas travadas, retorno ao FLAC, busca nos ajustes, backup semanal e APK menor (02/01/2027)
+
+- **Faixas travadas e FLAC que virava Opus:** a sessão do Monochrome vencia, o app abria a verificação do site, mas a busca desistia em 15 s, caía para o YouTube Music e repetia a espera na mesma faixa (31 s medidos no S25+).
+  - `CommunityLosslessSource` renova a sessão em escopo próprio, espera no máximo 6 s ao tocar e descansa 5 min depois de uma renovação recusada; sem resposta de nenhum servidor, lança `UNANSWERED` em vez de gravar "não existe".
+  - `FlacFallbackUpgrade` troca a faixa atual para FLAC, no mesmo ponto, quando a sessão é renovada depois.
+  - `MusicServicePlayback` mantém o YouTube Music ao saltar de posição numa faixa que já começou nele. `QbdlxQobuzSource` trata falha passageira como `RETRY_LATER`.
+- **Novidades:** busca nos ajustes (`SettingsSearch`), backup automático semanal da biblioteca e das configurações numa pasta do usuário, sem contas (`AutoBackup`, desligado por padrão), bloco de tocar/pausar nas Configurações rápidas (`PlaybackTileService`).
+- **Mais leve:** dicionário de japonês do kuromoji fora do APK e baixado na primeira letra que precisa dele, com SHA-256 conferido (`JapaneseDictionary`); fim das buscas repetidas na Biblioteca; anéis da Conta e cartão Sobre a cerca de 30 quadros por segundo; capas de lista no tamanho da linha; código e arquivos mortos removidos.
+- **Leitura e acessibilidade:** papéis de botão, chave e opção para o TalkBack; porcentagem do download ao lado do anel; "Nenhuma música" em listas vazias; contraste dos créditos em Sobre.
+- **Verificação local:** **1.933 testes unitários (0 falhas, 26 pulados)**: `:spotifycore` 95, `:core:innertube` 37, `:flaccore` 179, `:database` 34, `:designsystem` 32, `:app` 1.556. `:app:lintGmsMobileUniversalDebug` com 0 erros e 381 avisos. `:app:assembleGmsMobileUniversalRelease` com R8: 43,09 MB (o APK universal da 2.0.92 tem 56,81 MB).
+- **Conferido no Galaxy S25+ (app debug):** com a sessão vencida, a faixa ficou pronta em 7,8 s (antes, 31 s) e as seguintes em cerca de 1 s, sem nova verificação; salto em faixa Opus sem nova busca de FLAC; busca nos ajustes; backup gravado, com banco íntegro e sem dados de conta; bloco tocando e pausando; dicionário baixado e letra japonesa romanizada; contraste em Sobre.
+- **Não testado / Limitações conhecidas:**
+  - A volta automática para FLAC com a sessão renovada só tem testes unitários: a verificação do site exige o toque do usuário. Downloads FLAC e a porcentagem do download também não foram conferidos no aparelho.
+  - O APK Release (R8) foi compilado, mas não foi aberto em aparelho antes deste commit: os testes no S25+ usaram o app debug.
+  - Sem testes de TalkBack por voz, Android Auto, TV, DAC USB e fone Bluetooth nesta versão.
+  - O dicionário de japonês precisa de internet na primeira vez e não é baixado no modo de economia de dados.
+  - Um resultado da busca abre a tela do ajuste, sem rolar até a opção.
 
 ## 0.16 Versão 2.0.92 (versionCode 121): auditoria completa de segurança, áudio/DSP, 120 Hz/Room v43 e polimento Áudio Puro (31/12/2026)
 
