@@ -67,13 +67,22 @@ import java.io.InterruptedIOException
 internal fun MusicService.isCarLightweightStreamingActive(): Boolean =
     CarMode.isOpen.value && dataStore.get(CarLightweightStreamingKey, true)
 
-private fun isCompleteInDownloadCache(
+internal fun isCompleteInDownloadCache(
     cache: Cache,
     key: String,
 ): Boolean {
     val contentLength = androidx.media3.datasource.cache.ContentMetadata.getContentLength(cache.getContentMetadata(key))
     return contentLength > 0L && cache.isCached(key, 0L, contentLength)
 }
+
+/**
+ * O player reabre a mesma faixa no meio do arquivo (ao pular para outro ponto, por exemplo). Se ela começou
+ * pelo YouTube, continua por ele: procurar o FLAC de novo pararia a música, e os bytes seriam de outro arquivo.
+ */
+private fun MusicService.continuesYouTubeStream(
+    dataSpec: DataSpec,
+    mediaId: String,
+): Boolean = dataSpec.position > 0L && actualPlaybackSources.value[mediaId] == PlaybackSource.YT_MUSIC
 
 internal fun MusicService.resolvePlaybackDataSpec(
     dataSpec: DataSpec,
@@ -158,6 +167,7 @@ internal fun MusicService.resolvePlaybackDataSpec(
         var triedPrimarySpotifyDirect = false
         if (
             !skipPrimaryFlac &&
+            !continuesYouTubeStream(dataSpec, SpotifyPlaceholders.streamIdFor(mediaId)) &&
             currentPlaybackSource == PlaybackSource.FLAC &&
             preferredStreamClient != PlayerStreamClient.ARCHIVETUNE_EXTRACTOR &&
             !bypassPrimarySpotify
@@ -268,7 +278,8 @@ internal fun MusicService.resolvePlaybackDataSpec(
     Timber.tag("PlaybackTiming").i("[$mediaId] START resolvePlaybackDataSpec (allowCache=$allowCacheShortCircuit)")
 
     val authFingerprint = YouTube.currentPlaybackAuthState().fingerprint
-    val currentSource = currentPlaybackSource
+    val currentSource =
+        if (continuesYouTubeStream(dataSpec, mediaId)) PlaybackSource.YT_MUSIC else currentPlaybackSource
 
     val memProbeStart = android.os.SystemClock.elapsedRealtime()
     val memoryUrl = resolveFromMemoryUrlPolicy(

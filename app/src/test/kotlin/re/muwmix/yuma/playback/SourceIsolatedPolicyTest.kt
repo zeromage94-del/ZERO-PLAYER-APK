@@ -363,6 +363,39 @@ class SourceIsolatedPolicyTest {
         assertEquals("${mediaId}_YT_MUSIC", savedYt?.id)
     }
 
+    private fun resolveFromPosition(
+        position: Long,
+        startedOn: PlaybackSource?,
+    ) {
+        every { service.connectivityManager } returns mockk(relaxed = true)
+        every { service.currentPlaybackSource } returns PlaybackSource.FLAC
+        every { service.audioNormalizationFactorCache } returns ConcurrentHashMap()
+        every { service.actualPlaybackSources } returns
+            kotlinx.coroutines.flow.MutableStateFlow(listOfNotNull(startedOn?.let { mediaId to it }).toMap())
+        listOf(downloadCache, playerCache).forEach { cache ->
+            every { cache.getContentMetadata(any()) } returns mockk { every { get(any<String>(), any<Long>()) } returns -1L }
+        }
+        every { service.resolveFlacPlaybackDataSpec(any(), mediaId, any(), any(), any(), any()) } returns null
+        every { service.resolveYtPlaybackResponse(mediaId, any(), any()) } returns createPlaybackData(contentLength = 3_500_000L, bitrate = 128_000)
+
+        val spec = DataSpec.Builder().setUri(mediaId.toUri()).setKey(mediaId).setPosition(position).build()
+        assertEquals(ytStreamCacheKey(mediaId), service.resolvePlaybackDataSpec(spec, allowCacheShortCircuit = false).key)
+    }
+
+    @Test
+    fun testTrackThatStartedOnYouTubeDoesNotSearchFlacAgainInTheMiddle() {
+        resolveFromPosition(position = 1_000_000L, startedOn = PlaybackSource.YT_MUSIC)
+
+        verify(exactly = 0) { service.resolveFlacPlaybackDataSpec(any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun testTrackOpenedFromTheStartSearchesFlacEvenAfterAFallback() {
+        resolveFromPosition(position = 0L, startedOn = PlaybackSource.YT_MUSIC)
+
+        verify(exactly = 1) { service.resolveFlacPlaybackDataSpec(any(), mediaId, any(), any(), any(), any()) }
+    }
+
     @Test
     fun testMemoryPlaybackPolicyMatchingItagHits() {
         StreamUrlCache.clearPlaybackAuthCaches()

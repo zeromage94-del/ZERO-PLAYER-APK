@@ -200,6 +200,19 @@ class FlacStreamRegistryTest {
     }
 
     @Test
+    fun `a source that did not answer is not stored in negative cache`() = runTest {
+        for (kind in listOf(LosslessLookupException.Kind.UNANSWERED, LosslessLookupException.Kind.RETRY_LATER)) {
+            val found = FlacStreamUrl("community_url", 0, origin = "community")
+            var answering = false
+            val registry = registryAnswering({ null }) { if (answering) found else fail(kind)() }
+
+            assertNull(registry.resolve(query, quality))
+            answering = true
+            assertEquals("$kind", found, registry.resolve(query, quality))
+        }
+    }
+
+    @Test
     fun `transient timeout is not stored in negative cache`() = runTest {
         var calls = 0
         val registry = FlacStreamRegistry(

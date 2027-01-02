@@ -29,6 +29,9 @@ enum class CommunityBackend(
 
 fun interface MonochromeWebCheck {
     suspend fun run(url: String, tokenField: String): String?
+
+    /** false = não dá para abrir a verificação agora (app fora da tela). */
+    fun canAsk(): Boolean = true
 }
 
 interface CommunityLosslessConfig {

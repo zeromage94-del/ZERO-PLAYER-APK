@@ -18,7 +18,7 @@ class MonochromeWebCheckImpl(
 
     override suspend fun run(url: String, tokenField: String): String? {
         if (!url.startsWith("https://")) return null
-        if (!isAppInForeground()) return null
+        if (!canAsk()) return null
         val deferred = CompletableDeferred<String?>()
         val started = CompletableDeferred<Unit>()
         MonochromeWebCheckActivity.begin(
@@ -46,7 +46,7 @@ class MonochromeWebCheckImpl(
         return result
     }
 
-    private fun isAppInForeground(): Boolean =
+    override fun canAsk(): Boolean =
         runCatching {
             val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return true
             val pkg = context.packageName

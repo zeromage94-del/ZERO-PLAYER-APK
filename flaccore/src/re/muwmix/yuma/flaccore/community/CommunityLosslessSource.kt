@@ -1,8 +1,12 @@
 package re.muwmix.yuma.flaccore.community
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -10,6 +14,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.serialization.json.Json
@@ -102,6 +107,22 @@ class CommunityLosslessSource(
     private var monochromeFailedChecks = 0
     @Volatile
     private var monochromeLastFailedAtMs = 0L
+    @Volatile
+    private var monochromeRenewalRefusedAtMs = 0L
+
+    /** Quanto a reprodução espera pela verificação do site antes de seguir sem FLAC. */
+    internal var monochromeStreamingCheckWaitMs: Long = MONOCHROME_STREAMING_CHECK_WAIT_MS
+
+    private class SessionCheck(val result: Deferred<String?>, val startedAtMs: Long)
+
+    /**
+     * A verificação depende de um toque da pessoa e pode demorar mais que a consulta que a abriu. Por isso
+     * vive neste escopo: se a consulta desistir, a resposta ainda vira uma sessão para a próxima.
+     */
+    private val sessionCheckScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    @Volatile
+    private var runningSessionCheck: SessionCheck? = null
+    internal val isCheckingSession: Boolean get() = runningSessionCheck?.result?.isActive == true
 
     /** Sessão que a rota nova não aceitou: não vale a pena perguntar de novo com ela. */
     @Volatile
@@ -126,6 +147,7 @@ class CommunityLosslessSource(
 
     suspend fun isEnabled(): Boolean = config.losslessEnabled() && config.enabled()
 
+    /** Como [resolveForDownload]: null só quando um servidor respondeu e a faixa não está lá. */
     suspend fun resolveImmediate(query: TrackQuery, requestedQuality: Int): CommunityResolvedStream? {
         if (!isEnabled()) return null
         return resolveInternal(query, requestedQuality, bypassRateLimit = true)
@@ -145,6 +167,7 @@ class CommunityLosslessSource(
         consecutiveFailures.clear()
         monochromeFailedChecks = 0
         monochromeLastFailedAtMs = 0L
+        monochromeRenewalRefusedAtMs = 0L
         invalidateMonochromeGrant(null)
     }
 
@@ -230,7 +253,7 @@ class CommunityLosslessSource(
             }
         }
         // Servidores comunitários caem com frequência: o app segue para a próxima fonte sem esperar por eles.
-        if (!bypassRateLimit && unanswered != null) {
+        if (unanswered != null) {
             throw LosslessLookupException(LosslessLookupException.Kind.UNANSWERED, unanswered)
         }
         return null
@@ -270,54 +293,83 @@ class CommunityLosslessSource(
         return token
     }
 
-    private suspend fun ensureMonochromeSession(forceRefresh: Boolean = false): String? {
-        if (!forceRefresh) {
-            // Sessão com folga > 30 min (mesma margem do cliente oficial monochrome-music/mobile): usa direto.
+    /**
+     * Sessão para usar agora. Sem uma válida, abre a verificação do site e espera por ela: até o fim no
+     * download, no máximo [monochromeStreamingCheckWaitMs] (contados da abertura) com [forStreaming].
+     */
+    internal suspend fun ensureMonochromeSession(forStreaming: Boolean): String? {
+        // Sessão com folga > 30 min (mesma margem do cliente oficial monochrome-music/mobile): usa direto.
+        activeMonochromeSession(MONOCHROME_SESSION_RENEW_MARGIN_SEC)?.let { return it }
+        val stillValid = activeMonochromeSession(MONOCHROME_SESSION_MIN_MARGIN_SEC)
+        // Sem webCheck disponível (ex.: teste/headless), usa enquanto ainda restar > 60s.
+        val check = monochromeWebCheck ?: return stillValid
+        val running = monochromeSessionMutex.withLock {
             activeMonochromeSession(MONOCHROME_SESSION_RENEW_MARGIN_SEC)?.let { return it }
-            // Sem webCheck disponível (ex.: teste/headless), usa enquanto ainda restar > 60s.
-            if (monochromeWebCheck == null) return activeMonochromeSession(MONOCHROME_SESSION_MIN_MARGIN_SEC)
+            runningSessionCheck?.takeIf { it.result.isActive }
+                ?: startSessionCheck(check, renewing = stillValid != null)
+                ?: return stillValid
         }
-        val fallbackStillValid = if (!forceRefresh) activeMonochromeSession(MONOCHROME_SESSION_MIN_MARGIN_SEC) else null
-        val check = monochromeWebCheck ?: return fallbackStillValid
-        return monochromeSessionMutex.withLock {
-            if (!forceRefresh) {
-                activeMonochromeSession(MONOCHROME_SESSION_RENEW_MARGIN_SEC)?.let { return@withLock it }
+        // A sessão atual ainda serve: a música não espera pela renovação.
+        if (stillValid != null) return stillValid
+        if (!forStreaming) return running.result.await()
+        val elapsedMs = (clockMs() - running.startedAtMs).coerceAtLeast(0L)
+        return withTimeoutOrNull((monochromeStreamingCheckWaitMs - elapsedMs).coerceAtLeast(0L)) { running.result.await() }
+    }
+
+    /** O servidor recusou [refused]: descarta só ela (outra consulta pode já ter salvo uma nova) e pede outra. */
+    private suspend fun renewRefusedSession(refused: String?, forStreaming: Boolean): String? {
+        if (config.monochromeSessionToken().trim() == refused.orEmpty().trim()) config.clearMonochromeSession()
+        return ensureMonochromeSession(forStreaming)
+    }
+
+    private fun startSessionCheck(check: MonochromeWebCheck, renewing: Boolean): SessionCheck? {
+        // Com o app em segundo plano não há a quem perguntar: não conta como recusa.
+        if (!check.canAsk()) {
+            logger.d("monochrome web check needs the app on screen")
+            return null
+        }
+        val now = clockMs()
+        val restMs =
+            if (renewing) {
+                MONOCHROME_RENEWAL_REST_MS
+            } else {
+                MONOCHROME_CHECK_REST_MS[monochromeFailedChecks.coerceAtMost(MONOCHROME_CHECK_REST_MS.lastIndex)]
             }
-            val stillValid = if (!forceRefresh) activeMonochromeSession(MONOCHROME_SESSION_MIN_MARGIN_SEC) else null
-            val restMs = MONOCHROME_CHECK_REST_MS[monochromeFailedChecks.coerceAtMost(MONOCHROME_CHECK_REST_MS.lastIndex)]
-            if (clockMs() - monochromeLastFailedAtMs < restMs) {
-                logger.d("monochrome web check resting (${restMs / 1000}s after $monochromeFailedChecks failures)")
-                return@withLock stillValid
+        if (now - (if (renewing) monochromeRenewalRefusedAtMs else monochromeLastFailedAtMs) < restMs) {
+            logger.d("monochrome web check resting (${restMs / 1000}s after $monochromeFailedChecks failures)")
+            return null
+        }
+        logger.i(if (renewing) "proactively renewing Monochrome session (<30m left)" else "starting Monochrome web check")
+        return SessionCheck(sessionCheckScope.async { runSessionCheck(check, renewing) }, now)
+            .also { runningSessionCheck = it }
+    }
+
+    private suspend fun runSessionCheck(check: MonochromeWebCheck, renewing: Boolean): String? {
+        val exchanged =
+            try {
+                check.run(MONOCHROME_CHALLENGE_URL, TURNSTILE_FIELD)
+                    ?.takeIf(String::isNotBlank)
+                    ?.let { exchangeMonochromeSession(httpClient, it, monochromeSessionEndpoint) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.w("monochrome web check failed: ${e.message}")
+                null
             }
-            logger.i(if (stillValid != null) "proactively renewing Monochrome session (<30m left)" else "starting Monochrome web check")
-            val challengeToken = check.run(MONOCHROME_CHALLENGE_URL, TURNSTILE_FIELD)
-            if (challengeToken.isNullOrBlank()) {
-                if (stillValid != null) {
-                    // Em segundo plano ou se o usuário fechou a renovação proativa, segue usando a sessão válida restante.
-                    monochromeLastFailedAtMs = clockMs()
-                    return@withLock stillValid
-                }
+        if (exchanged == null) {
+            if (renewing) {
+                monochromeRenewalRefusedAtMs = clockMs()
+            } else {
                 monochromeFailedChecks++
                 monochromeLastFailedAtMs = clockMs()
-                logger.w("monochrome web check cancelled or returned no token")
-                return@withLock null
             }
-            val exchanged = exchangeMonochromeSession(httpClient, challengeToken, monochromeSessionEndpoint)
-            if (exchanged == null) {
-                if (stillValid != null) {
-                    monochromeLastFailedAtMs = clockMs()
-                    return@withLock stillValid
-                }
-                monochromeFailedChecks++
-                monochromeLastFailedAtMs = clockMs()
-                logger.w("monochrome session exchange failed")
-                return@withLock null
-            }
-            monochromeFailedChecks = 0
-            config.saveMonochromeSession(exchanged.session, exchanged.expiresSec)
-            logger.i("monochrome session active (expires in ${(exchanged.expiresSec - clockMs() / 1000L).coerceAtLeast(0L)}s)")
-            exchanged.session
+            logger.w("monochrome web check cancelled, unanswered or not accepted")
+            return null
         }
+        monochromeFailedChecks = 0
+        config.saveMonochromeSession(exchanged.session, exchanged.expiresSec)
+        logger.i("monochrome session active (expires in ${(exchanged.expiresSec - clockMs() / 1000L).coerceAtLeast(0L)}s)")
+        return exchanged.session
     }
 
     private suspend fun resolveWithBackend(
@@ -802,7 +854,7 @@ class CommunityLosslessSource(
         }
         val isProtectedMonochromeHost = orderedStreamMirrors.any(::isProtectedMonochromeHost)
         var sessionToken = if (isProtectedMonochromeHost) {
-            ensureMonochromeSession() ?: throw BackendUnansweredException("no monochrome session")
+            ensureMonochromeSession(forStreaming = bypassRateLimit) ?: throw BackendUnansweredException("no monochrome session")
         } else {
             activeMonochromeSession()
         }
@@ -866,8 +918,7 @@ class CommunityLosslessSource(
                             logger.w(
                                 "monochrome ($mirror) returned HTTP $code (${probe.contentType}) instead of FLAC for '${query.title}'; refreshing session",
                             )
-                            config.clearMonochromeSession()
-                            sessionToken = ensureMonochromeSession(forceRefresh = true) ?: throw BackendUnansweredException("no monochrome session")
+                            sessionToken = renewRefusedSession(sessionToken, forStreaming = bypassRateLimit) ?: throw BackendUnansweredException("no monochrome session")
                             attempt++
                             continue
                         }
@@ -903,8 +954,7 @@ class CommunityLosslessSource(
                 if (code == 401 && attempt == 0 && !refreshedSessionOnce) {
                     refreshedSessionOnce = true
                     logger.w("monochrome ($mirror) returned 401; clearing session and requesting fresh check")
-                    config.clearMonochromeSession()
-                    sessionToken = ensureMonochromeSession(forceRefresh = true) ?: throw BackendUnansweredException("no monochrome session")
+                    sessionToken = renewRefusedSession(sessionToken, forStreaming = bypassRateLimit) ?: throw BackendUnansweredException("no monochrome session")
                     attempt++
                     continue
                 }
@@ -997,7 +1047,7 @@ class CommunityLosslessSource(
 
         val isProtected = isProtectedMonochromeHost(v2Root)
         var sessionToken = if (isProtected) {
-            ensureMonochromeSession() ?: return MonochromeV2Result.Unanswered("no monochrome session", shouldTryLegacy = false)
+            ensureMonochromeSession(forStreaming = bypassRateLimit) ?: return MonochromeV2Result.Unanswered("no monochrome session", shouldTryLegacy = false)
         } else {
             activeMonochromeSession()
         }
@@ -1188,8 +1238,7 @@ class CommunityLosslessSource(
                     if (!refreshedSessionOnce) {
                         refreshedSessionOnce = true
                         logger.w("monochrome v2 returned 401/SESSION_REQUIRED for '${query.title}'; refreshing session")
-                        config.clearMonochromeSession()
-                        val renewed = ensureMonochromeSession(forceRefresh = true)
+                        val renewed = renewRefusedSession(sessionToken, forStreaming = bypassRateLimit)
                             ?: return MonochromeV2Result.Unanswered("no monochrome session", shouldTryLegacy = false)
                         sessionToken = renewed
                         onSessionUpdated(renewed)
@@ -1912,6 +1961,9 @@ class CommunityLosslessSource(
         const val MONOCHROME_CHALLENGE_URL = "https://monochrome.st/challenge"
         const val TURNSTILE_FIELD = "cf-turnstile-response"
         private val MONOCHROME_CHECK_REST_MS = longArrayOf(0L, 60_000L, 300_000L, 900_000L)
+        /** Recusar a renovação antecipada não pode reabrir a verificação a cada faixa. */
+        private const val MONOCHROME_RENEWAL_REST_MS = 5 * 60_000L
+        private const val MONOCHROME_STREAMING_CHECK_WAIT_MS = 6_000L
         private const val MONOCHROME_SESSION_MIN_MARGIN_SEC = 60L
         const val MONOCHROME_SESSION_RENEW_MARGIN_SEC = 30L * 60L
         const val DESKTOP_USER_AGENT =

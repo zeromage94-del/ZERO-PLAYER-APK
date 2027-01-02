@@ -1,6 +1,10 @@
 package re.muwmix.yuma.flaccore.community
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -311,11 +315,148 @@ class CommunityLosslessSourceTest {
             baseUrlOverrides = mapOf(CommunityBackend.MONOCHROME to baseUrl),
             monochromeWebCheck = null,
         )
-        val result = source.resolveImmediate(
-            TrackQuery(artist = "Bob Moses", title = "Afterglow", durationMs = 269_000L),
-            requestedQuality = 6,
+        val failure = runCatching {
+            source.resolveImmediate(
+                TrackQuery(artist = "Bob Moses", title = "Afterglow", durationMs = 269_000L),
+                requestedQuality = 6,
+            )
+        }.exceptionOrNull()
+        assertEquals(LosslessLookupException.Kind.UNANSWERED, (failure as? LosslessLookupException)?.kind)
+    }
+
+    /** Sessão guardada em memória, como o app guarda a dele. */
+    private class SessionConfig(
+        var session: String = "",
+        var expiresSec: Long = 0L,
+        private val base: CommunityLosslessConfig,
+    ) : CommunityLosslessConfig by base {
+        override suspend fun monochromeSessionToken() = session
+        override suspend fun monochromeSessionExpiresSec() = expiresSec
+        override suspend fun saveMonochromeSession(session: String, expiresSec: Long) {
+            this.session = session
+            this.expiresSec = expiresSec
+        }
+        override suspend fun clearMonochromeSession() {
+            session = ""
+            expiresSec = 0L
+        }
+    }
+
+    /** Responde à busca e à troca da verificação por sessão; a faixa só toca com [accepted]. */
+    private fun serveMonochrome(accepted: String) {
+        server.dispatcher =
+            object : okhttp3.mockwebserver.Dispatcher() {
+                override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse {
+                    val path = request.path.orEmpty()
+                    return when {
+                        path.startsWith("/session") ->
+                            MockResponse().setBody("""{"session":"$accepted","expires":1999999999}""")
+                        path.startsWith("/search") ->
+                            MockResponse().setBody(
+                                """{"tracks":[{"id":"t1","title":"Afterglow","artistNames":["Bob Moses"],"duration":269000}]}""",
+                            )
+                        path.contains("s=$accepted") ->
+                            flacHeaderResponse(sampleRateHz = 44_100, bitsPerSample = 16)
+                        else -> MockResponse().setResponseCode(401).setBody("""{"error":"SESSION_REQUIRED"}""")
+                    }
+                }
+            }
+    }
+
+    private fun sessionSource(config: CommunityLosslessConfig, check: MonochromeWebCheck): CommunityLosslessSource {
+        val baseUrl = server.url("").toString().trimEnd('/')
+        return CommunityLosslessSource(
+            httpClient = client,
+            config = config,
+            rateLimiter = AggregatorRateLimiter(),
+            baseUrlOverrides = mapOf(CommunityBackend.MONOCHROME to baseUrl),
+            monochromeWebCheck = check,
+            monochromeSessionEndpoint = "$baseUrl/session",
         )
-        assertNull(result)
+    }
+
+    private val afterglow = TrackQuery(artist = "Bob Moses", title = "Afterglow", durationMs = 269_000L)
+
+    private suspend fun unansweredKind(block: suspend () -> Any?): LosslessLookupException.Kind? =
+        (runCatching { block() }.exceptionOrNull() as? LosslessLookupException)?.kind
+
+    @Test
+    fun `an answer that comes after the music gave up waiting still becomes a session`() = runBlocking {
+        serveMonochrome(accepted = "late_session")
+        val config = SessionConfig(base = config(backend = CommunityBackend.MONOCHROME))
+        val answer = CompletableDeferred<String?>()
+        var asked = 0
+        val source = sessionSource(config) { _, _ -> asked++; answer.await() }.apply { monochromeStreamingCheckWaitMs = 150L }
+
+        assertEquals(LosslessLookupException.Kind.UNANSWERED, unansweredKind { source.resolveImmediate(afterglow, 6) })
+        // A mesma verificação continua aberta: a segunda consulta não abre outra nem espera de novo.
+        assertEquals(LosslessLookupException.Kind.UNANSWERED, unansweredKind { source.resolveImmediate(afterglow, 6) })
+        assertEquals(1, asked)
+
+        answer.complete("cf_token")
+        withTimeout(5_000L) { while (config.session.isEmpty()) delay(10) }
+
+        assertEquals("late_session", config.session)
+        assertNotNull(source.resolveImmediate(afterglow, 6))
+        assertEquals(1, asked)
+    }
+
+    @Test
+    fun `app off screen does not count as a refused check`() = runBlocking {
+        serveMonochrome(accepted = "fresh")
+        val config = SessionConfig(base = config(backend = CommunityBackend.MONOCHROME))
+        var onScreen = false
+        val check =
+            object : MonochromeWebCheck {
+                override suspend fun run(url: String, tokenField: String): String? = "cf_token"
+                override fun canAsk() = onScreen
+            }
+        val source = sessionSource(config, check)
+
+        repeat(4) {
+            assertEquals(LosslessLookupException.Kind.UNANSWERED, unansweredKind { source.resolveImmediate(afterglow, 6) })
+        }
+        onScreen = true
+        assertNotNull("must ask right away once the app is back", source.resolveImmediate(afterglow, 6))
+    }
+
+    @Test
+    fun `a session about to expire plays now and renews in the background`() = runBlocking {
+        val nowSec = System.currentTimeMillis() / 1000L
+        val config =
+            SessionConfig("about_to_expire", nowSec + 10 * 60L, config(backend = CommunityBackend.MONOCHROME))
+        var asked = 0
+        val answer = CompletableDeferred<String?>()
+        val source = sessionSource(config) { _, _ -> asked++; answer.await() }
+
+        assertEquals("about_to_expire", source.ensureMonochromeSession(forStreaming = true))
+        assertEquals("about_to_expire", source.ensureMonochromeSession(forStreaming = false))
+        answer.complete(null)
+        withTimeout(5_000L) { while (source.isCheckingSession) delay(10) }
+        assertEquals("about_to_expire", source.ensureMonochromeSession(forStreaming = true))
+        assertEquals("a refused renewal must rest", 1, asked)
+    }
+
+    @Test
+    fun `a refused session does not discard the new one another lookup saved`() = runBlocking {
+        serveMonochrome(accepted = "new_session")
+        val nowSec = System.currentTimeMillis() / 1000L
+        val config = SessionConfig("old_session", nowSec + 3 * 3600L, config(backend = CommunityBackend.MONOCHROME))
+        var asked = 0
+        val source = sessionSource(config) { _, _ -> asked++; "cf_token" }
+        val serve = server.dispatcher
+        server.dispatcher =
+            object : okhttp3.mockwebserver.Dispatcher() {
+                override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse {
+                    // Outra consulta renova a sessão enquanto o servidor recusa a antiga.
+                    if (request.path.orEmpty().contains("s=old_session")) config.session = "new_session"
+                    return serve.dispatch(request)
+                }
+            }
+
+        assertNotNull(source.resolveImmediate(afterglow, 6))
+        assertEquals("new_session", config.session)
+        assertEquals(0, asked)
     }
 
     @Test
@@ -619,7 +760,8 @@ class CommunityLosslessSourceTest {
         val failure = runCatching { source.resolveForDownload(query, 27) }.exceptionOrNull()
 
         assertEquals(LosslessLookupException.Kind.UNANSWERED, (failure as? LosslessLookupException)?.kind)
-        assertNull("streaming keeps moving on silently", source.resolveImmediate(query, 27))
+        val streamingFailure = runCatching { source.resolveImmediate(query, 27) }.exceptionOrNull()
+        assertEquals(LosslessLookupException.Kind.UNANSWERED, (streamingFailure as? LosslessLookupException)?.kind)
     }
 
     @Test

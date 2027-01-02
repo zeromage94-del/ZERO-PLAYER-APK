@@ -274,9 +274,9 @@ class QbdlxQobuzSourceTest {
         coEvery { credentialStore.activeToken() } returns "tok1"
         coEvery { apiClient.search(any(), "tok1") } throws QbdlxApiException(429, "Too Many Requests")
 
-        val r = source().resolveImmediate(query)
+        val failure = runCatching { source().resolveImmediate(query) }.exceptionOrNull()
 
-        assertNull(r)
+        assertEquals(LosslessLookupException.Kind.RETRY_LATER, (failure as? LosslessLookupException)?.kind)
         coVerify { rateLimiter.reportRateLimited(sid, any()) }
         coVerify(exactly = 0) { rateLimiter.reportFailure(sid) }
     }
@@ -320,7 +320,8 @@ class QbdlxQobuzSourceTest {
         coEvery { credentialStore.activeToken() } returns "tok1"
         coEvery { apiClient.search(any(), "tok1") } throws QbdlxApiException(503, "Service Unavailable")
 
-        assertNull(s.resolveImmediate(query))
+        val failure = runCatching { s.resolveImmediate(query) }.exceptionOrNull()
+        assertEquals(LosslessLookupException.Kind.RETRY_LATER, (failure as? LosslessLookupException)?.kind)
         // Na próxima tentativa a API volta a responder: precisa consultar de novo.
         coEvery { apiClient.search(any(), "tok1") } returns listOf(candidate())
         coEvery { apiClient.getFileUrl(42, 27, "tok1") } returns ok()

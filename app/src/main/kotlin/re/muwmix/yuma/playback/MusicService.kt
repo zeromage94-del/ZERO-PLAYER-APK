@@ -392,6 +392,7 @@ class MusicService :
         set(value) { currentPlaybackSourceFlow.value = value }
 
     internal val actualPlaybackSources = MutableStateFlow<Map<String, PlaybackSource>>(emptyMap())
+    internal var flacUpgradeJob: Job? = null
 
     @Volatile
     internal var isPlayerPlayingSnapshot: Boolean = false
@@ -437,6 +438,7 @@ class MusicService :
             onFlacStreamingQualityChanged = {
                 losslessUrlCache.clear()
                 losslessStreamResolver.clearNegativeCache()
+                upgradeCurrentTrackToFlac()
             },
         )
     }

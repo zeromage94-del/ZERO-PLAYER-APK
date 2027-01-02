@@ -72,13 +72,21 @@ class QbdlxQobuzSource(
     /**
      * User-initiated immediate resolve for the streaming path. Skips the
      * token bucket AND the breaker.
+     *
+     * null = o Qobuz respondeu e a faixa não está no catálogo. Erro ou limite da API vira
+     * [LosslessLookupException], para a falta de resposta não ficar guardada como "faixa inexistente".
      */
     suspend fun resolveImmediate(
         query: TrackQuery,
         requestedQuality: Int? = null,
     ): QbdlxResolvedStream? {
         if (!isEnabledForStreaming()) return null
-        return resolveInternal(query, bypassRateLimit = true, requestedQuality = requestedQuality)
+        val trace = LookupTrace()
+        val resolved = resolveInternal(query, bypassRateLimit = true, requestedQuality = requestedQuality, trace = trace)
+        if (resolved == null && trace.apiTrouble) {
+            throw LosslessLookupException(LosslessLookupException.Kind.RETRY_LATER, "Qobuz rate limited or failing")
+        }
+        return resolved
     }
 
     /**
