@@ -33,7 +33,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import re.muwmix.yuma.LocalAnimationsDisabled
@@ -275,17 +274,6 @@ object ThemeSeedPaletteCodec {
         return decodeFromJson(decoded)
     }
 
-    fun encodeAsJson(palette: ThemeSeedPalette, name: String? = null): String =
-        json.encodeToString(
-            ThemeExportV1(
-                name = name,
-                primary = palette.primary.toHexArgbString(),
-                secondary = palette.secondary.toHexArgbString(),
-                tertiary = palette.tertiary.toHexArgbString(),
-                neutral = palette.neutral.toHexArgbString(),
-            ),
-        )
-
     fun decodeFromJson(text: String): ThemeSeedPalette? {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return null
@@ -305,25 +293,6 @@ object ThemeSeedPaletteCodec {
 
             ThemeSeedPalette(primary, secondary, tertiary, neutral)
         }.getOrNull() ?: decodeFromLegacyObject(trimmed)
-    }
-
-    fun extractNameFromJsonOrNull(text: String): String? {
-        val trimmed = text.trim()
-        if (trimmed.isEmpty()) return null
-        return runCatching {
-            val element: JsonElement = json.parseToJsonElement(trimmed)
-            element.jsonObject["name"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
-        }.getOrNull()
-    }
-
-    fun extractNameFromPreference(value: String): String? {
-        if (!value.startsWith(PreferencePrefix)) return null
-        val b64 = value.removePrefix(PreferencePrefix)
-        val decoded = runCatching {
-            val bytes = Base64.decode(b64, Base64.URL_SAFE or Base64.NO_WRAP)
-            bytes.toString(Charsets.UTF_8)
-        }.getOrNull() ?: return null
-        return extractNameFromJsonOrNull(decoded)
     }
 
     private fun decodeFromLegacyObject(text: String): ThemeSeedPalette? {

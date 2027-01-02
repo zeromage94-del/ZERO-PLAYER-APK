@@ -18,7 +18,10 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -45,9 +48,14 @@ internal fun LibrarySearchField(
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(Unit) { if (text.isEmpty()) focusRequester.requestFocus() }
     BackHandler(onBack = onClose)
+    // O que se digita aparece na hora. Esperar o texto voltar do ViewModel embaralhava as letras de quem digita rápido.
+    var typed by remember { mutableStateOf(text) }
     TextField(
-        value = text,
-        onValueChange = onTextChange,
+        value = typed,
+        onValueChange = {
+            typed = it
+            onTextChange(it)
+        },
         singleLine = true,
         placeholder = { Text(hint, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },

@@ -5,9 +5,6 @@
 
 package re.muwmix.yuma.ui.theme
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.SpringSpec
-import androidx.compose.animation.core.spring
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -17,11 +14,6 @@ object SheetMotionTokens {
     val BackdropMaxCornerRadius: Dp = 28.dp
     const val ScrimMaxAlpha: Float = 0.5f
 
-    val MotionSpring: SpringSpec<Float> = spring(
-        dampingRatio = Spring.DampingRatioNoBouncy,
-        stiffness = Spring.StiffnessLow,
-        visibilityThreshold = 0.0005f,
-    )
 }
 
 const val BackdropRecessionScale: Float = SheetMotionTokens.BackdropRecessionScale

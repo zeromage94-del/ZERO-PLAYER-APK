@@ -18,65 +18,6 @@ import re.muwmix.yuma.ui.component.splash.shouldSkipSplashImmediately
 
 class AnimationAndMotionStateTest {
     @Test
-    fun shouldSnapImmersiveCoverTransitionSnapsOnImmersiveLyricsExit() {
-        assertTrue(
-            shouldSnapImmersiveCoverTransition(
-                isImmersiveEnabled = true,
-                animationsDisabled = false,
-                wasOverlayVisible = true,
-                isOverlayVisible = false,
-                isLyricsVisible = false,
-            ),
-        )
-    }
-
-    @Test
-    fun shouldSnapImmersiveCoverTransitionSnapsWhenAnimationsDisabled() {
-        assertTrue(
-            shouldSnapImmersiveCoverTransition(
-                isImmersiveEnabled = false,
-                animationsDisabled = true,
-                wasOverlayVisible = false,
-                isOverlayVisible = true,
-                isLyricsVisible = true,
-            ),
-        )
-    }
-
-    @Test
-    fun shouldSnapImmersiveCoverTransitionAnimatesDuringNormalStates() {
-        // Entrando na letra ou sem modo imersivo: não faz snap.
-        assertFalse(
-            shouldSnapImmersiveCoverTransition(
-                isImmersiveEnabled = true,
-                animationsDisabled = false,
-                wasOverlayVisible = false,
-                isOverlayVisible = true,
-                isLyricsVisible = true,
-            ),
-        )
-        assertFalse(
-            shouldSnapImmersiveCoverTransition(
-                isImmersiveEnabled = false,
-                animationsDisabled = false,
-                wasOverlayVisible = true,
-                isOverlayVisible = false,
-                isLyricsVisible = false,
-            ),
-        )
-        // Ainda dentro da letra (overlay visível): não faz snap prematuro.
-        assertFalse(
-            shouldSnapImmersiveCoverTransition(
-                isImmersiveEnabled = true,
-                animationsDisabled = false,
-                wasOverlayVisible = true,
-                isOverlayVisible = true,
-                isLyricsVisible = false,
-            ),
-        )
-    }
-
-    @Test
     fun splashOverlayImmediateSkipInvokesAllCallbacksInOrder() {
         assertTrue(shouldSkipSplashImmediately(splashOverlayEnabled = true, animationsDisabled = true))
         assertTrue(shouldSkipSplashImmediately(splashOverlayEnabled = false, animationsDisabled = false))

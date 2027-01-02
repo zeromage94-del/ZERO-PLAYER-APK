@@ -3,12 +3,8 @@ package re.muwmix.yuma.ui.theme
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
-import androidx.compose.foundation.layout.union
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.ui.unit.Dp
@@ -17,27 +13,12 @@ import androidx.compose.ui.unit.max
 import re.muwmix.yuma.ui.settings.SettingsDimensions
 
 object YdsInsets {
-    val ydsSafeBottom: WindowInsets
-        @Composable
-        get() = WindowInsets.navigationBars.union(
-            WindowInsets(bottom = SettingsDimensions.SafeImmersiveMinBottom)
-        )
-
-    val ydsSafeContent: WindowInsets
-        @Composable
-        get() = WindowInsets.safeDrawing.union(WindowInsets.displayCutout)
 
     @OptIn(ExperimentalLayoutApi::class)
     val stableSystemBars: WindowInsets
         @Composable
         @NonRestartableComposable
         get() = WindowInsets.systemBarsIgnoringVisibility
-
-    @OptIn(ExperimentalLayoutApi::class)
-    val stableStatusBars: WindowInsets
-        @Composable
-        @NonRestartableComposable
-        get() = WindowInsets.statusBarsIgnoringVisibility
 
     @Composable
     fun safeBottomPadding(): Dp {

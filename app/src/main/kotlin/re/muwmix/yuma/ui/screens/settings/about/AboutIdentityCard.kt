@@ -15,12 +15,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -45,7 +39,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,6 +65,7 @@ import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.ui.theme.yumaGlassCard
 import re.muwmix.yuma.about.AboutLinkCollection
 import re.muwmix.yuma.about.AboutUiModel
+import re.muwmix.yuma.ui.skin.rememberSkinLap
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -95,19 +89,7 @@ internal fun AboutIdentityCard(
     val spot2Alpha = if (isDark) 0.55f else 0.40f
     val spot2AlphaMid = if (isDark) 0.22f else 0.15f
 
-    val timeState = if (LocalAnimationsDisabled.current) {
-        remember { mutableFloatStateOf(0f) }
-    } else {
-        rememberInfiniteTransition(label = "meshGlow").animateFloat(
-            initialValue = 0f,
-            targetValue = (2 * Math.PI).toFloat(),
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 12000, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "time"
-        )
-    }
+    val lap = rememberSkinLap(running = !LocalAnimationsDisabled.current, lapMs = 12_000, restMs = 0)
 
     Box(
         modifier = modifier
@@ -137,7 +119,7 @@ internal fun AboutIdentityCard(
                 )
 
                 onDrawBehind {
-                    val t = timeState.value
+                    val t = lap.floatValue * 2f * kotlin.math.PI.toFloat()
                     val spot1X = size.width * (0.5f + 0.35f * kotlin.math.cos(t))
                     val spot1Y = size.height * (0.5f + 0.30f * kotlin.math.sin(t))
                     val spot2X = size.width * (0.5f + 0.40f * kotlin.math.sin(t + 1.8f))

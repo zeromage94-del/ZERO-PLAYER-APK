@@ -273,17 +273,6 @@ object CarVoiceCommandParser {
         "sem entrar",
     )
 
-    /** Retorna `true` se a frase contém a palavra de ativação (mesmo com palavras de fundo antes). */
-    fun containsWakeWord(
-        rawText: String,
-        wakeWord: String = DEFAULT_WAKE_WORD,
-    ): Boolean {
-        val normFull = normalize(rawText)
-        if (normFull.isBlank()) return false
-        val normWake = normalize(wakeWord).ifBlank { normalize(DEFAULT_WAKE_WORD) }
-        return stripWakeWord(normFull, normWake).first
-    }
-
     /**
      * Retorna `true` quando o usuário disse apenas a palavra de ativação (ex.: "Sentra", "Ei Sentra")
      * sem ainda dizer o comando — sinal para abrir o Google Voz imediatamente.

@@ -45,7 +45,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import re.muwmix.yuma.spotify.SpotifyPlaceholders
@@ -431,16 +430,6 @@ class PlayerViewModel @Inject constructor(
 
     fun adjustSleepTimer(minutes: Int) {
         playbackStateHolder.adjustSleepTimer(minutes)
-    }
-
-    fun onConnectStatusChanged(isActive: Boolean) {
-        _uiState.update { it.copy(isConnectActive = isActive) }
-    }
-
-    fun onControlStatesChanged(shuffle: String, repeat: String) {
-        _uiState.update {
-            it.copy(shuffleState = shuffle, repeatState = repeat)
-        }
     }
 
     fun startSleepTimer(minutes: Int) {

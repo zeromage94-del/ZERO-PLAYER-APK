@@ -9,7 +9,6 @@ package re.muwmix.yuma.ui.component
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import re.muwmix.yuma.designsystem.R
-import kotlin.math.roundToInt
 
 enum class LyricsShareAspectRatio(
     @StringRes val labelRes: Int,
@@ -50,8 +49,6 @@ data class LyricsShareImageOptions(
     val sanitizedDimAmount: Float
         get() = dimAmount.coerceIn(0.6f, 1.6f)
 
-    val previewBlurRadius: Int
-        get() = sanitizedBlurRadius.roundToInt().coerceIn(0, 48)
 }
 
 @Immutable

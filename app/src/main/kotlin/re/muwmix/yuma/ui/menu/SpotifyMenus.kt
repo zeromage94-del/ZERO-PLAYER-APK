@@ -96,7 +96,6 @@ import re.muwmix.yuma.ui.screens.playlist.download.rememberPlaylistDownloadLaunc
 import re.muwmix.yuma.ui.screens.playlist.download.spotifyAlbumDownloadJobId
 import re.muwmix.yuma.ui.screens.playlist.download.spotifyArtistTopTracksDownloadJobId
 import re.muwmix.yuma.ui.utils.ShowMediaInfoContent
-import re.muwmix.yuma.ui.utils.resize
 import re.muwmix.yuma.utils.LikeSourceResolver
 import re.muwmix.yuma.utils.isTrackLiked
 import re.muwmix.yuma.utils.joinByBullet
@@ -929,11 +928,12 @@ private fun SpotifyMenuHeader(
             subtitle = subtitle,
             thumbnailContent = {
                 ItemThumbnail(
-                    thumbnailUrl = thumbnailUrl?.resize(200, 200),
+                    thumbnailUrl = thumbnailUrl,
                     isActive = false,
                     isPlaying = false,
                     shape = if (isCircular) CircleShape else zeroShape(ThumbnailCornerRadius),
                     placeholderIconRes = placeholderIconRes,
+                    isListRow = true,
                     modifier = Modifier.size(ListThumbnailSize),
                 )
             },

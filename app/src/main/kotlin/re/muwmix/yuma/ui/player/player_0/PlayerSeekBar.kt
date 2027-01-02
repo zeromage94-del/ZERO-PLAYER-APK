@@ -31,7 +31,6 @@ import kotlinx.coroutines.flow.StateFlow
 internal object PlayerSeekBarDefaults {
     val TouchTargetHeight = 48.dp
     val ProgressToTimeGap = 0.dp
-    val CompactProgressToTimeGap = 0.dp
     val HorizontalPadding = 8.dp
 }
 
@@ -200,8 +199,9 @@ fun PlayerSeekBar(
                         text = TimeUtils.formatMs(sliderPosition.toLong().coerceAtLeast(0L)),
                         color = Color.White,
                         fontFamily = LocalArchiveTuneFontFamily.current,
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
+                        style = TextStyle(fontFeatureSettings = "tnum"),
                         maxLines = 1,
                     )
                 }

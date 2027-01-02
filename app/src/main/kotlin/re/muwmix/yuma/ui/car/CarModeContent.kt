@@ -650,7 +650,7 @@ private fun CarTime(timeMs: Long) {
     Text(
         text = makeTimeString(timeMs),
         color = PlayerColors.TextSecondary,
-        style = MaterialTheme.typography.bodyMedium,
+        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
         maxLines = 1,
         modifier = Modifier.widthIn(min = 34.dp),
     )

@@ -69,8 +69,6 @@ class LyricsDelegate(
     val currentGeneration: Long
         get() = lyricsFetchGeneration.get()
 
-    fun nextGeneration(): Long = lyricsFetchGeneration.incrementAndGet()
-
     fun onTrackChanged(trackId: String) {
         if (_parsedLyrics.value.trackId != trackId) {
             translationJob?.cancel()

@@ -45,13 +45,8 @@ import kotlin.math.roundToInt
 data class ColorScoringConfig(
     val targetChroma: Double = 48.0,
     val weightProportion: Double = 0.7,
-    val weightChromaAbove: Double = 0.3,
-    val weightChromaBelow: Double = 0.1,
     val cutoffChroma: Double = 5.0,
     val cutoffExcitedProportion: Double = 0.01,
-    val maxColorCount: Int = 4,
-    val maxHueDifference: Int = 90,
-    val minHueDifference: Int = 15
 )
 
 data class ColorExtractionConfig(

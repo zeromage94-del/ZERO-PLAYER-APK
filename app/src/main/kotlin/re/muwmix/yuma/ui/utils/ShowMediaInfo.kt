@@ -15,7 +15,6 @@ package re.muwmix.yuma.ui.utils
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.net.Uri
 import android.text.format.Formatter
 import android.widget.Toast
 import androidx.annotation.DrawableRes
@@ -97,7 +96,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.unit.IntOffset
 import re.muwmix.yuma.ui.main.LocalDatabase
 import re.muwmix.yuma.ui.main.LocalPlayerConnection
-import re.muwmix.yuma.ui.trackLink
 import re.muwmix.yuma.utils.makeTimeString
 import re.muwmix.yuma.utils.reportException
 import re.muwmix.yuma.ui.theme.zeroShape
@@ -124,11 +122,6 @@ private data class MediaInfoDetail(
 private data class MediaInfoMetric(
     @StringRes val labelRes: Int,
     val value: String,
-)
-
-private data class MediaInfoExternalLink(
-    val label: String,
-    val url: String,
 )
 
 @Composable
@@ -303,22 +296,6 @@ fun ShowMediaInfoContent(
         )
     } else {
         emptyList()
-    }
-
-    val encodedQuery = remember(heroTitle, heroSubtitle) {
-        val raw = if (heroSubtitle != unknownText) "$heroTitle $heroSubtitle" else heroTitle
-        Uri.encode(raw)
-    }
-
-    val externalLinks = remember(videoId, encodedQuery) {
-        listOf(
-            MediaInfoExternalLink(
-                "YouTube Music",
-                trackLink(videoId)?.takeIf { "youtube.com" in it } ?: "https://music.youtube.com/search?q=$encodedQuery",
-            ),
-            MediaInfoExternalLink("Spotify", "https://open.spotify.com/search/$encodedQuery"),
-            MediaInfoExternalLink("Apple Music", "https://music.apple.com/search?term=$encodedQuery"),
-        )
     }
 
     val allInfoText = remember(overviewDetails, technicalDetails) {

@@ -20,6 +20,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -60,6 +61,8 @@ import re.muwmix.yuma.constants.PlaylistSortType
 import re.muwmix.yuma.constants.PlaylistSortTypeKey
 import re.muwmix.yuma.constants.TopSize
 import re.muwmix.yuma.db.MusicDatabase
+import re.muwmix.yuma.db.entities.Album
+import re.muwmix.yuma.db.entities.Artist
 import re.muwmix.yuma.db.entities.Playlist
 import re.muwmix.yuma.download.QobuzDownloadLibrary
 import re.muwmix.yuma.extensions.filterExplicit
@@ -84,6 +87,44 @@ import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 
 private const val MOST_PLAYED_ALBUM_WINDOW_MILLIS = 14L * 24L * 60L * 60L * 1000L
+
+/** Atualiza nome e foto de quem está sem foto ou parado há mais de 10 dias. Artista só do aparelho não existe no YouTube. */
+private suspend fun MusicDatabase.refreshStaleArtists(
+    artists: List<Artist>,
+    fetchOnce: FetchOnce,
+) {
+    val stale =
+        artists.map { it.artist }.filter {
+            it.isYouTubeArtist &&
+                (it.thumbnailUrl == null || Duration.between(it.lastUpdateTime, LocalDateTime.now()) > Duration.ofDays(10))
+        }
+    fetchOnce.each(stale, id = { it.id }) { artist ->
+        YouTube.artist(artist.id).onSuccess { artistPage -> query { update(artist, artistPage) } }
+    }
+}
+
+/** Completa o álbum gravado sem faixas; o que não existe mais no YouTube sai da biblioteca. */
+private suspend fun MusicDatabase.refreshEmptyAlbums(
+    albums: List<Album>,
+    fetchOnce: FetchOnce,
+) {
+    fetchOnce.each(albums.filter { it.album.songCount == 0 }, id = { it.id }) { album ->
+        YouTube
+            .album(album.id)
+            .onSuccess { albumPage -> query { update(album.album, albumPage, album.artists) } }
+            .onFailure {
+                reportException(it)
+                if (it.message?.contains("NOT_FOUND") == true) query { delete(album.album) }
+            }
+    }
+}
+
+/** Só os ids concluídos: cada música muda de estado várias vezes na fila, e cada aviso relia a biblioteca inteira. */
+private fun DownloadUtil.completedIds(): Flow<Set<String>> =
+    downloads
+        .map { all -> all.filterValues { it.state == Download.STATE_COMPLETED }.keys.toSet() }
+        .distinctUntilChanged()
+        .flowOn(Dispatchers.Default)
 
 @HiltViewModel
 class LibraryArtistsViewModel
@@ -133,24 +174,10 @@ class LibraryArtistsViewModel
 
         init {
             viewModelScope.launch(Dispatchers.IO) {
+                val fetchOnce = FetchOnce()
                 SplashGate.awaitSplashDone(5000L)
                 delay(2000L)
-                allArtists.collect { artists ->
-                    artists
-                        .map { it.artist }
-                        .filter {
-                            it.thumbnailUrl == null || Duration.between(
-                                it.lastUpdateTime,
-                                LocalDateTime.now(),
-                            ) > Duration.ofDays(10)
-                        }.forEach { artist ->
-                            YouTube.artist(artist.id).onSuccess { artistPage ->
-                                database.query {
-                                    update(artist, artistPage)
-                                }
-                            }
-                        }
-                }
+                allArtists.collect { artists -> database.refreshStaleArtists(artists, fetchOnce) }
             }
         }
     }
@@ -183,13 +210,13 @@ class LibraryAlbumsViewModel
                     val (filter, sortType, descending) = filterSort
                     when (filter) {
                         AlbumFilter.DOWNLOADED -> {
-                            downloadUtil.downloads.flatMapLatest { downloads ->
+                            downloadUtil.completedIds().flatMapLatest { completedIds ->
                                 database
                                     .allSongs()
                                     .flowOn(Dispatchers.IO)
                                     .map { songs ->
                                         songs
-                                            .filter { song -> downloads[song.id]?.state == Download.STATE_COMPLETED }
+                                            .filter { song -> song.id in completedIds }
                                             .mapNotNull { it.song.albumId }
                                             .toSet()
                                     }.flatMapLatest { downloadedAlbumIds ->
@@ -201,13 +228,13 @@ class LibraryAlbumsViewModel
                         }
 
                         AlbumFilter.DOWNLOADED_FULL -> {
-                            downloadUtil.downloads.flatMapLatest { downloads ->
+                            downloadUtil.completedIds().flatMapLatest { completedIds ->
                                 database
                                     .allSongs()
                                     .flowOn(Dispatchers.IO)
                                     .map { songs ->
                                         songs
-                                            .filter { song -> downloads[song.id]?.state == Download.STATE_COMPLETED }
+                                            .filter { song -> song.id in completedIds }
                                             .mapNotNull { song -> song.song.albumId?.let { albumId -> albumId to song } }
                                             .groupBy({ it.first }, { it.second })
                                             .mapValues { (_, songList) -> songList.size }
@@ -257,29 +284,10 @@ class LibraryAlbumsViewModel
 
         init {
             viewModelScope.launch(Dispatchers.IO) {
+                val fetchOnce = FetchOnce()
                 SplashGate.awaitSplashDone(5000L)
                 delay(2000L)
-                allAlbums.collect { albums ->
-                    albums
-                        .filter {
-                            it.album.songCount == 0
-                        }.forEach { album ->
-                            YouTube
-                                .album(album.id)
-                                .onSuccess { albumPage ->
-                                    database.query {
-                                        update(album.album, albumPage, album.artists)
-                                    }
-                                }.onFailure {
-                                    reportException(it)
-                                    if (it.message?.contains("NOT_FOUND") == true) {
-                                        database.query {
-                                            delete(album.album)
-                                        }
-                                    }
-                                }
-                        }
-                }
+                allAlbums.collect { albums -> database.refreshEmptyAlbums(albums, fetchOnce) }
             }
         }
     }
@@ -636,50 +644,16 @@ class LibraryMixViewModel
 
         init {
             viewModelScope.launch(Dispatchers.IO) {
+                val fetchOnce = FetchOnce()
                 SplashGate.awaitSplashDone(5000L)
                 delay(2000L)
-                albums.collect { albums ->
-                    albums
-                        .filter {
-                            it.album.songCount == 0
-                        }.forEach { album ->
-                            YouTube
-                                .album(album.id)
-                                .onSuccess { albumPage ->
-                                    database.query {
-                                        update(album.album, albumPage, album.artists)
-                                    }
-                                }.onFailure {
-                                    reportException(it)
-                                    if (it.message?.contains("NOT_FOUND") == true) {
-                                        database.query {
-                                            delete(album.album)
-                                        }
-                                    }
-                                }
-                        }
-                }
+                albums.collect { albums -> database.refreshEmptyAlbums(albums, fetchOnce) }
             }
             viewModelScope.launch(Dispatchers.IO) {
+                val fetchOnce = FetchOnce()
                 SplashGate.awaitSplashDone(5000L)
                 delay(2000L)
-                artists.collect { artists ->
-                    artists
-                        .map { it.artist }
-                        .filter {
-                            it.thumbnailUrl == null ||
-                                Duration.between(
-                                    it.lastUpdateTime,
-                                    LocalDateTime.now(),
-                                ) > Duration.ofDays(10)
-                        }.forEach { artist ->
-                            YouTube.artist(artist.id).onSuccess { artistPage ->
-                                database.query {
-                                    update(artist, artistPage)
-                                }
-                            }
-                        }
-                }
+                artists.collect { artists -> database.refreshStaleArtists(artists, fetchOnce) }
             }
         }
     }

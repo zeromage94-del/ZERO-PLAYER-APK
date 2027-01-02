@@ -34,11 +34,8 @@ data class PlayerUiState(
     val isSynced: Boolean = false,
     val isLyricsVisible: Boolean = false,
     val isQueueVisible: Boolean = false,
-    val isRefreshingLyrics: Boolean = false,
     val isLoadingLyrics: Boolean = false,
     val lyricsError: String? = null,
-    val lyricsProviderName: String? = null,
-    val isLyricsUserSelected: Boolean = false,
 
     // Динамическая палитра цветов (Material You)
     val vibrantColor: Int = Color.WHITE,
@@ -57,7 +54,6 @@ data class PlayerUiState(
     val placeholderResId: Int = re.muwmix.yuma.designsystem.R.drawable.zero_logo,
 
     val isLoading: Boolean = false,
-    val isConnectActive: Boolean = false,
 
     // Смещение таймингов и состояние меню лирики
     val lyricsSyncOffset: Int = 0,

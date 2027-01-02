@@ -177,6 +177,7 @@ fun AlbumListItem(
             isActive = isActive,
             isPlaying = isPlaying,
             shape = zeroShape(YumaThumbnailCornerRadius),
+            isListRow = true,
             modifier = Modifier.size(ListThumbnailSize),
         )
     },

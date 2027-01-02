@@ -17,7 +17,6 @@ internal object HeroCarouselTokens {
     const val HeroRollIdleAdvanceMillis = 11000L
     val HeroSlideEasing = CubicBezierEasing(0.32f, 0f, 0.15f, 1f)
 
-    const val HeroStillFrom = 0.08f
     const val HeroDim = 0.18f
 
     val PageSwitchBlur = 18.dp
@@ -52,7 +51,6 @@ internal object HeroCarouselTokens {
     const val IdleStepSeconds = 1f / 30f
     const val IdleWakeMillis = 28L
 
-    const val TopShadeEnd = 0f
     const val BottomShadeStart = 0.88f
 
     val MinTouchTarget = 48.dp
@@ -74,7 +72,6 @@ internal object HeroCarouselTokens {
     const val ScrimBottomMidRatio = 0.457f
     val ArtOverlayTextPrimary = Color(0xFFFFFFFF)
     val ArtOverlayTextSecondary = Color(0xD1FFFFFF)
-    val ArtOverlayTextTertiary = Color(0xB8FFFFFF)
     val ArtOverlayButtonSurface = Color(0xE0FFFFFF)
     val ArtOverlayButtonContent = Color(0xFF1E1E1E)
     val ArtOverlayButtonSecondarySurface = Color(0x47FFFFFF)

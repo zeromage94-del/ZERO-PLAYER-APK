@@ -25,7 +25,6 @@ import re.muwmix.yuma.constants.GitHubReleasesEtagKey
 import re.muwmix.yuma.constants.GitHubReleasesLastCheckedAtKey
 import re.muwmix.yuma.innertube.network.SharedHttpClient
 import org.json.JSONArray
-import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
 data class GitCommit(
@@ -415,24 +414,6 @@ object Updater {
         return releases
     }
 
-    private fun encodeReleasesJson(releases: List<ReleaseInfo>): String =
-        JSONArray().apply {
-            releases.forEach { release ->
-                put(
-                    JSONObject().apply {
-                        put("tag_name", release.tagName)
-                        put("name", release.name)
-                        put("body", release.body ?: JSONObject.NULL)
-                        put("published_at", release.publishedAt)
-                        put("html_url", release.htmlUrl)
-                        put("prerelease", release.prerelease)
-                        put("image_url", release.imageUrl ?: JSONObject.NULL)
-                        put("download_url", release.downloadUrl ?: JSONObject.NULL)
-                    },
-                )
-            }
-        }.toString()
-
     private suspend fun fetchReleasesNetwork(
         perPage: Int,
         cachedEtag: String?,
@@ -542,9 +523,6 @@ object Updater {
     suspend fun getLatestVersionName(forceRefresh: Boolean = false): Result<String> =
         getLatestReleaseInfo(forceRefresh = forceRefresh).map(::getReleaseVersionName)
 
-    suspend fun getLatestReleaseNotes(forceRefresh: Boolean = false): Result<String?> =
-        getLatestReleaseInfo(forceRefresh = forceRefresh).map { it.body }
-
     suspend fun getLatestReleaseInfo(forceRefresh: Boolean = false): Result<ReleaseInfo> =
         runCatchingCancellable {
             if (!isUpdaterDistribution) {
@@ -566,9 +544,6 @@ object Updater {
         getLatestCanaryReleaseInfo(forceRefresh = forceRefresh).map { latest ->
             preferredReleaseVersionNameOrNull(latest) ?: latest.tagName.ifBlank { latest.name }
         }
-
-    suspend fun getLatestCanaryReleaseNotes(forceRefresh: Boolean = false): Result<String?> =
-        getLatestCanaryReleaseInfo(forceRefresh = forceRefresh).map { it.body }
 
     suspend fun getAllCanaryReleases(
         perPage: Int = 10,

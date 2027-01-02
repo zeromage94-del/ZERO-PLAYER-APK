@@ -30,7 +30,6 @@ val NavigationBarCornerRadius = 30.dp
 val NavigationBarInnerPaddingHorizontal = 4.dp
 
 // Bar shadow
-val NavigationBarShadowDy = 0.85.dp
 val NavigationBarShadowBlur = 2.67.dp
 const val NavigationBarShadowAlpha = 0.15f
 const val NavigationBarShadowLayerAlpha = 0.20f

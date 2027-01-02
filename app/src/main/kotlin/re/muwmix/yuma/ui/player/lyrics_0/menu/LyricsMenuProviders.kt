@@ -226,7 +226,7 @@ internal fun LyricsMenuProviders(
                                         LyricsSyncKind.LINE -> MaterialTheme.colorScheme.onSecondaryContainer
                                         else -> MaterialTheme.colorScheme.onSurfaceVariant
                                     },
-                                    fontSize = 11.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     fontFamily = font,
                                 )

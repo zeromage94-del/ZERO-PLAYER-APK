@@ -23,6 +23,5 @@ data class SettingsItem(
     val subtitle: String? = null,
     val badge: String? = null,
     val showUpdateIndicator: Boolean = false,
-    val keywords: List<String> = emptyList(),
     val onClick: () -> Unit,
 )

@@ -10,10 +10,8 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import re.muwmix.yuma.LocalAnimationsDisabled
 import re.muwmix.yuma.ui.theme.ZeroRadius
 
@@ -22,10 +20,7 @@ import re.muwmix.yuma.ui.theme.ZeroRadius
  * Consumers must read values from here instead of hardcoding them.
  */
 object SettingsDimensions {
-    // Tokens de espaçamento e raio usados pelas telas portadas do Yuma.
-    val SpaceS: Dp = 8.dp
-    val SpaceM: Dp = 12.dp
-    val SpaceL: Dp = 16.dp
+    // Raio usado pelas telas portadas do Yuma.
     val RadiusL: Dp = ZeroRadius.Large
 
     val SafeImmersiveMinBottom: Dp = 16.dp
@@ -42,8 +37,6 @@ object SettingsDimensions {
     val ScreenHorizontalPadding = 16.dp
     val ScreenBottomPadding = 24.dp
     val SectionSpacing = 12.dp
-    val RowVerticalPadding = 10.dp
-    val RowHorizontalPadding = 14.dp
 
     // -- Row icons ---------------------------------------------------------
     val RowIconSize = 32.dp
@@ -51,14 +44,6 @@ object SettingsDimensions {
     val BannerIconSize = 46.dp
     val BannerIconInnerSize = 24.dp
     val ChevronSize = 18.dp
-
-    // -- Profile card ------------------------------------------------------
-    val ProfileCardAvatarSize = 52.dp
-    val ProfileCardAvatarIconSize = 24.dp
-
-    // -- Dividers ----------------------------------------------------------
-    val DividerThickness = 0.5.dp
-    val DividerStartIndent = 60.dp
 
     // -- Section headers ---------------------------------------------------
     val SectionHeaderBottomPadding = 6.dp
@@ -79,28 +64,19 @@ object SettingsDimensions {
     val SegmentedBadgeSize = 8.dp
     val SegmentedRowSpacing = 2.dp
     val SegmentedBadgeSpacing = 10.dp
-    val SegmentedBadgeCornerPercent = 50
     val SegmentedBadgePaddingH = 8.dp
     val SegmentedBadgePaddingV = 4.dp
 
     // -- Settings row ------------------------------------------------------
-    val RowIconBgAlpha = 0.12f
     val RowTextSpacing = 1.dp
     val RowIconSpacing = 14.dp
     val RowChevronSpacing = 4.dp
     val RowChevronAlpha = 0.3f
-    val DividerAlpha = 0.3f
     val BadgeCornerRadius = ZeroRadius.Small
     val BadgePaddingH = 8.dp
     val BadgePaddingV = 4.dp
     val BadgeSpacing = 6.dp
     val BadgeSize = 8.dp
-    val PreferenceChipTopSpacing = 10.dp
-    val PreferenceChipHeight = 38.dp
-    val PreferenceChipCornerRadius = 20.dp
-    val PreferenceChipPaddingH = 14.dp
-    val PreferenceChipPaddingV = 8.dp
-    val PreferenceChipBgAlpha = 0.12f
 
     // -- Banners & profile header ------------------------------------------
     val BannerContentPadding = 16.dp
@@ -115,29 +91,12 @@ object SettingsDimensions {
     val BannerSubtitleAlpha = 0.7f
     val BannerVersionAlpha = 0.75f
     val BannerCloseAlpha = 0.7f
-    val ProfileChevronAlpha = 0.5f
-    val ProfileAvatarBgAlpha = 0.12f
-
-    // -- Flat items --------------------------------------------------------
-    val FlatPaddingH = 16.dp
-    val FlatPaddingV = 14.dp
-    val FlatIconStartPadding = 8.dp
-    val FlatIconEndPadding = 16.dp
-    val FlatTitleSize = 19.sp
-    val FlatSubtitleAlpha = 0.7f
-    val FlatBadgeSpacing = 6.dp
-
-    // -- Screen background gradient ----------------------------------------
-    val BackgroundTopAlpha = 0.22f
-    val BackgroundMidAlpha = 0.06f
 
     // -- Yuma glass preferences --------------------------------------------
     val GlassCornerRadius = ZeroRadius.Large
     val GlassBorderThickness = 0.dp
     val CoverBorderThickness = 1.dp
     const val CoverBorderAlpha = 0.14f
-    val GlassStartColor = Color(0x1AFFFFFF)
-    val GlassEndColor = Color(0x08FFFFFF)
     const val ExpansionThresholdFraction = 0.15f
     const val FullyExpandedThreshold = 0.95f
     const val GlassBorderTopAlpha = 0.20f
@@ -167,49 +126,23 @@ object SettingsDimensions {
     val BottomSheetDragHandleBottomPadding = 12.dp
     val BottomSheetTitleBottomPadding = 16.dp
     val BottomSheetListMaxHeight = 480.dp
-    val BottomSheetListCornerRadius = ZeroRadius.Large
     val BottomSheetOptionPaddingH = 20.dp
     val BottomSheetOptionPaddingV = 14.dp
     val BottomSheetOptionIconSize = 20.dp
     val BottomSheetOptionIconSpacing = 12.dp
-    val BottomSheetTonalElevation = 6.dp
-    val BottomSheetShadowElevation = 10.dp
-    val BottomSheetActionRowSpacing = 16.dp
-    val BottomSheetActionButtonSpacing = 8.dp
-    val YumaTitleFontSize = 12.sp
-    val YumaTitlePaddingStart = 4.dp
-    val YumaTitlePaddingBottom = 8.dp
     val YumaCategorySpacing = 8.dp
-    val YumaRowIconSize = 26.dp
-    val YumaRowIconSpacing = 12.dp
-    val YumaRowArrowSize = 24.dp
-    val YumaRowArrowSpacing = 8.dp
-    val YumaRowTextSpacing = 2.dp
-    val YumaRowTitleSize = 15.sp
-    val YumaRowSubtitleSize = 11.sp
-    val YumaRowSubtitleLineHeight = 14.sp
     val YumaRowIconAlpha = 0.8f
     val YumaRowSubtitleAlpha = 0.65f
     val YumaRowDisabledAlpha = 0.5f
     val YumaRowArrowAlpha = 0.3f
-    val YumaSwitchUncheckedThumbAlpha = 0.6f
-    val YumaSwitchTrackAlpha = 0.3f
-    val YumaSwitchUncheckedTrackColor = Color(0x0DFFFFFF)
 
     // -- Library (YDS) -------------------------------------------------------
-    val LibraryChipHeight = 36.dp
-    val LibraryBadgeSize = 46.dp
     val LibraryCardRadius = ZeroRadius.Medium
-    val LibrarySheetRadius = ZeroRadius.Sheet
     val LibrarySmallRadius = ZeroRadius.Medium
-    val LibraryTabHeight = 44.dp
-    val LibraryTabPaddingH = 18.dp
     val LibraryItemGap = 6.dp
 
     // -- YumaChip (YDS) ----------------------------------------------------
     val YumaChipHeight = 36.dp
-    val YumaChipUnselectedCornerRadius = 18.dp
-    val YumaChipSelectedCornerRadius = 12.dp
     val YumaChipPaddingH = 14.dp
     val YumaChipIconSpacing = 6.dp
 }
@@ -222,9 +155,6 @@ object SettingsAnimations {
 
     val ResizeDampingRatio = 0.8f
     val ResizeStiffness = Spring.StiffnessMedium
-
-    val ChipMorphDampingRatio = 0.62f
-    val ChipMorphStiffness = 320f
 
     @Composable
     fun <T> pressSpring(): FiniteAnimationSpec<T> =

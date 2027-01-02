@@ -64,7 +64,6 @@ fun FullPlayer(
 ) {
     val motionState = rememberFullPlayerMotionState(
         state = state,
-        slideOffset = slideOffset,
         lyricsFractionProvider = lyricsFractionProvider,
         queueFractionProvider = queueFractionProvider,
     )

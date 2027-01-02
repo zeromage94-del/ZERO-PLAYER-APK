@@ -28,6 +28,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlinx.coroutines.delay
+import re.muwmix.yuma.LocalAnimationsDisabled
 
 private data class StarPoint(val angle: Float, val scale: Float, val alpha: Float)
 
@@ -81,6 +83,8 @@ internal fun ActiveFrontOrbitRing(
     )
 }
 
+private const val ORBIT_FRAME_MS = 24L
+
 @Composable
 private fun rememberOrbitRotation(
     durationMillis: Long,
@@ -89,15 +93,18 @@ private fun rememberOrbitRotation(
     isPaused: Boolean,
 ): () -> Float {
     var currentRotation by rememberSaveable { mutableFloatStateOf(startAngle) }
+    val animationsDisabled = LocalAnimationsDisabled.current
 
-    LaunchedEffect(durationMillis, startAngle, endAngle, isPaused) {
-        if (isPaused) return@LaunchedEffect
+    LaunchedEffect(durationMillis, startAngle, endAngle, isPaused, animationsDisabled) {
+        if (isPaused || animationsDisabled) return@LaunchedEffect
 
         val sweep = endAngle - startAngle
         val speed = sweep / durationMillis.toFloat()
         var lastFrameMs = withInfiniteAnimationFrameMillis { it }
 
         while (true) {
+            // Uns 30 quadros por segundo bastam para uma volta de meio minuto; sem isto a tela ficava presa em 120 Hz.
+            delay(ORBIT_FRAME_MS)
             withInfiniteAnimationFrameMillis { frameMs ->
                 val delta = (frameMs - lastFrameMs).coerceAtLeast(0L)
                 lastFrameMs = frameMs

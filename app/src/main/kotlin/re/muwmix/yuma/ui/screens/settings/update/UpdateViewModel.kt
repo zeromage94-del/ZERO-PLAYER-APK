@@ -59,14 +59,6 @@ class UpdateViewModel @Inject constructor(
             .launchIn(viewModelScope)
     }
 
-    fun forceCheck(channel: UpdateChannel) {
-        updateRepository.forceCheckForUpdates(channel)
-            .onEach { info ->
-                _updateState.value = mapToUpdateState(info)
-            }
-            .launchIn(viewModelScope)
-    }
-
     fun dismissUpdate() {
         val currentState = _updateState.value
         val dismissedVersion = when (currentState) {

@@ -1072,7 +1072,7 @@ private fun InfoRows(rows: List<Pair<String, String>>) {
                 Text(
                     text = key.uppercase(),
                     fontFamily = FontFamily.Monospace,
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     lineHeight = 15.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.width(112.dp),

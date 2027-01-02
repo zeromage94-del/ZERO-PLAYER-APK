@@ -54,7 +54,6 @@ internal object FullPlayerControlsDefaults {
     val MetadataToSeekbarGap = 8.dp
     val CompactMetadataToSeekbarGap = 4.dp
     val SeekbarToTransportGap = 16.dp
-    val MaxControlsBlockLift = 24.dp
 }
 
 @Immutable
@@ -155,7 +154,6 @@ internal fun FullPlayerControlsGroup(
 
     val transportLiftPx = with(density) { transportLiftDp.toPx() }
     val metadataShiftPx = with(density) { metadataShiftDp.toPx() }
-    val maxBlockLiftPx = with(density) { FullPlayerControlsDefaults.MaxControlsBlockLift.toPx() }
     val gapGPx = with(density) { SettingsDimensions.PlayerControlsVerticalGap.roundToPx().toFloat() }
 
     var m0Px by remember { mutableFloatStateOf(0f) }

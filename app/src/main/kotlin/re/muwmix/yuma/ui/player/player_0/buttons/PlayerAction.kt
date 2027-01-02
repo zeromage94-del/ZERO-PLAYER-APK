@@ -18,7 +18,6 @@ sealed interface PlayerAction {
 
     // Лирика
     object Lyrics : PlayerAction
-    object ToggleLyrics : PlayerAction
     object SearchLyrics : PlayerAction
     object ForceRefresh : PlayerAction
     object DeleteLyrics : PlayerAction
@@ -40,7 +39,6 @@ sealed interface PlayerAction {
     data class RemoveQueueItem(val windowUid: Any) : PlayerAction
     data class MoveQueueItem(val fromUid: Any, val toUid: Any) : PlayerAction
     // Перемотка трека
-    data class SeekTo(val positionMs: Long) : PlayerAction
 
     // Дополнительные функции лирики (смещение, редактирование, перевод)
     object PrepareLyricsEdit : PlayerAction
@@ -56,14 +54,8 @@ sealed interface PlayerAction {
     object OpenArtist : PlayerAction
     data class OpenQueueOrigin(val route: String) : PlayerAction
     object StartRadio : PlayerAction
-    object AddToPlaylist : PlayerAction
-    object TogglePin : PlayerAction
 
     // Дополнительные действия с треком
-    object DownloadTrack : PlayerAction
-    object ShowDetails : PlayerAction
-    object OpenEqualizer : PlayerAction
-    object OpenPlaybackSpeed : PlayerAction
     object ToggleCodecInfo : PlayerAction
     object ToggleAlbumCoverGlow : PlayerAction
     object ToggleLiveBackground : PlayerAction

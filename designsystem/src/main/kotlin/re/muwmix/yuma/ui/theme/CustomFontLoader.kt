@@ -63,11 +63,6 @@ object CustomFontLoader {
         return name.endsWith(".ttf", ignoreCase = true) || name.endsWith(".otf", ignoreCase = true)
     }
 
-    fun isSupportedTtf(
-        context: Context,
-        uri: Uri,
-    ): Boolean = isSupportedFont(context, uri)
-
     suspend fun loadFontFamily(
         context: Context,
         uriString: String,

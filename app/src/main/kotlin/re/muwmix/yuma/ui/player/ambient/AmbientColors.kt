@@ -120,12 +120,6 @@ class AmbientColors internal constructor(private val scope: CoroutineScope) {
         isLive = false
     }
 
-    fun endLive() {
-        if (!isLive) return
-        isLive = false
-        picture?.let(::ease)
-    }
-
     private fun ease(next: List<Color>) {
         if (next.size < ToneCount) return
         val last = target

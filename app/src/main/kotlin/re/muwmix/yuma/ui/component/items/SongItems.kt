@@ -200,6 +200,7 @@ fun YouTubeListItem(
                     isActive = isActive,
                     isPlaying = isPlaying,
                     shape = if (item is ArtistItem) CircleShape else zeroShape(YumaThumbnailCornerRadius),
+                    isListRow = true,
                     modifier = Modifier.size(ListThumbnailSize),
                 )
             },

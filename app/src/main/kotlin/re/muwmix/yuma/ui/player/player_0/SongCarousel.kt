@@ -80,8 +80,6 @@ class SongCarousel internal constructor(private val scope: CoroutineScope) {
 
     fun offsetOf(slot: CarouselSong): Float = slot.step - position
 
-    val playingOffset: Float get() = step - position
-
     fun crossfadeAlpha(slot: CarouselSong): Float {
         val lower = floor(position).toInt()
         val fraction = position - lower

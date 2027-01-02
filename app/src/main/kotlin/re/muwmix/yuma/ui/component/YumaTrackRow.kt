@@ -50,7 +50,6 @@ import re.muwmix.yuma.ui.theme.ZeroRadius
 import re.muwmix.yuma.ui.theme.boldIf
 import re.muwmix.yuma.ui.theme.yumaClickable
 import re.muwmix.yuma.ui.theme.yumaGlassCard
-import re.muwmix.yuma.ui.utils.resize
 import re.muwmix.yuma.utils.joinByBullet
 import re.muwmix.yuma.utils.makeTimeString
 import re.muwmix.yuma.utils.rememberPreference
@@ -293,7 +292,7 @@ fun YumaTrackRow(
                     .padding(start = if (style == YumaTrackRowStyle.Flat) 8.dp else 12.dp, end = endPadding),
         ) {
             ItemThumbnail(
-                thumbnailUrl = thumbnailUrl?.resize(200, 200),
+                thumbnailUrl = thumbnailUrl,
                 albumIndex = albumIndex,
                 isSelected = isSelected,
                 isActive = isActive,
@@ -301,6 +300,7 @@ fun YumaTrackRow(
                 shape = zeroShape(ZeroRadius.Small),
                 placeholderIconRes = if (showSongIconPlaceholder) R.drawable.music_note else null,
                 cropToSquare = cropToSquare,
+                isListRow = true,
                 modifier = Modifier.size(TrackThumbnailSize),
             )
 

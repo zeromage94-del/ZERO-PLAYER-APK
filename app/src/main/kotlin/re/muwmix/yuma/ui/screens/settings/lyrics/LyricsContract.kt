@@ -7,23 +7,7 @@
 package re.muwmix.yuma.ui.screens.settings
 
 import androidx.compose.runtime.Immutable
-import re.muwmix.yuma.constants.EnableLrcLibKey
-import re.muwmix.yuma.constants.EnableUnisonLyricsKey
-import re.muwmix.yuma.constants.EnableYouLyPlusLyricsKey
-import re.muwmix.yuma.constants.LyricsClickKey
-import re.muwmix.yuma.constants.LyricsLineBlurKey
-import re.muwmix.yuma.constants.LyricsLineSpacingKey
-import re.muwmix.yuma.constants.LyricsProviderOrderKey
-import re.muwmix.yuma.constants.LyricsRomanizeChineseKey
-import re.muwmix.yuma.constants.LyricsRomanizeHindiKey
-import re.muwmix.yuma.constants.LyricsRomanizeJapaneseKey
-import re.muwmix.yuma.constants.LyricsRomanizeKoreanKey
-import re.muwmix.yuma.constants.LyricsRomanizeOtherLanguagesKey
-import re.muwmix.yuma.constants.LyricsScrollKey
-import re.muwmix.yuma.constants.LyricsTextSizeKey
 import re.muwmix.yuma.constants.PreferredLyricsProvider
-import re.muwmix.yuma.constants.PreloadQueueLyricsEnabledKey
-import re.muwmix.yuma.constants.QueueLyricsPreloadCountKey
 
 internal object LyricsContract {
     const val DEFAULT_TEXT_SIZE = 26f
@@ -32,22 +16,6 @@ internal object LyricsContract {
     const val RESET_LINE_SPACING = 1.3f
     const val DEFAULT_QUEUE_PRELOAD_COUNT = 1
 
-    val ClickKey = LyricsClickKey
-    val ScrollKey = LyricsScrollKey
-    val TextSizeKey = LyricsTextSizeKey
-    val LineSpacingKey = LyricsLineSpacingKey
-    val YouLyPlusKey = EnableYouLyPlusLyricsKey
-    val LrcLibKey = EnableLrcLibKey
-    val UnisonKey = EnableUnisonLyricsKey
-    val ProviderOrderKey = LyricsProviderOrderKey
-    val LineBlurKey = LyricsLineBlurKey
-    val RomanizeJapaneseKey = LyricsRomanizeJapaneseKey
-    val RomanizeKoreanKey = LyricsRomanizeKoreanKey
-    val RomanizeChineseKey = LyricsRomanizeChineseKey
-    val RomanizeHindiKey = LyricsRomanizeHindiKey
-    val RomanizeOtherLanguagesKey = LyricsRomanizeOtherLanguagesKey
-    val PreloadQueueKey = PreloadQueueLyricsEnabledKey
-    val QueueLyricsPreloadCount = QueueLyricsPreloadCountKey
 }
 
 internal fun PreferredLyricsProvider.displayName(): String =

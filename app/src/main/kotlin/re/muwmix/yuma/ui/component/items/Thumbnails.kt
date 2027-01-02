@@ -63,12 +63,15 @@ fun ItemThumbnail(
     @DrawableRes placeholderIconRes: Int? = null,
     thumbnailRatio: Float = 1f,
     cropToSquare: Boolean? = null,
+    isListRow: Boolean = cropToSquare != null,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
     val targetDim = if (cropToSquare != null) 200 else 544
+    // O endereço da capa fica o mesmo, para quem está sem internet achar a que já está guardada. Numa linha,
+    // o que muda é o tamanho aberto na memória: 544 px para uma miniatura de 48 dp pesava na rolagem.
     val targetSizePx = with(density) {
-        if (cropToSquare != null) ListThumbnailSize.roundToPx() else 544.dp.roundToPx()
+        if (isListRow) ListThumbnailSize.roundToPx() else 544.dp.roundToPx()
     }
     val cropThumbnailToSquare = cropToSquare ?: rememberPreference(CropThumbnailToSquareKey, false).value
     val isYouTubeThumb = thumbnailUrl?.contains("ytimg.com", ignoreCase = true) == true

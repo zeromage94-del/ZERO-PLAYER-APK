@@ -20,8 +20,6 @@ object GraphicsContract {
 
     const val BLUR_NAV_BAR_BASE_SCORE = 20f
     const val BLUR_NAV_BAR_MAX_RADIUS_SCORE = 20f
-    const val PROCEDURAL_BG_BASE_SCORE = 25f
-    const val PROCEDURAL_BG_PARALLAX_SCORE = 10f
     const val HIGH_REFRESH_RATE_SCORE = 15f
     const val DISABLE_ANIMATIONS_SCORE_REDUCTION = 10f
     const val MAX_GPU_SCORE = 100f
